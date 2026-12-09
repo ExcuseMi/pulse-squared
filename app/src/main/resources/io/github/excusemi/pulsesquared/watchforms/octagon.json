@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "octagon",
+  "title": "Octagon analog-digital (2100 shape)",
+  "models": ["GA-B2100", "GM-B2100", "GBM-2100"],
+  "case": { "outline": "octagon", "ratio": 0.98, "corner": 0.29, "bezel": 0.14, "finish": "resin" },
+  "dial": { "type": "combi", "shape": "round", "x": 0.15, "y": 0.157, "w": 0.7, "h": 0.686 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.25, "size": 0.09 },
+    { "name": "B", "side": "right", "at": 0.25, "size": 0.09 },
+    { "name": "C", "side": "left", "at": 0.75, "size": 0.09 },
+    { "name": "D", "side": "right", "at": 0.75, "size": 0.09 }
+  ],
+  "band": { "width": 0.52 },
+  "colors": { "case": "#141416", "bezel": "#26262A", "band": "#1E1E21", "dial": "#2A2B2F", "accent": "#C0473B" }
+}

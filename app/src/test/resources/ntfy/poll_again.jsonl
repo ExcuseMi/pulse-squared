@@ -1,0 +1,4 @@
+{"id":"m2BBBBBBBBBB","time":1796200200,"event":"message","topic":"alerts_x9","title":"Disk","message":"Disk 91% full","priority":4}
+{"id":"m3CCCCCCCCCC","time":1796200300,"event":"message","topic":"alerts_x9","title":"Door","message":"Front door open","priority":5}
+not json
+{"id":"m4DDDDDDDDDD","time":1796200400,"event":"message","topic":"alerts_x9","message":"Later","priority":9,"tags":"bad"}

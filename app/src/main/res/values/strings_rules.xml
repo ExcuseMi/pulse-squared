@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alternatives in a rule ("Or when"). -->
+    <string name="when_or_join">"; or "</string>
+    <string name="when_or_when">Or when</string>
+    <string name="when_add_or">Or in another case</string>
+    <string name="rules_add_another_when">Add another when</string>
+
+    <!-- The newer conditions. -->
+    <string name="rules_s_night">In the sleep recording hours</string>
+    <string name="rules_s_night_before">From %1$s before the sleep recording hours</string>
+    <string name="rules_s_night_after">In the sleep recording hours and up to %1$s after</string>
+    <string name="rules_s_night_both">From %1$s before the sleep recording hours until %2$s after</string>
+    <string name="rules_s_after_waking">Within %1$s after waking up</string>
+    <string name="rules_s_after_waking_any">After waking up</string>
+    <string name="rules_s_step_goal">Step goal reached</string>
+    <string name="rules_s_night_read">Last night\'s record read</string>
+    <!-- The same in a case's title, where room is short. -->
+    <string name="rules_t_night_read">night read</string>
+    <string name="rules_s_hr_high">Heart rate over %1$d (until under %2$d)</string>
+    <string name="rules_s_hr_high_recent">Heart rate over %1$d (until under %2$d, within %3$s)</string>
+    <string name="rules_s_tide_port">Near a tide port on the watch</string>
+    <string name="rules_s_sleep_left">Sleep left less than %1$s</string>
+    <string name="rules_s_dark_after">Dark, from %1$s after sunset</string>
+    <string name="rules_s_dark_before">Dark, from %1$s before sunset</string>
+    <string name="rules_e_night">Sleep recording hours</string>
+    <string name="rules_e_after_waking">After waking up</string>
+    <string name="rules_e_step_goal">Step goal reached</string>
+    <string name="rules_e_night_read">Last night\'s record read</string>
+    <string name="rules_e_hr_high">Heart rate high</string>
+    <string name="rules_e_tide_port">Near a tide port</string>
+    <string name="rules_e_sleep_left">Sleep left less than…</string>
+    <string name="rules_k_night">sleep recording hours</string>
+    <string name="rules_k_waking">waking up</string>
+    <string name="rules_k_steps">steps</string>
+    <string name="rules_k_night_read">last night\'s record</string>
+    <string name="rules_k_hr">heart rate</string>
+    <string name="rules_k_sleep_left">sleep left</string>
+    <string name="rules_t_before">Before it starts</string>
+    <string name="rules_t_after">After it ends</string>
+    <string name="rules_t_within">Within</string>
+    <string name="rules_t_less_than">Less than</string>
+    <string name="rules_t_hr_high">Over (bpm)</string>
+    <string name="rules_t_hr_back">Until under (bpm)</string>
+    <string name="rules_t_hr_recent_sub">Stops holding when the last reading is older than this</string>
+    <string name="rules_t_hr_recent">Recent reading</string>
+    <string name="rules_t_dark_offset">Starts</string>
+    <string name="rules_v_hours">%1$d h</string>
+    <string name="rules_v_hours_minutes">%1$d h %2$d min</string>
+    <string name="rules_v_any_time">Any time after</string>
+    <string name="rules_v_none">None</string>
+    <string name="rules_v_at_sunset">At sunset</string>
+    <string name="rules_v_after_sunset">%1$s after sunset</string>
+    <string name="rules_v_before_sunset">%1$s before sunset</string>
+
+    <!-- The value rules page: "<value> only when <conditions>", first that holds wins, then Otherwise. -->
+    <string name="rules_only_when">Only when %1$s</string>
+    <string name="rules_always_row">Add a condition</string>
+    <string name="rules_otherwise">Otherwise</string>
+    <string name="rules_otherwise_mid">otherwise</string>
+    <string name="rules_always_mid">always</string>
+    <string name="rules_add">Add a rule</string>
+    <string name="rules_rule">Rule</string>
+    <string name="rules_value">Value</string>
+    <string name="rules_move_up">Move up</string>
+    <string name="rules_move_down">Move down</string>
+    <string name="rules_remove">Remove this rule</string>
+    <string name="rules_now">Now</string>
+    <string name="rules_order_note">The first rule that holds wins, from the top. When none holds: Otherwise.</string>
+    <plurals name="rules_summary">
+        <item quantity="one">%1$d rule, otherwise %2$s</item>
+        <item quantity="other">%1$d rules, otherwise %2$s</item>
+    </plurals>
+    <string name="rules_summary_none">Always %1$s</string>
+    <string name="rules_now_rule">Now: %1$s, because %2$s</string>
+    <string name="rules_now_otherwise">Now: %1$s, as nothing else applies</string>
+    <string name="rules_light_on">On</string>
+    <string name="rules_light_off">Off</string>
+    <string name="auto_no_rule">%1$s (no other rule applies)</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_set_link_idle_after_transfer_title">Verbinding na een overdracht</string>
+    <string name="catalog_set_link_idle_after_transfer_subtitle">Interval, latentie en time-out gevraagd aan het einde van een overdracht; ingesteld ook na elke synchronisatie</string>
+</resources>

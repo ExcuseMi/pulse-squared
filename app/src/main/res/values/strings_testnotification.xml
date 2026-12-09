@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="testnotif_title">Test notification</string>
+    <string name="testnotif_type">Type</string>
+    <string name="testnotif_type_generic">Other</string>
+    <string name="testnotif_type_call_urgent">Incoming call</string>
+    <string name="testnotif_type_call">Missed call</string>
+    <string name="testnotif_type_email">Voicemail</string>
+    <string name="testnotif_type_message">Message</string>
+    <string name="testnotif_type_calendar">Calendar and alarm</string>
+    <string name="testnotif_type_email_sms">Email</string>
+    <string name="testnotif_field_title">Title</string>
+    <string name="testnotif_text">Text</string>
+    <string name="testnotif_too_long">Too long to send</string>
+    <string name="testnotif_send">Send to the watch</string>
+    <string name="testnotif_sending">Sending…</string>
+    <string name="testnotif_sent">Sent: the watch took it</string>
+    <string name="testnotif_not_reached">Did not reach the watch: %1$s</string>
+    <string name="testnotif_why_held">the watch did not take it in time</string>
+    <string name="testnotif_why_write">the write to the watch failed</string>
+    <string name="testnotif_why_empty">nothing to send</string>
+    <string name="testnotif_why_error">an error in the app</string>
+    <string name="testnotif_not_connected">No watch connected</string>
+    <string name="testnotif_not_supported">This watch can\'t show notifications from the phone</string>
+    <string name="testnotif_note">Sent to the watch like a notification from your phone. A long text is shortened on the watch.</string>
+    <string name="testnotif_default_title">Test</string>
+    <string name="testnotif_default_text">A test notification from the app.</string>
+    <string name="testnotif_default_short">Test</string>
+    <string name="testnotif_page">Send a test notification</string>
+    <string name="testnotif_page_sub">Try a notification and its alert pattern on the watch</string>
+</resources>

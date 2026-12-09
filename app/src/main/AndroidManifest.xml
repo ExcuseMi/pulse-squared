@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <permission
+        android:name="${applicationId}.RECEIVE_BOOT_COMPLETED"
+        android:protectionLevel="signature" />
+
+    <!-- Location Permissions -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Precise and background location: only for the geofences of Phone events > At home and areas (off by default). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Phone events > Driving and Sleep (off by default), the wake-up's step check. Play services' own permission for
+         activity recognition is in the manifests of the builds with Play services (testing, github). -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Send a message by SMS: asked only when a step's way to send is SMS. A phone without telephony still installs. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <!-- Bluetooth Permissions -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <uses-feature
+        android:name="android.software.companion_device_setup"
+        android:required="true" />
+
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_USE_DATA_IN_BACKGROUND" />
+    <!-- The watch starts a phone-GPS workout while the app may be in the background: the GPS service may start then. -->
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
+    <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_PROFILE_WATCH" />
+
+    <!-- Notification and Alarm Permissions -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Watch button > Take a photo (asked when the step is added); the gallery before Android 10 needs storage. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="com.android.alarm.permission.DISMISS_ALARM" />
+
+    <!-- General Permissions -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Exact reminders (CALENDAR_EVENT_SOON). Not USE_EXACT_ALARM: that is for alarm clock and calendar apps and the person cannot take it back. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- The wake-up alarm opens its screen over the lock screen. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Foreground Service Permissions -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- The wake-up alarm's service: the type for alarm clocks that hold the exact alarm permission. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <!-- The phone's GPS while a watch workout asks for the phone's distance (0x48), only while that workout runs. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Android's one-tap prompt to leave the app's battery alone, asked only at a phone GPS workout's start (GpsPower). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Features -->
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="true" />
+
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <uses-feature
+        android:name="android.hardware.sensor.accelerometer"
+        android:required="true" />
+    <uses-feature
+        android:name="android.hardware.sensor.proximity"
+        android:required="true" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Battery Saver's settings and the battery optimisation prompt, during a phone GPS workout (GpsPower). -->
+        <intent>
+            <action android:name="android.settings.BATTERY_SAVER_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.POWER_USAGE_SUMMARY" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+            <data android:scheme="package" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".GShockApplication"
+        android:allowBackup="true"
+        android:configChanges="locale|layoutDirection"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NavigationBarMedium"
+        android:usesCleartextTraffic="false"
+        tools:targetApi="31">
+
+        <!-- Android keeps the notification access grant under this class name: a rename asks for the access again. -->
+        <service
+            android:name=".services.NotificationMonitorService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+
+        <!-- Holds the watch link only when companion presence is unavailable (LinkKeeper). -->
+        <service
+            android:name=".services.LinkForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <service
+            android:name=".pairing.GShockCompanionDeviceService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:foregroundServiceType="connectedDevice"
+            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.companion.CompanionDeviceService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".phoneevents.PhoneEventsReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".services.ConnectionProblemReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".pairing.BleScanReceiver"
+            android:exported="false" />
+        <!-- The reconnect of a kept watch: the alarm under each wait (a sleeping phone wakes for the try). -->
+        <receiver
+            android:name=".pairing.RedialAlarmReceiver"
+            android:exported="false" />
+        <!-- The evening check before a wake-up alarm, and its notification's "Reconnect". -->
+        <receiver
+            android:name=".services.EveningCheckReceiver"
+            android:exported="false" />
+
+        <!-- The exact alarm of the next calendar reminder on the watch. -->
+        <receiver
+            android:name=".providers.builtin.calendar.ReminderAlarmReceiver"
+            android:exported="false" />
+
+        <!-- The exact alarm of the plugins, and what plans it again: boot, clock, time zone, the permission, an update.
+             Not exported: Android's own broadcasts and the app's alarm still reach it, another app's do not. -->
+        <receiver
+            android:name=".plugins.PluginAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The wake-up alarm: its own alarms, and what plans it again (boot, clock, time zone, the permission, an update). -->
+        <!-- Direct boot aware: before the first unlock after a restart it rings from the kept copy (LockedWakeUp). -->
+        <receiver android:name=".wakeup.WakeUpReceiver" android:exported="false" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- The start after an update, however it came (a Recent line, the watch link). The built-in updater's own
+             entries are in the manifests of the builds that have it (src/testing, src/github). -->
+        <receiver android:name=".update.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".wakeup.WakeUpService" android:exported="false" android:foregroundServiceType="systemExempted" />
+        <service android:name=".runlocation.PhoneDistanceService" android:exported="false" android:foregroundServiceType="location" />
+        <!-- The wake-up before the first unlock after a restart: reads device-protected storage only. -->
+        <service android:name=".wakeup.LockedWakeUpService" android:exported="false" android:directBootAware="true"
+            android:foregroundServiceType="systemExempted" />
+        <activity
+            android:name=".wakeup.WakeUpActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true"
+            tools:targetApi="27" />
+
+        <!-- Watch button > Take a photo: the camera screen a press opens, over the lock screen like the phone's camera. -->
+        <activity
+            android:name=".photo.CameraActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NavigationBarMedium"
+            android:turnScreenOn="true"
+            tools:targetApi="27" />
+
+        <!-- A plugin's scan block: reads one barcode or QR code and gives back only its text. -->
+        <activity
+            android:name=".ui.plugins.ScanActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.NavigationBarMedium" />
+
+        <receiver
+            android:name=".services.BootReceiver"
+            android:directBootAware="true"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="${applicationId}.RECEIVE_BOOT_COMPLETED">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:resizeableActivity="true"
+            android:rotationAnimation="seamless"
+            android:theme="@style/Theme.App.Starting">
+            <!-- The launcher entry: home screen icons point at this class name. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Permission handling for Android 14 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            </intent-filter>
+            <!-- An import (docs/IMPORT.md): its link, and a JSON file opened or shared to the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pulsesquared" android:host="import" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.healthlog"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/health_log_paths" />
+        </provider>
+    </application>
+
+</manifest>

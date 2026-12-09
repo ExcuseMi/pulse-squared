@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The watch button: the card on the Device tab and its page. -->
+    <string name="button_title">Horlogeknop</string>
+    <string name="button_press">Indrukken: %1$s</string>
+    <string name="button_press_more">Indrukken: %1$s + nog %2$d</string>
+    <string name="button_press_nothing">Indrukken: niets</string>
+    <string name="button_page_note">Wat elke druk deed, staat in Activiteit.</string>
+    <string name="button_list">Als je op de knop drukt</string>
+    <string name="button_choice_other">Iets anders</string>
+    <string name="button_choice_other_sub">Muziek, zaklamp, een bericht en meer</string>
+    <string name="button_also">Ook doen</string>
+    <string name="button_instead">In plaats daarvan</string>
+    <string name="button_add">Toevoegen</string>
+    <string name="button_add_none">Alles wat de knop kan uitvoeren, staat in de lijst.</string>
+    <string name="button_js_runs">Plug-in, krijgt de knopdruk</string>
+    <string name="button_js_detail">Tik om de pagina te openen</string>
+    <string name="button_held">%1$s heeft de knop even</string>
+    <string name="button_ring">Telefoon zoeken</string>
+    <string name="button_ring_short">Telefoon zoeken</string>
+    <string name="button_ring_detail">Rinkelt tot je hem optilt</string>
+    <string name="button_plugin_short">%1$s-event</string>
+    <string name="button_plugin_detail">Tik om in %1$s in te stellen</string>
+    <string name="button_js_short">Plug-in %1$s</string>
+    <string name="button_up">Omhoog</string>
+    <string name="button_down">Omlaag</string>
+    <string name="button_remove">Verwijderen</string>
+    <string name="button_result_what">%1$s (horlogeknop)</string>
+    <string name="button_result_held">%1$s ging alleen naar %2$s (spel bezig)</string>
+    <string name="button_result_no_watch">geen horloge verbonden</string>
+    <string name="button_result_not_taken">de plug-in staat uit of reageert niet op de knop</string>
+    <string name="button_plugin_runs">Voert uit wat je in %1$s instelt</string>
+    <string name="button_plugin_send">De knopdruk naar %1$s sturen</string>
+    <string name="button_ha_then">Daarna bepaalt Home Assistant wat er gebeurt</string>
+    <string name="button_step_skipped">Overgeslagen: %1$s</string>
+    <string name="button_step_skipped_rule">niet aan de voorwaarden voldaan</string>
+</resources>

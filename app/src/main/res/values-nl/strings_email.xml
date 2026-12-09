@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="email_name">E-mail</string>
+    <string name="email_add">Account toevoegen</string>
+    <string name="email_add_sub">Gmail, Outlook, iCloud of elke IMAP-server</string>
+    <string name="email_add_title">Mailaccount toevoegen</string>
+    <string name="email_service">Dienst</string>
+    <string name="email_service_other">Andere (IMAP)</string>
+    <string name="email_account_name">Naam</string>
+    <string name="email_account_name_sub">Staat als de app op het horloge</string>
+    <string name="email_server">Server</string>
+    <string name="email_server_invalid">Een hostnaam zoals imap.example.org</string>
+    <string name="email_port">Poort</string>
+    <string name="email_user">E-mailadres</string>
+    <string name="email_password">App-wachtwoord</string>
+    <string name="email_secret_set">Ingesteld</string>
+    <string name="email_note_gmail">Gmail vraagt een app-wachtwoord: zet verificatie in twee stappen aan in je Google-account en maak er dan een aan onder App-wachtwoorden.</string>
+    <string name="email_note_outlook">Outlook en Hotmail: maak een app-wachtwoord aan in de beveiligingsinstellingen van je Microsoft-account. Sommige Microsoft-accounts staan IMAP met een wachtwoord niet meer toe; de test zegt dan dat het aanmelden geweigerd is.</string>
+    <string name="email_note_icloud">iCloud: maak een appspecifiek wachtwoord aan op account.apple.com. Het adres is je iCloud Mail-adres.</string>
+    <string name="email_note_custom">IMAP over TLS, meestal poort 993. Gebruik een app-wachtwoord als je maildienst dat aanbiedt. De server voor versturen is alleen nodig voor Een bericht sturen.</string>
+    <string name="email_secrets_note">Het adres en het app-wachtwoord blijven op deze telefoon: niet in back-ups, exports of logs. Lezen markeert nooit mail als gelezen en verplaatst of verwijdert niets. Er gaat alleen mail weg via een stap Een bericht sturen die je zelf instelt.</string>
+    <string name="email_test">Verbinding testen</string>
+    <string name="email_save">Toevoegen</string>
+    <plurals name="email_test_ok">
+        <item quantity="one">Verbonden: %d map gevonden.</item>
+        <item quantity="other">Verbonden: %d mappen gevonden.</item>
+    </plurals>
+    <string name="email_test_auth">De server weigerde het aanmelden: controleer het adres en het app-wachtwoord.</string>
+    <string name="email_test_net">Geen verbinding met de server (%1$s).</string>
+    <string name="email_test_failed">De server gaf een fout: %1$s</string>
+    <string name="email_test_invalid">Vul eerst de server, het adres en het app-wachtwoord in.</string>
+    <string name="email_instant">Meteen zolang verbonden</string>
+    <string name="email_instant_sub">Nieuwe mail in de Inbox meteen zolang de app verbonden is; anders elke 15 minuten</string>
+    <string name="email_rules">Waarover melden</string>
+    <string name="email_rules_note">Elke regel is een eigen melding, met eigen voorwaarden en waar ze verschijnt. Alleen nieuwe, ongelezen mail van de laatste dag.</string>
+    <string name="email_add_senders">Belangrijke afzenders toevoegen</string>
+    <string name="email_add_folder">Map of label toevoegen</string>
+    <string name="email_add_subject">Woorden in het onderwerp toevoegen</string>
+    <string name="email_rule_inbox">Nieuwe mail in Inbox</string>
+    <string name="email_rule_senders">Belangrijke afzenders</string>
+    <string name="email_rule_folder_named">Map: %1$s</string>
+    <string name="email_rule_subject">Onderwerp bevat</string>
+    <string name="email_rule_subject_named">Onderwerp bevat: %1$s</string>
+    <string name="email_senders">Afzenders</string>
+    <string name="email_senders_sub">Adressen of domeinen, gescheiden door komma\'s</string>
+    <plurals name="email_senders_n">
+        <item quantity="one">%d afzender</item>
+        <item quantity="other">%d afzenders</item>
+    </plurals>
+    <string name="email_words">Woorden</string>
+    <string name="email_words_sub">Een van deze woorden in het onderwerp, gescheiden door komma\'s</string>
+    <string name="email_folder">Map of label</string>
+    <string name="email_folder_sub">Gmail-labels zijn hier mappen</string>
+    <string name="email_folder_loading">Mappen lezen</string>
+    <string name="email_account">Account</string>
+    <string name="email_remove">Account verwijderen</string>
+    <string name="email_remove_q">Dit account verwijderen? Het adres en het app-wachtwoord worden van deze telefoon gewist, en de regels verdwijnen.</string>
+    <string name="email_remove_ok">Verwijderen</string>
+    <string name="email_rule_remove">Deze regel verwijderen</string>
+    <string name="email_fact_unread">Ongelezen mail van belangrijke afzenders</string>
+</resources>

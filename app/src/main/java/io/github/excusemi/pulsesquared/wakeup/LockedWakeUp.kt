@@ -1,0 +1,102 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import android.app.AlarmManager
+import android.content.Context
+import android.os.UserManager
+import java.time.Duration
+import java.time.Instant
+import timber.log.Timber
+
+/** The minimal copy of the next planned wake-up that a phone still locked after a restart can read. Nothing secret. */
+data class BootCopy(val at: Instant, val alarmId: String, val level: WakeLevel, val sound: String?) {
+    val phone: Boolean get() = level == WakeLevel.WATCH_THEN_PHONE
+}
+
+/**
+ * The wake-up alarm before the first unlock after a restart. [WakeUpStore] is in credential-protected storage, which
+ * Android opens only after the first unlock (BOOT_COMPLETED comes then too): an overnight restart would lose the alarm.
+ * Each planning keeps a [BootCopy] in device-protected storage; LOCKED_BOOT_COMPLETED sets the alarm from it, and while
+ * the phone stays locked [LockedWakeUpService] rings it. After the unlock the full alarm takes over.
+ */
+object LockedWakeUp {
+    private const val PREFS = "wake_up_boot"
+    private const val KEY = "next"
+    private const val KEY_LINES = "log_lines"
+    /** A copy whose time passed by more than this at the restart is not rung any more. */
+    val LATE: Duration = Duration.ofMinutes(30)
+
+    /** Pure: "ms|alarmId|LEVEL|sound" (sound may be empty). */
+    fun encode(c: BootCopy): String = listOf(c.at.toEpochMilli().toString(), c.alarmId.replace("|", ""), c.level.name, c.sound.orEmpty()).joinToString("|")
+
+    fun decode(text: String?): BootCopy? {
+        val p = text?.split('|', limit = 4) ?: return null
+        if (p.size != 4) return null
+        val at = p[0].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
+        val level = WakeLevel.entries.firstOrNull { it.name == p[2] } ?: return null
+        return BootCopy(at, p[1], level, p[3].ifEmpty { null })
+    }
+
+    private fun prefs(context: Context) = context.applicationContext.createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun save(context: Context, copy: BootCopy?) {
+        runCatching {
+            val e = prefs(context).edit()
+            if (copy == null) e.remove(KEY) else e.putString(KEY, encode(copy))
+            e.apply()
+        }.onFailure { Timber.w(it, "Wake-up: boot copy not kept") }
+    }
+
+    fun load(context: Context): BootCopy? = runCatching { decode(prefs(context).getString(KEY, null)) }.getOrNull()
+
+    /** True while the person has not unlocked since the restart (credential-protected storage is closed). */
+    fun locked(context: Context): Boolean = context.getSystemService(UserManager::class.java)?.isUserUnlocked == false
+
+    /** A line for the App log, kept until the full app runs after the unlock ([drainLines]). */
+    fun note(context: Context, line: String) {
+        Timber.i(line)
+        runCatching {
+            val p = prefs(context)
+            val lines = p.getString(KEY_LINES, null).orEmpty().split('\n').filter { it.isNotBlank() }.takeLast(19) + line.replace('\n', ' ')
+            p.edit().putString(KEY_LINES, lines.joinToString("\n")).apply()
+        }
+    }
+
+    fun drainLines(context: Context): List<String> = runCatching {
+        val p = prefs(context)
+        val lines = p.getString(KEY_LINES, null).orEmpty().split('\n').filter { it.isNotBlank() }
+        if (lines.isNotEmpty()) p.edit().remove(KEY_LINES).apply()
+        lines
+    }.getOrDefault(emptyList())
+
+    /** LOCKED_BOOT_COMPLETED: the alarm clock of the kept copy, when it is still ahead (or only just passed). */
+    fun rearm(context: Context, now: Instant = Instant.now()): BootCopy? {
+        val copy = load(context) ?: return null
+        if (copy.at < now - LATE) {
+            note(context, "Wake-up: restart while locked, the kept alarm at ${copy.at} passed, not set")
+            return null
+        }
+        val at = maxOf(copy.at, now.plusSeconds(5))
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return null
+        return runCatching {
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), WakeUpRuntime.show(context)),
+                WakeUpRuntime.broadcast(context, WakeUpRuntime.CODE_FIRE, WakeUpRuntime.ACTION_FIRE, copy.at, copy.phone))
+            note(context, "Wake-up: restart while locked, the alarm at ${copy.at} set from the kept copy")
+            copy
+        }.onFailure { Timber.w(it, "Wake-up: locked alarm not set") }.getOrNull()
+    }
+
+    /**
+     * An alarm broadcast while the phone is locked: the alarm's time rings the phone (the app cannot reach the watch
+     * before the unlock; the watch's own alarm rings on the watch). Everything else waits for the unlock.
+     */
+    fun onLockedAlarm(context: Context, action: String?, alarm: Long): Boolean {
+        if (action != WakeUpRuntime.ACTION_FIRE || alarm <= 0) {
+            Timber.i("Wake-up: $action while locked, left for the unlock")
+            return false
+        }
+        val copy = load(context)?.takeIf { it.at.toEpochMilli() == alarm }
+        // Before the unlock the app cannot reach the watch: a watch-only alarm rings on the phone too.
+        note(context, "Wake-up: the alarm at ${Instant.ofEpochMilli(alarm)} rings while the phone is locked" + if (copy != null && !copy.phone) " (watch-only, no watch reachable)" else "")
+        return LockedWakeUpService.start(context, Instant.ofEpochMilli(alarm), copy?.sound)
+    }
+}

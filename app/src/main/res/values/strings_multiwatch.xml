@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="multi_role_always">Always connected</string>
+    <string name="multi_role_when_asked">Connects when the watch asks</string>
+    <string name="multi_last_sync">Last sync %1$s</string>
+    <string name="multi_more_connected">+%1$d</string>
+    <string name="multi_features_title">On this watch</string>
+    <string name="multi_feature_insights">Insights</string>
+    <string name="multi_feature_buzz">Wake-up buzz</string>
+    <string name="multi_feature_evening">Evening check of the connection</string>
+    <plurals name="multi_others_spoken">
+        <item quantity="one">%1$d other watch connected</item>
+        <item quantity="other">%1$d other watches connected</item>
+    </plurals>
+    <string name="multi_plugin_watches">On for these watches</string>
+    <string name="multi_plugin_watches_note">Each watch has its own copy of this connection: its own settings and data, and what it sends goes to that watch only.</string>
+    <string name="multi_picker_title">Switch watch</string>
+    <string name="multi_picker_shown">Shown now</string>
+    <string name="multi_chip_open">Switch watch</string>
+</resources>

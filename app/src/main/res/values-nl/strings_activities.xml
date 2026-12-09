@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activities_title">Trainingen</string>
+    <string name="activities_no_workouts_yet">Nog geen trainingen. Trainingen die het horloge opneemt, komen bij elke synchronisatie.</string>
+    <plurals name="activities_workouts_count">
+        <item quantity="one">%1$d training</item>
+        <item quantity="other">%1$d trainingen</item>
+    </plurals>
+    <string name="activities_time">tijd</string>
+    <string name="activities_average">gemiddeld</string>
+    <string name="activities_distance">afstand</string>
+    <string name="activities_heart_rate">Hartslag</string>
+    <string name="activities_pace">Tempo</string>
+    <string name="activities_speed">Snelheid</string>
+    <string name="activities_lap_lines">De verticale lijnen geven het einde van elke ronde aan.</string>
+    <string name="activities_pause_bands">De lichte banden tonen wanneer de workout gepauzeerd was.</string>
+    <string name="activities_laps">Rondes</string>
+    <string name="activities_lap_manual">%1$d handmatig</string>
+    <string name="activities_live_title">Actieve training</string>
+    <string name="activities_live_waiting">Wachten op gps</string>
+    <string name="activities_live_paused">Gepauzeerd</string>
+    <string name="activities_live_distance">afstand</string>
+    <string name="activities_live_pace">tempo</string>
+    <string name="activities_live_speed">snelheid</string>
+    <string name="activities_live_info_title">Over de actieve training</string>
+    <string name="activities_live_open">Actieve training openen</string>
+    <string name="activities_live_info">Dit meet de telefoon, niet het horloge. De cijfers van het horloge, zoals de hartslag, komen binnen zodra de training is opgeslagen.</string>
+    <string name="workout_export_gpx">GPX: route met hartslag</string>
+    <string name="workout_export_tcx">TCX: rondes en hartslag</string>
+    <string name="workout_export_fit">FIT: voor Garmin Connect, Strava en andere</string>
+    <plurals name="workouts_selected">
+        <item quantity="one">%1$d gekozen</item>
+        <item quantity="other">%1$d gekozen</item>
+    </plurals>
+    <string name="workouts_select_not_saved">Nog niet bewaarde kiezen</string>
+    <string name="workouts_not_saved_for">Nog niet bewaard voor %1$s</string>
+    <string name="workouts_close_selection">Sluiten</string>
+    <string name="workouts_select_hint">Houd een training ingedrukt om er meerdere te kiezen.</string>
+    <string name="workout_save_for_sub">FIT-bestanden in Downloads, daarna de uploadpagina</string>
+    <string name="workout_saved_for">Bewaard voor %1$s</string>
+    <string name="workout_saved_for_both">Bewaard voor %1$s en %2$s</string>
+    <string name="workout_export_gpx_route_only">GPX alleen voor de trainingen met een route.</string>
+    <string name="workout_strava_batch">Strava neemt 25 bestanden tegelijk (15 zonder abonnement).</string>
+    <plurals name="workout_saved_files">
+        <item quantity="one">%1$d bestand staat in %2$s. Kies het op de uploadpagina van %3$s.</item>
+        <item quantity="other">%1$d bestanden staan in %2$s. Kies ze op de uploadpagina van %3$s.</item>
+    </plurals>
+    <string name="workout_save_failed">De bestanden konden niet worden geschreven: %1$s</string>
+    <string name="workout_share">Delen</string>
+    <string name="workout_as_file">Als bestand</string>
+    <plurals name="activities_all_laps">
+        <item quantity="one">Alle %1$d rondes</item>
+        <item quantity="other">Alle %1$d rondes</item>
+    </plurals>
+    <string name="workout_more">Meer cijfers</string>
+    <string name="workout_from_watch">Van het horloge</string>
+    <string name="workout_from_watch_about">Wat deze betekenen</string>
+    <string name="activities_all">Alle trainingen</string>
+    <string name="activities_overview">Overzicht</string>
+    <string name="activities_last">Laatste training</string>
+    <string name="activities_earlier">Eerder</string>
+    <string name="activities_month">Deze maand</string>
+    <string name="workouts_effort_load">Elk balkje: cardiobelasting, tegenover je grootste van dezelfde sport.</string>
+    <string name="workouts_effort_kcal">Elk balkje: energie, tegenover je grootste van dezelfde sport.</string>
+    <string name="workouts_effort_time">Elk balkje: tijd, tegenover je langste van dezelfde sport.</string>
+    <string name="workouts_sort_newest">Nieuwste</string>
+    <string name="workouts_sort_effort">Grootste inspanning</string>
+    <string name="workouts_sort_longest">Langste</string>
+    <string name="workouts_sort_farthest">Verste</string>
+    <string name="workout_compare_title">Vergeleken met je andere keren %1$s</string>
+    <plurals name="workout_compare_need_more">
+        <item quantity="one">Vergelijken kan zodra er nog %1$d training van deze sport is.</item>
+        <item quantity="other">Vergelijken kan zodra er nog %1$d trainingen van deze sport zijn.</item>
+    </plurals>
+    <string name="workout_compare_longest_first">je langste van %1$d</string>
+    <string name="workout_compare_longest">je %1$s langste van %2$d</string>
+    <string name="workout_compare_farthest_first">je verste van %1$d</string>
+    <string name="workout_compare_farthest">je %1$s verste van %2$d</string>
+    <string name="workout_compare_faster">sneller dan gewoonlijk</string>
+    <string name="workout_compare_slower">trager dan gewoonlijk</string>
+    <string name="workout_compare_as_fast">even snel als gewoonlijk</string>
+    <string name="workout_compare_heart">Gemiddelde hartslag</string>
+    <string name="workout_compare_tick">Het streepje op elk balkje is wat je gewoonlijk doet.</string>
+    <string name="workout_records_title">Records per sport</string>
+    <plurals name="workout_records_needs">
+        <item quantity="one">Records komen zodra je %1$d training van één sport hebt.</item>
+        <item quantity="other">Records komen zodra je %1$d trainingen van één sport hebt.</item>
+    </plurals>
+    <string name="workout_record_farthest">Verste</string>
+    <string name="workout_record_longest">Langste</string>
+    <string name="workout_record_fastest">Snelste</string>
+</resources>

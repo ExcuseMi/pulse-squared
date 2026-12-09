@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Today and Sleep, in the evening: sleep left if going to bed now. -->
+    <string name="sl_bed_now_alarm">Bed now: %1$s of sleep until %2$s</string>
+    <string name="sl_bed_now_usual">Bed now: %1$s of sleep until %2$s, your usual wake time</string>
+</resources>

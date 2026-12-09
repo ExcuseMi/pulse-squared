@@ -1,0 +1,72 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * The app log's lines for the checks after the alarm: the awake check's decisions (started, a sign, asked, answered,
+ * no answer so the alarm starts again, ended), the check after a stopped buzz, and why "Still in bed?" rings or is held
+ * off. Null: nothing to say. Pure.
+ */
+object CheckLog {
+    /** A sign this long after the one before is logged; the signs of a walk (one each 20 s) are not, one by one. */
+    val SIGN_GAP: Duration = Duration.ofMinutes(1)
+
+    private fun times(n: Int) = if (n == 1) "once" else "$n times"
+
+    private fun stoppedBy(event: WakeEvent) = when (event) {
+        WakeEvent.Stop -> "Stop on the phone"
+        is WakeEvent.Sign -> if (event.watchButton) "watch button" else "a sign of being up" + event.what.takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+        else -> "stopped"
+    }
+
+    fun line(old: WakeState, new: WakeState, event: WakeEvent, at: Instant, clock: (Instant) -> String): String? {
+        val o = old as? WakeState.AwakeCheck
+        val n = new as? WakeState.AwakeCheck
+        val q = WakeUpMachine.QUIET.toMinutes()
+        val a = WakeUpMachine.ANSWER.toMinutes()
+        val what = (event as? WakeEvent.Sign)?.what?.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
+        return when {
+            n != null && o == null && !old.inAwakeHour ->
+                "Wake-up: awake check until ${clock(n.until)}: no sign of being up for $q min asks \"Are you awake?\", no answer in $a min rings again"
+            n != null && o == null -> "Wake-up: stopped again, the awake check goes on until ${clock(n.until)}"
+            o != null && n != null && o.asked == null && n.asked != null ->
+                "Wake-up: awake check, no sign for $q min: asks \"Are you awake?\" on the phone and the watch ($a min to answer)"
+            o != null && n != null && o.asked != null && n.asked == null ->
+                if (event == WakeEvent.Answer) "Wake-up: awake check, answered \"I'm awake\" on the phone"
+                else "Wake-up: awake check, answered by a sign of being up$what"
+            o != null && n != null && n.lastSign > o.lastSign && Duration.between(o.lastSign, n.lastSign) >= SIGN_GAP ->
+                "Wake-up: awake check, a sign of being up$what"
+            o != null && o.asked != null && new.inAwakeHour && n == null ->
+                "Wake-up: awake check, no answer in $a min: the alarm starts again (" +
+                    (if (new is WakeState.Buzzing) "the watch buzzes" else "the phone rings") + "), the check goes on until ${clock(o.until)}"
+            o != null && n == null -> when {
+                event is WakeEvent.TurnOff -> "Wake-up: awake check ended, turned off" + if (event.remote) " by remote help" else ""
+                event == WakeEvent.NoMoreAsks -> "Wake-up: awake check ended: don't ask again this morning"
+                event == WakeEvent.Answer -> "Wake-up: awake check ended: answered \"I'm awake\" on the phone"
+                event is WakeEvent.Sign -> "Wake-up: awake check ended: " + (if (o.asked != null) "answered by " else "") + "a sign of being up$what"
+                new is WakeState.Idle -> "Wake-up: awake check ended at ${clock(at)}, up since ${clock(o.firstSign ?: o.stopped)}"
+                else -> "Wake-up: awake check ended, the next alarm starts"
+            }
+            old is WakeState.Ringing && old.stillInBed && new is WakeState.Checking && event is WakeEvent.TurnOff ->
+                "Wake-up: \"Still in bed?\" turned off, the check goes on until ${clock(new.dismissed + WakeUpMachine.CHECK)}"
+            old is WakeState.Buzzing && new is WakeState.Checking && new.afterBuzz ->
+                "Wake-up: the buzz stopped at ${clock(at)} (${stoppedBy(event)}), checking until ${clock(new.dismissed + WakeUpMachine.CHECK)}: " +
+                    "asleep again on the phone or no strong sign of being up (steps, unlock, watch button) for $q min rings \"Still in bed?\""
+            old is WakeState.Checking && new is WakeState.Ringing && new.stillInBed ->
+                "Wake-up: \"Still in bed?\" rings (ring ${new.reRings}): " + if (event == WakeEvent.Asleep) "the phone says asleep again"
+                else "no ${if (old.afterBuzz) "strong " else ""}sign of being up for $q min since ${clock(old.lastSign)}"
+            event == WakeEvent.Asleep && old is WakeState.Checking && new == old ->
+                if (old.byWatch) "Wake-up: the phone says asleep again; up with the watch in its window, this check does not ring"
+                else "Wake-up: the phone says asleep again; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), no more ringing"
+            old is WakeState.Checking && !old.byWatch && new is WakeState.Idle && event == WakeEvent.Tick ->
+                if (old.lastSign + WakeUpMachine.QUIET <= at && old.lastSign + WakeUpMachine.QUIET < old.dismissed + WakeUpMachine.CHECK)
+                    "Wake-up: no sign of being up for $q min; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), the check ends"
+                else "Wake-up: the check ended at ${clock(at)}, up since ${clock(old.firstSign ?: old.dismissed)} (last sign of being up ${clock(old.lastSign)})"
+            new is WakeState.Snoozed && old !is WakeState.Snoozed ->
+                "Wake-up: snoozed until ${clock(new.until)}, ${new.snoozesLeft} snooze${if (new.snoozesLeft == 1) "" else "s"} left"
+            old is WakeState.Snoozed && new is WakeState.Ringing -> "Wake-up: snooze over, the phone rings again"
+            else -> null
+        }
+    }
+}

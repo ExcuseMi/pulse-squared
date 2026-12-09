@@ -1,0 +1,16 @@
+# An official JS plugin: one App log line each time a watch connects or disconnects.
+id: connection_log
+name: Connection log
+version: 0.1.0
+spi: 0.4.0
+description: Writes a line in the App log each time a watch connects or disconnects.
+author: Pulse Squared
+permissions:
+  events: [WATCH_CONNECTION_CHANGED]
+strings:
+  en:
+    connected: Watch connected
+    disconnected: Watch disconnected
+  nl:
+    connected: Horloge verbonden
+    disconnected: Horloge niet meer verbonden

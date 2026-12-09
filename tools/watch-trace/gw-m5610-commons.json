@@ -1,0 +1,20 @@
+{
+  "source": "https://commons.wikimedia.org/wiki/File:Casio_GW-M5610_2024-06-30_10.58.50.jpg (CC0, Mykhal).",
+  "note": "Pixel coordinates on that 1024x1024 photo. Polygons are the LEFT half only (x <= the axis), from the top of the axis down to the bottom of the axis; the script mirrors them.",
+  "background": "light",
+  "silhouette_max_v": 140,
+  "ring_hsv": [[[0, 100, 70], [10, 255, 255]], [[170, 100, 70], [180, 255, 255]]],
+  "screen_min_v": 175,
+  "screen_max_s": 60,
+  "case_top": 322,
+  "case_bottom": 690,
+  "guards_y": [345, 688],
+  "buttons_y": [445, 577],
+  "screws": [[390, 289], [390, 745]],
+  "bezel_outer": [[509, 322], [370, 323], [345, 333], [320, 352], [303, 375], [294, 400], [291, 430], [291, 600], [296, 628],
+                  [312, 655], [337, 677], [370, 689], [509, 690]],
+  "bezel_inner": [[509, 361], [390, 361], [365, 368], [350, 380], [342, 395], [340, 412], [340, 598], [343, 615], [352, 630],
+                  [368, 641], [390, 645], [509, 645]],
+  "plate_top": [[509, 320], [383, 320], [392, 358], [509, 358]],
+  "plate_bottom": [[509, 645], [388, 645], [398, 690], [509, 690]]
+}

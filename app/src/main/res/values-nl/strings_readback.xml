@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setting_checking">Wordt gecontroleerd op het horloge</string>
+    <string name="setting_waiting">Wachten op het horloge</string>
+    <string name="setting_result_done">%1$s bewaard en teruggelezen van het horloge.</string>
+    <string name="setting_result_written">%1$s bewaard. Het horloge antwoordde niet op tijd op de controle; kijk op het horloge.</string>
+    <string name="setting_result_unchanged">%1$s staat al zo.</string>
+    <string name="catalog_reason_the_watch_did_not_accept_this">Het horloge nam dit niet aan</string>
+    <string name="catalog_reason_the_watch_gave_no_answer_to_this_change">Het horloge gaf geen antwoord op deze wijziging</string>
+    <string name="catalog_reason_the_watch_did_not_answer_nothing_was_changed">Het horloge antwoordde niet. Er is niets gewijzigd.</string>
+    <string name="catalog_reason_the_watch_is_busy_sending_health_data">het horloge is bezig met gezondheidsgegevens sturen</string>
+    <string name="catalog_reason_no_answer">geen antwoord</string>
+    <string name="catalog_reason_the_answer_is_shorter_than_the_app_knows">het antwoord is korter dan de app kent</string>
+    <string name="catalog_reason_unknown_setting">onbekende instelling</string>
+    <string name="catalog_reason_this_value_is_not_taken_here">Deze waarde is hier niet mogelijk</string>
+    <string name="catalog_reason_the_watch_did_not_take_it_nothing_was_changed">Het horloge nam het niet aan. Er is niets gewijzigd.</string>
+    <string name="catalog_reason_the_change_did_not_go_through">De wijziging is niet gelukt</string>
+    <string name="catalog_reason_this_setting_is_not_in_the_layout_the_app_knows">Deze instelling van dit horloge kan de app nog niet lezen. Er is niets gewijzigd.</string>
+    <string name="catalog_reason_the_change_would_alter_other_bytes_nothing_was_c">De wijziging zou andere waarden raken. Er is niets gewijzigd.</string>
+    <string name="catalog_reason_the_watch_did_not_keep_the_change_check_the_sett">Het horloge heeft de wijziging niet bewaard. Kijk de instelling na op het horloge.</string>
+    <string name="setting_result_unconfirmed">%1$s verstuurd. De app controleert het zo bij het horloge.</string>
+    <string name="catalog_reason_the_watch_asks_to_wait_a_moment">Het horloge vraagt even te wachten</string>
+    <string name="catalog_reason_the_watch_refused_the_change_nothing_was_changed">Het horloge weigerde de wijziging. Er is niets gewijzigd.</string>
+    <string name="write_waiting">Wachten op het horloge</string>
+    <string name="write_waiting_what">Wachten op het horloge: %1$s</string>
+    <string name="write_on_watch">Op het horloge gezet om %1$s</string>
+    <string name="write_on_watch_day">Op het horloge gezet op %1$s</string>
+</resources>

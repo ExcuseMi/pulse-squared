@@ -1,0 +1,109 @@
+package io.github.excusemi.pulsesquared.ui.health
+
+import org.avmedia.gshockapi.model.StepCounterData
+
+/**
+ * The DW-H5600 LifeLog result, kept for the life of the app session so that opening the Health
+ * screen does not start a new watch transfer. Kept for the watch it came from: another watch never sees it.
+ * Cleared only by [clear].
+ */
+internal object H5600Session {
+    /** One LifeLog transfer at a time of a watch not named, shared by the background read and the Update button. */
+    val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Each watch's own flag, by its key: one watch's transfer never makes another watch busy. */
+    private val inFlightBy = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
+
+    /** The transfer flag of the watch with key [key]: its own; no key: [inFlight]. */
+    fun inFlightOf(key: String?): java.util.concurrent.atomic.AtomicBoolean =
+        if (key.isNullOrBlank()) inFlight
+        else inFlightBy.getOrPut(key) { java.util.concurrent.atomic.AtomicBoolean(false) }
+
+    /** Whether a transfer of the watch with key [key] runs; no key: whether any runs. */
+    fun busy(key: String?): Boolean = if (key.isNullOrBlank()) anyInFlight() else inFlightOf(key).get()
+
+    /** Whether any watch's transfer runs. */
+    fun anyInFlight(): Boolean = inFlight.get() || inFlightBy.values.any { it.get() }
+
+    /** When [data] was stored (ms), 0 when empty. */
+    @Volatile
+    var storedAtMs: Long = 0L
+
+    /** Opening the Health screen reads again only after this (the background read keeps it newer). */
+    private const val FRESH_MS = 2 * 60 * 60_000L
+
+    fun isFresh(now: Long = System.currentTimeMillis()): Boolean =
+        data != null && now - storedAtMs < FRESH_MS
+
+    /** Called with the watch's key when a LifeLog read of that watch has just been stored (starts the Home Assistant push). */
+    @Volatile
+    var onDownloaded: ((watch: String) -> Unit)? = null
+
+    /** Called with every stored transfer and the key of the watch it came from: that watch's health history keeps it. */
+    @Volatile
+    var onStored: ((StepCounterData, watch: String) -> Unit)? = null
+
+    /** The screens' watch's key (a test seam): what [data] shows. A transfer is stored under the watch named by its read. */
+    @Volatile
+    var watch: () -> String = { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() }
+
+    /** Each watch's last transfer, by its key: with several watches one watch's read never hides another's. */
+    private val stored = java.util.concurrent.ConcurrentHashMap<String, io.github.excusemi.pulsesquared.watch.StoredValue<StepCounterData>>()
+
+    private val _stored = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** Counts up with every stored transfer: the screens show a background read without reading themselves. */
+    val storedCount: kotlinx.coroutines.flow.StateFlow<Long> = _stored
+
+    /** The last transfer of the connected watch; null for none or when another watch is connected now. */
+    var data: StepCounterData?
+        get() = watch().let { w -> io.github.excusemi.pulsesquared.watch.StoredValue.valueFor(stored[w], w) }
+        set(value) = put(value, watch())
+
+    /** The last transfer of the watch [key] (several watches: any watch's, not only the connected one's). */
+    fun dataOf(key: String): StepCounterData? = io.github.excusemi.pulsesquared.watch.StoredValue.valueFor(stored[key], key)
+
+    /** Keeps [value] as the transfer of the watch with key [w] (taken when its read started); the plugins read it after. */
+    private fun put(value: StepCounterData?, w: String) {
+        val now = System.currentTimeMillis()
+        if (value == null) stored.remove(w) else stored[w] = io.github.excusemi.pulsesquared.watch.StoredValue(value, w, now, confirmed = true)
+        storedAtMs = if (value != null) now else 0L
+        _stored.value = _stored.value + 1
+        if (value != null) {
+            onStored?.invoke(value, w)
+            onDownloaded?.invoke(w)
+        }
+    }
+
+    /**
+     * Lays a new transfer over the stored day (set by the app: [io.github.excusemi.pulsesquared.history.TodayHours] with the
+     * stored hours). Runs off the main thread in [store]; a failure keeps the transfer as it came.
+     */
+    @Volatile
+    var dayMerger: (StepCounterData) -> StepCounterData = { it }
+
+    /**
+     * Lays a new transfer over the stored day of [watch] (set by the app, as [dayMerger] for one watch's history). Null:
+     * [dayMerger].
+     */
+    @Volatile
+    var dayMergerOf: ((StepCounterData, watch: String) -> StepCounterData)? = null
+
+    /**
+     * Stores a new transfer of the watch with key [watch] (taken when its read started, never at its end) merged with
+     * that watch's stored day, so the screen and Home Assistant get one full day.
+     */
+    suspend fun store(fresh: StepCounterData, watch: String): StepCounterData {
+        val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { dayMergerOf?.invoke(fresh, watch) ?: dayMerger(fresh) }.getOrDefault(fresh)
+        }
+        put(merged, watch)
+        // A workout started in the app counts the new heart rate slots (a read brings only the ones since the last).
+        runCatching { io.github.excusemi.pulsesquared.zones.LiveZones.onHeartRateSlots(fresh.h5600?.heartRateSlots.orEmpty()) }
+        return merged
+    }
+
+    fun clear() {
+        data = null
+    }
+}

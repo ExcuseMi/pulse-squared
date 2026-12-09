@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="when_or_join">"; of "</string>
+    <string name="when_or_when">Of als</string>
+    <string name="when_add_or">Of in een ander geval</string>
+    <string name="rules_add_another_when">Nog een als toevoegen</string>
+
+    <string name="rules_s_night">Tijdens de slaapmeting</string>
+    <string name="rules_s_night_before">Vanaf %1$s voor de slaapmeting</string>
+    <string name="rules_s_night_after">Tijdens de slaapmeting en tot %1$s erna</string>
+    <string name="rules_s_night_both">Van %1$s voor de slaapmeting tot %2$s erna</string>
+    <string name="rules_s_after_waking">Binnen %1$s na het wakker worden</string>
+    <string name="rules_s_after_waking_any">Na het wakker worden</string>
+    <string name="rules_s_step_goal">Stappendoel gehaald</string>
+    <string name="rules_s_night_read">Nacht van vannacht ingelezen</string>
+    <string name="rules_t_night_read">nacht gelezen</string>
+    <string name="rules_s_hr_high">Hartslag boven %1$d (tot onder %2$d)</string>
+    <string name="rules_s_hr_high_recent">Hartslag boven %1$d (tot onder %2$d, binnen %3$s)</string>
+    <string name="rules_s_tide_port">Bij een getijdenhaven op het horloge</string>
+    <string name="rules_s_sleep_left">Minder dan %1$s slaap over</string>
+    <string name="rules_s_dark_after">Donker, vanaf %1$s na zonsondergang</string>
+    <string name="rules_s_dark_before">Donker, vanaf %1$s voor zonsondergang</string>
+    <string name="rules_e_night">Uren van de slaapmeting</string>
+    <string name="rules_e_after_waking">Na het wakker worden</string>
+    <string name="rules_e_step_goal">Stappendoel gehaald</string>
+    <string name="rules_e_night_read">Nacht ingelezen</string>
+    <string name="rules_e_hr_high">Hoge hartslag</string>
+    <string name="rules_e_tide_port">Bij een getijdenhaven</string>
+    <string name="rules_e_sleep_left">Minder slaap over dan…</string>
+    <string name="rules_k_night">uren van de slaapmeting</string>
+    <string name="rules_k_waking">wakker worden</string>
+    <string name="rules_k_steps">stappen</string>
+    <string name="rules_k_night_read">nacht van vannacht</string>
+    <string name="rules_k_hr">hartslag</string>
+    <string name="rules_k_sleep_left">resterende slaap</string>
+    <string name="rules_t_before">Voor het begint</string>
+    <string name="rules_t_after">Nadat het eindigt</string>
+    <string name="rules_t_within">Binnen</string>
+    <string name="rules_t_less_than">Minder dan</string>
+    <string name="rules_t_hr_high">Boven (spm)</string>
+    <string name="rules_t_hr_back">Tot onder (spm)</string>
+    <string name="rules_t_hr_recent_sub">Houdt op als de laatste meting ouder is dan dit</string>
+    <string name="rules_t_hr_recent">Recente meting</string>
+    <string name="rules_t_dark_offset">Begint</string>
+    <string name="rules_v_hours">%1$d u</string>
+    <string name="rules_v_hours_minutes">%1$d u %2$d min</string>
+    <string name="rules_v_any_time">Altijd erna</string>
+    <string name="rules_v_none">Geen</string>
+    <string name="rules_v_at_sunset">Bij zonsondergang</string>
+    <string name="rules_v_after_sunset">%1$s na zonsondergang</string>
+    <string name="rules_v_before_sunset">%1$s voor zonsondergang</string>
+
+    <string name="rules_only_when">Alleen als %1$s</string>
+    <string name="rules_always_row">Voorwaarde toevoegen</string>
+    <string name="rules_otherwise">Anders</string>
+    <string name="rules_otherwise_mid">anders</string>
+    <string name="rules_always_mid">altijd</string>
+    <string name="rules_add">Regel toevoegen</string>
+    <string name="rules_rule">Regel</string>
+    <string name="rules_value">Waarde</string>
+    <string name="rules_move_up">Omhoog</string>
+    <string name="rules_move_down">Omlaag</string>
+    <string name="rules_remove">Regel verwijderen</string>
+    <string name="rules_now">Nu</string>
+    <string name="rules_order_note">De eerste regel die klopt, van boven af, telt. Klopt er geen: Anders.</string>
+    <plurals name="rules_summary">
+        <item quantity="one">%1$d regel, anders %2$s</item>
+        <item quantity="other">%1$d regels, anders %2$s</item>
+    </plurals>
+    <string name="rules_summary_none">Altijd %1$s</string>
+    <string name="rules_now_rule">Nu: %1$s, omdat %2$s</string>
+    <string name="rules_now_otherwise">Nu: %1$s, want niets anders is van toepassing</string>
+    <string name="rules_light_on">Aan</string>
+    <string name="rules_light_off">Uit</string>
+    <string name="auto_no_rule">%1$s (geen andere regel geldt)</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasker_event_label">Pulse Squared watch event</string>
+    <string name="tasker_state_label">Pulse Squared watch state</string>
+    <string name="tasker_action_label">Pulse Squared watch action</string>
+</resources>

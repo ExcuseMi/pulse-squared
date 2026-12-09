@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hc_rationale_title">Health Connect en je horloge</string>
+    <string name="hc_rationale_text">Pulse Squared kopieert de gezondheidsgegevens die je horloge meet naar Health Connect, zodat andere apps (bijvoorbeeld Google Fit) ze kunnen tonen: stappen per uur, hartslag, rusthartslag, bloedzuurstof, slaap met de fasen en de ademhaling, en trainingen met hun energie en afstand.\n\nDe app leest nooit uit Health Connect, en er wordt niets ergens anders naartoe gestuurd. Elk gegeven wordt één keer geschreven en bijgewerkt als het horloge een gewijzigde waarde meldt.\n\nJe kunt dit op elk moment uitzetten in de app (App-instellingen, Plug-ins, Health Connect) en de toestemmingen intrekken in Health Connect. Gegevens die al geschreven zijn, blijven in Health Connect tot je ze daar wist.</string>
+</resources>

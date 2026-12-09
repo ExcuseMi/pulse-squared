@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="testnotif_title">Testmelding</string>
+    <string name="testnotif_type">Soort</string>
+    <string name="testnotif_type_generic">Overig</string>
+    <string name="testnotif_type_call_urgent">Inkomende oproep</string>
+    <string name="testnotif_type_call">Gemiste oproep</string>
+    <string name="testnotif_type_email">Voicemail</string>
+    <string name="testnotif_type_message">Bericht</string>
+    <string name="testnotif_type_calendar">Agenda en wekker</string>
+    <string name="testnotif_type_email_sms">E-mail</string>
+    <string name="testnotif_field_title">Titel</string>
+    <string name="testnotif_text">Tekst</string>
+    <string name="testnotif_too_long">Te lang om te versturen</string>
+    <string name="testnotif_send">Naar het horloge sturen</string>
+    <string name="testnotif_sending">Versturen…</string>
+    <string name="testnotif_sent">Verstuurd: het horloge heeft hem ontvangen</string>
+    <string name="testnotif_not_reached">Niet bij het horloge aangekomen: %1$s</string>
+    <string name="testnotif_why_held">het horloge nam hem niet op tijd aan</string>
+    <string name="testnotif_why_write">het schrijven naar het horloge mislukte</string>
+    <string name="testnotif_why_empty">niets te versturen</string>
+    <string name="testnotif_why_error">een fout in de app</string>
+    <string name="testnotif_not_connected">Geen horloge verbonden</string>
+    <string name="testnotif_not_supported">Dit horloge kan geen meldingen van de telefoon tonen</string>
+    <string name="testnotif_note">Gaat naar het horloge zoals een melding van je telefoon. Een lange tekst wordt op het horloge ingekort.</string>
+    <string name="testnotif_default_title">Test</string>
+    <string name="testnotif_default_text">Een testmelding van de app.</string>
+    <string name="testnotif_default_short">Test</string>
+    <string name="testnotif_page">Testmelding versturen</string>
+    <string name="testnotif_page_sub">Probeer een melding en haar meldingspatroon op het horloge</string>
+</resources>

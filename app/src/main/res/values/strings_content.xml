@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="content_title">On the watch</string>
+    <string name="content_row_sub">Which feature fills each slot</string>
+    <string name="content_slot_face">Watch face</string>
+    <string name="content_slot_custom_item">Custom face item</string>
+    <string name="content_slot_tide_port">Tide port %1$d</string>
+    <string name="content_slot_world_city">World city %1$d</string>
+    <string name="content_slot_alarm">Alarm %1$d</string>
+    <string name="content_slot_watch_reminder">Reminder %1$d</string>
+    <string name="content_filled_by">Filled by %1$s</string>
+    <string name="content_filled_by_off">Filled by %1$s (off now)</string>
+    <string name="content_left_as_set">Left as set on the watch</string>
+    <string name="content_nobody">Nobody: leave as on the watch</string>
+    <string name="content_pick">Who fills this</string>
+    <string name="content_only_builtin">Only %1$s can fill this slot. Once a plugin that puts content on the watch is installed, you can choose it here.</string>
+    <string name="content_empty">The app fills nothing on this watch.</string>
+    <string name="content_tide_not_sent">Tide port not sent: %1$s</string>
+    <string name="content_tide_fact_high">High tide within 1 h</string>
+    <string name="content_tide_fact_low">Low tide within 1 h</string>
+    <string name="content_tide_fact_area">In the tide area</string>
+    <string name="content_tide_fact_area_about">As the automatic watch face uses it: at a tide port on the watch or inside its area</string>
+    <string name="content_face_home">The face and its routines</string>
+    <string name="content_face_home_sub">In Watch settings</string>
+</resources>

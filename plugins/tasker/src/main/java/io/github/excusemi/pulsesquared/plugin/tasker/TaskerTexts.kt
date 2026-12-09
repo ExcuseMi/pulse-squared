@@ -1,0 +1,126 @@
+package io.github.excusemi.pulsesquared.plugin.tasker
+
+import io.github.excusemi.pulsesquared.plugin.api.PluginHost
+import io.github.excusemi.pulsesquared.plugin.api.PluginStrings
+
+/** The plugin's own texts in English and Dutch ([io.github.excusemi.pulsesquared.plugin.api.WatchPlugin.strings]). */
+internal object TaskerTexts {
+    val EN = mapOf(
+        "turn_on" to "Turn on the Tasker plugin in Pulse Squared to pick a watch.",
+        "watch" to "Watch",
+        "connected_watch" to "Connected watch",
+        "while" to "While",
+        "when" to "When",
+        "level" to "Level ({unit})",
+        "save" to "Save",
+        "do" to "Do",
+        "title" to "Title",
+        "text" to "Text",
+        "label" to "Label (the line that says where it is from)",
+        "type" to "Type",
+        "setting" to "Setting",
+        "no_alarm" to "This watch has no alarm or timer the app can set.",
+        "no_settings" to "No settings known for this watch yet: connect it once.",
+        "value_range" to "Value ({min} to {max}) or a %variable",
+        "value" to "Value or a %variable",
+        "time" to "Time HH:MM or a %variable",
+        "plugin.summary" to "Watch events and actions for Tasker, MacroDroid and Automate",
+        "plugin.description" to "Lets Tasker and apps like it react to your watch: a button press, a connection, a step goal, a heart rate or battery level, a stored workout. Their tasks can send notifications to the watch, change its settings and read its values, with the result in variables.",
+        "plugin.setup_needs" to "Tasker, MacroDroid or Automate",
+        "status.ready" to "Ready for Tasker",
+        "event.button" to "Watch button pressed",
+        "event.connected" to "Watch connected",
+        "event.disconnected" to "Watch disconnected",
+        "event.step_goal" to "Step goal reached",
+        "event.hr_above" to "Heart rate above",
+        "event.hr_below" to "Heart rate below",
+        "event.workout" to "Workout stored",
+        "event.battery_below" to "Watch battery below",
+        "event.health_read" to "Health read done",
+        "action.notify" to "Send a notification",
+        "action.setting" to "Change a watch setting",
+        "action.alarm" to "Set an alarm or timer",
+        "action.read" to "Read the watch values now",
+        "action.run_task" to "Run a Tasker task",
+        "action.run_task.about" to "Tasker runs the task by its name, with the trigger in %par1. In Tasker: Preferences > Misc > Allow External Access.",
+        "action.run_task.field" to "Task name",
+        "action.trigger" to "Fire a Pulse Squared trigger",
+        "trigger_id" to "Trigger id (lower case letters, digits and _)",
+        "trigger_name" to "Name in Pulse Squared",
+        "trigger_fields" to "Fields, one name=value per line (optional)",
+        "trigger_note" to "In Pulse Squared, pick it under Tasker when you choose what starts a routine. Fields fill {name} in the actions' texts.",
+        "blurb.trigger" to "Trigger {name}",
+        "blurb.connected_watch" to "connected watch",
+        "blurb.event" to "{event}{threshold}, {watch}",
+        "blurb.notify" to "Notify {watch}: {title}",
+        "blurb.set" to "Set {setting} to {value}, {watch}",
+        "blurb.read" to "Read values now, {watch}",
+        "plugin.sends_to.0" to "Tasker and apps on this phone that you set up",
+        "plugin.stores.0" to "The event, state and action settings you make in those apps (kept by them)",
+    )
+    val NL = mapOf(
+        "turn_on" to "Zet de Tasker-plug-in aan in Pulse Squared om een horloge te kiezen.",
+        "watch" to "Horloge",
+        "connected_watch" to "Verbonden horloge",
+        "while" to "Zolang",
+        "when" to "Wanneer",
+        "level" to "Niveau ({unit})",
+        "save" to "Bewaren",
+        "do" to "Doen",
+        "title" to "Titel",
+        "text" to "Tekst",
+        "label" to "Label (de regel die zegt waar het vandaan komt)",
+        "type" to "Soort",
+        "setting" to "Instelling",
+        "no_alarm" to "Dit horloge heeft geen wekker of timer die de app kan zetten.",
+        "no_settings" to "Nog geen instellingen bekend voor dit horloge: verbind het een keer.",
+        "value_range" to "Waarde ({min} tot {max}) of een %variabele",
+        "value" to "Waarde of een %variabele",
+        "time" to "Tijd UU:MM of een %variabele",
+        "plugin.summary" to "Horloge-events en acties voor Tasker, MacroDroid en Automate",
+        "plugin.description" to "Laat Tasker en gelijkaardige apps reageren op je horloge: een druk op de knop, een verbinding, een stappendoel, een hartslag of batterijniveau, een bewaarde training. Hun taken kunnen meldingen naar het horloge sturen, de instellingen wijzigen en de waarden lezen, met het resultaat in variabelen.",
+        "plugin.setup_needs" to "Tasker, MacroDroid of Automate",
+        "status.ready" to "Klaar voor Tasker",
+        "event.button" to "Knop van het horloge ingedrukt",
+        "event.connected" to "Horloge verbonden",
+        "event.disconnected" to "Horloge niet meer verbonden",
+        "event.step_goal" to "Stappendoel gehaald",
+        "event.hr_above" to "Hartslag boven",
+        "event.hr_below" to "Hartslag onder",
+        "event.workout" to "Training bewaard",
+        "event.battery_below" to "Batterij van het horloge onder",
+        "event.health_read" to "Gezondheidsdata gelezen",
+        "action.notify" to "Een melding sturen",
+        "action.setting" to "Een instelling van het horloge wijzigen",
+        "action.alarm" to "Een alarm of timer zetten",
+        "action.read" to "De waarden van het horloge nu lezen",
+        "action.run_task" to "Een Tasker-taak uitvoeren",
+        "action.run_task.about" to "Tasker voert de taak uit op naam, met de trigger in %par1. In Tasker: Voorkeuren > Diversen > Externe toegang toestaan.",
+        "action.run_task.field" to "Naam van de taak",
+        "action.trigger" to "Een Pulse Squared-trigger afvuren",
+        "trigger_id" to "Trigger-id (kleine letters, cijfers en _)",
+        "trigger_name" to "Naam in Pulse Squared",
+        "trigger_fields" to "Velden, een naam=waarde per regel (mag leeg)",
+        "trigger_note" to "Kies hem in Pulse Squared onder Tasker als je kiest waarmee een routine start. Velden vullen {name} in de teksten van de acties.",
+        "blurb.trigger" to "Trigger {name}",
+        "blurb.connected_watch" to "verbonden horloge",
+        "blurb.event" to "{event}{threshold}, {watch}",
+        "blurb.notify" to "Melding naar {watch}: {title}",
+        "blurb.set" to "{setting} op {value}, {watch}",
+        "blurb.read" to "Waarden nu lezen, {watch}",
+        "plugin.sends_to.0" to "Tasker en apps op deze telefoon die je instelt",
+        "plugin.stores.0" to "De instellingen van events, toestanden en acties die je in die apps maakt (die apps bewaren ze)",
+    )
+    val TABLE = mapOf("en" to EN, "nl" to NL)
+
+    /** English, for the pure parts and their tests. */
+    fun english(key: String, args: Map<String, Any?>): String = PluginStrings(TABLE, listOf("en")).t(key, args)
+
+    /** In the app's language: the host's when the plugin is on, else the phone's. */
+    fun of(host: PluginHost?): (String, Map<String, Any?>) -> String = { k, a ->
+        host?.t(k, a)?.takeIf { it != k } ?: PluginStrings(TABLE, listOf(java.util.Locale.getDefault().toLanguageTag())).t(k, a)
+    }
+}
+
+/** A text of the Tasker editors in the app's language. */
+internal fun tr(key: String, args: Map<String, Any?> = emptyMap()): String = TaskerTexts.of(AndroidSignals.host)(key, args)

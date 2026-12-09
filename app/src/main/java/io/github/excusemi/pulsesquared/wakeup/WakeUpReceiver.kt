@@ -1,0 +1,104 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
+
+/**
+ * The alarm's broadcasts and what plans it again. The alarm (its time, its early window, a snooze or a deadline) goes
+ * straight to [WakeUpService] while the broadcast still lets the app start a foreground service, also from a stopped
+ * process and in Doze; when Android refuses, the event is handled here and a ringing notification stands in.
+ * Boot, a new time or time zone, the exact alarm permission and an app update plan again: short here, and a job
+ * ([WakeUpReplanWorker]) holds the process when it takes longer.
+ */
+class WakeUpReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Direct boot aware: before the first unlock after a restart only the kept copy may be read ([LockedWakeUp]).
+        if (LockedWakeUp.locked(context)) {
+            LockedWakeUp.onLockedAlarm(context, intent.action, intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0))
+            return
+        }
+        // A process that started locked: the app's start comes first (normally at the unlock already).
+        io.github.excusemi.pulsesquared.GShockApplication.ensureStarted(context)
+        if (intent.action == WakeUpRuntime.ACTION_WATCH) {
+            // The watch's alarms change by time alone (a wake-up passed or came within a day): written now.
+            AppLog.log(LogSource.App, "Wake-up alarms: the watch's alarms are due to change")
+            io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.replanAsync(context, "the alarms due to change by time")
+            return
+        }
+        val event = WakeUpRuntime.eventOf(intent.action, intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0), intent.getBooleanExtra(WakeUpRuntime.EXTRA_PHONE, true))
+        if (event != null) {
+            deliver(context, event)
+            return
+        }
+        if (intent.action !in REPLAN) return
+        val pending = goAsync()
+        scope.launch {
+            try {
+                val work = async { WakeUpRuntime.replan(context) }
+                if (withTimeoutOrNull(BUDGET_MS) { work.await() } == null) WakeUpReplanWorker.enqueue(context)
+            } catch (e: Exception) {
+                Timber.w(e, "Wake-up: planning after a broadcast failed")
+                WakeUpReplanWorker.enqueue(context)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val BUDGET_MS = 7_000L
+        val REPLAN = setOf(
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+        )
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        /** One path for every alarm event: the service, or (refused) the event here and a ringing notification. */
+        fun deliver(context: Context, event: WakeEvent) {
+            if (WakeUpService.start(context, event)) return
+            AppLog.log(LogSource.App, "Wake-up: service refused, notification instead")
+            val state = WakeUpRuntime.controller(context).handle(event)
+            if (state is WakeState.Ringing) WakeUpNotifications.fallback(context, state)
+            if (state is WakeState.Buzzing) {
+                AppLog.log(LogSource.App, "Wake-up: the watch could not be made to buzz (no service); its own alarms ring")
+                WakeUpRuntime.note(context, state.alarm, MorningWhat.NO_WATCH)
+            }
+        }
+    }
+}
+
+/** Plans the wake-up again when its receiver ran out of time. Expedited from Android 12, so it runs in Doze too. */
+class WakeUpReplanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        WakeUpRuntime.replan(applicationContext)
+        Result.success()
+    } catch (e: Exception) {
+        Timber.w(e, "Wake-up: planning failed")
+        Result.retry()
+    }
+
+    companion object {
+        fun enqueue(context: Context) {
+            val request = OneTimeWorkRequestBuilder<WakeUpReplanWorker>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            WorkManager.getInstance(context).enqueueUniqueWork("wake-up-replan", ExistingWorkPolicy.REPLACE, request.build())
+        }
+    }
+}

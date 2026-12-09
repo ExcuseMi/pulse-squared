@@ -1,0 +1,199 @@
+## states: start
+connected connected watch null -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected connected watch 20 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected connected watch 100 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a null -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a 20 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a 100 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected b null -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected b 20 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected b 100 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected z null -> false {}
+connected z 20 -> false {}
+connected z 100 -> false {}
+step_goal connected watch null -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal connected watch 20 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal connected watch 100 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a null -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a 20 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a 100 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal z null -> null {}
+step_goal z 20 -> null {}
+step_goal z 100 -> null {}
+hr_above connected watch null -> null {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above connected watch 20 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above connected watch 100 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a null -> null {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a 20 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a 100 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above z null -> null {}
+hr_above z 20 -> null {}
+hr_above z 100 -> null {}
+hr_below connected watch null -> null {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below connected watch 20 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below connected watch 100 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a null -> null {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a 20 -> false {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a 100 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below z null -> null {}
+hr_below z 20 -> null {}
+hr_below z 100 -> null {}
+battery_below connected watch null -> null {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below connected watch 20 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below connected watch 100 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a null -> null {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a 20 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a 100 -> true {%gs_battery=15, %gs_hr=72, %gs_step_goal=10000, %gs_steps=9800, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below b 20 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below b 100 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below z null -> null {}
+battery_below z 20 -> null {}
+battery_below z 100 -> null {}
+## actions: start
+connected watch -> AA:01 {%gs_error=, %gs_result=ok}
+a -> AA:01 {%gs_error=, %gs_result=ok}
+b -> BB:02 {%gs_error=, %gs_result=ok}
+z -> BB:02 {%gs_error=invalid: z is not paired, %gs_result=failed}
+## states: new values
+connected connected watch null -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected connected watch 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected connected watch 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a null -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected b null -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected b 20 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected b 100 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected z null -> false {}
+connected z 20 -> false {}
+connected z 100 -> false {}
+step_goal connected watch null -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal connected watch 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal connected watch 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a null -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal z null -> null {}
+step_goal z 20 -> null {}
+step_goal z 100 -> null {}
+hr_above connected watch null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above connected watch 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above connected watch 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above z null -> null {}
+hr_above z 20 -> null {}
+hr_above z 100 -> null {}
+hr_below connected watch null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below connected watch 20 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below connected watch 100 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a 20 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a 100 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below z null -> null {}
+hr_below z 20 -> null {}
+hr_below z 100 -> null {}
+battery_below connected watch null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below connected watch 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below connected watch 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below b 20 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below b 100 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below z null -> null {}
+battery_below z 20 -> null {}
+battery_below z 100 -> null {}
+## states: the other watch connected
+connected connected watch null -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected connected watch 20 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected connected watch 100 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected a null -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a 20 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected a 100 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+connected b null -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected b 20 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected b 100 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+connected z null -> false {}
+connected z 20 -> false {}
+connected z 100 -> false {}
+step_goal connected watch null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal connected watch 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal connected watch 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal a null -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+step_goal b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+step_goal z null -> null {}
+step_goal z 20 -> null {}
+step_goal z 100 -> null {}
+hr_above connected watch null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above connected watch 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above connected watch 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above a null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_above b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_above z null -> null {}
+hr_above z 20 -> null {}
+hr_above z 100 -> null {}
+hr_below connected watch null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below connected watch 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below connected watch 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below a null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a 20 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below a 100 -> false {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+hr_below b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below b 20 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below b 100 -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+hr_below z null -> null {}
+hr_below z 20 -> null {}
+hr_below z 100 -> null {}
+battery_below connected watch null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below connected watch 20 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below connected watch 100 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below a null -> null {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a 20 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below a 100 -> true {%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01}
+battery_below b null -> null {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below b 20 -> false {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below b 100 -> true {%gs_battery=60, %gs_steps=1200, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02}
+battery_below z null -> null {}
+battery_below z 20 -> null {}
+battery_below z 100 -> null {}
+## actions: the other watch connected
+connected watch -> BB:02 {%gs_error=, %gs_result=ok}
+a -> AA:01 {%gs_error=, %gs_result=ok}
+b -> BB:02 {%gs_error=, %gs_result=ok}
+z -> BB:02 {%gs_error=invalid: z is not paired, %gs_result=failed}
+## events
+{%gs_time=(time), %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01, gs.source=button, gs.watch=AA:01}
+{%gs_battery=14, %gs_hr=140, %gs_step_goal=10000, %gs_steps=10100, %gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01, gs.before.health.hr_recent_avg=72, gs.before.health.step_goal=10000, gs.before.health.steps_today=9800, gs.before.watch.battery=15, gs.now.health.hr_recent_avg=140, gs.now.health.steps_today=10100, gs.now.watch.battery=14, gs.source=values, gs.watch=AA:01}
+{%gs_watch=CASIO GBX-H5600, %gs_watch_id=AA:01, gs.source=disconnected, gs.watch=AA:01}
+{%gs_connection=user, %gs_watch=CASIO GW-B5600, %gs_watch_id=BB:02, gs.source=connected, gs.watch=BB:02}
+state changes 3

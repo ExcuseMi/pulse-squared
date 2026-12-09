@@ -1,0 +1,181 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import io.github.excusemi.pulsesquared.R
+
+/** The alarm's notifications: the ringing one (full screen over the lock screen), the quiet one, and the fallbacks. */
+object WakeUpNotifications {
+    const val ID_SERVICE = 4701
+    const val ID_FALLBACK = 4702
+    const val ID_INFO = 4703
+    const val RINGING = "wake_up_ringing"
+    private const val QUIET = "wake_up_quiet"
+    const val INFO = "wake_up_info"
+    private const val FALLBACK = "wake_up_fallback"
+
+    private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+
+    /** The alarm's channels (also for [LockedWakeUpService]). */
+    fun ensureChannels(context: Context) = channels(context)
+
+    private fun channels(context: Context) {
+        val m = manager(context) ?: return
+        m.createNotificationChannel(NotificationChannel(RINGING, context.getString(R.string.wakeup_channel_ringing), NotificationManager.IMPORTANCE_HIGH).apply {
+            // The service plays the sound and vibrates itself, rising.
+            setSound(null, null)
+            enableVibration(false)
+            setBypassDnd(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
+        m.createNotificationChannel(NotificationChannel(QUIET, context.getString(R.string.wakeup_channel_quiet), NotificationManager.IMPORTANCE_LOW))
+        m.createNotificationChannel(NotificationChannel(INFO, context.getString(R.string.wakeup_channel_info), NotificationManager.IMPORTANCE_DEFAULT))
+        m.createNotificationChannel(NotificationChannel(FALLBACK, context.getString(R.string.wakeup_channel_fallback), NotificationManager.IMPORTANCE_HIGH).apply {
+            // Only when the service could not start: the notification itself must ring.
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: Uri.EMPTY,
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            enableVibration(true)
+            setBypassDnd(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
+    }
+
+    /** True when Android lets the alarm open its screen over the lock screen. */
+    fun canFullScreen(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || manager(context)?.canUseFullScreenIntent() == true
+
+    private fun screen(context: Context): PendingIntent = PendingIntent.getActivity(
+        context, 45, Intent(context, WakeUpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun snooze(context: Context): PendingIntent = PendingIntent.getService(
+        context, 46, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SNOOZE),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun stop(context: Context): PendingIntent = PendingIntent.getService(
+        context, 49, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_STOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun answer(context: Context): PendingIntent = PendingIntent.getService(
+        context, 51, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_AWAKE),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun noMoreAsks(context: Context): PendingIntent = PendingIntent.getService(
+        context, 52, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_NO_MORE_ASKS),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** "Are you awake?": heads-up over the lock screen (full screen when allowed) with "I'm awake" and "Don't ask again this morning". */
+    private fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder {
+        val text = context.getString(R.string.wakeup_awake_ask_text, WakeUpRuntime.clock(context, asked + WakeUpMachine.ANSWER))
+        val b = NotificationCompat.Builder(context, RINGING)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(R.string.wakeup_awake_ask))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(screen(context))
+            .addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
+            .addAction(0, context.getString(R.string.wakeup_awake_no_more), noMoreAsks(context))
+        if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
+        return b
+    }
+
+    private fun ringingBuilder(context: Context, s: WakeState.Ringing, channel: String): NotificationCompat.Builder {
+        channels(context)
+        val title = if (s.stillInBed) context.getString(R.string.wakeup_still_in_bed)
+            else context.getString(R.string.wakeup_ringing_title, WakeUpRuntime.clock(context, s.alarm))
+        val b = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(title)
+            .setContentText(context.getString(if (WakeUpStore(context).heavyFor(s.alarm)) R.string.wakeup_ringing_text_heavy else R.string.wakeup_ringing_text))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(screen(context))
+        // Without the full-screen permission it shows as a heads-up notification that opens the alarm screen.
+        if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
+        if (!s.stillInBed && s.snoozesLeft > 0) b.addAction(0, context.getString(R.string.wakeup_snooze_short), snooze(context))
+        return b
+    }
+
+    /** The service's notification for [s]. */
+    fun service(context: Context, s: WakeState): Notification {
+        if (s is WakeState.Ringing) return ringingBuilder(context, s, RINGING).build()
+        channels(context)
+        if (s is WakeState.AwakeCheck && s.asked != null) return askBuilder(context, s, s.asked).build()
+        if (s is WakeState.Buzzing) {
+            // The phone stays silent: the watch buzzes; Stop here or on the watch.
+            val text = if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + WakeUpMachine.PHONE_AFTER))
+                else context.getString(R.string.wakeup_buzz_note)
+            return NotificationCompat.Builder(context, QUIET)
+                .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+                .setContentTitle(context.getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(context, s.alarm)))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setOngoing(true)
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .addAction(0, context.getString(R.string.wakeup_stop), stop(context))
+                .setContentIntent(open(context))
+                .build()
+        }
+        val text = when (s) {
+            is WakeState.Early -> context.getString(if (s.phone) R.string.wakeup_quiet_early_phone else R.string.wakeup_quiet_early, WakeUpRuntime.clock(context, s.alarm),
+                WakeUpRuntime.clock(context, s.alarm + WakeUpMachine.PHONE_AFTER))
+            is WakeState.Checking -> context.getString(if (s.byWatch) R.string.wakeup_quiet_checking_watch else R.string.wakeup_quiet_checking, WakeUpRuntime.clock(context, s.dismissed + WakeUpMachine.CHECK))
+            is WakeState.AwakeCheck -> context.getString(R.string.wakeup_quiet_awake, WakeUpRuntime.clock(context, s.until))
+            else -> context.getString(R.string.wakeup_title)
+        }
+        return NotificationCompat.Builder(context, QUIET)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(R.string.wakeup_title))
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(screen(context))
+            .build()
+    }
+
+    private fun open(context: Context): PendingIntent? = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?.let { PendingIntent.getActivity(context, 50, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+
+    /** The service could not start: a notification that rings by itself and opens the alarm screen. */
+    fun fallback(context: Context, s: WakeState.Ringing) {
+        runCatching { manager(context)?.notify(ID_FALLBACK, ringingBuilder(context, s, FALLBACK).setOngoing(false).setAutoCancel(true).build()) }
+    }
+
+    fun cancelFallback(context: Context) { runCatching { manager(context)?.cancel(ID_FALLBACK) } }
+
+    /** A gentle line: the ringing stopped at its cap, or the alarm was missed. */
+    fun info(context: Context, title: String, text: String) {
+        channels(context)
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.let { PendingIntent.getActivity(context, 47, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        val n = NotificationCompat.Builder(context, INFO)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager(context)?.notify(ID_INFO, n) }
+    }
+}

@@ -1,0 +1,240 @@
+package io.github.excusemi.pulsesquared.search
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import io.github.excusemi.pulsesquared.MainRoutes
+import io.github.excusemi.pulsesquared.Screens
+import io.github.excusemi.pulsesquared.TabCaps
+import io.github.excusemi.pulsesquared.catalog.TestCaps
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The search index: every settings page registers rows, the words and their synonyms in English and Dutch, per watch. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class SearchIndexTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    private val data = SearchData(
+        sources = listOf(
+            SearchSource("app:calendar/phone:1", "Family", "Calendars", "app:calendar", calendar = true),
+            SearchSource("js:weather/rain_ahead", "Rain ahead", "Weather", "js:weather"),
+            SearchSource("app:health/battery", "Watch battery low", "Health alerts", "app:health"),
+            SearchSource("app:ntfy/pulse", "pulse-squared", "ntfy", "app:ntfy"),
+        ),
+        routines = listOf("b1" to "Rain within 15 min"),
+        conditions = listOf(SearchCondition("js:weather/rain_within_30", "Rain within 30 min", "Weather", "js:weather"),
+            SearchCondition("plugin:home_assistant/door", "Front door open", "Home Assistant", "plugin:home_assistant")),
+        plugins = listOf(SearchPlugin("home_assistant", "Home Assistant", connection = true),
+            SearchPlugin("gh", "GitHub notifications", listOf("Token", "Repositories"), host = "jsruntime")),
+        places = listOf("home" to "Home", "a1" to "Gym"),
+        slots = listOf("FACE" to "Watch face", "TIDE_PORT:1" to "Tide port 1"),
+    )
+    private val h5600 = SearchWatch("GBX-H5600", 1, TabCaps(tide = true, worldCities = true), TestCaps.H5600_PLAIN, button = true)
+    private fun index(watch: SearchWatch = h5600) = SearchRegistry.build(SearchContext(context, watch, data))
+    private fun find(q: String, watch: SearchWatch = h5600) = SearchIndex.search(index(watch), q)
+
+    /** A settings page that registers nothing fails here, and so does a new route that is neither a settings page nor said not to be. */
+    @Test fun everySettingsPageRegistersRows() {
+        val c = SearchContext(context, h5600, data)
+        for (p in SearchRegistry.pages) assertTrue("${p.javaClass.simpleName} registers nothing", p.entries(c).isNotEmpty())
+        val all = index()
+        val routes = (MainRoutes.tabRoots + MainRoutes.subPages + MainRoutes.appPages).map { SearchRegistry.base(it.route) }.toSet() - SearchRegistry.NOT_SETTINGS
+        val found = all.map { SearchRegistry.base(it.route) }.toSet()
+        assertEquals("settings pages without a row in search", emptySet<String>(), routes - found)
+        val declared = SearchRegistry.pages.flatMap { it.routes }.map(SearchRegistry::base).toSet()
+        assertEquals("settings pages no contributor declares", emptySet<String>(), routes - declared)
+        // Keys are unique per page: a result opens one row.
+        for (p in SearchRegistry.pages) p.entries(c).let { e -> assertEquals(p.javaClass.simpleName, e.size, e.distinctBy { it.key + "@" + it.route }.size) }
+    }
+
+    @Test fun theTestNotificationIsOnTheWatchTab() {
+        val row = find("Send a test notification").first()
+        assertEquals("device/test_notification", row.key)
+        assertEquals(Screens.Device.route, row.route)
+        assertTrue(find("Alert pattern").any { it.key == "testnotif/pattern" && it.route == Screens.TestNotification.route })
+    }
+
+    @Test fun theCatalogIsFoundWithoutAnyWorkOfItsOwn() {
+        // Every catalog setting this watch has is in the index, with its option values.
+        val light = find("Light duration").first()
+        assertEquals(SearchKeys.catalog("light_duration"), light.key)
+        assertEquals(Screens.WatchSettings.route, light.route)
+        assertEquals(listOf("Watch", "Watch settings", "Light"), light.path)
+        assertTrue(light.words.containsAll(listOf("Short", "Long")))
+        // An option value finds its setting.
+        assertTrue(find("long").any { it.key == SearchKeys.catalog("light_duration") })
+    }
+
+    @Test fun synonymsInEnglishAndDutch() {
+        assertTrue("trillen finds vibration", find("trillen").any { it.key == "device/watch_sound" })
+        assertTrue("buzz finds vibration", find("buzz").any { it.key == "device/watch_sound" })
+        assertTrue("DND finds Do Not Disturb", find("DND").any { it.key == SearchKeys.phone(io.github.excusemi.pulsesquared.phoneevents.PhoneSource.DND) })
+        assertTrue("niet storen finds Do Not Disturb", find("niet storen").any { it.title.contains("Do Not Disturb") })
+        assertTrue("vrije dag finds the weekend", find("vrije dag").any { it.key == "freedays/weekend" })
+        assertTrue("licht finds the light", find("licht").any { it.key == SearchKeys.catalog("auto_light") })
+        assertTrue("weekend", find("weekend").any { it.key == "settings/days_off" })
+    }
+
+    /** The watch's countdown timer is found by name and by countdown, on its own page from the Watch tab. */
+    @Test fun theTimerIsFound() {
+        val key = io.github.excusemi.pulsesquared.ui.alarms.TIMER_SEARCH_KEY
+        val hit = find("Timer").first()
+        assertEquals(key, hit.key)
+        assertEquals(Screens.WatchTimer.route, hit.route)
+        assertEquals(listOf("Watch"), hit.path)
+        assertTrue(find("timer").any { it.key == key })
+        assertTrue(find("countdown").any { it.key == key })
+        // A watch without the timer setting has no row for it.
+        assertFalse(find("Timer", h5600.copy(catalog = setOf(io.github.excusemi.pulsesquared.catalog.Capabilities.CODED_SETTINGS))).any { it.key == key })
+    }
+
+    @Test @Config(qualifiers = "+nl") fun theTimerIsFoundInDutch() {
+        val key = io.github.excusemi.pulsesquared.ui.alarms.TIMER_SEARCH_KEY
+        assertTrue(find("timer").any { it.key == key })
+        assertTrue(find("aftellen").any { it.key == key })
+    }
+
+    /** Edit Today is found by its name and opens the Today tab, where its button is marked. */
+    @Test fun editTodayIsFound() {
+        val hit = find("Edit Today").first()
+        assertEquals(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, hit.key)
+        assertEquals(Screens.Today.route, hit.route)
+        assertEquals(Screens.Today.route, hit.tab)
+        assertTrue(find("half width").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
+        val classic = SearchWatch("GMW-B5000", 1, TabCaps(health = false), TestCaps.of("GMW-B5000"))
+        assertFalse(index(classic).any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
+    }
+
+    @Test @Config(qualifiers = "+nl") fun editTodayIsFoundInDutch() {
+        assertEquals(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, find("Vandaag aanpassen").first().key)
+    }
+
+    /** Watch controls (the top bar's sheet) is found by its name on the Watch tab; its result opens the sheet. */
+    @Test fun watchControlsIsFound() {
+        val key = io.github.excusemi.pulsesquared.ui.device.WATCH_CONTROLS_SEARCH_KEY
+        val hit = find("Watch controls").first()
+        assertEquals(key, hit.key)
+        assertEquals(listOf("Watch"), hit.path)
+        assertEquals(Screens.Device.route, hit.tab)
+    }
+
+    @Test @Config(qualifiers = "+nl") fun watchControlsIsFoundInDutch() =
+        assertEquals(io.github.excusemi.pulsesquared.ui.device.WATCH_CONTROLS_SEARCH_KEY, find("Horlogebediening").first().key)
+
+    @Test fun healthConnectIsFoundInYourData() {
+        val hit = find("Health Connect").first { it.key == "settings/health-connect" }
+        assertEquals(listOf("App settings", "Your data"), hit.path)
+        assertTrue(find("heart rate").any { it.key == "settings/health-connect" })
+    }
+
+    @Test @Config(qualifiers = "+nl") fun healthConnectIsFoundInDutch() {
+        assertTrue(find("Health Connect").any { it.key == "settings/health-connect" })
+        assertTrue(find("hartslag").any { it.key == "settings/health-connect" })
+    }
+
+    @Test fun onlyInTheListIsAPatternToFind() {
+        assertTrue(find("only in the list").any { it.key == "buzz/list" })
+    }
+
+    @Test fun kindsByNameRoutinesConditionsPluginsPlaces() {
+        assertEquals(SearchKeys.source("app:calendar/phone:1"), find("Family").first().key)
+        assertEquals(listOf("Watch", "Notifications", "Calendars"), find("Family").first().path)
+        assertEquals(SearchKeys.routine("b1"), find("Rain within 15").first().key)
+        assertTrue(find("front door").any { it.route == Screens.Plugin.route("home_assistant") && it.icon == SearchIcon.CONDITION })
+        assertTrue(find("token").any { it.route == Screens.UserPlugin.route("jsruntime", "gh") })
+        assertEquals(SearchKeys.place("a1"), find("gym").first().key)
+        assertTrue(find("tide port").any { it.key == SearchKeys.slot("TIDE_PORT:1") })
+    }
+
+    /** Activity and Profile and goals left the top bar: search finds both in App settings. */
+    @Test fun activityAndProfileAreInAppSettings() {
+        val activity = find("Activity").first { it.key == "settings/activity" }
+        assertEquals(Screens.Settings.route, activity.route)
+        assertEquals(listOf("App settings"), activity.path)
+        assertTrue(find("Profile and goals").any { it.key == "settings/profile" && it.route == Screens.Settings.route })
+    }
+
+    @Test fun onlyWhatThisWatchHas() {
+        val classic = SearchWatch("GMW-B5000", 1, TabCaps(health = false, worldCities = true, alarmCount = 5), TestCaps.of("GMW-B5000"))
+        assertFalse("no profile without health data", index(classic).any { it.key == "settings/profile" })
+        assertFalse("no step goal on a watch without it", index(classic).any { it.key == SearchKeys.catalog("step_goal") })
+        assertTrue(index(h5600).any { it.key == "settings/profile" })
+        assertFalse("no button row without the button", index(classic).any { it.key == "watchsettings/button" })
+    }
+
+    @Test fun thePathNamesTheWatchWhenThereAreTwo() {
+        val two = h5600.copy(count = 2)
+        assertEquals(listOf("Watch (GBX-H5600)", "Watch settings", "Light"), find("Light duration", two).first().path)
+        assertEquals("Watch (GBX-H5600)", find("Family", two).first().path.first())
+        // App settings are the same for every watch.
+        assertEquals(listOf("App settings"), find("Units", two).first().path)
+    }
+
+    @Test @Config(qualifiers = "+nl") fun dutchTextsAndEnglishWords() {
+        // The Dutch page names, and an English word finds a Dutch row.
+        assertEquals(listOf("Horloge", "Horloge-instellingen", "Licht"), find("Lichtduur").first().path)
+        assertTrue("light finds Automatisch licht", find("light").any { it.key == SearchKeys.catalog("auto_light") })
+        assertTrue("vibrate finds the Dutch vibration", find("vibrate").any { it.key == "device/watch_sound" })
+        assertTrue("weekend", find("weekend").any { it.key == "settings/days_off" })
+    }
+
+    /** #3: Notifications and Alert patterns on the Watch tab, Places, Connections and Plugins in App settings; the Routines tab has the routines. */
+    @Test fun everythingIsFoundInItsNewPlace() {
+        fun first(q: String) = find(q).first()
+        assertTrue(find("Notifications").any { it.key == "device/notifications" })
+        assertEquals(listOf("Watch", "Messages to the watch"), find("Notifications").first { it.key == "device/notifications" }.path)
+        assertEquals(listOf("Watch", "Messages to the watch"), index().first { it.key == "device/buzz_patterns" }.path)
+        assertEquals(listOf("Watch", "Messages to the watch", "Alert patterns"), first("only in the list").path)
+        assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/places" }.path)
+        assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/connections" }.path)
+        assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/plugins" }.path)
+        assertEquals(listOf("App settings", "Places and phone"), first("gym").path.take(2))
+        assertNull("App settings is above the tabs", index().first { it.key == "settings/plugins" }.tab)
+        assertEquals(Screens.Device.route, index().first { it.key == "device/readiness" }.tab)
+        // Nothing points at the Routines tab's old rows.
+        assertFalse(index().any { it.key in setOf("routines/notifications", "routines/buzz_patterns", "routines/places", "routines/connections", "routines/plugins", "routines/readiness", "routines/weekly") })
+        assertFalse(index().any { it.path.firstOrNull() == "Routines" && it.route != Screens.Routines.route })
+    }
+
+    @Test fun scoreIsPure() {
+        val e = SearchEntry("k", "Do Not Disturb", path = listOf("Routines"), route = "x")
+        assertTrue(SearchIndex.score(e, "dnd") > 0)
+        assertTrue(SearchIndex.score(e, "niet storen") > 0)
+        assertEquals(0, SearchIndex.score(e, "alarm"))
+        assertTrue("the title first", SearchIndex.score(e, "Do Not") > SearchIndex.score(e, "routines"))
+    }
+
+    private val wc = io.github.excusemi.pulsesquared.ui.device.WATCH_CONTROLS_SEARCH_KEY
+
+    /** Inside a word: "patroon" finds Meldingspatronen, "bediening" Horlogebediening; Sync now, pause and skip are found. */
+    @Test @Config(qualifiers = "+nl") fun dutchInsideWordsPauseSkipAndSync() {
+        assertTrue("patroon", find("patroon").any { it.key == "device/buzz_patterns" })
+        assertTrue("bediening", find("bediening").any { it.key == wc })
+        assertTrue(find("Nu synchroniseren").any { it.key == "$wc/sync" })
+        for (q in listOf("pauze", "stil", "vergadering", "niet storen")) assertTrue(q, find(q).any { it.key == "$wc/pause" })
+        for (q in listOf("overslaan", "morgen")) assertTrue(q, find(q).any { it.key == "$wc/skip" })
+        assertEquals("Eenmalig", find("eenmalig").first { it.key == "alarms/exceptions" }.title)
+    }
+
+    @Test fun englishPauseSkipAndSync() {
+        assertTrue(find("Sync now").any { it.key == "$wc/sync" })
+        for (q in listOf("pause", "quiet", "meeting")) assertTrue(q, find(q).any { it.key == "$wc/pause" })
+        for (q in listOf("skip", "tomorrow")) assertTrue(q, find(q).any { it.key == "$wc/skip" })
+        assertTrue(find("controls").any { it.key == wc })
+    }
+
+    /** One result per setting: never two results with the same name (Watch face, Alarm). */
+    @Test @Config(qualifiers = "+nl") fun oneResultPerName() {
+        for (q in listOf("wijzerplaat", "wekker", "licht", "meldingen")) {
+            val titles = find(q).map { SearchIndex.norm(it.title) }
+            assertEquals(q, titles.distinct(), titles)
+        }
+    }
+}

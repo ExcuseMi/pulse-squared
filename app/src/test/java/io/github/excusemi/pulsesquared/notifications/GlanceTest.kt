@@ -1,0 +1,158 @@
+package io.github.excusemi.pulsesquared.notifications
+
+import io.github.excusemi.pulsesquared.notifications.Glance.Input
+import io.github.excusemi.pulsesquared.notifications.Glance.Kind
+import io.github.excusemi.pulsesquared.notifications.Glance.Shown
+import java.time.LocalTime
+import org.avmedia.gshockapi.AppNotification
+import org.avmedia.gshockapi.NotificationType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The two lines the watch's pop-up shows (app field, title field) and the detail text, for each kind of sender. */
+class GlanceTest {
+    private val own = listOf("Pulse Squared")
+    private val inMin: (Int) -> String = { "in $it min" }
+
+    private fun of(kind: Kind, source: String, title: String, text: String) = Glance.of(Input(kind, source, title, text, ownNames = own))
+
+    @Test fun ntfyReleaseNoteShowsTheVersionOnTheSecondLine() {
+        val text = "0.1.295: Alert pattern on every notification page, Home Assistant notify, each ntfy topic"
+        val s = of(Kind.NTFY, "pulse-squared", "Pulse Squared", text)
+        assertEquals("Pulse Squared", s.line1)
+        assertTrue(s.line2, s.line2.startsWith("0.1.295: Alert pattern"))
+        assertEquals(text, s.text)
+    }
+
+    @Test fun ntfyWithoutTitleShowsTheTopicAsAName() {
+        assertEquals(Shown("Server alerts", "Backup failed on nas: disk full", "Backup failed on nas: disk full"),
+            of(Kind.NTFY, "server-alerts", "", "Backup failed on nas: disk full"))
+    }
+
+    @Test fun ntfyTitleFirstAndItsRepeatDropped() {
+        val s = of(Kind.NTFY, "home-lab", "Backup failed", "Backup failed: nas disk full at 03:10")
+        assertEquals("Backup failed", s.line1)
+        assertEquals("nas disk full at 03:10", s.line2)
+        assertEquals("Backup failed: nas disk full at 03:10", s.text)
+    }
+
+    @Test fun ntfyBodyStartingWithTheTopicLosesIt() {
+        assertEquals("0.1.296 is out", of(Kind.NTFY, "pulse-squared", "", "Pulse Squared 0.1.296 is out").line2)
+    }
+
+    @Test fun emailSenderFirstSubjectWithoutReplyMarks() {
+        val s = of(Kind.EMAIL, "Work", "Anna de Vries", "Re: Fwd: Invoice 2026-114 due 12 Dec")
+        assertEquals("Anna de Vries", s.line1)
+        assertEquals("Invoice 2026-114 due 12 Dec", s.line2)
+        assertEquals("Re: Fwd: Invoice 2026-114 due 12 Dec", s.text)
+    }
+
+    @Test fun whatsAppPersonFirstNotTheApp() {
+        val n = phone(NotificationType.MESSAGE, "WhatsApp", "Mom", "Dinner at 7?")
+        val out = Glance.phone(n, Who("Mom", false, null, "Mom\nDinner at 7?", named = true), own)
+        assertEquals("Mom", out.app)
+        assertEquals("Dinner at 7?", out.title)
+        assertEquals("Dinner at 7?", out.text)
+        assertEquals("key-1", out.key)
+    }
+
+    @Test fun whatsAppGroupNameFirstThenWhoWrote() {
+        val n = phone(NotificationType.MESSAGE, "WhatsApp", "Family", "Dinner at 7?")
+        val out = Glance.phone(n, Who("Mom", true, "Family", "", named = true), own)
+        assertEquals("Family", out.app)
+        assertEquals("Mom: Dinner at 7?", out.title)
+        assertEquals("Mom: Dinner at 7?", out.text)
+    }
+
+    @Test fun whatsAppGroupWhoseTextAlreadyNamesTheSender() {
+        val n = phone(NotificationType.MESSAGE, "WhatsApp", "Family: Mom", "Mom: Dinner at 7?")
+        val out = Glance.phone(n, Who("Mom", true, "Family", "", named = true), own)
+        assertEquals("Family", out.app)
+        assertEquals("Mom: Dinner at 7?", out.title)
+    }
+
+    @Test fun phoneMailAppSenderFirst() {
+        val n = phone(NotificationType.EMAIL_SMS, "Gmail", "Anna de Vries", "RE: Meeting moved to 15:00")
+        val out = Glance.phone(n, Who("Anna de Vries", false, null, "", named = false), own)
+        assertEquals("Anna de Vries", out.app)
+        assertEquals("Meeting moved to 15:00", out.title)
+    }
+
+    @Test fun phoneAppNamingNoOneKeepsItsName() {
+        val n = phone(NotificationType.GENERIC, "Bank", "Payment received", "€25.00 from J. Jansen")
+        val out = Glance.phone(n, Who("Payment received", false, null, "", named = false), own)
+        assertEquals("Bank", out.app)
+        assertEquals("Payment received", out.title)
+        assertEquals("€25.00 from J. Jansen", out.text)
+    }
+
+    @Test fun calendarEventFirstThenInMinutes() {
+        val s = Glance.of(Input(Kind.CALENDAR, "Work", "Dentist", "14:30 · Main St 4", now = LocalTime.of(14, 20, 31), inMinutes = inMin))
+        assertEquals(Shown("Dentist", "in 10 min · 14:30 · Main St 4", "14:30 · Main St 4"), s)
+    }
+
+    @Test fun calendarTwelveHourClockAndFarAheadOrAllDay() {
+        assertEquals("in 45 min · 2:30 PM", Glance.soon("2:30 PM", LocalTime.of(13, 45), inMin))
+        assertEquals("14:30 · Main St 4", Glance.soon("14:30 · Main St 4", LocalTime.of(8, 0), inMin))
+        assertEquals("Tomorrow", Glance.soon("Tomorrow", LocalTime.of(20, 0), inMin))
+        assertEquals("in 40 min · 00:30", Glance.soon("00:30", LocalTime.of(23, 50), inMin))
+    }
+
+    @Test fun rainStartsOnTheFirstLine() {
+        assertEquals(Shown("Rain from 14:15", "Weather", "Rain from 14:15"), of(Kind.WEATHER, "Weather", "Weather", "Rain from 14:15"))
+        val nl = of(Kind.WEATHER, "Weer", "Weer", "Regen vanaf 14:15 tot 15:30")
+        assertEquals("Regen vanaf", nl.line1)
+        assertEquals("14:15 tot 15:30", nl.line2)
+    }
+
+    @Test fun pollenKeepsItsOwnTitle() {
+        assertEquals(Shown("Pollen", "High birch pollen today", "High birch pollen today"), of(Kind.WEATHER, "Weather", "Pollen", "High birch pollen today"))
+    }
+
+    @Test fun homeAssistantTitleElseItsName() {
+        assertEquals(Shown("Laundry", "Washing machine done", "Washing machine done"), of(Kind.PLUGIN, "Home Assistant", "Laundry", "Washing machine done"))
+        assertEquals(Shown("Home Assistant", "Washing machine done", "Washing machine done"), of(Kind.PLUGIN, "Home Assistant", "", "Washing machine done"))
+        assertEquals("Washing machine done", of(Kind.PLUGIN, "Home Assistant", "Home Assistant", "Washing machine done").line2)
+    }
+
+    @Test fun duplicateTitleAndTextSaidOnce() {
+        assertEquals(Shown("Front door open", "Home Assistant", "Front door open"), of(Kind.PLUGIN, "Home Assistant", "Front door open", "Front door open"))
+    }
+
+    @Test fun healthTitleFirstNotTheAppName() {
+        val s = of(Kind.HEALTH, "Pulse Squared", "Resting HR high", "62 bpm, 8 above your usual")
+        assertEquals(Shown("Resting HR high", "62 bpm, 8 above your usual", "62 bpm, 8 above your usual"), s)
+    }
+
+    @Test fun whitespaceNewlinesAndBoilerplate() {
+        val s = of(Kind.NTFY, "nas", "Notification: Disk", "Notification:\n  sda   at 92 %\n\nclean up")
+        assertEquals("Disk", s.line1)
+        assertEquals("sda at 92 % clean up", s.line2)
+    }
+
+    @Test fun linesKeepTheWatchFieldSize() {
+        val s = of(Kind.PLUGIN, "Home Assistant", "Ä".repeat(30), "é".repeat(300))
+        assertTrue(s.line1.toByteArray().size <= Glance.LINE_BYTES)
+        assertTrue(s.line2.toByteArray().size <= Glance.LINE_BYTES)
+        val n = Glance.apply(phone(NotificationType.GENERIC, "x", "", ""), Input(Kind.PLUGIN, "Home Assistant", "t", "é".repeat(300)))
+        assertTrue(n.text.toByteArray().size <= 193)
+    }
+
+    @Test fun prettyTopic() {
+        assertEquals("Pulse squared", Glance.pretty("pulse-squared"))
+        assertEquals("My Alerts", Glance.pretty("My Alerts"))
+        assertEquals("Home lab", Glance.pretty("home_lab"))
+    }
+
+    @Test fun builtInProvidersKind() {
+        assertEquals(Kind.NTFY, Glance.kindOf("app:ntfy"))
+        assertEquals(Kind.EMAIL, Glance.kindOf("app:email"))
+        assertEquals(Kind.WEATHER, Glance.kindOf("js:weather"))
+        assertEquals(Kind.ROUTINE, Glance.kindOf("app:automations"))
+        assertEquals(Kind.PLUGIN, Glance.kindOf("plugin:homeassistant"))
+    }
+
+    private fun phone(type: NotificationType, app: String, title: String, text: String) =
+        AppNotification(type, "20261203T101500", app, title, text, key = "key-1")
+}

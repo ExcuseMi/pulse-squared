@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Activity: everything that happened, with filters; "Last:" lines open it. -->
+    <string name="act_title">Activity</string>
+    <string name="act_last">Last: %1$s</string>
+    <string name="act_last_none">Last: nothing yet</string>
+    <string name="act_when">%1$s, %2$s</string>
+    <string name="act_line">%1$s: %2$s</string>
+    <string name="act_this_one">This one</string>
+    <string name="act_run_done">Done</string>
+    <string name="act_run_failed">%1$s failed</string>
+    <string name="act_run_skipped">Held back: the conditions were not met</string>
+    <string name="act_run_refused">Not run: it does nothing on the watch</string>
+    <string name="act_run_deep">Dropped: a chain of reactions</string>
+    <string name="act_run_rate">Held back: it ran too often</string>
+    <string name="act_log_sub">Every line, with filters, Share and Clear</string>
+    <string name="act_log_chip">App log (English)</string>
+    <string name="act_did_buzz">Buzzed the watch</string>
+    <string name="act_did_ring">Rang the phone</string>
+    <string name="act_did_message">Sent a message to the watch</string>
+    <string name="act_did_setting">Set watch settings</string>
+    <string name="act_did_phone">Showed a notification on the phone</string>
+    <string name="act_did_send">Sent a message</string>
+    <string name="act_did_step">Done: %1$s</string>
+    <string name="settings_activity_sub">What the watch, notifications and routines did</string>
+</resources>

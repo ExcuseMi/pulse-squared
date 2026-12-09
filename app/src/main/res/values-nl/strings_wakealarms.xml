@@ -1,0 +1,137 @@
+<resources>
+    <!-- Wekkers: de Wekkers-pagina -->
+    <string name="wakealarm_title">Je wekkers</string>
+    <string name="wakealarm_add">Wekker toevoegen</string>
+    <string name="wakealarm_none">Nog geen wekkers. Voeg er een toe en het horloge wekt je.</string>
+    <string name="wakealarm_not_written">De alarmen van het horloge zijn niet bijgewerkt. Wachten op het horloge.</string>
+    <string name="wakealarm_appt_short">Afspraak</string>
+    <string name="wakealarm_next">Volgende: %1$s</string>
+    <string name="wakealarm_next_none">Geen wekker in de komende twee weken</string>
+    <string name="wakealarm_level_watch">Alleen horloge</string>
+    <string name="wakealarm_level_phone">Horloge, dan telefoon</string>
+    <string name="wakealarm_level_watch_sub">Stil voor anderen: het horloge wekt je en trilt</string>
+    <string name="wakealarm_level_phone_sub">5 min na de tijd nog in slaap: de telefoon gaat luid af</string>
+    <plurals name="wakealarm_before_appt">
+        <item quantity="one">%1$d min voor 1e afspraak</item>
+        <item quantity="other">%1$d min voor 1e afspraak</item>
+    </plurals>
+    <string name="wakealarm_days">Dagen</string>
+    <string name="wakealarm_days_every">Elke dag</string>
+    <string name="wakealarm_days_work">Ma t/m vr</string>
+    <string name="wakealarm_days_weekend">Za en zo</string>
+    <string name="wakealarm_days_free_only">Alleen vrije dagen</string>
+    <string name="wakealarm_days_choose">Dagen kiezen</string>
+    <string name="wakealarm_oneoffs_none">Geen</string>
+    <plurals name="wakealarm_oneoffs_more">
+        <item quantity="one">%1$s en nog %2$d</item>
+        <item quantity="other">%1$s en nog %2$d</item>
+    </plurals>
+    <string name="wakealarm_oneoffs_note">Elk van deze dagen gaat op een eigen tijd af, daarna gelden de dagen van de wekker weer.</string>
+    <string name="wakealarm_oneoff_remove">%1$s verwijderen</string>
+    <string name="wakealarm_all_alarms">Alle wekkers</string>
+    <string name="wakealarm_phone_title">Als de telefoon afgaat</string>
+    <string name="wakealarm_phone_note">Alleen voor Horloge, dan telefoon, als het horloge je niet wakker kreeg.</string>
+    <string name="wakealarm_device_sub">Het horloge wekt je, de telefoon als reserve</string>
+    <string name="wakealarm_managed_note">Zolang een wekker aanstaat, zet die de slimme wekker en een alarm hieronder als reserve.</string>
+    <plurals name="freedays_alarms_n">
+        <item quantity="one">%1$d wekker volgt ze</item>
+        <item quantity="other">%1$d wekkers volgen ze</item>
+    </plurals>
+
+    <!-- Het bewerkvenster -->
+    <string name="wakealarm_new">Nieuwe wekker</string>
+    <string name="wakealarm_edit">Wekker</string>
+    <string name="wakealarm_q_when">Wanneer</string>
+    <string name="wakealarm_q_free">Vrije dagen</string>
+    <string name="wakealarm_q_how">Hoe hij je wekt</string>
+    <string name="wakealarm_name">Naam</string>
+    <string name="wakealarm_name_none">Geen</string>
+    <string name="wakealarm_rings">Gaat af</string>
+    <string name="wakealarm_at_time">Op een vaste tijd</string>
+    <string name="wakealarm_before_first">Voor 1e afspraak</string>
+    <string name="wakealarm_time">Tijd</string>
+    <string name="wakealarm_before">Voor de afspraak</string>
+    <string name="wakealarm_before_pick">Hoe lang ervoor</string>
+    <string name="wakealarm_calendars">Agenda\'s</string>
+    <string name="wakealarm_calendars_none">Deel er eerst een</string>
+    <string name="wakealarm_calendars_all">Alle gedeelde</string>
+    <plurals name="wakealarm_calendars_n">
+        <item quantity="one">%1$d agenda</item>
+        <item quantity="other">%1$d agenda\'s</item>
+    </plurals>
+    <string name="wakealarm_calendars_more">Agenda\'s beheren</string>
+    <string name="wakealarm_earliest">Nooit voor</string>
+    <string name="wakealarm_earliest_none">Geen grens</string>
+    <string name="wakealarm_fallback">Zonder afspraak</string>
+    <string name="wakealarm_free_row">Op vrije dagen</string>
+    <string name="wakealarm_wakes">Wekt je met</string>
+    <string name="wakealarm_window">Wekken in lichte slaap</string>
+    <string name="wakealarm_window_sub">Het horloge wekt je in lichte slaap zo lang ervoor</string>
+    <plurals name="wakealarm_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="wakealarm_delete">Wekker verwijderen</string>
+    <string name="wakealarm_deleted">Wekker verwijderd</string>
+    <string name="wakealarm_says_off">Uit: hij gaat niet af.</string>
+    <string name="wakealarm_says_watch">%1$s: het horloge wekt je tussen %2$s en %3$s en trilt tot je het stopt.</string>
+    <string name="wakealarm_says_phone">%1$s: het horloge wekt je tussen %2$s en %3$s. Slaap je door, dan gaat de telefoon om %4$s luid af.</string>
+    <string name="wakealarm_says_phone_heavy">%1$s: het horloge wekt je tussen %2$s en %3$s. Slaap je door, dan gaat de telefoon om %4$s luid af en stopt pas als je de stoptaak doet.</string>
+
+    <!-- Terwijl hij je wekt -->
+    <string name="wakeup_buzz_title">Wekker %1$s</string>
+    <string name="wakeup_buzz_text">Tijd om op te staan</string>
+    <string name="wakeup_buzz_note">Het horloge trilt tot je het stopt, op het horloge of hier.</string>
+    <string name="wakeup_buzz_note_phone">Het horloge trilt. Niet op om %1$s, dan gaat de telefoon luid af.</string>
+    <string name="wakeup_stop">Stop</string>
+    <string name="wakeup_quiet_early_phone">Het horloge wekt je uiterlijk om %1$s. Slaap je door, dan gaat de telefoon om %2$s af.</string>
+    <string name="wakeup_watch_edited_smart">Slimme wekker op het horloge gewijzigd: blijft tot de volgende wekker het wijzigt</string>
+    <string name="wakeup_watch_edited_slot">Het reserve-alarm op het horloge is gewijzigd: blijft tot de volgende wekker het wijzigt</string>
+
+    <string name="wakealarm_holiday_row">Vakantie</string>
+    <string name="wakealarm_holiday_as_free">Zoals weekends</string>
+    <string name="wakealarm_last">Laatst: %1$s</string>
+    <string name="wakealarm_week_none">Deze week: geen teken van opstaan</string>
+    <plurals name="wakealarm_week">
+        <item quantity="one">Deze week: gemiddeld %1$d min na de wekker</item>
+        <item quantity="other">Deze week: gemiddeld %1$d min na de wekker</item>
+    </plurals>
+    <string name="wakealarm_free_mornings">Weekendochtenden: %1$s</string>
+    <string name="wakealarm_hr_always">Ziet aan je hartslag en stappen dat je wakker wordt</string>
+    <string name="wakealarm_hr_sensor_steps">Alleen stappen (Hartslagsensor: %1$s)</string>
+    <string name="wakeup_locked_title">Opstaan %1$s</string>
+    <string name="wakeup_locked_text">De telefoon is herstart en nog vergrendeld: de wekker gaat zonder stoptaak. Ontgrendel om met de volledige wekker verder te gaan.</string>
+    <string name="wakeup_late_title">Wekker kan te laat gaan</string>
+    <string name="wakeup_late_text">Android staat geen exacte wekkers toe voor Pulse Squared. Tik om Wekkers en herinneringen toe te staan.</string>
+    <!-- The edit sheet's first sentence: what the alarm does, from its settings -->
+    <string name="wakealarm_sum_time">Wekt je om %1$s %2$s</string>
+    <string name="wakealarm_sum_appt">Wekt je %1$s voor je eerste afspraak %2$s</string>
+    <string name="wakealarm_sum_days_every">elke dag</string>
+    <string name="wakealarm_sum_days_work">op werkdagen</string>
+    <string name="wakealarm_sum_days_weekend">op zaterdag en zondag</string>
+    <string name="wakealarm_sum_days_list">op %1$s</string>
+    <string name="wakealarm_sum_fallback_time">(%1$s op een dag zonder)</string>
+    <string name="wakealarm_sum_fallback_off">(niet op een dag zonder)</string>
+    <string name="wakealarm_sum_free_time">om %1$s op vrije dagen</string>
+    <string name="wakealarm_sum_free_off">niet op vrije dagen</string>
+    <string name="wakealarm_sum_holiday_time">om %1$s in de vakantie</string>
+    <string name="wakealarm_sum_holiday_off">niet in de vakantie</string>
+    <string name="wakealarm_sum_free_only">Wekt je om %1$s op vrije dagen</string>
+    <string name="wakealarm_sum_never">Gaat op geen enkele dag af</string>
+    <!-- The edit sheet's closed groups, each named by what is in it -->
+    <string name="wakealarm_group_calendars">Agenda\'s en vroegste tijd</string>
+    <string name="wakealarm_group_calendars_sub">%1$s, nooit voor %2$s</string>
+    <string name="wakealarm_group_calendars_sub_none">%1$s, geen vroegste tijd</string>
+    <string name="wakealarm_group_up">Als je al op bent</string>
+    <string name="wakealarm_group_up_on">Gaat toch af</string>
+    <string name="wakealarm_group_up_off">Slaat over als je al op bent</string>
+    <string name="wakealarm_once">Eenmalig</string>
+    <string name="wakealarm_once_sub">Eén dag op een andere tijd of zonder, zoals morgen</string>
+    <string name="wakealarm_group_open">Tonen</string>
+    <string name="wakealarm_group_close">Verbergen</string>
+    <string name="wakealarm_save">Opslaan</string>
+    <string name="wakealarm_first_today">Vandaag word je om %1$s gewekt door %2$s</string>
+    <string name="wakealarm_first_tomorrow">Morgen word je om %1$s gewekt door %2$s</string>
+    <string name="wakealarm_first_day">Op %1$s word je om %2$s gewekt door %3$s</string>
+    <string name="wakealarm_first_unnamed">de nieuwe wekker</string>
+</resources>

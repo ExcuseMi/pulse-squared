@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_play_pause">Afspelen of pauzeren</string>
+    <string name="media_play_pause_detail">Zoals de knop van een headset: speelt de muziek-app af of pauzeert hem</string>
+    <string name="media_next">Volgend nummer</string>
+    <string name="media_next_detail">Gaat naar het volgende nummer in de muziek-app die speelt</string>
+    <string name="media_previous">Vorig nummer</string>
+    <string name="media_previous_detail">Gaat een nummer terug in de muziek-app die speelt</string>
+    <string name="media_buzz_failed">Niets speelt</string>
+    <string name="photo_action">Foto maken</string>
+    <string name="photo_action_detail">De eerste druk opent de camera, de volgende maakt de foto; het horloge trilt één keer als hij is opgeslagen</string>
+    <string name="photo_buzz_saved">Foto opgeslagen</string>
+    <string name="photo_buzz_failed">Geen foto</string>
+    <string name="photo_screen_hint">Druk op de horlogeknop om de foto te maken. Hij komt in de galerij, bij Pulse Squared.</string>
+    <string name="photo_shoot">Foto maken</string>
+    <string name="photo_close">Camera sluiten</string>
+    <string name="torch_action">Zaklamp</string>
+    <string name="torch_action_detail">Zet de zaklamp van de telefoon aan, of uit als hij aan is</string>
+    <string name="torch_buzz_failed">Zaklamp niet gewijzigd</string>
+</resources>

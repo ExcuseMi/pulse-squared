@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The testing build's wording for its support tools; main holds the github build's, without them. -->
+<resources>
+    <string name="settings_troubleshooting_sub">App-logboek, logboek versturen, hulp op afstand</string>
+    <string name="mornings_turned_off_remote">om %1$s uitgezet via hulp op afstand</string>
+    <string name="mornings_step_turned_off_remote">Uitgezet via hulp op afstand</string>
+    <string name="act_log_chip">Technisch logboek (Engels)</string>
+</resources>

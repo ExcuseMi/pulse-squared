@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_title">Sleep</string>
+    <string name="sleep_no_night_yet">No night yet. Wear the watch to bed; the night appears after the next sync.</string>
+    <string name="sleep_history">History</string>
+    <string name="sleep_hours_asleep">Hours asleep</string>
+    <string name="sleep_unit_hours">h</string>
+    <string name="sleep_from_to">%1$s to %2$s</string>
+    <string name="sleep_score">score %1$d of 100</string>
+    <string name="sleep_score_label">score, of 100</string>
+    <string name="sleep_older_nights_below">Tap a night below to see it.</string>
+    <string name="sleep_picked_close">Close</string>
+    <string name="sleep_no_night_since">No night from the watch since %1$s</string>
+    <string name="sleep_picked_night">%1$s, picked from history</string>
+    <string name="sleep_back_to_last">Back to last night</string>
+    <string name="sleep_last_night">Last night</string>
+    <string name="sleep_heart_rate">Heart rate</string>
+    <string name="sleep_heart_average">Average heart rate</string>
+    <string name="sleep_breathing_average">Average breathing</string>
+    <string name="sleep_average">Average %1$s</string>
+    <string name="sleep_asleep_label">asleep</string>
+    <string name="sleep_night_span">Night %1$s (%2$s)</string>
+    <string name="sleep_night_span_open">Night %1$s</string>
+    <string name="sleep_stage_deep">Deep</string>
+    <string name="sleep_stage_light">Light</string>
+    <string name="sleep_stage_rem" translatable="false">REM</string>
+    <string name="sleep_stage_awake">Awake</string>
+    <string name="sleep_stages_differ">The stages do not quite add up to the watch\'s totals.</string>
+    <string name="sleep_stages_description">Sleep stages: %1$s</string>
+    <string name="sleep_heart_range">heart rate %1$d to %2$d bpm</string>
+    <string name="sleep_score_what_title">Sleep score</string>
+    <string name="sleep_score_what">The watch rates each night from 0 to 100, from how long and how deeply you slept. Higher is better.</string>
+    <string name="sleep_compare_asleep">%1$s asleep</string>
+    <string name="sleep_compare_open">Show this night</string>
+    <string name="sleep_compare_more">%1$s %2$d min, %3$d min more than your average</string>
+    <string name="sleep_compare_less">%1$s %2$d min, %3$d min less than your average</string>
+    <string name="sleep_compare_close">Stages close to your average</string>
+    <string name="sleep_compare_later">Fell asleep %1$s later than usual</string>
+    <string name="sleep_compare_earlier">Fell asleep %1$s earlier than usual</string>
+    <string name="sleep_compare_versus">%1$s against the other nights</string>
+    <string name="sleep_nights_title">Nights</string>
+    <string name="sleep_nights_all">Show all %1$d</string>
+    <string name="sleep_nights_fewer">Show fewer</string>
+    <string name="sleep_nights_col_asleep">Asleep</string>
+    <string name="sleep_nights_col_score">Score</string>
+    <string name="sleep_window_title">Sleep recording hours</string>
+    <string name="sleep_window_work">sleep hours</string>
+    <string name="sleep_window_note">The watch only records sleep in these hours. Sleep outside them, such as a nap, is not recorded.</string>
+    <string name="sleep_auto_window">Set the hours automatically</string>
+    <string name="sleep_auto_window_sub">Follows your nights, workdays, free days and alarms. Set in the afternoon, never while you sleep.</string>
+    <plurals name="sleep_auto_window_status">
+        <item quantity="one">Set automatically from your last %1$d night: asleep about %2$s, up about %3$s</item>
+        <item quantity="other">Set automatically from your last %1$d nights: asleep about %2$s, up about %3$s</item>
+    </plurals>
+    <string name="sleep_auto_window_tonight_work">Tonight: before a workday.</string>
+    <string name="sleep_auto_window_tonight_free">Tonight: before a free day.</string>
+    <plurals name="sleep_auto_window_status_kind">
+        <item quantity="one">Set from your last %1$d night of the same kind: asleep about %2$s, up about %3$s</item>
+        <item quantity="other">Set from your last %1$d nights of the same kind: asleep about %2$s, up about %3$s</item>
+    </plurals>
+    <string name="sleep_auto_window_alarm">The hours end after your %1$s alarm.</string>
+    <string name="sleep_auto_window_row">Set automatically</string>
+    <string name="sleep_auto_window_waiting">Waits for an afternoon with at least 3 nights known</string>
+    <string name="sleep_hrv_per_night">Heart rate variability per night</string>
+    <string name="sleep_hrv_status_within">Last 7 nights: within your normal range</string>
+    <string name="sleep_hrv_status_below">Last 7 nights: below your normal range</string>
+    <string name="sleep_hrv_status_above">Last 7 nights: above your normal range</string>
+    <plurals name="sleep_hrv_status_more">
+        <item quantity="one">%1$d more night needed for your normal range</item>
+        <item quantity="other">%1$d more nights needed for your normal range</item>
+    </plurals>
+    <string name="sleep_hrv_band_line">Band: your normal range, %1$s to %2$s ms</string>
+    <string name="sleep_times_group">Sleep</string>
+    <string name="sleep_times_link">Usual bedtime and wake-up</string>
+    <string name="sleep_times_link_sub">On the Sleep page, with the sleep recording hours</string>
+    <string name="sleep_usual_better">Better than usual: %1$s</string>
+    <string name="sleep_usual_worse">Worse than usual: %1$s</string>
+    <string name="sleep_usual_same">As usual: time asleep and score close to your last nights</string>
+    <string name="sleep_usual_more_sleep">%1$s more sleep</string>
+    <string name="sleep_usual_less_sleep">%1$s less sleep</string>
+    <string name="sleep_usual_score_higher">score %1$d higher</string>
+    <string name="sleep_usual_score_lower">score %1$d lower</string>
+    <string name="sleep_usual_mixed_more">More sleep than usual (%1$s), but score %2$d lower</string>
+    <string name="sleep_usual_mixed_less">Less sleep than usual (%1$s), but score %2$d higher</string>
+</resources>

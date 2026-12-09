@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vandaag en Slaap, 's avonds: resterende slaap als je nu naar bed gaat. -->
+    <string name="sl_bed_now_alarm">Nu naar bed: %1$s slaap tot %2$s</string>
+    <string name="sl_bed_now_usual">Nu naar bed: %1$s slaap tot %2$s, je gewone wektijd</string>
+</resources>

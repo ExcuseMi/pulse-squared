@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "analog-round",
+  "title": "Round analog with a crown and four buttons (MTG, MRG, GST-B100, GWR, GPW, GWF-A1000)",
+  "models": [
+    "MTG-B1000", "MTG-B2000", "MTG-B3000", "MTG-B3100", "MTG-B4000", "MRG-BF1000", "MRG-G2000", "MRG-B1000",
+    "MRG-B2000", "GST-B100", "GST-W1000", "GWR-B1000", "GWR-B3000", "GWG-B1000", "GPW-2000", "GPW-G2000", "GWF-A1000"
+  ],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.1, "finish": "metal" },
+  "dial": { "type": "analog", "shape": "round", "x": 0.12, "y": 0.12, "w": 0.76, "h": 0.76 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.22, "size": 0.08 },
+    { "name": "B", "side": "right", "at": 0.22, "size": 0.08 },
+    { "kind": "crown", "side": "right", "at": 0.5, "size": 0.13 },
+    { "name": "C", "side": "left", "at": 0.78, "size": 0.08 },
+    { "name": "D", "side": "right", "at": 0.78, "size": 0.08 }
+  ],
+  "band": { "width": 0.5, "links": true },
+  "colors": { "case": "#2A2D33", "bezel": "#BEC1C7", "band": "#A9ADB4", "dial": "#1F2633", "accent": "#D0503F" }
+}

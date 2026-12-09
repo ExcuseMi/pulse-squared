@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Surf: the good surf alert on the Tide page. The keys of SurfText are named in the code with their English (RecentStringsTest). -->
+<resources>
+    <string name="surf_low_tide">low tide</string>
+    <string name="surf_mid_tide">mid tide</string>
+    <string name="surf_high_tide">high tide</string>
+    <string name="surf_low">low</string>
+    <string name="surf_mid">mid</string>
+    <string name="surf_high">high</string>
+    <string name="surf_rising">rising</string>
+    <string name="surf_falling">falling</string>
+    <string name="surf_metres">%1$s m</string>
+    <string name="surf_feet">%1$d ft</string>
+    <string name="surf_phase_range">%1$s to %2$s</string>
+    <string name="surf_tide_dir">%1$s %2$s</string>
+    <string name="surf_window">%1$s to %2$s, %3$s</string>
+    <string name="surf_window_waves">%1$s, %2$s waves</string>
+    <string name="surf_alert_tomorrow">Surf tomorrow</string>
+    <string name="surf_alert_today">Surf today</string>
+    <string name="surf_from_height">from %1$s</string>
+    <string name="surf_hours">%1$s to %2$s</string>
+
+    <string name="surf_title">Surf</string>
+    <string name="surf_alert">Good surf alert</string>
+    <string name="surf_alert_sub">One watch notification with the best times</string>
+    <string name="surf_alert_on_for">On for %1$s</string>
+    <string name="surf_tide_phase">Tide</string>
+    <string name="surf_tide_going">Rising or falling</string>
+    <string name="surf_dir_rising">Rising</string>
+    <string name="surf_dir_falling">Falling</string>
+    <string name="surf_dir_either">Either</string>
+    <string name="surf_lowest_waves">Lowest waves</string>
+    <string name="surf_waves_any">Any</string>
+    <string name="surf_from">Can surf from</string>
+    <string name="surf_to">Until</string>
+    <string name="surf_notify">Tell me</string>
+    <string name="surf_notify_evening">Evening before, %1$s</string>
+    <string name="surf_notify_morning">Morning, %1$s</string>
+    <string name="surf_next_windows">Next good times here</string>
+    <string name="surf_no_window">None in the next 3 days</string>
+    <string name="surf_window_on_day">%1$s: %2$s</string>
+</resources>

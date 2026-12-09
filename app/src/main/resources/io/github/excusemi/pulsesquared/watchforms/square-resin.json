@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "square-resin",
+  "title": "Square 5600 and 5000 in resin",
+  "models": [
+    "GW-B5600", "GW-B5600#", "GW-B5000", "DW-B5600", "GW-BX5600", "GCW-B5000", "TRN-50", "PRJ-BW002", "GB-5600A",
+    "GB-5600B", "GD-B500"
+  ],
+  "case": { "outline": "square", "ratio": 0.88, "corner": 0.22, "bezel": 0.15, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.2, "y": 0.31, "w": 0.6, "h": 0.38 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.31, "size": 0.09 },
+    { "name": "B", "side": "right", "at": 0.31, "size": 0.09 },
+    { "name": "C", "side": "left", "at": 0.69, "size": 0.09 },
+    { "name": "D", "side": "right", "at": 0.69, "size": 0.09 }
+  ],
+  "band": { "width": 0.56 },
+  "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#C0473B" }
+}

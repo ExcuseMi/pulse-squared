@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autoface_title">Automatische wijzerplaat</string>
+    <string name="autoface_conflict">Twee dingen wijzigen de wijzerplaat: zet er één uit</string>
+    <string name="autoface_conflict_who">%1$s (%2$s)</string>
+    <string name="autoface_today_note">automatisch</string>
+
+
+    <string name="autoface_reason_night">nacht</string>
+    <string name="autoface_reason_asleep">in slaap</string>
+    <string name="autoface_reason_awake">wakker</string>
+    <string name="autoface_reason_last_night">afgelopen nacht is binnen</string>
+    <string name="autoface_reason_morning_over">een uur na het wakker worden</string>
+    <string name="autoface_reason_no_steps">geen stappen om %1$s</string>
+    <string name="autoface_reason_evening">avond</string>
+    <string name="autoface_reason_hr_high">hartslag %1$d</string>
+    <string name="autoface_reason_hr_back">hartslag terug op %1$d</string>
+    <string name="autoface_reason_hr_old">geen recente hartslagmeting</string>
+    <string name="autoface_reason_hr_not_measured">hartslag niet gemeten</string>
+    <string name="autoface_reason_hr_measured">hartslag gemeten</string>
+    <string name="autoface_reason_step_goal">stappendoel gehaald</string>
+    <string name="autoface_reason_driving">aan het rijden</string>
+    <string name="autoface_reason_drive_over">klaar met rijden</string>
+    <string name="autoface_reason_tide_in">bij de getijhaven of zone</string>
+    <string name="autoface_reason_tide_out">getijhaven of zone verlaten</string>
+    <string name="autoface_reason_area_in">in %1$s</string>
+    <string name="autoface_reason_area_out">%1$s verlaten</string>
+    <string name="autoface_reason_area_in_any">op een van je plaatsen</string>
+    <string name="autoface_reason_area_out_any">een van je plaatsen verlaten</string>
+    <string name="autoface_reason_home_in">thuis</string>
+    <string name="autoface_reason_home_out">van huis vertrokken</string>
+    <string name="autoface_reason_back">het horloge is terug</string>
+    <string name="autoface_reason_pin_ended">niet meer vastgezet</string>
+    <string name="autoface_hold">Deze wijzerplaat houden</string>
+    <string name="autoface_hold_sub">Je routine wacht zolang ze gehouden wordt</string>
+    <string name="autoface_hold_off">Niet gehouden</string>
+    <string name="autoface_hold_until">Tot %1$s</string>
+</resources>

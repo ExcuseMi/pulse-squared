@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wp_action">Save waypoint</string>
+    <string name="wp_action_detail">Keeps where the phone is now; the watch buzzes once</string>
+    <string name="wp_buzz_saved">Waypoint saved</string>
+    <string name="wp_buzz_failed">No waypoint</string>
+    <string name="wp_one">Waypoint</string>
+    <string name="wp_title">Waypoints</string>
+    <string name="wp_page_title">Places and waypoints</string>
+    <string name="wp_empty_title">No waypoints yet</string>
+    <string name="wp_empty">Add Save waypoint to the watch button (Watch settings, Watch button): a press then keeps where your phone is.</string>
+    <string name="wp_export">Export as GPX</string>
+    <string name="wp_export_sub">All waypoints in one file, to save or send</string>
+    <string name="wp_show">Show on map</string>
+    <string name="wp_share">Share</string>
+    <string name="wp_delete">Delete</string>
+    <string name="wp_delete_q">Delete this waypoint?</string>
+    <string name="wp_make_place">Make a place of this</string>
+    <string name="wp_more">More for this waypoint</string>
+    <string name="wp_accuracy">within %1$d m</string>
+    <string name="wp_no_map_app">No map app to open it in</string>
+    <string name="wp_row_empty">Save one with the watch button</string>
+    <plurals name="wp_row_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
+    <string name="wp_note">Waypoints stay on this phone and in its backup. They are never in a shared log.</string>
+</resources>

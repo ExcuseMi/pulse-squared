@@ -1,0 +1,571 @@
+package io.github.excusemi.pulsesquared.pairing
+
+import io.github.excusemi.pulsesquared.session.BackgroundConnection
+import io.github.excusemi.pulsesquared.session.CompanionPresence
+import io.github.excusemi.pulsesquared.session.LinkHolders
+import io.github.excusemi.pulsesquared.session.LinkKeeper
+import io.github.excusemi.pulsesquared.session.LinkRedial
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import kotlinx.coroutines.isActive
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.location.LocationManager
+import android.os.Build
+import androidx.core.location.LocationManagerCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import io.github.excusemi.pulsesquared.data.repository.GShockRepository
+import io.github.excusemi.pulsesquared.session.KeepConnected
+import io.github.excusemi.pulsesquared.session.OpenOnConnect
+import io.github.excusemi.pulsesquared.utils.LocalDataStorage
+import org.avmedia.gshockapi.EventAction
+import org.avmedia.gshockapi.ProgressEvents
+import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private const val BACKGROUND_INTERVAL_MS = 5 * 60_000L
+private const val BACKGROUND_WINDOW_MS = 60_000L
+
+@Singleton
+class CompanionDeviceCoordinator @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val repository: GShockRepository
+) {
+    private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var activeScanAddresses: Set<String>? = null
+
+    /** Addresses with an attempt loop running: a second request for the same watch joins the first. */
+    private val connecting = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Every interval, opens a short background window for each always-connected watch. */
+    private fun startBackgroundArming() {
+        coordinatorScope.launch {
+            while (isActive) {
+                delay(BACKGROUND_INTERVAL_MS)
+                activeScanAddresses.orEmpty().forEach { address ->
+                    val name = LocalDataStorage.getDeviceName(context, address)?.takeIf { it.isNotBlank() }
+                        ?: return@forEach
+                    if (io.github.excusemi.pulsesquared.session.WatchModelOverride.isAlwaysConnected(name)) {
+                        BackgroundReadPermission.arm(address, BACKGROUND_WINDOW_MS)
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        startBackgroundArming()
+        ProgressEvents.subscribe(
+            arrayOf(
+                EventAction("DeviceAppeared") {
+                    val address = ProgressEvents.getPayload("DeviceAppeared") as? String
+                    if (address.isNullOrBlank()) {
+                        Timber.e("DeviceAppeared triggered without a valid address")
+                    } else {
+                        val normalizedAddress = address.uppercase()
+                        Timber.i("Device appeared: $normalizedAddress")
+                        // No screen may have run in this process (reboot, killed app): the stored setting decides.
+                        KeepConnected.ensureLoaded(context)
+                        val name = LocalDataStorage.getDeviceName(context, normalizedAddress).orEmpty()
+                        val background = BackgroundReadPermission.consume(normalizedAddress)
+                        // Not a supported model: its presence does nothing, not even a visit.
+                        if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allows(name)) {
+                            Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): not a supported watch")
+                            return@EventAction
+                        }
+                        // Its model not known (no stored name, nothing kept): never a visit; its role is decided when
+                        // its link says its model (the visit runner, at its session's start).
+                        if (!io.github.excusemi.pulsesquared.session.WatchRoles.known(normalizedAddress, name)) {
+                            AppLog.log(LogSource.App, "Watch $normalizedAddress appeared: its model is not known yet; not a sync visit, its role is decided when its link says its model")
+                        }
+                        when (onAppeared(normalizedAddress, name, background, System.currentTimeMillis()) { repository.isConnectedTo(it) }) {
+                            // Its presence flickering right after its visit (or while it runs): once per window in the log.
+                            Appeared.VISITED_RECENTLY ->
+                                io.github.excusemi.pulsesquared.sync.SyncVisits.ignoredLine(normalizedAddress, System.currentTimeMillis())
+                                    ?.let { AppLog.log(LogSource.App, "Sync visit: ${name.ifBlank { normalizedAddress }} ($normalizedAddress) $it") }
+                            Appeared.CONNECTED_ALREADY -> Unit
+                            Appeared.VISIT -> {
+                                AppLog.log(LogSource.App, "Sync visit: ${name.ifBlank { normalizedAddress }} appeared, connecting beside the others")
+                                coordinatorScope.launch { connectWithRetries(normalizedAddress, background = true) }
+                            }
+                            // The watch list is open for a pairing or another watch: this one waits.
+                            Appeared.LIST_HOLDS -> Timber.i("Watch list open: $normalizedAddress does not connect now")
+                            // Without Keep connected (as upstream), or while another watch is chosen: a tap on its card first.
+                            Appeared.NOT_ADMITTED ->
+                                Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): Keep connected is off or another watch is chosen; a tap on its card connects it")
+                            Appeared.CONNECT -> coordinatorScope.launch { connectWithRetries(normalizedAddress, background) }
+                        }
+                    }
+                },
+                EventAction("Disconnect") {
+                    (ProgressEvents.getPayload("Disconnect") as? android.bluetooth.BluetoothDevice)?.address?.let { onLinkDropped(it.uppercase()) }
+                },
+                EventAction("ConnectionSetupComplete") {
+                    // Back: the redial ends (an attempt running now finishes first, it is not cancellable).
+                    (ProgressEvents.getPayload("ConnectionSetupComplete") as? android.bluetooth.BluetoothDevice)?.address
+                        ?.let { redials.remove(it.uppercase())?.cancel(); RedialAlarm.cancel(context, it.uppercase()) }
+                },
+                EventAction("DeviceDisappeared") {
+                    val address = ProgressEvents.getPayload("DeviceDisappeared") as? String
+                    if (address.isNullOrBlank()) {
+                        Timber.e("DeviceDisappeared triggered without a valid address")
+                    } else {
+                        Timber.i("Device disappeared: $address")
+                    }
+                }
+            )
+        )
+    }
+
+    /** Connects [address] now (a watch chosen from the watch list), retrying while it advertises. */
+    fun connectNow(address: String) {
+        coordinatorScope.launch { connectWithRetries(address.uppercase(), background = false) }
+    }
+
+    /** The app's own reconnects of kept watches whose link dropped ([LinkRedial]), by address. */
+    private val redials = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+
+    /** Wakes a waiting redial at once: its phone alarm went off, or the person asked to reconnect. */
+    private val pokes = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.channels.Channel<Unit>>()
+
+    /**
+     * The link of [address] dropped. A kept watch normally comes back by itself (a presence event, then the link);
+     * when it is still down a minute later the app connects it, and keeps trying while it stays down ([LinkRedial]).
+     * A redial that runs already goes on: a failed try ends in a drop of its own, and before, that drop started the
+     * redial again at its first gap, so it never backed off (a try every 80 s for two hours on 28 Nov).
+     */
+    private fun onLinkDropped(address: String) {
+        // A watch that connects when it asks is never redialed: the end of its visit is its drop, and it comes back by
+        // itself: only a new appearance after the flicker guard is a visit ([io.github.excusemi.pulsesquared.sync.SyncVisits.due]).
+        if (io.github.excusemi.pulsesquared.session.WatchRoles.isSync(address)) {
+            Timber.i("Link of sync watch $address dropped: no redial, it connects when it asks")
+            return
+        }
+        val running = redials[address]?.isActive == true
+        if (!LinkRedial.startsOnDrop(KeepConnected.holds(address), LinkKeeper.intendedRecently(address), running)) return
+        startRedial(address, System.currentTimeMillis(), firstTry = 0, now = false)
+    }
+
+    /**
+     * The redial's alarm went off ([RedialAlarm]): the waiting redial tries now. A process started anew has none: it
+     * takes the redial up where a long outage is (its later gaps), with a try now.
+     */
+    fun onRedialAlarm(address: String) {
+        val a = address.uppercase()
+        if (redials[a]?.isActive == true) {
+            pokes[a]?.trySend(Unit)
+            return
+        }
+        KeepConnected.ensureLoaded(context)
+        if (!KeepConnected.holds(a) || repository.isConnectedTo(a)) {
+            RedialAlarm.cancel(context, a)
+            return
+        }
+        val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: System.currentTimeMillis()
+        AppLog.log(LogSource.App, "Reconnect: the app started again while the watch was down since " +
+            "${LinkRedial.downText(System.currentTimeMillis() - since)} ago: the tries go on")
+        startRedial(a, since, firstTry = LinkRedial.GAPS_MIN.size, now = true)
+    }
+
+    /** The person asked to reconnect (the evening check's action): a waiting redial tries now, else one starts now. */
+    fun reconnectNow(address: String) {
+        val a = address.uppercase()
+        if (repository.isConnectedTo(a)) return
+        AppLog.log(LogSource.App, "Reconnect: asked from the notification")
+        if (redials[a]?.isActive == true) pokes[a]?.trySend(Unit)
+        else startRedial(a, io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: System.currentTimeMillis(), firstTry = 2, now = true)
+    }
+
+    private fun startRedial(address: String, droppedAt: Long, firstTry: Int, now: Boolean) {
+        val letGoBefore = LinkKeeper.intendedAt(address)
+        val poke = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val job = coordinatorScope.launch {
+            var n = firstTry
+            var waitNow = !now
+            // Waits in a row of a watch that stays away: each one longer ([LinkRedial.awayLong]); a connection ends the redial.
+            var awayStreak = 0
+            try {
+                while (isActive) {
+                    if (waitNow) {
+                        val downMs = System.currentTimeMillis() - droppedAt
+                        val presentBefore = LinkKeeper.presentNow(address)
+                        val wait = LinkRedial.delayBefore(n, downMs, presentBefore, awayStreak)
+                        awayStreak = if (LinkRedial.awayLong(n, downMs, presentBefore)) awayStreak + 1 else 0
+                        // The app's wait does not run while the phone sleeps: the alarm wakes it for the try.
+                        RedialAlarm.set(context, address, System.currentTimeMillis() + wait)
+                        kotlinx.coroutines.withTimeoutOrNull(wait) { poke.receive() }
+                    }
+                    waitNow = true
+                    val tryIndex = n++
+                    val name = LocalDataStorage.getDeviceName(context, address)?.takeIf { it.isNotBlank() }
+                    val step = LinkRedial.step(
+                        kept = KeepConnected.holds(address),
+                        connected = repository.isConnectedTo(address),
+                        letGo = LinkKeeper.intendedAt(address) != letGoBefore,
+                        bluetoothOn = bluetoothOn(),
+                        admitted = io.github.excusemi.pulsesquared.session.WatchList.admits(address) &&
+                            KeepConnected.admits(name.orEmpty(), address, background = false, waitingFor = OpenOnConnect.waiting.value),
+                    )
+                    if (step == LinkRedial.Step.STOP) break
+                    if (step == LinkRedial.Step.WAIT) {
+                        AppLog.log(LogSource.App, "Reconnect: ${name ?: address} waits (${if (bluetoothOn() == false) "Bluetooth is off" else "the watch list holds connections back"})")
+                        continue
+                    }
+                    val present = LinkKeeper.presentNow(address)
+                    val down = LinkRedial.downText(System.currentTimeMillis() - droppedAt)
+                    RedialAlarm.hold(context)
+                    if (LinkRedial.rearmsPresence(tryIndex, present)) rearmPresence(address, name, present)
+                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not back $down after the link dropped: the app connects it " +
+                        "(try ${tryIndex + 1}, presence ${when (present) { true -> "says present"; false -> "says away"; null -> "unknown" }})")
+                    // Not cancelled half way: a connection that comes up finishes its setup.
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        connectWithRetries(address, background = true, windowMs = LinkRedial.WINDOW_MS)
+                    }
+                    if (repository.isConnectedTo(address)) break
+                    val next = LinkRedial.downText(LinkRedial.delayBefore(n, System.currentTimeMillis() - droppedAt, LinkKeeper.presentNow(address), awayStreak))
+                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in $next")
+                }
+            } finally {
+                pokes.remove(address, poke)
+                if (redials[address] == null || redials[address] == coroutineContext[kotlinx.coroutines.Job]) RedialAlarm.cancel(context, address)
+            }
+        }
+        pokes[address] = poke
+        redials.put(address, job)?.cancel()
+        job.invokeOnCompletion { redials.remove(address, job) }
+    }
+
+    /**
+     * Stops and starts the companion presence observation of [address]: a presence that says present while the link
+     * stays down sends no new event, asked again it reports the watch anew (and its event connects it).
+     */
+    @SuppressLint("NewApi", "MissingPermission")
+    private fun rearmPresence(address: String, name: String?, present: Boolean?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        runCatching {
+            repository.stopObservingDevicePresence(context, address)
+            repository.startObservingDevicePresence(context, address)
+        }.onSuccess {
+            AppLog.log(LogSource.App, "Reconnect: companion presence of ${name ?: address} asked again (it ${if (present == true) "said present" else "gave no event"} while the link stayed down)")
+        }.onFailure { AppLog.log(LogSource.App, "Reconnect: asking companion presence again failed: ${it.message}") }
+    }
+
+    private fun bluetoothOn(): Boolean? = runCatching {
+        context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.state
+            ?.let { it == android.bluetooth.BluetoothAdapter.STATE_ON }
+    }.getOrNull()
+
+    private suspend fun connectWithRetries(normalizedAddress: String, background: Boolean, windowMs: Long = CONNECTION_WINDOW_MS) {
+        // Only the DW-H5600 and GBX-H5600: another model is never connected, whatever asked for it.
+        if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, normalizedAddress)) {
+            AppLog.log(LogSource.App, "Watch ${LocalDataStorage.getDeviceName(context, normalizedAddress) ?: normalizedAddress} ($normalizedAddress) is not supported: not connected")
+            return
+        }
+        if (!connecting.add(normalizedAddress)) {
+            Timber.i("Already connecting to $normalizedAddress")
+            return
+        }
+        try {
+            attemptConnection(normalizedAddress, background, windowMs)
+        } finally {
+            connecting.remove(normalizedAddress)
+        }
+    }
+
+    private suspend fun attemptConnection(normalizedAddress: String, background: Boolean, windowMs: Long) {
+        // Our own gate is gone: an always-connected watch is always admitted. A background window only marks the read.
+        Timber.i("Stopping foreground BLE discovery before connecting to $normalizedAddress")
+        repository.stopScan()
+        // Only this watch counts. Any other connected watch must not block this one.
+        if (repository.isConnectedTo(normalizedAddress)) {
+            Timber.i("Device already connected. Skipping wait.")
+            return
+        }
+
+        BackgroundConnection.during(background, normalizedAddress) { attemptInWindow(normalizedAddress, windowMs) }
+    }
+
+    private suspend fun attemptInWindow(normalizedAddress: String, windowMs: Long) {
+        // Like the official app: while the watch is advertising, retry quickly. A refused
+        // attempt fails within about 0.1 s, so a short interval is enough.
+        val windowEnd = System.currentTimeMillis() + windowMs
+        var attempt = 0
+        while (System.currentTimeMillis() < windowEnd && !repository.isConnectedTo(normalizedAddress)) {
+            if (!io.github.excusemi.pulsesquared.session.WatchList.admits(normalizedAddress)) {
+                Timber.i("Watch list open: stopping the attempts for $normalizedAddress")
+                break
+            }
+            attempt++
+            try {
+                Timber.i("$normalizedAddress connection attempt $attempt")
+                repository.waitForConnection(normalizedAddress)
+                // No read and no release here: BackgroundHealthSync reads the LifeLog of every connection
+                // and the keep-alive holds the watch (a second reader plus a release cuts the link).
+                return
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.w("Attempt $attempt refused for $normalizedAddress: ${error.message}")
+                // A failing release must not end the attempts of this window.
+                // Several watches: only this watch's attempt is released, the others stay connected.
+                runCatching {
+                    repository.disconnect(normalizedAddress)
+                }.onFailure { Timber.w("Release after attempt $attempt failed: ${it.message}") }
+                delay(CONNECTION_RETRY_DELAY_MS)
+            }
+        }
+        Timber.i("Advertising window closed without a connection for $normalizedAddress")
+    }
+
+    suspend fun init() {
+        cleanupLocalStorage()
+        syncAssociations()
+        // The names are known now: a first start that found no always-connected watch before tries again.
+        KeepConnected.load(context)
+    }
+
+    private suspend fun cleanupLocalStorage() {
+        val repositoryAssociations = repository.getAssociations(context)
+        val localAddresses = LocalDataStorage.getDeviceAddresses(context)
+        localAddresses.filter { it !in repositoryAssociations }.forEach { address ->
+            Timber.i("Cleaning up orphaned local association: $address")
+            LocalDataStorage.removeDeviceAddress(context, address)
+        }
+    }
+
+    private fun isLocationEnabled(): Boolean {
+        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return LocationManagerCompat.isLocationEnabled(locationManager)
+    }
+
+    @SuppressLint("NewApi")
+    suspend fun syncAssociations() {
+        val systemAssociations = repository.getAssociationsWithNames(context)
+        systemAssociations.forEach { association ->
+            LocalDataStorage.addDeviceAddress(context, association.address)
+            association.name?.let { LocalDataStorage.setDeviceName(context, association.address, it) }
+        }
+
+        if (LocalDataStorage.get(context, "LastDeviceAddress", "").isNullOrEmpty()) {
+            systemAssociations.firstOrNull()?.let {
+                LocalDataStorage.put(context, "LastDeviceAddress", it.address)
+            }
+        }
+
+        // CDM is authoritative for newly paired devices; local storage updates may
+        // still be in flight when this synchronization runs. A watch the app does not support is left out: its
+        // association stays (its card and Remove need it), but its presence is not observed and it is not scanned for.
+        val activeAddresses = (
+                LocalDataStorage.getDeviceAddresses(context) + systemAssociations.map { it.address }
+                ).map { it.uppercase() }.toSet()
+                .filter { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, it) }.toSet()
+
+        recordPresence(activeAddresses)
+
+        if (!isLocationEnabled()) {
+            Timber.w("Location Services disabled — notifying user.")
+            ProgressEvents.onNext("LocationServicesDisabled")
+            return
+        }
+
+        val cdm = context.getSystemService(android.companion.CompanionDeviceManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            cdm.myAssociations.forEach { associationInfo ->
+                val address = associationInfo.deviceMacAddress?.toString()?.uppercase() ?: return@forEach
+                manageDevicePresence(cdm, address, address in activeAddresses)
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            @Suppress("DEPRECATION")
+            val systemAddresses = cdm.associations.map { it.uppercase() }.toSet()
+            systemAddresses.forEach { address ->
+                val shouldObserve = address in activeAddresses
+                try {
+                    if (shouldObserve) {
+                        repository.startObservingDevicePresence(context, address)
+                        Timber.d("CDM presence started (legacy) for $address")
+                    } else {
+                        @Suppress("DEPRECATION")
+                        cdm.stopObservingDevicePresence(address)
+                        Timber.d("CDM presence stopped (legacy) for $address")
+                    }
+                } catch (error: Exception) {
+                    if (shouldObserve) {
+                        Timber.e(error, "Legacy presence failed for $address")
+                        LinkHolders.record(address, CompanionPresence.Unavailable(CompanionPresence.Why.OBSERVING_FAILED))
+                    }
+                }
+            }
+        } else {
+            Timber.i("CDM presence observation not available on API ${Build.VERSION.SDK_INT}, relying on fallback scan")
+        }
+
+        startFallbackScan(activeAddresses.toList())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            startForegroundScan(activeAddresses)
+        }
+    }
+
+    /** Which watches companion presence can hold ([LinkHolders]): associated ones from Android 12, none before. */
+    @SuppressLint("NewApi")
+    private fun recordPresence(activeAddresses: Set<String>) {
+        val associated: Set<String> = runCatching {
+            val cdm = context.getSystemService(android.companion.CompanionDeviceManager::class.java)
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                    cdm.myAssociations.mapNotNull { it.deviceMacAddress?.toString()?.uppercase() }.toSet()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> @Suppress("DEPRECATION") cdm.associations.map { it.uppercase() }.toSet()
+                else -> emptySet()
+            }
+        }.getOrDefault(emptySet())
+        activeAddresses.forEach { address ->
+            LinkHolders.record(address, when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> CompanionPresence.Unavailable(CompanionPresence.Why.OLD_ANDROID)
+                address in associated -> CompanionPresence.Available
+                else -> CompanionPresence.Unavailable(CompanionPresence.Why.NOT_ASSOCIATED)
+            })
+        }
+    }
+
+    @SuppressLint("NewApi")
+    private fun manageDevicePresence(
+        cdm: android.companion.CompanionDeviceManager,
+        address: String,
+        shouldObserve: Boolean
+    ) {
+        try {
+            if (shouldObserve) {
+                repository.startObservingDevicePresence(context, address)
+                Timber.d("CDM presence started for $address")
+            } else {
+                @Suppress("DEPRECATION")
+                cdm.stopObservingDevicePresence(address)
+                Timber.d("CDM presence stopped for $address")
+            }
+        } catch (error: Throwable) {
+            if (shouldObserve) {
+                Timber.e(error, "CDM presence management failed for $address")
+                LinkHolders.record(address, CompanionPresence.Unavailable(CompanionPresence.Why.OBSERVING_FAILED))
+            }
+        }
+    }
+
+    @SuppressLint("NewApi")
+    suspend fun checkPairedDevicesOrNotify() {
+        val associations = repository.getAssociationsWithNames(context)
+        if (associations.isEmpty() && LocalDataStorage.getDeviceAddresses(context).isEmpty()) {
+            ProgressEvents.onNext("NoPairedDevices")
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startFallbackScan(addresses: List<String>) {
+        val normalizedAddresses = addresses.map { it.uppercase() }.toSet()
+        if (activeScanAddresses == normalizedAddresses) {
+            Timber.d("Fallback scan already running for these addresses. Skipping restart.")
+            return
+        }
+
+        val intent = Intent(context, BleScanReceiver::class.java)
+        val pendingIntent = android.app.PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
+        )
+        repository.startFallbackScan(context, addresses, pendingIntent)
+        activeScanAddresses = normalizedAddresses.takeIf { addresses.isNotEmpty() }
+    }
+
+    private fun startForegroundScan(activeAddresses: Set<String>) {
+        if (activeAddresses.isEmpty()) {
+            repository.stopScan()
+            return
+        }
+
+        Timber.i("Starting foreground BLE discovery fallback for API ${Build.VERSION.SDK_INT}")
+        repository.scan(
+            context,
+            filter = { device -> device.address.uppercase() in activeAddresses },
+            onDeviceFound = { device ->
+                val address = device.address.uppercase()
+                if (CompanionDeviceEventGate.recordBleEvent(address, "DeviceAppeared")) {
+                    Timber.i("Foreground scan found paired device: $address")
+                    ProgressEvents.onNext("DeviceAppeared", address)
+                }
+            }
+        )
+    }
+
+    /**
+     * What a companion presence event ("DeviceAppeared") of a watch leads to ([onAppeared]). [VISITED_RECENTLY]: a
+     * sync watch within the flicker guard after its visit, or while its visit runs.
+     */
+    enum class Appeared { VISIT, VISITED_RECENTLY, CONNECTED_ALREADY, LIST_HOLDS, NOT_ADMITTED, CONNECT }
+
+    companion object {
+        private const val CONNECTION_RETRY_DELAY_MS = 200L
+        private const val CONNECTION_WINDOW_MS = 120_000L
+
+        /**
+         * The decision at a companion presence event of [address] ([name] its stored name): a sync watch (several
+         * watches) visits beside the others when due and not connected; another watch connects when the watch list and
+         * Keep connected admit it. [connected]: whether a watch has its link now. Pure apart from the app's state objects.
+         * The role is the stored one of [address] ([io.github.excusemi.pulsesquared.session.WatchRoles]: its stored
+         * name, else the model kept at its last connection, else the person's choice); a watch whose role is not known
+         * is never a visit.
+         */
+        internal fun onAppeared(address: String, name: String, background: Boolean, now: Long, connected: (String) -> Boolean): Appeared = when {
+            io.github.excusemi.pulsesquared.session.WatchRoles.isSync(address) -> when {
+                !io.github.excusemi.pulsesquared.sync.SyncVisits.due(address, now) -> Appeared.VISITED_RECENTLY
+                connected(address) -> Appeared.CONNECTED_ALREADY
+                else -> Appeared.VISIT
+            }
+            !io.github.excusemi.pulsesquared.session.WatchList.admits(address) -> Appeared.LIST_HOLDS
+            !KeepConnected.admits(name, address, background, OpenOnConnect.waiting.value) -> Appeared.NOT_ADMITTED
+            else -> Appeared.CONNECT
+        }
+    }
+}
+
+object CompanionDeviceEventGate {
+    private const val DEDUP_WINDOW_MS = 5_000L
+    private val lastEmittedTime = mutableMapOf<Pair<String, String>, Long>()
+    private val cdmLastFiredTime = mutableMapOf<Pair<String, String>, Long>()
+
+    @Synchronized
+    fun recordCdmEvent(address: String, eventType: String): Boolean {
+        val key = address to eventType
+        val now = System.currentTimeMillis()
+        if (now - (lastEmittedTime[key] ?: 0L) < DEDUP_WINDOW_MS) {
+            Timber.d("CompanionDeviceEventGate: suppressing duplicate CDM $eventType for $address")
+            return false
+        }
+        lastEmittedTime[key] = now
+        cdmLastFiredTime[key] = now
+        return true
+    }
+
+    @Synchronized
+    fun recordBleEvent(address: String, eventType: String): Boolean {
+        val key = address to eventType
+        val now = System.currentTimeMillis()
+        if (now - (cdmLastFiredTime[key] ?: 0L) < DEDUP_WINDOW_MS) {
+            Timber.d("CompanionDeviceEventGate: suppressing BLE $eventType for $address (CDM already active)")
+            return false
+        }
+        if (now - (lastEmittedTime[key] ?: 0L) < DEDUP_WINDOW_MS) {
+            Timber.d("CompanionDeviceEventGate: suppressing duplicate BLE $eventType for $address")
+            return false
+        }
+        lastEmittedTime[key] = now
+        return true
+    }
+}

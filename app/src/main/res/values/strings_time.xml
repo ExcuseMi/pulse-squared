@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_last_sent_never">Not set yet</string>
+    <string name="time_last_sent_phone">Set from the phone, %1$s</string>
+    <string name="time_last_sent_ntp">Set from internet time, %1$s</string>
+    <string name="time_source">Time from</string>
+    <string name="time_source_phone">The phone</string>
+    <string name="time_source_ntp">Internet time (NTP)</string>
+    <string name="time_ntp_server">Own time server</string>
+    <string name="time_ntp_server_none">none</string>
+    <string name="time_ntp_server_note">Optional. Asked with the usual servers; the quickest answer counts.</string>
+    <string name="time_ntp_server_bad">Not a server name</string>
+    <string name="time_reference_title">The watch should read</string>
+    <string name="time_reference_internet">Internet time</string>
+    <string name="time_reference_phone_behind">phone clock %1$s ms behind</string>
+    <string name="time_reference_phone_ahead">phone clock %1$s ms ahead</string>
+    <string name="time_reference_phone_exact">phone clock exact</string>
+    <string name="time_reference_phone">The phone\'s clock</string>
+    <string name="time_reference_phone_fallback">The phone\'s clock (no internet time right now)</string>
+    <string name="time_detail_internet">Round trip %1$s ms, %2$s</string>
+    <string name="time_detail_last">Last set: %1$s ms against the phone\'s clock</string>
+    <string name="time_source_section">Where the time comes from</string>
+    <string name="time_accuracy_section">Last set</string>
+    <string name="time_accuracy_ntp">Set at %1$s from internet time</string>
+    <string name="time_accuracy_phone">Set at %1$s from the phone\'s clock; how close depends on that clock</string>
+    <string name="time_accuracy_off">May be up to %1$s s off: a slow connection, or the time could not be sent on the second. The next sync sets it again.</string>
+</resources>

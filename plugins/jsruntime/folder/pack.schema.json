@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pulse Squared plugin pack pack.yaml",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(?!.*__)[a-z0-9_]{1,40}$",
+      "description": "The pack's id; its plugins' ids become <pack id>__<plugin id>."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "author": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The plugin folders in the pack; leave out for all."
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^(?!.*__)[a-z0-9_]{1,40}$",
+            "description": "The key the code reads: settings.<key>."
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "boolean",
+              "choice",
+              "secret",
+              "calendar",
+              "calendars"
+            ],
+            "description": "boolean is an on/off switch; choice shows its options; secret is never exported or logged; calendar (one) and calendars (several) are picked from the shared calendars."
+          },
+          "label": {
+            "type": "string",
+            "description": "What the person sees; a key of strings is shown in the app's language."
+          },
+          "default": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values of a choice."
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "true: the plugin cannot be switched on while this setting is empty (or, for a key ending in url or naming a webhook, not an http(s) address); the switch says which one. Cleared while it runs: it stops with that reason. Since plugin interface 0.4.23."
+          }
+        }
+      },
+      "description": "Values shared by its plugins (those that list them under uses), set on their pages."
+    }
+  }
+}

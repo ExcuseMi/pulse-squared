@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_status_reconnecting">Opnieuw verbinden sinds %1$s</string>
+    <string name="link_status_reconnecting_now">Opnieuw verbinden</string>
+    <string name="link_status_down_since">Niet verbonden sinds %1$s</string>
+    <string name="link_day_none">Vandaag geen onderbrekingen</string>
+    <plurals name="link_day_count">
+        <item quantity="one">Vandaag %1$d keer onderbroken, %2$s lang</item>
+        <item quantity="other">Vandaag %1$d keer onderbroken, langste %2$s</item>
+    </plurals>
+    <!-- Under "Disconnected 3 times today" on the card: the connection notification, one tap. -->
+    <string name="link_tip">App laten draaien om verbonden te blijven?</string>
+    <string name="link_tip_turn_on">Aanzetten</string>
+    <string name="link_duration_min">%1$d min</string>
+    <string name="link_duration_h">%1$d u</string>
+    <string name="link_duration_h_min">%1$d u %2$d min</string>
+
+    <string name="link_check_channel">Controle horlogeverbinding</string>
+    <string name="link_check_channel_desc">De avond voor een wekker, als het horloge niet verbonden is, de batterij bijna leeg is of de telefoon op totale stilte staat</string>
+    <string name="link_check_title">Horloge niet verbonden</string>
+    <string name="link_check_text_phone">Je wekker om %1$s gaat dan af op de telefoon.</string>
+    <string name="link_check_text_watch">Je wekker om %1$s bereikt het horloge misschien niet.</string>
+    <string name="link_check_reconnect">Opnieuw verbinden</string>
+    <string name="link_check_battery_title">Horlogebatterij bijna leeg</string>
+    <string name="link_check_battery_text">Het horloge staat op %1$d%%. Is hij leeg, dan gaat je wekker om %2$s af op de telefoon.</string>
+    <string name="link_check_unwritten_title">Wekker niet op het horloge</string>
+    <string name="link_check_unwritten_text_phone">Het horloge heeft je wekker om %1$s niet overgenomen. De telefoon laat hem afgaan.</string>
+    <string name="link_check_unwritten_text_watch">Het horloge heeft je wekker om %1$s niet overgenomen. Hij gaat misschien niet af op het horloge.</string>
+    <string name="link_check_silence_title">Wekker niet te horen</string>
+    <string name="link_check_silence_text">Telefoon op totale stilte en het horloge is niet verbonden: je wekker om %1$s is niet te horen.</string>
+</resources>

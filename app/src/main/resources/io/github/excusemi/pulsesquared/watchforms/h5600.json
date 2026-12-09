@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "h5600",
+  "title": "Square 5600, H5600 module (traced drawing)",
+  "models": ["GBX-H5600", "DW-H5600", "GM-H5600"],
+  "case": { "outline": "traced", "trace": "square5600", "ratio": 0.9, "corner": 0.2, "bezel": 0.14, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.2, "y": 0.3, "w": 0.6, "h": 0.4 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.33, "size": 0.08 },
+    { "name": "B", "side": "right", "at": 0.33, "size": 0.08 },
+    { "name": "C", "side": "left", "at": 0.69, "size": 0.08 },
+    { "name": "D", "side": "right", "at": 0.69, "size": 0.08 }
+  ],
+  "band": { "width": 0.55 },
+  "colors": {
+    "case": "#3B332E", "bezel": "#B59E80", "band": "#7A6250", "dial": "#D3D0C4", "accent": "#B9A3F0",
+    "button": "#9B968F", "digits": "#26231F", "outline": "#4A3D33"
+  }
+}

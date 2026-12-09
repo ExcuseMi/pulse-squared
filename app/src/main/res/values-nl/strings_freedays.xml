@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="freedays_title">Weekend en vakantie</string>
+    <string name="freedays_section">Vrije dagen</string>
+    <string name="freedays_weekend">Weekend</string>
+    <string name="freedays_window">%1$s %2$s tot %3$s %4$s</string>
+    <string name="freedays_weekend_line">Weekend: %1$s</string>
+    <string name="freedays_tap_to_change">Tik om te wijzigen</string>
+    <string name="freedays_weekend_note">Per horloge ingesteld. Voor de slimme wekker is een weekendochtend een dag die helemaal in het weekend valt; de dag waarop het eindigt is dus een werkdag.</string>
+    <string name="freedays_follows">Volgt weekend en vakantie</string>
+    <string name="freedays_work_apps">Werkapps</string>
+    <string name="freedays_work_apps_none">Nog geen. Markeer een app als werkapp en ze blijft stil.</string>
+    <plurals name="freedays_work_apps_n">
+        <item quantity="one">%1$d app blijft stil</item>
+        <item quantity="other">%1$d apps blijven stil</item>
+    </plurals>
+    <string name="freedays_work_calendars">Werkagenda\'s</string>
+    <string name="freedays_work_calendars_sub">Geen herinneringen in het weekend of op vakantie</string>
+    <string name="freedays_smart_sub">Zelfde, uit of een ander tijdstip op vrije ochtenden</string>
+    <string name="holiday_line_from">Vakantie van %1$s tot en met %2$s</string>
+    <string name="holiday_line_from_open">Vakantie vanaf %1$s</string>
+</resources>

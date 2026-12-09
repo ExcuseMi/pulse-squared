@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "round-combi",
+  "title": "Round analog-digital in resin with four buttons (GBA, GA-B001)",
+  "models": ["GBA-400", "GBA-800", "GBA-900", "GBA-950", "GMA-B800", "MSG-B100", "GA-B001", "GA-B010"],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.11, "finish": "resin" },
+  "dial": { "type": "combi", "shape": "round", "x": 0.12, "y": 0.12, "w": 0.76, "h": 0.76 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.22, "size": 0.09 },
+    { "name": "B", "side": "right", "at": 0.22, "size": 0.09 },
+    { "name": "C", "side": "left", "at": 0.77, "size": 0.09 },
+    { "name": "D", "side": "right", "at": 0.77, "size": 0.09 }
+  ],
+  "band": { "width": 0.5 },
+  "colors": { "case": "#141416", "bezel": "#26262A", "band": "#1E1E21", "dial": "#2A2B2F", "accent": "#C0473B" }
+}

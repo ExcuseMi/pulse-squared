@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ntfy_group">Pushberichten</string>
+    <string name="ntfy_add">Abonnement toevoegen</string>
+    <string name="ntfy_add_sub">Onderwerpen op ntfy.sh of je eigen ntfy-server</string>
+    <string name="ntfy_urgent">Urgente berichten (prioriteit 5) gaan altijd door</string>
+    <string name="ntfy_urgent_sub">Meteen, wat de voorwaarden en de wachttijd ook zeggen</string>
+    <string name="ntfy_server">Server</string>
+    <string name="ntfy_server_invalid">Een adres zoals https://ntfy.sh</string>
+    <string name="ntfy_signin">Aanmelden</string>
+    <string name="ntfy_signin_none">Geen (openbaar topic)</string>
+    <string name="ntfy_signin_token">Toegangstoken</string>
+    <string name="ntfy_signin_user">Gebruiker en wachtwoord</string>
+    <string name="ntfy_token">Toegangstoken</string>
+    <string name="ntfy_user">Gebruiker</string>
+    <string name="ntfy_password">Wachtwoord</string>
+    <string name="ntfy_secret_set">Ingesteld</string>
+    <string name="ntfy_find">Mijn topics zoeken</string>
+    <string name="ntfy_topics">Topics</string>
+    <string name="ntfy_topics_note">Elk topic dat je kiest is een eigen melding, met eigen voorwaarden en waar ze verschijnt.</string>
+    <string name="ntfy_topics_found">Van je account op deze server: de topics waarop je in ntfy geabonneerd bent en de topics die je gereserveerd hebt.</string>
+    <string name="ntfy_topics_none">Je account heeft nog geen topics op deze server: typ er hieronder een.</string>
+    <string name="ntfy_topics_unavailable">Deze server geeft geen lijst met topics (niet aangemeld, of een oudere server): typ het topic.</string>
+    <string name="ntfy_topics_refused">De server weigerde de aanmelding (HTTP %1$d): controleer het token, of de gebruiker en het wachtwoord.</string>
+    <string name="ntfy_reserved">Gereserveerd</string>
+    <string name="ntfy_other">Ander topic...</string>
+    <string name="ntfy_topic">Topic</string>
+    <string name="ntfy_topic_invalid">Alleen letters, cijfers, - en _, hoogstens 64</string>
+    <string name="ntfy_instant">Direct zolang verbonden</string>
+    <string name="ntfy_instant_sub">Luistert doorlopend zolang de app de verbinding met het horloge vasthoudt; anders elke 15 minuten</string>
+    <string name="ntfy_save">Toevoegen</string>
+    <string name="ntfy_sub_group">Abonnement</string>
+    <string name="ntfy_secrets_note">Tokens en wachtwoorden blijven op deze telefoon: niet in back-ups, exports of logs.</string>
+    <string name="ntfy_remove">Abonnement verwijderen</string>
+    <string name="ntfy_remove_q">Dit abonnement verwijderen? De aanmelding wordt van deze telefoon gewist.</string>
+    <string name="ntfy_remove_ok">Verwijderen</string>
+</resources>

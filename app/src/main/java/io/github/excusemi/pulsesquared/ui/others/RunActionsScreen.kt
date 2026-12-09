@@ -1,0 +1,137 @@
+package io.github.excusemi.pulsesquared.ui.others
+
+import androidx.compose.material.icons.filled.PhoneAndroid
+import AppTextExtraLarge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.excusemi.pulsesquared.R
+
+import org.avmedia.gshockapi.EventAction
+import org.avmedia.gshockapi.ProgressEvents
+
+object ActionNameHandler {
+    private val actionNames = mutableStateListOf<String>()
+    var actionNamesText = mutableStateOf("")
+
+    init {
+        val format: (String) -> String = { input ->
+            input.replace("\\s+".toRegex(), " ").trim()
+        }
+
+        val eventActions = arrayOf(
+            EventAction("ActionNames") {
+                val actionNamesResult = ProgressEvents.getPayload("ActionNames") as ArrayList<*>
+                val cleanedNames = actionNamesResult.map { "\u2192 " + format(it as String) }
+                actionNames.clear()
+                actionNames.addAll(cleanedNames)
+                actionNamesText.value = actionNames.joinToString(separator = "\n")
+            }
+        )
+
+        ProgressEvents.subscribe(eventActions)
+    }
+}
+
+@Composable
+fun RunActionsScreen() {
+    val scrollState = rememberScrollState()
+    var actionNamesText by remember { mutableStateOf("") }
+
+    val derivedActionNamesText by remember {
+        derivedStateOf { ActionNameHandler.actionNamesText.value }
+    }
+
+    LaunchedEffect(derivedActionNamesText) {
+        actionNamesText = derivedActionNamesText
+        scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
+    io.github.excusemi.pulsesquared.ui.design.SwFrame { Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            AppTextExtraLarge(
+                text = stringResource(
+                    id = R.string.running_actions
+                ),
+                fontWeight = FontWeight.Bold
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                    .padding(8.dp)
+            ) {
+                Text(
+                    text = actionNamesText,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        }
+    } }
+}
+
+@Composable
+fun RunFindPhoneScreen() {
+    val title = stringResource(R.string.find_phone)
+    val instruction = stringResource(R.string.when_found_lift_phone_to_stop_ringing)
+    FindPhoneContent(title, instruction)
+}
+
+/** The screen while the watch makes the phone ring: a large phone mark, the title, what to do. */
+@Composable
+fun FindPhoneContent(title: String, instruction: String) {
+    io.github.excusemi.pulsesquared.ui.design.SwScreen(title, scroll = false) {
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            io.github.excusemi.pulsesquared.ui.design.ProgressRing(1f, MaterialTheme.colorScheme.primary, size = 168.dp, stroke = 6.dp) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.PhoneAndroid, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+            }
+        }
+        androidx.compose.material3.Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+        androidx.compose.material3.Text(instruction, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1.4f))
+    }
+}

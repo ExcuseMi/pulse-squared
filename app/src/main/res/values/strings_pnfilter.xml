@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Which notifications of one chosen phone app go to the watch: people, group chats, words and its own Only when. -->
+    <string name="pnf_which">Which notifications</string>
+    <string name="pnf_all">All of them</string>
+    <string name="pnf_sum_people">only from %1$s</string>
+    <string name="pnf_sum_more">%1$s and %2$d more</string>
+    <string name="pnf_sum_no_groups">no groups</string>
+    <string name="pnf_sum_groups">groups: %1$s</string>
+    <string name="pnf_sum_only">only with %1$s</string>
+    <string name="pnf_sum_never">never with %1$s</string>
+    <string name="pnf_sum_rule">own Only when</string>
+    <string name="pnf_from">From</string>
+    <string name="pnf_everyone">Everyone</string>
+    <string name="pnf_everyone_sub">Add people to get only their notifications</string>
+    <string name="pnf_add_person">Add a person</string>
+    <string name="pnf_groups">Group chats</string>
+    <string name="pnf_groups_all">All chats</string>
+    <string name="pnf_groups_direct">Direct messages only</string>
+    <string name="pnf_groups_named">Direct messages and these groups</string>
+    <string name="pnf_add_group">Add a group</string>
+    <string name="pnf_groups_note">Everyone in a chosen group gets through.</string>
+    <string name="pnf_words">Words</string>
+    <string name="pnf_only_words">Only if it contains</string>
+    <string name="pnf_never_words">Never if it contains</string>
+    <string name="pnf_any_text">Any text</string>
+    <string name="pnf_no_words">No words</string>
+    <string name="pnf_words_hint">Words, separated by commas</string>
+    <string name="pnf_words_note">Any of the words, in the title or the text. Upper and lower case do not matter.</string>
+    <string name="pnf_name">Name</string>
+    <string name="pnf_recent">Seen lately</string>
+    <string name="pnf_no_recent">No names seen yet in this app\'s notifications. Type the name as the notification shows it.</string>
+    <string name="pnf_add">Add</string>
+    <string name="pnf_remove">Remove %1$s</string>
+    <string name="pnf_note">Matching goes by the name shown in the notification. Some apps hide names: then only Everyone lets their notifications through.</string>
+    <string name="pnf_watch">On the watch</string>
+    <string name="pnf_delete">Delete</string>
+    <string name="pnf_not_set">Not set</string>
+    <string name="pnf_styles_note">The watch alerts you as the pattern says. A person\'s pattern goes first, then a type\'s, then the app\'s.</string>
+    <string name="pnf_like_app">As the app (%1$s)</string>
+    <string name="pnf_limit">At most</string>
+    <string name="pnf_limit_off">No limit</string>
+    <string name="pnf_limit_value">%1$d per %2$d min</string>
+    <string name="pnf_limit_note">Past the limit, notifications still reach the watch, silently.</string>
+    <string name="pnf_types">Notification types</string>
+    <string name="pnf_types_waiting">Shows once a notification from this app has arrived</string>
+    <string name="pnf_type_off">Stays on the phone</string>
+    <string name="pnf_types_note">The app\'s own kinds of notifications. Tap one to give it its own alert pattern, or None to keep it on the phone.</string>
+    <string name="pnf_sum_limit">at most %1$s</string>
+    <plurals name="pnf_sum_types_off">
+        <item quantity="one">%1$d type off</item>
+        <item quantity="other">%1$d types off</item>
+    </plurals>
+    <string name="pn_in_use">Not while I use the phone</string>
+    <string name="pn_in_use_sub">While the screen is on and unlocked, notifications stay on the phone</string>
+    <string name="pnf_rule_note">While the conditions are not met, this app\'s notifications stay on the phone. The rule for all apps applies too.</string>
+</resources>

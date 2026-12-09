@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wr_route_full">Open the map full screen</string>
+    <string name="wr_route_tap_time">Tap the route for the time there.</string>
+    <string name="wr_route_stay">%1$s to %2$s</string>
+    <string name="wr_route_start">Start</string>
+    <string name="wr_route_end">End</string>
+    <string name="wr_route_start_end">Start and end</string>
+    <string name="wr_route_stop">Stop</string>
+    <string name="wr_route_no_gps">No GPS</string>
+    <string name="wr_follow">Follow my position</string>
+    <string name="wr_attribution" translatable="false">© OpenStreetMap contributors</string>
+</resources>

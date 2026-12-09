@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_play_pause">Play or pause</string>
+    <string name="media_play_pause_detail">Like a headset\'s button: plays or pauses the music app</string>
+    <string name="media_next">Next track</string>
+    <string name="media_next_detail">Skips to the next track in the playing music app</string>
+    <string name="media_previous">Previous track</string>
+    <string name="media_previous_detail">Goes back a track in the playing music app</string>
+    <string name="media_buzz_failed">Nothing playing</string>
+    <string name="photo_action">Take a photo</string>
+    <string name="photo_action_detail">The first press opens the camera, the next takes the photo; the watch buzzes once when it is saved</string>
+    <string name="photo_buzz_saved">Photo saved</string>
+    <string name="photo_buzz_failed">No photo</string>
+    <string name="photo_screen_hint">Press the watch button to take the photo. It goes to the gallery, in Pulse Squared.</string>
+    <string name="photo_shoot">Take the photo</string>
+    <string name="photo_close">Close the camera</string>
+    <string name="torch_action">Flashlight</string>
+    <string name="torch_action_detail">Turns the phone\'s flashlight on, or off when it is on</string>
+    <string name="torch_buzz_failed">Flashlight unchanged</string>
+</resources>

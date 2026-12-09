@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Watch tab's Automatic group: what the app sets on the watch by itself, and why. -->
+    <string name="auto_group">Active now</string>
+    <string name="auto_face">Face</string>
+    <string name="auto_heart_rate">Heart rate</string>
+    <string name="auto_step_reminder">Step reminder</string>
+    <string name="auto_hourly_signal">Hourly signal</string>
+    <string name="auto_line">%1$s now: %2$s</string>
+    <string name="auto_because">%1$s, because %2$s</string>
+    <string name="auto_on">on</string>
+    <string name="auto_off">off</string>
+    <string name="auto_not_automatic">set by hand</string>
+    <string name="auto_nothing_yet">automatic, no face chosen yet</string>
+    <string name="auto_not_checked">automatic, not checked yet</string>
+    <string name="auto_not_read_yet">not read from the watch yet</string>
+    <string name="auto_at_next_connection">%1$s at the next connection</string>
+    <string name="auto_face_pinned">%1$s, pinned</string>
+    <string name="auto_rule_holds">%1$s, the conditions are met</string>
+    <string name="auto_switches_soon">%1$s, switches soon</string>
+    <string name="auto_hr_always">always on</string>
+    <string name="auto_hr_workouts">workouts only</string>
+    <string name="auto_hr_why_fixed">your choice</string>
+    <string name="auto_hr_why_pending">set after the sleep recording hours</string>
+    <string name="auto_hr_why_before_night">the sleep recording hours start soon</string>
+    <string name="auto_hr_why_night">sleep recording hours</string>
+    <string name="auto_hr_why_morning">last night not read yet</string>
+    <string name="auto_hr_why_day">daytime</string>
+    <string name="auto_hr_why_missed">the watch was not reached before the night</string>
+    <string name="auto_set_by_you">%1$s, set by you</string>
+</resources>

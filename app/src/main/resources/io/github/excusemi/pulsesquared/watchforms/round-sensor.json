@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "round-sensor",
+  "title": "Round analog-digital with sensors and five buttons (GG-B100, GR-B, GMC-B100, PRT-B, PRW-B1000)",
+  "models": ["GG-B100", "GG-B100X", "GR-B100", "GR-B200", "GR-B300", "GMC-B100", "PRT-B50", "PRT-B70", "PRW-B1000"],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.11, "finish": "resin" },
+  "dial": { "type": "combi", "shape": "round", "x": 0.12, "y": 0.12, "w": 0.76, "h": 0.76 },
+  "buttons": [
+    { "name": "D", "side": "left", "at": 0.22, "size": 0.09 },
+    { "name": "C", "side": "right", "at": 0.22, "size": 0.09 },
+    { "name": "B", "side": "right", "at": 0.5, "size": 0.09 },
+    { "side": "left", "at": 0.78, "size": 0.09 },
+    { "name": "A", "side": "right", "at": 0.78, "size": 0.09 }
+  ],
+  "band": { "width": 0.5 },
+  "colors": { "case": "#141416", "bezel": "#26262A", "band": "#1E1E21", "dial": "#2A2B2F", "accent": "#C0473B" }
+}

@@ -1,0 +1,31 @@
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+}
+
+// The app's one MQTT connection (MqttHub), shared by the plugins that use MQTT (Home Assistant, the JS runtime).
+android {
+    namespace = 'io.github.excusemi.pulsesquared.mqtt'
+    compileSdk = 37
+
+    defaultConfig {
+        minSdk = 26
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    testOptions {
+        unitTests {
+            all { testLogging { exceptionFormat = 'full'; events 'failed' } }
+        }
+    }
+}
+
+dependencies {
+    implementation(libs.paho.mqttv3)
+    testImplementation(libs.junit)
+}

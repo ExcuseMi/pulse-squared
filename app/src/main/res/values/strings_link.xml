@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The link health: the Watch tab's header and the Watches page. -->
+    <string name="link_status_reconnecting">Reconnecting since %1$s</string>
+    <string name="link_status_reconnecting_now">Reconnecting</string>
+    <string name="link_status_down_since">Not connected since %1$s</string>
+    <string name="link_day_none">No disconnections today</string>
+    <plurals name="link_day_count">
+        <item quantity="one">Disconnected %1$d time today, for %2$s</item>
+        <item quantity="other">Disconnected %1$d times today, longest %2$s</item>
+    </plurals>
+    <!-- Under "Disconnected 3 times today" on the card: the connection notification, one tap. -->
+    <string name="link_tip">Keep the app running to stay connected?</string>
+    <string name="link_tip_turn_on">Turn on</string>
+    <string name="link_duration_min">%1$d min</string>
+    <string name="link_duration_h">%1$d h</string>
+    <string name="link_duration_h_min">%1$d h %2$d min</string>
+
+    <!-- The evening check before a wake-up alarm. -->
+    <string name="link_check_channel">Watch connection check</string>
+    <string name="link_check_channel_desc">The evening before a wake-up alarm, when the watch is not connected, its battery is low or the phone is on total silence</string>
+    <string name="link_check_title">Watch not connected</string>
+    <string name="link_check_text_phone">Your alarm at %1$s will ring on the phone.</string>
+    <string name="link_check_text_watch">Your alarm at %1$s may not reach the watch.</string>
+    <string name="link_check_reconnect">Reconnect</string>
+    <string name="link_check_battery_title">Watch battery low</string>
+    <string name="link_check_battery_text">The watch is at %1$d%%. If it runs out, your alarm at %2$s rings on the phone.</string>
+    <string name="link_check_unwritten_title">Wake-up alarm not on the watch</string>
+    <string name="link_check_unwritten_text_phone">The watch did not take your alarm at %1$s. The phone rings it.</string>
+    <string name="link_check_unwritten_text_watch">The watch did not take your alarm at %1$s. It may not ring on the watch.</string>
+    <string name="link_check_silence_title">Alarm won\'t be heard</string>
+    <string name="link_check_silence_text">Phone on total silence and the watch isn\'t connected: your alarm at %1$s won\'t be heard.</string>
+</resources>

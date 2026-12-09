@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_event_call">Oproep</string>
+    <string name="notify_event_other">Andere meldingen</string>
+    <string name="notify_event_training">Training-, vorm- en zonemeldingen</string>
+    <string name="notify_event_interval">Intervaltimer</string>
+    <string name="notify_event_step_reminder">Beweegherinnering</string>
+    <string name="notify_event_goal">Doel bereikt</string>
+    <string name="notify_event_auto_lap">Automatische ronde</string>
+    <string name="notify_event_auto_pause">Automatische pauze</string>
+    <string name="notify_event_breathing">Meting klaar (ademhaling, SpO2, stress)</string>
+    <string name="notify_event_timer_alarm">Timer en wekker</string>
+    <string name="notify_event_barometer">Barometer</string>
+    <string name="notify_event_gps">GPS-signaal gevonden</string>
+    <string name="notify_event_low_battery">Batterij bijna leeg</string>
+    <string name="notify_event_log_full">Geheugen vol</string>
+    <string name="notify_event_ms_alert">Onbekende melding</string>
+    <string name="notify_group_training">Training</string>
+    <string name="notify_group_watch">Horloge</string>
+    <string name="notify_alert_both">Geluid en trillen</string>
+    <string name="notify_alert_vibration">Alleen trillen</string>
+    <string name="notify_alert_sound">Alleen geluid</string>
+    <string name="notify_alert_off">Uit</string>
+    <string name="notify_alert_sound_short">Geluid</string>
+    <string name="notify_alert_vibration_short">Trillen</string>
+    <string name="notify_page_title">Geluid en trillen van het horloge</string>
+    <string name="notify_page_sub">Eigen waarschuwingen van het horloge, stille tijden, andere geluiden</string>
+    <string name="notify_group_alerts">Waarschuwingen</string>
+    <string name="notify_alerts_switch">Waarschuwingen op het horloge</string>
+    <string name="notify_alerts_on_sub">Elke gebeurtenis waarschuwt zoals hieronder gekozen</string>
+    <string name="notify_alerts_off_sub">Geen geluid of trillen voor wat dan ook. Je keuzes blijven bewaard.</string>
+    <string name="notify_group_quiet">Stil</string>
+    <string name="notify_group_text">Meldingstekst</string>
+    <string name="notify_group_other">Andere geluiden</string>
+    <string name="notify_group_how">Hoe het horloge waarschuwt</string>
+    <string name="notify_how_calls">Oproepen</string>
+    <string name="notify_how_notifications">Meldingen</string>
+    <string name="notify_how_note">Het patroon bepaalt hoe vaak. Dit bepaalt piepen, trillen of beide.</string>
+    <string name="notify_how_note_sound">Het patroon bepaalt hoe vaak. Dit bepaalt of het horloge piept.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dc_plugin">Plugin</string>
+    <string name="dc_get">Get</string>
+    <string name="dc_available">Available</string>
+    <string name="dc_available_note">Pulse Squared plugins. Get installs one switched off; you turn it on on its page.</string>
+    <string name="dc_needs">Needs: %1$s</string>
+    <string name="dc_plugin_line">Plugin · %1$s</string>
+    <string name="dc_not_installed">Plugin, not installed</string>
+    <string name="dc_unreachable">The list of Pulse Squared plugins can\'t be read now. It tries again later.</string>
+    <string name="dc_none">Nothing new to get right now.</string>
+    <string name="dc_checking">Looking for new plugins</string>
+    <string name="dc_get_failed">%1$s could not be installed. Try again later.</string>
+</resources>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The watch battery: the top bar's indicator, the Device card, the low card on Today and its notification. -->
+    <string name="battery_watch_line">Watch battery %1$s</string>
+    <string name="battery_percent" translatable="false">%1$d%%</string>
+    <string name="battery_percent_life" translatable="false">%1$d%% · %2$s</string>
+    <plurals name="battery_about_days">
+        <item quantity="one">about %1$d day</item>
+        <item quantity="other">about %1$d days</item>
+    </plurals>
+    <string name="battery_more_than_a_week">more than a week</string>
+    <string name="battery_charging">charging</string>
+    <string name="battery_open_device">Open the Watch tab</string>
+    <string name="battery_chip_connected">Connected</string>
+    <string name="battery_chip_waiting">Waiting</string>
+    <string name="battery_chip_not_connected">Not connected</string>
+    <string name="battery_chip_seen">Seen %1$s</string>
+    <string name="battery_chip_yesterday">yesterday</string>
+    <plurals name="battery_left_days">
+        <item quantity="one">about %1$d day left</item>
+        <item quantity="other">about %1$d days left</item>
+    </plurals>
+    <string name="battery_charge">Charge your watch: %1$d%%</string>
+    <string name="battery_charge_left">Charge your watch: %1$d%%, %2$s</string>
+    <string name="battery_light">Put your watch in the light: %1$d%%</string>
+    <string name="battery_light_left">Put your watch in the light: %1$d%%, %2$s</string>
+    <string name="battery_light_note">It charges from light: a few hours by a window or outdoors.</string>
+    <string name="battery_charge_note">Charge it soon: the watch stops measuring when the battery runs out.</string>
+    <string name="channel_watch_battery">Watch battery</string>
+    <string name="channel_watch_battery_desc">Once per charge, when the watch battery runs low</string>
+    <!-- The Battery page: the level over time, the way to empty and the notification's switch. -->
+    <string name="battery_page_title">Battery</string>
+    <string name="battery_open_page">Open the battery page</string>
+    <string name="battery_last_reading">Last reading</string>
+    <string name="battery_over_time">Over time</string>
+    <plurals name="battery_range_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="battery_legend_level">Level</string>
+    <string name="battery_empty_around">empty around %1$s</string>
+    <plurals name="battery_basis">
+        <item quantity="one">Based on the last day</item>
+        <item quantity="other">Based on the last %1$d days</item>
+    </plurals>
+    <plurals name="battery_basis_without_charging">
+        <item quantity="one">Based on the last day, without the time it was charging</item>
+        <item quantity="other">Based on the last %1$d days, without the days it was charging</item>
+    </plurals>
+    <string name="battery_no_readings">Not enough readings yet. The chart fills as the watch syncs.</string>
+    <string name="battery_notification">Notification</string>
+    <string name="battery_soon_title">Notify when almost empty</string>
+    <string name="battery_soon_sub">Once per charge, when less than 2 days are left</string>
+    <!-- The Battery page: the drain per day, kept for every day. -->
+    <string name="battery_drain_title">Drain per day</string>
+    <string name="battery_percent_about">about %1$d%%</string>
+    <string name="battery_drain_about">about %1$d%%</string>
+    <string name="battery_drain_under_one">under 1%%</string>
+    <string name="battery_drain_line">%1$s per day</string>
+    <string name="battery_drain_up">%1$s per day, up from %2$s last month</string>
+    <string name="battery_drain_down">%1$s per day, down from %2$s last month</string>
+    <string name="battery_drain_same">%1$s per day, about the same as last month</string>
+    <string name="battery_drain_none">No drain measured yet. It shows once the battery has dropped.</string>
+    <string name="battery_drain_note">Dashed line: the average. Charging is not counted as drain.</string>
+    <string name="battery_drain_note_weekly">A bar per week. Dashed line: the average. Charging is not counted as drain.</string>
+    <!-- The Battery page of a watch that light keeps charged: the level, no drain. -->
+    <string name="battery_solar_steady">Kept charged by light</string>
+    <string name="battery_solar_down">Lower than usual: give it some light</string>
+    <string name="battery_solar_down_cable">Lower than usual: give it some light or charge it</string>
+    <string name="battery_solar_low">Low: give it some light</string>
+    <string name="battery_solar_low_cable">Low: charge it or give it some light</string>
+    <string name="battery_legend_cable">Charged by cable</string>
+    <string name="battery_cable_last">Last charged by cable on %1$s</string>
+    <string name="battery_cable_none">No charge by cable seen yet.</string>
+    <string name="battery_solar_note">Light keeps this watch charged, so the level follows light, not use. It shows no drain or days left.</string>
+    <string name="battery_solar_note_cable">Light tops this watch up between charges, so the level follows light as much as use. It shows no drain or days left.</string>
+    <string name="battery_solar_note_cable_left">Light tops this watch up between charges, so the level follows light as much as use. The days left are a rough guess; there is no drain per day.</string>
+    <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
+    <string name="battery_temperature_title">Watch temperature</string>
+    <plurals name="battery_temperature_last_hours">
+        <item quantity="one">Last %1$d hour</item>
+        <item quantity="other">Last %1$d hours</item>
+    </plurals>
+    <plurals name="battery_temperature_last_days">
+        <item quantity="one">Last %1$d day</item>
+        <item quantity="other">Last %1$d days</item>
+    </plurals>
+    <string name="battery_temperature_since">Since %1$s</string>
+    <plurals name="battery_range_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="battery_temperature_legend_mean">Day\'s average</string>
+    <string name="battery_temperature_legend_range">Lowest to highest</string>
+    <string name="battery_temperature_low">Lowest</string>
+    <string name="battery_temperature_high">Highest</string>
+    <string name="battery_temperature_none">Not enough readings yet. The chart fills as the watch syncs.</string>
+    <string name="battery_temperature_note">From the watch\'s own sensor, warmed by your wrist: not the air around you. In whole degrees.</string>
+</resources>

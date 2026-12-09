@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_group">Nu actief</string>
+    <string name="auto_face">Wijzerplaat</string>
+    <string name="auto_heart_rate">Hartslag</string>
+    <string name="auto_step_reminder">Beweegherinnering</string>
+    <string name="auto_hourly_signal">Uursignaal</string>
+    <string name="auto_line">%1$s nu: %2$s</string>
+    <string name="auto_because">%1$s (%2$s)</string>
+    <string name="auto_on">aan</string>
+    <string name="auto_off">uit</string>
+    <string name="auto_not_automatic">met de hand</string>
+    <string name="auto_nothing_yet">automatisch, nog geen wijzerplaat gekozen</string>
+    <string name="auto_not_checked">automatisch, nog niet bekeken</string>
+    <string name="auto_not_read_yet">nog niet van het horloge gelezen</string>
+    <string name="auto_at_next_connection">%1$s bij de volgende verbinding</string>
+    <string name="auto_face_pinned">%1$s, vastgezet</string>
+    <string name="auto_rule_holds">%1$s, aan de voorwaarden voldaan</string>
+    <string name="auto_switches_soon">%1$s, schakelt zo om</string>
+    <string name="auto_hr_always">altijd aan</string>
+    <string name="auto_hr_workouts">alleen bij workouts</string>
+    <string name="auto_hr_why_fixed">jouw keuze</string>
+    <string name="auto_hr_why_pending">ingesteld na de uren van de slaapmeting</string>
+    <string name="auto_hr_why_before_night">de slaapmeting begint zo</string>
+    <string name="auto_hr_why_night">uren van de slaapmeting</string>
+    <string name="auto_hr_why_morning">afgelopen nacht nog niet gelezen</string>
+    <string name="auto_hr_why_day">overdag</string>
+    <string name="auto_hr_why_missed">het horloge was voor de nacht niet bereikbaar</string>
+    <string name="auto_set_by_you">%1$s, door jou gekozen</string>
+</resources>

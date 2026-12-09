@@ -1,0 +1,151 @@
+package io.github.excusemi.pulsesquared.messages
+
+import java.util.Locale
+import kotlin.coroutines.cancellation.CancellationException
+
+/** The fields of the "Send a message" step (kept as text in the step, like every action's fields). */
+object MessageStep {
+    const val CHANNEL = "channel"
+    const val TO = "to"
+    /** The name of the picked recipient (a Talk conversation's name for its token in [TO]), shown instead of the token. */
+    const val TO_NAME = "to_name"
+    const val SUBJECT = "subject"
+    const val TEXT = "text"
+    const val LOCATION = "location"
+    /** How the person travels for {eta} ([Travel.id]); none kept: Automatic. */
+    const val TRAVEL = "travel"
+    /** A web link's method (GET or POST) and its body template (`{text}` is the message). */
+    const val METHOD = "method"
+    const val BODY = "body"
+
+    /** A switch of older steps: "false" keeps the watch out of that result, read as the pattern None. */
+    const val TELL_SENT = "tell_sent"
+    const val TELL_FAILED = "tell_failed"
+
+    /**
+     * How the watch is told after the send (pattern ids): when it went (None for new steps), when it failed
+     * (Important). [io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE]: not told.
+     */
+    const val SENT_PATTERN = "pattern_sent"
+    const val FAILED_PATTERN = "pattern_failed"
+
+    /** Whether the watch is told of the result. */
+    fun tells(params: Map<String, String>, ok: Boolean): Boolean = choiceOf(params, ok) != io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE
+
+    /** The step's choice for the result: None, or the pattern (Normal when sent, Important when not, unless set). */
+    fun choiceOf(params: Map<String, String>, ok: Boolean): String =
+        if (params[if (ok) TELL_SENT else TELL_FAILED] == "false") io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE
+        else patternOf(params, ok)
+
+    /** The params with each result's choice as its pattern field, for the rows. */
+    fun shown(params: Map<String, String>): Map<String, String> = params + mapOf(SENT_PATTERN to choiceOf(params, true), FAILED_PATTERN to choiceOf(params, false))
+
+    /** [params] with the result's choice [value] set: the pattern field holds it, an older switch goes. */
+    fun choose(params: Map<String, String>, field: String, value: String): Map<String, String> = when (field) {
+        SENT_PATTERN -> params - TELL_SENT + (SENT_PATTERN to value)
+        FAILED_PATTERN -> params - TELL_FAILED + (FAILED_PATTERN to value)
+        else -> params + (field to value)
+    }
+
+    /** The pattern of the step's [params] for the result: Normal when sent, Important when not, unless set. */
+    fun patternOf(params: Map<String, String>, ok: Boolean): String =
+        if (ok) params[SENT_PATTERN] ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL
+        else params[FAILED_PATTERN] ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.IMPORTANT
+}
+
+/** A map link to [lat],[lon] (OpenStreetMap: no account, opens in any browser or map app). Pure. */
+object MapLink {
+    fun of(lat: Double, lon: Double): String {
+        val a = String.format(Locale.ROOT, "%.5f", lat)
+        val o = String.format(Locale.ROOT, "%.5f", lon)
+        return "https://www.openstreetmap.org/?mlat=$a&mlon=$o#map=17/$a/$o"
+    }
+}
+
+/** How one send went: the result, how many recipients, and the buzz on the watch (null: none asked, false: not written). */
+data class SendOutcome(val result: SendResult, val recipients: Int, val buzzed: Boolean? = null)
+
+/**
+ * Runs the "Send a message" step: the chosen way to send, the recipients, the text (with a map link to the phone's
+ * place when asked and allowed), then the watch buzzes by the step's pattern for sent or not sent where its switch says so, then one App log line (way to
+ * send, recipient count, result; never the text, an address or a password). Pure but for what is passed in.
+ */
+class MessageSend(
+    private val channel: (String?) -> MessageChannel?,
+    /** The phone's place as a map link; null without location access or a fix. */
+    private val location: suspend () -> String?,
+    /** Buzzes the watch by the pattern for the result; false when it could not (no watch connected). */
+    private val buzz: suspend (SendResult) -> Boolean,
+    private val log: (String) -> Unit,
+    /** The placeholders' values ({near}, {distance}, {eta}; an unknown one empty); null without a location. Asked only when the text has one. */
+    private val placeholders: suspend (Travel) -> Map<String, String>? = { null },
+) {
+    /** [why]: the routine's trigger ("Watch button") or "test"; [feedback]: buzz the watch after it. */
+    suspend fun run(params: Map<String, String>, why: String, feedback: Boolean = true): SendOutcome {
+        val ch = channel(params[MessageStep.CHANNEL])
+        val kind = ch?.kind ?: ChannelKind.EMAIL
+        val to = kind.recipients(params[MessageStep.TO])
+        var place = "off"
+        var filled: String? = null
+        val result: SendResult = when {
+            ch == null -> SendResult.Failed(SendFailure.SETUP, "no way to send chosen")
+            !ch.ready -> if (kind == ChannelKind.SMS) SendResult.Failed(SendFailure.PERMISSION, "sending SMS is not allowed")
+                else SendResult.Failed(SendFailure.SETUP, "${ch.logLabel} is not set up")
+            to.isEmpty() -> SendResult.Failed(SendFailure.SETUP, "no recipient")
+            to.any { !kind.valid(it) } -> SendResult.Failed(SendFailure.ADDRESS,
+                "${to.count { !kind.valid(it) }} " + if (kind == ChannelKind.EMAIL) "not an address" else "not valid")
+            else -> {
+                var text = params[MessageStep.TEXT].orEmpty().trim()
+                var subject = params[MessageStep.SUBJECT].orEmpty().trim()
+                var body = params[MessageStep.BODY].orEmpty()
+                if (MessagePlaceholders.uses(text) || MessagePlaceholders.uses(subject) || MessagePlaceholders.uses(body)) {
+                    val values = try { placeholders(Travel.of(params[MessageStep.TRAVEL])) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+                    val used = MessagePlaceholders.NAMES.filter { n -> listOf(text, subject, body).any { MessagePlaceholders.token(n) in it } }
+                    val unknown = used.filter { values?.get(it).isNullOrEmpty() }
+                    filled = when {
+                        values == null -> "placeholders left out (no location)"
+                        unknown.isEmpty() -> "placeholders filled"
+                        else -> "placeholders filled, ${unknown.joinToString("/")} left out (not known)"
+                    }
+                    val v = values ?: emptyMap()
+                    text = MessagePlaceholders.fill(text, v)
+                    subject = MessagePlaceholders.fill(subject, v)
+                    body = MessagePlaceholders.fill(body, v)
+                }
+                if (params[MessageStep.LOCATION].toBoolean()) {
+                    val link = try { location() } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+                    place = if (link == null) "not available" else "added"
+                    if (link != null) text = if (text.isEmpty()) link else "$text\n\n$link"
+                }
+                if (kind == ChannelKind.EMAIL) subject = subject.ifEmpty { why }
+                val options = if (kind == ChannelKind.WEB) mapOf(MessageStep.METHOD to (params[MessageStep.METHOD] ?: WebSend.POST), MessageStep.BODY to body) else emptyMap()
+                try { ch.send(OutMessage(to, subject, text, options)) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                    SendResult.Failed(SendFailure.SERVER, e.javaClass.simpleName)
+                }
+            }
+        }
+        val tell = feedback && MessageStep.tells(params, result.ok)
+        val buzzed = if (tell) {
+            try { buzz(result) } catch (e: CancellationException) { throw e } catch (_: Throwable) { false }
+        } else null
+        log(line(why, ch?.logLabel, to.size, place, result, buzzed, filled, untold = feedback && !tell))
+        return SendOutcome(result, to.size, buzzed)
+    }
+
+    companion object {
+        /** "Send a message (Watch button): email Work, 2 recipients, location added: sent; watch buzzed (sent pattern)". */
+        /** [untold]: the step's switch keeps the watch out of it ("watch not told (sent)"). */
+        fun line(why: String, channel: String?, recipients: Int, place: String, result: SendResult, buzzed: Boolean?, placeholders: String? = null,
+            untold: Boolean = false): String = buildString {
+            append("Send a message ($why): ${channel ?: "no way to send"}, $recipients recipient${if (recipients == 1) "" else "s"}")
+            if (place != "off") append(", location $place")
+            placeholders?.let { append(", ").append(it) }
+            append(": ").append(Phone.hide(Recipients.hide(result.log)))
+            when (buzzed) {
+                null -> if (untold) append("; watch not told (${if (result.ok) "sent" else "not sent"})")
+                true -> append("; watch buzzed (${if (result.ok) "sent" else "not sent"} pattern)")
+                false -> append("; watch not buzzed (not connected)")
+            }
+        }
+    }
+}

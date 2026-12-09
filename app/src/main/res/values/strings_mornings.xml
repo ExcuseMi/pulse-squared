@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The record of each morning on the Alarms page -->
+    <string name="mornings_title">Mornings</string>
+    <string name="mornings_note">What each alarm did, the last 30 days. Tap a morning for its steps.</string>
+    <string name="mornings_show_all">Show all</string>
+    <string name="mornings_show_less">Show less</string>
+    <!-- "Sat 29 Nov, alarm 08:00" -->
+    <string name="mornings_row_title">%1$s, alarm %2$s</string>
+
+    <!-- The one line of a morning, joined with commas -->
+    <string name="mornings_rang_watch">Rang %1$s on the watch</string>
+    <string name="mornings_rang_phone">Rang %1$s on the phone</string>
+    <string name="mornings_then_phone">then %1$s on the phone</string>
+    <string name="mornings_woke_window">Woken %1$s by the watch\'s smart alarm</string>
+    <string name="mornings_skipped_weekend">Not rung: weekend</string>
+    <string name="mornings_skipped_holiday">Not rung: holiday</string>
+    <string name="mornings_missed">Not rung: the alarm came too late</string>
+    <plurals name="mornings_snoozed">
+        <item quantity="one">snoozed %1$d time</item>
+        <item quantity="other">snoozed %1$d times</item>
+    </plurals>
+    <plurals name="mornings_still_in_bed">
+        <item quantity="one">\"Still in bed?\" rang %1$d time</item>
+        <item quantity="other">\"Still in bed?\" rang %1$d times</item>
+    </plurals>
+    <plurals name="mornings_by_steps">
+        <item quantity="one">stopped %1$s with %2$d step</item>
+        <item quantity="other">stopped %1$s with %2$d steps</item>
+    </plurals>
+    <plurals name="mornings_by_presses">
+        <item quantity="one">stopped %1$s with %2$d press on the watch</item>
+        <item quantity="other">stopped %1$s with %2$d presses on the watch</item>
+    </plurals>
+    <string name="mornings_by_sum">stopped %1$s with a sum</string>
+    <string name="mornings_by_upright">stopped %1$s by holding the phone upright</string>
+    <string name="mornings_by_phone">stopped %1$s on the phone</string>
+    <string name="mornings_by_watch">stopped %1$s on the watch</string>
+    <string name="mornings_by_sign">stopped %1$s by a sign of being awake</string>
+    <string name="mornings_turned_off">turned off %1$s by holding the button, without the stop task</string>
+    <string name="mornings_turned_off_remote">turned off %1$s</string>
+    <string name="mornings_capped">stopped %1$s after 10 min without an answer</string>
+    <string name="mornings_up">up %1$s</string>
+    <string name="mornings_no_sign">no sign of getting up</string>
+    <string name="mornings_not_written">the watch\'s alarms were not written</string>
+    <string name="mornings_no_watch">no watch connected</string>
+    <string name="mornings_no_tone">no tone could play</string>
+    <string name="mornings_phone_silent">the phone was on Do Not Disturb, total silence</string>
+    <string name="mornings_left_over">the app was stopped meanwhile</string>
+
+    <!-- The steps of a morning, each after its time -->
+    <string name="mornings_step_woke_window">The watch\'s smart alarm woke you, the phone stayed quiet</string>
+    <string name="mornings_step_buzzed">The watch buzzed</string>
+    <string name="mornings_step_rang">The phone rang</string>
+    <string name="mornings_step_phone_rang">Not awake after the watch: the phone rang loud</string>
+    <string name="mornings_step_rang_again">The snooze ended: the phone rang again</string>
+    <string name="mornings_step_still_in_bed">No sign of being up: \"Still in bed?\" rang</string>
+    <string name="mornings_step_snoozed">Snoozed</string>
+    <string name="mornings_step_asked_awake">No sign of being up: asked \"Are you awake?\"</string>
+    <string name="mornings_step_no_answer">No answer in 2 min: the alarm started again</string>
+    <plurals name="mornings_no_answer">
+        <item quantity="one">rang again %1$d time after no answer</item>
+        <item quantity="other">rang again %1$d times after no answer</item>
+    </plurals>
+    <string name="mornings_step_sum_instead">No step counted: a sum stops the alarm instead</string>
+    <plurals name="mornings_step_steps">
+        <item quantity="one">Stopped with %1$d step</item>
+        <item quantity="other">Stopped with %1$d steps</item>
+    </plurals>
+    <plurals name="mornings_step_presses">
+        <item quantity="one">Stopped with %1$d press on the watch</item>
+        <item quantity="other">Stopped with %1$d presses on the watch</item>
+    </plurals>
+    <string name="mornings_step_sum">Stopped with a sum</string>
+    <string name="mornings_step_upright">Stopped by holding the phone upright</string>
+    <string name="mornings_step_by_phone">Stopped on the phone</string>
+    <string name="mornings_step_by_watch">Stopped on the watch\'s button</string>
+    <string name="mornings_step_by_sign">Stopped by a sign of being awake</string>
+    <string name="mornings_step_turned_off">Turned off by holding the button, without the stop task</string>
+    <string name="mornings_step_turned_off_remote">Turned off</string>
+    <string name="mornings_step_capped">Rang 10 min without an answer and stopped</string>
+    <string name="mornings_step_up">Seen up</string>
+    <string name="mornings_step_no_sign">No sign of getting up</string>
+    <string name="mornings_step_skipped_weekend">Not rung: weekend</string>
+    <string name="mornings_step_skipped_holiday">Not rung: holiday</string>
+    <string name="mornings_step_missed">The alarm came too late (the phone was off): not rung</string>
+    <string name="mornings_step_left_over">The app was stopped while the alarm went: set to idle later</string>
+    <string name="mornings_step_not_written">The watch\'s alarms for this morning could not be written</string>
+    <string name="mornings_step_no_watch">No watch connected to buzz: its own alarms rang</string>
+    <string name="mornings_step_no_tone">No tone could play: vibration only</string>
+    <string name="mornings_step_phone_silent">The phone was on Do Not Disturb, total silence: no sound, only the watch buzzed</string>
+</resources>

@@ -1,0 +1,77 @@
+package io.github.excusemi.pulsesquared.session
+
+enum class EntryReason {
+    NORMAL,
+    CONTENT_SELECTOR,
+    RUN_ACTIONS,
+    /** An always-connected watch connected by itself. The app stays on the initial screen. */
+    BACKGROUND;
+
+    companion object {
+        /**
+         * Where a connection opens: the Time screen for a normal connection, the run-actions screen
+         * for connections started to run actions, and the content selector for the rest.
+         */
+        fun forButton(button: ConnectionButton): EntryReason = when (button) {
+            ConnectionButton.NORMAL -> NORMAL
+            ConnectionButton.ALWAYS_CONNECTED -> BACKGROUND
+            ConnectionButton.FROM_ACTION, ConnectionButton.AUTOMATIC_SYNC -> RUN_ACTIONS
+            ConnectionButton.FIND -> CONTENT_SELECTOR
+        }
+    }
+}
+
+sealed interface SessionPhase {
+    data object Disconnected : SessionPhase
+    data object Connecting : SessionPhase
+    /** [entryReason] is the screen the connection is on; see [Session.enterMainNavigation]. */
+    data class Ready(val entryReason: EntryReason = EntryReason.NORMAL) : SessionPhase
+    /** [isError] marks a failure the user should be told about; [reason] may then be blank. */
+    data class Closed(val reason: String = "", val isError: Boolean = false) : SessionPhase
+}
+
+/**
+ * The Bluetooth link of an always-connected watch while the session is Ready. The watch drops it by design (about
+ * every 45 s): [RECONNECTING] keeps the screen and the session data and waits; [LOST] is the normal disconnected
+ * state after the wait ran out, still on the same screen.
+ */
+enum class LinkState { UP, RECONNECTING, LOST }
+
+data class WatchSnapshot(
+    val name: String = "",
+    val address: String = "",
+    val model: String = ""
+)
+
+data class SessionState(
+    val phase: SessionPhase = SessionPhase.Disconnected,
+    /** Null until the session is Ready. Kept after the session closes. */
+    val button: ConnectionButton? = null,
+    val watch: WatchSnapshot = WatchSnapshot(),
+    /**
+     * True once the BLE link is up and the watch has reported its name and address
+     * ("ConnectionSetupComplete"). Per-connection data can be loaded from then on.
+     */
+    val isSetupComplete: Boolean = false,
+    /** True while actions requested by an always-connected watch are running. */
+    val isRunningActions: Boolean = false,
+    val pendingSaves: Set<ComponentId> = emptySet(),
+    val link: LinkState = LinkState.UP,
+    /**
+     * True once the link has been away longer than [Session.LINK_BAR_AFTER_MS]: only then the screen shows it (Reconnecting in the header, later the Watch disconnected bar). The watch
+     * ends the link after every transfer and is back within seconds; that drop shows nothing.
+     */
+    val linkBarShown: Boolean = false,
+    /** Who started the connection; fixed when the session is Ready. */
+    val cause: ConnectionCause = ConnectionCause.USER
+) {
+    val isAlwaysConnected: Boolean get() = button == ConnectionButton.ALWAYS_CONNECTED
+    /** The watch with "Keep connected in background" ([KeepConnected]): its link stays up across drops and inactivity. */
+    val keepsLink: Boolean get() = KeepConnected.holds(watch.address)
+
+    /** The link as the screen shows it: [LinkState.UP] (nothing) until the watch has been away long enough. */
+    val shownLink: LinkState get() = if (link != LinkState.UP && linkBarShown) link else LinkState.UP
+
+    fun isPendingSave(component: ComponentId): Boolean = component in pendingSaves
+    fun hasPendingSaves(): Boolean = pendingSaves.isNotEmpty()
+}

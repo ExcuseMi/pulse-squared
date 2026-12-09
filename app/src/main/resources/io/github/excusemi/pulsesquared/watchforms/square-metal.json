@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "square-metal",
+  "title": "Full-metal square 5000",
+  "models": ["GMW-B5000", "GMW-B5000#", "MRG-B5000", "MRG-B5000#", "GMW-BZ5000"],
+  "case": { "outline": "square", "ratio": 0.88, "corner": 0.2, "bezel": 0.12, "finish": "metal", "screws": 0 },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.2, "y": 0.31, "w": 0.6, "h": 0.38 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.31, "size": 0.09 },
+    { "name": "B", "side": "right", "at": 0.31, "size": 0.09 },
+    { "name": "C", "side": "left", "at": 0.69, "size": 0.09 },
+    { "name": "D", "side": "right", "at": 0.69, "size": 0.09 }
+  ],
+  "band": { "width": 0.6, "links": true },
+  "colors": { "case": "#26282C", "bezel": "#C3C6CC", "band": "#AEB2B9", "dial": "#BFC3B8", "accent": "#7D838C" }
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "round-display",
+  "title": "Round with a round display (GBD-H1000, GPR and similar)",
+  "models": ["GBD-H1000", "GBD-H2000", "GSR-H1000", "GPR-H1000", "GPR-B1000"],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.1, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "round", "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.2, "size": 0.09 },
+    { "name": "B", "side": "right", "at": 0.2, "size": 0.09 },
+    { "name": "C", "side": "left", "at": 0.5, "size": 0.09 },
+    { "name": "D", "side": "left", "at": 0.8, "size": 0.09 },
+    { "side": "right", "at": 0.8, "size": 0.09 }
+  ],
+  "band": { "width": 0.5 },
+  "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#15171A", "accent": "#3F7FBF" }
+}

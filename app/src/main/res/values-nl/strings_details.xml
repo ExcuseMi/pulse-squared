@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_everything">alles wat je horloge geeft</string>
+    <string name="detail_all_controls">alle horloge-instellingen en meldingen</string>
+    <string name="detail_and_more">%1$s en nog %2$d</string>
+    <string name="detail_reads">Leest</string>
+    <string name="detail_controls">Bedient</string>
+    <string name="detail_nothing">niets</string>
+    <string name="detail_nowhere">nergens heen</string>
+    <string name="detail_none">geen</string>
+    <string name="detail_sends_to">Stuurt naar</string>
+    <string name="detail_stores">Bewaart</string>
+    <string name="detail_works_with">Werkt met</string>
+    <string name="detail_permissions">Toestemmingen</string>
+    <string name="detail_about">Over deze koppeling</string>
+    <string name="detail_source">Code: %1$s</string>
+    <string name="detail_issues">Problemen: %1$s</string>
+    <string name="detail_by">door %1$s</string>
+    <string name="detail_links">links</string>
+    <string name="detail_use_steps">stappen, afstand en energie</string>
+    <string name="detail_use_heart_rate">hartslag</string>
+    <string name="detail_use_sleep">slaap</string>
+    <string name="detail_use_blood_oxygen">bloedzuurstof</string>
+    <string name="detail_use_workouts">trainingen</string>
+    <string name="detail_use_battery">batterij en temperatuur van het horloge</string>
+    <string name="detail_use_watch_settings">horloge-instellingen, wekkers en steden</string>
+    <string name="detail_use_body_profile">lichaamsprofiel (lengte, gewicht, hartslaggrenzen)</string>
+    <string name="detail_use_watch_info">naam, model en firmware van het horloge</string>
+    <string name="detail_use_phone">tijdzone van de telefoon en staat van de app</string>
+    <string name="detail_use_phone_battery">batterij van de telefoon</string>
+    <string name="detail_use_phone_location">locatie van de telefoon (ruw)</string>
+    <string name="detail_use_phone_state">rijden, activiteit en Niet storen</string>
+    <string name="detail_use_activity_log">Activiteit, ook wat andere plug-ins deden</string>
+    <string name="detail_use_calendar">je agenda\'s die je met plug-ins hebt gedeeld</string>
+    <string name="detail_use_routes">routes van trainingen (waar je was)</string>
+    <string name="detail_use_workout_location">locatie tijdens trainingen</string>
+    <string name="detail_use_food">wat je at (voedingsregels van plug-ins)</string>
+    <string name="detail_control_notifications">meldingen tonen op het horloge</string>
+    <string name="detail_control_watch_settings">horloge-instellingen wijzigen</string>
+    <string name="detail_control_watch_face">de wijzerplaat wijzigen</string>
+    <string name="detail_control_button">werken bij een druk op de horlogeknop</string>
+    <string name="detail_control_user_plugins">je eigen scripts uitvoeren en voor ze schrijven</string>
+    <string name="detail_control_food">opschrijven wat je at</string>
+</resources>

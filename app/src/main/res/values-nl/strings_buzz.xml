@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bz_title">Meldingspatronen</string>
+    <string name="bz_sub">Hoe het horloge waarschuwt, per app en routine</string>
+    <string name="bz_pattern">Meldingspatroon</string>
+    <string name="bz_normal">Normaal</string>
+    <string name="bz_important">Belangrijk</string>
+    <string name="bz_urgent">Dringend</string>
+    <string name="bz_list">Alleen in de lijst</string>
+    <string name="bz_none">Niet</string>
+    <string name="bz_list_line">Niet op het scherm, zonder trillen of geluid</string>
+    <plurals name="bz_n">
+        <item quantity="one">Eén keer</item>
+        <item quantity="other">%1$d keer</item>
+    </plurals>
+    <string name="bz_line">%1$s (%2$s)</string>
+    <string name="bz_note">Hoe vaak het horloge waarschuwt. Bij Niet storen volgen telefoonmeldingen je telefoon; de keuze geldt voor wat de app zelf stuurt. Piepen of trillen stel je in bij Geluid en trillen.</string>
+    <string name="bz_row">%1$s. Bij Niet storen: %2$s</string>
+    <string name="bz_dnd">Bij Niet storen</string>
+    <string name="bz_dnd_group">Niet storen</string>
+    <string name="bz_dnd_vibrate">Tijdens Niet storen alleen trillen</string>
+    <string name="bz_dnd_vibrate_line">Het horloge piept niet zolang je telefoon op Niet storen staat; daarna is je geluid terug</string>
+    <string name="bz_sent">Horloge melden als verstuurd</string>
+    <string name="bz_failed">Horloge melden als niet verstuurd</string>
+    <string name="bz_try">Proberen op het horloge</string>
+    <string name="bz_try_away">Verbind een horloge om het te proberen</string>
+    <string name="bz_try_title">Meldingspatroon</string>
+</resources>

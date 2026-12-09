@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The watch button: the card on the Device tab and its page. -->
+    <string name="button_title">Watch button</string>
+    <string name="button_press">Press: %1$s</string>
+    <string name="button_press_more">Press: %1$s + %2$d more</string>
+    <string name="button_press_nothing">Press: nothing</string>
+    <string name="button_page_note">What each press did shows in Activity.</string>
+    <string name="button_list">When you press the button</string>
+    <string name="button_choice_other">Something else</string>
+    <string name="button_choice_other_sub">Music, flashlight, a message and more</string>
+    <string name="button_also">Also do</string>
+    <string name="button_instead">Instead</string>
+    <string name="button_add">Add</string>
+    <string name="button_add_none">Everything that can run on a press is in the list.</string>
+    <string name="button_js_runs">Plugin, gets the press</string>
+    <string name="button_js_detail">Tap to open its page</string>
+    <string name="button_held">%1$s has the button for now</string>
+    <string name="button_ring">Find my phone</string>
+    <string name="button_ring_short">Find my phone</string>
+    <string name="button_ring_detail">Rings until you lift the phone</string>
+    <string name="button_plugin_short">%1$s event</string>
+    <string name="button_plugin_detail">Tap to set it up in %1$s</string>
+    <string name="button_js_short">Plugin %1$s</string>
+    <string name="button_up">Move up</string>
+    <string name="button_down">Move down</string>
+    <string name="button_remove">Remove</string>
+    <string name="button_result_what">%1$s (watch button)</string>
+    <string name="button_result_held">%1$s went to %2$s only (game running)</string>
+    <string name="button_result_no_watch">no watch connected</string>
+    <string name="button_result_not_taken">the plugin is off or does not take the press</string>
+    <string name="button_plugin_runs">Runs what you set up in %1$s</string>
+    <string name="button_plugin_send">Send the button press to %1$s</string>
+    <string name="button_ha_then">Then Home Assistant decides what happens</string>
+    <string name="button_step_skipped">Skipped: %1$s</string>
+    <string name="button_step_skipped_rule">the conditions were not met</string>
+</resources>

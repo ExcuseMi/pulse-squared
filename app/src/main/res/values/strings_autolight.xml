@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autolight_worn">Only while worn</string>
+    <string name="autolight_worn_about">Nothing changes when the watch gave no heart rate or steps for 2 hours</string>
+    <string name="autolight_line_on">Auto light on: the sun is down</string>
+    <string name="autolight_line_off">Auto light off: daylight</string>
+    <string name="autolight_line_off_asleep">Auto light off: asleep</string>
+</resources>

@@ -1,0 +1,2 @@
+# Files outside the screens that still build English messages, with their count (MessageTextTest).
+# The counts only fall; lower a count when a file gets fewer, remove the line at 0.

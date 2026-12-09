@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="freedays_title">Weekends and holidays</string>
+    <string name="freedays_section">Days off</string>
+    <string name="freedays_weekend">Weekend</string>
+    <string name="freedays_window">%1$s %2$s to %3$s %4$s</string>
+    <string name="freedays_weekend_line">Weekend: %1$s</string>
+    <string name="freedays_tap_to_change">Tap to change</string>
+    <string name="freedays_weekend_note">Set per watch. For the smart alarm, a weekend morning is a day the weekend covers from start to end, so the day it ends is a work day.</string>
+    <string name="freedays_follows">Follows weekends and holidays</string>
+    <string name="freedays_work_apps">Work apps</string>
+    <string name="freedays_work_apps_none">None yet. Mark an app as a work app and it stays quiet.</string>
+    <plurals name="freedays_work_apps_n">
+        <item quantity="one">%1$d app stays quiet</item>
+        <item quantity="other">%1$d apps stay quiet</item>
+    </plurals>
+    <string name="freedays_work_calendars">Work calendars</string>
+    <string name="freedays_work_calendars_sub">No reminders on weekends or on holiday</string>
+    <string name="freedays_smart_sub">Same, off or another time on mornings off</string>
+    <string name="holiday_line_from">Holiday from %1$s until %2$s</string>
+    <string name="holiday_line_from_open">Holiday from %1$s</string>
+</resources>

@@ -1,0 +1,198 @@
+package io.github.excusemi.pulsesquared.ui.today
+
+import io.github.excusemi.pulsesquared.log.Words
+import java.time.LocalDateTime
+import java.util.Locale
+import io.github.excusemi.pulsesquared.history.DayRow
+import io.github.excusemi.pulsesquared.history.NightRow
+import io.github.excusemi.pulsesquared.history.WorkoutRow
+import io.github.excusemi.pulsesquared.ui.health.HealthState
+import org.avmedia.gshockapi.model.HeartRateSlot
+
+/** What the Steps & HR screen shows. Null is "no value yet", never 0. */
+data class TodayUi(
+    val steps: Int? = null,
+    val goal: Int = 8000,
+    val distanceKm: Float? = null,
+    val kcal: Int? = null,
+    val activeMin: Int? = null,
+    val hrNow: Int? = null,
+    /** The moment [hrNow] stands for (the end of its 2-minute slot, ms); null when it is the watch's recent average. */
+    val hrNowAtMs: Long? = null,
+    val hrRest: Int? = null,
+    val hrMin: Int? = null,
+    val hrMax: Int? = null,
+    val slots: List<HeartRateSlot> = emptyList(),
+    /** Battery in percent; null when not read. */
+    val battery: Int? = null,
+    val lastNight: NightRow? = null,
+    /** [lastNight] against the usual of the nights before it; null with too few nights. */
+    val lastNightVsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null,
+    val lastWorkout: WorkoutRow? = null,
+    /** One short line for a problem (a failed background read), else null. */
+    val problem: String? = null,
+    /** The background read line [problem] is made from, to word it in the app's language on screen. */
+    val backgroundLine: String? = null,
+    /** The last read from the screen brought nothing ([HealthState.readFailed]). */
+    val readFailed: Boolean = false,
+    val refreshing: Boolean = false,
+    /** The read of [refreshing] is the watch's LifeLog (steps, heart rate and sleep), not only today's steps. */
+    val readingLifeLog: Boolean = false,
+    /**
+     * The steps and heart rate shown are not the watch's now: today's stored row, or a read older than [TodayModel.STALE_MS].
+     * Shown in the stale ink; a read that only refreshes fresh values leaves them in the normal ink.
+     */
+    val stale: Boolean = false,
+    val days: List<DayRow> = emptyList(),
+    /** The latest blood oxygen reading, percent, and when the latest breathing exercise started; null when none. */
+    val spo2: Int? = null,
+    val breathingAt: LocalDateTime? = null,
+    /** The hours of the last days, for the steps of an average day. */
+    val hours: List<io.github.excusemi.pulsesquared.history.HourRow> = emptyList(),
+    /** The stored days, nights and workouts were read: before that nothing is known, not even "no data yet". */
+    val stored: Boolean = true,
+    /** The watch is connected and can answer a read. */
+    val connected: Boolean = true,
+    /** Today's active time by the watch's categories ([DayActivity]); null when nothing was measured today. */
+    val activity: DayActivity? = null,
+    /** Today hour by hour: the steps and heart rate charts of their cards ([DayTimelineModel]); null when there is nothing to draw. */
+    val dayline: DayTimeline? = null,
+    /** Per day (ISO date), the lowest to highest trusted heart rate of the stored samples, for the heart rate trend. */
+    val hrRanges: Map<String, io.github.excusemi.pulsesquared.history.HrDayRange> = emptyMap(),
+) {
+    /** Nothing was ever synced for this watch: no value of today, no night, no workout, no day of history. */
+    val nothingYet: Boolean
+        get() = steps == null && distanceKm == null && kcal == null && activeMin == null && hrNow == null && hrRest == null && hrMin == null && hrMax == null &&
+            slots.isEmpty() && lastNight == null && lastWorkout == null && days.isEmpty()
+}
+
+/** A card a plugin adds to Today: the id of the [plugin] that gave it, and the card. */
+data class TodayPluginCard(val plugin: String, val card: io.github.excusemi.pulsesquared.plugin.api.PluginCard)
+
+/** Builds [TodayUi] from the screens' states. Pure. */
+object TodayModel {
+    /** Morning (04:00 to 13:00): a night not in yet is most likely still on the watch, not missing. */
+    fun nightMayWait(now: java.time.LocalDateTime): Boolean = now.hour in 4 until 13
+
+    /** The plugins' cards (each plugin's id with its cards) in the order Today shows them: by title, then by id; one without blocks is left out. */
+    fun pluginCards(byPlugin: List<Pair<String, List<io.github.excusemi.pulsesquared.plugin.api.PluginCard>>>): List<TodayPluginCard> =
+        byPlugin.flatMap { (plugin, cards) -> cards.filter { it.blocks.isNotEmpty() }.map { TodayPluginCard(plugin, it) } }
+            .sortedWith(compareBy({ it.card.title.lowercase() }, { it.card.id }))
+
+    /** Today's low and high show from this many 2-minute slots of today on (30 minutes). */
+    const val MIN_SLOTS_FOR_RANGE = 15
+
+    /** Values read from the watch longer ago than this (twice the 15-minute background read) are stale. */
+    const val STALE_MS = 30 * 60_000L
+
+    /** True when the values are not a read of the watch within [STALE_MS] of [now] (none, or today's stored row). */
+    fun stale(readAt: LocalDateTime?, live: Boolean, now: LocalDateTime): Boolean =
+        !live || readAt == null || java.time.Duration.between(readAt, now).toMillis() > STALE_MS
+
+    /** A heart rate slot this recent counts as "now". */
+    const val NOW_MINUTES = 30L
+
+    fun of(
+        health: HealthState,
+        battery: Int?,
+        nights: List<NightRow>,
+        workout: WorkoutRow?,
+        days: List<DayRow>,
+        now: LocalDateTime = LocalDateTime.now(),
+        hours: List<io.github.excusemi.pulsesquared.history.HourRow> = emptyList(),
+        storageRead: Boolean = true,
+        connected: Boolean = true,
+        zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    ): TodayUi {
+        val data = health.stepCounterData
+        val h = data.h5600
+        val slots = h?.heartRateSlots.orEmpty()
+        // The heart rate now: the newest 2-minute slot when recent, the one value the zones of an app workout show too.
+        // A value the watch does not trust (just put on) is not the heart rate now.
+        val sample = io.github.excusemi.pulsesquared.hrnow.HeartRateNow.latest(slots.filter { io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.reliability) }, data.timestamp, zone)
+            ?.takeIf { slots.maxOf { it.time } >= now.minusMinutes(NOW_MINUTES) }
+        val hrNow = sample?.bpm ?: h?.recentHeartRate?.averageBpm
+        // No live read (the watch is not connected): today's stored row of the opened watch.
+        val stored = days.firstOrNull { it.date == now.toLocalDate().toString() }.takeIf { data.currentDaySteps == null }
+        // Right after midnight the watch's low and high span the night before: with slots, only once today has enough of
+        // its own. Without any slot (measurement off, a stored row only) they show as they are.
+        val enoughToday = slots.isEmpty() || slots.count { it.time.toLocalDate() == now.toLocalDate() } >= MIN_SLOTS_FOR_RANGE
+        return TodayUi(
+            steps = data.currentDaySteps ?: stored?.steps,
+            goal = health.stepGoal.takeIf { it > 0 } ?: 8000,
+            distanceKm = health.distanceKm.takeIf { data.currentDaySteps != null && it > 0f } ?: stored?.distanceM?.let { it / 1000f },
+            kcal = h?.energyKcal ?: stored?.kcal,
+            activeMin = h?.activity?.activeSeconds?.let { it / 60 } ?: stored?.activeMin,
+            hrNow = hrNow,
+            hrNowAtMs = sample?.atMs,
+            hrRest = h?.heartRate?.restingBpm ?: stored?.hrRest,
+            hrMin = (h?.heartRate?.minBpm ?: stored?.hrMin)?.takeIf { enoughToday },
+            hrMax = (h?.heartRate?.maxBpm ?: stored?.hrMax)?.takeIf { enoughToday },
+            slots = slots,
+            battery = battery?.takeIf { it in 0..100 },
+            lastNight = nights.maxByOrNull { it.date },
+            lastNightVsUsual = nights.maxByOrNull { it.date }?.let { io.github.excusemi.pulsesquared.history.SleepVsUsual.of(nights, it) },
+            lastWorkout = workout,
+            problem = problem(health.backgroundLine, readFailed = health.readFailed),
+            backgroundLine = health.backgroundLine,
+            readFailed = health.readFailed,
+            refreshing = health.updating || health.lifeLogLoading,
+            readingLifeLog = health.lifeLogLoading,
+            stale = stale(data.timestamp, data.currentDaySteps != null, now),
+            days = days,
+            spo2 = h?.body?.spo2?.lastOrNull()?.percent,
+            breathingAt = h?.body?.breathingSessions?.lastOrNull()?.time,
+            hours = hours,
+            stored = storageRead,
+            connected = connected,
+            // The live read where it is of today, else today's stored row.
+            activity = h?.activity?.takeIf { data.timestamp?.toLocalDate()?.let { it == now.toLocalDate() } ?: true }?.let(DayActivity::of)
+                ?: days.firstOrNull { it.date == now.toLocalDate().toString() }?.let(DayActivity::of),
+            dayline = DayTimelineModel.of(now.toLocalDate(), now, data.hourlyByHour, data.timestamp?.toLocalDate(), hours, slots, nights,
+                // Today's step reminders: the stored ones and those of a read of today.
+                reminders = (DayTimelineModel.reminders(days.firstOrNull { it.date == now.toLocalDate().toString() }?.stepReminders) +
+                    h?.stepReminders.orEmpty().takeIf { data.timestamp?.toLocalDate() == now.toLocalDate() }.orEmpty()).distinct()),
+        )
+    }
+
+    /**
+     * "12:30:05 FAILED" is "Last background read failed at 12:30"; a read that worked is no problem. [readFailed]: the
+     * last read from this screen brought nothing (the data shown stays).
+     */
+    fun problem(backgroundLine: String?, w: Words = Words.English, hour24: Boolean = true, readFailed: Boolean = false): String? {
+        if (readFailed) return w.t("today_read_failed", "The watch did not send its data this time. It is read again at the next connection.")
+        val line = backgroundLine ?: return null
+        val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(line.substringBefore(' ').take(5), hour24)
+        return when {
+            line.endsWith("FAILED") -> w.t("today_bg_failed", "Last background sync failed at %1\$s. Trying again.", time)
+            line.endsWith("BUSY") -> w.t("today_bg_busy", "Watch busy (workout running?). Trying again.")
+            else -> null
+        }
+    }
+
+    /** "6,420" with the grouping of [locale] (the app's language: "6.420" in Dutch). */
+    fun steps(n: Int?, locale: Locale = Locale.getDefault()): String = n?.let { String.format(locale, "%,d", it) } ?: "--"
+
+    /** "7 h 32" from minutes. */
+    fun hours(min: Int?, w: Words = Words.English): String = min?.let { w.t("recent_hours_minutes", "%1\$d h %2\$s", it / 60, "%02d".format(Locale.US, it % 60)) } ?: "--"
+
+    /** The smallest gap in the day's readings that [hrGap] explains. */
+    const val HR_GAP_MINUTES = 60L
+
+    /**
+     * Why the day's heart rate has a gap of [HR_GAP_MINUTES] or more (between two readings, or from the last one of today
+     * until [now]): the watch measures only at night and in workouts, or not at all; [AUTO][HrGap.AUTO] when Heart rate
+     * sensor is Automatic ([sensor] "auto") and the watch holds Only during workouts, so the gaps are meant. Null for
+     * "always", a setting not read, or no gap.
+     */
+    fun hrGap(hrMeasurement: String?, slots: List<org.avmedia.gshockapi.model.HeartRateSlot>, now: java.time.LocalDateTime, sensor: String? = null): HrGap? {
+        val gap = when (hrMeasurement) { "activities" -> if (sensor == "auto") HrGap.AUTO else HrGap.ACTIVITIES; "off" -> HrGap.OFF; else -> return null }
+        val times = slots.map { it.time }.sorted()
+        val last = times.lastOrNull() ?: return null
+        val ends = times + listOfNotNull(now.takeIf { it.toLocalDate() == last.toLocalDate() && it.isAfter(last) })
+        return gap.takeIf { ends.zipWithNext().any { (a, b) -> java.time.Duration.between(a, b).toMinutes() >= HR_GAP_MINUTES } }
+    }
+}
+
+/** Why the heart rate chart has a gap: the watch's hr_measurement, or Heart rate sensor's Automatic. */
+enum class HrGap { ACTIVITIES, OFF, AUTO }

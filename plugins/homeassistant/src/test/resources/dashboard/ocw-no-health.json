@@ -1,0 +1,77 @@
+{
+  "pulsesquared_plugin": {
+    "device": "gshock-112233445566",
+    "version": 2
+  },
+  "title": "CASIO OCW-S7000",
+  "views": [
+    {
+      "title": "Watch",
+      "path": "watch",
+      "icon": "mdi:watch",
+      "type": "sections",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Today",
+              "icon": "mdi:walk"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_ocw_s7000_battery",
+              "name": "Battery",
+              "color": "#F4A540"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Status",
+              "icon": "mdi:information-outline"
+            },
+            {
+              "type": "tile",
+              "entity": "binary_sensor.casio_ocw_s7000_watch_connected",
+              "name": "Connected",
+              "color": "#00A888"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_ocw_s7000_last_sync",
+              "name": "Last time sync"
+            },
+            {
+              "type": "tile",
+              "entity": "button.casio_ocw_s7000_read_values",
+              "name": "Read values now",
+              "icon": "mdi:refresh",
+              "color": "#35D0E0",
+              "hide_state": true,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.casio_ocw_s7000_read_values"
+                }
+              },
+              "icon_tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.casio_ocw_s7000_read_values"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

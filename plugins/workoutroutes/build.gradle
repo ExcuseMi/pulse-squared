@@ -1,0 +1,56 @@
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.compose.compiler)
+}
+
+// The plugin version. Tag: workoutroutes-v<version>.
+version = '0.1.0'
+
+android {
+    namespace = 'io.github.excusemi.pulsesquared.plugin.workoutroutes'
+    compileSdk = 37
+
+    defaultConfig {
+        minSdk = 26
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    lint {
+        warningsAsErrors = false
+        abortOnError = true
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric (the composable tests) needs the merged resources.
+            includeAndroidResources = true
+            all { testLogging { exceptionFormat = 'full'; events 'failed' } }
+        }
+    }
+}
+
+dependencies {
+    // The plugin sees the app only through the plugin interface (PluginBoundaryTest keeps it so).
+    api(project(':plugin-api'))
+    // The map: OpenStreetMap tiles.
+    implementation(libs.osmdroid)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.androidx.material.icons.extended)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+}

@@ -1,0 +1,6 @@
+{"id":"aBc123open","time":1796200000,"event":"open","topic":"alerts_x9"}
+{"id":"m1AAAAAAAAAA","time":1796200100,"expires":1796243300,"event":"message","topic":"alerts_x9","message":"Backup finished"}
+{"id":"m2BBBBBBBBBB","time":1796200200,"event":"message","topic":"alerts_x9","title":"Disk","message":"Disk 91% full","priority":4,"tags":["warning","skull"],"click":"https://example.org/disk"}
+
+{"id":"m3CCCCCCCCCC","time":1796200300,"event":"message","topic":"alerts_x9","title":"Door","message":"Front door open","priority":5,"tags":["door"]}
+{"id":"kaKAKAKAKAKA","time":1796200301,"event":"keepalive","topic":"alerts_x9"}

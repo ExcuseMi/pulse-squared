@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartalarm_same">Zelfde</string>
+    <string name="smartalarm_off">Uit</string>
+    <string name="smartalarm_other">Ander tijdstip</string>
+</resources>

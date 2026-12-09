@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The phone calendars the person shares with plugins; asked only when the first one is switched on (Calendars page). -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <application>
+        <!-- A JS plugin's sign-in (signIn): the browser comes back to pulsesquared://plugin-signin/<plugin id> (PluginSignInActivity). -->
+        <activity
+            android:name="io.github.excusemi.pulsesquared.plugin.jsruntime.PluginSignInActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pulsesquared" android:host="plugin-signin" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

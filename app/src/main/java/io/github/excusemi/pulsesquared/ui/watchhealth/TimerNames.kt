@@ -1,0 +1,76 @@
+package io.github.excusemi.pulsesquared.ui.watchhealth
+
+import android.content.Context
+import io.github.excusemi.pulsesquared.catalog.CatalogStore
+import io.github.excusemi.pulsesquared.catalog.WriteOutcome
+import io.github.excusemi.pulsesquared.di.appEntry
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.watchvalues.SettingReasons
+import org.avmedia.gshockapi.io.SettingWriteResult
+import org.avmedia.gshockapi.io.TimerNameCodec
+
+/**
+ * The names of the Interval timer's five timers (0x44 + timer). The person's new name of a timer waits in the setting
+ * queue as one value ([queueId]) and goes out as the whole frame as read with only the name changed, read back. Nothing
+ * is written by itself. Each write is one App log line. Not checked on a watch yet.
+ */
+object TimerNames {
+    /** Writing a name was checked on a watch; false: the timer page says it is not checked yet. */
+    const val CHECKED = false
+
+    /** The id of timer [n]'s name in the setting queue. */
+    fun queueId(n: Int): String = "timer_name_$n"
+
+    val QUEUE_IDS: Set<String> get() = (1..TimerNameCodec.TIMERS).map(::queueId).toSet()
+
+    private fun log(text: String) = AppLog.log(LogSource.App, text)
+
+    private fun address(): String = io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.session.ScreenWatch.address()
+
+    private fun watchKey(): String = address().takeIf { it.isNotBlank() }?.let(io.github.excusemi.pulsesquared.watch.WatchIds::of)
+        ?: io.github.excusemi.pulsesquared.session.ScreenWatch.key()
+
+    /** Timer [n]'s name as the watch answered it; null when not read or not understood. */
+    suspend fun read(access: WatchSettingsAccess, n: Int, fresh: Boolean = false): TimerNameCodec.Name? =
+        access.readForActivity(TimerNameCodec.CODE, n, fresh)?.let { f ->
+            TimerNameCodec.parse(f) ?: null.also { log("Timer names: 0x44 answer not understood by the app: ${TimerNameCodec.hex(f)}") }
+        }
+
+    /**
+     * The waiting name [value] of timer [n] written now (the setting queue's value): the frame as read with only its
+     * name changed, read back. Waits while the watch asks not to be changed; a failure of the link stays one, so the
+     * queue keeps the name for the next connection.
+     */
+    suspend fun writeQueued(context: Context, access: WatchSettingsAccess, n: Int, value: Any): WriteOutcome {
+        val name = value as? String
+        val key = watchKey()
+        if (name == null || !TimerNameCodec.valid(name) || n !in 1..TimerNameCodec.TIMERS) {
+            AppLog.failure(LogSource.App, "Timer names: timer $n name \"$value\" not taken (not a name the watch shows) [$key]")
+            return WriteOutcome.Failed(SettingReasons.NOT_TAKEN)
+        }
+        val shown = name.ifEmpty { TimerNameCodec.default(n) }
+        if (runCatching { context.appEntry().catalog().queue.busyHolds(key) }.getOrDefault(false)) {
+            log("Timer names: timer $n \"$shown\" waits, the watch asks not to be changed [$key]")
+            return WriteOutcome.Waiting
+        }
+        val r = context.appEntry().repository().onWatch(address()) {
+            access.updateForActivity(TimerNameCodec.CODE, n, TimerNameCodec.NAME_BYTES) { f ->
+                TimerNameCodec.withName(f, name).also { out ->
+                    log("Timer names: 0x44 read ${TimerNameCodec.hex(f)}; to write ${out?.let(TimerNameCodec::hex) ?: "nothing (refused)"} (not checked on a watch yet)")
+                }
+            }
+        } ?: SettingWriteResult.Failed(SettingReasons.NO_ANSWER_UNCHANGED)
+        val out = CatalogStore.outcome(r)
+        val said = when (r) {
+            SettingWriteResult.Done -> "written and read back" // matched, not shown: the App log line's words
+            SettingWriteResult.Unchanged -> "already so on the watch" // matched, not shown: the App log line's words
+            SettingWriteResult.Written -> "written, the read-back did not answer" // matched, not shown: the App log line's words
+            SettingWriteResult.Unconfirmed -> "sent without write result" // matched, not shown: the App log line's words
+            is SettingWriteResult.Failed -> "not written: ${r.message}" // matched, not shown: the App log line's words
+        }
+        if (out == WriteOutcome.Done) log("Timer names: timer $n \"$shown\" $said [$key]")
+        else AppLog.failure(LogSource.App, "Timer names: timer $n \"$shown\" $said [$key]")
+        return out
+    }
+}

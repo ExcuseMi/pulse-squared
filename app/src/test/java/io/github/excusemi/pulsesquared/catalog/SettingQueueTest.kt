@@ -1,0 +1,242 @@
+package io.github.excusemi.pulsesquared.catalog
+
+import io.github.excusemi.pulsesquared.watch.KeyValueStore
+import io.github.excusemi.pulsesquared.watch.WatchKeys
+import io.github.excusemi.pulsesquared.watch.WatchStore
+import io.github.excusemi.pulsesquared.watchvalues.SettingReasons
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The person's watch setting changes wait for the watch while it is away, and go out at the next connection. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingQueueTest {
+    private class Mem : KeyValueStore {
+        val m = HashMap<String, String>()
+        override fun get(key: String) = m[key]
+        override fun put(key: String, value: String) { m[key] = value }
+        override fun delete(key: String) { m.remove(key) }
+        override fun keys(): Set<String> = m.keys.toSet()
+    }
+
+    private val watch = WatchKeys.of("AA:AA:AA:AA:AA:01")
+    private val kv = Mem()
+    private var connected = false
+    private var busy = false
+    private val onWatch = HashMap<String, Any?>()
+    private val written = mutableListOf<Pair<String, Any>>()
+    private var answer: (String) -> WriteOutcome = { WriteOutcome.Done }
+    private val logs = mutableListOf<String>()
+    private val refusals = mutableListOf<String>()
+    private val light = SettingsCatalog.find("auto_light")!!
+    private val goal = SettingsCatalog.find("step_goal")!!
+
+    private fun TestScope.queue() = SettingQueue(
+        WaitingStore(WatchStore(kv)),
+        read = { list -> list.associate { it.id to onWatch[it.id] } },
+        write = { s, v -> written += s.id to v; answer(s.id).also { if (it == WriteOutcome.Done) onWatch[s.id] = v } },
+        watch = { watch }, connected = { connected }, busy = { busy }, scope = backgroundScope,
+        log = { logs += it }, refused = { refusals += it },
+    )
+
+    @Test fun aChangeWhileTheWatchIsAwayWaitsAndSurvivesARestart() = runTest {
+        val q = queue()
+        assertEquals(WriteOutcome.Waiting, q.change(light, true, was = false))
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        assertEquals(true, q.of()["auto_light"]?.value)
+        // A new app start reads it back from the per-watch store.
+        assertEquals(mapOf("auto_light" to Waiting(true, false)), queue().of())
+        assertTrue(logs.single().contains("auto_light waits for the watch"))
+    }
+
+    @Test fun theLastValueWinsAndIsWrittenAtTheNextConnection() = runTest {
+        val q = queue()
+        onWatch["step_goal"] = 8000
+        q.change(goal, 9000, was = 8000)
+        q.change(goal, 10000, was = 9000)
+        connected = true
+        q.send()
+        assertEquals(listOf("step_goal" to 10000), written)
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+        assertEquals(emptyMap<String, Waiting>(), queue().of())
+        assertTrue(logs.any { it.startsWith("Settings: step_goal written after reconnect") })
+    }
+
+    @Test fun aLinkFailureKeepsItForTheNextConnection() = runTest {
+        val q = queue()
+        q.change(light, true, was = false)
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.NO_ANSWER_UNCHANGED) }
+        q.send()
+        assertEquals(true, q.of()["auto_light"]?.value)
+        assertTrue(logs.any { it.contains("kept for the next connection") })
+        answer = { WriteOutcome.Done }
+        q.send()
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+    }
+
+    @Test fun aLinkFailureOfAWriteWhileConnectedWaitsToo() = runTest {
+        val q = queue()
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.WRITE_FAILED) }
+        assertEquals(WriteOutcome.Waiting, q.change(light, true, was = false))
+        assertEquals(true, q.of()["auto_light"]?.value)
+    }
+
+    @Test fun aRefusalIsNeverKeptAndAtTheConnectionItIsDroppedAndSaid() = runTest {
+        val q = queue()
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.NOT_TAKEN) }
+        assertEquals(WriteOutcome.Failed(SettingReasons.NOT_TAKEN), q.change(light, true, was = false))
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+        connected = false
+        q.change(light, true, was = false)
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.NOT_KEPT) }
+        q.send()
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+        assertEquals(1, refusals.size)
+        assertTrue(refusals.single().contains("auto_light"))
+    }
+
+    @Test fun cancelLeavesTheWatchsValue() = runTest {
+        val q = queue()
+        q.change(light, true, was = false)
+        q.cancel("auto_light")
+        assertEquals(emptyMap<String, Waiting>(), queue().of())
+        connected = true
+        q.send()
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+    }
+
+    @Test fun aValueTheWatchAlreadyHasIsClearedWithoutAWrite() = runTest {
+        val q = queue()
+        q.change(light, true, was = false)
+        onWatch["auto_light"] = true
+        connected = true
+        q.send()
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+    }
+
+    @Test fun aChangeOnTheWatchMeanwhileLosesToTheWaitingOne() = runTest {
+        val q = queue()
+        q.change(goal, 9000, was = 8000)
+        onWatch["step_goal"] = 7000
+        connected = true
+        q.send()
+        assertEquals(listOf("step_goal" to 9000), written)
+        assertTrue(logs.any { it.contains("changed on the watch meanwhile") })
+    }
+
+    @Test fun duringATransferItWaitsAndGoesOutWhenTheTransferEnds() = runTest {
+        val q = queue()
+        connected = true
+        busy = true
+        assertEquals(WriteOutcome.Waiting, q.change(light, true, was = false))
+        runCurrent()
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        busy = false
+        advanceTimeBy(SettingQueue.STEP_MS + 1)
+        runCurrent()
+        assertEquals(listOf("auto_light" to true), written)
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+    }
+
+    @Test fun aPhoneSettingNeverWaits() = runTest {
+        val q = queue()
+        val phone = SettingsCatalog.find("phone_adjustment_notify")!!
+        assertEquals(WriteOutcome.Done, q.change(phone, true, was = false))
+        assertEquals(listOf("phone_adjustment_notify" to true), written)
+        assertTrue(SettingsCatalog.globalRules(phone).isNotEmpty())
+        assertTrue(SettingsCatalog.globalRules(light).isEmpty())
+    }
+
+    @Test fun aWaitingValueIsHeldAtNightAndGoesAfterTheNightRead() = runTest {
+        var night: String? = "the night window"
+        val modes = mutableListOf<Any>()
+        val q = SettingQueue(
+            WaitingStore(WatchStore(kv)), read = { emptyMap() }, write = { _, _ -> WriteOutcome.Done },
+            watch = { watch }, connected = { connected }, busy = { busy }, scope = backgroundScope,
+            log = { logs += it }, refused = { refusals += it }, night = { _, _ -> night },
+        )
+        q.register("watch_modes", SettingQueue.Value { v -> modes += v; WriteOutcome.Done })
+        assertEquals(WriteOutcome.Waiting, q.changeValue("watch_modes", "00,01", was = null))
+        // The reconnect inside the quiet night: held, one line however often it reconnects.
+        connected = true
+        q.send()
+        q.send()
+        assertEquals(emptyList<Any>(), modes)
+        assertEquals(1, logs.count { it.startsWith("Settings: held for the quiet night: watch_modes") })
+        assertTrue(logs.none { it.contains("written after reconnect") })
+        night = null
+        q.send()
+        assertEquals(listOf<Any>("00,01"), modes)
+        assertTrue(logs.toString(), logs.any { it.startsWith("Settings: watch_modes written after the night read") })
+    }
+
+    @Test fun remoteHelpsChangeAtNightIsHeldNotWritten() = runTest {
+        var night: String? = "the night window"
+        val q = SettingQueue(
+            WaitingStore(WatchStore(kv)), read = { list -> list.associate { it.id to onWatch[it.id] } },
+            write = { s, v -> written += s.id to v; WriteOutcome.Done },
+            watch = { watch }, connected = { true }, busy = { false }, scope = backgroundScope,
+            log = { logs += it }, refused = { refusals += it }, night = { _, _ -> night },
+        )
+        assertEquals("the night window", q.holdForNight(goal, 9000))
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        assertEquals(Waiting(9000), q.of()["step_goal"])
+        assertTrue(logs.single().startsWith("Settings: held for the quiet night: step_goal"))
+        night = null
+        // Not held by day: written now as before.
+        assertEquals(null, q.holdForNight(goal, 9500))
+        q.send()
+        assertEquals(listOf("step_goal" to 9000), written)
+    }
+
+    @Test fun theStoredFormKeepsTheTypes() {
+        val all = mapOf("a" to Waiting(true, false), "b" to Waiting(9000, 8000), "c" to Waiting("custom"))
+        assertEquals(all, WaitingStore.decode(WaitingStore.encode(all)))
+    }
+
+    @Test fun anAutomaticWaitingChangeIsDroppedAtNightThePersonsWaitsForTheNightRead() = runTest {
+        var night: String? = "the night window"
+        val q = SettingQueue(
+            WaitingStore(WatchStore(kv)),
+            read = { list -> list.associate { it.id to onWatch[it.id] } },
+            write = { s, v -> written += s.id to v; WriteOutcome.Done },
+            watch = { watch }, connected = { connected }, busy = { busy }, scope = backgroundScope,
+            log = { logs += it }, refused = { refusals += it }, night = { _, _ -> night },
+        )
+        val lines = mutableListOf<String>()
+        NightRefusals.clear()
+        NightRefusals.log = { lines += it }
+        try {
+            assertTrue(q.keepFor(watch, light, true))
+            q.change(goal, 9000, was = 8000)
+            // Kept with whose it is, also across a restart.
+            assertEquals(Waiting(true, null, auto = true), WaitingStore(WatchStore(kv)).load(watch)["auto_light"])
+            connected = true
+            q.send()
+            // The app's is dropped, never written later; the person's waits for the night read, nothing is read meanwhile.
+            assertEquals(emptyList<Pair<String, Any>>(), written)
+            assertEquals(mapOf("step_goal" to Waiting(9000, 8000)), q.of())
+            assertEquals(1, lines.count { it.startsWith("Night guard: auto_light not written, the night window") })
+            q.send()
+            assertEquals(1, logs.count { it.startsWith("Settings: held for the quiet night: step_goal") })
+            night = null
+            q.send()
+            assertEquals(listOf("step_goal" to 9000), written)
+            assertEquals(emptyMap<String, Waiting>(), q.of())
+            assertTrue(logs.toString(), logs.any { it.startsWith("Settings: step_goal written after the night read") })
+        } finally {
+            NightRefusals.clear()
+            NightRefusals.log = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) }
+        }
+    }
+}

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App settings: General, Days off, Your data, Connections, Plugins, About. -->
+    <string name="settings_general">General</string>
+    <string name="settings_units_sub">Distances in the app and on the watch</string>
+    <string name="settings_temperature">Temperature</string>
+    <string name="settings_temperature_sub">The watch\'s temperature and the weather in the app</string>
+    <string name="temperature_celsius">°C</string>
+    <string name="temperature_fahrenheit">°F</string>
+    <string name="settings_connections">Connections</string>
+    <string name="settings_no_connections">No connections in this app.</string>
+    <string name="settings_my_plugins_sub_none">None yet</string>
+    <string name="settings_build_own">Build your own</string>
+    <string name="settings_build_own_sub">Add a plugin, where plugins come from</string>
+    <string name="settings_advanced_sub">Signed channels, MQTT</string>
+    <string name="settings_build_own_none">The plugin runtime is not in this app.</string>
+    <string name="settings_about_line">Version %1$s, updates, licences</string>
+    <string name="settings_troubleshooting_sub">App log, to share</string>
+    <string name="settings_app_log_sub">What the app did, with the raw watch frames, to share</string>
+    <string name="settings_waiting_banner_sub">Tap to see what changes</string>
+    <!-- First run, on Today after the first watch is paired. -->
+    <string name="firstrun_title">Get started</string>
+    <string name="firstrun_body">A few steps to set up the watch. You can skip them; they are shown once.</string>
+    <string name="firstrun_pair">Pair your watch</string>
+    <string name="firstrun_pair_done">Paired and connected</string>
+    <string name="firstrun_pair_away">Paired, not connected now: keep it near the phone</string>
+    <string name="firstrun_profile">Profile and step goal</string>
+    <string name="firstrun_profile_sub">Height, weight and steps a day, for distance and calories</string>
+    <string name="firstrun_apps">Pick notification apps</string>
+    <string name="firstrun_apps_sub">Which phone apps notify the watch</string>
+    <string name="firstrun_skip">Skip</string>
+    <string name="firstrun_done">Done</string>
+    <string name="today_connect_button">Connect</string>
+    <string name="settings_background_section">In the background</string>
+</resources>

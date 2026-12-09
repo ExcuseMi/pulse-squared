@@ -1,0 +1,79 @@
+package io.github.excusemi.pulsesquared.utils
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
+import timber.log.Timber
+
+class Utils {
+    companion object {
+        private val MAC_REGEX_PATTERN = "[^A-F0-9]"
+        private val COLON_SEPARATOR = ":"
+        private val EXPECTED_MAC_LENGTH = 12
+
+        /**
+         * Sanitizes a MAC address string by:
+         * 1. Converting to Uppercase.
+         * 2. Removing all non-hex characters (spaces, dashes, colons).
+         * 3. Re-inserting colons at the standard 2-character intervals.
+         */
+        fun sanitizeMacAddress(mac: String): String {
+            // Clean the input: Uppercase and remove everything except 0-9 and A-F
+            val cleanHex: String = mac.uppercase().replace(Regex(MAC_REGEX_PATTERN), "")
+
+            // If it's not a full MAC address, just return the cleaned hex
+            if (cleanHex.length != EXPECTED_MAC_LENGTH) {
+                return cleanHex
+            }
+
+            // Use a builder to re-format with colons (e.g., AA:BB:CC:DD:EE:FF)
+            val builder: StringBuilder = StringBuilder()
+            for (i in cleanHex.indices) {
+                builder.append(cleanHex[i])
+                // Add a colon after every 2 characters, but not at the very end
+                if ((i + 1) % 2 == 0 && i != cleanHex.length - 1) {
+                    builder.append(COLON_SEPARATOR)
+                }
+            }
+
+            return builder.toString()
+        }
+
+        enum class ToneType(val value: Int) {
+            LOW(ToneGenerator.TONE_CDMA_LOW_L),
+            MEDIUM(ToneGenerator.TONE_CDMA_MED_L),
+            HIGH(ToneGenerator.TONE_CDMA_HIGH_L)
+        }
+
+        fun beep(context: Context, toneType: ToneType, duration: Int = 100) {
+
+            Handler(Looper.getMainLooper()).post {
+                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+                val audioAttributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+
+                val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(audioAttributes)
+                    .build()
+                val focusResult = audioManager.requestAudioFocus(focusRequest)
+                Timber.d("beep(): audio focus request result: $focusResult")
+
+                val toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME)
+                toneGenerator.startTone(toneType.value, duration)
+
+                // startTone is async, so release after the tone finishes (duration + small buffer)
+                Handler(Looper.getMainLooper()).postDelayed({
+                    toneGenerator.release()
+                    audioManager.abandonAudioFocusRequest(focusRequest)
+                }, duration.toLong() + 50)
+            }
+        }
+    }
+}

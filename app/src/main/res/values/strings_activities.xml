@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activities_title">Workouts</string>
+    <string name="activities_no_workouts_yet">No workouts yet. Workouts recorded on the watch arrive with every sync.</string>
+    <plurals name="activities_workouts_count">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <string name="activities_time">time</string>
+    <string name="activities_average">average</string>
+    <string name="activities_distance">distance</string>
+    <string name="activities_heart_rate">Heart rate</string>
+    <string name="activities_pace">Pace</string>
+    <string name="activities_speed">Speed</string>
+    <string name="activities_lap_lines">The vertical lines mark the end of each lap.</string>
+    <string name="activities_pause_bands">The light bands mark when the workout was paused.</string>
+    <string name="activities_laps">Laps</string>
+    <string name="activities_lap_manual">%1$d manual</string>
+    <string name="activities_live_title">Active workout</string>
+    <string name="activities_live_waiting">Waiting for GPS</string>
+    <string name="activities_live_paused">Paused</string>
+    <string name="activities_live_distance">distance</string>
+    <string name="activities_live_pace">pace</string>
+    <string name="activities_live_speed">speed</string>
+    <string name="activities_live_info_title">About the active workout</string>
+    <string name="activities_live_open">Open the active workout</string>
+    <string name="activities_live_info">This is measured by the phone, not the watch. The watch\'s own numbers, like heart rate, come in when the workout is saved.</string>
+    <string name="workout_export_gpx">GPX: route with heart rate</string>
+    <string name="workout_export_tcx">TCX: laps and heart rate</string>
+    <string name="workout_export_fit">FIT: for Garmin Connect, Strava and others</string>
+    <plurals name="workouts_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="workouts_select_not_saved">Select not yet saved</string>
+    <string name="workouts_not_saved_for">Not yet saved for %1$s</string>
+    <string name="workouts_close_selection">Close</string>
+    <string name="workouts_select_hint">Long press a workout to select several.</string>
+    <string name="workout_save_for_sub">FIT files in Downloads, then its upload page</string>
+    <string name="workout_saved_for">Saved for %1$s</string>
+    <string name="workout_saved_for_both">Saved for %1$s and %2$s</string>
+    <string name="workout_export_gpx_route_only">GPX only for the workouts with a route.</string>
+    <string name="workout_strava_batch">Strava takes 25 files at a time (15 without a subscription).</string>
+    <plurals name="workout_saved_files">
+        <item quantity="one">%1$d file is in %2$s. Choose it on %3$s\'s upload page.</item>
+        <item quantity="other">%1$d files are in %2$s. Choose them on %3$s\'s upload page.</item>
+    </plurals>
+    <string name="workout_save_failed">The files could not be written: %1$s</string>
+    <string name="workout_share">Share</string>
+    <string name="workout_as_file">As a file</string>
+    <plurals name="activities_all_laps">
+        <item quantity="one">All %1$d lap</item>
+        <item quantity="other">All %1$d laps</item>
+    </plurals>
+    <string name="workout_more">More figures</string>
+    <string name="workout_from_watch">From the watch</string>
+    <string name="workout_from_watch_about">What these mean</string>
+    <string name="activities_all">All workouts</string>
+    <string name="activities_overview">Overview</string>
+    <string name="activities_last">Last workout</string>
+    <string name="activities_earlier">Earlier</string>
+    <string name="activities_month">This month</string>
+    <string name="workouts_effort_load">Each bar: cardio load, against your biggest of the same sport.</string>
+    <string name="workouts_effort_kcal">Each bar: energy, against your biggest of the same sport.</string>
+    <string name="workouts_effort_time">Each bar: time, against your longest of the same sport.</string>
+    <string name="workouts_sort_newest">Newest</string>
+    <string name="workouts_sort_effort">Biggest effort</string>
+    <string name="workouts_sort_longest">Longest</string>
+    <string name="workouts_sort_farthest">Farthest</string>
+    <string name="workout_compare_title">Compared to your other %1$s workouts</string>
+    <plurals name="workout_compare_need_more">
+        <item quantity="one">Compares once there is %1$d more workout of this sport.</item>
+        <item quantity="other">Compares once there are %1$d more workouts of this sport.</item>
+    </plurals>
+    <string name="workout_compare_longest_first">your longest of %1$d</string>
+    <string name="workout_compare_longest">your %1$s longest of %2$d</string>
+    <string name="workout_compare_farthest_first">your farthest of %1$d</string>
+    <string name="workout_compare_farthest">your %1$s farthest of %2$d</string>
+    <string name="workout_compare_faster">faster than usual</string>
+    <string name="workout_compare_slower">slower than usual</string>
+    <string name="workout_compare_as_fast">as fast as usual</string>
+    <string name="workout_compare_heart">Average heart rate</string>
+    <string name="workout_compare_tick">The line on each bar is your usual.</string>
+    <string name="workout_records_title">Records per sport</string>
+    <plurals name="workout_records_needs">
+        <item quantity="one">Records show once you have %1$d workout of one sport.</item>
+        <item quantity="other">Records show once you have %1$d workouts of one sport.</item>
+    </plurals>
+    <string name="workout_record_farthest">Farthest</string>
+    <string name="workout_record_longest">Longest</string>
+    <string name="workout_record_fastest">Fastest</string>
+</resources>

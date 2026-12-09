@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="multi_role_always">Altijd verbonden</string>
+    <string name="multi_role_when_asked">Verbindt als het horloge vraagt</string>
+    <string name="multi_last_sync">Laatste synchronisatie %1$s</string>
+    <string name="multi_more_connected">+%1$d</string>
+    <string name="multi_features_title">Op dit horloge</string>
+    <string name="multi_feature_insights">Inzichten</string>
+    <string name="multi_feature_buzz">Zoemen bij het wekken</string>
+    <string name="multi_feature_evening">Avondcontrole van de verbinding</string>
+    <plurals name="multi_others_spoken">
+        <item quantity="one">nog %1$d horloge verbonden</item>
+        <item quantity="other">nog %1$d horloges verbonden</item>
+    </plurals>
+    <string name="multi_plugin_watches">Aan voor deze horloges</string>
+    <string name="multi_plugin_watches_note">Elk horloge heeft een eigen exemplaar van deze koppeling: eigen instellingen en gegevens, en wat het stuurt gaat alleen naar dat horloge.</string>
+    <string name="multi_picker_title">Wissel van horloge</string>
+    <string name="multi_picker_shown">Nu getoond</string>
+    <string name="multi_chip_open">Wissel van horloge</string>
+</resources>

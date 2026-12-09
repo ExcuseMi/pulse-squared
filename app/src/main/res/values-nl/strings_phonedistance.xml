@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workoutset_kept_during_workout">Het horloge houdt deze vast zolang een training loopt; wijzig ze daarna.</string>
+    <string name="gps_power_channel">Waarschuwingen training-gps</string>
+    <string name="gps_power_title">Energiebesparing staat aan</string>
+    <string name="gps_power_notification_title">Energiebesparing beperkt de gps tijdens je training</string>
+    <string name="gps_power_text">De gps kan stoppen met het scherm uit tijdens je training.</string>
+    <string name="gps_optimised_title">Batterijoptimalisatie staat aan</string>
+    <string name="gps_optimised_text">Android kan de gps stoppen tijdens je training.</string>
+    <string name="gps_power_turn_off">Uitzetten</string>
+    <string name="gps_keep_running">Gps laten lopen</string>
+    <string name="gps_power_not_now">Niet nu</string>
+    <string name="gps_power_line">Energiebesparing staat aan: de gps kan stoppen met het scherm uit</string>
+    <string name="gps_location_notification_title">De gps van de telefoon kon niet starten voor je training</string>
+    <string name="gps_location_how">Kies bij Locatie voor Altijd toestaan.</string>
+    <string name="gps_location_open">Instellingen openen</string>
+</resources>

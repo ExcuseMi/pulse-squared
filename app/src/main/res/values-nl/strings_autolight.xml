@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autolight_worn">Alleen als je het horloge draagt</string>
+    <string name="autolight_worn_about">Er verandert niets als het horloge 2 uur lang geen hartslag of stappen gaf</string>
+    <string name="autolight_line_on">Automatisch licht aan: de zon is onder</string>
+    <string name="autolight_line_off">Automatisch licht uit: het is licht</string>
+    <string name="autolight_line_off_asleep">Automatisch licht uit: je slaapt</string>
+</resources>

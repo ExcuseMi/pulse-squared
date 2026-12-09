@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hc_section">Health apps</string>
+    <string name="hc_sent_line">%1$s · last sent %2$s</string>
+    <string name="hc_nothing_sent">On, nothing sent yet</string>
+    <string name="hc_needs_permission">Needs permission to write</string>
+    <string name="hc_permissions_removed">Permissions were removed</string>
+    <string name="hc_not_installed">Health Connect is not installed</string>
+    <string name="hc_needs_update">Health Connect needs an update</string>
+    <string name="hc_kind_steps">steps</string>
+    <string name="hc_kind_sleep">sleep</string>
+    <string name="hc_kind_heart_rate">heart rate</string>
+    <string name="hc_kind_blood_oxygen">blood oxygen</string>
+    <string name="hc_kind_workouts">workouts</string>
+    <string name="hc_kind_food">what you ate</string>
+    <string name="hc_settings_line">Shares steps, heart rate and sleep with other health apps</string>
+    <string name="hc_fix">Fix</string>
+    <string name="hc_sent_note">Sent to Health Connect</string>
+    <string name="firstrun_hc">Send your data to Health Connect</string>
+    <string name="firstrun_hc_sub">Steps, sleep, heart rate and workouts in your other health apps</string>
+    <string name="firstrun_hc_done">On: new data goes to Health Connect</string>
+    <plurals name="hc_permissions_still_needed">
+        <item quantity="one">%d permission still needed</item>
+        <item quantity="other">%d permissions still needed</item>
+    </plurals>
+</resources>

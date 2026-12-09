@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "generic",
+  "title": "Any other watch: the models listed here and every name no other file lists",
+  "models": ["G-B001", "PRJ-B001", "GWF-300"],
+  "case": { "outline": "cushion", "ratio": 0.92, "corner": 0.26, "bezel": 0.14, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.18, "y": 0.31, "w": 0.64, "h": 0.38 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.27, "size": 0.1 },
+    { "name": "B", "side": "right", "at": 0.27, "size": 0.1 },
+    { "name": "C", "side": "left", "at": 0.73, "size": 0.1 },
+    { "name": "D", "side": "right", "at": 0.73, "size": 0.1 }
+  ],
+  "band": { "width": 0.54 },
+  "colors": { "case": "#1C1D20", "bezel": "#4A4C52", "band": "#3A3C41", "dial": "#B9BDB2", "accent": "#8C8C94" }
+}

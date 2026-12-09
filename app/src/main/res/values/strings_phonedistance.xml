@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workoutset_kept_during_workout">The watch keeps these while a workout is running; change them after.</string>
+    <!-- Power saving and battery optimisation during a phone GPS workout (GpsPower): asked once per workout. -->
+    <string name="gps_power_channel">Workout GPS warnings</string>
+    <string name="gps_power_title">Power saving is on</string>
+    <string name="gps_power_notification_title">Power saving limits GPS during your workout</string>
+    <string name="gps_power_text">GPS may stop with the screen off during your workout.</string>
+    <string name="gps_optimised_title">Battery optimisation is on</string>
+    <string name="gps_optimised_text">Android may stop the GPS during your workout.</string>
+    <string name="gps_power_turn_off">Turn off</string>
+    <string name="gps_keep_running">Keep GPS running</string>
+    <string name="gps_power_not_now">Not now</string>
+    <string name="gps_power_line">Power saving is on: GPS may stop with the screen off</string>
+    <string name="gps_location_notification_title">The phone\'s GPS could not start for your workout</string>
+    <string name="gps_location_how">In Location, choose Allow all the time.</string>
+    <string name="gps_location_open">Open settings</string>
+</resources>

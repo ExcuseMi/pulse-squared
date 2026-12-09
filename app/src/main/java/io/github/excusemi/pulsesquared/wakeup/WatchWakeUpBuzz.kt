@@ -1,0 +1,102 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import io.github.excusemi.pulsesquared.plugins.PluginHub
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.coroutines.coroutineContext
+
+/**
+ * Makes the watch buzz (a call alert: the watch's buzz, no beep). [ring]: while the phone rings, at the strongest round
+ * from the start (the watch is the signal that goes on while the phone is hushed). [rising]: the wake-up at its time, stronger each round ([round]): more buzzes, shorter pauses. Each buzz
+ * waits for the one before to be delivered, so a slow link never gets a burst. Nothing is sent while no watch is
+ * connected; it stops when cancelled.
+ */
+class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private val finish: suspend () -> Unit = {}) {
+    suspend fun ring() = rising(from = STRONGEST)
+
+    suspend fun rising(from: Int = 0) = finishing {
+        var n = from
+        while (coroutineContext.isActive) {
+            val r = round(n++)
+            repeat(r.buzzes) { i ->
+                runCatching { sendIfConnected() }
+                if (i < r.buzzes - 1) delay(GAP_MS)
+            }
+            delay(r.pauseMs)
+        }
+    }
+
+    /** Runs [block], then always [finish] (also when cancelled: the alarm stopped), so the watch's entry goes. */
+    private suspend fun finishing(block: suspend () -> Unit) {
+        try { block() } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { finish() } } }
+    }
+
+    /** [n] buzzes in a row, [GAP_MS] apart, then done: a short pattern (the heart rate zone alerts). */
+    suspend fun times(n: Int) = finishing {
+        repeat(n) { i ->
+            runCatching { sendIfConnected() }
+            if (i < n - 1) delay(GAP_MS)
+        }
+    }
+
+    /** One round of [rising]: [buzzes] in a row, then a pause. */
+    data class Round(val buzzes: Int, val pauseMs: Long)
+
+    companion object {
+        /** The first round at full strength: four buzzes, a 5 s pause. */
+        const val STRONGEST = 6
+        /** Between the buzzes of a round: closer ones get lost on the watch. */
+        const val GAP_MS = 1_500L
+
+        /** Round [n] (from 0): one buzz, then up to four; the pause from 20 s down to 5 s. Pure. */
+        fun round(n: Int): Round = Round((1 + n / 2).coerceAtMost(4), (20_000L - n * 3_000L).coerceAtLeast(5_000L))
+
+        /**
+         * The buzz on each connected always-connected watch with its wake-up buzz on. One wake-up is ONE entry on each
+         * watch: every buzz sends the same notification id again (the watch buzzes on each update, checked on a
+         * GBX-H5600 with Remote help's buzz test), and the entry is deleted when the buzzing ends. Before, every buzz was
+         * a new notification, about a hundred per alarm, pushing the person's notifications out of the watch's list.
+         */
+        fun using(hub: PluginHub, title: String, text: String): WatchWakeUpBuzz {
+            val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            return WatchWakeUpBuzz(
+                sendIfConnected = {
+                    io.github.excusemi.pulsesquared.watch.PerWatch.eachLive { live ->
+                        val address = live ?: return@eachLive
+                        if (io.github.excusemi.pulsesquared.watch.PerWatch.featureOn(hub.context, address, "wake_up_buzz")) {
+                            val id = ids.getOrPut(address) { org.avmedia.gshockapi.NotificationIds.next() }
+                            hub.buzzWatch(address, id, title, text)
+                        }
+                    }
+                },
+                finish = {
+                    ids.forEach { (address, id) ->
+                        val ok = hub.deleteBuzz(address, id)
+                        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                            "Wake-up buzz on $address ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** What counts as a sign of being awake from the watch's readings. Pure. */
+object WakeSigns {
+    /** The recent heart rate rose this much over the morning's first reading. */
+    const val HEART_RISE = 12
+
+    fun heartRose(base: Int, now: Int): Boolean = base > 0 && now - base >= HEART_RISE
+
+    /**
+     * One LifeLog read in the early window: what it showed and what the app does. The app sees no sleep stages before
+     * the night's record: light sleep is the watch's smart alarm's own decision. [base]: the window's first heart rate.
+     * New steps enough for a sign have their own line.
+     */
+    fun windowRead(base: Int?, now: Int?, added: Long): String = "Wake-up window: " + when {
+        now == null -> "no sleep data or heart rate from the watch yet, $added new steps, waiting"
+        else -> "heart rate $now bpm" + (base?.takeIf { it != now }?.let { " (first read $it)" } ?: "") + ", $added new steps: " +
+            (if (base != null && heartRose(base, now)) "heart rate up, no sign on its own" else "no sign of waking") +
+            ", waiting (the watch's smart alarm picks light sleep itself)"
+    }
+}

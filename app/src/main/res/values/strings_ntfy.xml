@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ntfy (providers/builtin/ntfy): subscriptions as sources. -->
+    <string name="ntfy_group">Push messages</string>
+    <string name="ntfy_add">Add subscription</string>
+    <string name="ntfy_add_sub">Topics on ntfy.sh or your own ntfy server</string>
+    <string name="ntfy_urgent">Urgent messages (priority 5) always go out</string>
+    <string name="ntfy_urgent_sub">At once, whatever the conditions and the wait</string>
+    <string name="ntfy_server">Server</string>
+    <string name="ntfy_server_invalid">An address such as https://ntfy.sh</string>
+    <string name="ntfy_signin">Sign-in</string>
+    <string name="ntfy_signin_none">None (public topic)</string>
+    <string name="ntfy_signin_token">Access token</string>
+    <string name="ntfy_signin_user">User and password</string>
+    <string name="ntfy_token">Access token</string>
+    <string name="ntfy_user">User</string>
+    <string name="ntfy_password">Password</string>
+    <string name="ntfy_secret_set">Set</string>
+    <string name="ntfy_find">Find my topics</string>
+    <string name="ntfy_topics">Topics</string>
+    <string name="ntfy_topics_note">Each topic you pick is a notification of its own, with its own conditions and where it shows.</string>
+    <string name="ntfy_topics_found">From your account on this server: the topics you subscribed to in ntfy and the ones you reserved.</string>
+    <string name="ntfy_topics_none">Your account has no topics on this server yet: type one below.</string>
+    <string name="ntfy_topics_unavailable">This server gives no topic list (no sign-in, or an older server): type the topic.</string>
+    <string name="ntfy_topics_refused">The server refused the sign-in (HTTP %1$d): check the token, or the user and password.</string>
+    <string name="ntfy_reserved">Reserved</string>
+    <string name="ntfy_other">Other topic...</string>
+    <string name="ntfy_topic">Topic</string>
+    <string name="ntfy_topic_invalid">Letters, digits, - and _ only, at most 64</string>
+    <string name="ntfy_instant">Instant while connected</string>
+    <string name="ntfy_instant_sub">Listens all the time while the app holds the watch link; else every 15 minutes</string>
+    <string name="ntfy_save">Add</string>
+    <string name="ntfy_sub_group">Subscription</string>
+    <string name="ntfy_secrets_note">Tokens and passwords stay on this phone: not in backups, exports or logs.</string>
+    <string name="ntfy_remove">Remove subscription</string>
+    <string name="ntfy_remove_q">Remove this subscription? Its sign-in is deleted from this phone.</string>
+    <string name="ntfy_remove_ok">Remove</string>
+</resources>

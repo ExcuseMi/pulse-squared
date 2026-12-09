@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wr_route_full">Kaart op volledig scherm openen</string>
+    <string name="wr_route_tap_time">Tik op de route voor het tijdstip daar.</string>
+    <string name="wr_route_stay">%1$s tot %2$s</string>
+    <string name="wr_route_start">Start</string>
+    <string name="wr_route_end">Einde</string>
+    <string name="wr_route_start_end">Start en einde</string>
+    <string name="wr_route_stop">Stop</string>
+    <string name="wr_route_no_gps">Geen gps</string>
+    <string name="wr_follow">Mijn positie volgen</string>
+</resources>

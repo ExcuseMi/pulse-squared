@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sr_title">Zoeken</string>
+    <string name="sr_field">Zoeken</string>
+    <string name="sr_hint">Instellingen, meldingen, routines, plug-ins en plaatsen. Ook andere woorden: trillen, niet storen, vrije dag.</string>
+    <string name="sr_none">Niets gevonden voor %1$s</string>
+    <string name="sr_on_watch">%1$s (%2$s)</string>
+    <string name="sr_condition_sub">Een voorwaarde van Alleen als</string>
+    <string name="sr_routine_sets">Zet %1$s</string>
+</resources>

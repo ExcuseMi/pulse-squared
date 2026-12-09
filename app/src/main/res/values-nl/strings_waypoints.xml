@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wp_action">Waypoint opslaan</string>
+    <string name="wp_action_detail">Bewaart waar de telefoon nu is; het horloge trilt één keer</string>
+    <string name="wp_buzz_saved">Waypoint opgeslagen</string>
+    <string name="wp_buzz_failed">Geen waypoint</string>
+    <string name="wp_one">Waypoint</string>
+    <string name="wp_title">Waypoints</string>
+    <string name="wp_page_title">Plaatsen en waypoints</string>
+    <string name="wp_empty_title">Nog geen waypoints</string>
+    <string name="wp_empty">Zet Waypoint opslaan op de horlogeknop (Horloge-instellingen, Horlogeknop): een druk bewaart dan waar je telefoon is.</string>
+    <string name="wp_export">Exporteren als GPX</string>
+    <string name="wp_export_sub">Alle waypoints in één bestand, om te bewaren of te versturen</string>
+    <string name="wp_show">Op de kaart tonen</string>
+    <string name="wp_share">Delen</string>
+    <string name="wp_delete">Verwijderen</string>
+    <string name="wp_delete_q">Dit waypoint verwijderen?</string>
+    <string name="wp_make_place">Maak hier een plaats van</string>
+    <string name="wp_more">Meer voor dit waypoint</string>
+    <string name="wp_accuracy">binnen %1$d m</string>
+    <string name="wp_no_map_app">Geen kaartapp om het in te openen</string>
+    <string name="wp_row_empty">Bewaar er een met de horlogeknop</string>
+    <plurals name="wp_row_count">
+        <item quantity="one">%1$d bewaard</item>
+        <item quantity="other">%1$d bewaard</item>
+    </plurals>
+    <string name="wp_note">Waypoints blijven op deze telefoon en in de back-up ervan. Ze staan nooit in een gedeeld logboek.</string>
+</resources>

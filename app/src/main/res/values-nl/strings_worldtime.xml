@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="worldtime_title">Wereldtijd</string>
+    <string name="worldtime_change">Wereldsteden wijzigen</string>
+    <string name="worldtime_home">Thuisstad</string>
+    <string name="worldtime_home_follows">Volgt de tijdzone van de telefoon: %1$s</string>
+    <string name="worldtime_cities">Wereldsteden</string>
+    <string name="worldtime_slot">Stad %1$d</string>
+    <string name="worldtime_empty">Niet ingesteld</string>
+    <string name="worldtime_waits">Wachten op het horloge</string>
+    <string name="worldtime_cancel">Wachtende wijziging annuleren</string>
+    <string name="worldtime_search">Zoek een stad of tijdverschil (UTC+9)</string>
+    <string name="worldtime_none_found">Geen stad gevonden</string>
+    <string name="worldtime_note">Tik op een stad om ze te wijzigen. De tijden hier worden op de telefoon berekend.</string>
+    <string name="worldtime_custom">%1$s is geen eigen stad van het horloge: de app stelt de zomertijd in en past die bij elke tijdsynchronisatie aan als hij verandert.</string>
+    <string name="worldtime_read_only">De app kan de wereldsteden van dit horloge nog niet instellen.</string>
+    <string name="worldtime_not_checked">Het instellen van de wereldstad is nog niet op een horloge gecontroleerd.</string>
+    <string name="worldtime_not_read">Nog niet gelezen: wordt gelezen bij de volgende verbinding van het horloge.</string>
+</resources>

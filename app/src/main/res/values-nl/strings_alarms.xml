@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarms_title">Wekkers</string>
+    <string name="alarms_smart">Slimme wekker</string>
+    <string name="alarms_hourly">Uursignaal</string>
+    <string name="alarms_hourly_sub">Elk heel uur een piep</string>
+    <string name="alarms_phone">Telefoon</string>
+    <string name="alarms_copy">Naar de klok van de telefoon kopiëren</string>
+    <string name="alarms_copy_sub">De wekkers die aan staan, op de telefoon</string>
+    <string name="alarms_daily_n">Wekker %1$d, dagelijks</string>
+    <string name="time_watch_error">Het horloge antwoordde niet.</string>
+    <string name="alarms_connect">Verbind het horloge om de wekkers te lezen.</string>
+    <string name="alarms_failed">De wekkers konden niet van het horloge worden gelezen.</string>
+    <string name="alarms_days_off">Vrije dagen</string>
+    <string name="alarms_on_watch">Wekkers op het horloge zelf</string>
+    <string name="alarms_set_by_wakeup">Gezet door je wekker</string>
+    <string name="alarms_on_watch_list">Dagelijkse wekkers</string>
+    <string name="alarms_timer_section">Timer</string>
+    <string name="alarms_timer_start">Starttijd</string>
+    <string name="alarms_timer_note">De timer van het horloge telt hiervan af</string>
+    <string name="alarms_timer_quick_min">%d min</string>
+    <string name="timer_wheel_minutes">Minuten</string>
+    <string name="timer_wheel_seconds">Seconden</string>
+    <string name="timer_connect">Verbind het horloge om de timer in te stellen</string>
+    <string name="timer_set_on_watch">Op het horloge gezet: %1$s</string>
+    <string name="timer_start_on_watch">Start hem op het horloge</string>
+    <string name="device_timer_sub">%1$s, start hem op het horloge</string>
+    <string name="alarms_on_watch_used">In gebruik door je wekkers</string>
+    <string name="alarms_on_watch_sub">Slimme wekker en dagelijkse wekkers</string>
+    <string name="alarms_slots_backup">1 in gebruik als reserve</string>
+    <string name="alarms_slots_on">%1$d aan</string>
+    <string name="alarms_slots_free">%1$d vrij</string>
+    <string name="alarms_backup_for">Reserve voor je wekker van %1$s: gaat %2$d min later af, tenzij je al op bent</string>
+    <string name="alarms_backup_waiting">Reserve voor je wekker: gaat de dag ervoor aan</string>
+    <string name="alarms_not_read">Nog niet van het horloge gelezen</string>
+    <string name="alarms_set_by_wakeup_show">Toon</string>
+    <string name="alarms_set_by_wakeup_hide">Verberg</string>
+</resources>

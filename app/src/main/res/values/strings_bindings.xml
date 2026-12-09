@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Automations: triggers and their actions (bindings). -->
+    <string name="bind_provider">Routines</string>
+    <string name="bind_source">Messages from your routines</string>
+    <string name="bind_source_about">Messages your routines send to the watch.</string>
+    <string name="bind_act_ring">Ring the phone</string>
+    <string name="bind_act_buzz">Buzz the watch</string>
+    <string name="bind_act_message">Send a message to the watch</string>
+    <string name="bind_act_setting">Set watch settings</string>
+    <string name="bind_f_settings">Settings</string>
+    <string name="bind_act_phone">Show a notification on the phone</string>
+    <string name="bind_f_title">Title</string>
+    <string name="bind_f_text">Text</string>
+    <string name="bind_f_buzzes">Buzzes</string>
+
+    <string name="device_group_automations">My routines</string>
+    <string name="bind_list_sub">When this happens, do that</string>
+    <plurals name="bind_count">
+        <item quantity="one">%d routine</item>
+        <item quantity="other">%d routines</item>
+    </plurals>
+    <string name="bind_add">New routine</string>
+    <string name="bind_pick_trigger">When this happens</string>
+    <string name="bind_new_title">New routine</string>
+
+    <string name="bind_t_watch_button">Watch button</string>
+    <string name="bind_t_watch_connected">Watch connected</string>
+    <string name="bind_t_watch_disconnected">Watch disconnected</string>
+    <string name="bind_t_home_entered">Arrived home</string>
+    <string name="bind_t_home_left">Left home</string>
+    <string name="bind_t_area_entered">Arrived at an area</string>
+    <string name="bind_t_area_left">Left an area</string>
+    <string name="bind_t_area_entered_at">Arrived at %1$s</string>
+    <string name="bind_t_area_left_at">Left %1$s</string>
+    <string name="bind_t_fell_asleep">Fell asleep</string>
+    <string name="bind_t_woke_up">Woke up</string>
+    <string name="bind_t_sleep_left">Sleep left drops below…</string>
+    <string name="bind_t_sleep_left_of">Sleep left drops below %1$s</string>
+    <string name="bind_t_wakeup_alarm_stopped">Wake-up alarm stopped</string>
+    <string name="bind_t_awake_check_confirmed">Awake check answered</string>
+    <string name="bind_t_awake_check_missed">Awake check not answered</string>
+    <string name="bind_t_fact_true">Something starts</string>
+    <string name="bind_t_fact_false">Something ends</string>
+    <string name="bind_t_fact_false_of">%1$s ends</string>
+    <string name="bind_fact_plugin_off">%1$s plugin is off</string>
+    <string name="bind_t_provider">%1$s</string>
+    <!-- A plugin's trigger: its name, then the plugin's name. -->
+    <string name="bind_t_provider_of">%1$s (%2$s)</string>
+    <string name="bind_t_calendar_starts">An event of %1$s starts</string>
+    <string name="bind_t_calendar_ends">An event of %1$s ends</string>
+    <string name="bind_trigger_fields">This carries %1$s. Put them in the texts of what it does; they are filled in when it happens.</string>
+    <string name="bind_trigger_off">%1$s is off: this does not happen until it is on.</string>
+
+    <string name="bind_trigger">When</string>
+    <string name="bind_area">Area</string>
+    <string name="bind_fact">Condition</string>
+    <string name="bind_sleep_left_below">Below</string>
+    <string name="bind_none_yet">None yet</string>
+    <string name="bind_on">On</string>
+    <string name="bind_on_sub">Does this when it happens</string>
+    <string name="bind_actions_empty">No steps yet</string>
+    <string name="bind_group_app">Watch and phone</string>
+    <string name="bind_on_fail">If it fails</string>
+    <string name="bind_on_fail_continue">Go on with the next</string>
+    <string name="bind_on_fail_stop">Stop here</string>
+    <string name="bind_refused">Nothing here is on the watch. Add something on the watch (a buzz, a message, a setting), send a message, run a Home Assistant action, or start it from the watch: until then this does not run.</string>
+    <string name="bind_last_run">Last run</string>
+    <string name="bind_never">Not run yet</string>
+    <string name="bind_run_skipped">%1$s: held back, the conditions were not met</string>
+    <string name="bind_run_refused">%1$s: not run, it does nothing on the watch</string>
+    <string name="bind_run_deep">%1$s: dropped, a chain of reactions</string>
+    <string name="bind_run_rate">%1$s: skipped, it ran too often</string>
+    <string name="bind_step_done">Done</string>
+    <string name="bind_step_failed">Failed: %1$s</string>
+    <string name="bind_step_not_run">Not run: an earlier step failed</string>
+    <string name="bind_remove">Remove this routine</string>
+    <string name="bind_off">%1$s is off</string>
+    <string name="bind_result_what">Routine, %1$s: %2$s</string>
+
+    <!-- The When card of a binding. -->
+    <string name="when_bind_open">Runs now</string>
+    <string name="when_bind_closed">Skipped now</string>
+    <string name="when_bind_note">When the conditions are not met, it is skipped, not run later.</string>
+    <!-- The trigger picker: groups, entries that ask for a place, a condition or a calendar after. -->
+    <string name="bind_search">Search: home, asleep, rain…</string>
+    <string name="bind_search_none">Nothing matches</string>
+    <string name="bind_g_watch">The watch</string>
+    <string name="bind_g_places">Places</string>
+    <string name="bind_g_you">You</string>
+    <string name="bind_g_wakeup">Wake-up alarm</string>
+    <string name="bind_g_conditions">Conditions</string>
+    <string name="bind_t_arrive">Arrive at a place</string>
+    <string name="bind_t_leave">Leave a place</string>
+    <string name="bind_t_event_starts">An event starts</string>
+    <string name="bind_t_event_ends">An event ends</string>
+    <string name="bind_pick_place">Which place?</string>
+    <string name="bind_pick_condition">Which condition?</string>
+    <string name="bind_pick_calendar">Which calendar?</string>
+    <string name="bind_pick_sleep_left">Below how much sleep?</string>
+    <string name="bind_place">Place</string>
+    <string name="bind_step_add">Add a step</string>
+    <string name="bind_step_message">%1$s to %2$s: %3$s</string>
+    <string name="bind_step_remove">Remove this step</string>
+    <string name="bind_w_watch_button">When you press the watch button</string>
+    <string name="bind_w_watch_connected">When the watch connects</string>
+    <string name="bind_w_watch_disconnected">When the watch disconnects</string>
+    <string name="bind_w_home_entered">When you arrive home</string>
+    <string name="bind_w_home_left">When you leave home</string>
+    <string name="bind_w_area_entered">When you arrive at %1$s</string>
+    <string name="bind_w_area_left">When you leave %1$s</string>
+    <string name="bind_w_fell_asleep">When you fall asleep</string>
+    <string name="bind_w_woke_up">When you wake up</string>
+    <string name="bind_w_wakeup_alarm_stopped">When the wake-up alarm stops</string>
+    <string name="bind_w_awake_check_confirmed">When you answer the awake check</string>
+    <string name="bind_w_awake_check_missed">When you do not answer the awake check</string>
+    <string name="bind_w_sleep_left">When sleep left drops below %1$s</string>
+    <string name="bind_w_fact_true">When %1$s starts</string>
+    <string name="bind_w_fact_false">When %1$s ends</string>
+    <string name="bind_w_provider">When this happens: %1$s</string>
+    <string name="bind_t_fact_true_of">%1$s starts</string>
+</resources>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pnf_which">Welke meldingen</string>
+    <string name="pnf_all">Allemaal</string>
+    <string name="pnf_sum_people">alleen van %1$s</string>
+    <string name="pnf_sum_more">%1$s en nog %2$d</string>
+    <string name="pnf_sum_no_groups">geen groepen</string>
+    <string name="pnf_sum_groups">groepen: %1$s</string>
+    <string name="pnf_sum_only">alleen met %1$s</string>
+    <string name="pnf_sum_never">nooit met %1$s</string>
+    <string name="pnf_sum_rule">eigen Alleen als</string>
+    <string name="pnf_from">Van</string>
+    <string name="pnf_everyone">Iedereen</string>
+    <string name="pnf_everyone_sub">Voeg mensen toe om alleen hun meldingen te krijgen</string>
+    <string name="pnf_add_person">Persoon toevoegen</string>
+    <string name="pnf_groups">Groepschats</string>
+    <string name="pnf_groups_all">Alle chats</string>
+    <string name="pnf_groups_direct">Alleen privéberichten</string>
+    <string name="pnf_groups_named">Privéberichten en deze groepen</string>
+    <string name="pnf_add_group">Groep toevoegen</string>
+    <string name="pnf_groups_note">Iedereen in een gekozen groep komt door.</string>
+    <string name="pnf_words">Woorden</string>
+    <string name="pnf_only_words">Alleen als het bevat</string>
+    <string name="pnf_never_words">Nooit als het bevat</string>
+    <string name="pnf_any_text">Elke tekst</string>
+    <string name="pnf_no_words">Geen woorden</string>
+    <string name="pnf_words_hint">Woorden, gescheiden door komma\'s</string>
+    <string name="pnf_words_note">Een van de woorden, in de titel of de tekst. Hoofdletters maken niet uit.</string>
+    <string name="pnf_name">Naam</string>
+    <string name="pnf_recent">Onlangs gezien</string>
+    <string name="pnf_no_recent">Nog geen namen gezien in de meldingen van deze app. Typ de naam zoals de melding hem toont.</string>
+    <string name="pnf_add">Toevoegen</string>
+    <string name="pnf_remove">%1$s verwijderen</string>
+    <string name="pnf_note">Er wordt gekeken naar de naam in de melding. Sommige apps verbergen namen: dan komen hun meldingen alleen door met Iedereen.</string>
+    <string name="pnf_watch">Op het horloge</string>
+    <string name="pnf_delete">Verwijderen</string>
+    <string name="pnf_not_set">Niet ingesteld</string>
+    <string name="pnf_styles_note">Het horloge waarschuwt je zoals het patroon zegt. Het patroon van een persoon gaat voor, dan dat van een type, dan dat van de app.</string>
+    <string name="pnf_like_app">Zoals de app (%1$s)</string>
+    <string name="pnf_limit">Hoogstens</string>
+    <string name="pnf_limit_off">Geen limiet</string>
+    <string name="pnf_limit_value">%1$d per %2$d min</string>
+    <string name="pnf_limit_note">Boven de limiet komen meldingen nog steeds op het horloge, zonder trillen.</string>
+    <string name="pnf_types">Meldingstypen</string>
+    <string name="pnf_types_waiting">Verschijnt zodra er een melding van deze app is binnengekomen</string>
+    <string name="pnf_type_off">Blijft op de telefoon</string>
+    <string name="pnf_types_note">De eigen soorten meldingen van de app. Tik erop voor een eigen meldingspatroon, of Niet om hem op de telefoon te houden.</string>
+    <string name="pnf_sum_limit">hoogstens %1$s</string>
+    <plurals name="pnf_sum_types_off">
+        <item quantity="one">%1$d type uit</item>
+        <item quantity="other">%1$d typen uit</item>
+    </plurals>
+    <string name="pn_in_use">Niet terwijl ik de telefoon gebruik</string>
+    <string name="pn_in_use_sub">Zolang het scherm aan en ontgrendeld is, blijven meldingen op de telefoon</string>
+    <string name="pnf_rule_note">Zolang niet aan de voorwaarden is voldaan, blijven de meldingen van deze app op de telefoon. De regel voor alle apps geldt ook.</string>
+</resources>

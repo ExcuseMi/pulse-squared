@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Routines tab and the pages around it. -->
+    <string name="rt_tab">Routines</string>
+    <string name="rt_title">Routines</string>
+    <string name="rt_for_this_watch">Everything below is for this watch</string>
+    <string name="rt_group_reaches">Messages to the watch</string>
+    <string name="rt_group_uses">Places and connections</string>
+    <string name="rt_notifications">Notifications</string>
+    <string name="rt_my_routines">My routines</string>
+    <string name="rt_routines_none">When this happens, do that</string>
+    <string name="rt_paused_night">Paused for the night until the night is read</string>
+    <string name="rt_places">Places and phone</string>
+    <string name="rt_connections">Connections</string>
+    <string name="rt_connections_note">What the app talks to. Each one is off until you turn it on.</string>
+    <string name="rt_plugins">Plugins</string>
+    <plurals name="rt_on">
+        <item quantity="one">%d on</item>
+        <item quantity="other">%d on</item>
+    </plurals>
+    <plurals name="rt_plugins_waiting">
+        <item quantity="one">%d waits for your OK</item>
+        <item quantity="other">%d wait for your OK</item>
+    </plurals>
+    <string name="rt_nothing_on">Nothing on yet</string>
+    <string name="rt_all_off">All off</string>
+    <string name="rt_none_yet">None yet</string>
+    <string name="rt_slot_tide">Tide ports</string>
+    <string name="rt_slot_cities">World cities</string>
+    <string name="rt_slot_alarms">Alarms</string>
+    <string name="rt_slot_reminders">Reminders</string>
+    <!-- The same, later in a list ("Watch face, tide ports"). -->
+    <string name="rt_slot_face_mid">watch face</string>
+    <string name="rt_slot_custom_item_mid">custom face item</string>
+    <string name="rt_slot_tide_mid">tide ports</string>
+    <string name="rt_slot_cities_mid">world cities</string>
+    <string name="rt_slot_alarms_mid">alarms</string>
+    <string name="rt_slot_reminders_mid">reminders</string>
+
+    <!-- Notifications (the old Sources page). -->
+    <string name="rt_phone_apps">Phone apps</string>
+    <plurals name="rt_apps_on">
+        <item quantity="one">On, %d app</item>
+        <item quantity="other">On, %d apps</item>
+    </plurals>
+    <string name="rt_health_alerts">Health alerts</string>
+    <string name="rt_mail">Mail</string>
+    <string name="rt_from_plugins">From plugins</string>
+    <string name="rt_from_routines">From your routines</string>
+    <string name="rt_add">Add</string>
+    <string name="rt_add_mail">Add a mail account</string>
+    <string name="rt_add_ntfy">Add push messages</string>
+    <string name="rt_applies_to">Applies to</string>
+    <string name="rt_all_watches">All watches</string>
+    <string name="rt_only_this_watch">Only this watch</string>
+
+    <!-- The Watch tab and Watch settings. -->
+    <string name="rt_watch_settings">Watch settings</string>
+    <string name="rt_watch_settings_sub">Light, time</string>
+    <string name="rt_watch_settings_sub_face">Light, face, time</string>
+    <string name="rt_watch_settings_sub_button">Light, time, button</string>
+    <string name="rt_watch_settings_sub_all">Light, face, time, button</string>
+    <string name="rt_more_watch">Time and button</string>
+
+    <!-- Workouts tab. -->
+    <string name="rt_zones_sub">Your zones and highest heart rate</string>
+
+    <!-- Today: the Tide card. -->
+    <string name="rt_tide_today">Tide today</string>
+    <string name="rt_tide_today_at">Tide today, %1$s</string>
+    <string name="rt_tide_high">High</string>
+    <string name="rt_tide_low">Low</string>
+    <string name="rt_tide_open">Open to see today\'s tides</string>
+
+    <!-- App settings. -->
+    <string name="rt_about_updates">About and updates</string>
+    <string name="rt_export">Export</string>
+    <string name="rt_export_sub">History or workouts, as CSV or JSON</string>
+    <string name="rt_export_history_csv">History (CSV)</string>
+    <string name="rt_export_history_json">History (JSON)</string>
+    <string name="rt_export_workouts_csv">Workouts (CSV)</string>
+    <string name="rt_export_workouts_json">Workouts (JSON)</string>
+    <string name="nr_ready">Ready-made</string>
+    <string name="nr_what">Make your own: what?</string>
+    <string name="nr_other_setting">Another watch setting</string>
+    <string name="nr_action">Something to do</string>
+    <string name="nr_action_sub">A message, a buzz, something on the phone or at home</string>
+    <string name="nr_when">When?</string>
+    <string name="nr_g_while">As long as</string>
+    <string name="nr_g_moment">When this happens</string>
+    <string name="nr_next">Next</string>
+</resources>

@@ -1,0 +1,121 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import io.github.excusemi.pulsesquared.smartalarm.DayKind
+import io.github.excusemi.pulsesquared.smartalarm.FreeDays
+import io.github.excusemi.pulsesquared.notifications.WeekendWindow
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The morning's alarm when you are up already: skipped before its window, back on when asleep again, the switch keeps it. */
+class AlarmSkipTest {
+    private val zone = ZoneId.of("Europe/Brussels")
+    private fun at(hm: String, day: Int = 6): ZonedDateTime = ZonedDateTime.of(java.time.LocalDateTime.parse("2026-12-%02dT%s".format(day, hm)), zone)
+    private fun i(hm: String, day: Int = 6): Instant = at(hm, day).toInstant()
+    /** Sunday 10:00 with the window from 09:30. */
+    private val alarm = WakeOccurrence("a", at("10:00"), WakeLevel.WATCH, 30, DayKind.WEEKEND, WakeWhy.FREE_DAY)
+
+    private fun step(now: String, next: WakeOccurrence? = alarm, marks: List<SkipMark> = emptyList(), over: String? = "06:56", woke: String? = "08:11", asleep: String? = null, active: String? = null) =
+        AlarmSkip.step(i(now), next, marks, over?.let { i(it) }, woke?.let { i(it) }, asleep?.let { i(it) }, zone, active?.let { i(it) })
+
+    @Test fun upAfterTheNightBeforeTheWindowSkipsTheAlarm() {
+        assertEquals(SkipStep.Skip(i("10:00"), i("08:11")), step("08:12"))
+        // Woke before the night was read: skipped once it is.
+        assertEquals(SkipStep.Skip(i("10:00"), i("06:30")), step("06:57", woke = "06:30"))
+    }
+
+    @Test fun notSkippedWithoutTheNightOverOrWhileAsleepOrOnceTheWindowIsOpen() {
+        assertEquals("the night not over", SkipStep.None, step("08:12", over = null))
+        assertEquals("the night over yesterday", SkipStep.None, AlarmSkip.step(i("08:12"), alarm, emptyList(), i("07:00", 5), i("08:11"), null, zone))
+        assertEquals("asleep now", SkipStep.None, step("08:12", asleep = "08:12"))
+        assertEquals("no wake-up seen", SkipStep.None, step("08:12", woke = null))
+        assertEquals("the window opened", SkipStep.None, step("09:31", woke = "09:31"))
+        assertEquals("up long before the alarm (02:00)", SkipStep.None, step("07:00", woke = "02:00"))
+        assertEquals("tomorrow's alarm", SkipStep.None, step("20:00", next = alarm.copy(at = at("10:00", 7)), woke = "08:11"))
+    }
+
+    @Test fun alsoWhenImAlreadyUpKeepsTheAlarm() {
+        assertEquals(SkipStep.None, step("08:12", next = alarm.copy(alsoWhenUp = true)))
+        // The switch is kept with the alarm, off by default.
+        val a = WakeAlarm("a", alsoWhenUp = true)
+        assertTrue(WakeAlarmCodec.decode(WakeAlarmCodec.encode(listOf(a))).single().alsoWhenUp)
+        assertFalse(WakeAlarmCodec.decode(WakeAlarmCodec.encode(listOf(WakeAlarm("b")))).single().alsoWhenUp)
+        assertFalse(WakeAlarm("c").alsoWhenUp)
+        val free = FreeDays(WeekendWindow())
+        assertTrue(WakePlanner.next(at("08:00"), listOf(a.copy(time = LocalTime.of(10, 0))), emptyList(), free)!!.alsoWhenUp)
+    }
+
+    @Test fun asleepAgainBeforeTheAlarmPutsItBackOn() {
+        val skipped = listOf(SkipMark(i("10:00"), i("08:11")))
+        assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), step("09:27", next = null, marks = skipped, asleep = "09:07"))
+        // Awake: it stays skipped; after the alarm's time nothing comes back.
+        assertEquals(SkipStep.None, step("09:08", next = null, marks = skipped))
+        assertEquals(SkipStep.None, step("10:01", next = null, marks = skipped, asleep = "09:07"))
+        assertEquals("asleep for 1 min only", SkipStep.None, step("09:08", next = null, marks = skipped, asleep = "09:07"))
+        // Back on: not skipped again that morning.
+        val back = AlarmSkip.apply(skipped, SkipStep.BackOn(i("10:00"), i("09:07")), i("09:08"))
+        assertEquals(emptySet<Instant>(), AlarmSkip.skipped(back))
+        assertEquals(SkipStep.None, step("09:20", marks = back, woke = "09:15"))
+    }
+
+    @Test fun theMarksAreKeptAndPlannedAround() {
+        val marks = AlarmSkip.apply(emptyList(), SkipStep.Skip(i("10:00"), i("08:11")), i("08:12"))
+        assertEquals(marks, AlarmSkip.decode(AlarmSkip.encode(marks)))
+        assertEquals(setOf(i("10:00")), AlarmSkip.skipped(marks))
+        // The watch's backup takes the skipped morning as handled, a later awake wins.
+        assertEquals(i("10:00"), AlarmSkip.handled(marks, i("07:00", 5)))
+        assertEquals(i("07:00", 7), AlarmSkip.handled(marks, i("07:00", 7)))
+        // A day later the mark is gone.
+        assertEquals(emptyList<SkipMark>(), AlarmSkip.apply(marks, SkipStep.None, i("10:01", 7)))
+        // The planner passes over the skipped morning: the next is Monday's.
+        val a = WakeAlarm("a", time = LocalTime.of(10, 0))
+        val free = FreeDays(WeekendWindow())
+        assertEquals(at("10:00", 7), WakePlanner.next(at("08:12"), listOf(a), emptyList(), free, skipped = AlarmSkip.skipped(marks))!!.at)
+        assertEquals(at("10:00"), WakePlanner.next(at("08:12"), listOf(a), emptyList(), free)!!.at)
+    }
+
+    @Test fun upIsTodaysNightAndWakeUpWhileAwake() {
+        assertTrue(AlarmSkip.up(i("08:12"), i("06:56"), i("08:11"), null, zone))
+        assertFalse("asleep again", AlarmSkip.up(i("09:08"), i("06:56"), i("08:11"), i("09:07"), zone))
+        assertFalse("the night of yesterday", AlarmSkip.up(i("05:00"), i("15:00", 5), i("04:00"), null, zone))
+        assertFalse("not read yet", AlarmSkip.up(i("08:12"), null, i("08:11"), null, zone))
+    }
+
+    /**
+     * Alarm 10:00, window 09:30. Woke 06:47, the night not read yet; phone in use again at 07:20: up for over 30 min,
+     * skipped at 07:21. A short wake at 06:47 with nothing after it is not enough.
+     */
+    @Test fun upForAWhileSkipsWithoutTheNightRead() {
+        assertEquals(SkipStep.Skip(i("10:00"), i("06:47")), step("07:21", over = null, woke = "06:47", active = "07:20"))
+        assertEquals("active only right after waking", SkipStep.None, step("07:21", over = null, woke = "06:47", active = "06:50"))
+        assertEquals("active long ago", SkipStep.None, step("08:30", over = null, woke = "06:47", active = "07:20"))
+        assertEquals("no activity known", SkipStep.None, step("07:21", over = null, woke = "06:47"))
+    }
+
+    /** Skipped at 08:12 (up 08:11, 216 watch steps); the phone says asleep at 09:07 while it lies still: active at 09:15, stays skipped. */
+    @Test fun aPhoneLyingStillDoesNotPutTheAlarmBackOn() {
+        val skipped = listOf(SkipMark(i("10:00"), i("08:11")))
+        assertEquals("activity after the asleep", SkipStep.None, step("09:30", next = null, marks = skipped, asleep = "09:07", active = "09:15"))
+        assertEquals("asleep 19 min", SkipStep.None, step("09:26", next = null, marks = skipped, asleep = "09:07", active = "09:00"))
+        assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), step("09:27", next = null, marks = skipped, asleep = "09:07", active = "09:00"))
+    }
+
+    @Test fun withTwoWatchesTheNightOfTheWornWatchCounts() {
+        fun t(hm: String, day: Int = 6) = java.time.LocalDateTime.parse("2026-12-%02dT%s".format(day, hm))
+        fun read(at: String, ended: String, day: Int = 6) = io.github.excusemi.pulsesquared.utils.NightGuard.NightRead(t(at, day), t(ended, day))
+        val now = t("08:20")
+        assertEquals("the worn watch's record of this morning was read", "worn",
+            AlarmSkip.nightWatch("table", mapOf("table" to read("08:00", "07:30", day = 5), "worn" to read("08:10", "08:05")), now))
+        assertEquals("the watch on the table was never read", "worn",
+            AlarmSkip.nightWatch("table", mapOf("table" to null, "worn" to read("08:10", "08:05")), now))
+        assertEquals("no record of this morning yet: the shown watch", "table",
+            AlarmSkip.nightWatch("table", mapOf("table" to null, "worn" to read("08:00", "07:30", day = 5)), now))
+        assertEquals("both worn: the newest record", "b",
+            AlarmSkip.nightWatch("a", mapOf("a" to read("07:10", "07:00"), "b" to read("08:10", "08:05")), now))
+    }
+}

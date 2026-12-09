@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="surf_low_tide">laag tij</string>
+    <string name="surf_mid_tide">half tij</string>
+    <string name="surf_high_tide">hoog tij</string>
+    <string name="surf_low">laag</string>
+    <string name="surf_mid">half</string>
+    <string name="surf_high">hoog</string>
+    <string name="surf_rising">opkomend</string>
+    <string name="surf_falling">afgaand</string>
+    <string name="surf_metres">%1$s m</string>
+    <string name="surf_feet">%1$d ft</string>
+    <string name="surf_phase_range">%1$s tot %2$s</string>
+    <string name="surf_tide_dir">%1$s %2$s</string>
+    <string name="surf_window">%1$s tot %2$s, %3$s</string>
+    <string name="surf_window_waves">%1$s, golven %2$s</string>
+    <string name="surf_alert_tomorrow">Surfen morgen</string>
+    <string name="surf_alert_today">Surfen vandaag</string>
+    <string name="surf_from_height">vanaf %1$s</string>
+    <string name="surf_hours">%1$s tot %2$s</string>
+
+    <string name="surf_title">Surfen</string>
+    <string name="surf_alert">Melding goede surf</string>
+    <string name="surf_alert_sub">Eén melding op het horloge met de beste tijden</string>
+    <string name="surf_alert_on_for">Aan voor %1$s</string>
+    <string name="surf_tide_phase">Tij</string>
+    <string name="surf_tide_going">Opkomend of afgaand</string>
+    <string name="surf_dir_rising">Opkomend</string>
+    <string name="surf_dir_falling">Afgaand</string>
+    <string name="surf_dir_either">Allebei</string>
+    <string name="surf_lowest_waves">Laagste golven</string>
+    <string name="surf_waves_any">Alle</string>
+    <string name="surf_from">Kan surfen vanaf</string>
+    <string name="surf_to">Tot</string>
+    <string name="surf_notify">Laat het weten</string>
+    <string name="surf_notify_evening">Avond ervoor, %1$s</string>
+    <string name="surf_notify_morning">Ochtend, %1$s</string>
+    <string name="surf_next_windows">Volgende goede tijden hier</string>
+    <string name="surf_no_window">Geen in de komende 3 dagen</string>
+    <string name="surf_window_on_day">%1$s: %2$s</string>
+</resources>

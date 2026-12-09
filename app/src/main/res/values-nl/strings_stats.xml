@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="stats_trends_title">
+        <item quantity="one">Laatste %1$d dag</item>
+        <item quantity="other">Laatste %1$d dagen</item>
+    </plurals>
+    <plurals name="stats_trends_note">
+        <item quantity="one">Gemiddelde over de laatste volle dag, naast de dag ervoor. Vandaag telt niet mee.</item>
+        <item quantity="other">Gemiddelde per dag over de laatste %1$d volle dagen, naast de %1$d dagen ervoor. Vandaag telt niet mee.</item>
+    </plurals>
+    <string name="stats_distance_per_day">Afstand per dag</string>
+    <string name="stats_active_per_day">Actieve tijd per dag</string>
+    <string name="stats_energy_per_day">Energie per dag</string>
+    <plurals name="stats_needs_days">
+        <item quantity="one">%1$d dag nodig</item>
+        <item quantity="other">%1$d dagen nodig</item>
+    </plurals>
+    <string name="stats_change_same">gelijk</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagen</item>
+    </plurals>
+    <plurals name="stats_of_days">
+        <item quantity="one">%1$d van %2$d dag</item>
+        <item quantity="other">%1$d van %2$d dagen</item>
+    </plurals>
+    <string name="stats_load_title">Cardiobelasting</string>
+    <string name="stats_load_chart">Cardiobelasting, recent tegenover gewoon</string>
+    <string name="stats_load_unit">verhouding</string>
+    <string name="stats_rhythm_title">Slaapritme</string>
+    <string name="stats_rhythm_average">Gemiddelde slaap</string>
+    <string name="stats_rhythm_score">Gemiddelde score</string>
+    <string name="stats_rhythm_bedtime">Gewone bedtijd</string>
+    <string name="stats_rhythm_bedtime_spread">Bedtijd schommelt</string>
+    <string name="stats_rhythm_wake">Gewone tijd van opstaan</string>
+    <string name="stats_rhythm_wake_spread">Opstaan schommelt</string>
+    <plurals name="stats_rhythm_note">
+        <item quantity="one">Uit %1$d nacht. \"Schommelt\" is hoe ver een nacht gemiddeld van de gewone tijd ligt. Het verschil is tegenover de %2$d nachten ervoor.</item>
+        <item quantity="other">Uit %1$d nachten. \"Schommelt\" is hoe ver een nacht gemiddeld van de gewone tijd ligt. Het verschil is tegenover de %2$d nachten ervoor.</item>
+    </plurals>
+    <string name="stats_rhythm_needs">Vanaf 5 nachten in deze periode.</string>
+    <string name="stats_workouts_recent">Laatste 30 dagen</string>
+    <string name="stats_workouts_before">De 30 dagen ervoor</string>
+    <string name="stats_workouts_per_sport">Totalen per sport</string>
+    <string name="stats_range">%1$d tot %2$d bpm</string>
+    <string name="stats_range_top">%1$d bpm en hoger</string>
+    <string name="stats_range_below">Onder %1$d bpm</string>
+    <string name="stats_zones_note">Dezelfde zones als bij Hartslagzones (hoogste hartslag %1$d bpm). Pauzes tellen niet mee.</string>
+    <string name="stats_ranges_note">Pauzes tellen niet mee.</string>
+    <string name="stats_lap_fastest">%1$s, snelste</string>
+    <string name="detail_open">Geschiedenis openen</string>
+    <string name="detail_prev">Vorige periode</string>
+    <string name="detail_next">Volgende periode</string>
+    <string name="detail_from_to">%1$s tot %2$s</string>
+    <string name="detail_kept_from">Bewaard vanaf %1$s: eerdere dagen staan niet op deze telefoon.</string>
+    <string name="detail_per_day">Per dag</string>
+    <string name="detail_period_empty">Niets bewaard in deze periode.</string>
+    <string name="detail_range_quarter">3 maanden</string>
+    <string name="detail_range_year">Jaar</string>
+    <string name="detail_range_custom">Datums</string>
+    <string name="detail_unit_bpm">bpm</string>
+    <string name="detail_unit_min">min</string>
+    <string name="stats_zone_short">Zone %1$d</string>
+    <string name="stats_zone_below_short">Onder zone 1</string>
+</resources>

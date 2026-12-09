@@ -1,0 +1,669 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pulse Squared plugin manifest.yaml (plugin interface 0.4.27)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "spi"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(?!.*__)[a-z0-9_]{1,40}$",
+      "description": "Stable id; keep it when you change the plugin."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name the person sees."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Raise it with every change."
+    },
+    "spi": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The plugin interface it was written for: 0.4.27."
+    },
+    "main": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+\\.js$",
+      "description": "Its code file next to the manifest; default index.js."
+    },
+    "description": {
+      "type": "string"
+    },
+    "author": {
+      "type": "string"
+    },
+    "beta": {
+      "type": "boolean",
+      "description": "true: still being tried out; the app marks it Beta and says its numbers may change (0.4.27). Leave out when it is not."
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "WATCH_CONNECTION_CHANGED",
+              "WATCH_VALUES_CHANGED",
+              "WATCH_SETTING_CHANGED",
+              "WATCH_BUTTON_PRESSED",
+              "WATCH_WORKOUT_RECEIVED",
+              "WATCH_LAST_SEEN_CHANGED",
+              "WATCH_INFO_CHANGED",
+              "PHONE_NOTIFICATION_RECEIVED",
+              "DRIVING_STARTED",
+              "DRIVING_STOPPED",
+              "PHONE_ACTIVITY_CHANGED",
+              "SLEEP_STARTED",
+              "SLEEP_STOPPED",
+              "HOME_ENTERED",
+              "HOME_LEFT",
+              "AREA_ENTERED",
+              "AREA_LEFT",
+              "DND_CHANGED",
+              "HOLIDAY_STARTED",
+              "HOLIDAY_ENDED",
+              "CHARGING_CHANGED",
+              "PHONE_BATTERY_CHANGED",
+              "WATCH_READ_REQUESTED",
+              "WATCH_READ_DONE",
+              "WATCH_READ_FAILED",
+              "WATCH_HEALTH_READ_REQUESTED",
+              "WATCH_HEALTH_READ_DONE",
+              "WATCH_HEALTH_READ_FAILED",
+              "WATCH_SETTING_CHANGE_REQUESTED",
+              "WATCH_SETTING_CHANGE_DONE",
+              "WATCH_SETTING_CHANGE_FAILED",
+              "WATCH_NOTIFICATION_REQUESTED",
+              "WATCH_NOTIFICATION_DONE",
+              "WATCH_NOTIFICATION_FAILED",
+              "WATCH_COMMAND_REQUESTED",
+              "WATCH_COMMAND_DONE",
+              "WATCH_COMMAND_FAILED",
+              "PLUGIN_ERROR_RECEIVED",
+              "PLUGIN_STATUS_CHANGED",
+              "APP_ERROR_RECEIVED",
+              "PLUGIN_STATE_CHANGED",
+              "TIDE_PORT_CHANGED",
+              "LOCALE_CHANGED",
+              "UNITS_CHANGED",
+              "TIMEZONE_CHANGED",
+              "WATCH_MODEL_CHANGED",
+              "NOTIFICATION_RECEIVED",
+              "CONDITION_CHANGED",
+              "WAKEUP_ALARM_STOPPED",
+              "AWAKE_CHECK_CONFIRMED",
+              "AWAKE_CHECK_MISSED",
+              "TRIGGER_FIRED",
+              "LOCALE_CHANGED",
+              "TIMEZONE_CHANGED",
+              "UNITS_CHANGED",
+              "CALENDAR_EVENT_SOON"
+            ]
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(watch\\.notify|watch\\.setSetting:[a-z0-9_.]+|phone\\.notify)$"
+          }
+        },
+        "storage": {
+          "type": "boolean",
+          "description": "true to use storage."
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "STEPS",
+              "HEART_RATE",
+              "SLEEP",
+              "BLOOD_OXYGEN",
+              "WORKOUTS",
+              "BATTERY_AND_TEMPERATURE",
+              "WATCH_SETTINGS",
+              "BODY_PROFILE",
+              "WATCH_INFO",
+              "PHONE",
+              "PHONE_BATTERY",
+              "PHONE_LOCATION",
+              "PHONE_STATE",
+              "CALENDAR"
+            ]
+          },
+          "description": "The kinds of data context() gives."
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "days",
+              "hours",
+              "heart_rate",
+              "nights",
+              "workouts",
+              "oxygen",
+              "food"
+            ]
+          },
+          "description": "The record kinds history() may read."
+        },
+        "emits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+          },
+          "description": "The message names emit() may send."
+        },
+        "listens": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+          },
+          "description": "The message names on(\"plugin:<name>\") receives."
+        },
+        "mqtt": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$"
+          },
+          "description": "The topic prefixes mqtt.* may use."
+        },
+        "timers": {
+          "type": "boolean",
+          "description": "true to use every(), at() and after()."
+        },
+        "bluetooth": {
+          "type": "boolean",
+          "description": "true to use bluetooth.nearby() and bluetooth.track()."
+        },
+        "fetch": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$"
+          },
+          "description": "The hosts fetch may reach (HTTPS)."
+        },
+        "ui": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "page",
+              "today"
+            ]
+          },
+          "description": "Where ui.show() shows: page (implied, no permission) and today (a card on the Today screen)."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "workouts"
+            ]
+          },
+          "description": "The stored records workoutFile() may read as files; each also under history."
+        },
+        "signin": {
+          "type": "boolean",
+          "description": "true to use signIn() (the page's host under fetch)."
+        },
+        "food": {
+          "enum": [
+            "write"
+          ],
+          "description": "write to use food.add(), food.update() and food.remove() (plugin interface 0.4.27); reading is food under history."
+        }
+      }
+    },
+    "calendarLeadMinutes": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1440
+      },
+      "description": "Minutes before an event that CALENDAR_EVENT_SOON is delivered (needs permissions.reads: [CALENDAR])."
+    },
+    "strings": {
+      "type": "object",
+      "description": "Texts per BCP 47 language tag (en, nl, nl-BE) for t(); strings/<tag>.json adds to them. A setting label, description or option that is a key shows in the app's language; plugin.name and plugin.description are the name and description in that language.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^(?!.*__)[a-z0-9_]{1,40}$",
+            "description": "The key the code reads: settings.<key>."
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "boolean",
+              "choice",
+              "secret",
+              "calendar",
+              "calendars"
+            ],
+            "description": "boolean is an on/off switch; choice shows its options; secret is never exported or logged; calendar (one) and calendars (several) are picked from the shared calendars."
+          },
+          "label": {
+            "type": "string",
+            "description": "What the person sees; a key of strings is shown in the app's language."
+          },
+          "default": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values of a choice."
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "description": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "true: the plugin cannot be switched on while this setting is empty (or, for a key ending in url or naming a webhook, not an http(s) address); the switch says which one. Cleared while it runs: it stops with that reason. Since plugin interface 0.4.23."
+          },
+          "per_watch": {
+            "type": "boolean",
+            "description": "true: a value per paired watch, one field each on its page; the code reads settings.<key> as {watchId: value}, a watch with no value set left out."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "true: one value for all the plugin's instances when several watches are on at once (a connection setting: a URL, a token, a broker). Without it each instance (each watch the plugin is on for) has its own value. Not with per_watch."
+          }
+        }
+      },
+      "description": "Its own settings, set on its page; the code reads settings.<key>."
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The variables of its pack.yaml it reads (as settings.<key>)."
+    },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What it provides to the app (plugin interface 0.4.18).",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Its notification sources: the person sets each one up (on, remind on, When, wait, skip words); watch.notify({source}) sends through it. Needs permissions.actions: [watch.notify].",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?!.*__)[a-z0-9_]{1,40}$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name, or a key of strings."
+              },
+              "description": {
+                "type": "string",
+                "description": "One line, or a key of strings."
+              },
+              "urgent": {
+                "type": "boolean",
+                "description": "true: When Always, no wait, remind on watch and phone (the person may change it)."
+              },
+              "kind": {
+                "enum": [
+                  "generic",
+                  "calendar",
+                  "email",
+                  "message",
+                  "call"
+                ]
+              },
+              "when": {
+                "enum": [
+                  "always",
+                  "not_asleep_driving"
+                ],
+                "description": "The rule of a source never set up (default not_asleep_driving, always when urgent)."
+              },
+              "wait": {
+                "enum": [
+                  0,
+                  15,
+                  30,
+                  60,
+                  -1
+                ],
+                "description": "Its wait limit in minutes, -1 until its deadline (default 30, 0 when urgent)."
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "type"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^(?!.*__)[a-z0-9_]{1,40}$",
+                      "description": "The key the code reads: settings.<key>."
+                    },
+                    "type": {
+                      "enum": [
+                        "text",
+                        "number",
+                        "boolean",
+                        "choice",
+                        "secret",
+                        "calendar",
+                        "calendars"
+                      ],
+                      "description": "boolean is an on/off switch; choice shows its options; secret is never exported or logged; calendar (one) and calendars (several) are picked from the shared calendars."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "What the person sees; a key of strings is shown in the app's language."
+                    },
+                    "default": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The values of a choice."
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "true: the plugin cannot be switched on while this setting is empty (or, for a key ending in url or naming a webhook, not an http(s) address); the switch says which one. Cleared while it runs: it stops with that reason. Since plugin interface 0.4.23."
+                    }
+                  }
+                },
+                "description": "Its own settings, on its source page (text, number, boolean, choice); read with sources.setup()."
+              }
+            }
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "maxItems": 40,
+          "description": "Its facts for When rules (plugin interface 0.4.19): set with conditions.set(id, value); shown under \"From your providers\".",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?!.*__)[a-z0-9_]{1,40}$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name, or a key of strings."
+              },
+              "description": {
+                "type": "string",
+                "description": "One line, or a key of strings."
+              },
+              "validMinutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10080,
+                "description": "How long a value holds when conditions.set gives none (default: until the next set)."
+              }
+            }
+          }
+        },
+        "calendars": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Its calendars (plugin interface 0.4.19): published with calendars.publish(id, name, events); listed in Manage calendars, with reminders and When facts like the person's own.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?!.*__)[a-z0-9_]{1,40}$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name, or a key of strings."
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Its actions for the person's bindings (plugin interface 0.4.20): handled with actions.on(id, async (params, ctx) => \"result\"); the person adds them to a trigger on the Watch tab (Automations).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?!.*__)[a-z0-9_]{1,40}$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name, or a key of strings."
+              },
+              "description": {
+                "type": "string",
+                "description": "One line, or a key of strings."
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "type"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^(?!.*__)[a-z0-9_]{1,40}$",
+                      "description": "The key the code reads: settings.<key>."
+                    },
+                    "type": {
+                      "enum": [
+                        "text",
+                        "number",
+                        "boolean",
+                        "choice",
+                        "secret",
+                        "calendar",
+                        "calendars"
+                      ],
+                      "description": "boolean is an on/off switch; choice shows its options; secret is never exported or logged; calendar (one) and calendars (several) are picked from the shared calendars."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "What the person sees; a key of strings is shown in the app's language."
+                    },
+                    "default": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The values of a choice."
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "true: the plugin cannot be switched on while this setting is empty (or, for a key ending in url or naming a webhook, not an http(s) address); the switch says which one. Cleared while it runs: it stops with that reason. Since plugin interface 0.4.23."
+                    }
+                  }
+                },
+                "description": "What the person fills in on the binding page (text, number, boolean, choice); the handler gets them as params."
+              }
+            }
+          }
+        },
+        "triggers": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Its triggers for the person's bindings (plugin interface 0.4.21): fired with triggers.fire(id, fields, {watch}); the person picks them as a trigger on the Watch tab (Automations).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^(?!.*__)[a-z0-9_]{1,40}$"
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name, or a key of strings."
+              },
+              "description": {
+                "type": "string",
+                "description": "One line, or a key of strings."
+              },
+              "fields": {
+                "type": "array",
+                "maxItems": 10,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]{1,40}$"
+                },
+                "description": "The names of the values a fire carries: {name} placeholders in the actions' texts."
+              }
+            }
+          }
+        },
+        "content": {
+          "type": "array",
+          "maxItems": 6,
+          "description": "What it can put on the watch (plugin interface 0.4.22): written with content.set(slot, value) once the person picks it for that slot (Watch tab > On the watch).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slots"
+            ],
+            "properties": {
+              "slots": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "FACE",
+                    "CUSTOM_ITEM",
+                    "WORLD_CITY"
+                  ]
+                }
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name on the slot page, or a key of strings."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

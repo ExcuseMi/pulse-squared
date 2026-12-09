@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "round-digital",
+  "title": "Round digital (GBD-800, 6900 and similar)",
+  "models": ["GBD-800", "GMD-B800", "GDG-B100", "GB-6900A", "GB-6900B", "GB-X6900B", "WS-B1000", "BSA-B100"],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.14, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.2, "y": 0.31, "w": 0.6, "h": 0.38 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.23, "size": 0.1 },
+    { "name": "B", "side": "right", "at": 0.23, "size": 0.1 },
+    { "name": "C", "side": "left", "at": 0.77, "size": 0.1 },
+    { "name": "D", "side": "right", "at": 0.77, "size": 0.1 }
+  ],
+  "band": { "width": 0.5 },
+  "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#3F7FBF" }
+}

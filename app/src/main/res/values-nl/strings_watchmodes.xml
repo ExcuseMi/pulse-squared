@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watchmodes_title">Horlogefuncties</string>
+    <string name="watchmodes_row_sub">Welke het horloge toont, en in welke volgorde</string>
+    <string name="watchmodes_intro">De functies die het horloge na Tijd en datum met de modusknop doorloopt, in deze volgorde. Sleep aan een greep om er een te verplaatsen.</string>
+    <string name="watchmodes_shown">Op het horloge</string>
+    <string name="watchmodes_hidden">Verborgen</string>
+    <string name="watchmodes_hidden_note">Alleen functies die dit horloge heeft getoond, staan hier.</string>
+    <string name="watchmodes_fixed">Altijd eerst</string>
+    <string name="watchmodes_move_up">Omhoog</string>
+    <string name="watchmodes_move_down">Omlaag</string>
+    <string name="watchmodes_cancel">Wachtende wijziging annuleren</string>
+    <string name="watchmodes_not_read">Nog niet gelezen. Verbind het horloge om de functies te lezen.</string>
+    <string name="watchmodes_kept">Het horloge hield een andere lijst: dit heeft het nu.</string>
+    <string name="watchmodes_not_checked">Het wijzigen van de functies is nog niet op een horloge gecontroleerd.</string>
+    <string name="watchmodes_list">de functies</string>
+    <string name="watchmodes_fn_01">Tijd en datum</string>
+    <string name="watchmodes_fn_02">Hartslag</string>
+    <string name="watchmodes_fn_03">Dagoverzicht</string>
+    <string name="watchmodes_fn_04">Stress</string>
+    <string name="watchmodes_fn_05">Nightly Recharge</string>
+    <string name="watchmodes_fn_06">Activiteitenlog</string>
+    <string name="watchmodes_fn_07">Cardiobelasting</string>
+    <string name="watchmodes_fn_08">Ademhalingsoefening</string>
+    <string name="watchmodes_fn_09">Meldingen</string>
+    <string name="watchmodes_fn_0a">Bloedzuurstof</string>
+    <string name="watchmodes_fn_0b">Hoogtemeter</string>
+    <string name="watchmodes_fn_0c">Barometer</string>
+    <string name="watchmodes_fn_0d">Kompas</string>
+    <string name="watchmodes_fn_0e">Stopwatch</string>
+    <string name="watchmodes_fn_0f">Timer</string>
+    <string name="watchmodes_fn_10">Wereldtijd</string>
+    <string name="watchmodes_fn_11">Almanak</string>
+    <string name="watchmodes_fn_12">QR-code</string>
+    <string name="watchmodes_fn_13">Getijdengrafiek</string>
+    <string name="watchmodes_fn_other">Functie %1$s</string>
+    <string name="catalog_sec_health_wrist_title">Om de pols</string>
+    <string name="catalog_set_wrist_side_title">Pols</string>
+    <string name="catalog_set_wrist_side_subtitle">De pols waaraan je het horloge draagt</string>
+    <string name="catalog_opt_wrist_side_left">Links</string>
+    <string name="catalog_opt_wrist_side_right">Rechts</string>
+    <string name="catalog_set_wear_detection_title">Draagdetectie</string>
+    <string name="catalog_set_wear_detection_subtitle">De achterkant van het horloge voelt wanneer je het draagt</string>
+    <string name="catalog_sec_health_units_title">Eenheden op het horloge</string>
+    <string name="catalog_sec_health_units_note">De app toont energie in dezelfde eenheid.</string>
+    <string name="catalog_set_energy_unit_title">Energie-eenheid</string>
+    <string name="catalog_set_energy_unit_subtitle">Calorieën op het horloge</string>
+    <string name="catalog_opt_energy_unit_kcal">Kilocalorieën</string>
+    <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
+    <!-- Watch settings > Time and button: the sunrise and sunset place. -->
+    <string name="watchsettings_almanac">Zonsopkomst en -ondergang</string>
+    <string name="watchsettings_almanac_tide">Van de getijdenhaven op het horloge</string>
+    <string name="watchsettings_almanac_not_checked">Zonsopkomst en -ondergang hier is nog niet op een horloge gecontroleerd.</string>
+</resources>

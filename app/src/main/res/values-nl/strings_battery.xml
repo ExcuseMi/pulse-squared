@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_watch_line">Horlogebatterij %1$s</string>
+    <plurals name="battery_about_days">
+        <item quantity="one">ongeveer %1$d dag</item>
+        <item quantity="other">ongeveer %1$d dagen</item>
+    </plurals>
+    <string name="battery_more_than_a_week">meer dan een week</string>
+    <string name="battery_charging">laadt op</string>
+    <string name="battery_open_device">Open het tabblad Horloge</string>
+    <string name="battery_chip_connected">Verbonden</string>
+    <string name="battery_chip_waiting">Wachten</string>
+    <string name="battery_chip_not_connected">Niet verbonden</string>
+    <string name="battery_chip_seen">Gezien %1$s</string>
+    <string name="battery_chip_yesterday">gisteren</string>
+    <plurals name="battery_left_days">
+        <item quantity="one">nog ongeveer %1$d dag</item>
+        <item quantity="other">nog ongeveer %1$d dagen</item>
+    </plurals>
+    <string name="battery_charge">Laad je horloge op: %1$d%%</string>
+    <string name="battery_charge_left">Laad je horloge op: %1$d%%, %2$s</string>
+    <string name="battery_light">Leg je horloge in het licht: %1$d%%</string>
+    <string name="battery_light_left">Leg je horloge in het licht: %1$d%%, %2$s</string>
+    <string name="battery_light_note">Het laadt op met licht: een paar uur bij een raam of buiten.</string>
+    <string name="battery_charge_note">Laad het snel op: het horloge meet niets meer als de batterij leeg is.</string>
+    <string name="channel_watch_battery">Horlogebatterij</string>
+    <string name="channel_watch_battery_desc">Eén keer per lading, als de horlogebatterij bijna leeg is</string>
+    <string name="battery_page_title">Batterij</string>
+    <string name="battery_open_page">Open de batterijpagina</string>
+    <string name="battery_last_reading">Laatste meting</string>
+    <string name="battery_over_time">Verloop</string>
+    <plurals name="battery_range_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagen</item>
+    </plurals>
+    <string name="battery_legend_level">Niveau</string>
+    <string name="battery_empty_around">leeg rond %1$s</string>
+    <plurals name="battery_basis">
+        <item quantity="one">Op basis van de laatste dag</item>
+        <item quantity="other">Op basis van de laatste %1$d dagen</item>
+    </plurals>
+    <plurals name="battery_basis_without_charging">
+        <item quantity="one">Op basis van de laatste dag, zonder de tijd dat het oplaadde</item>
+        <item quantity="other">Op basis van de laatste %1$d dagen, zonder de dagen waarop het oplaadde</item>
+    </plurals>
+    <string name="battery_no_readings">Nog te weinig metingen. De grafiek vult zich naarmate het horloge synchroniseert.</string>
+    <string name="battery_notification">Melding</string>
+    <string name="battery_soon_title">Melding als de batterij bijna leeg is</string>
+    <string name="battery_soon_sub">Eén keer per lading, bij minder dan 2 dagen</string>
+    <string name="battery_drain_title">Verbruik per dag</string>
+    <string name="battery_percent_about">ongeveer %1$d%%</string>
+    <string name="battery_drain_about">ongeveer %1$d%%</string>
+    <string name="battery_drain_under_one">minder dan 1%%</string>
+    <string name="battery_drain_line">%1$s per dag</string>
+    <string name="battery_drain_up">%1$s per dag, meer dan vorige maand (%2$s)</string>
+    <string name="battery_drain_down">%1$s per dag, minder dan vorige maand (%2$s)</string>
+    <string name="battery_drain_same">%1$s per dag, ongeveer gelijk aan vorige maand</string>
+    <string name="battery_drain_none">Nog geen verbruik gemeten. Het verschijnt zodra de batterij gedaald is.</string>
+    <string name="battery_drain_note">Stippellijn: het gemiddelde. Opladen telt niet als verbruik.</string>
+    <string name="battery_drain_note_weekly">Eén balk per week. Stippellijn: het gemiddelde. Opladen telt niet als verbruik.</string>
+    <!-- De batterijpagina van een horloge dat het licht opgeladen houdt: het niveau, geen verbruik. -->
+    <string name="battery_solar_steady">Opgeladen gehouden door licht</string>
+    <string name="battery_solar_down">Lager dan gewoonlijk: geef het wat licht</string>
+    <string name="battery_solar_down_cable">Lager dan gewoonlijk: geef het wat licht of laad het op</string>
+    <string name="battery_solar_low">Laag: geef het wat licht</string>
+    <string name="battery_solar_low_cable">Laag: laad het op of geef het wat licht</string>
+    <string name="battery_legend_cable">Opgeladen met kabel</string>
+    <string name="battery_cable_last">Laatst opgeladen met kabel op %1$s</string>
+    <string name="battery_cable_none">Nog geen opladen met kabel gezien.</string>
+    <string name="battery_solar_note">Licht houdt dit horloge opgeladen, dus het niveau volgt het licht, niet het gebruik. Er is geen verbruik of aantal dagen.</string>
+    <string name="battery_solar_note_cable">Licht vult dit horloge bij tussen het opladen door, dus het niveau volgt het licht net zo goed als het gebruik. Er is geen verbruik of aantal dagen.</string>
+    <string name="battery_solar_note_cable_left">Licht vult dit horloge bij tussen het opladen door, dus het niveau volgt het licht net zo goed als het gebruik. Het aantal dagen is een ruwe schatting; er is geen verbruik per dag.</string>
+    <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
+    <string name="battery_temperature_title">Temperatuur van het horloge</string>
+    <plurals name="battery_temperature_last_hours">
+        <item quantity="one">Afgelopen %1$d uur</item>
+        <item quantity="other">Afgelopen %1$d uur</item>
+    </plurals>
+    <plurals name="battery_temperature_last_days">
+        <item quantity="one">Afgelopen %1$d dag</item>
+        <item quantity="other">Afgelopen %1$d dagen</item>
+    </plurals>
+    <string name="battery_temperature_since">Sinds %1$s</string>
+    <plurals name="battery_range_hours">
+        <item quantity="one">%1$d uur</item>
+        <item quantity="other">%1$d uur</item>
+    </plurals>
+    <string name="battery_temperature_legend_mean">Gemiddelde per dag</string>
+    <string name="battery_temperature_legend_range">Laagste tot hoogste</string>
+    <string name="battery_temperature_low">Laagste</string>
+    <string name="battery_temperature_high">Hoogste</string>
+    <string name="battery_temperature_none">Nog te weinig metingen. De grafiek vult zich naarmate het horloge synchroniseert.</string>
+    <string name="battery_temperature_note">Van de eigen sensor van het horloge, opgewarmd door je pols: niet de lucht om je heen. In hele graden.</string>
+</resources>

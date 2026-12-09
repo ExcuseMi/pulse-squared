@@ -1,0 +1,58 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
+
+/**
+ * The alarm screen, over the lock screen. It only shows the state and passes the person's answer and Snooze on;
+ * the ringing itself is [WakeUpService]'s, so closing this screen never silences the alarm.
+ */
+class WakeUpActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Back does not stop an alarm that needs proof.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
+        val controller = WakeUpRuntime.controller(this)
+        // Opened from the notification that stood in for the service: the screen is visible, so the service may start now.
+        if (controller.state.value is WakeState.Ringing) WakeUpService.ensure(this)
+        setContent {
+            PulseSquaredTheme {
+                val state by controller.state.collectAsState()
+                val ringing = state as? WakeState.Ringing
+                val asked = (state as? WakeState.AwakeCheck)?.asked
+                if (asked != null) AwakeAskContent(
+                    WakeUpRuntime.clock(this, java.time.Instant.now()), WakeUpRuntime.clock(this, asked + WakeUpMachine.ANSWER),
+                    onAwake = { controller.handle(WakeEvent.Answer) },
+                    onNoMoreAsks = { controller.handle(WakeEvent.NoMoreAsks) },
+                )
+                else if (ringing == null) LaunchedEffect(Unit) { finish() }
+                else WakeUpAlarmContent(
+                    ringing, WakeUpRuntime.clock(this, ringing.alarm),
+                    watchConnected = WakeUpRuntime.watchReachable(this),
+                    onSum = { answer -> (ringing.proof as? WakeUpProof.Sum)?.let { controller.handle(WakeEvent.Proof(it.submit(answer))) } },
+                    onSnooze = { controller.handle(WakeEvent.Snooze) },
+                    onTurnOff = {
+                        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Wake-up: turned off by holding the button, without the proof")
+                        controller.handle(WakeEvent.TurnOff())
+                    },
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The world time picker: the world cities the app sets on the watch. -->
+    <string name="worldtime_title">World time</string>
+    <string name="worldtime_change">Change world cities</string>
+    <string name="worldtime_home">Home city</string>
+    <string name="worldtime_home_follows">Follows the phone\'s time zone: %1$s</string>
+    <string name="worldtime_cities">World cities</string>
+    <string name="worldtime_slot">City %1$d</string>
+    <string name="worldtime_empty">Not set</string>
+    <string name="worldtime_waits">Waiting for the watch</string>
+    <string name="worldtime_cancel">Cancel the waiting change</string>
+    <string name="worldtime_search">Search a city or offset (UTC+9)</string>
+    <string name="worldtime_none_found">No city found</string>
+    <string name="worldtime_note">Tap a city to change it. The times here are worked out on the phone.</string>
+    <string name="worldtime_custom">%1$s is not one of the watch\'s own cities: the app sets its summer time and corrects it at each time sync when it changes.</string>
+    <string name="worldtime_read_only">The app cannot set the world cities of this watch yet.</string>
+    <string name="worldtime_not_checked">Setting the world city is not checked on a watch yet.</string>
+    <string name="worldtime_not_read">Not read yet: read at the watch\'s next connection.</string>
+</resources>

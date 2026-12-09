@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "edifice-combi",
+  "title": "Round analog-digital in metal with five buttons (Edifice ECB, GST-B200 to B600)",
+  "models": [
+    "ECB-10", "ECB-20", "ECB-30", "ECB-30D", "ECB-40", "ECB-500", "ECB-800", "ECB-900", "ECB-950", "ECB-2000", "ECB-2200",
+    "ECB-2300", "ECB-S10", "ECB-S100", "GST-B200", "GST-B300", "GST-B400", "GST-B500", "GST-B600"
+  ],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.1, "finish": "metal" },
+  "dial": { "type": "combi", "shape": "round", "x": 0.11, "y": 0.11, "w": 0.78, "h": 0.78 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.2, "size": 0.08 },
+    { "name": "B", "side": "right", "at": 0.2, "size": 0.08 },
+    { "name": "C", "side": "right", "at": 0.5, "size": 0.1 },
+    { "name": "D", "side": "left", "at": 0.8, "size": 0.08 },
+    { "side": "right", "at": 0.8, "size": 0.08 }
+  ],
+  "band": { "width": 0.5, "links": true },
+  "colors": { "case": "#2A2D33", "bezel": "#BEC1C7", "band": "#A9ADB4", "dial": "#1F2633", "accent": "#D0503F" }
+}

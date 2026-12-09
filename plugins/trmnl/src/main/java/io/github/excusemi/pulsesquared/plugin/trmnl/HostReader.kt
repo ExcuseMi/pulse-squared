@@ -1,0 +1,37 @@
+package io.github.excusemi.pulsesquared.plugin.trmnl
+
+import io.github.excusemi.pulsesquared.plugin.api.DataKind
+import io.github.excusemi.pulsesquared.plugin.api.EventContext
+import io.github.excusemi.pulsesquared.plugin.api.HistoryRange
+import io.github.excusemi.pulsesquared.plugin.api.PluginHost
+import io.github.excusemi.pulsesquared.plugin.api.PluginResult
+import io.github.excusemi.pulsesquared.plugin.api.WatchId
+import java.time.LocalDateTime
+
+/**
+ * One watch's state from the app's context ([state]) and today's history from the host's stores (never the watch
+ * itself).
+ */
+object HostReader {
+    suspend fun read(host: PluginHost, state: EventContext, watch: WatchId, now: LocalDateTime): WatchInput {
+        val paired = state.pairedWatch(watch)
+        val today = now.toLocalDate()
+        val range = HistoryRange(today.atStartOfDay(), maxOf(now, today.atStartOfDay()))
+        val day = HistoryRange.days(today, today)
+        return WatchInput(
+            id = watch,
+            name = paired?.name ?: state.watchName(watch),
+            connected = paired?.connected,
+            values = state.values(watch, host.valueCatalog()),
+            today = today,
+            now = now,
+            hours = safe { host.history(watch, DataKind.Hours, range) },
+            heartRate = safe { host.history(watch, DataKind.HeartRate, range) },
+            day = safe { host.history(watch, DataKind.Days, day) }.lastOrNull(),
+        )
+    }
+
+    /** A history read that fails leaves its part out of the payload; the rest still goes. */
+    private suspend fun <T> safe(block: suspend () -> PluginResult<List<T>>): List<T> =
+        try { block().valueOrNull().orEmpty() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+}

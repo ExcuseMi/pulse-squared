@@ -1,0 +1,16 @@
+# providers
+
+The provider framework.
+
+- `core/`: the types (`Providers.kt`, with `ConditionSpec`), `ProviderRegistry`, `SourcePipeline`, `SourceStore` (with `Outcomes`), `PhoneReminders` (the one app channel), `SourcesState` (Remote help), `FactStore` (provider facts: value, time, validity; stale is unknown) and `LiveFacts` (log line and CONDITION_CHANGED per change, expiry timer, Remote help `facts`; `FactUse`: which facts the rules use). `Bindings` (Binding, Trigger, BindingRules, BindingStore) and `BindingRunner`. `Triggers` (`LiveTriggers`: a provider trigger fired, its log line, TRIGGER_FIRED, values in memory only, Remote help; `Placeholders`). `Content` (SlotKind, ContentSlot, FamilySlots, ContentStore, ContentOwners, ContentWriter): one owner per watch slot.
+- `ui/`: the Sources page, the Source page template (`SourcePage`), `FieldRows`, and the Automations pages (`BindingsScreen`: the list and a binding's page), `ContentScreen` (On the watch and a slot's page).
+- `builtin/automations/`: provider `app:automations` (the app's actions and its source `messages`), `LiveBindings` (the runner on the app's events, the step dispatch to built-in, Kotlin and JS actions, Remote help `bindings`), `AutomationSetting` (a watch setting through the guards).
+- `builtin/calendar/`: calendar reminders as provider `app:calendar` (one source per shared calendar), and `CalendarData`, the calendars' data side.
+- `builtin/phone/`: phone forwarding as provider `app:phone` (source `apps`). The forwarder itself stays in `notifications/` and `services/NotificationMonitorService`; moving it is a separate change.
+- `builtin/ntfy/`, `builtin/health/`: ntfy (`app:ntfy`) and health signals (`app:health`), through `builtin/BuiltinSources`.
+- `builtin/email/`: Email (`app:email`, IMAP read-only): one source per rule (Inbox, important senders, folder or label, subject words), the fact "Unread mail from important senders". See builtin/README.md.
+- `builtin/calendar/CalendarFacts`: the fact "In an event of <calendar>" (`app:calendar/in_event:<id>`); `CalendarTriggers`: "An event of <calendar> starts / ends" (`starts:<id>`, `ends:<id>`).
+- `builtin/content/`: the built-in content providers (`app:autoface`, `app:tide`, `app:worldtime`, `app:wakeup`), `LiveContent` (the one writer, the plugins' gate, the slots of a watch, Remote help `content`) and `TideFacts` (high or low tide within 1 h, in the tide area).
+- `plugin/`: the adapters that turn Kotlin and JS plugins into providers (`PluginProviders`, `DeclaredSources`), `PluginFacts` and `DeclaredConditions` (plugin facts, 0.4.19), `PluginCalendars` (the plugins' calendars, role DATA, added to `CalendarData`), `PluginTriggers` and `DeclaredTriggers` (plugin triggers, 0.4.21), and `PluginSources`, the route of every plugin notification (`notify`, `notificationReceived`, `message`, JS `watch.notify` and `watch.rhythm`) through the pipeline. `LivePluginSources` wires it to the hub and rechecks held messages (watch connected, a fact changed, the earliest deadline).
+
+Rule: built-ins are native providers on the same interface as plugins (`ProviderSupplier`, `Provider`, `SourcePipeline.submit`), with no special path. The UI never shows them as plugins: no plugin wording, no plugin page, no permission prompt; they show by name ("Phone", "Calendars").

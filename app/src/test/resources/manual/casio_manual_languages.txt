@@ -1,0 +1,20 @@
+# HEAD https://support.casio.com/global/<lang>/wat/manual/<module>_<lang>/ for modules 3586 and 3459.
+# One line per language: code and the answer. WatchManual.LANGUAGES must be exactly the 200 ones.
+en 200
+de 200
+fr 200
+es 200
+it 200
+pt 200
+ko 200
+ru 200
+tr 200
+nl 404
+ja 404
+zh 404
+zh-cn 404
+pl 404
+sv 404
+da 404
+fi 404
+cs 404

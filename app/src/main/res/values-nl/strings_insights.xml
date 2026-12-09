@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="insight_ready_label">Gereedheid</string>
+    <string name="insight_ready_title">Gereedheid %1$d</string>
+    <string name="insight_ready_slept">%1$s geslapen</string>
+    <string name="insight_ready_slept_usual">%1$s geslapen (gewoonlijk %2$s)</string>
+    <string name="insight_ready_hr_none">nog geen basis voor de rusthartslag</string>
+    <string name="insight_ready_hr_up">rusthartslag %1$d boven normaal</string>
+    <string name="insight_ready_hr_down">rusthartslag %1$d onder normaal</string>
+    <string name="insight_ready_hr_normal">rusthartslag normaal</string>
+    <string name="insight_ready_awake">%1$d min wakker</string>
+    <string name="insight_ready_stages">weinig diepe en REM-slaap</string>
+    <string name="insight_ready_low_score">lage slaapscore</string>
+    <string name="insight_ready_heavy_day">zware dag gisteren</string>
+    <plurals name="insight_ready_not_enough">
+        <item quantity="one">Gereedheid heeft %1$d nacht nodig om je gewone slaap te kennen: %2$d tot nu toe.</item>
+        <item quantity="other">Gereedheid heeft %1$d nachten nodig om je gewone slaap te kennen: %2$d tot nu toe.</item>
+    </plurals>
+    <string name="insight_week_label">Vorige week</string>
+    <string name="insight_week_title">Weekinzichten</string>
+    <string name="insight_week_same">Ongeveer als de week ervoor.</string>
+    <string name="insight_week_bed_regular">Bedtijden waren regelmatiger dan de week ervoor (spreiding %1$d min, was %2$d).</string>
+    <string name="insight_week_bed_irregular">Bedtijden waren minder regelmatig dan de week ervoor (spreiding %1$d min, was %2$d).</string>
+    <string name="insight_week_steps_more">%1$s stappen per dag meer gelopen dan de week ervoor.</string>
+    <string name="insight_week_steps_fewer">%1$s stappen per dag minder gelopen dan de week ervoor.</string>
+    <string name="insight_week_hr_higher">Rusthartslag was %1$d bpm hoger dan de week ervoor.</string>
+    <string name="insight_week_hr_lower">Rusthartslag was %1$d bpm lager dan de week ervoor.</string>
+    <string name="insight_week_sleep_less">%1$d min per nacht minder geslapen dan de week ervoor.</string>
+    <string name="insight_week_sleep_less_1">%1$d min per nacht minder geslapen dan de week ervoor, vooral de nacht van %2$s.</string>
+    <string name="insight_week_sleep_less_2">%1$d min per nacht minder geslapen dan de week ervoor, vooral de nachten van %2$s en %3$s.</string>
+    <string name="insight_week_sleep_more">%1$d min per nacht meer geslapen dan de week ervoor.</string>
+    <string name="insight_week_sleep_more_1">%1$d min per nacht meer geslapen dan de week ervoor, vooral de nacht van %2$s.</string>
+    <string name="insight_week_sleep_more_2">%1$d min per nacht meer geslapen dan de week ervoor, vooral de nachten van %2$s en %3$s.</string>
+    <plurals name="insight_week_workouts">
+        <item quantity="one">%1$d training, %2$d de week ervoor.</item>
+        <item quantity="other">%1$d trainingen, %2$d de week ervoor.</item>
+    </plurals>
+    <string name="insight_settings_section">Ochtendinzichten</string>
+    <string name="insight_settings_title">Inzichten</string>
+    <string name="insight_settings_readiness">Ochtendgereedheid</string>
+    <string name="insight_settings_readiness_sub">Een score uit de nacht en je rusthartslag, op Vandaag en het horloge</string>
+    <string name="insight_settings_weekly">Weekinzichten</string>
+    <string name="insight_settings_weekly_sub">Op de eerste dag van de week: de grootste veranderingen tegenover de week ervoor</string>
+    <string name="insight_settings_note">Eén keer per ochtend naar het horloge, als je op bent. Een ruwe aanwijzing uit de gegevens van het horloge, geen medisch advies.</string>
+</resources>

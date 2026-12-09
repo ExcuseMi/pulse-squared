@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Android's backup (API 30 and lower). Everything is backed up except ntfy's tokens and passwords (ntfy_secrets) and
+   Email's users and app passwords (email_secrets), the Messages page's accounts (message_secrets: the Telegram bot token, the Nextcloud Talk server, user and app password), Remote help's wake topic (remote_help_secrets), the plugins' tokens and passwords (plugin_secrets), and the names seen in phone notifications (notification_names). The secrets in the settings store and this phone's ids are
+   dropped at the first start of a restored app (RestoreCleanup), see data_extraction_rules.xml.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="ntfy_secrets.xml"/>
+    <exclude domain="sharedpref" path="email_secrets.xml"/>
+        <exclude domain="sharedpref" path="message_secrets.xml"/>
+    <exclude domain="sharedpref" path="remote_help_secrets.xml"/>
+    <exclude domain="sharedpref" path="plugin_secrets.xml"/>
+    <exclude domain="file" path="crash"/>
+    <exclude domain="sharedpref" path="wake_up_notice.xml"/>
+    <exclude domain="sharedpref" path="startup_line.xml"/>
+    <exclude domain="sharedpref" path="notification_names.xml"/>
+</full-backup-content>

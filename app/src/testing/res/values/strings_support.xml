@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The testing build's wording for its support tools; main holds the github build's, without them. -->
+<resources>
+    <string name="settings_troubleshooting_sub">App log, send logs, remote help</string>
+    <string name="mornings_turned_off_remote">turned off %1$s by remote help</string>
+    <string name="mornings_step_turned_off_remote">Turned off by remote help</string>
+    <string name="act_log_chip">Technical log (English)</string>
+</resources>

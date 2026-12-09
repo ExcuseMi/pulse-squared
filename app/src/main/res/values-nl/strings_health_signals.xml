@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="healthsig_rhr_title">Rusthartslag hoger dan normaal</string>
+    <string name="healthsig_rhr_text">%1$d bpm vandaag, normaal rond %2$d bpm.</string>
+    <string name="healthsig_still_title">Tijd om te bewegen</string>
+    <string name="healthsig_still_text">Bijna geen stap in de afgelopen 2 uur.</string>
+    <string name="healthsig_goal_title">Stapdoel gehaald</string>
+    <string name="healthsig_goal_text">%1$s stappen vandaag, je doel is %2$s.</string>
+    <string name="healthsrc_group">Gezondheidsmeldingen</string>
+    <string name="healthsrc_rhr">Rusthartslag</string>
+    <string name="healthsrc_rhr_sub">Hoger dan normaal voor jou</string>
+    <string name="healthsrc_still">Geen beweging</string>
+    <string name="healthsrc_still_sub">Overdag 2 uur bijna geen stap, terwijl gedragen</string>
+    <string name="healthsrc_goal">Stapdoel gehaald</string>
+    <string name="healthsrc_goal_sub">Eén keer per dag, bij het doel dat op het horloge staat</string>
+    <string name="healthsrc_battery">Batterij horloge laag</string>
+    <string name="healthsrc_battery_sub">Bij de rode lijn; komt in plaats van de batterijmelding</string>
+</resources>

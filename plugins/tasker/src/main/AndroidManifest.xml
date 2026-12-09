@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!--
+        The Locale plugin contract that Tasker, MacroDroid and Automate speak. Exported because those apps start the
+        screens and send the broadcasts; an action runs only while the plugin is on in Pulse Squared.
+        Those apps keep the component names in saved profiles (ComponentNames): a rename breaks them.
+    -->
+    <!-- The action "Run a Tasker task" (RunTask): Tasker runs a task for an app that holds its permission. -->
+    <uses-permission android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />
+    <!-- The apps the plugin depends on (TaskerPlugin.dependencies): Android 11 and newer hide them otherwise. -->
+    <queries>
+        <package android:name="net.dinglisch.android.taskerm" />
+        <package android:name="com.arlosoft.macrodroid" />
+        <package android:name="com.llamalab.automate" />
+    </queries>
+
+    <application>
+        <activity
+            android:name="io.github.excusemi.pulsesquared.plugin.tasker.EditEventActivity"
+            android:exported="true"
+            android:label="@string/tasker_event_label">
+            <intent-filter>
+                <action android:name="net.dinglisch.android.tasker.ACTION_EDIT_EVENT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="io.github.excusemi.pulsesquared.plugin.tasker.EditStateActivity"
+            android:exported="true"
+            android:label="@string/tasker_state_label">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.EDIT_CONDITION" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="io.github.excusemi.pulsesquared.plugin.tasker.EditActionActivity"
+            android:exported="true"
+            android:label="@string/tasker_action_label">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name="io.github.excusemi.pulsesquared.plugin.tasker.FireReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="io.github.excusemi.pulsesquared.plugin.tasker.QueryReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.QUERY_CONDITION" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="act_title">Activiteit</string>
+    <string name="act_last">Laatste: %1$s</string>
+    <string name="act_last_none">Laatste: nog niets</string>
+    <string name="act_when">%1$s, %2$s</string>
+    <string name="act_line">%1$s: %2$s</string>
+    <string name="act_this_one">Deze</string>
+    <string name="act_run_done">Klaar</string>
+    <string name="act_run_failed">%1$s mislukt</string>
+    <string name="act_run_skipped">Tegengehouden: niet aan de voorwaarden voldaan</string>
+    <string name="act_run_refused">Niet uitgevoerd: het doet niets op het horloge</string>
+    <string name="act_run_deep">Weggelaten: een keten van reacties</string>
+    <string name="act_run_rate">Tegengehouden: het liep te vaak</string>
+    <string name="act_log_sub">Elke regel, met filters, Delen en Wissen</string>
+    <string name="act_log_chip">App-logboek (Engels)</string>
+    <string name="act_did_buzz">Horloge heeft getrild</string>
+    <string name="act_did_ring">Telefoon is overgegaan</string>
+    <string name="act_did_message">Bericht naar het horloge gestuurd</string>
+    <string name="act_did_setting">Horloge-instellingen gezet</string>
+    <string name="act_did_phone">Melding op de telefoon getoond</string>
+    <string name="act_did_send">Bericht gestuurd</string>
+    <string name="act_did_step">Gedaan: %1$s</string>
+    <string name="settings_activity_sub">Wat het horloge, meldingen en routines deden</string>
+</resources>

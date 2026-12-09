@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The testing build's own entries: the built-in updater and remote help (app/src/testing). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Activity recognition by Google Play services (app/src/gms) on Android 9 and older. -->
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
+
+    <!-- The built-in updater (src/updater) opens the system installer for a verified download. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Install updates by themselves: an update of the app itself without a tap (Android 12 and later). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <!-- The built-in updater: an install session's answer, and the downloaded update handed to the installer. -->
+        <receiver android:name=".update.InstallStatusReceiver" android:exported="false" />
+        <provider
+            android:name=".update.UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+        <!-- Remote help's testing session: its notification's Stop. -->
+        <receiver
+            android:name=".remotehelp.RemoteSessionReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

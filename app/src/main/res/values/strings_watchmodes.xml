@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Watch functions: the watch's mode list (0x52), its order and which ones it shows. -->
+    <string name="watchmodes_title">Watch functions</string>
+    <string name="watchmodes_row_sub">Which ones the watch shows, and their order</string>
+    <string name="watchmodes_intro">The functions the watch steps through with its mode button after Time and date, in this order. Drag a handle to move one.</string>
+    <string name="watchmodes_shown">Shown on the watch</string>
+    <string name="watchmodes_hidden">Hidden</string>
+    <string name="watchmodes_hidden_note">Only functions this watch has shown are offered.</string>
+    <string name="watchmodes_fixed">Always first</string>
+    <string name="watchmodes_move_up">Move up</string>
+    <string name="watchmodes_move_down">Move down</string>
+    <string name="watchmodes_cancel">Cancel the waiting change</string>
+    <string name="watchmodes_not_read">Not read yet. Connect the watch to read its functions.</string>
+    <string name="watchmodes_kept">The watch kept another list: this is what it has now.</string>
+    <string name="watchmodes_not_checked">Changing the functions is not checked on a watch yet.</string>
+    <string name="watchmodes_list">the functions</string>
+    <string name="watchmodes_fn_01">Time and date</string>
+    <string name="watchmodes_fn_02">Heart rate</string>
+    <string name="watchmodes_fn_03">Life log</string>
+    <string name="watchmodes_fn_04">Stress</string>
+    <string name="watchmodes_fn_05">Nightly Recharge</string>
+    <string name="watchmodes_fn_06">Activity log</string>
+    <string name="watchmodes_fn_07">Cardio load status</string>
+    <string name="watchmodes_fn_08">Breathing exercise</string>
+    <string name="watchmodes_fn_09">Notifications</string>
+    <string name="watchmodes_fn_0a">Blood oxygen</string>
+    <string name="watchmodes_fn_0b">Altimeter</string>
+    <string name="watchmodes_fn_0c">Barometer</string>
+    <string name="watchmodes_fn_0d">Compass</string>
+    <string name="watchmodes_fn_0e">Stopwatch</string>
+    <string name="watchmodes_fn_0f">Timer</string>
+    <string name="watchmodes_fn_10">World time</string>
+    <string name="watchmodes_fn_11">Almanac</string>
+    <string name="watchmodes_fn_12">QR code</string>
+    <string name="watchmodes_fn_13">Tide graph</string>
+    <string name="watchmodes_fn_other">Function %1$s</string>
+    <!-- Profile and goals > On the wrist (catalog texts). -->
+    <string name="catalog_sec_health_wrist_title">On the wrist</string>
+    <string name="catalog_set_wrist_side_title">Wrist</string>
+    <string name="catalog_set_wrist_side_subtitle">The wrist you wear the watch on</string>
+    <string name="catalog_opt_wrist_side_left">Left</string>
+    <string name="catalog_opt_wrist_side_right">Right</string>
+    <string name="catalog_set_wear_detection_title">Wear detection</string>
+    <string name="catalog_set_wear_detection_subtitle">The back of the watch senses when you wear it</string>
+    <!-- Profile and goals > Units on the watch (catalog texts). -->
+    <string name="catalog_sec_health_units_title">Units on the watch</string>
+    <string name="catalog_sec_health_units_note">The app shows energy in the same unit.</string>
+    <string name="catalog_set_energy_unit_title">Energy unit</string>
+    <string name="catalog_set_energy_unit_subtitle">Calories on the watch</string>
+    <string name="catalog_opt_energy_unit_kcal">Kilocalories</string>
+    <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
+    <!-- Watch settings > Time and button: the sunrise and sunset place. -->
+    <string name="watchsettings_almanac">Sunrise and sunset</string>
+    <string name="watchsettings_almanac_tide">From the tide port on the watch</string>
+    <string name="watchsettings_almanac_not_checked">Sunrise and sunset here is not checked on a watch yet.</string>
+</resources>

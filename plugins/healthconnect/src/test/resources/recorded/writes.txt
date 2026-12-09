@@ -1,0 +1,24 @@
+## gshock-aabbccddeeff CASIO GBX-H5600
+Pending(record=PlannedSteps(key=steps/2026-11-24T08:00, start=2026-11-24T08:00:00Z, end=2026-11-24T09:00:00Z, count=500), version=0)
+Pending(record=PlannedSteps(key=steps/2026-11-24T09:00, start=2026-11-24T09:00:00Z, end=2026-11-24T10:00:00Z, count=900), version=0)
+## gshock-aabbccddeeff CASIO GBX-H5600
+Pending(record=PlannedHeartRate(key=hr/2026-11-24, samples=[BpmSample(time=2026-11-24T08:00:00Z, bpm=60), BpmSample(time=2026-11-24T08:02:00Z, bpm=62)]), version=0)
+## gshock-112233445566 CASIO GBD-200
+Pending(record=PlannedSteps(key=steps/2026-11-24T08:00, start=2026-11-24T08:00:00Z, end=2026-11-24T09:00:00Z, count=500), version=0)
+Pending(record=PlannedSteps(key=steps/2026-11-24T09:00, start=2026-11-24T09:00:00Z, end=2026-11-24T10:00:00Z, count=900), version=0)
+## gshock-aabbccddeeff CASIO GBX-H5600
+Pending(record=PlannedExercise(key=exercise/w1, start=2026-11-24T09:00:00Z, end=2026-11-24T09:30:00Z, exerciseType=56, title=Run), version=0)
+## gshock-aabbccddeeff CASIO GBX-H5600
+Pending(record=PlannedCalories(key=kcal/w1, start=2026-11-24T09:00:00Z, end=2026-11-24T09:30:00Z, kcal=300.0), version=0)
+## gshock-aabbccddeeff CASIO GBX-H5600
+Pending(record=PlannedSteps(key=steps/2026-11-24T09:00, start=2026-11-24T09:00:00Z, end=2026-11-24T10:00:00Z, count=1400), version=1)
+## log
+Health Connect: batch 2026-11-24T08:00 to 2026-11-24T10:00: steps 2 ok, heart rate 1 ok
+Health Connect: wrote steps 2, heart rate 1
+Health Connect: batch 2026-11-24T08:00 to 2026-11-24T10:00: steps 2 ok
+Health Connect: wrote steps 2
+Health Connect: batch 2026-11-24T09:00 to 2026-11-24T09:30: workouts 1 ok, workout energy 1 ok
+Health Connect: wrote workouts 1, workout energy 1
+Health Connect: nothing written for gshock-000000000000: no capabilities for the watch (it records no health data here)
+Health Connect: batch 2026-11-24T09:00 to 2026-11-24T10:00: steps 1 ok
+Health Connect: wrote steps 1

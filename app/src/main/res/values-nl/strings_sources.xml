@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="src_title">Meldingen</string>
+    <string name="src_row_sub">Wat het horloge mag bereiken: apps, agenda\'s</string>
+    <string name="src_group_phone">Telefoon</string>
+    <string name="src_group_calendars">Agenda\'s</string>
+    <string name="src_empty">Agenda\'s, gezondheidsmeldingen en plug-ins kunnen ook naar je horloge sturen.</string>
+    <string name="src_on">Aan</string>
+    <string name="src_same">Geldt voor alle horloges</string>
+    <string name="src_same_sub">Uit: alleen voor dit horloge</string>
+    <string name="src_urgent">Dringend: standaard komt het meteen, op het horloge en de telefoon, op elk uur.</string>
+    <string name="src_follows_use">Aan zolang een routine een bericht naar het horloge stuurt; die routine heeft de schakelaar.</string>
+    <string name="required_fill_in">Vul eerst %1$s in</string>
+    <string name="required_field">Verplicht</string>
+    <string name="src_wait">Als het moet wachten, stop na</string>
+    <string name="src_wait_none">Niet wachten</string>
+    <string name="src_wait_min">%1$d min</string>
+    <string name="src_wait_hour">1 u</string>
+    <string name="src_wait_day">24 u</string>
+    <string name="src_wait_deadline">Tot het te laat is</string>
+    <string name="src_skip">Berichten overslaan met</string>
+    <string name="src_recent">Recent</string>
+    <string name="src_recent_none">Nog niets</string>
+    <string name="src_recent_line">%1$s, %2$s</string>
+    <string name="src_gate_note">Als niet aan de voorwaarden is voldaan, wacht het, hoogstens %1$s.</string>
+    <string name="src_gate_note_none">Als niet aan de voorwaarden is voldaan, wordt het niet verstuurd.</string>
+    <string name="src_channel">Herinneringen</string>
+    <string name="src_channel_desc">Meldingen die op de telefoon getoond worden</string>
+    <string name="src_plugin_note">Van een plug-in. De meldingen gaan door deze instellingen.</string>
+    <string name="src_plugin_off">Staat uit</string>
+    <string name="src_l_plugin_filter">Overgeslagen door de eigen filter</string>
+    <string name="src_l_off">Uit, niet verstuurd</string>
+    <string name="src_l_skip_word">Overgeslagen, een woord om over te slaan</string>
+    <string name="src_l_when">Tegengehouden: niet aan de voorwaarden voldaan</string>
+    <string name="src_l_duplicate">Al gegeven</string>
+    <string name="src_l_not_supported">Hier niet mogelijk</string>
+    <string name="src_l_waiting">Wacht tot aan de voorwaarden is voldaan</string>
+    <string name="src_l_wait_expired">Te lang gewacht, niet verstuurd</string>
+    <string name="src_l_watch_away">Wachten op het horloge</string>
+    <string name="src_l_sent_watch">Naar het horloge gestuurd</string>
+    <string name="src_l_sent_phone">Op de telefoon getoond</string>
+    <string name="src_l_failed">Niet afgeleverd</string>
+    <string name="src_l_paused">Niet verstuurd: meldingen naar het horloge waren gepauzeerd</string>
+</resources>

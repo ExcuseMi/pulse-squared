@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="time_last_sent_never">Nog niet gezet</string>
+    <string name="time_last_sent_phone">Gezet met de tijd van de telefoon, %1$s</string>
+    <string name="time_last_sent_ntp">Gezet met internettijd, %1$s</string>
+    <string name="time_source">Tijd van</string>
+    <string name="time_source_phone">De telefoon</string>
+    <string name="time_source_ntp">Internettijd (NTP)</string>
+    <string name="time_ntp_server">Eigen tijdserver</string>
+    <string name="time_ntp_server_none">geen</string>
+    <string name="time_ntp_server_note">Niet nodig. Samen met de gewone servers gevraagd; het snelste antwoord telt.</string>
+    <string name="time_ntp_server_bad">Geen servernaam</string>
+    <string name="time_reference_title">Op het horloge hoort te staan</string>
+    <string name="time_reference_internet">Internettijd</string>
+    <string name="time_reference_phone_behind">telefoonklok loopt %1$s ms achter</string>
+    <string name="time_reference_phone_ahead">telefoonklok loopt %1$s ms voor</string>
+    <string name="time_reference_phone_exact">telefoonklok loopt gelijk</string>
+    <string name="time_reference_phone">De klok van de telefoon</string>
+    <string name="time_reference_phone_fallback">De klok van de telefoon (nu geen internettijd)</string>
+    <string name="time_detail_internet">Heen en terug %1$s ms, %2$s</string>
+    <string name="time_detail_last">Laatst gezet: %1$s ms ten opzichte van de klok van de telefoon</string>
+    <string name="time_source_section">Waar de tijd vandaan komt</string>
+    <string name="time_accuracy_section">Laatst gezet</string>
+    <string name="time_accuracy_ntp">Gezet om %1$s met internettijd</string>
+    <string name="time_accuracy_phone">Gezet om %1$s met de klok van de telefoon; hoe precies hangt af van die klok</string>
+    <string name="time_accuracy_off">Kan tot %1$s s afwijken: een trage verbinding, of de tijd kon niet op de seconde gestuurd worden. De volgende synchronisatie zet hem opnieuw.</string>
+</resources>

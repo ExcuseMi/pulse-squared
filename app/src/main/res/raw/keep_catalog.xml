@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The catalog and event texts are looked up by key (CatalogStrings, ResWords, getIdentifier): keep them through resource shrinking. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/catalog_*,@string/surf_*,@string/recent_*,@string/phone_ev_*,@string/hint_*,@string/workout_*,@string/body_*,@string/today_bg_*,@string/detail_*,@string/insight_*,@plurals/insight_*,@plurals/recent_*,@plurals/hint_*" />

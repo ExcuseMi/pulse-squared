@@ -1,0 +1,406 @@
+package io.github.excusemi.pulsesquared.catalog
+
+import io.github.excusemi.pulsesquared.di.appEntry
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import io.github.excusemi.pulsesquared.ActionContainer
+import io.github.excusemi.pulsesquared.data.repository.GShockRepository
+import io.github.excusemi.pulsesquared.events.EventKind
+import io.github.excusemi.pulsesquared.events.Outcome
+import io.github.excusemi.pulsesquared.events.OutcomeStatus
+import io.github.excusemi.pulsesquared.events.UserRequests
+import io.github.excusemi.pulsesquared.log.RecentWords
+import io.github.excusemi.pulsesquared.plugins.WatchFacts
+import io.github.excusemi.pulsesquared.ui.watchhealth.WatchSettingsAccess
+import io.github.excusemi.pulsesquared.utils.LocalDataStorage
+import io.github.excusemi.pulsesquared.watchvalues.SettingCheck
+import io.github.excusemi.pulsesquared.watchvalues.SettingReasons
+import io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry
+import org.avmedia.gshockapi.io.SettingWriteResult
+import org.avmedia.gshockapi.model.Settings
+import org.avmedia.gshockapi.driver.DriverResult
+import org.avmedia.gshockapi.driver.Key
+import org.avmedia.gshockapi.driver.Keys
+
+/**
+ * Reads and writes catalog settings where they live: coded settings through [WatchSettingsAccess] (read, change the
+ * decoded bytes, write, read back), classic settings through the watch's settings, phone values in local storage.
+ */
+@Singleton
+class CatalogStore @Inject constructor(
+    private val access: WatchSettingsAccess,
+    private val api: GShockRepository,
+    private val actions: ActionContainer,
+    @param:ApplicationContext private val context: Context,
+) {
+    /**
+     * The values of [settings] as last read from the watch the app shows (the connected one, else the last one), kept
+     * by the app ([io.github.excusemi.pulsesquared.plugins.WatchValuesHost.kept]), and when the newest of them was read;
+     * nothing for a watch never read. No watch is asked: a page shows these at once, before its read.
+     */
+    fun cached(settings: List<CatalogSetting>): Pair<Map<String, Any>, Long?> = cached(context, settings)
+
+    /** The values of [settings]; null for one that was not read. Each code is read once; coded ones through [WatchSettingsAccess.readSettings]. */
+    suspend fun read(settings: List<CatalogSetting>): Map<String, Any?> {
+        // The watch read, taken now: its values are its own state, whichever watch is focused when the read ends.
+        val watch = watchKeyOf(targetAddress())
+        val out = LinkedHashMap<String, Any?>()
+        val coded = settings.mapNotNull { s -> (s.source as? Source.Coded)?.let { WatchSettingRegistry.find(it.key) } }
+        val codedValues = if (coded.isEmpty()) emptyMap() else access.readSettings(coded)
+        runCatching { io.github.excusemi.pulsesquared.watchvalues.WristSettingsLog.read(watch, codedValues) }
+        var classic: Settings? = null
+        for (s in settings) {
+            out[s.id] = when (val src = s.source) {
+                is Source.Coded -> codedValues[src.key]
+                is Source.Classic -> {
+                    val viaDriver = ClassicViaDriver.read(s) { access.driverGet(it) }
+                    if (viaDriver !== ClassicViaDriver.Elsewhere) viaDriver else {
+                        if (classic == null) classic = runCatching { api.getSettings() }.getOrNull()
+                        classic?.let { classicValue(it, src.field) }
+                    }
+                }
+                is Source.Phone -> when (src.key) {
+                    PhoneKey.TIME_ADJUSTMENT_NOTIFY -> LocalDataStorage.getTimeAdjustmentNotification(context)
+                    PhoneKey.FINE_ADJUSTMENT -> LocalDataStorage.getFineTimeAdjustment(context)
+                    PhoneKey.HR_SENSOR -> io.github.excusemi.pulsesquared.hrsensor.HrSensor.modeFor(context, codedValues[io.github.excusemi.pulsesquared.hrsensor.HrSensor.KEY])
+                    PhoneKey.LINK_IDLE_AFTER_TRANSFER -> io.github.excusemi.pulsesquared.session.LinkIdleSetting.get(context)
+                    PhoneKey.ALMANAC_LOCATION -> io.github.excusemi.pulsesquared.almanac.AlmanacPlace.on(context)
+                }
+            }
+        }
+        // Every catalogue setting's value is state: what the context does not hold yet is a WATCH_SETTING_CHANGED.
+        runCatching { WatchFacts.settingsSeen(watch, out) }
+        return out
+    }
+
+    /**
+     * Writes [value] to [setting] for the person's tap; checked against the codec first, so a wrong value never reaches
+     * the watch. A watch setting is a request of the person (actor USER, reason "user") and its result.
+     */
+    suspend fun write(setting: CatalogSetting, value: Any): WriteOutcome {
+        val key = when (val src = setting.source) {
+            is Source.Coded -> src.key
+            is Source.Classic -> setting.id
+            // A setting of the phone: nothing goes to the watch.
+            is Source.Phone -> return writeNow(setting, value)
+        }
+        // The watch of the tap, taken now: the write goes to it on its own link, its facts are its own.
+        val address = targetAddress()
+        busyHold(address, setting, value)?.let { return it }
+        return onWatchOrFail(address) {
+            UserRequests.run(
+                EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
+                after = { request, answer ->
+                    if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id)
+                },
+            ) { writeNow(setting, value) }
+        }
+    }
+
+    /**
+     * Writes [value] to [setting] for the app itself (not a tap): the request and the WATCH_SETTING_CHANGED after it
+     * carry [actor] and [reason], so a plugin can tell the app's own change from the person's. Waits while a plugin's
+     * write of the same setting runs ([SettingWrites]). The heart rate measurement is refused inside the night window
+     * ([io.github.excusemi.pulsesquared.utils.NightGuard]): a request with that reason as its result. Every other
+     * guarded setting is refused there too, without a request: not kept, never written later ([NightRefusals]).
+     */
+    suspend fun writeForApp(setting: CatalogSetting, value: Any, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String): WriteOutcome {
+        val key = (setting.source as? Source.Coded)?.key ?: setting.id
+        // The watch, taken before the wait: a write that waits on a plugin's is never sent to a watch focused meanwhile.
+        val address = targetAddress()
+        val watch = watchKeyOf(address)
+        if (setting.id != io.github.excusemi.pulsesquared.utils.NightGuard.SETTING) {
+            io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(setting.id), watch)?.let { why ->
+                NightRefusals.refused(watch, setting.id, why)
+                return WriteOutcome.Failed(why)
+            }
+        }
+        busyHold(address, setting, value, auto = true)?.let { return it }
+        SettingWrites.awaitIdle(key)
+        return SettingWrites.during(setOf(key)) {
+            onWatchOrFail(address) {
+                UserRequests.run(
+                    EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
+                    after = { request, answer ->
+                        if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id, reason)
+                    },
+                    actor = actor, reason = reason,
+                ) { io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(setting.id), watchKeyOf(address))?.let { WriteOutcome.Failed(it) } ?: writeNow(setting, value) }
+            }
+        }
+    }
+
+    /**
+     * [writeForApp] for several settings changed by one decision: the coded settings that share a packet go out as ONE
+     * write of it (0x13 carries auto light, light duration and more and is written whole by each), every other one on
+     * its own. The night guard refuses the shared packet as a whole. The outcome by setting id.
+     */
+    suspend fun writeAllForApp(values: List<Pair<CatalogSetting, Any>>, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String): Map<String, WriteOutcome> {
+        val out = LinkedHashMap<String, WriteOutcome>()
+        val codeOf = values.associate { (s, _) -> s.id to (s.source as? Source.Coded)?.let { WatchSettingRegistry.find(it.key) }?.code }
+        val groups = values.filter { codeOf[it.first.id] != null }.groupBy { codeOf.getValue(it.first.id) }.filterValues { it.size > 1 }
+        val together = groups.values.flatten().map { it.first.id }.toSet()
+        for ((s, v) in values) if (s.id !in together) out[s.id] = writeForApp(s, v, actor, reason)
+        for (group in groups.values) out += writeTogetherForApp(group, actor, reason)
+        return values.associate { (s, _) -> s.id to out.getValue(s.id) }
+    }
+
+    private suspend fun writeTogetherForApp(values: List<Pair<CatalogSetting, Any>>, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String): Map<String, WriteOutcome> {
+        val ids = values.map { it.first.id }
+        fun all(o: WriteOutcome) = ids.associateWith { o }
+        val address = targetAddress()
+        val watch = watchKeyOf(address)
+        val guarded = ids.filter { it != io.github.excusemi.pulsesquared.utils.NightGuard.SETTING }.toSet()
+        io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(guarded, watch)?.let { why ->
+            ids.forEach { NightRefusals.refused(watch, it, why) }
+            return all(WriteOutcome.Failed(why))
+        }
+        // The watch asks not to be changed: each waits in the queue, as a single write does.
+        if (queue.busyHolds(watch)) return values.associate { (s, v) -> s.id to (busyHold(address, s, v, auto = true) ?: writeForApp(s, v, actor, reason)) }
+        val checked = ArrayList<Pair<io.github.excusemi.pulsesquared.watchvalues.WatchSetting, Any>>()
+        for ((s, v) in values) {
+            val reg = WatchSettingRegistry.find((s.source as Source.Coded).key) ?: return all(WriteOutcome.Failed(SettingReasons.UNKNOWN_SETTING))
+            when (val c = WatchSettingRegistry.check(reg, v, io.github.excusemi.pulsesquared.data.repository.Watches.nameOf(address))) {
+                is SettingCheck.Refused -> return all(WriteOutcome.Failed(SettingReasons.NOT_TAKEN)).also { timber.log.Timber.w("${s.id}: not taken: ${c.reason}") }
+                is SettingCheck.Ok -> checked += reg to c.value
+            }
+        }
+        val keys = checked.map { it.first.key }.toSet()
+        keys.forEach { SettingWrites.awaitIdle(it) }
+        val outcome = SettingWrites.during(keys) {
+            onWatchOrFail(address) {
+                UserRequests.run(
+                    EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(checked.associate { (r, v) -> r.key to v }), ::outcomeOf,
+                    after = { request, answer ->
+                        if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watch, values.associate { (s, v) -> s.id to v }, request?.id, reason)
+                    },
+                    actor = actor, reason = reason,
+                ) {
+                    io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(ids, watch)?.let { WriteOutcome.Failed(it) } ?: access.writeTogether(checked).also { r ->
+                        for ((reg, v) in checked) {
+                            io.github.excusemi.pulsesquared.watchvalues.WristSettingsLog.written(reg.key, v, r)
+                        }
+                        values.forEach { (s, _) -> lastResults[s.id] = r }
+                    }.let(::outcome)
+                }
+            }
+        }
+        return all(outcome)
+    }
+
+    /**
+     * The one gate of the app's catalog writes: while the watch [address] asks not to be changed
+     * ([WatchBusyGate]), [value] for [setting] waits as a waiting change ([SettingQueue.holdFor]) and is sent when the
+     * watch allows it again. Null: written now.
+     */
+    private fun busyHold(address: String, setting: CatalogSetting, value: Any, auto: Boolean = false): WriteOutcome? =
+        if (queue.holdFor(watchKeyOf(address), setting, value, auto)) WriteOutcome.Waiting else null
+
+    /**
+     * The watch a read or write is for, taken when it is asked: the one the running work is for
+     * ([io.github.excusemi.pulsesquared.watch.PerWatch.acting]), else (a person's tap) the watch the screens show
+     * ([io.github.excusemi.pulsesquared.session.ScreenWatch]): the opened one, never another connected watch.
+     */
+    private fun targetAddress(): String =
+        io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.session.ScreenWatch.address()
+
+    /** The key of the watch [address] ("" none). */
+    private fun watchKeyOf(address: String): String =
+        if (address.isBlank()) runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() }.getOrDefault("") else io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+
+    /** [block] as the work of [address] (on its own link); without its link now, nothing is changed. */
+    private suspend fun onWatchOrFail(address: String, block: suspend () -> WriteOutcome): WriteOutcome =
+        api.onWatch(address) { block() } ?: WriteOutcome.Failed(SettingReasons.NO_ANSWER_UNCHANGED).also {
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                "Settings: a change for ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address} was not written, the watch has no link now")
+        }
+
+    private suspend fun writeNow(setting: CatalogSetting, value: Any): WriteOutcome = when (val src = setting.source) {
+        is Source.Coded -> {
+            val reg = WatchSettingRegistry.find(src.key) ?: return WriteOutcome.Failed(SettingReasons.UNKNOWN_SETTING)
+            when (val c = WatchSettingRegistry.check(reg, value, io.github.excusemi.pulsesquared.data.repository.Watches.name())) {
+                is SettingCheck.Refused -> WriteOutcome.Failed(SettingReasons.NOT_TAKEN).also { timber.log.Timber.w("${setting.id}: not taken: ${c.reason}") }
+                is SettingCheck.Ok -> access.write(reg, c.value).also {
+                    io.github.excusemi.pulsesquared.watchvalues.WristSettingsLog.written(reg.key, c.value, it)
+                    lastResults[setting.id] = it
+                }.let(::outcome)
+            }
+        }
+        is Source.Classic -> ClassicViaDriver.write(setting, value) { k, v -> access.driverSet(k, v) } ?: run {
+            val current = runCatching { api.getSettings() }.getOrNull() ?: return WriteOutcome.Failed(SettingReasons.NO_ANSWER_UNCHANGED)
+            val changed = withClassic(current.copy(), src.field, value) ?: return WriteOutcome.Failed(SettingReasons.NOT_TAKEN)
+            val action = actions.getAction(ActionContainer.SetSettingsAction::class.java)
+            if (action.runWithSettings(context, changed)) WriteOutcome.Done else WriteOutcome.Failed(SettingReasons.NOT_TAKEN_BY_WATCH)
+        }
+        is Source.Phone -> {
+            when (src.key) {
+                PhoneKey.TIME_ADJUSTMENT_NOTIFY -> LocalDataStorage.setTimeAdjustmentNotification(context, value as Boolean)
+                PhoneKey.FINE_ADJUSTMENT -> LocalDataStorage.setFineTimeAdjustment(context, (value as Number).toInt())
+                PhoneKey.HR_SENSOR -> io.github.excusemi.pulsesquared.hrsensor.HrSensor.choose(context, value.toString())
+                PhoneKey.LINK_IDLE_AFTER_TRANSFER -> io.github.excusemi.pulsesquared.session.LinkIdleSetting.set(context, value.toString())
+                PhoneKey.ALMANAC_LOCATION -> io.github.excusemi.pulsesquared.almanac.AlmanacPlace.set(context, value as Boolean)
+            }
+            WriteOutcome.Done
+        }
+    }
+
+    private val lastResults = java.util.concurrent.ConcurrentHashMap<String, SettingWriteResult>()
+
+    /** How the last coded write of [id] ended on the watch (confirmed, sent without result, refused), taken once; null when none. */
+    fun takeResult(id: String): SettingWriteResult? = lastResults.remove(id)
+
+    /** The check after each watch setting write ([WatchSettingsAccess.readBack]). */
+    val readBack: io.github.excusemi.pulsesquared.watchvalues.SettingReadBack get() = access.readBack
+
+    /**
+     * The person's changes that wait for the watch, per watch ([SettingQueue]); written through [write] at the next
+     * connection.
+     */
+    val queue: SettingQueue by lazy {
+        SettingQueue(
+            WaitingStore(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context)), ::read, ::write,
+            watch = {
+                io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.connectedKey(
+                    io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.live, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context))
+            },
+            connected = { io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.live != null },
+            busy = { busy },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO),
+            busyGate = WatchBusyGate.shared,
+        ).also { q ->
+            // The watch's alarm list waits for the watch as the settings do.
+            q.register(io.github.excusemi.pulsesquared.ui.alarms.WatchAlarms.QUEUE_ID, SettingQueue.Value { v ->
+                dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.WatchEntry::class.java)
+                    .alarms().writeQueued(v)
+            })
+            // The world time cities picked for the watch, as the alarm list.
+            q.register(io.github.excusemi.pulsesquared.worldtime.WorldTime.QUEUE_ID, SettingQueue.Value { v ->
+                io.github.excusemi.pulsesquared.worldtime.WorldTime.writeQueued(context, v)
+            })
+            // The watch's functions (its mode list), the whole list as one value.
+            q.register(io.github.excusemi.pulsesquared.watchmodes.WatchModes.QUEUE_ID, SettingQueue.Value { v ->
+                io.github.excusemi.pulsesquared.watchmodes.WatchModes.writeQueued(context, access, v)
+            })
+            // The screens of each workout (its screen list and measurement screen items), one value per activity.
+            for (activity in io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreens.ACTIVITIES) {
+                q.register(io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreens.queueId(activity), SettingQueue.Value { v ->
+                    io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreens.writeQueued(context, access, activity, v)
+                })
+            }
+            // The names of the Interval timer's five timers, one value per timer.
+            for (n in 1..org.avmedia.gshockapi.io.TimerNameCodec.TIMERS) {
+                q.register(io.github.excusemi.pulsesquared.ui.watchhealth.TimerNames.queueId(n), SettingQueue.Value { v ->
+                    io.github.excusemi.pulsesquared.ui.watchhealth.TimerNames.writeQueued(context, access, n, v)
+                })
+            }
+        }
+    }
+
+    /** Nothing to save while a LifeLog or workout transfer runs on the same link. */
+    val busy: Boolean get() = access.isBusy
+
+    companion object {
+        /** [CatalogStore.cached] without the store, for a screen that only shows a kept value (the Watch tab's Timer row). */
+        fun cached(context: Context, settings: List<CatalogSetting>): Pair<Map<String, Any>, Long?> = runCatching {
+            val key = io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context).takeIf { it.isNotBlank() } ?: return@runCatching emptyMap<String, Any>() to null
+            val kept = context.appEntry().pluginHub().values.kept(io.github.excusemi.pulsesquared.plugin.api.WatchId(key))
+            val keys = settings.filter { it.source !is Source.Phone }.associate { it.id to CatalogValues.keyOf(it) }
+            val values = keys.mapNotNull { (id, k) -> kept.values[k]?.let { id to it } }.toMap()
+            values to keys.values.mapNotNull { kept.readAtMillis[it] }.maxOrNull()
+        }.getOrDefault(emptyMap<String, Any>() to null)
+
+        fun outcomeOf(w: WriteOutcome): Outcome = when (w) {
+            WriteOutcome.Done -> Outcome(OutcomeStatus.OK)
+            is WriteOutcome.Failed -> Outcome(OutcomeStatus.FAILED, why = w.reason)
+            // Never the answer of a write here: the queue writes it later through [write].
+            WriteOutcome.Waiting -> Outcome(OutcomeStatus.FAILED, why = SettingReasons.WRITE_FAILED)
+        }
+
+        fun outcome(r: SettingWriteResult): WriteOutcome = when (r) {
+            // Unconfirmed: the read-back decides later and reports only a value the watch did not keep.
+            SettingWriteResult.Done, SettingWriteResult.Written, SettingWriteResult.Unconfirmed, SettingWriteResult.Unchanged -> WriteOutcome.Done
+            is SettingWriteResult.Failed -> WriteOutcome.Failed(r.message)
+        }
+
+        fun classicValue(s: Settings, f: ClassicField): Any? = when (f) {
+            ClassicField.LANGUAGE -> s.language.ifBlank { null }
+            ClassicField.TIME_FORMAT -> s.timeFormat.ifBlank { null }
+            ClassicField.DATE_FORMAT -> s.dateFormat.ifBlank { null }
+            ClassicField.BUTTON_TONE -> s.buttonTone
+            ClassicField.KEY_VIBRATION -> s.keyVibration
+            ClassicField.AUTO_LIGHT -> s.autoLight
+            ClassicField.LIGHT_DURATION -> s.lightDuration.ifBlank { null }
+            ClassicField.POWER_SAVING -> s.powerSavingMode
+            ClassicField.FONT -> s.font.ifBlank { null }
+            ClassicField.TIME_ADJUSTMENT -> s.timeAdjustment
+            ClassicField.ADJUSTMENT_MINUTES -> s.adjustmentTimeMinutes
+            ClassicField.DO_NOT_DISTURB -> s.DnD
+        }
+
+        fun withClassic(s: Settings, f: ClassicField, v: Any): Settings? = runCatching {
+            when (f) {
+                ClassicField.LANGUAGE -> s.language = v as String
+                ClassicField.TIME_FORMAT -> s.timeFormat = v as String
+                ClassicField.DATE_FORMAT -> s.dateFormat = v as String
+                ClassicField.BUTTON_TONE -> s.buttonTone = v as Boolean
+                ClassicField.KEY_VIBRATION -> s.keyVibration = v as Boolean
+                ClassicField.AUTO_LIGHT -> s.autoLight = v as Boolean
+                ClassicField.LIGHT_DURATION -> s.lightDuration = v as String
+                ClassicField.POWER_SAVING -> s.powerSavingMode = v as Boolean
+                ClassicField.FONT -> s.font = v as String
+                ClassicField.TIME_ADJUSTMENT -> s.timeAdjustment = v as Boolean
+                ClassicField.ADJUSTMENT_MINUTES -> s.adjustmentTimeMinutes = (v as Number).toInt()
+                ClassicField.DO_NOT_DISTURB -> s.DnD = v as Boolean
+            }
+            s
+        }.getOrNull()
+    }
+}
+
+/**
+ * The classic settings of a watch with a data-file driver, through the driver's key of their field
+ * ([ClassicField.driverKey]) over the same checked reads and write as the coded settings. A watch without a driver, a
+ * field without a key, or a key the driver gives only on the link (needs the link engine) go [Elsewhere]: the
+ * classic settings' own path. Android-free.
+ */
+object ClassicViaDriver {
+    /** Not through the driver: the caller's classic path. */
+    object Elsewhere
+
+    /** The driver's value of [s]: a choice's word ("MM:DD" is `mm_dd`, "Standard" is `standard`), else as it is. */
+    fun toDriver(s: CatalogSetting, value: Any): Any = if (s.control is Control.Choice) Keys.word(value.toString()) else value
+
+    /** [value] of the driver as the catalog shows [s]; null for a choice it does not have. */
+    fun fromDriver(s: CatalogSetting, value: Any): Any? = when (val c = s.control) {
+        is Control.Choice -> c.values.firstOrNull { toDriver(s, it) == value }
+        else -> value
+    }
+
+    private fun keyOf(s: CatalogSetting): Key<Any>? {
+        @Suppress("UNCHECKED_CAST")
+        return ((s.source as? Source.Classic)?.field?.driverKey ?: return null) as Key<Any>
+    }
+
+    /** The value of [s] through [get] (the driver's get); null when not read; [Elsewhere] when the driver does not take it. */
+    suspend fun read(s: CatalogSetting, get: suspend (Key<Any>) -> DriverResult<Any>?): Any? {
+        val key = keyOf(s) ?: return Elsewhere
+        return when (val r = get(key)) {
+            null, is DriverResult.Unsupported -> Elsewhere
+            is DriverResult.Ok -> fromDriver(s, r.value)
+            else -> null
+        }
+    }
+
+    /** Writes [value] to [s] through [set] (the driver's checked set); null when the driver does not take it. */
+    suspend fun write(s: CatalogSetting, value: Any, set: suspend (Key<Any>, Any) -> DriverResult<Unit>?): WriteOutcome? {
+        val key = keyOf(s) ?: return null
+        return when (val r = set(key, toDriver(s, value))) {
+            null, is DriverResult.Unsupported -> null
+            // Unconfirmed: the write went out, the read-back did not answer; the next read shows what the watch kept.
+            is DriverResult.Ok, is DriverResult.Unconfirmed -> WriteOutcome.Done
+            is DriverResult.Failed -> WriteOutcome.Failed(r.message)
+        }
+    }
+}

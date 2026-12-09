@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "square-sport",
+  "title": "Square with a large display (GBD-200, GBD-100, GBX-100, GBD-300)",
+  "models": ["GBD-200", "GBD-100", "GBX-100", "GBD-300", "GMD-B300"],
+  "case": { "outline": "square", "ratio": 0.93, "corner": 0.24, "bezel": 0.1, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.13, "y": 0.2, "w": 0.74, "h": 0.6 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.24, "size": 0.1 },
+    { "name": "B", "side": "right", "at": 0.24, "size": 0.1 },
+    { "name": "C", "side": "left", "at": 0.76, "size": 0.1 },
+    { "name": "D", "side": "right", "at": 0.76, "size": 0.1 }
+  ],
+  "band": { "width": 0.52 },
+  "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#15171A", "accent": "#3F7FBF" }
+}

@@ -1,0 +1,115 @@
+<resources>
+    <string name="wakeup_title">Opstaan</string>
+    <string name="wakeup_ringing_title">Opstaan %1$s</string>
+    <string name="wakeup_ringing_text">Tik om de wekker te stoppen</string>
+    <string name="wakeup_watch_buzz_text">Tijd om op te staan</string>
+    <string name="wakeup_still_in_bed">Nog in bed?</string>
+    <string name="wakeup_still_in_bed_text">Al 5 minuten geen teken dat je op bent.</string>
+
+    <!-- The ringing screen -->
+    <string name="wakeup_proof_steps_do">Sta op en loop met je telefoon.</string>
+    <plurals name="wakeup_steps_progress">
+        <item quantity="one">%1$d van %2$d stap</item>
+        <item quantity="other">%1$d van %2$d stappen</item>
+    </plurals>
+    <string name="wakeup_proof_upright_do">Sta op en houd je telefoon rechtop en stil.</string>
+    <string name="wakeup_upright_progress">%1$d van %2$d s</string>
+    <plurals name="wakeup_proof_watch_do">
+        <item quantity="one">Druk één keer op een knop van het horloge.</item>
+        <item quantity="other">Druk %1$d keer op een knop van het horloge.</item>
+    </plurals>
+    <string name="wakeup_watch_progress">%1$d / %2$d</string>
+    <string name="wakeup_watch_lost">Het horloge is niet verbonden. De volgende keer vraagt de wekker een som.</string>
+    <string name="wakeup_sum">%1$d + %2$d = ?</string>
+    <string name="wakeup_answer">Antwoord</string>
+    <string name="wakeup_check_answer">Controleren</string>
+    <string name="wakeup_sum_wrong">Niet juist, probeer opnieuw</string>
+    <plurals name="wakeup_snooze_left">
+        <item quantity="one">%1$d min sluimeren (nog %2$d keer)</item>
+        <item quantity="other">%1$d min sluimeren (nog %2$d keer)</item>
+    </plurals>
+    <string name="wakeup_snooze_short">Sluimeren</string>
+    <string name="wakeup_no_snooze">Niet meer sluimeren</string>
+
+    <!-- Notifications -->
+    <string name="wakeup_channel_ringing">Wekker Opstaan</string>
+    <string name="wakeup_channel_quiet">Opstaan: wekken en controle</string>
+    <string name="wakeup_channel_info">Opstaan: berichten</string>
+    <string name="wakeup_channel_fallback">Wekker Opstaan (reserve)</string>
+    <string name="wakeup_quiet_early">Het horloge wekt je uiterlijk om %1$s</string>
+    <string name="wakeup_quiet_checking">Kijkt tot %1$s of je op bent</string>
+    <string name="wakeup_capped_title">Opstaan gestopt</string>
+    <string name="wakeup_capped_text">De wekker van %1$s ging 10 minuten zonder antwoord en is gestopt.</string>
+    <string name="wakeup_missed_title">Opstaan gemist</string>
+    <string name="wakeup_missed_text">De wekker van %1$s is niet gegaan: de telefoon stond uit of sliep te lang.</string>
+
+    <!-- The Alarms page -->
+    <string name="wakeup_holiday">Vakantie</string>
+    <string name="wakeup_off">Uit</string>
+    <string name="wakeup_set_time">Tijd instellen</string>
+    <string name="wakeup_sound">Geluid</string>
+    <string name="wakeup_default_sound">Wekkergeluid van de telefoon</string>
+    <string name="wakeup_proof">Om de wekker te stoppen</string>
+    <string name="wakeup_proof_steps">Lopen</string>
+    <string name="wakeup_proof_upright">Telefoon 10 s rechtop en stil</string>
+    <string name="wakeup_proof_sum">Een som</string>
+    <string name="wakeup_proof_watch">Horlogeknop</string>
+    <plurals name="wakeup_proof_steps_value">
+        <item quantity="one">%1$d stap lopen</item>
+        <item quantity="other">%1$d stappen lopen</item>
+    </plurals>
+    <plurals name="wakeup_proof_watch_value">
+        <item quantity="one">Horlogeknop één keer</item>
+        <item quantity="other">Horlogeknop %1$d keer</item>
+    </plurals>
+    <string name="wakeup_proof_steps_missing">Lichamelijke activiteit is niet toegestaan: de wekker vraagt dan een som</string>
+    <string name="wakeup_proof_watch_sub">Zonder verbonden horloge vraagt de wekker een som</string>
+    <string name="wakeup_step_count">Aantal stappen</string>
+    <string name="wakeup_press_count">Aantal keer drukken</string>
+    <string name="wakeup_snooze_count">Sluimeren</string>
+    <string name="wakeup_snooze_none">Niet</string>
+    <plurals name="wakeup_snooze_value">
+        <item quantity="one">%1$d keer, %2$d min</item>
+        <item quantity="other">%1$d keer, %2$d min</item>
+    </plurals>
+    <string name="wakeup_history_line">Op om %1$s (wekker %2$s)</string>
+    <string name="wakeup_history_none">Geen teken van opstaan (wekker %1$s)</string>
+
+    <!-- What Android must allow -->
+    <string name="wakeup_permissions">Nodig voor de wekker</string>
+    <string name="wakeup_permissions_note">Zonder deze kan de wekker te laat, stil of onzichtbaar zijn. Tik op een regel om het op te lossen.</string>
+    <string name="wakeup_perm_ok">Toegestaan</string>
+    <string name="wakeup_perm_fix">Oplossen</string>
+    <string name="wakeup_perm_exact">Wekkers en herinneringen</string>
+    <string name="wakeup_perm_exact_why">Gaat op de minuut af, ook als de telefoon slaapt</string>
+    <string name="wakeup_perm_fullscreen">Wekker op volledig scherm</string>
+    <string name="wakeup_perm_fullscreen_why">Toont de wekker op het vergrendelscherm</string>
+    <string name="wakeup_perm_notifications">Meldingen</string>
+    <string name="wakeup_perm_notifications_why">Toont de wekker en zijn berichten</string>
+    <string name="wakeup_perm_activity">Lichamelijke activiteit</string>
+    <string name="wakeup_perm_activity_why">Telt je stappen om te zien of je op bent</string>
+    <string name="wakeup_quiet_checking_watch">Op met het horloge, dus geen luide wekker. Kijkt tot %1$s of je op bent</string>
+    <string name="wakeup_ringing_text_heavy">Stopt alleen met het bewijs dat je op bent</string>
+    <string name="wakeup_heavy">Zware slaper</string>
+    <string name="wakeup_heavy_on_sub">Vol volume, trillen, zoemend horloge: stopt pas als je de stoptaak doet</string>
+    <string name="wakeup_heavy_off_sub">Uit: stopt na 10 minuten zonder antwoord</string>
+    <string name="wakeup_once_off">Geen wekker</string>
+    <string name="wakeup_once_title">Eenmalig</string>
+    <string name="wakeup_once_add">Dag toevoegen</string>
+    <string name="wakeup_turn_off_hold">Houd 5 s vast om de wekker uit te zetten</string>
+    <string name="wakeup_awake_check">Wakker-check</string>
+    <string name="wakeup_awake_check_sub">Een uur erna: vraagt of je wakker bent, gaat opnieuw zonder antwoord</string>
+    <string name="wakeup_also_when_up">Ook als ik al op ben</string>
+    <string name="wakeup_also_when_up_sub">Anders slaat hij over als je al uit bed bent</string>
+    <string name="wakeup_up_in_window_title">Wekker van %1$s gaat niet af</string>
+    <string name="wakeup_up_in_window_text">Je was om %1$s al op, voor de wekker.</string>
+    <string name="wakeup_back_on_text">Hij gaat af zoals ingesteld.</string>
+    <string name="wakeup_skip_line">Wekker van %1$s overgeslagen: je was op om %2$s</string>
+    <string name="wakeup_back_on_line">Wekker van %1$s weer aan: weer in slaap om %2$s</string>
+    <string name="wakeup_awake_ask">Ben je wakker?</string>
+    <string name="wakeup_awake_ask_text">Al 5 minuten geen teken dat je op bent. Zonder antwoord begint de wekker opnieuw om %1$s.</string>
+    <string name="wakeup_awake_yes">Ik ben wakker</string>
+    <string name="wakeup_awake_no_more">Vandaag niet meer vragen</string>
+    <string name="wakeup_awake_watch_text">Druk op een knop als je wakker bent</string>
+    <string name="wakeup_quiet_awake">Wakker-check tot %1$s: vraagt of je wakker bent als er geen teken komt dat je op bent</string>
+</resources>

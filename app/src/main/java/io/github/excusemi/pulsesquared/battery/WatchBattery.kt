@@ -1,0 +1,275 @@
+package io.github.excusemi.pulsesquared.battery
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.res.Resources
+import androidx.core.app.NotificationCompat
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.catalog.FamilyBattery
+import io.github.excusemi.pulsesquared.catalog.FamilyProfiles
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.watch.AppStores
+import io.github.excusemi.pulsesquared.watch.WatchIds
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** The watch battery as the screens show it: the last reading, its colour step and how long it lasts (null: no estimate). */
+data class BatteryNow(
+    val watch: String,
+    val percent: Int,
+    val atMs: Long,
+    val life: BatteryLife? = null,
+    /** How the watch charges, from its definition; null when the definition does not say. */
+    val family: FamilyBattery? = null,
+    /** How the watch charges by its model ([WatchCharging]); null when unknown. */
+    val charging: ChargingInfo? = null,
+    /** The watch gives its level in bars (the GMW-B5000 family: 5 bars kept as 20..100): shown as "about". */
+    val coarse: Boolean = false,
+) {
+    val level: BatteryLevel get() = BatteryLevel.of(percent, family?.low)
+    val solarOnly: Boolean get() = family?.solarOnly == true || (family?.charging.isNullOrEmpty() && charging?.charging == Charging.SOLAR)
+    /** The Battery page it gets: the level kept by light, or the drain. */
+    val view: BatteryView get() = BatteryView.of(charging)
+}
+
+/**
+ * The battery of the opened watch for every screen: each read is recorded ([record]) into its history, the estimate
+ * follows from it, and the first read at or below the red line of a discharge posts one notification on its own
+ * channel ([LowBatteryAlert]).
+ */
+object WatchBattery {
+    private const val ALERTED = "battery_alerted"
+    private const val SOON_ALERTED = "battery_soon_alerted"
+    /** The watch's Bluetooth name, kept with its battery. */
+    private const val NAME = "battery_watch_name"
+    /** App settings: the notification when under two days are left; on unless it says "off". */
+    const val SOON_SETTING = "battery_soon_notification"
+    const val CHANNEL_ID = "watch_battery"
+    /** Its own id: the evening check uses 1985 and 1986 (one never replaces or clears the other). */
+    const val NOTIFICATION_ID = 1987
+
+    /** Each watch's battery now, by its key: one watch's read never replaces another's. */
+    private val _byWatch = MutableStateFlow<Map<String, BatteryNow>>(emptyMap())
+    val byWatch: StateFlow<Map<String, BatteryNow>> = _byWatch.asStateFlow()
+
+    /** The last battery set, of any watch. */
+    private val _now = MutableStateFlow<BatteryNow?>(null)
+
+    /** The last battery set, of any watch; a screen shows [byWatch] of the shown watch ([shown]). */
+    val now: StateFlow<BatteryNow?> = _now.asStateFlow()
+
+    /** The battery a screen shows: the shown watch's own; the last one when no other watch has one (one watch, or none shown). */
+    fun shown(byWatch: Map<String, BatteryNow>, last: BatteryNow?): BatteryNow? =
+        io.github.excusemi.pulsesquared.session.ScreenWatch.key().let { key -> byWatch[key] ?: last.takeIf { key.isBlank() || byWatch.keys.all { it == key } } }
+
+    private fun set(now: BatteryNow) {
+        // Atomic: two watches' reads at once (two IO threads) both stay.
+        _byWatch.update { it + (now.watch to now) }
+        _now.value = now
+    }
+
+    private fun history(context: Context) = BatteryHistoryStore(AppStores.watchStore(context))
+
+    private fun days(context: Context) = BatteryDaysStore(AppStores.watchStore(context))
+
+    /** The daily summaries of [watch], oldest first; built from the stored readings the first time. */
+    fun days(context: Context, watch: String): List<BatteryDay> =
+        if (watch.isBlank()) emptyList() else runCatching {
+            val app = context.applicationContext
+            days(app).daysOrBackfill(watch, history(app).readings(watch))
+        }.getOrDefault(emptyList())
+
+    private fun family(context: Context, watchName: String): FamilyBattery? =
+        runCatching { FamilyProfiles.family(FamilyProfiles.get(context), watchName)?.battery }.getOrNull()
+
+    /**
+     * The battery now. A watch that light alone keeps charged has no estimate (its level follows light, not use); a
+     * solar watch that also needs its cable (the GBX-H5600) keeps its days left and its "almost empty" alert.
+     */
+    internal fun of(watch: String, readings: List<BatteryReading>, family: FamilyBattery?, nowMs: Long, charging: ChargingInfo? = null, coarse: Boolean = false): BatteryNow? =
+        readings.lastOrNull()?.let { last ->
+            val life = if (charging?.charging == Charging.SOLAR) null else BatteryEstimate.life(readings, nowMs, BatteryLevel.criticalAt(family?.low))
+            BatteryNow(watch, last.percent, last.atMs, life, family, charging, coarse)
+        }
+
+    /** A watch whose level comes in bars (the GMW-B5000 family's watch status). */
+    private fun inBars(watchName: String): Boolean = runCatching { org.avmedia.gshockapi.io.GmwB5000.matches(watchName) }.getOrDefault(false)
+
+    /** The watch's name as last recorded, for its charging when no read is at hand (the page, Remote help). */
+    private fun rememberName(context: Context, watch: String, watchName: String) {
+        if (watch.isBlank() || watchName.isBlank()) return
+        val store = AppStores.watchStore(context)
+        if (store.get(watch, NAME)?.value != watchName) store.put(watch, NAME, watchName)
+    }
+
+    /** The name kept for [watch] ([rememberName]); "" when none. */
+    fun nameOf(context: Context, watch: String): String =
+        if (watch.isBlank()) "" else runCatching { AppStores.watchStore(context.applicationContext).get(watch, NAME)?.value }.getOrNull().orEmpty()
+
+    /** How [watch] charges: its kept name's family profile, else the model table ([WatchCharging]). */
+    fun chargingOf(context: Context, watch: String): ChargingInfo? {
+        val name = nameOf(context, watch).ifBlank { return null }
+        return WatchCharging.of(name, family(context.applicationContext, name))
+    }
+
+    /** Remote help's part: which page [watch] gets, why, and (the level view) how its level stands. */
+    fun viewState(context: Context, watch: String, nowMs: Long = System.currentTimeMillis()): Map<String, Any?> {
+        val app = context.applicationContext
+        val name = nameOf(app, watch)
+        val family = name.takeIf { it.isNotBlank() }?.let { family(app, it) }
+        val charging = name.takeIf { it.isNotBlank() }?.let { WatchCharging.of(it, family) }
+        val view = BatteryView.of(charging)
+        val status = if (view == BatteryView.LEVEL) SolarBattery.status(readings(app, watch), nowMs, SolarBattery.lowMark(family?.low)) else null
+        return linkedMapOf(
+            "name" to name.ifBlank { null },
+            "charging" to charging?.charging?.name,
+            "chargingSource" to charging?.source?.name,
+            "chargingSure" to charging?.sure,
+            "view" to view.name,
+            "why" to BatteryView.why(charging),
+            "solarStatus" to status?.name,
+        )
+    }
+
+    /** A battery read of the watch at [address]: into its history, on screen, and the notification when it crossed the red line. */
+    fun record(context: Context, address: String, percent: Int, watchName: String) {
+        if (percent !in 1..100) return
+        runCatching {
+            val app = context.applicationContext
+            val watch = WatchIds.of(address)
+            val nowMs = System.currentTimeMillis()
+            rememberName(app, watch, watchName)
+            val readings = history(app).add(watch, percent, nowMs)
+            if (readings.lastOrNull() == BatteryReading(nowMs, percent)) runCatching {
+                val step = days(app).add(watch, readings.last(), readings)
+                step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
+            }
+            val family = family(app, watchName)
+            val now = of(watch, readings, family, nowMs, WatchCharging.of(watchName, family), inBars(watchName)) ?: return
+            set(now)
+            val store = AppStores.watchStore(app)
+            val alerted = store.get(watch, ALERTED)?.value == "1"
+            val step = LowBatteryAlert.step(alerted, percent, BatteryLevel.criticalAt(family?.low))
+            if (step.alerted != alerted) store.put(watch, ALERTED, if (step.alerted) "1" else "0")
+            val soonAlerted = store.get(watch, SOON_ALERTED)?.value == "1"
+            val soon = SoonEmptyAlert.step(soonAlerted, now.life)
+            if (soon.alerted != soonAlerted) store.put(watch, SOON_ALERTED, if (soon.alerted) "1" else "0")
+            val soonFire = soon.fire && soonNotification(app)
+            // The health signal "Watch battery low" on: it tells the red line itself (the same rule), so not twice.
+            val bySource = step.fire && io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.batterySourceOn(app, watch)
+            if (bySource) AppLog.log(LogSource.App, "Watch battery at $percent %: low, told by the health signal Watch battery low (no battery notification)")
+            else if (step.fire) AppLog.log(LogSource.App, "Watch battery at $percent %: low battery notification")
+            else if (soonFire) AppLog.log(LogSource.App, "Watch battery at $percent %, under ${SoonEmptyAlert.UNDER_DAYS} days left: low battery notification")
+            if ((step.fire && !bySource) || soonFire) notifyLow(app, now)
+            io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.check(app, watch, "battery reading")
+        }
+    }
+
+    @Volatile private var soonOn: Boolean? = null
+
+    fun soonNotification(context: Context): Boolean =
+        // Off until turned on.
+        soonOn ?: runCatching { io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(context, SOON_SETTING) == "on" }.getOrDefault(false).also { soonOn = it }
+
+    fun setSoonNotification(context: Context, on: Boolean) {
+        soonOn = on
+        runCatching { io.github.excusemi.pulsesquared.utils.LocalDataStorage.put(context, SOON_SETTING, if (on) "on" else "off") }
+    }
+
+    /** The stored readings of [watch] ([WatchIds.of]), oldest first: what the Battery page draws. */
+    fun readings(context: Context, watch: String): List<BatteryReading> =
+        if (watch.isBlank()) emptyList() else runCatching { history(context.applicationContext).readings(watch).sortedBy { it.atMs } }.getOrDefault(emptyList())
+
+    /** The battery of [watch] ([WatchIds.of]) from its stored readings, without putting it on screen; null without readings. */
+    fun nowOf(context: Context, watch: String, nowMs: Long = System.currentTimeMillis()): BatteryNow? =
+        if (watch.isBlank()) null else runCatching {
+            val app = context.applicationContext
+            val name = nameOf(app, watch)
+            val family = name.takeIf { it.isNotBlank() }?.let { family(app, it) }
+            of(watch, readings(app, watch), family, nowMs, name.takeIf { it.isNotBlank() }?.let { WatchCharging.of(it, family) }, name.isNotBlank() && inBars(name))
+        }.getOrNull()
+
+    /** The stored battery of the watch at [address] on screen (a screen opened without a read). */
+    fun load(context: Context, address: String, watchName: String) {
+        if (address.isBlank()) return
+        runCatching {
+            val app = context.applicationContext
+            val watch = WatchIds.of(address)
+            if (_byWatch.value[watch] != null && _now.value?.watch == watch) return
+            rememberName(app, watch, watchName)
+            val family = family(app, watchName)
+            of(watch, history(app).readings(watch), family, System.currentTimeMillis(), WatchCharging.of(watchName, family), inBars(watchName))?.let { set(it) }
+        }
+    }
+
+    private fun notifyLow(context: Context, now: BatteryNow) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, context.getString(R.string.channel_watch_battery), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = context.getString(R.string.channel_watch_battery_desc)
+        })
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.let { PendingIntent.getActivity(context, 4, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        val n = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_watch_later_black_24dp)
+            .setContentTitle(BatteryTexts.lowTitle(context.resources, now))
+            .setContentText(BatteryTexts.lowNote(context.resources, now))
+            .setStyle(NotificationCompat.BigTextStyle())
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(NOTIFICATION_ID, n) }
+    }
+}
+
+/** The battery's words, the same on the screens and in the notification. */
+object BatteryTexts {
+    /** "about 12 days", "more than a week", "charging"; null without an estimate. */
+    fun life(res: Resources, life: BatteryLife?): String? = when (life) {
+        null -> null
+        is BatteryLife.Days -> res.getQuantityString(R.plurals.battery_about_days, life.n, life.n)
+        BatteryLife.MoreThanAWeek -> res.getString(R.string.battery_more_than_a_week)
+        BatteryLife.Charging -> res.getString(R.string.battery_charging)
+    }
+
+    /** "83% · about 12 days" in one line (what a screen reader says for the top bar); the percentage alone without an estimate. */
+    fun line(res: Resources, now: BatteryNow): String =
+        if (now.coarse) percent(res, now).let { p -> life(res, now.life)?.let { "$p · $it" } ?: p }
+        else life(res, now.life)?.let { res.getString(R.string.battery_percent_life, now.percent, it) } ?: res.getString(R.string.battery_percent, now.percent)
+
+    /** "60%", or "about 60%" for a watch that gives its level in bars. */
+    fun percent(res: Resources, now: BatteryNow): String =
+        res.getString(if (now.coarse) R.string.battery_percent_about else R.string.battery_percent, now.percent)
+
+    /** "empty around Wed 9 Dec": the day the projection reaches empty, written as the phone's locale writes a date. */
+    fun emptyAround(res: Resources, emptyAtMs: Long, zone: java.time.ZoneId, locale: java.util.Locale): String {
+        val date = java.time.Instant.ofEpochMilli(emptyAtMs).atZone(zone).format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH))
+        return res.getString(R.string.battery_empty_around, date)
+    }
+
+    /** "Based on the last 9 days, without the days it was charging". */
+    fun basis(res: Resources, basis: BatteryBasis): String =
+        res.getQuantityString(if (basis.withoutCharging) R.plurals.battery_basis_without_charging else R.plurals.battery_basis, basis.days, basis.days)
+
+    /** "about 3 days left" for the low battery texts; null without a count of days. */
+    fun left(res: Resources, life: BatteryLife?): String? =
+        (life as? BatteryLife.Days)?.let { res.getQuantityString(R.plurals.battery_left_days, it.n, it.n) }
+
+    /** "Charge your watch: 12 %, about 3 days left"; a watch that charges from light only is put in the light. */
+    fun lowTitle(res: Resources, now: BatteryNow): String {
+        val left = left(res, now.life)
+        return when {
+            now.solarOnly && left != null -> res.getString(R.string.battery_light_left, now.percent, left)
+            now.solarOnly -> res.getString(R.string.battery_light, now.percent)
+            left != null -> res.getString(R.string.battery_charge_left, now.percent, left)
+            else -> res.getString(R.string.battery_charge, now.percent)
+        }
+    }
+
+    fun lowNote(res: Resources, now: BatteryNow): String =
+        res.getString(if (now.solarOnly) R.string.battery_light_note else R.string.battery_charge_note)
+}

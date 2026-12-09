@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_general">Algemeen</string>
+    <string name="settings_units_sub">Afstanden in de app en op het horloge</string>
+    <string name="settings_temperature">Temperatuur</string>
+    <string name="settings_temperature_sub">De temperatuur van het horloge en het weer in de app</string>
+    <string name="temperature_celsius">°C</string>
+    <string name="temperature_fahrenheit">°F</string>
+    <string name="settings_connections">Koppelingen</string>
+    <string name="settings_no_connections">Geen koppelingen in deze app.</string>
+    <string name="settings_my_plugins_sub_none">Nog geen</string>
+    <string name="settings_build_own">Zelf maken</string>
+    <string name="settings_build_own_sub">Plug-in toevoegen, waar plug-ins vandaan komen</string>
+    <string name="settings_advanced_sub">Ondertekende kanalen, MQTT</string>
+    <string name="settings_build_own_none">De plug-in-runtime zit niet in deze app.</string>
+    <string name="settings_about_line">Versie %1$s, updates, licenties</string>
+    <string name="settings_troubleshooting_sub">App-logboek, om te delen</string>
+    <string name="settings_app_log_sub">Wat de app deed, met de ruwe frames van het horloge, om te delen</string>
+    <string name="settings_waiting_banner_sub">Tik om te zien wat er verandert</string>
+    <string name="firstrun_title">Aan de slag</string>
+    <string name="firstrun_body">Een paar stappen om het horloge in te stellen. Je kunt ze overslaan; ze komen maar één keer.</string>
+    <string name="firstrun_pair">Koppel je horloge</string>
+    <string name="firstrun_pair_done">Gekoppeld en verbonden</string>
+    <string name="firstrun_pair_away">Gekoppeld, nu niet verbonden: houd het bij de telefoon</string>
+    <string name="firstrun_profile">Profiel en stapdoel</string>
+    <string name="firstrun_profile_sub">Lengte, gewicht en stappen per dag, voor afstand en calorieën</string>
+    <string name="firstrun_apps">Kies apps voor meldingen</string>
+    <string name="firstrun_apps_sub">Welke apps op je telefoon het horloge melden</string>
+    <string name="firstrun_skip">Overslaan</string>
+    <string name="firstrun_done">Klaar</string>
+    <string name="today_connect_button">Verbinden</string>
+    <string name="settings_background_section">Op de achtergrond</string>
+</resources>

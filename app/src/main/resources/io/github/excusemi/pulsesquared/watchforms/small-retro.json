@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "small-retro",
+  "title": "Small retro digital (ABL-100, F-B100)",
+  "models": ["ABL-100", "ABL-100WE", "F-B100W"],
+  "case": { "outline": "square", "ratio": 0.92, "corner": 0.1, "bezel": 0.1, "finish": "resin" },
+  "dial": { "type": "digital", "shape": "rect", "x": 0.15, "y": 0.3, "w": 0.7, "h": 0.42 },
+  "buttons": [
+    { "name": "A", "side": "left", "at": 0.36, "size": 0.08 },
+    { "name": "B", "side": "right", "at": 0.36, "size": 0.08 },
+    { "name": "C", "side": "left", "at": 0.68, "size": 0.08 },
+    { "name": "D", "side": "right", "at": 0.68, "size": 0.08 }
+  ],
+  "band": { "width": 0.62 },
+  "colors": { "case": "#26272B", "bezel": "#1A1A1C", "band": "#1F1F22", "dial": "#B4BAA8", "accent": "#C9A54A" }
+}

@@ -1,0 +1,36 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "Pulse Squared"
+include ':app'
+
+// The plugin interface and the plugins, as modules of this repository (plugin-api/, plugins/<name>/).
+include ':plugin-api'
+// The app's one MQTT connection, shared by the plugins that use it (mqtt/).
+include ':mqtt'
+for (name in ['homeassistant', 'healthconnect', 'trmnl', 'tasker', 'jsruntime', 'workoutroutes']) {
+    include ":$name"
+    project(":$name").projectDir = new File(settingsDir, "plugins/$name")
+}
+
+// The GShockAPI library is the ExcuseMi/GShockAPI fork (the branch in .gitmodules), checked out as the
+// gshockapi submodule and built with the app, so a library change needs no JitPack release.
+if (!file('gshockapi/api/build.gradle').exists()) {
+    throw new GradleException("The gshockapi submodule is missing: run 'git submodule update --init'")
+}
+includeBuild('gshockapi') {
+    dependencySubstitution {
+        substitute module('com.github.izivkov:GShockAPI') using project(':api')
+    }
+}

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The record of each morning on the Alarms page -->
+    <string name="mornings_title">Ochtenden</string>
+    <string name="mornings_note">Wat elke wekker deed, de laatste 30 dagen. Tik op een ochtend voor de stappen.</string>
+    <string name="mornings_show_all">Alles tonen</string>
+    <string name="mornings_show_less">Minder tonen</string>
+    <string name="mornings_row_title">%1$s, wekker %2$s</string>
+
+    <string name="mornings_rang_watch">Ging om %1$s op het horloge</string>
+    <string name="mornings_rang_phone">Ging om %1$s op de telefoon</string>
+    <string name="mornings_then_phone">daarna om %1$s op de telefoon</string>
+    <string name="mornings_woke_window">Om %1$s gewekt door de slimme wekker van het horloge</string>
+    <string name="mornings_skipped_weekend">Niet gegaan: weekend</string>
+    <string name="mornings_skipped_holiday">Niet gegaan: vakantie</string>
+    <string name="mornings_missed">Niet gegaan: de wekker kwam te laat</string>
+    <plurals name="mornings_snoozed">
+        <item quantity="one">%1$d keer gesnoozed</item>
+        <item quantity="other">%1$d keer gesnoozed</item>
+    </plurals>
+    <plurals name="mornings_still_in_bed">
+        <item quantity="one">\"Nog in bed?\" ging %1$d keer</item>
+        <item quantity="other">\"Nog in bed?\" ging %1$d keer</item>
+    </plurals>
+    <plurals name="mornings_by_steps">
+        <item quantity="one">om %1$s gestopt met %2$d stap</item>
+        <item quantity="other">om %1$s gestopt met %2$d stappen</item>
+    </plurals>
+    <plurals name="mornings_by_presses">
+        <item quantity="one">om %1$s gestopt met %2$d druk op het horloge</item>
+        <item quantity="other">om %1$s gestopt met %2$d drukken op het horloge</item>
+    </plurals>
+    <string name="mornings_by_sum">om %1$s gestopt met een som</string>
+    <string name="mornings_by_upright">om %1$s gestopt door de telefoon rechtop te houden</string>
+    <string name="mornings_by_phone">om %1$s gestopt op de telefoon</string>
+    <string name="mornings_by_watch">om %1$s gestopt op het horloge</string>
+    <string name="mornings_by_sign">om %1$s gestopt door een teken dat je wakker was</string>
+    <string name="mornings_turned_off">om %1$s uitgezet door de knop vast te houden, zonder stoptaak</string>
+    <string name="mornings_turned_off_remote">om %1$s uitgezet</string>
+    <string name="mornings_capped">om %1$s gestopt na 10 min zonder antwoord</string>
+    <string name="mornings_up">op om %1$s</string>
+    <string name="mornings_no_sign">geen teken van opstaan</string>
+    <string name="mornings_not_written">de alarmen van het horloge zijn niet geschreven</string>
+    <string name="mornings_no_watch">geen horloge verbonden</string>
+    <string name="mornings_no_tone">er kon geen geluid spelen</string>
+    <string name="mornings_phone_silent">de telefoon stond op Niet storen, totale stilte</string>
+    <string name="mornings_left_over">de app was intussen gestopt</string>
+
+    <string name="mornings_step_woke_window">De slimme wekker van het horloge wekte je, de telefoon bleef stil</string>
+    <string name="mornings_step_buzzed">Het horloge trilde</string>
+    <string name="mornings_step_rang">De telefoon ging</string>
+    <string name="mornings_step_phone_rang">Niet wakker na het horloge: de telefoon ging af</string>
+    <string name="mornings_step_rang_again">Snooze voorbij: de telefoon ging opnieuw</string>
+    <string name="mornings_step_still_in_bed">Geen teken dat je op was: \"Nog in bed?\" ging</string>
+    <string name="mornings_step_snoozed">Gesnoozed</string>
+    <string name="mornings_step_asked_awake">Geen teken dat je op was: \"Ben je wakker?\" gevraagd</string>
+    <string name="mornings_step_no_answer">Geen antwoord in 2 min: de wekker begon opnieuw</string>
+    <plurals name="mornings_no_answer">
+        <item quantity="one">ging %1$d keer opnieuw na geen antwoord</item>
+        <item quantity="other">ging %1$d keer opnieuw na geen antwoord</item>
+    </plurals>
+    <string name="mornings_step_sum_instead">Geen stap geteld: een som stopt de wekker in de plaats</string>
+    <plurals name="mornings_step_steps">
+        <item quantity="one">Gestopt met %1$d stap</item>
+        <item quantity="other">Gestopt met %1$d stappen</item>
+    </plurals>
+    <plurals name="mornings_step_presses">
+        <item quantity="one">Gestopt met %1$d druk op het horloge</item>
+        <item quantity="other">Gestopt met %1$d drukken op het horloge</item>
+    </plurals>
+    <string name="mornings_step_sum">Gestopt met een som</string>
+    <string name="mornings_step_upright">Gestopt door de telefoon rechtop te houden</string>
+    <string name="mornings_step_by_phone">Gestopt op de telefoon</string>
+    <string name="mornings_step_by_watch">Gestopt met de knop van het horloge</string>
+    <string name="mornings_step_by_sign">Gestopt door een teken dat je wakker was</string>
+    <string name="mornings_step_turned_off">Uitgezet door de knop vast te houden, zonder stoptaak</string>
+    <string name="mornings_step_turned_off_remote">Uitgezet</string>
+    <string name="mornings_step_capped">Ging 10 min zonder antwoord en stopte</string>
+    <string name="mornings_step_up">Op gezien</string>
+    <string name="mornings_step_no_sign">Geen teken van opstaan</string>
+    <string name="mornings_step_skipped_weekend">Niet gegaan: weekend</string>
+    <string name="mornings_step_skipped_holiday">Niet gegaan: vakantie</string>
+    <string name="mornings_step_missed">De wekker kwam te laat (de telefoon stond uit): niet gegaan</string>
+    <string name="mornings_step_left_over">De app werd gestopt terwijl de wekker ging: later op rust gezet</string>
+    <string name="mornings_step_not_written">De alarmen van het horloge voor deze ochtend konden niet geschreven worden</string>
+    <string name="mornings_step_no_watch">Geen horloge verbonden om te trillen: zijn eigen alarmen gingen</string>
+    <string name="mornings_step_no_tone">Er kon geen geluid spelen: alleen trillen</string>
+    <string name="mornings_step_phone_silent">De telefoon stond op Niet storen, totale stilte: geen geluid, alleen het horloge trilde</string>
+</resources>

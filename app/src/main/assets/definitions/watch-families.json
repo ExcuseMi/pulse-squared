@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "kind": "watch-families",
+  "version": 1,
+  "families": [
+    {
+      "id": "gbx_h5600",
+      "match": ["GBX-H5600"],
+      "buttons": { "A": "upper left", "B": "upper right", "C": "lower left", "D": "lower right" },
+      "module": "3586",
+      "battery": { "charging": ["usb", "solar"], "low": 17 },
+      "pairing": [
+        { "do": "Keep the watch next to the phone.", "lang": { "nl": "Leg het horloge naast de telefoon." } },
+        { "do": "On the watch, hold the lower-left button for 2 s until SETTING shows, then press the upper-left button.", "lang": { "nl": "Houd op het horloge de knop linksonder 2 s ingedrukt tot SETTING verschijnt en druk dan op de knop linksboven." } },
+        { "do": "Press lower-left until GENERAL SETTINGS, then upper-left.", "lang": { "nl": "Druk op linksonder tot GENERAL SETTINGS, dan op linksboven." } },
+        { "do": "Press lower-left until PAIRING, then upper-left. Choose PAIRING again and press upper-left.", "lang": { "nl": "Druk op linksonder tot PAIRING, dan op linksboven. Kies opnieuw PAIRING en druk op linksboven." } },
+        { "do": "Tap Add a watch and choose the watch in Android's list.", "lang": { "nl": "Tik op Horloge toevoegen en kies het horloge in de lijst van Android." } },
+        { "do": "Paired with another phone? Unpair it there first: PAIRING, then UNPAIRING.", "lang": { "nl": "Gekoppeld met een andere telefoon? Ontkoppel het daar eerst: PAIRING, dan UNPAIRING." } }
+      ],
+      "measurements": {
+        "heart_rate": { "supported": true, "gathering": "AUTO", "when": "interval", "minutes": 2,
+          "requirements": [{ "in": "hr_measurement", "values": ["always", "activities"] }] },
+        "heart_rate_day": { "supported": true, "gathering": "AUTO", "when": "interval", "minutes": 2,
+          "requirements": [{ "in": "hr_measurement", "values": ["always", "activities"] }] },
+        "steps": { "supported": true, "gathering": "AUTO", "when": "continuous" },
+        "active_time": { "supported": true, "gathering": "AUTO", "when": "continuous",
+          "requirements": [{ "range": "profile_height_cm", "min": 100, "max": 250 }, { "range": "profile_weight_kg", "min": 20, "max": 300 }] },
+        "energy": { "supported": true, "gathering": "AUTO", "when": "continuous",
+          "requirements": [{ "range": "profile_height_cm", "min": 100, "max": 250 }, { "range": "profile_weight_kg", "min": 20, "max": 300 }] },
+        "distance": { "supported": true, "gathering": "DURING_ACTIVITY", "when": "in_activity" },
+        "blood_oxygen": { "supported": true, "gathering": "MANUAL", "when": "on_demand" },
+        "breathing_exercise": { "supported": true, "gathering": "MANUAL", "when": "on_demand" },
+        "sleep": { "supported": true, "gathering": "AUTO", "when": "overnight",
+          "requirements": [{ "in": "hr_measurement", "values": ["always", "activities"] }] },
+        "nightly_recharge": { "supported": true, "gathering": "AUTO", "when": "after_waking",
+          "requirements": [{ "in": "hr_measurement", "values": ["always", "activities"] }],
+          "history": [{ "count": 3, "of": "nights", "inDays": 28, "includesLast": true }],
+          "availableAfter": { "min": 60, "max": 120 } },
+        "cardio_load": { "supported": true, "gathering": "AUTO", "when": "daily",
+          "requirements": [{ "in": "hr_measurement", "values": ["always", "activities"] }],
+          "history": [{ "count": 3, "of": "activity days", "inDays": 28 }] },
+        "floors": { "supported": false },
+        "workouts": { "supported": true, "gathering": "MANUAL", "when": "after_activity",
+          "steps": [{ "press": "A", "then": "to open Activity mode" }, { "press": "C", "then": "until the activity shows" }, { "press": "A" }, { "press": "A", "then": "again to start" }, { "do": "save the activity on the watch at the end" }] },
+        "battery": { "supported": true, "gathering": "AUTO", "when": "on_read" },
+        "temperature": { "supported": true, "gathering": "AUTO", "when": "on_read" }
+      },
+      "variants": [
+        { "code": "GBX-H5600-1", "name": "Black", "name_nl": "Zwart",
+          "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#8C8C94" } },
+        { "code": "GBX-H5600-2", "name": "Blue", "name_nl": "Blauw",
+          "colors": { "case": "#1B2A44", "bezel": "#2D4470", "band": "#263A60", "dial": "#B9BDB2", "accent": "#7FA7D9" } },
+        { "code": "GBX-H5600KI-5", "name": "Earth two-tone", "name_nl": "Aarde, tweekleurig", "edition": "Kanoa Igarashi signature",
+          "colors": { "case": "#2A2422", "bezel": "#332B28", "band": "#2C2523", "dial": "#B9BDB2", "accent": "#A68BE0" } }
+      ]
+    },
+    {
+      "id": "dw_h5600",
+      "match": ["DW-H5600"],
+      "battery": { "charging": ["usb", "solar"], "low": 17 },
+      "measurements": {
+        "heart_rate": { "supported": true },
+        "steps": { "supported": true },
+        "sleep": { "supported": true },
+        "workouts": { "supported": true },
+        "battery": { "supported": true }
+      }
+    ,
+      "variants": [
+        { "code": "DW-H5600-1", "name": "Black", "name_nl": "Zwart",
+          "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#8C8C94" } },
+        { "code": "DW-H5600-1A2", "name": "Black and blue", "name_nl": "Zwart en blauw",
+          "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#3F7FD0" } },
+        { "code": "DW-H5600-7", "name": "White", "name_nl": "Wit",
+          "colors": { "case": "#D9D7D0", "bezel": "#EEEDE8", "band": "#E6E4DE", "dial": "#C9CCC2", "accent": "#2A2A2E" } },
+        { "code": "DW-H5600MB-1", "name": "Black, metal bezel", "name_nl": "Zwart, metalen rand", "bezel_finish": "metal",
+          "colors": { "case": "#141416", "bezel": "#3A3A3E", "band": "#222225", "dial": "#B9BDB2", "accent": "#9A9AA2" } }
+      ]
+    }
+  ]
+}

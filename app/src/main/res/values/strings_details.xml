@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_everything">everything your watch provides</string>
+    <string name="detail_all_controls">all watch settings and notifications</string>
+    <string name="detail_and_more">%1$s and %2$d more</string>
+    <string name="detail_reads">Reads</string>
+    <string name="detail_controls">Controls</string>
+    <string name="detail_nothing">nothing</string>
+    <string name="detail_nowhere">nowhere</string>
+    <string name="detail_none">none</string>
+    <string name="detail_sends_to">Sends to</string>
+    <string name="detail_stores">Stores</string>
+    <string name="detail_works_with">Works with</string>
+    <string name="detail_permissions">Permissions</string>
+    <string name="detail_about">About this connection</string>
+    <string name="detail_source">Code: %1$s</string>
+    <string name="detail_issues">Issues: %1$s</string>
+    <string name="detail_by">by %1$s</string>
+    <string name="detail_links">links</string>
+    <string name="detail_use_steps">steps, distance and energy</string>
+    <string name="detail_use_heart_rate">heart rate</string>
+    <string name="detail_use_sleep">sleep</string>
+    <string name="detail_use_blood_oxygen">blood oxygen</string>
+    <string name="detail_use_workouts">workouts</string>
+    <string name="detail_use_battery">watch battery and temperature</string>
+    <string name="detail_use_watch_settings">watch settings, alarms and cities</string>
+    <string name="detail_use_body_profile">body profile (height, weight, heart rate limits)</string>
+    <string name="detail_use_watch_info">watch name, model and firmware</string>
+    <string name="detail_use_phone">phone time zone and app state</string>
+    <string name="detail_use_phone_battery">phone battery</string>
+    <string name="detail_use_phone_location">phone location (coarse)</string>
+    <string name="detail_use_phone_state">driving, activity and Do Not Disturb</string>
+    <string name="detail_use_activity_log">Activity, also what other plugins did</string>
+    <string name="detail_use_calendar">your calendars that you shared with plugins</string>
+    <string name="detail_use_routes">workout routes (where you went)</string>
+    <string name="detail_use_workout_location">location during workouts</string>
+    <string name="detail_use_food">what you ate (food entries of plugins)</string>
+    <string name="detail_control_notifications">show notifications on the watch</string>
+    <string name="detail_control_watch_settings">change watch settings</string>
+    <string name="detail_control_watch_face">change the watch face</string>
+    <string name="detail_control_button">run on a press of the watch button</string>
+    <string name="detail_control_user_plugins">run your own scripts and write for them</string>
+    <string name="detail_control_food">write what you ate</string>
+</resources>

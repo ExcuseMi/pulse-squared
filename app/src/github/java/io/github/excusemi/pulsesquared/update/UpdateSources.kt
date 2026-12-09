@@ -1,0 +1,11 @@
+package io.github.excusemi.pulsesquared.update
+
+/** The github build's update source: the latest release of the app's repository ([GitHubReleaseSource]); no setting. */
+object UpdateSources {
+    /** The source is fixed: no channel row in Settings > About. */
+    const val CHANNEL_SETTING = false
+
+    val defaultChannel: String get() = GitHubReleaseSource.LATEST_URL
+
+    fun source(@Suppress("UNUSED_PARAMETER") channelUrl: String): UpdateSource = GitHubReleaseSource()
+}

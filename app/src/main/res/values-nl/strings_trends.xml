@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trend_energy_per_day">Energie per dag</string>
+    <string name="trend_distance_per_day">Afstand per dag</string>
+    <string name="trend_sleep_score_per_night">Slaapscore per nacht</string>
+    <string name="trend_night_heart">Hartslag in de nacht</string>
+    <string name="trend_night_breathing">Ademhaling in de nacht</string>
+    <string name="trend_night_charge">Lading zenuwstelsel</string>
+    <string name="trend_night_charge_scale">-10 tot +10, 0 is je gewone waarde</string>
+    <string name="trend_unit_kcal">kcal</string>
+    <string name="trend_unit_km">km</string>
+    <string name="trend_unit_score">score</string>
+    <string name="trend_unit_breaths">/min</string>
+    <string name="trend_unit_charge">lading</string>
+    <string name="trend_per_day">Per dag</string>
+    <string name="trend_today">Vandaag</string>
+    <string name="trend_energy_today">Energie vandaag per uur</string>
+    <string name="trend_energy_per_hour">Energie per uur</string>
+</resources>

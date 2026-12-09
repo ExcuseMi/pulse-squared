@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_event_call">Call</string>
+    <string name="notify_event_other">Other notifications</string>
+    <string name="notify_event_training">Training, form and zone alerts</string>
+    <string name="notify_event_interval">Interval timer</string>
+    <string name="notify_event_step_reminder">Step reminder</string>
+    <string name="notify_event_goal">Goal reached</string>
+    <string name="notify_event_auto_lap">Auto lap</string>
+    <string name="notify_event_auto_pause">Auto pause</string>
+    <string name="notify_event_breathing">Measurement finished (breathing, SpO2, stress)</string>
+    <string name="notify_event_timer_alarm">Timer and alarm</string>
+    <string name="notify_event_barometer">Barometer</string>
+    <string name="notify_event_gps">GPS signal found</string>
+    <string name="notify_event_low_battery">Low battery</string>
+    <string name="notify_event_log_full">Memory full</string>
+    <string name="notify_event_ms_alert">Unknown alert</string>
+    <string name="notify_group_training">Training</string>
+    <string name="notify_group_watch">Watch</string>
+    <string name="notify_alert_both">Sound and vibration</string>
+    <string name="notify_alert_vibration">Vibration only</string>
+    <string name="notify_alert_sound">Sound only</string>
+    <string name="notify_alert_off">Off</string>
+    <string name="notify_alert_sound_short">Sound</string>
+    <string name="notify_alert_vibration_short">Vibration</string>
+    <string name="notify_page_title">Watch sound and vibration</string>
+    <string name="notify_page_sub">The watch\'s own alerts, quiet times, other sounds</string>
+    <string name="notify_group_alerts">Alerts</string>
+    <string name="notify_alerts_switch">Watch alerts</string>
+    <string name="notify_alerts_on_sub">Each event alerts as chosen below</string>
+    <string name="notify_alerts_off_sub">No sound or vibration for anything. Your choices are kept.</string>
+    <string name="notify_group_quiet">Quiet</string>
+    <string name="notify_group_text">Notification text</string>
+    <string name="notify_group_other">Other sounds</string>
+    <string name="notify_group_how">How the watch alerts</string>
+    <string name="notify_how_calls">Calls</string>
+    <string name="notify_how_notifications">Notifications</string>
+    <string name="notify_how_note">The pattern sets how many times. This sets beep, vibration or both.</string>
+    <string name="notify_how_note_sound">The pattern sets how many times. This sets whether the watch beeps.</string>
+</resources>

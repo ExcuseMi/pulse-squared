@@ -1,0 +1,67 @@
+# An official JS plugin: each watch's values to a TRMNL private plugin (webhook strategy), as the Kotlin TRMNL plugin sends them.
+id: trmnl
+name: TRMNL
+version: 0.2.1
+spi: 0.4.10
+description: >-
+  Pushes each watch's values to a TRMNL private plugin with the webhook strategy, only when they changed, at most once
+  per interval, backing off when TRMNL refuses. One webhook URL for all watches or one per watch. Changes within 60 s
+  go out in one request; in the background every 15 minutes.
+author: Pulse Squared
+permissions:
+  events: [WATCH_VALUES_CHANGED, WATCH_CONNECTION_CHANGED, WATCH_SETTING_CHANGED, WATCH_HEALTH_READ_DONE]
+  fetch: [trmnl.com, usetrmnl.com]
+  timers: true
+  storage: true
+  reads: [WATCH_INFO, BATTERY_AND_TEMPERATURE, WATCH_SETTINGS, STEPS, HEART_RATE, PHONE]
+  history: [days, hours, heart_rate]
+strings:
+  en:
+    shared: One URL for all watches
+    per_watch: A URL per watch
+    mode_label: Webhook URLs
+    mode_about: One URL for all watches (each under its own key in the payload) or one per watch.
+    url_label: Webhook URL
+    url_about: The Webhook URL of a TRMNL private plugin with strategy Webhook (https://trmnl.com/api/custom_plugins/...).
+    watch_url_label: Webhook URL per watch
+    watch_url_about: With a URL per watch, each watch's own Webhook URL; a watch without one is not sent.
+    interval_label: Minutes between sends
+    interval_about: TRMNL allows 12 requests an hour; never under 6 minutes.
+  nl:
+    plugin.description: >-
+      Stuurt de waarden van elk horloge naar een eigen plugin op TRMNL (Private Plugin, strategie Webhook), alleen wat
+      veranderde, hoogstens eens per interval, en wacht langer als TRMNL weigert. Eén Webhook URL voor alle horloges of
+      één per horloge. Wat binnen 60 s verandert gaat in één verzoek mee; op de achtergrond elke 15 minuten.
+    shared: Eén URL voor alle horloges
+    per_watch: Eén URL per horloge
+    mode_label: Webhook-URL's
+    mode_about: Eén URL voor alle horloges (elk onder een eigen sleutel in de gegevens) of één per horloge.
+    url_label: Webhook-URL
+    url_about: Het adres waar je eigen plugin op TRMNL gegevens ontvangt (veld Webhook URL, strategie Webhook, https://trmnl.com/api/custom_plugins/...).
+    watch_url_label: Webhook-URL per horloge
+    watch_url_about: Met een URL per horloge het eigen adres van elk horloge; een horloge zonder adres wordt niet gestuurd.
+    interval_label: Minuten tussen twee keer sturen
+    interval_about: TRMNL laat 12 verzoeken per uur toe; nooit minder dan 6 minuten.
+settings:
+  - key: mode
+    type: choice
+    label: mode_label
+    options: [shared, per_watch]
+    default: shared
+    description: mode_about
+  - key: url
+    type: secret
+    label: url_label
+    description: url_about
+  - key: watch_url
+    type: secret
+    per_watch: true
+    label: watch_url_label
+    description: watch_url_about
+  - key: interval_min
+    type: number
+    label: interval_label
+    min: 6
+    max: 240
+    default: 10
+    description: interval_about

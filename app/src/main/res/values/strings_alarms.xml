@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarms_title">Alarms</string>
+    <string name="alarms_smart">Smart alarm</string>
+    <string name="alarms_hourly">Hourly signal</string>
+    <string name="alarms_hourly_sub">A beep every hour on the hour</string>
+    <string name="alarms_phone">Phone</string>
+    <string name="alarms_copy">Copy to the phone\'s clock</string>
+    <string name="alarms_copy_sub">The alarms that are on, as phone alarms</string>
+    <string name="alarms_daily_n">Alarm %1$d, daily</string>
+    <string name="time_watch_error">The watch did not answer.</string>
+    <string name="alarms_connect">Connect the watch to read the alarms.</string>
+    <string name="alarms_failed">The alarms could not be read from the watch.</string>
+    <string name="alarms_days_off">Days off</string>
+    <string name="alarms_on_watch">Alarms stored on the watch</string>
+    <string name="alarms_set_by_wakeup">Set by your wake-up alarm</string>
+    <string name="alarms_on_watch_list">Daily alarms</string>
+    <string name="alarms_timer_section">Timer</string>
+    <string name="alarms_timer_start">Start time</string>
+    <string name="alarms_timer_note">The watch\'s timer counts down from this</string>
+    <string name="alarms_timer_quick_min">%d min</string>
+    <string name="timer_wheel_minutes">Minutes</string>
+    <string name="timer_wheel_seconds">Seconds</string>
+    <string name="timer_connect">Connect the watch to set the timer</string>
+    <string name="timer_set_on_watch">Set on the watch: %1$s</string>
+    <string name="timer_start_on_watch">Start it on the watch</string>
+    <string name="device_timer_sub">%1$s, start it on the watch</string>
+    <string name="alarms_on_watch_used">Used by your wake-up alarms</string>
+    <string name="alarms_on_watch_sub">Smart alarm and daily alarms</string>
+    <string name="alarms_slots_backup">1 used as a backup</string>
+    <string name="alarms_slots_on">%1$d on</string>
+    <string name="alarms_slots_free">%1$d free</string>
+    <string name="alarms_backup_for">Backup for your %1$s wake-up alarm: rings %2$d min later, unless you are already up</string>
+    <string name="alarms_backup_waiting">Backup for your wake-up alarm: turned on the day before</string>
+    <string name="alarms_not_read">Not read from the watch yet</string>
+    <string name="alarms_set_by_wakeup_show">Show</string>
+    <string name="alarms_set_by_wakeup_hide">Hide</string>
+</resources>

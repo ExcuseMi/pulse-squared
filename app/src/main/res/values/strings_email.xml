@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Email (providers/builtin/email): IMAP accounts, read-only; each rule a source. -->
+    <string name="email_name">Email</string>
+    <string name="email_add">Add account</string>
+    <string name="email_add_sub">Gmail, Outlook, iCloud or any IMAP server</string>
+    <string name="email_add_title">Add mail account</string>
+    <string name="email_service">Service</string>
+    <string name="email_service_other">Other (IMAP)</string>
+    <string name="email_account_name">Name</string>
+    <string name="email_account_name_sub">Shown as the app on the watch</string>
+    <string name="email_server">Server</string>
+    <string name="email_server_invalid">A host name such as imap.example.org</string>
+    <string name="email_port">Port</string>
+    <string name="email_user">Email address</string>
+    <string name="email_password">App password</string>
+    <string name="email_secret_set">Set</string>
+    <string name="email_note_gmail">Gmail needs an app password: turn on 2-Step Verification in your Google account, then make one under App passwords.</string>
+    <string name="email_note_outlook">Outlook and Hotmail: make an app password in the security settings of your Microsoft account. Some Microsoft accounts no longer allow IMAP with a password; the test then says the sign-in was refused.</string>
+    <string name="email_note_icloud">iCloud: make an app-specific password at account.apple.com. The address is your iCloud Mail address.</string>
+    <string name="email_note_custom">IMAP over TLS, usually port 993. Use an app password where your mail service offers one. The sending server is only needed for Send a message.</string>
+    <string name="email_secrets_note">The address and app password stay on this phone: not in backups, exports or logs. Reading never marks mail as read, moves or deletes it. Mail is only sent by a Send a message step you set up.</string>
+    <string name="email_test">Test connection</string>
+    <string name="email_save">Add</string>
+    <plurals name="email_test_ok">
+        <item quantity="one">Connected: %d folder found.</item>
+        <item quantity="other">Connected: %d folders found.</item>
+    </plurals>
+    <string name="email_test_auth">The server refused the sign-in: check the address and the app password.</string>
+    <string name="email_test_net">No connection to the server (%1$s).</string>
+    <string name="email_test_failed">The server answered with an error: %1$s</string>
+    <string name="email_test_invalid">Fill in the server, the address and the app password first.</string>
+    <string name="email_instant">Instant while connected</string>
+    <string name="email_instant_sub">New mail in the Inbox at once while the app holds the watch link; else every 15 minutes</string>
+    <string name="email_rules">What to notify</string>
+    <string name="email_rules_note">Each rule is a notification of its own, with its own conditions and where it shows. Only new, unread mail of the last day.</string>
+    <string name="email_add_senders">Add important senders</string>
+    <string name="email_add_folder">Add folder or label</string>
+    <string name="email_add_subject">Add subject words</string>
+    <string name="email_rule_inbox">New mail in Inbox</string>
+    <string name="email_rule_senders">Important senders</string>
+    <string name="email_rule_folder_named">Folder: %1$s</string>
+    <string name="email_rule_subject">Subject contains</string>
+    <string name="email_rule_subject_named">Subject contains: %1$s</string>
+    <string name="email_senders">Senders</string>
+    <string name="email_senders_sub">Addresses or domains, separated by commas</string>
+    <plurals name="email_senders_n">
+        <item quantity="one">%d sender</item>
+        <item quantity="other">%d senders</item>
+    </plurals>
+    <string name="email_words">Words</string>
+    <string name="email_words_sub">Any of these words in the subject, separated by commas</string>
+    <string name="email_folder">Folder or label</string>
+    <string name="email_folder_sub">Gmail labels are folders here</string>
+    <string name="email_folder_loading">Reading the folders</string>
+    <string name="email_account">Account</string>
+    <string name="email_remove">Remove account</string>
+    <string name="email_remove_q">Remove this account? Its address and app password are deleted from this phone, and its rules go.</string>
+    <string name="email_remove_ok">Remove</string>
+    <string name="email_rule_remove">Remove this rule</string>
+    <string name="email_fact_unread">Unread mail from important senders</string>
+</resources>

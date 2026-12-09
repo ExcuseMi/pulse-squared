@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trend_energy_per_day">Energy per day</string>
+    <string name="trend_distance_per_day">Distance per day</string>
+    <string name="trend_sleep_score_per_night">Sleep score per night</string>
+    <string name="trend_night_heart">Heart rate in the night</string>
+    <string name="trend_night_breathing">Breathing in the night</string>
+    <string name="trend_night_charge">Nervous system charge</string>
+    <string name="trend_night_charge_scale">-10 to +10, 0 is your usual</string>
+    <string name="trend_unit_kcal">kcal</string>
+    <string name="trend_unit_km">km</string>
+    <string name="trend_unit_score">score</string>
+    <string name="trend_unit_breaths">/min</string>
+    <string name="trend_unit_charge">charge</string>
+    <string name="trend_per_day">Per day</string>
+    <string name="trend_today">Today</string>
+    <string name="trend_energy_today">Energy today per hour</string>
+    <string name="trend_energy_per_hour">Energy per hour</string>
+</resources>

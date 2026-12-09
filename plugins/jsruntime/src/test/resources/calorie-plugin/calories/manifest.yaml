@@ -1,0 +1,93 @@
+# Calories: what you ate against what you burned. An example of plugin interface 0.4.27 (fields, scan, food entries,
+# a two-series chart, the Today card); a test example and official-plugin candidate, not shipped in the app.
+id: calories
+name: Calories
+version: 0.1.0
+spi: 0.4.27
+description: "Eaten against burned, per day: quick add, recent foods, a barcode lookup at Open Food Facts, your goal and a 30-day chart. What you eat is the app's data, so other plugins and Health Connect see it too."
+author: ExcuseMi
+permissions:
+  events: [WATCH_VALUES_CHANGED]
+  actions: [phone.notify]
+  fetch: [world.openfoodfacts.org]
+  reads: [STEPS]
+  history: [days, food]
+  storage: true
+  timers: true
+  ui: [today]
+  food: write
+strings:
+  en:
+    left: "Left today"
+    over: "Over today"
+    eaten_burned: "Eaten {eaten} · burned {burned}"
+    eaten_of: "Eaten of {goal}"
+    chart: "Eaten and burned"
+    eaten: "Eaten"
+    burned: "Burned"
+    goal: "Goal"
+    quick: "Quick add"
+    add: "Add"
+    scan: "Scan a barcode"
+    recent: "Recent"
+    frequent: "Often"
+    today: "Today"
+    remove: "Remove"
+    again: "Add again"
+    forget: "Forget"
+    portion: "1 portion ({grams} g)"
+    per_100: "100 g"
+    grams: "Grams"
+    product: "{name}: {kcal} per 100 g"
+    not_found: "Not found at Open Food Facts: enter it yourself"
+    lookup_failed: "Open Food Facts did not answer: enter it yourself"
+    own_name: "Name of your own food"
+    own_kcal: "Its energy"
+    save_own: "Save as your own food"
+    goal_mode: "Goal"
+    goal_fixed: "Fixed"
+    goal_minus: "Burned minus"
+    goal_kcal: "Goal per day"
+    minus_kcal: "Less than burned"
+    reminder: "Remind me at 20:00 when nothing is entered"
+    reminder_title: "Calories"
+    reminder_text: "Nothing entered today yet"
+    entry_line: "{amount} · {kcal}"
+    week_avg: "Average this week: {kcal}"
+  nl:
+    left: "Over vandaag"
+    over: "Te veel vandaag"
+    eaten_burned: "Gegeten {eaten} · verbruikt {burned}"
+    eaten_of: "Gegeten van {goal}"
+    chart: "Gegeten en verbruikt"
+    eaten: "Gegeten"
+    burned: "Verbruikt"
+    goal: "Doel"
+    quick: "Snel toevoegen"
+    add: "Toevoegen"
+    scan: "Barcode scannen"
+    recent: "Recent"
+    frequent: "Vaak"
+    today: "Vandaag"
+    remove: "Verwijderen"
+    again: "Nog eens"
+    forget: "Vergeten"
+    portion: "1 portie ({grams} g)"
+    per_100: "100 g"
+    grams: "Gram"
+    product: "{name}: {kcal} per 100 g"
+    not_found: "Niet gevonden bij Open Food Facts: vul het zelf in"
+    lookup_failed: "Open Food Facts gaf geen antwoord: vul het zelf in"
+    own_name: "Naam van je eigen product"
+    own_kcal: "Energie ervan"
+    save_own: "Bewaren als eigen product"
+    goal_mode: "Doel"
+    goal_fixed: "Vast"
+    goal_minus: "Verbruik min"
+    goal_kcal: "Doel per dag"
+    minus_kcal: "Minder dan verbruikt"
+    reminder: "Herinner me om 20:00 als er niets is ingevuld"
+    reminder_title: "Calorieën"
+    reminder_text: "Vandaag nog niets ingevuld"
+    entry_line: "{amount} · {kcal}"
+    week_avg: "Gemiddeld deze week: {kcal}"

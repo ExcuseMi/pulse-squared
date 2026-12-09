@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alert patterns: one list, app-wide, of how the watch alerts you (a buzz, or a beep on a watch without vibration). Neutral words: no "buzz". -->
+    <string name="bz_title">Alert patterns</string>
+    <string name="bz_sub">How the watch alerts you, for every app and routine</string>
+    <string name="bz_pattern">Alert pattern</string>
+    <string name="bz_normal">Normal</string>
+    <string name="bz_important">Important</string>
+    <string name="bz_urgent">Urgent</string>
+    <string name="bz_list">Only in the list</string>
+    <string name="bz_none">None</string>
+    <string name="bz_list_line">Not on the screen, no buzz or sound</string>
+    <plurals name="bz_n">
+        <item quantity="one">Once</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <string name="bz_line">%1$s (%2$s)</string>
+    <string name="bz_note">How often the watch alerts you. During Do Not Disturb, phone notifications follow your phone; the choice is for what the app sends. Beep or vibrate is set in Sound and vibration.</string>
+    <string name="bz_row">%1$s. During Do Not Disturb: %2$s</string>
+    <string name="bz_dnd">During Do Not Disturb</string>
+    <string name="bz_dnd_group">Do Not Disturb</string>
+    <string name="bz_dnd_vibrate">Vibrate only during Do Not Disturb</string>
+    <string name="bz_dnd_vibrate_line">The watch does not beep while your phone is on Do Not Disturb; after it, your sound is back</string>
+    <string name="bz_sent">Tell the watch when sent</string>
+    <string name="bz_failed">Tell the watch when not sent</string>
+    <string name="bz_try">Try on the watch</string>
+    <string name="bz_try_away">Connect a watch to try it</string>
+    <string name="bz_try_title">Alert pattern</string>
+</resources>

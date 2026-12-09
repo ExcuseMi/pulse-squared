@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="content_title">Op het horloge</string>
+    <string name="content_row_sub">Welke functie elk vak vult</string>
+    <string name="content_slot_face">Wijzerplaat</string>
+    <string name="content_slot_custom_item">Onderdeel van de Custom-wijzerplaat</string>
+    <string name="content_slot_tide_port">Getijhaven %1$d</string>
+    <string name="content_slot_world_city">Wereldstad %1$d</string>
+    <string name="content_slot_alarm">Wekker %1$d</string>
+    <string name="content_slot_watch_reminder">Herinnering %1$d</string>
+    <string name="content_filled_by">Gevuld door %1$s</string>
+    <string name="content_filled_by_off">Gevuld door %1$s (staat nu uit)</string>
+    <string name="content_left_as_set">Zoals ingesteld op het horloge</string>
+    <string name="content_nobody">Niemand: laten zoals op het horloge</string>
+    <string name="content_pick">Wie dit vult</string>
+    <string name="content_only_builtin">Alleen %1$s kan dit vak vullen. Zodra er een plug-in is die iets op het horloge zet, kun je die hier kiezen.</string>
+    <string name="content_empty">De app vult niets op dit horloge.</string>
+    <string name="content_tide_not_sent">Getijhaven niet verstuurd: %1$s</string>
+    <string name="content_tide_fact_high">Hoogwater binnen 1 uur</string>
+    <string name="content_tide_fact_low">Laagwater binnen 1 uur</string>
+    <string name="content_tide_fact_area">In het getijgebied</string>
+    <string name="content_tide_fact_area_about">Zoals de automatische wijzerplaat het gebruikt: bij een getijhaven op het horloge of binnen het gebied</string>
+    <string name="content_face_home">De wijzerplaat en zijn routines</string>
+    <string name="content_face_home_sub">In Horloge-instellingen</string>
+</resources>

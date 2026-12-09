@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "analog-oceanus",
+  "title": "Oceanus analog with a crown and one button",
+  "models": [
+    "OCW-S400", "OCW-S7000", "OCW-S4000", "OCW-S5000", "OCW-S6000", "OCW-SG1000", "OCW-G2000", "OCW-B1200",
+    "OCW-B1300", "OCW-B1400", "OCW-T200", "OCW-T3000", "OCW-T4000", "OCW-T4000A", "OCW-T4000B", "OCW-T4000C",
+    "OCW-T5000", "OCW-T6000", "OCW-P2000", "OCW-P3000", "OCW-5700", "OCW-5800"
+  ],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.07, "finish": "metal" },
+  "dial": { "type": "analog", "shape": "round", "x": 0.09, "y": 0.09, "w": 0.82, "h": 0.82 },
+  "buttons": [
+    { "kind": "crown", "side": "right", "at": 0.5, "size": 0.12 },
+    { "name": "A", "side": "right", "at": 0.76, "size": 0.08 }
+  ],
+  "band": { "width": 0.5, "links": true },
+  "colors": { "case": "#2A2D33", "bezel": "#BEC1C7", "band": "#A9ADB4", "dial": "#1F2633", "accent": "#3F7FBF" }
+}

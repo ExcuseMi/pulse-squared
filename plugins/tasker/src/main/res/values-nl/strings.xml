@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tasker_event_label">Pulse Squared: gebeurtenis van het horloge</string>
+    <string name="tasker_state_label">Pulse Squared: toestand van het horloge</string>
+    <string name="tasker_action_label">Pulse Squared: actie op het horloge</string>
+</resources>

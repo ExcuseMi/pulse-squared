@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wc_title">Watch controls</string>
+    <string name="wc_not_connected">Connect the watch to use these controls</string>
+    <string name="wc_alarm_none">No alarm set</string>
+    <string name="wc_alarm_wake">Wake-up alarm</string>
+    <string name="wc_alarm_watch">Alarm on the watch</string>
+    <string name="wc_search_sub">Quick controls for the watch, from the top bar</string>
+    <string name="wc_skip_today">Skip today</string>
+    <string name="wc_skip_tomorrow">Skip tomorrow</string>
+    <string name="wc_skip_day">Skip %1$s</string>
+    <string name="wc_skipped_today">Skipped today</string>
+    <string name="wc_skipped_tomorrow">Skipped tomorrow</string>
+    <string name="wc_skipped_day">Skipped %1$s</string>
+    <string name="wc_once_today">Other time today</string>
+    <string name="wc_once_tomorrow">Other time tomorrow</string>
+    <string name="wc_once_day">Other time %1$s</string>
+    <string name="wc_pause_hour">1 hour</string>
+    <string name="wc_pause_morning">Until tomorrow morning</string>
+    <string name="wc_paused_until">Paused until %1$s</string>
+    <string name="wc_resume">Resume</string>
+    <string name="wc_test_buzz">Test buzz</string>
+    <string name="wc_pause_search">Pause notifications to the watch</string>
+    <string name="wc_skip_search">Skip tomorrow\'s wake-up alarm</string>
+    <string name="wc_in_sheet">In Watch controls</string>
+    <string name="wc_tile_alarm">Alarm</string>
+    <string name="wc_tile_pause">Pause</string>
+    <string name="wc_tile_sound">Sound</string>
+    <string name="wc_tile_light">Auto light</string>
+    <string name="wc_tile_light_duration">Light time</string>
+    <string name="wc_tile_face">Face</string>
+    <string name="wc_tile_sync">Sync</string>
+    <string name="wc_until">Until %1$s</string>
+    <string name="wc_alarm_none_short">None</string>
+    <string name="wc_skipped_short">Skipped</string>
+    <string name="wc_sending">Sending</string>
+    <string name="wc_timer_other">Other</string>
+    <string name="wc_all_alarms">All alarms</string>
+    <string name="wc_open_page">Open its page</string>
+    <string name="wc_open_routine">Open routine</string>
+    <string name="tile_expanded">Expanded</string>
+    <string name="tile_collapsed">Collapsed</string>
+</resources>

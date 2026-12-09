@@ -1,0 +1,133 @@
+package io.github.excusemi.pulsesquared.ui.today
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.di.appEntry
+import io.github.excusemi.pulsesquared.plugin.healthconnect.SinkStatus
+import io.github.excusemi.pulsesquared.plugins.ui.FirstOnDialog
+import io.github.excusemi.pulsesquared.ui.healthconnect.HealthConnectFeature
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import io.github.excusemi.pulsesquared.theme.Sw
+import io.github.excusemi.pulsesquared.ui.design.ButtonKind
+import io.github.excusemi.pulsesquared.ui.design.GroupCard
+import io.github.excusemi.pulsesquared.ui.design.SwButton
+import io.github.excusemi.pulsesquared.ui.design.SwCard
+import io.github.excusemi.pulsesquared.ui.design.SwListRow
+import io.github.excusemi.pulsesquared.utils.LocalDataStorage
+
+/**
+ * The start after the first watch is paired: three steps (pair, profile and step goal, the apps that notify the
+ * watch) and, where the phone has Health Connect, a fourth (turn on sending to it), on Today until they are done or
+ * skipped, then never again. A phone that had a watch before never gets it.
+ */
+object FirstRun {
+    const val KEY_PENDING = "first_run_pending"
+    const val KEY_DONE = "first_run_done"
+    const val KEY_PROFILE = "first_run_profile"
+    const val KEY_APPS = "first_run_apps"
+
+    /** Whether the card shows, from what is stored. Pure. */
+    fun shows(pending: String?, done: String?): Boolean = pending != null && done == null
+
+    /** A watch is being added: the start is due when it is the first one. */
+    fun watchAdded(context: Context, hadWatches: Boolean) {
+        if (!hadWatches && LocalDataStorage.get(context, KEY_DONE) == null) LocalDataStorage.put(context, KEY_PENDING, System.currentTimeMillis().toString())
+    }
+
+    fun shows(context: Context) = shows(LocalDataStorage.get(context, KEY_PENDING), LocalDataStorage.get(context, KEY_DONE))
+
+    fun finish(context: Context) = LocalDataStorage.put(context, KEY_DONE, "true")
+
+    /** The Health Connect step: null (not shown) without Health Connect on the phone, else done when its plugin is on. Pure. */
+    fun healthConnectStep(available: Boolean, on: Boolean): Boolean? = if (available) on else null
+}
+
+/** The live card; [onOpenProfile] opens the health settings (profile, step goal), [onOpenApps] the apps that notify the watch. */
+@Composable
+fun FirstRunCard(onOpenProfile: () -> Unit, onOpenApps: () -> Unit, connected: Boolean = true) {
+    val context = LocalContext.current
+    var changed by remember { mutableIntStateOf(0) }
+    val shows = remember(changed) { runCatching { FirstRun.shows(context) }.getOrDefault(false) }
+    if (!shows) return
+    fun visited(k: String) = LocalDataStorage.get(context, k) != null
+    val profile = remember(changed) { visited(FirstRun.KEY_PROFILE) }
+    val apps = remember(changed) { visited(FirstRun.KEY_APPS) }
+    // Health Connect: turned on here as on its page (what it uses first, then Health Connect's own permission screen).
+    val hub = remember { runCatching { context.appEntry().pluginHub() }.getOrNull() }
+    val states = hub?.runtime?.states?.collectAsState()?.value.orEmpty()
+    val paused = hub?.paused?.collectAsState()?.value.orEmpty()
+    val available by produceState(false, hub) {
+        value = hub != null && withContext(Dispatchers.IO) { HealthConnectFeature.sinkStatus(context) == SinkStatus.AVAILABLE }
+    }
+    val hc = FirstRun.healthConnectStep(available, HealthConnectFeature.isOn(states, paused))
+    var asking by remember { mutableStateOf(false) }
+    val turnOn = { hub?.let { it.markAccessShown(HealthConnectFeature.ID); it.setEnabled(HealthConnectFeature.ID, true) }; Unit }
+    FirstRunContent(
+        profile, apps, connected = connected,
+        onProfile = { LocalDataStorage.put(context, FirstRun.KEY_PROFILE, "true"); changed++; onOpenProfile() },
+        onApps = { LocalDataStorage.put(context, FirstRun.KEY_APPS, "true"); changed++; onOpenApps() },
+        onFinish = { FirstRun.finish(context); changed++ },
+        healthConnectDone = hc,
+        onHealthConnect = { if (hub?.accessShown(HealthConnectFeature.ID) == true) turnOn() else asking = true },
+    )
+    val plugin = hub?.runtime?.plugin(HealthConnectFeature.ID)
+    if (asking && plugin != null) FirstOnDialog(plugin, onTurnOn = { asking = false; turnOn() }, onCancel = { asking = false })
+}
+
+/**
+ * Stateless, for the pictures: the paired step done (and whether the watch is connected now), the two others done once opened; Skip, or Done when all are.
+ * [healthConnectDone] null: no Health Connect step; else done once its plugin is on (a tap turns it on).
+ */
+@Composable
+fun FirstRunContent(
+    profileDone: Boolean, appsDone: Boolean, connected: Boolean = true, onProfile: () -> Unit = {}, onApps: () -> Unit = {}, onFinish: () -> Unit = {},
+    healthConnectDone: Boolean? = null, onHealthConnect: () -> Unit = {},
+) {
+    SwCard(Modifier.testTag("first-run")) {
+        Text(stringResource(R.string.firstrun_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.firstrun_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        GroupCard(rows = listOf<@Composable () -> Unit>(
+            { Step(stringResource(R.string.firstrun_pair), stringResource(if (connected) R.string.firstrun_pair_done else R.string.firstrun_pair_away), Icons.Filled.CheckCircle, true, null, "first-run-pair") },
+            { Step(stringResource(R.string.firstrun_profile), stringResource(R.string.firstrun_profile_sub), Icons.Filled.Person, profileDone, onProfile, "first-run-profile") },
+            { Step(stringResource(R.string.firstrun_apps), stringResource(R.string.firstrun_apps_sub), Icons.Filled.Notifications, appsDone, onApps, "first-run-apps") },
+        ) + listOfNotNull(healthConnectDone?.let { done -> @Composable {
+            Step(stringResource(R.string.firstrun_hc), stringResource(if (done) R.string.firstrun_hc_done else R.string.firstrun_hc_sub), Icons.Filled.MonitorHeart, done,
+                onHealthConnect.takeIf { !done }, "first-run-health-connect")
+        } }))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            val all = profileDone && appsDone && healthConnectDone != false
+            SwButton(stringResource(if (all) R.string.firstrun_done else R.string.firstrun_skip), onFinish,
+                kind = if (all) ButtonKind.FILLED else ButtonKind.TEXT, modifier = Modifier.testTag("first-run-finish"))
+        }
+    }
+}
+
+@Composable
+private fun Step(title: String, line: String, icon: androidx.compose.ui.graphics.vector.ImageVector, done: Boolean, onClick: (() -> Unit)?, tag: String) {
+    SwListRow(title, subtitle = line, icon = if (done) Icons.Filled.CheckCircle else icon, iconTint = if (done) Sw.colors.steps else MaterialTheme.colorScheme.onSurface,
+        onClick = onClick, modifier = Modifier.testTag(tag))
+}

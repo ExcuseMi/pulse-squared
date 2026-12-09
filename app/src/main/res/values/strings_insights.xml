@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Morning readiness and the week's insights (insights/InsightText.kt names these keys with their English). -->
+<resources>
+    <string name="insight_ready_label">Readiness</string>
+    <string name="insight_ready_title">Readiness %1$d</string>
+    <string name="insight_ready_slept">Slept %1$s</string>
+    <string name="insight_ready_slept_usual">Slept %1$s (usual %2$s)</string>
+    <string name="insight_ready_hr_none">no resting HR baseline yet</string>
+    <string name="insight_ready_hr_up">resting HR %1$d above usual</string>
+    <string name="insight_ready_hr_down">resting HR %1$d below usual</string>
+    <string name="insight_ready_hr_normal">resting HR normal</string>
+    <string name="insight_ready_awake">awake %1$d min</string>
+    <string name="insight_ready_stages">little deep and REM sleep</string>
+    <string name="insight_ready_low_score">low sleep score</string>
+    <string name="insight_ready_heavy_day">a heavy day yesterday</string>
+    <plurals name="insight_ready_not_enough">
+        <item quantity="one">Readiness needs %1$d night to know your usual sleep: %2$d so far.</item>
+        <item quantity="other">Readiness needs %1$d nights to know your usual sleep: %2$d so far.</item>
+    </plurals>
+    <string name="insight_week_label">Last week</string>
+    <string name="insight_week_title">Week insights</string>
+    <string name="insight_week_same">Much like the week before.</string>
+    <string name="insight_week_bed_regular">Bedtimes were more regular than the week before (spread %1$d min, was %2$d).</string>
+    <string name="insight_week_bed_irregular">Bedtimes were less regular than the week before (spread %1$d min, was %2$d).</string>
+    <string name="insight_week_steps_more">Walked %1$s more steps a day than the week before.</string>
+    <string name="insight_week_steps_fewer">Walked %1$s fewer steps a day than the week before.</string>
+    <string name="insight_week_hr_higher">Resting HR was %1$d bpm higher than the week before.</string>
+    <string name="insight_week_hr_lower">Resting HR was %1$d bpm lower than the week before.</string>
+    <string name="insight_week_sleep_less">Slept %1$d min less a night than the week before.</string>
+    <string name="insight_week_sleep_less_1">Slept %1$d min less a night than the week before, mostly %2$s night.</string>
+    <string name="insight_week_sleep_less_2">Slept %1$d min less a night than the week before, mostly %2$s and %3$s night.</string>
+    <string name="insight_week_sleep_more">Slept %1$d min more a night than the week before.</string>
+    <string name="insight_week_sleep_more_1">Slept %1$d min more a night than the week before, mostly %2$s night.</string>
+    <string name="insight_week_sleep_more_2">Slept %1$d min more a night than the week before, mostly %2$s and %3$s night.</string>
+    <plurals name="insight_week_workouts">
+        <item quantity="one">%1$d workout, %2$d the week before.</item>
+        <item quantity="other">%1$d workouts, %2$d the week before.</item>
+    </plurals>
+    <string name="insight_settings_section">Morning insights</string>
+    <string name="insight_settings_title">Insights</string>
+    <string name="insight_settings_readiness">Morning readiness</string>
+    <string name="insight_settings_readiness_sub">A score from last night and resting HR, on Today and the watch</string>
+    <string name="insight_settings_weekly">Weekly insights</string>
+    <string name="insight_settings_weekly_sub">On the first day of the week: the biggest changes against the week before</string>
+    <string name="insight_settings_note">Sent to the watch once a morning, after you are up. A rough guide from the watch\'s own data, not medical advice.</string>
+</resources>

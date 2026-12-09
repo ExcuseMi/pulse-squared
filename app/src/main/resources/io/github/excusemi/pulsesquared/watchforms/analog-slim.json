@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kind": "watch-form",
+  "id": "analog-slim",
+  "title": "Slim analog with a crown and two buttons (Edifice EQB, GST-B1000, Sheen, Lineage)",
+  "models": [
+    "EQB-500", "EQB-501", "EQB-510", "EQB-600", "EQB-700", "EQB-800", "EQB-900", "EQB-1000", "EQB-1100", "EQB-1200",
+    "EQB-1300", "EQB-2000", "GST-B1000", "SHB-100", "SHB-200", "STB-1000", "LIW-B1000"
+  ],
+  "case": { "outline": "round", "ratio": 1.0, "corner": 0.0, "bezel": 0.08, "finish": "metal" },
+  "dial": { "type": "analog", "shape": "round", "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.8 },
+  "buttons": [
+    { "name": "A", "side": "right", "at": 0.22, "size": 0.08 },
+    { "kind": "crown", "side": "right", "at": 0.5, "size": 0.12 },
+    { "name": "B", "side": "right", "at": 0.77, "size": 0.08 }
+  ],
+  "band": { "width": 0.5, "links": true },
+  "colors": { "case": "#2A2D33", "bezel": "#BEC1C7", "band": "#A9ADB4", "dial": "#1F2633", "accent": "#D0503F" }
+}

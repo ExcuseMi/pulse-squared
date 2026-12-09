@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="classic_work_next_sync">Bij de volgende sync</string>
+    <string name="classic_read_at">Gelezen om %1$s.</string>
+    <string name="classic_read_at_next_sync">Gelezen om %1$s. Wijzigingen gaan bij de volgende sync naar het horloge.</string>
+</resources>

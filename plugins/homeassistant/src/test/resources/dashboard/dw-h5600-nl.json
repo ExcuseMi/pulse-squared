@@ -1,0 +1,345 @@
+{
+  "pulsesquared_plugin": {
+    "device": "gshock-a1b2c3d4e5f6",
+    "version": 2
+  },
+  "title": "CASIO DW-H5600",
+  "views": [
+    {
+      "title": "Horloge",
+      "path": "watch",
+      "icon": "mdi:watch",
+      "type": "sections",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Vandaag",
+              "icon": "mdi:walk"
+            },
+            {
+              "type": "gauge",
+              "name": "Stappen",
+              "entity": "sensor.casio_dw_h5600_steps_today",
+              "min": 0,
+              "max": 8000,
+              "needle": false,
+              "segments": [
+                {
+                  "from": 0,
+                  "color": "#9D9D9D"
+                },
+                {
+                  "from": 4000,
+                  "color": "#F4A540"
+                },
+                {
+                  "from": 8000,
+                  "color": "#0AAC23"
+                }
+              ],
+              "grid_options": {
+                "columns": 12
+              }
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_energy_today",
+              "name": "Energie",
+              "color": "#EB6263"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_active_minutes",
+              "name": "Actieve minuten",
+              "color": "#0AAC23"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_distance_today",
+              "name": "Afstand",
+              "color": "#00A888"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_battery",
+              "name": "Batterij",
+              "color": "#F4A540"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Hartslag",
+              "icon": "mdi:heart-pulse"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_recent_heart_rate",
+              "name": "Nu",
+              "color": "#EB6263"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_resting_heart_rate",
+              "name": "In rust",
+              "color": "#EB6263"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_min_heart_rate",
+              "name": "Laagste vandaag",
+              "color": "#EB6263"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_max_heart_rate",
+              "name": "Hoogste vandaag",
+              "color": "#EB6263"
+            },
+            {
+              "type": "history-graph",
+              "title": "Hartslag vandaag",
+              "hours_to_show": 24,
+              "entities": [
+                {
+                  "entity": "sensor.casio_dw_h5600_recent_heart_rate",
+                  "name": "Hartslag"
+                }
+              ],
+              "grid_options": {
+                "columns": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Slaap",
+              "icon": "mdi:sleep"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_sleep_score",
+              "name": "Slaapscore",
+              "color": "#338CED"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_sleep_total_stages_unconfirmed",
+              "name": "Totaal",
+              "color": "#338CED"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_fell_asleep_unconfirmed",
+              "name": "In slaap gevallen",
+              "color": "#338CED"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_woke_up_unconfirmed",
+              "name": "Wakker geworden",
+              "color": "#338CED"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_deep_sleep",
+              "name": "Diep",
+              "color": "#1B64BE"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_light_sleep",
+              "name": "Licht",
+              "color": "#519CED"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_rem_sleep",
+              "name": "REM",
+              "color": "#9DC8F7"
+            },
+            {
+              "type": "statistics-graph",
+              "title": "Slaapscore, laatste 7 dagen",
+              "entities": [
+                "sensor.casio_dw_h5600_sleep_score"
+              ],
+              "days_to_show": 7,
+              "period": "day",
+              "stat_types": [
+                "mean"
+              ],
+              "chart_type": "bar",
+              "grid_options": {
+                "columns": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Activiteiten",
+              "icon": "mdi:run"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_last_workout",
+              "name": "Laatste training",
+              "color": "#35D0E0"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_last_workout_start",
+              "name": "Gestart",
+              "color": "#35D0E0"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_last_workout_duration",
+              "name": "Duur",
+              "color": "#35D0E0"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_last_workout_average_heart_rate",
+              "name": "Gemiddelde hartslag",
+              "color": "#EB6263"
+            },
+            {
+              "type": "logbook",
+              "title": "Recente trainingen",
+              "target": {
+                "entity_id": [
+                  "sensor.casio_dw_h5600_last_workout"
+                ]
+              },
+              "hours_to_show": 336,
+              "grid_options": {
+                "columns": 12,
+                "rows": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Horloge",
+              "icon": "mdi:watch"
+            },
+            {
+              "type": "tile",
+              "entity": "select.casio_dw_h5600_watch_face",
+              "name": "Wijzerplaat",
+              "color": "#35D0E0"
+            },
+            {
+              "type": "tile",
+              "entity": "switch.casio_dw_h5600_auto_light",
+              "name": "Automatisch licht",
+              "color": "#35D0E0"
+            },
+            {
+              "type": "tile",
+              "entity": "select.casio_dw_h5600_heart_rate_measurement",
+              "name": "Hartslagmeting",
+              "color": "#35D0E0"
+            },
+            {
+              "type": "tile",
+              "entity": "notify.casio_dw_h5600_notification",
+              "name": "Testmelding",
+              "icon": "mdi:message-text",
+              "color": "#35D0E0",
+              "hide_state": true,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "notify.send_message",
+                "target": {
+                  "entity_id": "notify.casio_dw_h5600_notification"
+                },
+                "data": {
+                  "message": "Test vanuit Home Assistant"
+                }
+              },
+              "icon_tap_action": {
+                "action": "perform-action",
+                "perform_action": "notify.send_message",
+                "target": {
+                  "entity_id": "notify.casio_dw_h5600_notification"
+                },
+                "data": {
+                  "message": "Test vanuit Home Assistant"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Status",
+              "icon": "mdi:information-outline"
+            },
+            {
+              "type": "tile",
+              "entity": "binary_sensor.casio_dw_h5600_watch_connected",
+              "name": "Verbonden",
+              "color": "#00A888"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_last_health_read",
+              "name": "Laatst gelezen"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.casio_dw_h5600_last_sync",
+              "name": "Laatste tijdsynchronisatie"
+            },
+            {
+              "type": "tile",
+              "entity": "button.casio_dw_h5600_read_values",
+              "name": "Nu waarden lezen",
+              "icon": "mdi:refresh",
+              "color": "#35D0E0",
+              "hide_state": true,
+              "tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.casio_dw_h5600_read_values"
+                }
+              },
+              "icon_tap_action": {
+                "action": "perform-action",
+                "perform_action": "button.press",
+                "target": {
+                  "entity_id": "button.casio_dw_h5600_read_values"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

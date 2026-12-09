@@ -1,0 +1,70 @@
+package io.github.excusemi.pulsesquared.pairing
+
+import android.companion.AssociationRequest
+import android.companion.BluetoothDeviceFilter
+import android.companion.CompanionDeviceManager
+import android.content.Context
+import android.content.IntentSender
+import android.os.Build
+import java.util.regex.Pattern
+
+/** What "Add a watch" asks Android's companion device chooser for. */
+data class AssociationSpec(val namePattern: String, val singleDevice: Boolean)
+
+/** The part of CompanionDeviceManager that adding a watch uses; a fake in tests. */
+interface CompanionChooser {
+    fun associate(spec: AssociationSpec, onChooser: (IntentSender) -> Unit, onError: (String) -> Unit)
+}
+
+/**
+ * Adding a watch goes only through Android's companion device chooser: the association it creates gives the app its
+ * background rights and the watch's presence events. The chooser lists the watches whose Bluetooth name starts with
+ * "CASIO "; every such name is accepted, as the library talks to unlisted models in its generic mode.
+ * CompanionDeviceManager has no filter that leaves out watches already associated.
+ */
+object WatchAssociation {
+    const val NAME_PATTERN = "CASIO .+"
+    val SPEC = AssociationSpec(NAME_PATTERN, singleDevice = true)
+
+    fun matches(name: String): Boolean = Pattern.compile(NAME_PATTERN, Pattern.CASE_INSENSITIVE).matcher(name).matches()
+
+    fun start(chooser: CompanionChooser, onChooser: (IntentSender) -> Unit, onError: (String) -> Unit) =
+        chooser.associate(SPEC, onChooser, onError)
+}
+
+/** The real chooser: CompanionDeviceManager.associate with a Bluetooth name filter. */
+class SystemCompanionChooser(private val context: Context) : CompanionChooser {
+    override fun associate(spec: AssociationSpec, onChooser: (IntentSender) -> Unit, onError: (String) -> Unit) {
+        val cdm = context.getSystemService(CompanionDeviceManager::class.java)
+            ?: return onError("CompanionDeviceManager not available")
+        val request = AssociationRequest.Builder()
+            .addDeviceFilter(
+                BluetoothDeviceFilter.Builder().setNamePattern(Pattern.compile(spec.namePattern, Pattern.CASE_INSENSITIVE)).build(),
+            )
+            .setSingleDevice(spec.singleDevice)
+            .build()
+        val callback = object : CompanionDeviceManager.Callback() {
+            @Deprecated("Deprecated in Java")
+            override fun onDeviceFound(chooserLauncher: IntentSender) = onChooser(chooserLauncher)
+            override fun onFailure(error: CharSequence?) = onError(error?.toString() ?: "Companion device pairing failed")
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) cdm.associate(request, context.mainExecutor, callback)
+            else @Suppress("DEPRECATION") cdm.associate(request, callback, null)
+        }.onFailure { onError(it.message ?: "Companion device pairing failed") }
+    }
+}
+
+/**
+ * The chooser's answer: a chosen watch goes to [onPaired] (it is stored and connected from there), a cancel to
+ * [onCancelled]. An answer without a watch does nothing: some ROMs leave it out and the bond broadcast reports it.
+ * True when the watch was handed on.
+ */
+object AssociationResult {
+    fun handle(ok: Boolean, address: String?, name: String?, onPaired: (String, String) -> Unit, onCancelled: () -> Unit): Boolean {
+        if (!ok) { onCancelled(); return false }
+        if (address.isNullOrBlank()) return false
+        onPaired(address, name.orEmpty())
+        return true
+    }
+}

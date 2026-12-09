@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_set_link_idle_after_transfer_title">Link after a transfer</string>
+    <string name="catalog_set_link_idle_after_transfer_subtitle">Interval, latency and timeout asked when a transfer ends; when set, also after each sync</string>
+</resources>

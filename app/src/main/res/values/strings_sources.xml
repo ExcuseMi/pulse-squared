@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="src_title">Notifications</string>
+    <string name="src_row_sub">What may reach the watch: phone apps, calendars</string>
+    <string name="src_group_phone">Phone</string>
+    <string name="src_group_calendars">Calendars</string>
+    <string name="src_empty">Calendars, health alerts and plugins can send to your watch too.</string>
+    <string name="src_on">On</string>
+    <string name="src_same">Applies to all watches</string>
+    <string name="src_same_sub">Off: only to this watch</string>
+    <string name="src_urgent">Urgent: by default it comes at once, on the watch and the phone, whatever the time.</string>
+    <string name="src_follows_use">On while a routine sends a message to the watch; that routine has the switch.</string>
+    <string name="required_fill_in">Fill in %1$s first</string>
+    <string name="required_field">Required</string>
+    <string name="src_wait">If it has to wait, give up after</string>
+    <string name="src_wait_none">No wait</string>
+    <string name="src_wait_min">%1$d min</string>
+    <string name="src_wait_hour">1 h</string>
+    <string name="src_wait_day">24 h</string>
+    <string name="src_wait_deadline">Until it is too late</string>
+    <string name="src_skip">Skip messages containing</string>
+    <string name="src_recent">Recent</string>
+    <string name="src_recent_none">Nothing yet</string>
+    <string name="src_recent_line">%1$s, %2$s</string>
+    <string name="src_gate_note">When the conditions are not met, it waits, at most %1$s.</string>
+    <string name="src_gate_note_none">When the conditions are not met, it is not sent.</string>
+    <string name="src_channel">Reminders</string>
+    <string name="src_channel_desc">Notifications set to show on the phone</string>
+    <string name="src_plugin_note">From a plugin. Its notifications go through these settings.</string>
+    <string name="src_plugin_off">Off</string>
+    <string name="src_l_plugin_filter">Skipped by its own filter</string>
+    <string name="src_l_off">Off, not sent</string>
+    <string name="src_l_skip_word">Skipped, a skip word</string>
+    <string name="src_l_when">Held back: the conditions were not met</string>
+    <string name="src_l_duplicate">Already given</string>
+    <string name="src_l_not_supported">Not supported here</string>
+    <string name="src_l_waiting">Held back until the conditions are met</string>
+    <string name="src_l_wait_expired">Waited too long, not sent</string>
+    <string name="src_l_watch_away">Waiting for the watch</string>
+    <string name="src_l_sent_watch">Sent to the watch</string>
+    <string name="src_l_sent_phone">Shown on the phone</string>
+    <string name="src_l_failed">Not delivered</string>
+    <string name="src_l_paused">Not sent: notifications to the watch were paused</string>
+</resources>

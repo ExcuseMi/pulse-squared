@@ -1,0 +1,137 @@
+<resources>
+    <!-- Wake-up alarms: the Alarms page -->
+    <string name="wakealarm_title">Wake-up alarms</string>
+    <string name="wakealarm_add">Add a wake-up alarm</string>
+    <string name="wakealarm_none">No wake-up alarms yet. Add one and the watch wakes you.</string>
+    <string name="wakealarm_not_written">The watch\'s alarms were not updated. Waiting for the watch.</string>
+    <string name="wakealarm_appt_short">Appointment</string>
+    <string name="wakealarm_next">Next: %1$s</string>
+    <string name="wakealarm_next_none">No wake-up in the next two weeks</string>
+    <string name="wakealarm_level_watch">Watch only</string>
+    <string name="wakealarm_level_phone">Watch, then phone</string>
+    <string name="wakealarm_level_watch_sub">Silent for others: the watch wakes you, then buzzes</string>
+    <string name="wakealarm_level_phone_sub">Still asleep 5 min after the time: the phone rings loud</string>
+    <plurals name="wakealarm_before_appt">
+        <item quantity="one">%1$d min before 1st appointment</item>
+        <item quantity="other">%1$d min before 1st appointment</item>
+    </plurals>
+    <string name="wakealarm_days">Days</string>
+    <string name="wakealarm_days_every">Every day</string>
+    <string name="wakealarm_days_work">Mon to Fri</string>
+    <string name="wakealarm_days_weekend">Sat and Sun</string>
+    <string name="wakealarm_days_free_only">Days off only</string>
+    <string name="wakealarm_days_choose">Choose days</string>
+    <string name="wakealarm_oneoffs_none">None</string>
+    <plurals name="wakealarm_oneoffs_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <string name="wakealarm_oneoffs_note">Each of these days rings at its own time, then the alarm\'s days hold again.</string>
+    <string name="wakealarm_oneoff_remove">Remove %1$s</string>
+    <string name="wakealarm_all_alarms">All alarms</string>
+    <string name="wakealarm_phone_title">When the phone rings</string>
+    <string name="wakealarm_phone_note">Only for Watch, then phone, when the watch did not wake you.</string>
+    <string name="wakealarm_device_sub">The watch wakes you, the phone as backup</string>
+    <string name="wakealarm_managed_note">While a wake-up alarm is on, it sets the smart alarm and one alarm below as a backup.</string>
+    <plurals name="freedays_alarms_n">
+        <item quantity="one">%1$d wake-up alarm follows them</item>
+        <item quantity="other">%1$d wake-up alarms follow them</item>
+    </plurals>
+
+    <!-- The edit sheet -->
+    <string name="wakealarm_new">New wake-up alarm</string>
+    <string name="wakealarm_edit">Wake-up alarm</string>
+    <string name="wakealarm_q_when">When</string>
+    <string name="wakealarm_q_free">Days off</string>
+    <string name="wakealarm_q_how">How it wakes you</string>
+    <string name="wakealarm_name">Name</string>
+    <string name="wakealarm_name_none">None</string>
+    <string name="wakealarm_rings">Rings</string>
+    <string name="wakealarm_at_time">At a set time</string>
+    <string name="wakealarm_before_first">Before my first appointment</string>
+    <string name="wakealarm_time">Time</string>
+    <string name="wakealarm_before">Before the appointment</string>
+    <string name="wakealarm_before_pick">How long before</string>
+    <string name="wakealarm_calendars">Calendars</string>
+    <string name="wakealarm_calendars_none">Share one first</string>
+    <string name="wakealarm_calendars_all">All shared</string>
+    <plurals name="wakealarm_calendars_n">
+        <item quantity="one">%1$d calendar</item>
+        <item quantity="other">%1$d calendars</item>
+    </plurals>
+    <string name="wakealarm_calendars_more">Manage calendars</string>
+    <string name="wakealarm_earliest">Never before</string>
+    <string name="wakealarm_earliest_none">No limit</string>
+    <string name="wakealarm_fallback">Without an appointment</string>
+    <string name="wakealarm_free_row">On days off</string>
+    <string name="wakealarm_wakes">Wakes you with</string>
+    <string name="wakealarm_window">Wake-up range</string>
+    <string name="wakealarm_window_sub">The watch wakes you in light sleep this long before</string>
+    <plurals name="wakealarm_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="wakealarm_delete">Delete alarm</string>
+    <string name="wakealarm_deleted">Alarm deleted</string>
+    <string name="wakealarm_says_off">Off: it does not ring.</string>
+    <string name="wakealarm_says_watch">%1$s: the watch wakes you between %2$s and %3$s, then buzzes until you stop it.</string>
+    <string name="wakealarm_says_phone">%1$s: the watch wakes you between %2$s and %3$s. If you sleep through it, the phone rings loud at %4$s.</string>
+    <string name="wakealarm_says_phone_heavy">%1$s: the watch wakes you between %2$s and %3$s. If you sleep through it, the phone rings loud at %4$s and stops only when you do the stop task.</string>
+
+    <!-- While it wakes you -->
+    <string name="wakeup_buzz_title">Wake-up %1$s</string>
+    <string name="wakeup_buzz_text">Time to get up</string>
+    <string name="wakeup_buzz_note">The watch buzzes until you stop it, on the watch or here.</string>
+    <string name="wakeup_buzz_note_phone">The watch buzzes. Not up by %1$s, the phone rings loud.</string>
+    <string name="wakeup_stop">Stop</string>
+    <string name="wakeup_quiet_early_phone">The watch wakes you by %1$s. If you sleep through it, the phone rings at %2$s.</string>
+    <string name="wakeup_watch_edited_smart">Smart alarm changed on the watch: kept until the next wake-up changes it</string>
+    <string name="wakeup_watch_edited_slot">The watch\'s backup alarm was changed: kept until the next wake-up changes it</string>
+
+    <string name="wakealarm_holiday_row">Holiday</string>
+    <string name="wakealarm_holiday_as_free">As weekends</string>
+    <string name="wakealarm_last">Last: %1$s</string>
+    <string name="wakealarm_week_none">This week: no sign of getting up</string>
+    <plurals name="wakealarm_week">
+        <item quantity="one">This week: on average %1$d min after the alarm</item>
+        <item quantity="other">This week: on average %1$d min after the alarm</item>
+    </plurals>
+    <string name="wakealarm_free_mornings">Weekend mornings: %1$s</string>
+    <string name="wakealarm_hr_always">Sees you wake from your heart rate and steps</string>
+    <string name="wakealarm_hr_sensor_steps">Steps only (Heart rate sensor: %1$s)</string>
+    <string name="wakeup_locked_title">Wake-up %1$s</string>
+    <string name="wakeup_locked_text">The phone restarted and is still locked: the alarm rings without its stop task. Unlock to go on with the full alarm.</string>
+    <string name="wakeup_late_title">Wake-up alarm may be late</string>
+    <string name="wakeup_late_text">Android does not allow exact alarms for Pulse Squared. Tap to allow Alarms and reminders.</string>
+    <!-- The edit sheet's first sentence: what the alarm does, from its settings -->
+    <string name="wakealarm_sum_time">Wakes you at %1$s %2$s</string>
+    <string name="wakealarm_sum_appt">Wakes you %1$s before your first appointment %2$s</string>
+    <string name="wakealarm_sum_days_every">every day</string>
+    <string name="wakealarm_sum_days_work">on workdays</string>
+    <string name="wakealarm_sum_days_weekend">on Saturday and Sunday</string>
+    <string name="wakealarm_sum_days_list">on %1$s</string>
+    <string name="wakealarm_sum_fallback_time">(%1$s on a day without one)</string>
+    <string name="wakealarm_sum_fallback_off">(not on a day without one)</string>
+    <string name="wakealarm_sum_free_time">at %1$s on days off</string>
+    <string name="wakealarm_sum_free_off">not on days off</string>
+    <string name="wakealarm_sum_holiday_time">at %1$s on holidays</string>
+    <string name="wakealarm_sum_holiday_off">not on holidays</string>
+    <string name="wakealarm_sum_free_only">Wakes you at %1$s on days off</string>
+    <string name="wakealarm_sum_never">Does not ring on any day</string>
+    <!-- The edit sheet's closed groups, each named by what is in it -->
+    <string name="wakealarm_group_calendars">Calendars and earliest time</string>
+    <string name="wakealarm_group_calendars_sub">%1$s, never before %2$s</string>
+    <string name="wakealarm_group_calendars_sub_none">%1$s, no earliest time</string>
+    <string name="wakealarm_group_up">If you\'re already up</string>
+    <string name="wakealarm_group_up_on">Rings anyway</string>
+    <string name="wakealarm_group_up_off">Skipped when you are already up</string>
+    <string name="wakealarm_once">One-off</string>
+    <string name="wakealarm_once_sub">One day at another time or without it, such as tomorrow</string>
+    <string name="wakealarm_group_open">Show</string>
+    <string name="wakealarm_group_close">Hide</string>
+    <string name="wakealarm_save">Save</string>
+    <string name="wakealarm_first_today">Today you wake at %1$s by %2$s</string>
+    <string name="wakealarm_first_tomorrow">Tomorrow you wake at %1$s by %2$s</string>
+    <string name="wakealarm_first_day">On %1$s you wake at %2$s by %3$s</string>
+    <string name="wakealarm_first_unnamed">the new alarm</string>
+</resources>

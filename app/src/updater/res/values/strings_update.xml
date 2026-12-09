@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The built-in updater (app/src/updater: the beta and github builds). -->
+<resources>
+    <string name="misc_check_updates">Check for updates</string>
+    <string name="misc_not_checked">Not checked yet</string>
+    <string name="misc_install_update">Install update</string>
+    <string name="misc_install_update_version">Install update %1$s</string>
+    <string name="misc_install_update_sub">Installs now; Android may ask to confirm</string>
+    <string name="misc_updates">Updates</string>
+    <string name="update_checking">Checking...</string>
+    <string name="update_no_channel">No update channel set</string>
+    <string name="update_up_to_date">Up to date (%1$s)</string>
+    <string name="update_ready">Update %1$s ready</string>
+    <string name="update_refused">Update refused: %1$s (%2$s)</string>
+    <string name="update_retry">Check failed, tries again later (%1$s)</string>
+    <string name="update_ready_tap">Update %1$s ready: tap Install update</string>
+    <string name="update_confirm_status">Update %1$s waits for your confirm</string>
+    <string name="update_confirm_title">Update %1$s: confirm once</string>
+    <string name="update_confirm_text">Android asks to confirm this install. Tap to open it.</string>
+</resources>

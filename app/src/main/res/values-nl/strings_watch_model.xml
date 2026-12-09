@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_pick_title">Welke %1$s heb je?</string>
+    <string name="model_pick_line">Het horloge meldt alleen zijn familie. Kies het jouwe: dat model staat dan overal in de app.</string>
+    <string name="model_not_listed">Staat er niet bij</string>
+    <string name="model_later">Later</string>
+    <string name="model_row">Model</string>
+    <string name="model_row_pick">kies het juiste model</string>
+    <string name="model_picked">Gekozen</string>
+</resources>

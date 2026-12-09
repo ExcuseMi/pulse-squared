@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phoneev_title">Places and phone</string>
+    <string name="phoneev_sources">What the phone tells</string>
+    <string name="phoneev_sources_note">Each one is off until you turn it on. Events stay on this phone; only plugins you allowed to read Activity see them. Places are names only: no coordinates in the events.</string>
+    <string name="phoneev_driving">Driving</string>
+    <string name="phoneev_driving_sub">Android Auto and activity recognition: driving, walking, still</string>
+    <string name="phoneev_sleep">Sleep</string>
+    <string name="phoneev_sleep_sub">Asleep and awake from Android\'s sleep detection, with the watch\'s heart rate when it is recent</string>
+    <string name="phoneev_home">Home and places</string>
+    <string name="phoneev_home_sub">Arriving and leaving home and your areas, on the phone only</string>
+    <string name="phoneev_dnd">Do Not Disturb</string>
+    <string name="phoneev_dnd_sub">When Do Not Disturb turns on or off</string>
+    <string name="phoneev_charging">Charging</string>
+    <string name="phoneev_charging_sub">Charging started or stopped, battery in steps of 10 percent</string>
+    <string name="phoneev_off_activity">Off: Android\'s physical activity permission was not given</string>
+    <string name="phoneev_off_location">Off: Android\'s precise location permission was not given</string>
+    <string name="phoneev_off_background">Off: location needs \"Allow all the time\" in Android\'s settings</string>
+    <string name="phoneev_off_other">Off: a permission was not given</string>
+    <string name="phoneev_place_home">Home</string>
+    <string name="phoneev_around">%1$d m around it</string>
+    <string name="phoneev_add_area">Add a place</string>
+    <string name="phoneev_add_area_sub">A name and a place: work, the gym</string>
+    <string name="phoneev_places">Places</string>
+    <string name="phoneev_remove_q">Remove %1$s?</string>
+    <string name="phoneev_remove">Remove</string>
+    <string name="phoneev_set_home">Set home</string>
+    <string name="phoneev_name">Name</string>
+    <string name="phoneev_address">Address</string>
+    <string name="phoneev_address_help">Empty: where the phone is now. An address is looked up by Android.</string>
+    <string name="phoneev_radius">Radius (m)</string>
+    <string name="phoneev_radius_range">%1$d to %2$d m</string>
+    <string name="place_no_position">The phone\'s position could not be read: try again outside or enter an address</string>
+    <string name="place_not_found">No place found for \"%1$s\"</string>
+    <string name="place_needs_name">An area needs a name</string>
+    <string name="phoneev_purpose">Lets routines react to your phone: driving, arriving home, charging. Nothing leaves the phone.</string>
+    <string name="place_map_hint">Drag the map to move the place. Being inside the circle counts as being there.</string>
+    <string name="place_radius">Radius</string>
+    <string name="place_here">Use my current location</string>
+    <string name="place_here_sub">Puts the middle where the phone is now</string>
+    <string name="place_find">Find an address</string>
+    <string name="place_find_sub">Puts the middle on an address Android looks up</string>
+    <string name="place_looking">Looking up the position…</string>
+    <string name="place_note">The place stays on this phone. The map loads from OpenStreetMap.</string>
+    <string name="place_radius_m">%1$d m</string>
+    <!-- A feature this version of the app does not have (sensing the build lacks). -->
+    <string name="phoneev_not_in_build">Not in this version</string>
+    <string name="phoneev_driving_sub_auto">Android Auto: driving</string>
+    <string name="when_row_not_in_build">%1$s: not in this version</string>
+</resources>

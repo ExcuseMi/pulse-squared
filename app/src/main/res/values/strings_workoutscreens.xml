@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The screens of a workout on the watch: which ones it shows (0x58) and what measurement screens 1 to 3 show (0x4E). -->
+    <string name="workoutscreens_title">Screens during a workout</string>
+    <string name="workoutscreens_first">Always first</string>
+    <string name="workoutscreens_place">Shown as number %1$d</string>
+    <string name="workoutscreens_off">Not shown</string>
+    <string name="workoutscreens_measurement_n">Values screen %1$d</string>
+    <string name="workoutscreens_current_time">Current time</string>
+    <string name="workoutscreens_heart_rate">Heart rate</string>
+    <string name="workoutscreens_almanac">Almanac</string>
+    <string name="workoutscreens_interval">Interval timer</string>
+    <string name="workoutscreens_main">Main value</string>
+    <string name="workoutscreens_second">Second value</string>
+    <string name="workoutscreens_not_read">Not read yet. Connect the watch to read the screens of this workout.</string>
+    <string name="workoutscreens_list_not_read">The watch did not say which screens it shows. Pull down to read again.</string>
+    <string name="workoutscreens_items_not_read">The watch did not say what its values screens show. Pull down to read again.</string>
+    <string name="workoutscreens_cancel">Cancel the waiting change</string>
+    <string name="workoutscreens_kept">The watch kept other screens: this is what it has now.</string>
+    <string name="workoutscreens_not_checked">Changing the screens of a workout is not checked on a watch yet.</string>
+</resources>

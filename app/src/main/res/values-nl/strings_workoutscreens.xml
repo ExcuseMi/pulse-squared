@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workoutscreens_title">Schermen tijdens een training</string>
+    <string name="workoutscreens_first">Altijd eerst</string>
+    <string name="workoutscreens_place">Getoond als nummer %1$d</string>
+    <string name="workoutscreens_off">Niet getoond</string>
+    <string name="workoutscreens_measurement_n">Waardenscherm %1$d</string>
+    <string name="workoutscreens_current_time">Huidige tijd</string>
+    <string name="workoutscreens_heart_rate">Hartslag</string>
+    <string name="workoutscreens_almanac">Almanak</string>
+    <string name="workoutscreens_interval">Intervaltimer</string>
+    <string name="workoutscreens_main">Hoofdwaarde</string>
+    <string name="workoutscreens_second">Tweede waarde</string>
+    <string name="workoutscreens_not_read">Nog niet gelezen. Verbind het horloge om de schermen van deze training te lezen.</string>
+    <string name="workoutscreens_list_not_read">Het horloge zei niet welke schermen het toont. Trek omlaag om opnieuw te lezen.</string>
+    <string name="workoutscreens_items_not_read">Het horloge zei niet wat zijn waardenschermen tonen. Trek omlaag om opnieuw te lezen.</string>
+    <string name="workoutscreens_cancel">Wachtende wijziging annuleren</string>
+    <string name="workoutscreens_kept">Het horloge hield andere schermen: dit heeft het nu.</string>
+    <string name="workoutscreens_not_checked">Het wijzigen van de schermen van een training is nog niet op een horloge gecontroleerd.</string>
+</resources>

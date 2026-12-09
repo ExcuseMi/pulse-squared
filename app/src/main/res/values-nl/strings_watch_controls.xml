@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wc_title">Horlogebediening</string>
+    <string name="wc_not_connected">Verbind het horloge om het hier te bedienen</string>
+    <string name="wc_alarm_none">Geen wekker ingesteld</string>
+    <string name="wc_alarm_wake">Wekker</string>
+    <string name="wc_alarm_watch">Wekker op het horloge</string>
+    <string name="wc_search_sub">Snel het horloge bedienen, vanuit de bovenbalk</string>
+    <string name="wc_skip_today">Vandaag overslaan</string>
+    <string name="wc_skip_tomorrow">Morgen overslaan</string>
+    <string name="wc_skip_day">%1$s overslaan</string>
+    <string name="wc_skipped_today">Vandaag overgeslagen</string>
+    <string name="wc_skipped_tomorrow">Morgen overgeslagen</string>
+    <string name="wc_skipped_day">%1$s overgeslagen</string>
+    <string name="wc_once_today">Vandaag andere tijd</string>
+    <string name="wc_once_tomorrow">Morgen andere tijd</string>
+    <string name="wc_once_day">%1$s andere tijd</string>
+    <string name="wc_pause_hour">1 uur</string>
+    <string name="wc_pause_morning">Tot morgenochtend</string>
+    <string name="wc_paused_until">Gepauzeerd tot %1$s</string>
+    <string name="wc_resume">Hervatten</string>
+    <string name="wc_test_buzz">Trilling testen</string>
+    <string name="wc_pause_search">Meldingen naar het horloge pauzeren</string>
+    <string name="wc_skip_search">Wekker van morgen overslaan</string>
+    <string name="wc_in_sheet">In Horlogebediening</string>
+    <string name="wc_tile_alarm">Wekker</string>
+    <string name="wc_tile_pause">Pauze</string>
+    <string name="wc_tile_sound">Geluid</string>
+    <string name="wc_tile_light">Auto licht</string>
+    <string name="wc_tile_light_duration">Lichtduur</string>
+    <string name="wc_tile_face">Wijzerplaat</string>
+    <string name="wc_tile_sync">Sync</string>
+    <string name="wc_until">Tot %1$s</string>
+    <string name="wc_alarm_none_short">Geen</string>
+    <string name="wc_skipped_short">Overgeslagen</string>
+    <string name="wc_sending">Bezig</string>
+    <string name="wc_timer_other">Anders</string>
+    <string name="wc_all_alarms">Alle wekkers</string>
+    <string name="wc_open_page">Pagina openen</string>
+    <string name="wc_open_routine">Routine openen</string>
+    <string name="tile_expanded">Uitgeklapt</string>
+    <string name="tile_collapsed">Ingeklapt</string>
+</resources>

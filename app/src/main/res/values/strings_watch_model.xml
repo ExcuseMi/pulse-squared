@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_pick_title">Which %1$s is yours?</string>
+    <string name="model_pick_line">The watch only tells its family. Pick yours: its model shows everywhere in the app.</string>
+    <string name="model_not_listed">Not listed</string>
+    <string name="model_later">Later</string>
+    <string name="model_row">Model</string>
+    <string name="model_row_pick">pick the exact model</string>
+    <string name="model_picked">Picked</string>
+</resources>

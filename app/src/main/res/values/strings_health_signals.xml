@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Health signals (providers/builtin/health): message texts only. No medical words. -->
+    <string name="healthsig_rhr_title">Resting heart rate higher than usual</string>
+    <string name="healthsig_rhr_text">%1$d bpm today, usually about %2$d bpm.</string>
+    <string name="healthsig_still_title">Time to move</string>
+    <string name="healthsig_still_text">Hardly a step in the last 2 hours.</string>
+    <string name="healthsig_goal_title">Step goal reached</string>
+    <string name="healthsig_goal_text">%1$s steps today, your goal is %2$s.</string>
+    <!-- The health signals as sources (Watch tab > Sources). -->
+    <string name="healthsrc_group">Health alerts</string>
+    <string name="healthsrc_rhr">Resting heart rate</string>
+    <string name="healthsrc_rhr_sub">Higher than usual for you</string>
+    <string name="healthsrc_still">No movement</string>
+    <string name="healthsrc_still_sub">Hardly a step for 2 hours during the day, while worn</string>
+    <string name="healthsrc_goal">Step goal reached</string>
+    <string name="healthsrc_goal_sub">Once a day, at the goal set on the watch</string>
+    <string name="healthsrc_battery">Watch battery low</string>
+    <string name="healthsrc_battery_sub">At the red line; takes the place of the battery notification</string>
+</resources>

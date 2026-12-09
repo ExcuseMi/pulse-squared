@@ -1,0 +1,298 @@
+package io.github.excusemi.pulsesquared.ui.settings
+
+import io.github.excusemi.pulsesquared.search.searchTarget
+import android.app.Activity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.excusemi.pulsesquared.BuildConfig
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.i18n.AppLanguage
+import io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin
+import io.github.excusemi.pulsesquared.plugins.ui.ConnectionsCard
+import io.github.excusemi.pulsesquared.plugins.ui.FALLBACK_ICON
+import io.github.excusemi.pulsesquared.plugins.ui.PluginsViewModel
+import io.github.excusemi.pulsesquared.plugins.ui.rows
+import io.github.excusemi.pulsesquared.plugins.ui.sectionsOf
+import io.github.excusemi.pulsesquared.plugins.ui.userRows
+import io.github.excusemi.pulsesquared.ui.design.GroupCard
+import io.github.excusemi.pulsesquared.ui.design.RowText
+import io.github.excusemi.pulsesquared.ui.design.SectionLabel
+import io.github.excusemi.pulsesquared.ui.design.SettingChoiceRow
+import io.github.excusemi.pulsesquared.ui.design.SwListRow
+import io.github.excusemi.pulsesquared.ui.design.SwScreen
+import io.github.excusemi.pulsesquared.ui.health.BackgroundHealthSync
+import io.github.excusemi.pulsesquared.ui.catalog.vector
+import io.github.excusemi.pulsesquared.utils.AppClock
+import io.github.excusemi.pulsesquared.utils.AppUnits
+
+/** Where App settings leads; each one opens its own page. */
+data class SettingsLinks(
+    val myPlugins: () -> Unit = {},
+    val phoneEvents: () -> Unit = {},
+    /** Connections: the apps and services outside the watch. */
+    val connections: () -> Unit = {},
+    val buildOwn: () -> Unit = {},
+    val about: () -> Unit = {},
+    /** Activity: what happened on the watch, newest first (from the top bar before). */
+    val activity: () -> Unit = {},
+    val troubleshooting: () -> Unit = {},
+    val freeDays: () -> Unit = {},
+    /** Null: no Calendars row (the page is the JS runtime's). */
+    val calendars: (() -> Unit)? = null,
+    /** A built-in plugin's page, by id. */
+    val plugin: (String) -> Unit = {},
+    /** An official JS plugin's page: its runtime's id and its own. */
+    val userPlugin: (String, String) -> Unit = { _, _ -> },
+    /** Profile and goals (step goal, sleep times, heart rate sensor); null: none (a watch without health data). */
+    val profile: (() -> Unit)? = null,
+)
+
+/**
+ * App settings, for the whole app: Activity; Units, Temperature, Clock, Language; Background sync; Days off (weekend and holiday); You
+ * (Profile and goals, the morning insights); Your data (sharing with health apps, back up, restore, export); About and updates with
+ * Troubleshooting; Places and connections (Places and phone, Connections, Plugins). The watch's own settings and its
+ * notifications are on the Watch tab; the routines under Routines.
+ */
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit = {},
+    links: SettingsLinks = SettingsLinks(),
+    vm: PluginsViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val miles by AppUnits.miles.collectAsState()
+    val clock by AppClock.choice.collectAsState()
+    val temperature by io.github.excusemi.pulsesquared.utils.AppTemperature.choice.collectAsState()
+    var minutes by remember { mutableIntStateOf(BackgroundHealthSync.intervalMinutes(context)) }
+    val states by vm.states.collectAsState()
+    val receivers = remember(states) { vm.healthReceivers() }
+    var language by remember { mutableStateOf(AppLanguage.current(context)) }
+    val plugins = io.github.excusemi.pulsesquared.plugins.ui.routinesPluginCounts(vm)
+    val placesOn by androidx.compose.runtime.produceState(0) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.ui.routines.RoutinesCounts.phoneEventsOn(context) }
+    }
+    SettingsContent(
+        SettingsUi(minutes, receivers, miles, null, language, clock, temperature,
+            UsesUi(placesOn, plugins.connectionsOn, plugins.pluginsOn, plugins.pluginsTotal, plugins.waiting)),
+        onBack = onBack, links = links,
+        onLanguage = {
+            language = it
+            if (AppLanguage.set(context, it)) (context as? Activity)?.recreate()
+        },
+        onInterval = { minutes = it; BackgroundHealthSync.setIntervalMinutes(context, it) },
+        onMiles = { AppUnits.setMiles(context, it); WatchUnits.write(context, it) },
+        onClock = { AppClock.set(context, it) },
+        onTemperature = { io.github.excusemi.pulsesquared.utils.AppTemperature.set(context, it) },
+        data = { DataTransferGroup(healthConnect = { io.github.excusemi.pulsesquared.ui.healthconnect.HealthConnectSettingsRow(vm) }) },
+        freeDays = { FreeDaysLink(links.freeDays) },
+        newUpdate = io.github.excusemi.pulsesquared.flavor.Flavor.updates.newUpdate(),
+    )
+}
+
+/** What Settings shows. [pluginSummary]: the line under My plugins ("2 on", "None yet"). */
+data class SettingsUi(
+    val minutes: Int = 15,
+    val receivers: List<String> = emptyList(),
+    val miles: Boolean = false,
+    val pluginSummary: String? = null,
+    val language: AppLanguage = AppLanguage.AUTO,
+    val clock: AppClock.Choice = AppClock.Choice.AUTO,
+    val temperature: io.github.excusemi.pulsesquared.utils.AppTemperature.Choice = io.github.excusemi.pulsesquared.utils.AppTemperature.Choice.AUTO,
+    val uses: UsesUi = UsesUi(),
+)
+
+/** The lines of Places and connections: phone events on, connections on, plugins on of all and waiting for the OK. */
+data class UsesUi(val placesOn: Int = 0, val connectionsOn: Int = 0, val pluginsOn: Int = 0, val pluginsTotal: Int = 0, val pluginsWaiting: Int = 0)
+
+/** Settings in the shared components only: a section label and a group card of setting rows each. */
+@Composable
+fun SettingsContent(
+    ui: SettingsUi,
+    onBack: () -> Unit = {},
+    links: SettingsLinks = SettingsLinks(),
+    onInterval: (Int) -> Unit = {},
+    onMiles: (Boolean) -> Unit = {},
+    onClock: (AppClock.Choice) -> Unit = {},
+    onTemperature: (io.github.excusemi.pulsesquared.utils.AppTemperature.Choice) -> Unit = {},
+    onLanguage: (AppLanguage) -> Unit = {},
+    /** Your data: back up, restore and the exports ([DataTransferGroup]). */
+    data: @Composable () -> Unit = {},
+    /** The link to "Weekends and holidays" ([FreeDaysLink]): the weekend, the holiday and what follows them. */
+    freeDays: (@Composable () -> Unit)? = null,
+    /** Morning insights: the switches of readiness and the week's insights ([InsightsSettingsCard]). */
+    insights: (@Composable () -> Unit)? = null,
+    /** A new version waits, not seen yet: About carries the accent dot and says so, as App settings in the top bar does. */
+    newUpdate: Boolean = false,
+) {
+    SwScreen(stringResource(R.string.app_settings), onBack = onBack) {
+      // A search field on top: typing shows the results in place of the rows.
+      io.github.excusemi.pulsesquared.search.PageSearch {
+        // What happened, first: it was an icon of the top bar before.
+        GroupCard(rows = listOf {
+            SwListRow(stringResource(R.string.act_title), subtitle = stringResource(R.string.settings_activity_sub), icon = Icons.Filled.History,
+                onClick = links.activity, modifier = Modifier.testTag(SETTINGS_ACTIVITY_TAG).searchTarget("settings/activity"))
+        })
+        GroupCard(rows = listOf(
+            { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/units")) { UnitsRow(ui.miles, onMiles) } },
+            { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/temperature")) { TemperatureRow(ui.temperature, onTemperature) } },
+            { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/clock")) { ClockRow(ui.clock, onClock) } },
+            { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/language")) { LanguageRow(ui.language, onLanguage) } },
+        ))
+        // How often health data is read in the background for the plugins, with what that means.
+        GroupCard(title = stringResource(R.string.settings_background_section),
+            rows = listOf { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/background")) { BackgroundReadRow(ui.minutes, ui.receivers, onInterval) } },
+            note = backgroundReadNote(ui.minutes))
+        if (freeDays != null) {
+            SectionLabel(stringResource(R.string.freedays_section))
+            GroupCard(rows = listOf { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/days_off")) { freeDays() } })
+        }
+        if (links.profile != null || insights != null) {
+            SectionLabel(stringResource(R.string.device_group_you))
+            links.profile?.let { open ->
+                val t = io.github.excusemi.pulsesquared.ui.catalog.catalogStrings()
+                val c = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.HEALTH
+                GroupCard(rows = listOf {
+                    SwListRow(t.title(c), subtitle = t.subtitle(c), icon = c.icon.vector(), onClick = open, modifier = Modifier.testTag(SETTINGS_PROFILE_TAG).searchTarget("settings/profile"))
+                })
+            }
+            insights?.invoke()
+        }
+        // What routines and notifications use: places, connections, plugins (on the Routines tab before).
+        SectionLabel(stringResource(R.string.rt_group_uses))
+        UsesRows(ui.uses, links)
+        data()
+        SectionLabel(stringResource(R.string.rt_about_updates))
+        GroupCard(rows = listOf(
+            {
+                SwListRow(stringResource(R.string.about),
+                    subtitle = if (newUpdate) stringResource(R.string.update_new_version) else stringResource(R.string.settings_about_line, BuildConfig.VERSION_NAME),
+                    icon = Icons.Filled.Info, onClick = links.about,
+                    titleMark = if (newUpdate) { { io.github.excusemi.pulsesquared.ui.design.NewDot() } } else null,
+                    modifier = Modifier.testTag("settings-about").searchTarget("settings/about"))
+            },
+            {
+                SwListRow(stringResource(R.string.settings2_troubleshooting), subtitle = stringResource(R.string.settings_troubleshooting_sub), icon = Icons.AutoMirrored.Filled.HelpOutline,
+                    onClick = links.troubleshooting, modifier = Modifier.testTag("settings-troubleshooting").searchTarget("settings/troubleshooting"))
+            },
+        ))
+      }
+    }
+}
+
+const val SETTINGS_PROFILE_TAG = "settings-profile"
+const val SETTINGS_ACTIVITY_TAG = "settings-activity"
+/** Places and phone, Connections and Plugins (on the Routines tab before, "routines-places" and so on). */
+const val SETTINGS_PLACES_TAG = "settings-places"
+const val SETTINGS_CONNECTIONS_TAG = "settings-connections"
+const val SETTINGS_PLUGINS_TAG = "settings-plugins"
+
+/** Places and phone, Connections, Plugins: a row each with what is on. */
+@Composable
+private fun UsesRows(u: UsesUi, links: SettingsLinks) {
+    val onLine = @Composable { n: Int -> if (n == 0) stringResource(R.string.rt_all_off) else androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, n, n) }
+    GroupCard(rows = listOf(
+        {
+            SwListRow(stringResource(R.string.rt_places), subtitle = onLine(u.placesOn), icon = Icons.Filled.PhoneAndroid, onClick = links.phoneEvents,
+                modifier = Modifier.testTag(SETTINGS_PLACES_TAG).searchTarget("settings/places"))
+        },
+        {
+            SwListRow(stringResource(R.string.rt_connections), subtitle = onLine(u.connectionsOn), icon = Icons.Filled.Hub, onClick = links.connections,
+                modifier = Modifier.testTag(SETTINGS_CONNECTIONS_TAG).searchTarget("settings/connections"))
+        },
+        {
+            val line = when {
+                u.pluginsWaiting > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_plugins_waiting, u.pluginsWaiting, u.pluginsWaiting)
+                u.pluginsTotal == 0 -> stringResource(R.string.rt_none_yet)
+                u.pluginsOn == 0 -> stringResource(R.string.rt_nothing_on)
+                else -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, u.pluginsOn, u.pluginsOn)
+            }
+            SwListRow(stringResource(R.string.rt_plugins), subtitle = line, icon = Icons.Filled.Extension, onClick = links.myPlugins,
+                modifier = Modifier.testTag(SETTINGS_PLUGINS_TAG).searchTarget("settings/plugins"))
+        },
+    ))
+}
+
+/** The link to Calendars: which calendars plugins and alarms may read and which are work. */
+@Composable
+fun CalendarsRow(onClick: () -> Unit) {
+    SwListRow(
+        stringResource(R.string.misc_calendars), subtitle = stringResource(R.string.settings_calendars_sub),
+        icon = Icons.Filled.CalendarMonth, onClick = onClick, modifier = Modifier.testTag("settings-calendars"),
+    )
+}
+
+/** Distances in km or miles, in the app and on the watch: a choice that shows its values (a switch is only for on and off). */
+@Composable
+fun UnitsRow(miles: Boolean, onMiles: (Boolean) -> Unit) {
+    SettingChoiceRow(
+        RowText(stringResource(R.string.units), stringResource(R.string.settings_units_sub)),
+        listOf(stringResource(R.string.kilometres), stringResource(R.string.miles)), if (miles) 1 else 0,
+    ) { onMiles(it == 1) }
+}
+
+/** °C or °F in the app: Automatic follows the phone's temperature preference, else its region. */
+@Composable
+fun TemperatureRow(choice: io.github.excusemi.pulsesquared.utils.AppTemperature.Choice, onChoice: (io.github.excusemi.pulsesquared.utils.AppTemperature.Choice) -> Unit) {
+    val choices = io.github.excusemi.pulsesquared.utils.AppTemperature.Choice.entries
+    SettingChoiceRow(
+        RowText(stringResource(R.string.settings_temperature), stringResource(R.string.settings_temperature_sub)),
+        listOf(stringResource(R.string.language_automatic), stringResource(R.string.temperature_celsius), stringResource(R.string.temperature_fahrenheit)), choices.indexOf(choice),
+    ) { onChoice(choices[it]) }
+}
+
+/** 12 or 24 hours, in the app and on the watch: Automatic follows the phone. */
+@Composable
+fun ClockRow(clock: AppClock.Choice, onClock: (AppClock.Choice) -> Unit) {
+    val choices = AppClock.Choice.entries
+    SettingChoiceRow(
+        RowText(stringResource(R.string.settings_clock), stringResource(R.string.settings_clock_sub)),
+        listOf(stringResource(R.string.language_automatic), stringResource(R.string.clock_12h), stringResource(R.string.clock_24h)), choices.indexOf(clock),
+    ) { onClock(choices[it]) }
+}
+
+/**
+ * The app's language: Automatic follows the phone. The languages are named in their own language (not translated),
+ * so a person who cannot read the current one still finds theirs.
+ */
+@Composable
+fun LanguageRow(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
+    val options = AppLanguage.entries
+    SettingChoiceRow(
+        RowText(stringResource(R.string.language), stringResource(R.string.language_note)),
+        options.map { stringResource(it.nameRes) }, options.indexOf(language),
+    ) { onLanguage(options[it]) }
+}
+
+/** Which phone notifications go to the watch: opened from Device. */
+@Composable
+fun PhoneNotificationsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenApp: (String) -> Unit = {}) {
+    SwScreen(stringResource(R.string.phone_notifications), onBack = onBack) {
+        PhoneNotificationsCard(onOpenFreeDays, onOpenApp)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PreviewSettingsScreen() {
+    SettingsContent(SettingsUi())
+}

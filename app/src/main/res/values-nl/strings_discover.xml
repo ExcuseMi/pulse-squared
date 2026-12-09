@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dc_plugin">Plug-in</string>
+    <string name="dc_get">Ophalen</string>
+    <string name="dc_available">Beschikbaar</string>
+    <string name="dc_available_note">Pulse Squared-plug-ins. Ophalen installeert er een uitgeschakeld; je zet hem aan op zijn pagina.</string>
+    <string name="dc_needs">Nodig: %1$s</string>
+    <string name="dc_plugin_line">Plug-in · %1$s</string>
+    <string name="dc_not_installed">Plug-in, niet geïnstalleerd</string>
+    <string name="dc_unreachable">De lijst met Pulse Squared-plug-ins is nu niet te lezen. Het wordt later opnieuw geprobeerd.</string>
+    <string name="dc_none">Nu niets nieuws om op te halen.</string>
+    <string name="dc_checking">Kijken of er nieuwe plug-ins zijn</string>
+    <string name="dc_get_failed">%1$s kon niet geïnstalleerd worden. Probeer het later opnieuw.</string>
+</resources>

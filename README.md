@@ -8,8 +8,9 @@ Android app for G-Shock H5600 watches: health data, workouts, sleep, routines an
 
 **Status:** still in the testing phase. Things may break or change between versions. Made for my own watch and shared as is.
 
-**Support the app:** donations on [Ko-fi](https://ko-fi.com/excusemi) go toward other watches of the H5600 family, so
-the app can be tested on them. A donation doesn't come with support or feature requests.
+**Support the app:** Pulse Squared is for G-Shock watches that track your health and stay connected to your phone
+all day, like the H5600 family, and it will stay that way. Donations on [Ko-fi](https://ko-fi.com/excusemi) go toward
+more watches of that kind, so the app can be tested on them. A donation doesn't come with support or feature requests.
 
 | Today | Trends | Heart rate |
 |---|---|---|

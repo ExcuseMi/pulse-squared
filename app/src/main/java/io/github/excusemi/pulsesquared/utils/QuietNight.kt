@@ -7,9 +7,11 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * The quiet night: while the night guard holds for a watch
  * ([NightGuard.holdsNow]: from the night window's start until the night is read, at the latest 2 hours after the
- * window) routines are paused (While routines do not look or write, a When routine's trigger is skipped, not kept),
- * the app refuses every automatic setting write (never written later) and syncs the time only when the watch asks or
- * the zone changed.
+ * window) the sleep-hours settings (the basic packet 0x13, the heart rate measurement) are not written automatically:
+ * a routine's change of them is held until the night is read and sent once after it, any other automatic one is
+ * refused (never written later). Routines run at night as by day; their other writes go ("night write allowed",
+ * [NightGuard.GUARDED]). The time is synced only when the watch asks or the zone changed (a first time sync waits
+ * until the night is read, then goes: [io.github.excusemi.pulsesquared.time.NightTime]).
  * The LifeLog reads and the notifications sent again after a new link go on as by day, as the watch's own app does
  * (good nights had 45 to 50 reads and still recorded). A morning read
  * [MORNING_MIN] after waking picks up the final record, for a wake-up the person stayed up after and not inside the
@@ -28,10 +30,13 @@ object QuietNight {
 
     @Volatile var log: (String) -> Unit = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) }
 
-    /** Routines are paused on the watch with key [watch] (While and When routines, their buzzes and messages too). */
+    /**
+     * The quiet night holds on the watch with key [watch] (the hourly workout look, the smart alarm's hold). Routines
+     * are not paused by it: only their sleep-hours settings wait.
+     */
     fun routinesPaused(watch: String?): Boolean = runCatching { NightGuard.holdsNow(watch?.ifBlank { null }) != null }.getOrDefault(false)
 
-    private fun now(): LocalDateTime = LocalDateTime.of(NightGuard.date(), NightGuard.clock())
+    private fun now(): LocalDateTime = NightGuard.dateTimeNow()
 
     /**
      * When the person woke from the night now in the guard: the phone's wake-up after the window's start, else the
@@ -70,14 +75,16 @@ object QuietNight {
     fun check(watch: String, read: NightGuard.NightRead?): Step {
         val t = now()
         val why = NightGuard.holdsNow(watch)
-        val night = NightGuard.nightNow(watch)
         var step = Step()
         val q = if (why != null) NightGuard.quiet(watch) else null
+        // The night by its window's end: a quiet night the phone started on the evening before a window that begins
+        // after midnight (asleep 23:40, window from 00:30) is the same night once the window's start takes over.
+        val night = q?.end?.toString() ?: NightGuard.nightNow(watch)
         if (why != null && night != null) {
             if (on.put(watch, night) != night) {
                 val start = q?.start ?: t
                 startedAt[watch] = start
-                log("Quiet night: on from ${hm(start)} (${q?.by?.text ?: NightGuard.Side.WATCH.text}), routines paused, no automatic setting writes until the night is read ($why) [$watch]")
+                log("Quiet night: on from ${hm(start)} (${q?.by?.text ?: NightGuard.Side.WATCH.text}), sleep-hours settings (0x13, heart rate measurement) held until the night is read ($why) [$watch]")
                 if (q?.by != NightGuard.Side.PHONE) windowSaid[watch] = night
                 step = step.copy(entered = true)
             }
@@ -111,14 +118,14 @@ object QuietNight {
                 over?.by == NightGuard.OverBy.READ || (over == null && read != null && read.of(start)) -> {
                     val r = over?.at ?: read!!.at
                     val up = over?.phoneWoke?.let { ", phone: awake since ${hm(it)}" } ?: windowEnd
-                    "Quiet night: off at ${hm(t)} (watch: night read at ${hm(r)}$up), routines resume [$watch]"
+                    "Quiet night: off at ${hm(t)} (watch: night read at ${hm(r)}$up), held settings go out [$watch]"
                 }
                 over?.by == NightGuard.OverBy.AWAKE ->
-                    "Quiet night: off at ${hm(t)} (phone: awake at ${hm(woke ?: t)}$windowEnd), the night was not read, routines resume [$watch]"
+                    "Quiet night: off at ${hm(t)} (phone: awake at ${hm(woke ?: t)}$windowEnd), the night was not read, held settings go out [$watch]"
                 // No night ended: the phone's own asleep outside the window ended by waking.
                 over == null && woke != null ->
-                    "Quiet night: off at ${hm(t)} (phone: awake at ${hm(woke)}, outside the night window ${NightGuard.text(NightGuard.current(watch = watch))}), routines resume [$watch]"
-                else -> "Quiet night: off at ${hm(t)} (watch: ${NightGuard.AFTER_MIN / 60} h after the night window), the night was not read, routines resume [$watch]"
+                    "Quiet night: off at ${hm(t)} (phone: awake at ${hm(woke)}, outside the night window ${NightGuard.text(NightGuard.current(watch = watch))}), held settings go out [$watch]"
+                else -> "Quiet night: off at ${hm(t)} (watch: ${NightGuard.AFTER_MIN / 60} h after the night window), the night was not read, held settings go out [$watch]"
             })
             step = step.copy(left = true)
         } else {
@@ -137,11 +144,13 @@ object QuietNight {
                         "and the ${NightGuard.EVENING_MIN / 60} h before it (a nap), routines go on [$watch]")
             }
         }
-        // The morning read: once per wake-up, about 1.5 h after it, for a wake-up the person stayed up after.
+        // The morning read: once per night, about 1.5 h after waking, for a wake-up the person stayed up after. Keyed by
+        // the night, not the wake-up: after the window a phone wake-up long before its end becomes the window's end,
+        // which must not give the same morning a second read.
         val woke = wokeFrom(watch, t) ?: lastWoke[watch]
         if (woke != null) {
             lastWoke[watch] = woke
-            val key = woke.toString()
+            val key = nightOf(watch, woke)
             if (!t.isBefore(woke.plusMinutes(MORNING_MIN)) && t.isBefore(woke.plusHours(6)) && morningDue(watch, woke, t, why != null) &&
                 morningDone.put(watch, key) != key) {
                 log("Quiet night: the morning read, ${MORNING_MIN} min after waking at ${woke.toLocalTime().withSecond(0).withNano(0)} [$watch]")
@@ -152,6 +161,10 @@ object QuietNight {
     }
 
     private val lastWoke = ConcurrentHashMap<String, LocalDateTime>()
+
+    /** The night a wake-up at [woke] ends: the start of the guarded span it is in, else its own day. */
+    private fun nightOf(watch: String, woke: LocalDateTime): String =
+        (NightGuard.startOf(woke, NightGuard.guardSpans(NightGuard.current(watch = watch))) ?: woke).toLocalDate().toString()
 
     /**
      * Whether the morning read may run for the wake-up at [woke]: not when the phone says asleep again since (a short
@@ -212,6 +225,13 @@ object QuietNight {
             if (step.left) {
                 runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.check(app) }
                 sendHeld(app, address)
+                // A time sync held for the night (the first one, the phone's clock set; [io.github.excusemi.pulsesquared.time.NightTime]).
+                io.github.excusemi.pulsesquared.time.NightTime.takeHeldWhy(key)?.let { why -> runCatching {
+                    val updater = dagger.hilt.android.EntryPointAccessors.fromApplication(app, io.github.excusemi.pulsesquared.di.AppEntryPoint::class.java).watchTimeUpdater()
+                    io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(address) {
+                        updater.updateTimeOrLog("$why, held for the quiet night")
+                    }
+                } }
             }
             if (step.morningRead) runCatching {
                 dagger.hilt.android.EntryPointAccessors.fromApplication(app, io.github.excusemi.pulsesquared.di.AppEntryPoint::class.java)

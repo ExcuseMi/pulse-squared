@@ -1,28 +1,31 @@
 package io.github.excusemi.pulsesquared.screenshots
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onNodeWithText
 import io.github.excusemi.pulsesquared.ui.settings.AboutContent
-import io.github.excusemi.pulsesquared.update.UpdateGroupContent
+import io.github.excusemi.pulsesquared.update.updateRows
 import org.junit.Test
 
 /** The About page of the builds with the built-in updater (beta, github): the update rows, never a channel row or an install by itself. */
 class AboutUpdatesScreenshotTest : ScreenshotTest() {
     private val about = @androidx.compose.runtime.Composable {
         AboutContent("42.9.30", "1.4.2", pluginApi = "0.4.0", updates = {
-            UpdateGroupContent("https://cloud.example/s/abc/download?path=/&files=update.json",
+            updateRows("https://cloud.example/s/abc/download?path=/&files=update.json",
                 "Up to date (12:04)", ready = true, onSetChannel = {}, onCheckNow = {}, onInstall = {})
         })
     }
     private val aboutStable = @androidx.compose.runtime.Composable {
         AboutContent("42.9.30", "1.4.2", updates = {
-            UpdateGroupContent("https://stable.example/update.json", "Up to date (12:04)", ready = false,
+            updateRows("https://stable.example/update.json", "Up to date (12:04)", ready = false,
                 onSetChannel = {}, onCheckNow = {}, onInstall = {})
         })
     }
     /** The github build: a fixed source, no channel row. */
     private val aboutFixed = @androidx.compose.runtime.Composable {
         AboutContent("42.9.30", "1.4.2", updates = {
-            UpdateGroupContent("https://api.github.com/repos/ExcuseMi/pulse-squared/releases/latest", "Up to date (12:04)", ready = false,
+            updateRows("https://api.github.com/repos/ExcuseMi/pulse-squared/releases/latest", "Up to date (12:04)", ready = false,
                 onSetChannel = {}, onCheckNow = {}, onInstall = {})
         })
     }
@@ -30,7 +33,7 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
     /** A waiting build with its version and one what's new line of its notes. */
     private val aboutWhatsNew = @androidx.compose.runtime.Composable {
         AboutContent("0.1.8", "1.4.2", updates = {
-            UpdateGroupContent("https://api.github.com/repos/ExcuseMi/pulse-squared/releases/latest", "Update 0.1.9 ready", ready = true,
+            updateRows("https://api.github.com/repos/ExcuseMi/pulse-squared/releases/latest", "Update 0.1.9 ready", ready = true,
                 onSetChannel = {}, onCheckNow = {}, onInstall = {}, version = "0.1.9", whatsNew = "Watch alarms sync faster.")
         })
     }
@@ -43,6 +46,40 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
         composeRule.setContent { aboutWhatsNew() }
         composeRule.onNodeWithText("Install update 0.1.9").assertExists()
         composeRule.onNodeWithText("New: Watch alarms sync faster.").assertExists()
+    }
+
+    /** The one Version group: NL with an update ready, EN without. */
+    @Test(timeout = 120_000) @org.robolectric.annotation.Config(qualifiers = "+nl") fun versionGroupReadyDutch() = snap("about_version_ready_nl", false, content = aboutWhatsNew)
+    @Test(timeout = 120_000) fun versionGroupNoUpdateLight() = snap("about_version_no_update", false, content = aboutStable)
+
+    /** App version, Check for updates, Install, where updates come from, then Details: one group, one title. */
+    @Test(timeout = 60_000) fun theVersionGroupKeepsItsOrder() {
+        englishOnly()
+        composeRule.setContent { aboutWhatsNew() }
+        fun top(m: androidx.compose.ui.test.SemanticsNodeInteraction) = m.fetchSemanticsNode().positionInRoot.y
+        val from = if (io.github.excusemi.pulsesquared.flavor.Flavor.NAME == "github") "From GitHub releases of this app" else "From the testing channel of this app"
+        val ys = listOf(
+            top(composeRule.onNodeWithText("VERSION")),
+            top(composeRule.onNodeWithText("App version")),
+            top(composeRule.onNodeWithText("Check for updates")),
+            top(composeRule.onNodeWithText("Install update 0.1.9")),
+            top(composeRule.onNodeWithText(from)),
+            top(composeRule.onNodeWithTag("about-details")),
+            top(composeRule.onNodeWithText("WATCHES")),
+        )
+        org.junit.Assert.assertEquals(ys.sorted(), ys)
+        listOf("VERSIONS", "UPDATES").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    /** An action row (Install update) has no arrow; a row that opens a page (Licences and credits) keeps it. */
+    @Test fun actionRowAndPageRowLight() = snap("rows_action_vs_page", false) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+            io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf(
+                updateRows("https://api.github.com/repos/ExcuseMi/pulse-squared/releases/latest", "Update 0.1.9 ready", ready = true,
+                    onSetChannel = {}, onCheckNow = {}, onInstall = {}, version = "0.1.9")[1],
+                { io.github.excusemi.pulsesquared.ui.design.SwListRow("Licences and credits", subtitle = "The libraries this app uses", onClick = {}, opens = true) },
+            ))
+        }
     }
 
     @Test fun aboutLight() = snap("settings_about", false, content = about)

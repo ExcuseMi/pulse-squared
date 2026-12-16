@@ -29,16 +29,21 @@ import kotlinx.coroutines.launch
  * [PARK_MAX_MS] is not restored, so its end is said once, not again after every start.
  * The stop window runs on the wall clock: the in-app timer stands still while the phone sleeps in a pocket, so a phone
  * alarm ([wake]) wakes it at the window's end ([checkStop]), and any signal after the end ends the drive first.
+ * The drive ends only [resumeGraceMs] after the stop window: activity recognition can say walking in slow traffic for
+ * a little over the window, then in a vehicle again; a signal in that grace is the same drive (no stop, no start, so
+ * no face or routine flips twice).
  */
 class DrivingDetector(
     private val scope: CoroutineScope,
     private val stopAfterMs: Long = STOP_AFTER_MS,
+    /** After the stop window, how long a vehicle signal still goes on with the same drive. */
+    private val resumeGraceMs: Long = RESUME_GRACE_MS,
     private val post: (EventKind, Map<String, EventField>) -> Unit = { k, f -> PhoneFacts.post(k, f) },
-    private val wasDriving: () -> Boolean = { PhoneFacts.latest(EventKind.DRIVING_STARTED)?.kind == EventKind.DRIVING_STARTED },
+    private val wasDriving: () -> Boolean = { PhoneFacts.driving() == true },
     private val lastStopAt: () -> Long? = { PhoneFacts.latest(EventKind.DRIVING_STOPPED)?.takeIf { it.kind == EventKind.DRIVING_STOPPED }?.createdAt },
     private val log: (String) -> Unit = {},
     /** The phone is at home now: true, false, or null when not known (Home under Phone events off). */
-    private val atHome: () -> Boolean? = { PhoneFacts.latest(EventKind.HOME_ENTERED)?.let { it.kind == EventKind.HOME_ENTERED } },
+    private val atHome: () -> Boolean? = { PhoneFacts.inside(home = true, area = null) },
     /** The arrival the last drive ended at, while the phone is still in that place; null: none. */
     private val lastArrival: () -> Arrival? = { keptArrival() },
     private val now: () -> Long = System::currentTimeMillis,
@@ -48,6 +53,10 @@ class DrivingDetector(
     private val placeKept: (id: String) -> Boolean = { true },
     /** Sets the phone alarm that wakes the phone at the stop window's end (epoch ms) and calls [checkStop]; null: none. */
     private val wake: (atMs: Long?) -> Unit = {},
+    /** Home and areas are on (Phone events). */
+    private val homeOn: () -> Boolean = { true },
+    /** The ids of the areas the phone is known to be inside now (their last crossing an entry). */
+    private val insideAreas: () -> List<String> = { emptyList() },
 ) {
     /** A drive ended by arriving at the place [id] (named [name]; [PhonePlaces.HOME_ID] with [home]) at [at]. */
     data class Arrival(val id: String, val name: String, val home: Boolean, val at: Long) {
@@ -191,12 +200,12 @@ class DrivingDetector(
     private fun endStop(by: String, due: Boolean): Boolean {
         // An arrival in the meantime ended the drive with its own stop.
         if (stop == null || car || vehicle || !driving) return false
-        val late = now() - (stopFrom + stopAfterMs)
+        val late = now() - (stopFrom + stopAfterMs + resumeGraceMs)
         if (due && late < -EARLY_MS) return false
         cancelStop()
         driving = false
-        log("Phone events: drive ended: stopped ${stopAfterMs / 60_000} min (no vehicle signal since ${clock(stopFrom)}), by the $by, " +
-            "${late.coerceAtLeast(0) / 1000} s after the stop window")
+        log("Phone events: drive ended: stopped ${stopAfterMs / 60_000} min (no vehicle signal since ${clock(stopFrom)}), " +
+            "none in the ${resumeGraceMs / 1000} s grace after it, by the $by, ${late.coerceAtLeast(0) / 1000} s after the grace")
         return true
     }
 
@@ -207,7 +216,11 @@ class DrivingDetector(
         if (endStop("next signal", due = true)) post(EventKind.DRIVING_STOPPED, emptyMap())
         change()
         if (car || vehicle) {
-            if (stop != null && driving) log("Phone events: short stop, still driving (${signals()} again after ${(now() - stopFrom) / 1000} s, under the ${stopAfterMs / 60_000} min stop window)")
+            if (stop != null && driving) {
+                val gap = now() - stopFrom
+                log(if (gap < stopAfterMs) "Phone events: short stop, still driving (${signals()} again after ${gap / 1000} s, under the ${stopAfterMs / 60_000} min stop window)"
+                    else "Phone events: the same drive goes on (${signals()} again after ${gap / 1000} s, in the ${resumeGraceMs / 1000} s grace after the ${stopAfterMs / 60_000} min stop window): no stop")
+            }
             cancelStop()
             if (!driving) {
                 val home = runCatching(atHome).getOrNull()
@@ -224,7 +237,7 @@ class DrivingDetector(
                 }
                 heldBack = false
                 driving = true
-                log("Phone events: driving: ${signals()}, the phone is ${if (home == false) "away from home" else "at a place not known (Home is off)"}")
+                log("Phone events: driving: ${signals()}, ${where(home)}")
                 post(EventKind.DRIVING_STARTED, mapOf(PhoneEventKinds.VIA to EventField(if (car) VIA_CAR else VIA_ACTIVITY)))
             }
         } else if (heldBack) {
@@ -233,17 +246,34 @@ class DrivingDetector(
         } else if (driving && stop == null) {
             stopFrom = now()
             stop = scope.launch {
-                delay(stopAfterMs)
+                delay(stopAfterMs + resumeGraceMs)
                 if (endStop("timer", due = false)) post(EventKind.DRIVING_STOPPED, emptyMap())
             }
-            runCatching { wake(stopFrom + stopAfterMs) }
+            runCatching { wake(stopFrom + stopAfterMs + resumeGraceMs) }
         }
+    }
+
+    /**
+     * Where the phone is known to be at a drive's start: away from home, not known at home (no crossing seen yet), or
+     * not known at all with Home and areas off; plus the areas it is still inside (Android sends an exit late).
+     */
+    private fun where(home: Boolean?): String {
+        val on = runCatching(homeOn).getOrDefault(true)
+        val base = when {
+            home == false -> "the phone is away from home"
+            !on -> return "the phone's place is not known (Home and areas are off)"
+            else -> "the phone is not known at home"
+        }
+        val areas = runCatching(insideAreas).getOrDefault(emptyList())
+        return if (areas.isEmpty()) base else "$base, inside ${areas.joinToString()} (its exit not seen yet)"
     }
 
     private fun clock(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0).toString()
 
     companion object {
         const val STOP_AFTER_MS = 2 * 60_000L
+        /** After the stop window: a vehicle signal in it is the same drive. */
+        const val RESUME_GRACE_MS = 60_000L
         /** A phone alarm this much before the window's end still ends the drive. */
         const val EARLY_MS = 1_000L
         const val VIA_CAR = "ANDROID_AUTO"
@@ -262,8 +292,7 @@ class DrivingDetector(
             val place = stop.fields[PhoneEventKinds.ARRIVED]?.value as? String ?: return null
             val id = stop.fields[PhoneEventKinds.ARRIVED_ID]?.value as? String ?: place
             val home = id == PhonePlaces.HOME_ID
-            val inside = if (home) PhoneFacts.latest(EventKind.HOME_ENTERED)?.kind == EventKind.HOME_ENTERED
-                else PhoneFacts.latest(EventKind.AREA_ENTERED, place)?.kind == EventKind.AREA_ENTERED
+            val inside = PhoneFacts.inside(home, if (home) null else place) == true
             return if (inside) Arrival(id, if (home) "home" else place, home, stop.createdAt) else null
         }
     }

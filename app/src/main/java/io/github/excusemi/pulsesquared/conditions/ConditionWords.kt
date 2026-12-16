@@ -1,0 +1,160 @@
+package io.github.excusemi.pulsesquared.conditions
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.i18n.ClockText
+import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
+import io.github.excusemi.pulsesquared.phoneevents.Place
+import java.time.format.TextStyle
+
+/** A condition as a line of a sentence: "At home", "Not while asleep", "Not when rain within 30 min". */
+@Composable
+fun rowSentence(c: Condition, ui: WhenUi): String {
+    val only = c.mode == Mode.ONLY_WHEN
+    val h24 = io.github.excusemi.pulsesquared.i18n.hour24()
+    fun hm(m: Int) = ClockText.time(m / 60, m % 60, h24)
+    return when (c) {
+        is Condition.TimeWindow -> stringResource(if (only) R.string.when_s_time else R.string.when_s_not_time, hm(c.startMinute), hm(c.endMinute))
+        is Condition.Days -> {
+            val locale = LocalConfiguration.current.locales[0]
+            stringResource(if (only) R.string.when_s_days else R.string.when_s_not_days,
+                c.days.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, locale).replace(".", "") })
+        }
+        is Condition.FreeDay -> stringResource(if (only) R.string.when_s_free_day else R.string.when_s_not_free_day)
+        is Condition.Asleep -> stringResource(if (only) R.string.when_s_asleep else R.string.when_s_not_asleep)
+        is Condition.Driving -> stringResource(if (only) R.string.when_s_driving else R.string.when_s_not_driving)
+        is Condition.Dnd -> stringResource(if (only) R.string.when_s_dnd else R.string.when_s_not_dnd)
+        is Condition.Dark -> if (c.offsetMin == 0) stringResource(if (only) R.string.when_s_dark else R.string.when_s_not_dark)
+            else conditionPhrase(c).let { if (only) it else stringResource(R.string.when_s_not_phrase, lowerFirst(it)) }
+        is Condition.InArea -> if (c.id == PhonePlaces.HOME_ID) stringResource(if (only) R.string.when_s_home else R.string.when_s_not_home)
+            else stringResource(if (only) R.string.when_s_area else R.string.when_s_not_area, placeLabel(c, ui.places))
+        is Condition.Away -> stringResource(if (only) R.string.when_s_away else R.string.when_s_not_away)
+        // A condition the app no longer has says only that, in either mode (a row has room for one line).
+        is Condition.Fact -> if (ui.facts.none { it.key == c.key } && io.github.excusemi.pulsesquared.providers.core.FactUse.missing(c.key)) stringResource(R.string.when_f_gone)
+            else factPhrase(c.key, ui.facts.firstOrNull { it.key == c.key }).let { stringResource(if (only) R.string.when_s_fact else R.string.when_s_not_fact, lowerFirst(it)) }
+        is Condition.NightWindow, is Condition.AfterWaking, is Condition.StepGoal, is Condition.NightRead,
+        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> conditionPhrase(c).let { if (only) it else stringResource(R.string.when_s_not_phrase, lowerFirst(it)) }
+    }
+}
+
+/** A condition of the newer kinds as a phrase ("In the night window and up to 3 h after", "Within 1 h after waking up"). */
+@Composable
+fun conditionPhrase(c: Condition): String = when (c) {
+    is Condition.NightWindow -> when {
+        c.beforeMin > 0 && c.afterMin > 0 -> stringResource(R.string.rules_s_night_both, durationText(c.beforeMin), durationText(c.afterMin))
+        c.beforeMin > 0 -> stringResource(R.string.rules_s_night_before, durationText(c.beforeMin))
+        c.afterMin > 0 -> stringResource(R.string.rules_s_night_after, durationText(c.afterMin))
+        else -> stringResource(R.string.rules_s_night)
+    }
+    is Condition.AfterWaking -> if (c.minutes > 0) stringResource(R.string.rules_s_after_waking, durationText(c.minutes)) else stringResource(R.string.rules_s_after_waking_any)
+    is Condition.StepGoal -> stringResource(R.string.rules_s_step_goal)
+    is Condition.NightRead -> stringResource(R.string.rules_s_night_read)
+    is Condition.HeartRateHigh -> if (c.recentMin > 0) stringResource(R.string.rules_s_hr_high_recent, c.high, c.back, durationText(c.recentMin))
+        else stringResource(R.string.rules_s_hr_high, c.high, c.back)
+    is Condition.NearTidePort -> stringResource(R.string.rules_s_tide_port)
+    is Condition.SleepLeft -> stringResource(R.string.rules_s_sleep_left, durationText(c.minutes))
+    is Condition.Dark -> when {
+        c.offsetMin > 0 -> stringResource(R.string.rules_s_dark_after, durationText(c.offsetMin))
+        c.offsetMin < 0 -> stringResource(R.string.rules_s_dark_before, durationText(-c.offsetMin))
+        else -> stringResource(R.string.when_s_dark)
+    }
+    else -> ""
+}
+
+/** "45 min", "1 h", "1 h 30 min". */
+@Composable
+fun durationText(minutes: Int): String = when {
+    minutes < 60 -> stringResource(R.string.when_v_minutes, minutes)
+    minutes % 60 == 0 -> stringResource(R.string.rules_v_hours, minutes / 60)
+    else -> stringResource(R.string.rules_v_hours_minutes, minutes / 60, minutes % 60)
+}
+
+/**
+ * A fact as words: a family's with its value ("Rain within 30 min", "Pollen high: birch"), else the fact's name; one the
+ * app no longer has says so.
+ */
+@Composable
+fun factPhrase(key: String, row: FactRow?): String {
+    // A plugin that is off keeps its manifest's label; only a condition nothing declares says it is gone, never its key.
+    val fam = FactFamily.of(key)?.first ?: return row?.name?.takeIf { it != key }
+        ?: io.github.excusemi.pulsesquared.providers.core.FactUse.label(key)
+        ?: if (io.github.excusemi.pulsesquared.providers.core.FactUse.missing(key)) stringResource(R.string.when_f_gone) else key
+    val v = optionLabel(key, row)
+    return stringResource(when (fam) {
+        FactFamily.RAIN -> R.string.when_f_rain
+        FactFamily.COLD -> R.string.when_f_cold
+        FactFamily.POLLEN -> R.string.when_f_pollen
+        FactFamily.CALENDAR -> R.string.when_f_calendar
+    }, v)
+}
+
+/** "Rain within" to "rain within"; a name that starts with two capitals ("HA door") stays. */
+fun lowerFirst(s: String): String {
+    // "GPS", and a name of several capitalised words ("Do Not Disturb on"), stay as they are.
+    if (s.length > 1 && s[1].isUpperCase()) return s
+    val words = s.split(' ')
+    if (words.size > 1 && words[1].firstOrNull()?.isUpperCase() == true) return s
+    return s.replaceFirstChar { it.lowercase() }
+}
+
+/** A built-in condition's name in the picker ("Between two times", "Asleep", "At a place"). */
+fun kindTitle(k: ConditionKind): Int = when (k) {
+    ConditionKind.TIME -> R.string.when_e_time
+    ConditionKind.DAYS -> R.string.when_e_days
+    ConditionKind.FREE_DAY -> R.string.when_e_free_day
+    ConditionKind.ASLEEP -> R.string.when_e_asleep
+    ConditionKind.DRIVING -> R.string.when_e_driving
+    ConditionKind.DND -> R.string.when_e_dnd
+    ConditionKind.DARK -> R.string.when_e_dark
+    ConditionKind.IN_AREA, ConditionKind.AWAY -> R.string.when_e_place
+    ConditionKind.PROVIDER_FACT -> R.string.when_k_fact
+    ConditionKind.NIGHT_WINDOW -> R.string.rules_e_night
+    ConditionKind.AFTER_WAKING -> R.string.rules_e_after_waking
+    ConditionKind.STEP_GOAL -> R.string.rules_e_step_goal
+    ConditionKind.NIGHT_READ -> R.string.rules_e_night_read
+    ConditionKind.HEART_RATE_HIGH -> R.string.rules_e_hr_high
+    ConditionKind.TIDE_PORT -> R.string.rules_e_tide_port
+    ConditionKind.SLEEP_LEFT -> R.string.rules_e_sleep_left
+}
+
+@Composable
+fun familyName(f: FactFamily): String = stringResource(when (f) {
+    FactFamily.RAIN -> R.string.when_e_rain
+    FactFamily.COLD -> R.string.when_e_cold
+    FactFamily.POLLEN -> R.string.when_e_pollen
+    FactFamily.CALENDAR -> R.string.when_e_calendar
+})
+
+/** A family's value: "30 min", "5 °C", "birch", "any kind", a calendar's name. */
+@Composable
+fun optionLabel(key: String, row: FactRow?): String {
+    val (fam, v) = FactFamily.of(key) ?: return row?.name ?: key
+    return when (fam) {
+        FactFamily.RAIN -> v.toIntOrNull()?.let { stringResource(R.string.when_v_minutes, it) } ?: v
+        FactFamily.COLD -> v.toIntOrNull()?.let { io.github.excusemi.pulsesquared.battery.TemperatureUnits.text(it, io.github.excusemi.pulsesquared.utils.AppTemperature.fahrenheitNow()) } ?: v
+        FactFamily.POLLEN -> if (v == FactFamily.ANY) stringResource(R.string.when_v_pollen_any)
+            // The plugin names it "Pollen high: birch": the kind is what follows the colon.
+            else row?.name?.substringAfterLast(": ", "")?.takeIf { it.isNotBlank() } ?: v
+        FactFamily.CALENDAR -> {
+            // The fact's name is "In an event of <calendar>": the calendar's name is what the template leaves.
+            val name = row?.name ?: return v
+            val parts = stringResource(R.string.calrem_fact_in_event, "\u0000").split('\u0000')
+            listOf(parts, listOf("In an event of ", "")).firstNotNullOfOrNull { p ->
+                val pre = p.getOrElse(0) { "" }
+                val post = p.getOrElse(1) { "" }
+                name.takeIf { it.startsWith(pre) && it.endsWith(post) && it.length > pre.length + post.length }?.substring(pre.length, name.length - post.length)
+            } ?: name
+        }
+    }
+}
+
+@Composable
+internal fun placeLabel(c: Condition, places: List<Place>): String = when (c) {
+    is Condition.Away -> stringResource(R.string.when_v_no_place)
+    is Condition.InArea -> if (c.id == PhonePlaces.HOME_ID) stringResource(R.string.when_v_home) else places.firstOrNull { it.id == c.id }?.name
+        ?: stringResource(if (c.id.isBlank()) R.string.when_v_a_place else R.string.when_area_missing)
+    else -> ""
+}

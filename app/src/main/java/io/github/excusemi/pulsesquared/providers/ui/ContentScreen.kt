@@ -79,7 +79,7 @@ fun OnTheWatchContent(ui: OnTheWatchUi, onBack: () -> Unit, onOpen: (String) -> 
     SwScreen(stringResource(R.string.content_title), onBack = onBack, modifier = Modifier.testTag(CONTENT_TAG)) {
         if (ui.rows.isEmpty()) InfoNote(stringResource(R.string.content_empty))
         else GroupCard(rows = ui.rows.map { r ->
-            @Composable { SwListRow(r.title, subtitle = r.line, icon = icon(r.kind), onClick = { onOpen(r.id) }, modifier = Modifier.testTag("slot:" + r.id).searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.slot(r.id))) }
+            @Composable { SwListRow(r.title, subtitle = r.line, icon = icon(r.kind), opens = true, onClick = { onOpen(r.id) }, modifier = Modifier.testTag("slot:" + r.id).searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.slot(r.id))) }
         })
     }
 }
@@ -181,6 +181,6 @@ const val FACE_HOME_LINK_TAG = "slot-face-home"
 fun FaceHomeLink(onOpen: () -> Unit) {
     io.github.excusemi.pulsesquared.ui.design.GroupCard(androidx.compose.ui.Modifier.padding(top = 8.dp), rows = listOf {
         io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.content_face_home), androidx.compose.ui.Modifier.testTag(FACE_HOME_LINK_TAG),
-            subtitle = stringResource(R.string.content_face_home_sub), icon = androidx.compose.material.icons.Icons.Filled.Watch, onClick = onOpen)
+            subtitle = stringResource(R.string.content_face_home_sub), icon = androidx.compose.material.icons.Icons.Filled.Watch, opens = true, onClick = onOpen)
     })
 }

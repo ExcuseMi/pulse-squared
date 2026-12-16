@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ExcuseMi/pulse-squared/blob/main/docs/import.schema.json",
-  "title": "Pulse Squared import, version 1",
+  "title": "Pulse Squared import, version 2",
   "description": "See docs/IMPORT.md. Never holds passwords, tokens or API keys.",
   "type": "object",
   "required": [
@@ -13,7 +13,7 @@
       "type": "string"
     },
     "pulse_squared_import": {
-      "const": 1
+      "const": 2
     },
     "title": {
       "type": "string"
@@ -24,20 +24,11 @@
         "$ref": "#/$defs/place"
       }
     },
-    "routines": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/routine"
-      }
-    },
     "watch_settings": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/settingsRoutine"
       }
-    },
-    "watch_button": {
-      "$ref": "#/$defs/button"
     },
     "alert_patterns": {
       "type": "object",
@@ -64,6 +55,12 @@
         "vibrate_only_during_dnd": {
           "type": "boolean"
         }
+      }
+    },
+    "routines": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/routine"
       }
     }
   },
@@ -101,85 +98,6 @@
         }
       }
     },
-    "routine": {
-      "type": "object",
-      "required": [
-        "trigger",
-        "steps"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "on": {
-          "type": "boolean"
-        },
-        "trigger": {
-          "$ref": "#/$defs/trigger"
-        },
-        "only_when": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/condition"
-          }
-        },
-        "or_when": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/condition"
-            }
-          }
-        },
-        "steps": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/step"
-          }
-        }
-      }
-    },
-    "trigger": {
-      "type": "object",
-      "required": [
-        "type"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "type": {
-          "enum": [
-            "watch_connected",
-            "watch_disconnected",
-            "home_entered",
-            "home_left",
-            "area_entered",
-            "area_left",
-            "fell_asleep",
-            "woke_up",
-            "wakeup_alarm_stopped",
-            "awake_check_confirmed",
-            "awake_check_missed",
-            "sleep_left",
-            "fact_true",
-            "fact_false"
-          ]
-        },
-        "place": {
-          "type": "string"
-        },
-        "minutes": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 720
-        },
-        "condition": {
-          "$ref": "#/$defs/conditionKey"
-        }
-      }
-    },
     "conditionKey": {
       "type": "string",
       "pattern": "^[a-z]+:[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+$"
@@ -212,8 +130,7 @@
             "step_goal",
             "night_read",
             "heart_rate_high",
-            "near_tide_port",
-            "sleep_left"
+            "near_tide_port"
           ]
         },
         "not": {
@@ -290,105 +207,6 @@
         "urgent",
         "list"
       ]
-    },
-    "step": {
-      "type": "object",
-      "required": [
-        "type"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "type": {
-          "enum": [
-            "buzz_watch",
-            "watch_message",
-            "phone_notification",
-            "ring_phone",
-            "set_watch_settings",
-            "send_message",
-            "home_assistant_scene",
-            "home_assistant_script"
-          ]
-        },
-        "stop_on_fail": {
-          "type": "boolean"
-        },
-        "pattern": {
-          "$ref": "#/$defs/pattern"
-        },
-        "title": {
-          "type": "string",
-          "maxLength": 60
-        },
-        "text": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "settings": {
-          "type": "object",
-          "additionalProperties": {
-            "type": [
-              "string",
-              "integer",
-              "boolean"
-            ]
-          }
-        },
-        "way": {
-          "type": "string",
-          "pattern": "^(email(:.+)?|ntfy|ha|sms|telegram|nctalk|web)$"
-        },
-        "to": {
-          "type": "string",
-          "minLength": 1
-        },
-        "subject": {
-          "type": "string"
-        },
-        "share_location": {
-          "type": "boolean"
-        },
-        "tell_watch_sent": {
-          "type": "boolean"
-        },
-        "tell_watch_failed": {
-          "type": "boolean"
-        },
-        "sent_pattern": {
-          "$ref": "#/$defs/pattern"
-        },
-        "failed_pattern": {
-          "$ref": "#/$defs/pattern"
-        },
-        "method": {
-          "enum": [
-            "GET",
-            "POST"
-          ]
-        },
-        "body": {
-          "type": "string"
-        },
-        "entity": {
-          "type": "string",
-          "pattern": "^((scene|script)\\.)?[a-z0-9_]{1,100}$"
-        },
-        "only_when": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/condition"
-          }
-        },
-        "or_when": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/condition"
-            }
-          }
-        }
-      }
     },
     "settingsRoutine": {
       "type": "object",
@@ -467,24 +285,74 @@
         }
       }
     },
-    "button": {
+    "call": {
       "type": "object",
       "required": [
-        "steps"
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z]+:[A-Za-z0-9_.-]+/[A-Za-z0-9_.:-]+$"
+        },
+        "args": {
+          "type": "object"
+        },
+        "not": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "stopOnFail": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "routine": {
+      "type": "object",
+      "required": [
+        "trigger"
       ],
       "additionalProperties": false,
       "properties": {
-        "mode": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,40}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "watch": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/call"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/call"
+          }
+        },
+        "otherwise": {
           "enum": [
-            "replace",
-            "add"
+            "skip",
+            "wait"
           ]
         },
         "steps": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/step"
+            "$ref": "#/$defs/call"
           }
+        },
+        "summary": {
+          "type": "string"
         }
       }
     }

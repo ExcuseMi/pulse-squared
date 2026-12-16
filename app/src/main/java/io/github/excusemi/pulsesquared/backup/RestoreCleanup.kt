@@ -19,7 +19,7 @@ object RestoreCleanup {
 
     /** This phone's own keys: they mean nothing (or the wrong thing) on another phone. */
     val PHONE_KEYS = setOf(
-        "log_upload_device", "log_upload_cursor", "log_upload_status", "log_upload_triggered", "log_upload_after_read",
+        "log_upload_device", "log_upload_cursor", "log_upload_seq", "log_upload_status", "log_upload_triggered", "log_upload_after_read",
         "watch_data_cursor", "watch_data_status", "remote_help_outbox", "remote_help_last", "remote_help_seen",
         "update_status", "update_ready_name",
     )
@@ -52,6 +52,9 @@ object RestoreCleanup {
         val line = if (action == Action.CLEAN) {
             val drop = toDrop(kv)
             kv.putAll(drop.associateWith { null })
+            // The watches came with it, linked on the other phone only: the first pairing of the model joins them.
+            io.github.excusemi.pulsesquared.watch.RestoredWatches.mark(kv,
+                kv.get("DeviceAddresses").orEmpty().split(',').map { it.trim() }.filter { it.isNotBlank() }, System.currentTimeMillis())
             "Restored from a backup or another phone: ${drop.size} secrets and this phone's ids left out " +
                 "(${drop.filter { it !in PHONE_KEYS }.map(ExportRules::describe).distinct().joinToString().ifEmpty { "no secrets" }}); enter the secrets again"
         } else null

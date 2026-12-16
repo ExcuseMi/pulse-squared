@@ -137,10 +137,9 @@ class CategoryScreenshotTest : ScreenshotTest() {
         listOf("max_heart_rate", "resting_heart_rate", "vo2max", "training_background", "phone_hr_sensor", "step_reminder").forEach {
             composeRule.onNodeWithTag("setting:" + settingTitle(it)).assertExists()
         }
-        // No rules of before: the heart rate sensor and the step reminder each have the routine button on their row, no card.
-        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.HR)).assertExists()
-        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.STEP)).assertExists()
-        composeRule.onAllNodesWithText(str(io.github.excusemi.pulsesquared.R.string.wr_let_routine)).assertCountEquals(0)
+        // No routine sets them: no routine button on their rows, no card.
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.HR)).assertDoesNotExist()
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.STEP)).assertDoesNotExist()
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.when_switch_step_reminder)).assertDoesNotExist()
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.when_title)).assertDoesNotExist()
     }

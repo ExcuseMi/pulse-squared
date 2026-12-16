@@ -132,16 +132,17 @@ object WhenPicker {
         io.github.excusemi.pulsesquared.ui.design.Picker.search(entries, query, texts)
 
     /**
-     * The condition a picked entry adds, with a sensible start: asleep, driving and Do Not Disturb as "not when";
-     * 09:00 to 17:00; weekdays; home (or the first place, or away from all); a family's first value.
+     * The condition a picked entry adds, with a sensible start: a free day, asleep, driving and Do Not Disturb as "not
+     * when" for a plain rule, as picked ("only when") for a case of value rules ([feature]); 09:00 to 17:00; weekdays; home
+     * (or the first place, or away from all); a family's first value.
      */
-    fun make(e: PickEntry, places: List<Place>): Condition? = if (e.preset != null) null else when (e.kind) {
+    fun make(e: PickEntry, places: List<Place>, feature: WhenFeature? = null): Condition? = if (e.preset != null) null else when (e.kind) {
         ConditionKind.TIME -> Condition.TimeWindow(9 * 60, 17 * 60)
         ConditionKind.DAYS -> Condition.Days(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY))
-        ConditionKind.FREE_DAY -> Condition.FreeDay(Mode.NOT_WHEN)
-        ConditionKind.ASLEEP -> Condition.Asleep(Mode.NOT_WHEN)
-        ConditionKind.DRIVING -> Condition.Driving(Mode.NOT_WHEN)
-        ConditionKind.DND -> Condition.Dnd(Mode.NOT_WHEN)
+        ConditionKind.FREE_DAY -> Condition.FreeDay(not(feature))
+        ConditionKind.ASLEEP -> Condition.Asleep(not(feature))
+        ConditionKind.DRIVING -> Condition.Driving(not(feature))
+        ConditionKind.DND -> Condition.Dnd(not(feature))
         ConditionKind.DARK -> Condition.Dark()
         ConditionKind.IN_AREA, ConditionKind.AWAY -> placeChoices(places).first()
         ConditionKind.PROVIDER_FACT -> null
@@ -154,6 +155,9 @@ object WhenPicker {
         ConditionKind.SLEEP_LEFT -> Condition.SleepLeft()
         null -> e.facts.firstOrNull()?.let { Condition.Fact(it.key) }
     }
+
+    /** The start of a yes/no condition: "not when" for a plain rule, "only when" for a case of value rules. */
+    private fun not(feature: WhenFeature?) = if (feature?.valueRules == true) Mode.ONLY_WHEN else Mode.NOT_WHEN
 
     /** The values of the place condition: home, each area, then away from all of them ("only when"). */
     fun placeChoices(places: List<Place>, mode: Mode = Mode.ONLY_WHEN): List<Condition> =

@@ -242,6 +242,7 @@ public final class io/github/excusemi/pulsesquared/plugin/api/ContextNames {
 	public static final field CAPABILITIES Ljava/lang/String;
 	public static final field CONNECTED Ljava/lang/String;
 	public static final field FIRST_DAY Ljava/lang/String;
+	public static final field HEALTH_RECORDED_AT Ljava/lang/String;
 	public static final field HOUR24 Ljava/lang/String;
 	public static final field INSTANCE Lio/github/excusemi/pulsesquared/plugin/api/ContextNames;
 	public static final field LANGUAGE_TAGS Ljava/lang/String;
@@ -255,6 +256,7 @@ public final class io/github/excusemi/pulsesquared/plugin/api/ContextNames {
 	public static final field TIME_ZONE Ljava/lang/String;
 	public static final field UNIT_PREFIX Ljava/lang/String;
 	public static final field VARIANT Ljava/lang/String;
+	public final fun getHEALTH_TODAY ()Ljava/util/Set;
 	public final fun setting (Ljava/lang/String;)Ljava/lang/String;
 }
 

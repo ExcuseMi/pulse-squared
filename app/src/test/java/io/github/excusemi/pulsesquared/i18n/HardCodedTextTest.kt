@@ -50,6 +50,8 @@ class HardCodedTextTest {
             "Text", "SwScreen", "SwTopBar", "SectionLabel", "RowText", "SwButton", "SwTextButton", "InfoNote", "ChoiceDialog", "NumberDialog",
             "TextDialog", "SwDialog", "LabelAction", "SwChip", "SwListRow", "EmptyLine", "HintLine", "CategorySection", "SignalLine", "StatRow",
             "SwitchLine", "SwitchRow", "ValueLine", "ValueRow", "RemoveDialog", "AppSnackbar",
+            // A platform AlertDialog.Builder.
+            "setTitle", "setMessage", "setPositiveButton", "setNegativeButton", "setNeutralButton",
         )
         private val NAMED = listOf("title", "subtitle", "contentDescription", "text", "confirm", "dismiss", "note", "placeholder", "disabledReason")
         val PATTERNS = listOf(

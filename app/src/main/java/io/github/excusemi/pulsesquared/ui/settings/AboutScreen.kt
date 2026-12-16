@@ -52,7 +52,7 @@ internal val CREDITS: List<Pair<String, String>> = listOf(
     "Weather and marine data" to "Open-Meteo.com, licensed CC BY 4.0.",
 )
 
-/** Settings > About: the versions, the updates and the licences. The App log and the rest for a bug report are under Troubleshooting. */
+/** Settings > About: the version with the updates, the watches and the licences. The App log and the rest for a bug report are under Troubleshooting. */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     var licences by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -64,7 +64,7 @@ fun AboutScreen(onBack: () -> Unit) {
         return
     }
     AboutContent(BuildConfig.VERSION_NAME, BuildConfig.LIBRARY_VERSION, onBack, pluginApi = io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION,
-        updates = { io.github.excusemi.pulsesquared.flavor.Flavor.updates.AboutGroup() }, onLicences = { licences = true })
+        updates = { io.github.excusemi.pulsesquared.flavor.Flavor.updates.aboutRows() }, onLicences = { licences = true })
 }
 
 /** The NOTICE inside the app (the repository's NOTICE as an asset); empty when it cannot be read. */
@@ -105,26 +105,28 @@ internal fun AboutContent(
     appVersion: String,
     libraryVersion: String,
     onBack: () -> Unit = {},
-    updates: @Composable () -> Unit = {},
+    /** The update rows and their note, between the App version and Details (none where the build has no updater). */
+    updates: @Composable () -> List<@Composable () -> Unit> = { emptyList() },
     /** The plugin interface's version, for plugin makers; under Details beside the library's. */
     pluginApi: String? = null,
     /** Opens About > Licences (the whole NOTICE). */
     onLicences: () -> Unit = {},
 ) {
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(R.string.settings2_about), onBack = onBack) {
-        // The app's version is what a person is asked for; the library's is for a bug report, behind "Details".
+        // One Version group: the app's version (what a person is asked for), the update rows with where they come
+        // from, then the library's and the plugin interface's versions for a bug report, behind "Details".
         val details = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        io.github.excusemi.pulsesquared.ui.design.GroupCard(title = stringResource(R.string.settings2_versions), rows = listOf<@Composable () -> Unit>(
-            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_app_version), appVersion) },
+        GroupCard(title = stringResource(R.string.settings2_version), rows = listOf<@Composable () -> Unit>(
+            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_app_version), appVersion,
+                modifier = Modifier.testTag("about-version").searchTarget("about/version")) },
+        ) + updates() + listOf<@Composable () -> Unit>(
             { SwListRow(stringResource(R.string.misc_details), subtitle = stringResource(R.string.settings2_details_sub), onClick = { details.value = !details.value },
-                modifier = androidx.compose.ui.Modifier.testTag("about-details").searchTarget("about/details")) },
-        ) + if (!details.value) emptyList() else listOf<@Composable () -> Unit>(
+                modifier = Modifier.testTag("about-details").searchTarget("about/details")) },
+        ) + if (!details.value) emptyList() else listOfNotNull<@Composable () -> Unit>(
             { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_library_version), libraryVersion) },
-        ) + listOfNotNull<@Composable () -> Unit>(pluginApi?.takeIf { details.value }?.let { v ->
-            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_plugin_interface), v) }
-        }))
+            pluginApi?.let { v -> { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_plugin_interface), v) } },
+        ))
         WatchesGroup()
-        updates()
         io.github.excusemi.pulsesquared.ui.design.SectionLabel(stringResource(R.string.settings2_licences))
         io.github.excusemi.pulsesquared.ui.design.SwCard {
             CREDITS.forEach { (title, text) ->
@@ -135,7 +137,7 @@ internal fun AboutContent(
             }
         }
         GroupCard(rows = listOf<@Composable () -> Unit> {
-            SwListRow(stringResource(R.string.settings2_licences_all), subtitle = stringResource(R.string.settings2_licences_all_sub), onClick = onLicences,
+            SwListRow(stringResource(R.string.settings2_licences_all), subtitle = stringResource(R.string.settings2_licences_all_sub), opens = true, onClick = onLicences,
                 modifier = Modifier.testTag("about-licences").searchTarget("about/licences/all"))
         })
     }
@@ -159,7 +161,12 @@ internal fun WatchesGroup() {
  */
 @Composable
 fun TroubleshootingScreen(onBack: () -> Unit, onOpenAppLog: () -> Unit) {
-    TroubleshootingContent(onBack, onOpenAppLog, upload = { io.github.excusemi.pulsesquared.flavor.Flavor.support.TroubleshootingRows() })
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tally = androidx.compose.runtime.remember {
+        runCatching { io.github.excusemi.pulsesquared.wakeup.WakeResults.tally(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(context).mornings(), java.time.Instant.now()) }.getOrNull()
+    }
+    TroubleshootingContent(onBack, onOpenAppLog, upload = { io.github.excusemi.pulsesquared.flavor.Flavor.support.TroubleshootingRows() }, wakeTally = tally,
+        hour24 = io.github.excusemi.pulsesquared.utils.AppClock.hour24(context))
 }
 
 @Composable
@@ -167,12 +174,34 @@ internal fun TroubleshootingContent(
     onBack: () -> Unit = {},
     onOpenAppLog: () -> Unit = {},
     upload: @Composable () -> Unit = {},
+    /** The wake-up alarms of the last 30 days: rang and missed ([io.github.excusemi.pulsesquared.wakeup.WakeResults]); null: not shown. */
+    wakeTally: io.github.excusemi.pulsesquared.wakeup.WakeTally? = null,
+    hour24: Boolean = true,
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(R.string.settings2_troubleshooting), onBack = onBack) {
         GroupCard(rows = listOf {
-            SwListRow(stringResource(R.string.settings2_app_log), subtitle = stringResource(R.string.settings_app_log_sub), onClick = onOpenAppLog,
+            SwListRow(stringResource(R.string.settings2_app_log), subtitle = stringResource(R.string.settings_app_log_sub), opens = true, onClick = onOpenAppLog,
                 modifier = androidx.compose.ui.Modifier.testTag("troubleshooting-app-log").searchTarget("troubleshooting/log"))
         })
+        if (wakeTally != null) WakeTallyCard(wakeTally, hour24, zone)
         upload()
     }
+}
+
+/** How many wake-up alarms rang and were missed, with each missed one by its day, time and why. */
+@Composable
+private fun WakeTallyCard(t: io.github.excusemi.pulsesquared.wakeup.WakeTally, hour24: Boolean, zone: java.time.ZoneId) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val format = io.github.excusemi.pulsesquared.i18n.DateText.withTime(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH, hour24)
+    val count = if (t.alarms == 0) stringResource(R.string.wake_tally_none)
+        else androidx.compose.ui.res.pluralStringResource(R.plurals.wake_tally_count, t.alarms, t.alarms, t.rang, t.missed.size)
+    val rows = listOf<@Composable () -> Unit>({ SwListRow(count, modifier = Modifier.testTag("wake-tally")) }) + t.missed.map { m ->
+        @Composable {
+            val why = if (io.github.excusemi.pulsesquared.wakeup.WakeResults.missed(m) == io.github.excusemi.pulsesquared.wakeup.MorningWhat.MISSED) R.string.wake_tally_late
+                else R.string.wake_tally_not_fired
+            SwListRow(m.alarm.atZone(zone).format(format), subtitle = stringResource(why))
+        }
+    }
+    GroupCard(title = stringResource(R.string.wake_tally_title), rows = rows)
 }

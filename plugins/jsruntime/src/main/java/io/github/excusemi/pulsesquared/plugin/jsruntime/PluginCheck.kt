@@ -17,7 +17,7 @@ data class CheckReport(
     val calls: Set<String> = emptySet(),
 ) {
     val ok: Boolean get() = errors.isEmpty()
-    val undeclared: List<String> get() = manifest?.let { m -> (listens.filter { !it.startsWith(JsMessages.KIND_PREFIX) && it !in m.events && it !in JsTexts.LOCALE_KINDS && it !in JsUi.KINDS }.map { Manifest.EVENT_PREFIX + it } +
+    val undeclared: List<String> get() = manifest?.let { m -> (listens.filter { !it.startsWith(JsMessages.KIND_PREFIX) && it !in m.events && it !in JsTexts.LOCALE_KINDS && it !in JsLifecycle.KINDS && it !in JsUi.KINDS }.map { Manifest.EVENT_PREFIX + it } +
         listens.filter { it.startsWith(JsMessages.KIND_PREFIX) && it.removePrefix(JsMessages.KIND_PREFIX) !in m.listens }.map { JsMessages.LISTEN_PREFIX + it.removePrefix(JsMessages.KIND_PREFIX) } + calls.filter { it !in m.actions }) }.orEmpty()
 
     /** The report's lines in the language of [words]; the errors themselves and the names from the code stay as they are. */
@@ -32,8 +32,6 @@ data class CheckReport(
 }
 
 object PluginCheck {
-    /** watch.notify and watch.rhythm (a pattern of notifications) both need watch.notify. */
-    private val NOTIFY = Regex("""\bwatch\s*\.\s*(notify|rhythm)\s*\(""")
     private val PHONE_NOTIFY = Regex("""\bphone\s*\.\s*notify\s*\(""")
     private val SET_LITERAL = Regex("""\bwatch\s*\.\s*setSetting\s*\(\s*['"]([a-z0-9_.]+)['"]""")
     private val SET_ANY = Regex("""\bwatch\s*\.\s*setSetting\s*\(""")
@@ -74,7 +72,6 @@ object PluginCheck {
         val calls = linkedSetOf<String>()
         // The calls of every file it may import too.
         val all = modules.values.joinToString("\n").ifEmpty { code }
-        if (NOTIFY.containsMatchIn(all)) calls += JsApi.NOTIFY
         if (PHONE_NOTIFY.containsMatchIn(all)) calls += JsApi.PHONE_NOTIFY
         SET_LITERAL.findAll(all).forEach { calls += JsApi.permissionOf(JsApi.SET_SETTING, it.groupValues[1]) }
         val dynamic = SET_ANY.findAll(all).count() - SET_LITERAL.findAll(all).count()
@@ -85,7 +82,7 @@ object PluginCheck {
             m.uses.filter { it !in vars }.forEach { errors += ManifestError(Manifest.FILE, null, "uses", "$it: not a variable of the pack's ${PackParser.FILE}") }
         }
         kinds.filter { it.startsWith(JsMessages.KIND_PREFIX) && !JsMessages.validName(it.removePrefix(JsMessages.KIND_PREFIX)) }.forEach { errors += ManifestError(m.main, null, null, "on(): not a message name $it") }
-        kinds.filter { k -> !k.startsWith(JsMessages.KIND_PREFIX) && k !in JsTexts.LOCALE_KINDS && k != JsCalendar.SOON && k !in JsUi.KINDS && io.github.excusemi.pulsesquared.plugin.api.EventKind.entries.none { it.name == k } }.forEach { errors += ManifestError(m.main, null, null, "on(): unknown event kind $it") }
+        kinds.filter { k -> !k.startsWith(JsMessages.KIND_PREFIX) && k !in JsTexts.LOCALE_KINDS && k !in JsLifecycle.KINDS && k != JsCalendar.SOON && k !in JsUi.KINDS && io.github.excusemi.pulsesquared.plugin.api.EventKind.entries.none { it.name == k } }.forEach { errors += ManifestError(m.main, null, null, "on(): unknown event kind $it") }
         return CheckReport(m, errors, kinds, calls)
     }
 }

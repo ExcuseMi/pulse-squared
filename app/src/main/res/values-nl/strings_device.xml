@@ -14,14 +14,12 @@
     </plurals>
     <string name="device_not_connected">Niet verbonden</string>
     <string name="device_waiting">Wachten op het horloge</string>
-    <string name="device_battery_line">batterij</string>
     <string name="device_switch_watch">Horloges</string>
     <string name="device_time">Tijd</string>
     <string name="device_time_note">Het horloge volgt de tijd van de telefoon.</string>
     <string name="device_time_note_internet">Het horloge volgt internettijd, en de tijd van de telefoon als die er niet is.</string>
     <string name="device_sending">Versturen...</string>
     <string name="device_send_time">Tijd nu versturen</string>
-    <string name="device_phone_notifications_sub">Welke apps hun meldingen naar het horloge sturen</string>
     <string name="device_about_watch">Over dit horloge</string>
     <string name="device_manual_module">Handleiding (module %1$s)</string>
     <string name="device_firmware">Firmware %1$s</string>
@@ -31,11 +29,6 @@
     <string name="device_connection_timeout">Verbinding verbreekt na %1$d min</string>
     <string name="device_opens_in_browser">Opent in de browser</string>
     <string name="device_not_now">Nu niet</string>
-    <string name="device_turn_on">Aanzetten</string>
-    <plurals name="device_link_drops">
-        <item quantity="one">De verbinding viel %1$d keer weg. Zet de verbindingsmelding aan om ze stabiel te houden?</item>
-        <item quantity="other">De verbinding viel %1$d keer weg. Zet de verbindingsmelding aan om ze stabiel te houden?</item>
-    </plurals>
     <string name="device_keep_connected">Verbonden houden op de achtergrond</string>
     <string name="device_keep_connected_note">Verbindt vanzelf opnieuw, ook na een herstart.</string>
     <string name="device_rename">Naam wijzigen</string>
@@ -54,7 +47,17 @@
     <string name="device_new_watch">Nieuw horloge</string>
     <string name="device_repair_which_title">Welk horloge is dit?</string>
     <string name="device_repair_which_text">Een opnieuw gekoppeld horloge krijgt een nieuw adres. Kies welk horloge het was om de geschiedenis te houden.</string>
-    <string name="device_repair_removed_on">%1$s, verwijderd %2$s</string>
+    <string name="device_repair_removed">Verwijderd %1$s</string>
+    <string name="device_repair_last_seen">Laatst verbonden %1$s</string>
+    <string name="device_repair_never_seen">Laatste verbinding onbekend</string>
+    <string name="device_repair_history">Geschiedenis %1$s: %2$s</string>
+    <string name="device_repair_no_history">Geen geschiedenis</string>
+    <string name="device_repair_battery">Batterij %1$d%% bij de laatste verbinding</string>
+    <string name="device_repair_from_backup">Uit een back-up</string>
+    <string name="device_repair_likely">Waarschijnlijk dit horloge</string>
+    <string name="device_restore_first">Terugzetten uit een back-up</string>
+    <string name="device_restore_first_sub">Doe dit voor je je horloge toevoegt: de geschiedenis en instellingen komen mee terug</string>
+    <string name="device_restored_note">Teruggezet uit je back-up. Voeg je horloge toe: het gaat verder met de geschiedenis van dit horloge.</string>
     <string name="device_devices">Horloges</string>
     <string name="device_add_your_watch">Voeg je horloge toe</string>
     <string name="device_another_watch">Nog een horloge</string>
@@ -83,7 +86,7 @@
     <string name="device_open_manual">Handleiding openen</string>
     <string name="device_pairing_how">Hoe zet je het horloge in koppelmodus</string>
     <string name="device_pairing_how_sub">De stappen voor jouw model</string>
-    <string name="device_pairing_then">Staat het horloge in koppelmodus, voeg het dan hier toe.</string>
+    <string name="device_pairing_then">Staat het horloge in koppelmodus, voeg het dan hier toe. Het horloge verbreekt de eerste verbinding één keer; komt het niet terug, verbind dan één keer vanaf het horloge (de app laat zien hoe).</string>
     <string name="device_pairing_need_module">Vul het 4-cijferige modulenummer van de achterkant van het horloge in: je krijgt de stappen voor jouw model en de Casio-handleiding.</string>
     <string name="device_pairing_manual">De Casio-handleiding nodig? Vul het 4-cijferige modulenummer van de achterkant van het horloge in.</string>
     <string name="device_time_line">%1$s, laatst gezet %2$s</string>
@@ -100,10 +103,35 @@
     <string name="device_parts_and">%1$s en %2$s</string>
     <string name="device_removed_group">Verwijderde horloges</string>
     <string name="device_removed_note">Hun gegevens blijven op deze telefoon tot je ze wist. Koppel je een horloge opnieuw, dan heeft het ze terug.</string>
-    <string name="device_removed_on">Verwijderd op %1$s</string>
-    <string name="device_removed_last_seen">Laatst gezien op %1$s</string>
-    <string name="device_removed_earlier">Eerder verwijderd</string>
     <string name="device_removed_unnamed">Horloge %1$s</string>
+    <string name="device_removed_last_connected">Laatst verbonden %1$s</string>
+    <string name="device_removed_last_connected_unknown">Laatste verbinding onbekend</string>
+    <string name="device_removed_model_line">%1$s · %2$s</string>
+    <plurals name="device_kept_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagen</item>
+    </plurals>
+    <string name="device_kept_range">%1$s (%2$s - %3$s)</string>
+    <string name="device_kept_one_day">%1$s (%2$s)</string>
+    <plurals name="device_kept_nights">
+        <item quantity="one">%1$d nacht</item>
+        <item quantity="other">%1$d nachten</item>
+    </plurals>
+    <plurals name="device_kept_workouts">
+        <item quantity="one">%1$d training</item>
+        <item quantity="other">%1$d trainingen</item>
+    </plurals>
+    <plurals name="device_kept_hr_days">
+        <item quantity="one">%1$d dag met hartslag</item>
+        <item quantity="other">%1$d dagen met hartslag</item>
+    </plurals>
+    <plurals name="device_kept_values">
+        <item quantity="one">%1$d bewaarde instelling of waarde</item>
+        <item quantity="other">%1$d bewaarde instellingen en waarden</item>
+    </plurals>
+    <string name="device_kept_no_health">Geen gezondheidsgegevens</string>
+    <string name="device_kept_nothing">Geen gegevens behalve de naam</string>
+    <string name="device_delete_history_counted">gezondheidsgeschiedenis: %1$s</string>
     <string name="device_delete_data">Gegevens wissen</string>
     <string name="device_delete_data_title">Gegevens van %1$s wissen?</string>
     <string name="device_delete_what">Dit verdwijnt:</string>

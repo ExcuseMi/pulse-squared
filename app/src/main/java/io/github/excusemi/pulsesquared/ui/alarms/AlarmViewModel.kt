@@ -209,7 +209,7 @@ class AlarmViewModel @Inject constructor(
             ProgressEvents.onNext("AlarmsLoaded")
         }.onFailure {
             // A read of an opened watch that is away is no error of a session: its kept values stay.
-            if (it !is io.github.excusemi.pulsesquared.session.ScreenWatch.NotShown) sessionManager.onError(address = watch)
+            if (it !is io.github.excusemi.pulsesquared.session.ScreenWatch.NotShown) sessionManager.onError(address = watch, error = it)
         }
     }
 
@@ -267,13 +267,21 @@ class AlarmViewModel @Inject constructor(
         // A manually edited alarm (null name) goes as an empty name.
         val list = alarms.map { if (it.name == null) it.copy(name = "") else it }
         val chime = watchFeatureManager.isFeatureSupported("alarms.chime")
+        val confirmed = @Suppress("UNCHECKED_CAST") (saver.state.value.confirmed[KEY] as? List<Alarm>)
+        // The alarms the person set here are theirs: the wake-up alarms never take one for a backup left behind.
+        fun own() = runCatching {
+            val before = confirmed ?: return@runCatching
+            val set = alarms.withIndex().filter { (i, a) -> a.enabled && before.getOrNull(i).let { c -> c == null || !c.enabled || c.hour != a.hour || c.minute != a.minute } }
+                .associate { (i, a) -> i to a.hour * 60 + a.minute }
+            io.github.excusemi.pulsesquared.smartalarm.OwnAlarms(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(appContext))
+                .record(io.github.excusemi.pulsesquared.session.ScreenWatch.key(), set)
+        }.onFailure { timber.log.Timber.w(it, "Alarms: the person's own alarms were not recorded") }
         val saved = if (watchAlarms.byDriver() || _keptAt.value != null) {
             // The watch's driver: a checked write, read back, through the setting queue: while the watch is away the
             // change waits for it; the screen says it when the watch did not keep it.
-            val confirmed = @Suppress("UNCHECKED_CAST") (saver.state.value.confirmed[KEY] as? List<Alarm>)
             when (val out = catalog.queue.changeValue(WatchAlarms.QUEUE_ID, WatchAlarms.encode(list), confirmed?.let(WatchAlarms::encode))) {
                 io.github.excusemi.pulsesquared.catalog.WriteOutcome.Done -> true
-                io.github.excusemi.pulsesquared.catalog.WriteOutcome.Waiting -> return out
+                io.github.excusemi.pulsesquared.catalog.WriteOutcome.Waiting -> { own(); return out }
                 is io.github.excusemi.pulsesquared.catalog.WriteOutcome.Failed -> false
             }
         } else {
@@ -282,6 +290,7 @@ class AlarmViewModel @Inject constructor(
             action.runWithAlarms(appContext, list, updateHourlyChime = chime)
         }
         if (!saved) return failed
+        own()
         changes.setBaseline(alarms, alarms)
         return io.github.excusemi.pulsesquared.catalog.WriteOutcome.Done
     }

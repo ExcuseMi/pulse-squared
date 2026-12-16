@@ -27,10 +27,10 @@ class DrivingDetectorTest {
         assertEquals(listOf(EventKind.DRIVING_STARTED), got)
     }
 
-    @Test fun twoMinutesWithoutASignalIsAStop() {
+    @Test fun twoMinutesWithoutASignalAndTheGraceIsAStop() {
         d.onCar(true)
         d.onCar(false)
-        scope.advanceTimeBy(DrivingDetector.STOP_AFTER_MS - 1); scope.runCurrent()
+        scope.advanceTimeBy((DrivingDetector.STOP_AFTER_MS + DrivingDetector.RESUME_GRACE_MS) - 1); scope.runCurrent()
         assertEquals(listOf(EventKind.DRIVING_STARTED), got)
         scope.advanceTimeBy(2); scope.runCurrent()
         assertEquals(listOf(EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED), got)
@@ -43,7 +43,7 @@ class DrivingDetectorTest {
         scope.advanceTimeBy(10 * minute); scope.runCurrent()
         assertEquals("still in a vehicle", listOf(EventKind.DRIVING_STARTED), got)
         d.onVehicle(false)
-        scope.advanceTimeBy(DrivingDetector.STOP_AFTER_MS + 1); scope.runCurrent()
+        scope.advanceTimeBy((DrivingDetector.STOP_AFTER_MS + DrivingDetector.RESUME_GRACE_MS) + 1); scope.runCurrent()
         assertEquals(listOf(EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED), got)
     }
 
@@ -56,7 +56,7 @@ class DrivingDetectorTest {
     @Test fun walkingAfterADriveEndsIt() {
         d.onActivity(PhoneActivity.IN_VEHICLE, true, null)
         d.onActivity(PhoneActivity.WALKING, true, null)
-        scope.advanceTimeBy(DrivingDetector.STOP_AFTER_MS + 1); scope.runCurrent()
+        scope.advanceTimeBy((DrivingDetector.STOP_AFTER_MS + DrivingDetector.RESUME_GRACE_MS) + 1); scope.runCurrent()
         assertEquals(listOf(EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED), got)
     }
 
@@ -74,7 +74,7 @@ class DrivingDetectorTest {
         scope.advanceTimeBy(10 * minute); scope.runCurrent()
         assertEquals("no activity yet: still driving", emptyList<EventKind>(), got)
         after.onActivity(PhoneActivity.STILL, true, null)
-        scope.advanceTimeBy(DrivingDetector.STOP_AFTER_MS + 1); scope.runCurrent()
+        scope.advanceTimeBy((DrivingDetector.STOP_AFTER_MS + DrivingDetector.RESUME_GRACE_MS) + 1); scope.runCurrent()
         assertEquals(listOf(EventKind.DRIVING_STOPPED), got)
     }
 
@@ -121,6 +121,23 @@ class DrivingDetectorTest {
         h.onHome(false)
         assertEquals(listOf(EventKind.DRIVING_STARTED), got)
         assertTrue(lines.last(), lines.last().contains("in a vehicle (activity recognition), the phone is away from home"))
+    }
+
+    /**
+     * A drive that starts with Home on but no crossing of it seen yet, inside an area whose exit Android has not sent:
+     * the line says so, never "a place not known (Home is off)".
+     */
+    @Test fun aDriveStartSaysWhereThePhoneIsKnownToBe() {
+        var on = true
+        val h = DrivingDetector(scope, post = record, wasDriving = { false }, lastStopAt = { null }, log = { lines += it }, atHome = { null },
+            homeOn = { on }, insideAreas = { listOf("area:3f2a9c1d") })
+        h.onActivity(PhoneActivity.IN_VEHICLE, true, null)
+        assertEquals("Phone events: driving: in a vehicle (activity recognition), the phone is not known at home, inside area:3f2a9c1d (its exit not seen yet)", lines.last())
+        on = false
+        val off = DrivingDetector(scope, post = record, wasDriving = { false }, lastStopAt = { null }, log = { lines += it }, atHome = { null },
+            homeOn = { on }, insideAreas = { emptyList() })
+        off.onActivity(PhoneActivity.IN_VEHICLE, true, null)
+        assertEquals("Phone events: driving: in a vehicle (activity recognition), the phone's place is not known (Home and areas are off)", lines.last())
     }
 
     @Test fun androidAutoAloneWhileThePhoneIsStillIsNoDrive() {

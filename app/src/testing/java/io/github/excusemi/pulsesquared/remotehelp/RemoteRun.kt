@@ -28,7 +28,6 @@ import io.github.excusemi.pulsesquared.wakeup.WakeEvent
 import io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime
 import io.github.excusemi.pulsesquared.wakeup.WakeUpStore
 import io.github.excusemi.pulsesquared.watch.AppStores
-import io.github.excusemi.pulsesquared.watchbutton.WatchButton
 import io.github.excusemi.pulsesquared.watchvalues.SettingReasons
 import java.io.File
 import java.time.LocalDate
@@ -77,14 +76,26 @@ object RemoteRun {
         "update_channel" -> updateChannel(app, c)
         "buzz" -> buzz(app, c)
         "probe" -> probe(app, c)
-        "calendar_setup" -> calendarSetup(app, c)
         "raw_read" -> rawRead(app, c)
-        "raw_write" -> rawWrite(c)
+        "raw_write" -> rawWrite(app, c)
+        "stride_reset" -> strideReset(app, c)
         "session_start" -> RemoteSession.start(app, "command" + c.reason.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty())?.let { w ->
             val until = java.time.Instant.ofEpochMilli(w.until)
             ok("testing session on until $until", JsonObject().apply { addProperty("until", until.toString()); addProperty("untilMs", w.until) })
         } ?: failed("Remote help is off")
         "session_stop" -> { RemoteSession.stop(app, "command"); ok("testing session off") }
+        RemoteSecrets.KIND_LIST -> withContext(Dispatchers.IO) {
+            RemoteSecrets.list(AppSecretPorts(app).list(), RemoteSecrets.keys(app).public).let { Done(it.ok, it.output, it.summary) }
+        }
+        RemoteSecrets.KIND_SET -> withContext(Dispatchers.IO) {
+            RemoteSecrets.set(c.args, RemoteSecrets.keys(app), AppSecretPorts(app)).let { Done(it.ok, it.output, it.summary) }
+        }
+        RemoteSetup.KIND -> withContext(Dispatchers.IO) {
+            RemoteSetup.run(app, c.args, RemoteSecrets.keys(app)).let { Done(it.ok, it.output, it.summary) }
+        }
+        RemoteCleanup.KIND -> withContext(Dispatchers.IO) {
+            RemoteCleanup.run(app, c.args).let { Done(it.ok, it.output, it.summary) }
+        }
         RemoteLogTail.KIND -> RemotePrivacy.logTailRefused(LogUpload.sharing(app).log)?.let { failed(it) } ?: logTail(app, c)
         in RemoteGate.UI_KINDS -> if (RemoteSession.isOn()) RemoteUi.run(c) else failed("only during a testing session (session_start first)")
         else -> failed("unknown kind")
@@ -119,7 +130,7 @@ object RemoteRun {
             o.addProperty("rttMs", System.currentTimeMillis() - sent)
             val frame = reply?.frame
             if (frame != null && !RemotePrivacy.frameShown(req, frame, logShared)) { answered++; o.addProperty("failure", RemotePrivacy.NOT_SHARED) }
-            else if (frame != null) { answered++; o.addProperty("raw", hex(frame)) } else o.addProperty("failure", reply?.failure ?: "read failed")
+            else if (frame != null) { answered++; o.addProperty("raw", shown(frame, emptySet())) } else o.addProperty("failure", reply?.failure ?: "read failed")
             reads.add(o)
         }
         val who = api.info.name.ifBlank { asked ?: "watch" }
@@ -133,9 +144,10 @@ object RemoteRun {
      * raw_write: tries changes of one settings frame and reads each back. [read] is the read request ("54 00 01 41 00" for
      * an activity's item, "41" for a bare frame); each of [tries] ("3:14 4:02", frame index:hex byte) is a checked write
      * of only those bytes (read fresh, write, read back), and unless restore is false the bytes as first read are
-     * written back after each try. Only the codes in [RAW_WRITE_CODES].
+     * written back after each try. Only the codes in [RAW_WRITE_CODES]. The profile (0x45) only while the App log is
+     * shared, and its personal bytes are masked in the answer ([shown]) except the ones a try changes.
      */
-    private suspend fun rawWrite(c: RemoteCommand): Done {
+    private suspend fun rawWrite(app: Context, c: RemoteCommand): Done {
         val request = c.args.str("read")?.let { parseHex(it) } ?: return failed("needs read: the read request in hex, e.g. \"54 00 01 41 00\" or \"41\"")
         val code = request[0].toInt() and 0xFF
         if (code !in RAW_WRITE_CODES) return failed("0x%02X is not a code raw_write may change".format(code))
@@ -143,6 +155,8 @@ object RemoteRun {
             ?: return failed("needs tries: a list like [\"3:14\", \"3:18 4:02\"] (frame index:hex byte)")
         if (list.isEmpty() || list.size > RAW_WRITE_MAX) return failed("1 to $RAW_WRITE_MAX tries")
         val tries = list.map { t -> parsePatch(t) ?: return failed("not index:hex pairs: $t") }
+        if (!RemotePrivacy.frameShown(request, null, LogUpload.sharing(app).log)) return failed(RemotePrivacy.NOT_SHARED)
+        val changing = tries.flatMap { it.keys }.toSet()
         val restore = c.args.get("restore")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true
         val asked = c.args.str("watch")?.uppercase()
         val address = asked ?: io.github.excusemi.pulsesquared.data.repository.Watches.open().singleOrNull()
@@ -169,7 +183,7 @@ object RemoteRun {
             val result = writer.updateWith(code, readNow, patch.keys) { f -> f.copyOf().also { n -> patch.forEach { (i, v) -> n[i] = v.toByte() } } }
             val back = readNow()
             o.addProperty("result", result.toString())
-            back?.let { o.addProperty("after", hex(it)) }
+            back?.let { o.addProperty("after", shown(it, patch.keys)) }
             val ok = back != null && patch.all { (i, v) -> i < back.size && (back[i].toInt() and 0xFF) == v }
             o.addProperty("kept", ok)
             if (ok) kept++
@@ -181,17 +195,57 @@ object RemoteRun {
             out.add(o)
         }
         val who = api.info.name.ifBlank { asked ?: "watch" }
-        val res = JsonObject().apply { addProperty("watch", who); addProperty("before", hex(original)); add("tries", out); readNow()?.let { addProperty("end", hex(it)) } }
+        val res = JsonObject().apply { addProperty("watch", who); addProperty("before", shown(original, changing)); add("tries", out); readNow()?.let { addProperty("end", shown(it, changing)) } }
         return Done(true, res, "$who: $kept of ${tries.size} kept")
     }
 
     private const val RAW_WRITE_MAX = 16
 
     /**
-     * Workout settings (0x40, 0x41, 0x54, 0x55), the activity list (0x53), the interval timer (0x2A) and its timer names (0x44, read as "44 01" to "44 05"), the connection parameters (0x3A) and the watch face with its custom items (0x51) only.
-     * Each try is the frame at its read length (17 bytes for 0x2A, 20 for 0x44, 10 for 0x3A), never padded.
+     * Workout settings (0x40, 0x41, 0x54, 0x55), the activity list (0x53), the interval timer (0x2A) and its timer names (0x44, read as "44 01" to "44 05"), the connection parameters (0x3A), the watch face with its custom items (0x51),
+     * the step and monthly running goals (0x43) and the profile (0x45: flags at index 1, values 2 to 9 bit-inverted) only.
+     * Each try is the frame at its read length (17 bytes for 0x2A and 0x43, 20 for 0x44, 10 for 0x3A), never padded.
      */
-    internal val RAW_WRITE_CODES = setOf(0x2A, 0x3A, 0x40, 0x41, 0x44, 0x51, 0x53, 0x54, 0x55)
+    internal val RAW_WRITE_CODES = setOf(0x2A, 0x3A, 0x40, 0x41, 0x43, 0x44, 0x45, 0x51, 0x53, 0x54, 0x55)
+
+    /** The profile frame: from this index on it holds height, weight and the birth date (index 1 is the flag byte). */
+    private const val PROFILE_PERSONAL_FROM = 2
+
+    /**
+     * [frame] in hex for an answer. The profile (0x45) shows the code and the flag byte; every later byte is "**" unless
+     * it is in [changing] (the bytes a try writes). Other frames as they are. Pure.
+     */
+    internal fun shown(frame: ByteArray, changing: Set<Int>): String {
+        if (frame.isEmpty() || (frame[0].toInt() and 0xFF) != org.avmedia.gshockapi.io.ProfileCodec.CODE) return hex(frame)
+        return frame.withIndex().joinToString(" ") { (i, b) -> if (i >= PROFILE_PERSONAL_FROM && i !in changing) "**" else "%02X".format(b) }
+    }
+
+    /**
+     * stride_reset: the stride the watch learned goes back to the one worked out from the height (0x57 byte 1 = 2), by
+     * the library's checked write ([org.avmedia.gshockapi.io.StrideResetCodec]: read fresh, write, read back, all bytes
+     * but the command compared). A one-shot command: nothing to restore. Not inside the night window.
+     */
+    private suspend fun strideReset(app: Context, c: RemoteCommand): Done {
+        val codec = org.avmedia.gshockapi.io.StrideResetCodec
+        val asked = c.args.str("watch")?.uppercase()
+        val address = asked ?: io.github.excusemi.pulsesquared.data.repository.Watches.open().singleOrNull()
+        val api = address?.let { io.github.excusemi.pulsesquared.data.repository.Watches.of(it) }
+            ?: return failed(asked?.let { "$it is not connected" } ?: "needs watch (the address) when not exactly one watch is connected")
+        io.github.excusemi.pulsesquared.utils.NightGuard.holdsNow(io.github.excusemi.pulsesquared.watch.WatchIds.of(address))?.let { return failed("not written: $it") }
+        val request = byteArrayOf(codec.CODE.toByte())
+        val readNow: suspend () -> ByteArray? = { runCatching { api.readSetting(request, 5_000L, fresh = true).frame }.getOrNull() }
+        val before = readNow() ?: return failed("the watch did not answer the read of 0x57")
+        val result = api.settingWriter().updateWith(codec.CODE, readNow, codec.BYTES, matches = codec::matches, change = codec::withReset)
+        // As the stride screen's reset: runs before it no longer count for the stride hint.
+        if (result == SettingWriteResult.Done) io.github.excusemi.pulsesquared.ui.watchhealth.StrideStore.markReset(app)
+        val after = readNow()
+        val who = api.info.name.ifBlank { address }
+        val out = JsonObject().apply {
+            addProperty("watch", who); addProperty("before", hex(before)); addProperty("result", result.toString())
+            after?.let { addProperty("after", hex(it)) }
+        }
+        return Done(result == SettingWriteResult.Done || result == SettingWriteResult.Written, out, "$who: stride reset $result")
+    }
 
     /** "3:14 4:02" as index to byte; null when it is not index:hex pairs. */
     internal fun parsePatch(s: String): Map<Int, Int>? {
@@ -277,7 +331,7 @@ object RemoteRun {
         Done(true, JsonPrimitive(t.text), t.summary)
     }
 
-    private suspend fun replan(app: Context): String = withContext(Dispatchers.Main) { WakeUpRuntime.replan(app).toString() }
+    private suspend fun replan(app: Context): String = withContext(Dispatchers.Main) { WakeUpRuntime.replan(app, why = "remote help").toString() }
 
     /** The updater's channel (no row in the app): args url, an https link to update.json, or blank for no checks. */
     private fun updateChannel(app: Context, c: RemoteCommand): Done {
@@ -334,18 +388,6 @@ object RemoteRun {
         return ok("${next.size} alarm(s) saved: " + next.joinToString("; ") { "${it.id} ${if (it.on) "on" else "off"} ${it.time}" } + "; planned: $plan")
     }
 
-    /** A calendar's reminder setup on a watch (`{"watch", "id", "patch"}`), as its page would save it. */
-    private fun calendarSetup(app: Context, c: RemoteCommand): Done {
-        val watch = c.args.str("watch") ?: return failed("no watch")
-        val id = c.args.str("id") ?: return failed("no calendar id")
-        val runner = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRemindersRunner
-        val before = runner.store(app).setup(watch, id)
-        val next = RemoteEdits.calendarSetup(before, c.args).getOrElse { return failed(it.message ?: "bad calendar setup") }
-        val name = runCatching { io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared()?.calendars()?.firstOrNull { it.id == id }?.name }.getOrNull() ?: id
-        runner.saveSetup(app, watch, id, name, next)
-        return ok("calendar $name on $watch: " + io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderStore.describe(next))
-    }
-
     private suspend fun oneOff(app: Context, c: RemoteCommand): Done {
         val store = WakeUpStore(app)
         val today = LocalDate.now()
@@ -386,7 +428,7 @@ object RemoteRun {
 
     /** A JS plugin (QuickJS): it lives in the JavaScript runtime, not in the app's own plugin list. */
     private suspend fun jsPlugin(hub: PluginHub, id: String, on: Boolean): Done {
-        val runtime = WatchButton.JS_RUNTIME
+        val runtime = JsRuntimePlugin.RUNTIME_ID
         val r = JsRuntimePlugin.switchUserPlugin(id, on)
             ?: return failed(if (runtime in hub.runtime.ids() && !hub.isOn(runtime)) "no plugin $id (the JavaScript runtime is off)" else "no plugin $id")
         return jsOutcome(id, on, r)

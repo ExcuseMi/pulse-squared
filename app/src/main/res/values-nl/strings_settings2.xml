@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings2_about">Over</string>
-    <string name="settings2_versions">Versies</string>
+    <string name="settings2_version">Versie</string>
     <string name="settings2_app_version">Versie van de app</string>
     <string name="settings2_library_version">Versie van de bibliotheek</string>
     <string name="settings2_plugin_interface">Plug-in-interface</string>
@@ -17,26 +17,11 @@
     <string name="settings2_conn_notif">Verbindingsmelding</string>
     <string name="settings2_conn_channel">Melding in de Android-instellingen</string>
     <string name="settings2_conn_channel_sub">Verberg ze of kies hoe ze verschijnt</string>
-    <string name="settings2_pn_nothing">Er gaat niets naar het horloge</string>
-    <string name="settings2_pn_turn_on">Zet hieronder de apps aan</string>
-    <string name="settings2_pn_send">Telefoonmeldingen naar het horloge</string>
     <string name="settings2_pn_access">Toegang tot meldingen openen</string>
-    <string name="settings2_pn_android">Android-instellingen</string>
-    <string name="settings2_pn_add">App toevoegen</string>
-    <string name="settings2_pn_loading">Apps laden...</string>
-    <string name="settings2_pn_none_on">Nog geen app aan.</string>
-    <string name="settings2_pn_quiet_app">Werkapp: stil in het weekend en op vakantie</string>
-    <string name="settings2_pn_quiet_label">Werkapp</string>
-    <string name="settings2_pn_quiet_note">Een werkapp is stil in het weekend en op vakantie.</string>
     <string name="settings2_pn_weekend_start_day">Begint op</string>
     <string name="settings2_pn_weekend_start_time">Begint om</string>
     <string name="settings2_pn_weekend_end_day">Eindigt op</string>
     <string name="settings2_pn_weekend_end_time">Eindigt om</string>
-    <string name="settings2_pn_note">Doorlopende, stille en groepsoverzichtsmeldingen gaan nooit mee. Berichten van Home Assistant staan apart.</string>
-    <plurals name="settings2_pn_apps_on">
-        <item quantity="one">%1$d app aan</item>
-        <item quantity="other">%1$d apps aan</item>
-    </plurals>
     <string name="conn_reason_old_android">Getoond omdat deze Android-versie de app anders niet draaiende kan houden.</string>
     <string name="conn_reason_not_associated">Getoond omdat het horloge op de oude manier gekoppeld is. Koppel het opnieuw om de melding te verbergen.</string>
     <string name="conn_reason_observing_failed">Getoond omdat Android niet kon uitkijken naar het horloge. De app heeft de melding nodig om te blijven draaien.</string>
@@ -46,7 +31,7 @@
     <string name="settings2_details_sub">Versies van de bibliotheek en de plug-in-interface, voor een foutmelding</string>
     <string name="settings2_pn_access_off">Toegang tot meldingen staat uit: telefoonmeldingen bereiken het horloge niet. Zet ze voor deze app aan in de Android-instellingen.</string>
     <string name="holiday_title">Vakantie</string>
-    <string name="holiday_off_sub">Werkapps en werkagenda\'s blijven stil</string>
+    <string name="holiday_off_sub">Routines met de voorwaarde Vrije dag volgen het</string>
     <string name="holiday_sub_until">Tot en met %1$s</string>
     <string name="holiday_sub_open">Tot je het uitzet</string>
     <string name="holiday_sub_from">Van %1$s tot en met %2$s</string>

@@ -27,7 +27,7 @@ class JsPluginRequiredScreenshotTest : ScreenshotTest() {
         version: 0.2.1
         spi: ${io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION}
         permissions:
-          actions: [watch.notify]
+          actions: [phone.notify]
     """.trimIndent()
     private val m = (ManifestParser.parse(manifest) as ManifestResult.Ok).manifest
     private val token = SettingField("token", SettingField.Type.SECRET, "GitHub token", "", description = "A fine-grained token, or a classic one with the notifications scope.", required = true)
@@ -37,7 +37,7 @@ class JsPluginRequiredScreenshotTest : ScreenshotTest() {
         token,
     )
     private fun view(line: String) = JsPluginView(
-        StoredPlugin("github_notifications", PluginFiles(mapOf("manifest.yaml" to manifest, "index.js" to "")), on = false, approved = setOf("watch.notify"), source = PluginSource.folder("github_notifications")),
+        StoredPlugin("github_notifications", PluginFiles(mapOf("manifest.yaml" to manifest, "index.js" to "")), on = false, approved = setOf("phone.notify"), source = PluginSource.folder("github_notifications")),
         m, status = "Off", stats = "No runs today",
         settings = PluginSettings(own, null, null, emptyList()),
         values = mapOf("participating" to true, "skip_repos" to "", "token" to ""),

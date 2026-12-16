@@ -24,6 +24,13 @@ data class ArchiveManifest(
     val leftOut: List<String>,
     /** The food entries plugins wrote ([AppDataContent.food]); 0 in a file from before them. */
     val food: Int = 0,
+    /** A full backup ([FullBackup]): secrets and plugin approvals in it. Only what the file's password opened counts ([AppDataContent.full]). */
+    val full: Boolean = false,
+    /**
+     * The secret preference files ([AppDataTransfer.SECRET_PREFS]): written only into a full backup, taken only from
+     * one its password opened ([AppDataTransfer.importSecretPrefs]).
+     */
+    val secretPrefs: Map<String, Map<String, PrefValue>> = emptyMap(),
 )
 
 /** One value of an Android SharedPreferences file, typed: [t] is s, i, l, b, f or set. */
@@ -54,6 +61,17 @@ data class AppDataContent(
     val pluginStores: Map<String, String> = emptyMap(),
     /** The food entries plugins wrote (food.db): food.json to read back, food.csv to read. */
     val food: List<io.github.excusemi.pulsesquared.history.FoodRow> = emptyList(),
+    /** Home and the areas (no_backup/phone_places.json); empty in a file from before them. */
+    val places: List<io.github.excusemi.pulsesquared.phoneevents.Place> = emptyList(),
+    /** The routines as routines.json has them ([io.github.excusemi.pulsesquared.routine.model.RoutineJson]); null: none in the file. */
+    val routines: String? = null,
+    /** Opened from a sealed full backup with its password ([FullBackup.read]); never read from a file's own words. */
+    val full: Boolean = false,
+    /**
+     * The secret preference files ([AppDataTransfer.SECRET_PREFS]): written only into a full backup, taken only from
+     * one its password opened ([AppDataTransfer.importSecretPrefs]).
+     */
+    val secretPrefs: Map<String, Map<String, PrefValue>> = emptyMap(),
 )
 
 sealed interface ArchiveRead {
@@ -64,6 +82,12 @@ sealed interface ArchiveRead {
 
     /** Not a Pulse Squared export, or damaged. */
     data object NotOurs : ArchiveRead
+
+    /** A full backup ([FullBackup]): its password opens it. */
+    class Locked(val file: ByteArray) : ArchiveRead
+
+    /** A full backup the password given did not open. */
+    data object WrongPassword : ArchiveRead
 }
 
 /**
@@ -79,15 +103,25 @@ object AppDataArchive {
     private const val HISTORY = "history/"
     /** The SharedPreferences files ([AppDataContent.prefs]). */
     private const val PREFS = "move/prefs.json"
+    /** The secret preference files ([AppDataContent.secretPrefs]), in a full backup only. */
+    private const val SECRET_PREFS = "move/secret_prefs.json"
     /** The JS plugins' stores ([AppDataContent.pluginStores]). */
     private const val STORES = "plugin_storage/"
     /** The food entries ([AppDataContent.food]): JSON to import, CSV for a spreadsheet. */
     private const val FOOD = "food.json"
     private const val FOOD_CSV = "food.csv"
+    /** Home and the areas ([AppDataContent.places]); an older app skips the entry. */
+    private const val PLACES = "move/places.json"
+    /** The routines ([AppDataContent.routines]). */
+    private const val ROUTINES = "move/routines.json"
+    private val placesType = object : TypeToken<List<io.github.excusemi.pulsesquared.phoneevents.Place>>() {}.type
     private val foodType = object : TypeToken<List<io.github.excusemi.pulsesquared.history.FoodRow>>() {}.type
 
-    /** A store's file name: what the runtime writes ([io.github.excusemi.pulsesquared.plugin.jsruntime.PluginStoreFiles]); anything else in a file is not taken. */
-    private val STORE_NAME = Regex("[A-Za-z0-9_]{1,40}(@[A-Za-z0-9._-]{1,120})?\\.json")
+    /**
+     * A store's file name: what the runtime writes ([io.github.excusemi.pulsesquared.plugin.jsruntime.PluginStoreFiles]):
+     * `<id>.json`, a watch's `<id>@<watch>.json` and `storage.shared`'s `<id>.shared.json`. Anything else in a file is not taken.
+     */
+    private val STORE_NAME = Regex("[A-Za-z0-9_]{1,40}(\\.shared|@[A-Za-z0-9._-]{1,120})?\\.json")
 
     fun storeNameOk(name: String): Boolean = STORE_NAME.matches(name)
 
@@ -112,11 +146,14 @@ object AppDataArchive {
             entry(SETTINGS, gson.toJson(content.settings))
             content.history.forEach { (watch, rows) -> entry(HISTORY + safeName(watch) + ".json", gson.toJson(Named(watch, rows))) }
             if (content.prefs.isNotEmpty()) entry(PREFS, gson.toJson(content.prefs))
+            if (content.manifest.full && content.secretPrefs.isNotEmpty()) entry(SECRET_PREFS, gson.toJson(content.secretPrefs))
             content.pluginStores.filterKeys(::storeNameOk).forEach { (name, text) -> entry(STORES + name, text) }
             if (content.food.isNotEmpty()) {
                 entry(FOOD, gson.toJson(content.food))
                 entry(FOOD_CSV, foodCsv(content.food))
             }
+            if (content.places.isNotEmpty()) entry(PLACES, gson.toJson(content.places))
+            content.routines?.let { entry(ROUTINES, it) }
         }
     }
 
@@ -128,8 +165,11 @@ object AppDataArchive {
         var settings: Map<String, String> = emptyMap()
         val history = LinkedHashMap<String, HistorySnapshot>()
         var prefs: Map<String, Map<String, PrefValue>> = emptyMap()
+        var secretPrefs: Map<String, Map<String, PrefValue>> = emptyMap()
         val stores = LinkedHashMap<String, String>()
         var food: List<io.github.excusemi.pulsesquared.history.FoodRow> = emptyList()
+        var places: List<io.github.excusemi.pulsesquared.phoneevents.Place> = emptyList()
+        var routines: String? = null
         try {
             val zip = ZipInputStream(input.buffered())
             try {
@@ -145,10 +185,14 @@ object AppDataArchive {
                             if (read != null && read.format > FORMAT) return ArchiveRead.Newer(read.format)
                             manifest = read
                         }
+                        e.name == SECRET_PREFS -> secretPrefs = gson.fromJson<Map<String, Map<String, PrefValue>>>(text, prefsType).orEmpty()
+                            .mapValues { (_, m) -> m.orEmpty().filterValues { it?.t != null } }
                         e.name == PREFS -> prefs = gson.fromJson<Map<String, Map<String, PrefValue>>>(text, prefsType).orEmpty()
                             .mapValues { (_, m) -> m.orEmpty().filterValues { it?.t != null } }
                         e.name.startsWith(STORES) && storeNameOk(e.name.removePrefix(STORES)) -> stores[e.name.removePrefix(STORES)] = text
                         e.name == FOOD -> food = gson.fromJson<List<io.github.excusemi.pulsesquared.history.FoodRow>>(text, foodType).orEmpty().filter(::foodOk)
+                        e.name == PLACES -> places = gson.fromJson<List<io.github.excusemi.pulsesquared.phoneevents.Place>>(text, placesType).orEmpty().filterNotNull()
+                        e.name == ROUTINES -> routines = text
                         e.name == SETTINGS -> settings = gson.fromJson<Map<String, String>>(text, mapType).orEmpty().filterValues { it != null }
                         e.name.startsWith(HISTORY) && e.name.endsWith(".json") -> {
                             val n = gson.fromJson(text, Named::class.java)
@@ -164,7 +208,7 @@ object AppDataArchive {
             return ArchiveRead.NotOurs
         }
         val m = manifest?.takeIf { it.format in 1..FORMAT && it.watches != null } ?: return ArchiveRead.NotOurs
-        return ArchiveRead.Ok(AppDataContent(m.copy(leftOut = m.leftOut.orEmpty()), settings, history, prefs, stores, food))
+        return ArchiveRead.Ok(AppDataContent(m.copy(leftOut = m.leftOut.orEmpty()), settings, history, prefs, stores, food, places, secretPrefs = secretPrefs, routines = routines))
     }
 
     /** JSON can leave a list out: Gson then gives null where Kotlin says never. */

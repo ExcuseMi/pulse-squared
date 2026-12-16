@@ -9,7 +9,7 @@ import org.junit.Test
 class JsModulesTest {
     private val engine = QuickJsEngine()
     private val manifest = PluginLibraryTest.manifest("note")
-    private val main = "import { text } from './lib/text.js';\non('WATCH_BUTTON_PRESSED', () => { watch.notify('T', text(), { reason: 'test' }); });\n"
+    private val main = "import { text } from './lib/text.js';\non('WATCH_BUTTON_PRESSED', () => { watch.setSetting('note', text(), { reason: 'test' }); });\n"
 
     private suspend fun run(files: Map<String, String>): RunOutcome {
         val m = (ManifestParser.parse(files.getValue(Manifest.FILE)) as ManifestResult.Ok).manifest
@@ -25,7 +25,7 @@ class JsModulesTest {
             "lib/two.js" to "export const two = 'two';\n",
         )
         assertTrue(PluginCheck.check(PluginFiles(files), engine).errors.isEmpty())
-        assertEquals("one two", run(files).actions.single().message)
+        assertEquals("one two", run(files).actions.single().value)
     }
 
     @Test fun aPluginInAPackImportsThePacksSharedLib() = runBlocking {
@@ -40,7 +40,7 @@ class JsModulesTest {
         val files = scan.plugins.single().files.files
         assertEquals(setOf(Manifest.FILE, "index.js", "_pack/lib/text.js", "_pack/pack.yaml"), files.keys)
         assertTrue(PluginCheck.check(PluginFiles(files), engine).errors.isEmpty())
-        assertEquals("shared", run(files).actions.single().message)
+        assertEquals("shared", run(files).actions.single().value)
         assertEquals("my-pack/lib/text.js", PluginTree.folderPath("my-pack/note", "_pack/lib/text.js"))
         assertEquals("my-pack/note/index.js", PluginTree.folderPath("my-pack/note", "index.js"))
     }

@@ -108,6 +108,31 @@ class CalendarStore(private val storage: PluginStorage, private val cacheDir: Fi
         return link
     }
 
+    /**
+     * Changes a link in place: its id stays, so its reminders, Work mark and kept copy stay too. [url] null keeps the
+     * address; a new address drops the error and the copy's validators (the next fetch takes the whole body).
+     */
+    @Synchronized fun update(id: String, name: String, url: String?): CalendarLink? {
+        val link = links().firstOrNull { it.id == id } ?: return null
+        val changed = url != null && url != link.url
+        if (url != null) storage.put(urlKey(id), url)
+        val next = if (changed) link.copy(name = name, url = url, error = null, etag = null, lastModified = null) else link.copy(name = name)
+        storage.put(metaKey(id), metaJson(next))
+        return next
+    }
+
+    /**
+     * Sets the address of link [id] (Remote help restoring one left out of an export or a backup); the fetch validators
+     * of the address before go with it. Null when there is no such link.
+     */
+    @Synchronized fun setUrl(id: String, url: String): CalendarLink? {
+        val link = links().firstOrNull { it.id == id } ?: return null
+        storage.put(urlKey(id), url)
+        val next = link.copy(url = url, error = null, etag = null, lastModified = null)
+        storage.put(metaKey(id), metaJson(next))
+        return next
+    }
+
     @Synchronized fun remove(id: String) {
         storage.delete(urlKey(id)); storage.delete(metaKey(id))
         storage.put(INDEX_KEY, gson.toJson(ids() - id))
@@ -277,6 +302,30 @@ class CalendarHub(
     fun addLink(name: String, url: String): String? {
         val u = CalendarUrl.normalize(url) ?: return "not_https"
         val link = store.add(name.trim().ifEmpty { URI(u).host }, u)
+        refresh(link)
+        return null
+    }
+
+    /**
+     * Changes link [id]'s name and address in place and fetches it; a blank [url] keeps the address there. The reason
+     * when refused: "not_https", or "unknown" for a link that is gone.
+     */
+    fun editLink(id: String, name: String, url: String): String? {
+        val u = if (url.isBlank()) null else CalendarUrl.normalize(url) ?: return "not_https"
+        val old = store.links().firstOrNull { it.id == id } ?: return "unknown"
+        val link = store.update(id, name.trim().ifEmpty { old.name }, u) ?: return "unknown"
+        synchronized(parsed) { parsed.remove(id) }
+        // The App log names the link, never its address.
+        Timber.i("Calendar link ${link.name}: edited (${if (u != null && u != old.url) "new address" else "same address"})")
+        refresh(link)
+        return null
+    }
+
+    /** Sets the address of link [id] and fetches it (Remote help); the reason when refused: `not_https`, `no_link`. */
+    fun setLinkAddress(id: String, url: String): String? {
+        val u = CalendarUrl.normalize(url) ?: return "not_https"
+        val link = store.setUrl(id, u) ?: return "no_link"
+        synchronized(parsed) { parsed.remove(id) }
         refresh(link)
         return null
     }

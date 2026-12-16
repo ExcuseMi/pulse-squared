@@ -82,7 +82,8 @@ class PluginConnectedWatchTest {
         }
         val hub = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHub.kt").readText()
         assertTrue("the scheduler asks each watch's own session", "connected = { w -> isConnected(w) }" in hub)
-        val show = hub.substringAfter("suspend fun showNotification").substringBefore("\n    }\n")
+        val delivery = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHubDelivery.kt").readText()
+        val show = delivery.substringAfter("suspend fun PluginHub.sendNotification").substringBefore("\n}\n")
         assertFalse(show, "connectedWatch()" in show)
     }
 }

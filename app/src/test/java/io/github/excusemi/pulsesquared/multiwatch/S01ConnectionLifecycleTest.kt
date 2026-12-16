@@ -204,8 +204,8 @@ class S01ConnectionLifecycleTest {
     }
 
     @Test fun l5_removingAWatchKeepsItsPluginValuesAndDropsOnlyItsWaitingCommands() {
-        val hub = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHub.kt").readText()
-        val removed = hub.substringAfter("fun watchRemoved(address: String)").substringBefore("\n    }\n")
+        val hub = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHubWatchIdentity.kt").readText()
+        val removed = hub.substringAfter("fun PluginHub.forgetRemovedAddress(address: String)").substringBefore("\n}\n")
         assertTrue("the plugins' values stay, like the rest of the watch's data", "PluginWatchData.remove" !in removed)
         assertTrue("only the removed watch's key", "identity.of(address)" in removed)
         assertTrue("its waiting commands go", "scheduler.forget(WatchId(key))" in removed)

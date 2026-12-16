@@ -1,0 +1,177 @@
+package io.github.excusemi.pulsesquared.ui.routine
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.routine.model.SuggestionDef
+import io.github.excusemi.pulsesquared.search.searchTarget
+import io.github.excusemi.pulsesquared.theme.Sw
+import io.github.excusemi.pulsesquared.ui.design.GroupCard
+import io.github.excusemi.pulsesquared.ui.design.InfoNote
+import io.github.excusemi.pulsesquared.ui.design.LabelAction
+import io.github.excusemi.pulsesquared.ui.design.PickItem
+import io.github.excusemi.pulsesquared.ui.design.PickerList
+import io.github.excusemi.pulsesquared.ui.design.PickerTags
+import io.github.excusemi.pulsesquared.ui.design.SectionLabel
+import io.github.excusemi.pulsesquared.ui.design.SwListRow
+
+/** Where the Routines page's routines go. */
+class RoutineRowLinks(
+    val open: (String) -> Unit = {},
+    val sent: () -> Unit = {},
+    /** A new routine on a trigger (its key): made off, then its page. */
+    val create: (String) -> Unit = {},
+    /** A suggestion taken: made off, then its page. */
+    val take: (SuggestionDef) -> Unit = {},
+    /** A new While routine setting these watch settings. */
+    val createWhile: (List<String>) -> Unit = {},
+)
+
+const val ROUTINES_SEARCH_TAG = "routines-search"
+const val ROUTINES_NEW_TAG = "routines-new"
+const val ROUTINES_IDEAS_TAG = "routines-ideas"
+const val ROUTINES_SENT_TAG = "routines-sent"
+const val NEW_WHILE_TAG = "routines-new-while"
+fun routineRowTag(id: String) = "routine-row:$id"
+fun routineGroupTag(g: String) = "routine-group:$g"
+val TRIGGER_PICKER_TAGS = PickerTags("routine-triggers")
+val IDEAS_TAGS = PickerTags("routine-ideas")
+
+/**
+ * The routines on the Routines page: a search field, the routines by group (a group closes; one that holds a
+ * routine that does not work says so in its header), each row its name or sentence, "Off" and dimmed when off,
+ * "Doesn't work" or its next moment; then New routine, Ideas and Sent to the watch. The switch is on the routine's page.
+ */
+@Composable
+fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: RoutineRowLinks, now: Long = System.currentTimeMillis(),
+    suggestions: List<SuggestionDef> = env?.catalog?.suggestions().orEmpty(), taken: Set<String> = rows.mapNotNull { it.routine.origin }.toSet()) {
+    var query by rememberSaveable { mutableStateOf("") }
+    // The groups closed stay closed: kept on the phone (page state, not a setting).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var closed by rememberSaveable { mutableStateOf(RoutineGroupsClosed.read(context)) }
+    var newOpen by rememberSaveable { mutableStateOf(false) }
+    var ideasOpen by rememberSaveable { mutableStateOf(false) }
+    val say = env?.let { rememberSay(it) }
+    if (rows.size > 3) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true,
+        placeholder = { Text(stringResource(R.string.rp_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
+    if (rows.isEmpty()) InfoNote(stringResource(R.string.rp_none))
+    RoutineListing.groups(rows, query).forEach { g ->
+        val open = query.isNotBlank() || g.group.id !in closed
+        val name = say?.group(g.group) ?: g.group.id
+        Column(Modifier.testTag(routineGroupTag(g.group.id))) {
+            SectionLabel(if (g.broken > 0) stringResource(R.string.rp_group_broken, name, g.broken) else name, Modifier.padding(top = 4.dp, bottom = 8.dp), action = {
+                LabelAction(if (open) stringResource(R.string.hide) else stringResource(R.string.when_show_count, g.rows.size), {
+                    closed = if (g.group.id in closed) closed - g.group.id else closed + g.group.id
+                    RoutineGroupsClosed.write(context, closed)
+                })
+            })
+            if (open) GroupCard(rows = g.rows.map { row ->
+                @Composable {
+                    val r = row.routine
+                    val line = when {
+                        row.health.broken -> stringResource(R.string.rp_broken)
+                        r.on && row.next != null && say != null -> stringResource(R.string.rp_next, say.time(row.next, now))
+                        else -> null
+                    }
+                    SwListRow(row.title, Modifier.testTag(routineRowTag(r.id)).searchTarget("routine/" + r.id),
+                        subtitle = line, subtitleLines = 2, titleNote = if (r.on) null else stringResource(R.string.off), muted = !r.on,
+                        icon = if (row.health.broken) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, opens = true, onClick = { links.open(r.id) })
+                }
+            })
+        }
+    }
+    GroupCard(rows = listOf(
+        { SwListRow(stringResource(R.string.rp_new), Modifier.testTag(ROUTINES_NEW_TAG), subtitle = stringResource(R.string.rp_new_sub), icon = Icons.Filled.Add, onClick = { newOpen = true }) },
+        { SwListRow(stringResource(R.string.rp_ideas), Modifier.testTag(ROUTINES_IDEAS_TAG), subtitle = stringResource(R.string.rp_ideas_sub), icon = Icons.Filled.Lightbulb, onClick = { ideasOpen = true }) },
+        { SwListRow(stringResource(R.string.rp_sent), Modifier.testTag(ROUTINES_SENT_TAG), subtitle = stringResource(R.string.rp_sent_sub), icon = Icons.Filled.Watch, opens = true, onClick = links.sent) },
+    ))
+    if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }) { newOpen = false }
+    if (ideasOpen && say != null) SuggestionsSheet(stringResource(R.string.rp_ideas_title), suggestions, taken, say, { ideasOpen = false; links.take(it) }) { ideasOpen = false }
+}
+
+/** The Routines page's closed groups (their ids), kept across visits and restarts. */
+object RoutineGroupsClosed {
+    private const val PREFS = "routines_ui"
+    private const val KEY = "collapsed"
+
+    fun read(c: android.content.Context): List<String> =
+        runCatching { c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null) }.getOrNull()
+            ?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+
+    fun write(c: android.content.Context, ids: List<String>) {
+        runCatching { c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(KEY, ids.distinct().joinToString(",")).apply() }
+    }
+}
+
+/** "What starts the routine?": the triggers by group, searchable; above them the other kind, watch settings kept a certain way. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NewRoutineSheet(env: RoutinePageEnv, say: RoutineSay, onTrigger: (String) -> Unit, onWhile: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    var settings by rememberSaveable { mutableStateOf(false) }
+    if (settings) {
+        io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, emptyList(), emptyMap(), onDone = onWhile, onDismiss = onDismiss)
+        return
+    }
+    val items = triggerItems(env, say)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        PickerList(stringResource(R.string.rp_pick_trigger), items, { onTrigger(it.id) }, TRIGGER_PICKER_TAGS, belowSearch = {
+            GroupCard(rows = listOf {
+                SwListRow(stringResource(R.string.rp_kind_while), Modifier.testTag(NEW_WHILE_TAG), subtitle = stringResource(R.string.rp_kind_while_sub), onClick = { settings = true })
+            })
+        })
+    }
+}
+
+/** What a place without a default reads as in the trigger list ("When I arrive at ..."): nothing is picked there. */
+const val UNSET = "…"
+
+/** Every trigger as a pick: its name, its sentence with the defaults under it ([UNSET] where there is none), by group. */
+fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.catalog.triggers().sortedBy { it.group.ordinal }.map { t ->
+    PickItem(t.key, t.name, say.fill(Sentence.clause(t.sentence), t.params, io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)
+        .replaceFirstChar { it.uppercase() }, group = t.group.id, groupName = say.group(t.group))
+}
+
+/**
+ * Ready-made routines ([suggestions]) by group; one already taken says so. A tap makes it, off, and opens it. [title]:
+ * "Ideas for routines", or on a plugin's page "What <plugin> can do for you".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SuggestionsSheet(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        SuggestionsList(title, suggestions, taken, say, onPick)
+    }
+}
+
+/** [SuggestionsSheet]'s content. */
+@Composable
+fun SuggestionsList(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit) {
+    val made = stringResource(R.string.rp_idea_made)
+    val items = suggestions.sortedBy { it.group.ordinal }.map { s ->
+        PickItem(s.key, s.title, if (s.key in taken) s.about + "\n" + made else s.about, group = s.group.id, groupName = say.group(s.group), adds = true)
+    }
+    PickerList(title, items, { item -> suggestions.firstOrNull { it.key == item.id }?.let(onPick) }, IDEAS_TAGS, startOpen = true,
+        header = { InfoNote(stringResource(R.string.rp_ideas_off)) })
+}

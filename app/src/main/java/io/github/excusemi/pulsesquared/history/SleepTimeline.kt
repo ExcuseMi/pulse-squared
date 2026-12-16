@@ -8,10 +8,14 @@ data class StageSegment(val stage: String, val startMin: Int, val endMin: Int)
 
 /** One stretch of a night in one stage, by its times. */
 data class StageStretch(val stage: String, val start: LocalDateTime, val end: LocalDateTime) {
-    val seconds: Long get() = Duration.between(start, end).seconds
+    /** Its length as time passed in the phone's zone: on the spring night 01:30 to 03:30 is one hour, not two. */
+    val seconds: Long get() = Duration.between(start.atZone(SleepTimeline.zone()), end.atZone(SleepTimeline.zone())).seconds
 }
 
 object SleepTimeline {
+    /** The zone the stage times are wall clock times of (the phone's; a test seam). */
+    @Volatile var zone: () -> java.time.ZoneId = { java.time.ZoneId.systemDefault() }
+
     /**
      * The segments of a stored timeline ("ISO time,stage" lines). Each stage lasts until the next line; the last one
      * until [wokeUp], or is left out when the end is not known. Lines that cannot be read are skipped.

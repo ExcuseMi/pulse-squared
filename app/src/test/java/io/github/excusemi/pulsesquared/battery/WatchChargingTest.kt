@@ -79,8 +79,10 @@ class WatchChargingTest {
         val rs = listOf(BatteryReading(now - 10 * day, 90), BatteryReading(now - 5 * day, 70), BatteryReading(now - day, 50))
         assertNull(WatchBattery.of("w", rs, null, now, charging("GMW-B5000"))!!.life)
         assertTrue(WatchBattery.of("w", rs, null, now, charging("DW-B5600"))!!.life is BatteryLife.Days)
-        // Solar and cable (the GBX-H5600): it needs its cable, so it keeps its days left and its "almost empty" alert.
-        assertTrue(WatchBattery.of("w", rs, null, now, charging("GBX-H5600"))!!.life is BatteryLife.Days)
+        // Solar and cable (the GBX-H5600): light tops it up, so no days left either; "almost empty" goes by its level.
+        assertNull(WatchBattery.of("w", rs, null, now, charging("GBX-H5600"))!!.life)
+        assertTrue(WatchBattery.of("w", rs, null, now, charging("GBX-H5600"))!!.almostEmpty.not())
+        assertTrue(WatchBattery.of("w", rs + BatteryReading(now, 33), null, now, charging("GBX-H5600"))!!.almostEmpty)
         assertTrue("the light texts for a solar only watch", WatchBattery.of("w", rs, null, now, charging("GMW-B5000"))!!.solarOnly)
         assertEquals(false, WatchBattery.of("w", rs, null, now, charging("DW-H5600"))!!.solarOnly)
     }

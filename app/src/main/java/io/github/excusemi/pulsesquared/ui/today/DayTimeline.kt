@@ -50,8 +50,8 @@ object DayTimelineModel {
         stored?.split(',')?.mapNotNull { runCatching { java.time.LocalTime.parse(it.trim()) }.getOrNull() }.orEmpty()
 
     /**
-     * The day [day] up to [now]: the hourly steps of the stored hours with the newest read laid over them
-     * ([TodayHours.hours]; [liveHours] only when [liveDay] is [day], a read carries only the recent hours), the heart rate
+     * The day [day] up to [now]: the hourly steps of the stored hours with the shown (merged) day laid over them
+     * ([TodayHours.overlay]; [liveHours] only when [liveDay] is [day], a read carries only the recent hours), the heart rate
      * of [slots] per hour (mean, lowest and highest of the hour's 2-minute slots of 30 to 220 bpm), the sleep of the
      * nights around it cut to the day, and the [reminders] up to now. Null when there is nothing to draw.
      */
@@ -65,7 +65,7 @@ object DayTimelineModel {
         nights: List<NightRow>,
         reminders: List<java.time.LocalTime> = emptyList(),
     ): DayTimeline? {
-        val steps = TodayHours.hours(if (liveDay == day) liveHours else emptyList(), stored, day, now)
+        val steps = TodayHours.overlay(if (liveDay == day) liveHours else emptyList(), stored, day, now)
         val storedHr = stored.filter { it.date == day.toString() }.associate { it.hour to it.hr }
         val storedKcal = stored.filter { it.date == day.toString() }.associate { it.hour to it.kcal }
         val heart = io.github.excusemi.pulsesquared.history.HourlyHeart.hours(slots, day, now)

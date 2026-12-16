@@ -27,6 +27,8 @@ object JsTimers {
     const val MAX_PER_PLUGIN = 4
     /** A daily timer missed by more than this (the phone was off) waits for the next day. */
     const val LATE_MILLIS = 3_600_000L
+    /** How early an `every` timer may run ([verdict]): the host's own slack for its wake-ups. */
+    const val WAKE_SLACK_MS = 60_000L
     /** `after(ms, fn)`: its delay and how many may wait at once per plugin. */
     const val AFTER_MIN_MS = 1_000L
     const val AFTER_MAX_MS = 900_000L
@@ -68,8 +70,11 @@ object JsTimers {
     /** Whether [t] runs [now]: due, or due long ago for a daily one (skipped: it waits for tomorrow). */
     fun verdict(t: TimerSpec, last: Long, now: Long, zone: ZoneId): Verdict {
         val due = nextDue(t, last, zone)
+        // An `every` timer runs up to [WAKE_SLACK_MS] early: its last run is stamped a moment after a wake-up, so the
+        // next wake-up (as many minutes later) would find it just not due and it would wait a whole interval more.
+        val slack = if (t.everyMinutes != null) WAKE_SLACK_MS else 0L
         return when {
-            due > now -> Verdict.WAIT
+            due > now + slack -> Verdict.WAIT
             t.at != null && now - due > LATE_MILLIS -> Verdict.SKIP
             else -> Verdict.RUN
         }

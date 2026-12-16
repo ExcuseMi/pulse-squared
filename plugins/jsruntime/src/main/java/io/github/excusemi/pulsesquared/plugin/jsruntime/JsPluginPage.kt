@@ -43,6 +43,8 @@ import java.util.Date
 internal interface JsPluginActions {
     fun setOn(on: Boolean)
     fun approve(permissions: Set<String>)
+    /** The switch's approval prompt: approves [permissions] and turns it on. */
+    fun approveAndTurnOn(permissions: Set<String>) { approve(permissions); setOn(true) }
     fun save(files: Map<String, String>)
     fun check()
     fun dryRun()
@@ -66,6 +68,7 @@ internal fun JsPluginPage(runtime: JsRuntimePlugin, id: String, onBack: () -> Un
     JsPluginContent(view, calendars = runtime.sharedCalendars, actions = object : JsPluginActions {
         override fun setOn(on: Boolean) = runtime.later { runtime.setOn(id, on) }
         override fun approve(permissions: Set<String>) = runtime.later { runtime.approve(id, permissions) }
+        override fun approveAndTurnOn(permissions: Set<String>) = runtime.later { runtime.approveAndTurnOn(id, permissions) }
         override fun save(files: Map<String, String>) = runtime.later { runtime.saveFiles(id, files) }
         override fun check() = runtime.later { runtime.check(id) }
         override fun dryRun() = runtime.later { runtime.dryRun(id) }
@@ -76,7 +79,8 @@ internal fun JsPluginPage(runtime: JsRuntimePlugin, id: String, onBack: () -> Un
         override fun uiEvent(event: io.github.excusemi.pulsesquared.plugin.api.UiEvent) = runtime.later { runtime.uiEvent(view.stored.id, event) }
         override fun remove() { runtime.later { runtime.removePlugin(id) }; onBack() }
     }, onBack = onBack)
-    if (view.settings.own.any { it.perWatch }) androidx.compose.runtime.LaunchedEffect(id) { runtime.later { runtime.refreshWatches(id) } }
+    // Opened: its per-watch fields list the watches as they are now, its blocks are the opened watch's instance's.
+    androidx.compose.runtime.LaunchedEffect(id) { runtime.later { runtime.refreshWatches(id) } }
 }
 
 /**
@@ -96,6 +100,20 @@ internal fun JsPluginContent(view: JsPluginView, actions: JsPluginActions, onBac
     val mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = MaterialTheme.typography.bodySmall.fontSize)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var confirmRemove by remember(view.stored.id) { mutableStateOf(false) }
+    // Nothing it asks for approved (a restore brings it so): turning it on asks for the approval first.
+    val needsApproval = asked.isNotEmpty() && view.stored.approved.none { it in asked }
+    var askApproval by remember(view.stored.id) { mutableStateOf(false) }
+    if (askApproval) AlertDialog(
+        onDismissRequest = { askApproval = false },
+        text = {
+            Column {
+                Text(stringResource(R.string.jsruntime_turn_on_ask, view.label(NAME_KEY).takeIf { it != NAME_KEY } ?: m?.name ?: view.stored.id), style = MaterialTheme.typography.bodyMedium)
+                asked.forEach { p -> Text("\u2022 " + permissionWords(p), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { askApproval = false; actions.approveAndTurnOn(asked.toSet()) }, modifier = Modifier.testTag("js-approve-on")) { Text(stringResource(R.string.jsruntime_approve_turn_on)) } },
+        dismissButton = { TextButton(onClick = { askApproval = false }) { Text(stringResource(R.string.jsruntime_cancel)) } },
+    )
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (confirmRemove) AlertDialog(
@@ -116,10 +134,10 @@ internal fun JsPluginContent(view: JsPluginView, actions: JsPluginActions, onBac
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(if (view.stored.on) R.string.jsruntime_on else R.string.jsruntime_off), style = MaterialTheme.typography.titleSmall)
-                        (if (blocked) view.missingLine else view.note)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.testTag("js-switch-line")) }
+                        (if (blocked) view.missingLine else view.note ?: view.waitLine)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.testTag("js-switch-line")) }
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(checked = view.stored.on, onCheckedChange = actions::setOn, enabled = !blocked, modifier = Modifier.testTag("js-switch"))
+                    Switch(checked = view.stored.on, onCheckedChange = { on -> if (on && needsApproval) askApproval = true else actions.setOn(on) }, enabled = !blocked, modifier = Modifier.testTag("js-switch"))
                 }
             }
             add {
@@ -139,6 +157,8 @@ internal fun JsPluginContent(view: JsPluginView, actions: JsPluginActions, onBac
         })
         // Several watches: the plugin's switch per watch (the app draws it); one instance per watch it is on for.
         JsRuntimePlugin.watchSwitches?.invoke(view.stored.id)
+        // What it can do in a routine, ready-made (the app draws it).
+        JsRuntimePlugin.routineIdeas?.invoke(view.stored.id)
 
         // Its settings right under the switch, before what it shows.
         PluginSettingsSection(view, calendars, actions::setSetting, bring)
@@ -225,7 +245,6 @@ internal fun JsPluginContent(view: JsPluginView, actions: JsPluginActions, onBac
 @Composable
 internal fun permissionWords(p: String): String = when {
     p.startsWith(Manifest.EVENT_PREFIX) -> stringResource(R.string.jsruntime_receive, eventWords(p.removePrefix(Manifest.EVENT_PREFIX)))
-    p == JsApi.NOTIFY -> stringResource(R.string.jsruntime_notify)
     p == JsApi.PHONE_NOTIFY -> stringResource(R.string.jsruntime_phone_notify)
     p.startsWith(JsApi.SET_SETTING + ":") -> stringResource(R.string.jsruntime_set_setting, p.substringAfter(':'))
     p.startsWith(JsFetch.PREFIX) -> stringResource(R.string.jsruntime_fetch, p.removePrefix(JsFetch.PREFIX))

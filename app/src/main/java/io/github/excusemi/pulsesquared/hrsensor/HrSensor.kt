@@ -425,6 +425,8 @@ object HrSensor {
         }
         AppLog.log(LogSource.App, "Night read: the night of $date (${if (woke != null) "woke ${woke.toLocalTime().withSecond(0).withNano(0)}" else "wake-up not known"}) " +
             "read at ${NightGuard.local(at).toLocalTime().withSecond(0).withNano(0)} [$key]")
+        // The watch saw the night end: the phone's asleep ends with it.
+        if (woke != null) runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake.nightRead(endedMs, at) }
     }
 
     /** A change made on the watch itself after the last choice: the mode becomes the matching fixed one. */

@@ -118,45 +118,6 @@ fun LinkDayLine(modifier: Modifier = Modifier, nowMs: Long = System.currentTimeM
         modifier = modifier.testTag(LINK_DAY_TAG))
 }
 
-/** When a kept watch's card offers the connection notification: it dropped its link often today and the notification is off. Pure. */
-object LinkTips {
-    /** Drops today from which the card says so. */
-    const val DROPS = 3
-
-    fun show(dropsToday: Int, notificationOn: Boolean): Boolean = !notificationOn && dropsToday >= DROPS
-}
-
-/**
- * The one-line tip on a kept watch's card (under its "Disconnected 3 times today") when it dropped its link [LinkTips.DROPS] times or more today and the
- * connection notification is off: keep the app running, with a tap that turns the notification on. Nothing otherwise.
- */
-@Composable
-fun LinkTip(modifier: Modifier = Modifier, nowMs: Long = System.currentTimeMillis(), watch: String? = null) {
-    val context = LocalContext.current
-    remember { LinkOutages.ensureLoaded(context) }
-    val allOutages by LinkOutages.all.collectAsState()
-    val byWatch by LinkOutages.byWatch.collectAsState()
-    val on by io.github.excusemi.pulsesquared.session.ConnectionNotificationSetting.on.collectAsState()
-    val outages = remember(allOutages, byWatch, watch) {
-        LinkOutages.listFor(watch ?: io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context), LinkOutages.firstWatch(context), allOutages, byWatch)
-    }
-    val drops = LinkHealth.day(outages, nowMs, ZoneId.systemDefault()).count
-    if (LinkTips.show(drops, on)) LinkTipContent(drops, modifier) {
-        io.github.excusemi.pulsesquared.session.ConnectionNotificationSetting.set(context, true)
-    }
-}
-
-@Composable
-fun LinkTipContent(drops: Int, modifier: Modifier = Modifier, onTurnOn: () -> Unit) {
-    androidx.compose.foundation.layout.Row(modifier.testTag(LINK_TIP_TAG), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(stringResource(R.string.link_tip), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f))
-        io.github.excusemi.pulsesquared.ui.design.SwTextButton(stringResource(R.string.link_tip_turn_on), onTurnOn)
-    }
-}
-
-const val LINK_TIP_TAG = "link-tip"
-
 /** Pure helpers of the Watch tab rows. */
 object DeviceRows {
     /**

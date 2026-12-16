@@ -23,6 +23,61 @@ class DevicesModelTest {
         assertTrue(DevicesModel.rePairCandidates(new, "", listOf(old)).isEmpty())
     }
 
+    /** The same-watch prompt's details: the history's range over days, nights and workouts, its counts, the latest moment seen. */
+    @Test fun thePromptsDetailsSayTheHistoryRangeAndTheLastSeen() {
+        val d = DevicesModel.rePairDetails(
+            dayDates = listOf("2026-12-01", "2026-11-28", "2026-12-10"),
+            nightDates = listOf("2026-11-29", "2026-12-09"),
+            workoutDates = listOf("2026-11-27"),
+            seenMs = listOf(null, 5_000L, 9_000L, 0L), battery = 83, restored = true,
+        )
+        assertEquals("2026-11-27", d.firstDate)
+        assertEquals("2026-12-10", d.lastDate)
+        assertEquals(3, d.days)
+        assertEquals(2, d.nights)
+        assertEquals(1, d.workouts)
+        assertEquals(6, d.entries)
+        assertEquals(9_000L, d.lastSeenMs)
+        assertEquals(83, d.battery)
+        assertTrue(d.restored)
+        // Nothing stored: no range, never seen; a battery out of range is not known.
+        val none = DevicesModel.rePairDetails(emptyList(), emptyList(), emptyList(), listOf(null, 0L), battery = 0, restored = false)
+        assertEquals(null, none.firstDate)
+        assertEquals(null, none.lastSeenMs)
+        assertEquals(null, none.battery)
+        assertEquals(0, none.entries)
+    }
+
+    @Test fun ofSeveralTheLatestHistoryIsRecommended() {
+        fun c(a: String, last: String?, n: Int, seen: Long? = null) =
+            RePairCandidate(a, a, details = RePairDetails(lastSeenMs = seen, firstDate = last?.let { "2026-11-01" }, lastDate = last, days = n))
+        val older = c("A", "2026-11-30", 40)
+        val latest = c("B", "2026-12-10", 12)
+        assertEquals(latest, DevicesModel.recommended(listOf(older, latest)))
+        // The same last day: the most history.
+        assertEquals(older.copy(details = older.details!!.copy(lastDate = "2026-12-10")),
+            DevicesModel.recommended(listOf(older.copy(details = older.details!!.copy(lastDate = "2026-12-10")), latest)))
+        // None stands out, one only, or details not read yet: none marked.
+        assertEquals(null, DevicesModel.recommended(listOf(c("A", null, 0), c("B", null, 0))))
+        assertEquals(null, DevicesModel.recommended(listOf(latest, latest.copy(address = "C"))))
+        assertEquals(null, DevicesModel.recommended(listOf(latest)))
+        assertEquals(null, DevicesModel.recommended(listOf(latest, RePairCandidate("D", "D"))))
+    }
+
+    @Test fun aPairingJoinsTheOneRestoredWatchNotLinkedHereOnly() {
+        val restored = RePairCandidate(old.address, "GBX-H5600")
+        val removed = RePairCandidate("AA:00:00:00:00:09", "GBX-H5600", removedAtMs = 1L)
+        val yes = { _: String -> true }
+        assertEquals(restored, DevicesModel.restoredMatch(listOf(restored), listOf(new), yes))
+        // A removed watch of the model a backup kept does not stop it.
+        assertEquals(restored, DevicesModel.restoredMatch(listOf(restored, removed), listOf(new), yes))
+        // Not from a restore, linked on this phone, or two cards of the model: asked.
+        assertEquals(null, DevicesModel.restoredMatch(listOf(restored), listOf(new), { false }))
+        assertEquals(null, DevicesModel.restoredMatch(listOf(restored), listOf(new, old.address.lowercase()), yes))
+        assertEquals(null, DevicesModel.restoredMatch(listOf(restored, restored.copy(address = "AA:AA:AA:AA:AA:AA")), listOf(new), yes))
+        assertEquals(null, DevicesModel.restoredMatch(listOf(removed), listOf(new), yes))
+    }
+
     @Test fun lastSyncReadsShort() {
         val now = 10L * 24 * 3_600_000
         assertEquals(DevicesModel.Ago(DevicesModel.AgoUnit.NEVER), DevicesModel.ago(null, now))

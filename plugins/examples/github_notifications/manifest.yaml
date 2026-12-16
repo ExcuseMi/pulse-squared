@@ -1,0 +1,132 @@
+# New GitHub notifications for routines, read only (nothing is marked read on GitHub).
+id: github_notifications
+name: GitHub notifications
+version: 0.3.0
+# The plugin interface version it was written for.
+spi: 0.5.0
+description: New GitHub notifications for your routines, at most 3 at a time of each kind. Checks every 15 minutes and when the watch connects, as often as GitHub allows. The first check only records what is there. A suggested routine puts reviews and mentions on the watch; nothing is sent by itself. Needs a GitHub token with access to notifications; nothing is marked read on GitHub.
+author: ExcuseMi
+permissions:
+  events: [WATCH_CONNECTION_CHANGED]
+  fetch: [api.github.com]
+  storage: true
+  timers: true
+# Each kind of notification is a trigger of its own; the person's routines on it decide what reaches the watch.
+provides:
+  triggers:
+    - id: reviews
+      group: messages
+      shape: event
+      name: t_reviews
+      sentence: t_reviews_s
+      values: [{id: title, type: text, label: v_title}, {id: text, type: text, label: v_text}, {id: repo, type: text, label: v_repo}, {id: kind, type: text, label: v_kind}, {id: subject, type: text, label: v_subject}]
+    - id: updates
+      group: messages
+      shape: event
+      name: t_updates
+      sentence: t_updates_s
+      values: [{id: title, type: text, label: v_title}, {id: text, type: text, label: v_text}, {id: repo, type: text, label: v_repo}, {id: kind, type: text, label: v_kind}, {id: subject, type: text, label: v_subject}]
+    - id: ci
+      group: messages
+      shape: event
+      name: t_ci
+      sentence: t_ci_s
+      values: [{id: title, type: text, label: v_title}, {id: text, type: text, label: v_text}, {id: repo, type: text, label: v_repo}, {id: kind, type: text, label: v_kind}, {id: subject, type: text, label: v_subject}]
+  suggestions:
+    - id: reviews_on_watch
+      group: messages
+      title: sg_reviews
+      about: sg_reviews_about
+      routine:
+        trigger: {key: reviews, args: {}}
+        conditions: [{key: "app:sleep/asleep", not: true}]
+        steps: [{key: "app:watch/message", args: {title: sg_msg_title, text: sg_msg_text}}]
+      asks: []
+settings:
+  - key: token
+    type: secret
+    label: token_label
+    description: token_description
+    shared: true
+    required: true
+  - key: participating
+    type: boolean
+    label: participating_label
+    description: participating_description
+    default: true
+  - key: skip_repos
+    type: text
+    label: skip_label
+    description: skip_description
+    default: ""
+strings:
+  en:
+    token_label: GitHub token
+    token_description: A fine-grained token, or a classic one with the notifications scope. Kept as a secret, never shown or logged.
+    participating_label: Only where I take part
+    participating_description: Only threads you are in (review asked, mentioned, assigned, your own, commented), not all watched repos.
+    t_reviews: Reviews and mentions
+    t_reviews_s: If a review request, mention or assignment comes in on GitHub
+    t_updates: Comments and updates
+    t_updates_s: If a comment, an update of your own thread or a state change comes in on GitHub
+    t_ci: CI
+    t_ci_s: If a CI run (a workflow result) comes in on GitHub
+    v_title: Repo and number
+    v_text: Kind and title
+    v_repo: Repo
+    v_kind: Kind
+    v_subject: Title
+    sg_reviews: Reviews and mentions on the watch
+    sg_reviews_about: A watch message for each new review request, mention or assignment on GitHub, not while asleep
+    sg_msg_title: "{title}"
+    sg_msg_text: "{text}"
+    skip_label: Skip repos
+    skip_description: Comma separated, as owner/name or name. No notification from these.
+    app: GitHub
+    more: "+{count} more"
+    word_review_requested: Review
+    word_mention: Mention
+    word_assign: Assigned
+    word_team_mention: Team
+    word_author: Update
+    word_comment: Comment
+    word_ci_activity: CI
+    word_state_change: State
+    word_security_alert: Security
+    word_other: Update
+  nl:
+    plugin.name: GitHub-meldingen
+    plugin.description: Nieuwe GitHub-meldingen voor je routines, hooguit 3 tegelijk van elke soort. Kijkt elke 15 minuten en als het horloge verbindt, zo vaak als GitHub toestaat. De eerste keer wordt alleen onthouden wat er al is. Een voorgestelde routine zet reviews en vermeldingen op het horloge; vanzelf wordt niets verstuurd. Vraagt een GitHub-token met toegang tot meldingen; niets wordt op GitHub als gelezen gemarkeerd.
+    token_label: GitHub-token
+    token_description: Een fine-grained token, of een klassiek token met de scope notifications. Bewaard als geheim, nooit getoond of gelogd.
+    participating_label: Alleen waar ik meedoe
+    participating_description: Alleen threads waar je bij betrokken bent (review gevraagd, vermeld, toegewezen, van jou, gereageerd), niet alle gevolgde repo's.
+    t_reviews: Reviews en vermeldingen
+    t_reviews_s: Als er een reviewverzoek, vermelding of toewijzing binnenkomt op GitHub
+    t_updates: Reacties en updates
+    t_updates_s: Als er een reactie, een update van je eigen thread of een statuswijziging binnenkomt op GitHub
+    t_ci: CI
+    t_ci_s: Als er een CI-run (een resultaat van een workflow) binnenkomt op GitHub
+    v_title: Repo en nummer
+    v_text: Soort en titel
+    v_repo: Repo
+    v_kind: Soort
+    v_subject: Titel
+    sg_reviews: Reviews en vermeldingen op het horloge
+    sg_reviews_about: Een bericht op het horloge voor elk nieuw reviewverzoek, elke nieuwe vermelding of toewijzing op GitHub, niet tijdens het slapen
+    sg_msg_title: "{title}"
+    sg_msg_text: "{text}"
+    skip_label: Repo's overslaan
+    skip_description: Gescheiden door komma's, als eigenaar/naam of naam. Geen melding van deze.
+    app: GitHub
+    more: "+{count} meer"
+    word_review_requested: Review
+    word_mention: Vermelding
+    word_assign: Toegewezen
+    word_team_mention: Team
+    word_author: Update
+    word_comment: Reactie
+    word_ci_activity: CI
+    word_state_change: Status
+    word_security_alert: Beveiliging
+    word_other: Update

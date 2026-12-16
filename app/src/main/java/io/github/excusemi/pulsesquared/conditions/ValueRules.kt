@@ -93,8 +93,8 @@ object ValueRulesEval {
             "otherwise ${name(r.otherwise)}").joinToString("; ")
 
     /** The next moment a clock condition of any rule may change (a time window's edge, midnight for days). */
-    fun <T> nextEdge(r: ValueRules<T>, now: java.time.LocalDateTime): java.time.LocalDateTime? =
-        r.rules.mapNotNull { RuleRunner.nextEdge(it.rule, now) }.minOrNull()
+    fun <T> nextEdge(r: ValueRules<T>, now: java.time.LocalDateTime, nightSpans: List<io.github.excusemi.pulsesquared.utils.NightGuard.Span>? = null): java.time.LocalDateTime? =
+        r.rules.mapNotNull { RuleRunner.nextEdge(it.rule, now, nightSpans) }.minOrNull()
 }
 
 /**

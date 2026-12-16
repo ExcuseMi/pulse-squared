@@ -75,10 +75,20 @@ object PhoneFacts {
     fun inside(home: Boolean, area: String?): Boolean? {
         val event = if (home) latest(EventKind.HOME_ENTERED) else area?.let { latest(EventKind.AREA_ENTERED, it) }
         if (event != null) return event.kind == EventKind.HOME_ENTERED || event.kind == EventKind.AREA_ENTERED
-        val name = if (home) "home" else area?.let { "area.$it" } ?: return null
-        return Events.context.value.entries[io.github.excusemi.pulsesquared.events.StateNames.key(
-            io.github.excusemi.pulsesquared.plugin.api.ContextScope.PHONE, null, name)]?.field?.value as? Boolean
+        return kept(Events.context.value, placeName(home, area) ?: return null)
     }
+
+    /** Whether the phone is driving: the latest drive event, else the kept context (a drive older than the kept events). */
+    fun driving(): Boolean? =
+        latest(EventKind.DRIVING_STARTED)?.let { it.kind == EventKind.DRIVING_STARTED } ?: kept(Events.context.value, "driving")
+
+    /** The context's name of Home ([home]) or the area [area]: "home", "area.<name>". */
+    fun placeName(home: Boolean, area: String?): String? = if (home) "home" else area?.let { "area.$it" }
+
+    /** The phone's yes/no state [name] in [context] ("home", "driving", "area.<name>"); null: not kept. */
+    fun kept(context: io.github.excusemi.pulsesquared.events.ContextState?, name: String): Boolean? =
+        context?.entries?.get(io.github.excusemi.pulsesquared.events.StateNames.key(
+            io.github.excusemi.pulsesquared.plugin.api.ContextScope.PHONE, null, name))?.field?.value as? Boolean
 
     /** Emits [kind] unless the latest event of its state is the same kind with the same fields; true when emitted. */
     fun post(kind: EventKind, fields: Map<String, EventField>): Boolean {
@@ -90,6 +100,26 @@ object PhoneFacts {
             runCatching { onPlace(area, false, kind == EventKind.AREA_ENTERED) }
         }
         return emitted
+    }
+
+    /** The reason on a place's leave or entry that an edit made, not a move: no routine fires on it ([io.github.excusemi.pulsesquared.providers.core.Trigger.matches]). */
+    const val PLACE_EDITED = "place edited"
+
+    /**
+     * The places went from [before] to [after]: a place the phone is known inside that was removed is left, one that was
+     * renamed is left under its old name and entered under the new one, with [PLACE_EDITED] as the reason. Nobody
+     * moved: the driving detector is not told, and no routine fires.
+     */
+    fun placesEdited(before: List<Place>, after: List<Place>) {
+        for (old in before) {
+            val now = after.firstOrNull { it.id == old.id }
+            if (now != null && now.name == old.name) continue
+            val home = old.id == PhonePlaces.HOME_ID
+            if (home && now != null) continue
+            if (inside(home, if (home) null else old.name) != true) continue
+            PhoneSignals.place(old, false).let { (k, f) -> Events.emit(k, Actor.phone(), f, watch = "", reason = PLACE_EDITED) }
+            if (now != null) PhoneSignals.place(now, true).let { (k, f) -> Events.emit(k, Actor.phone(), f, watch = "", reason = PLACE_EDITED) }
+        }
     }
 
     /** Home (true, [PhonePlaces.HOME_ID]) or an area entered or left: the driving detector hears it ([DrivingDetector.onPlace]). Set by the runtime. */

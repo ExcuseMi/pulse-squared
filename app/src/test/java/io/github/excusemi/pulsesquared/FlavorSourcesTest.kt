@@ -9,12 +9,12 @@ import org.junit.Test
 /**
  * The github build is made of app/src/main, its own folder, the plugin modules and the shared folders app/src/updater
  * and app/src/gms: none of it may hold the testing build's support code (log upload, remote help). That code lives
- * under app/src/testing only. No build, the testing one included, names the testing server's host. There are two
- * flavors (beta and github).
+ * under app/src/testing only. No build, the testing one included, names the testing server's host. There are three
+ * flavors (beta, github and foss); foss has neither the updater nor Google Play services.
  */
 class FlavorSourcesTest {
     private val repo = File("..").canonicalFile
-    private val roots = listOf("app/src/main", "app/src/github", "app/src/updater", "app/src/gms").map { File(repo, it) } +
+    private val roots = listOf("app/src/main", "app/src/github", "app/src/foss", "app/src/updater", "app/src/gms").map { File(repo, it) } +
         (File(repo, "plugins").listFiles().orEmpty().map { File(it, "src/main") }) + File(repo, "plugin-api/src/main")
 
     /** The testing server's host, from where the build reads it (never from the repo); empty where it is not set. */
@@ -62,12 +62,14 @@ class FlavorSourcesTest {
             .startsWith("https://raw.githubusercontent.com/ExcuseMi/pulse-squared/main/"))
         val flavor = File(repo, "app/src/github/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText()
         assertTrue("val definitionsUrl: String = io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL" in flavor)
-        for (f in listOf("github", "testing")) assertTrue(f, "pluginChannelUrl" !in File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText())
+        val foss = File(repo, "app/src/foss/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText()
+        assertTrue("val definitionsUrl: String = io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL" in foss)
+        for (f in listOf("github", "foss", "testing")) assertTrue(f, "pluginChannelUrl" !in File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText())
     }
 
     @Test fun theSupportCodeIsInTheTestingFolder() {
         for (p in listOf("logupload", "remotehelp")) assertTrue(p, File(repo, "app/src/testing/java/io/github/excusemi/pulsesquared/$p").isDirectory)
-        for (f in listOf("github", "testing")) assertTrue(f, File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").isFile)
+        for (f in listOf("github", "foss", "testing")) assertTrue(f, File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").isFile)
     }
 
     /** The updater files live in the shared folder only; main keeps UpdatedReceiver. */
@@ -87,10 +89,10 @@ class FlavorSourcesTest {
         for (s in listOf("java.srcDirs = ['src/testing/java', 'src/updater/java', 'src/gms/java']", "java.srcDirs = ['src/github/java', 'src/updater/java', 'src/gms/java']")) assertTrue(s, s in gradle)
     }
 
-    @Test fun thereAreTwoFlavors() {
+    @Test fun thereAreThreeFlavors() {
         val gradle = File(repo, "app/build.gradle").readText()
         val flavors = gradle.substringAfter("productFlavors {").substringBefore("\n    }")
-        assertEquals(listOf("beta", "github"), Regex("""^        (\w+) \{""", RegexOption.MULTILINE).findAll(flavors).map { it.groupValues[1] }.toList())
+        assertEquals(listOf("beta", "github", "foss"), Regex("""^        (\w+) \{""", RegexOption.MULTILINE).findAll(flavors).map { it.groupValues[1] }.toList())
         assertFalse(File(repo, "app/src/fdroid").exists())
     }
 
@@ -104,6 +106,8 @@ class FlavorSourcesTest {
             .filter { l -> entries.any { it in l } || "update_paths" in l || "\${applicationId}.updates" in l }
         assertEquals(updaterEntries("app/src/testing/AndroidManifest.xml"), updaterEntries("app/src/github/AndroidManifest.xml"))
         assertEquals(6, updaterEntries("app/src/github/AndroidManifest.xml").size)
+        // The foss build has no updater: none of its entries.
+        assertEquals(emptyList<String>(), updaterEntries("app/src/foss/AndroidManifest.xml"))
         // The updater's texts live in its folder.
         for (lang in listOf("values", "values-nl")) {
             val misc = File(repo, "app/src/main/res/$lang/strings_misc.xml").readText()
@@ -121,6 +125,28 @@ class FlavorSourcesTest {
         assertFalse(release, "signingConfigs.testApk" in release)
         val github = gradle.substringAfter("        github {").substringBefore("\n        }")
         assertFalse(github, "signingConfig" in github)
-        assertTrue("preGithubReleaseBuild" in gradle && "throw new GradleException(message)" in gradle)
+        val foss = gradle.substringAfter("        foss {").substringBefore("\n        }")
+        assertFalse(foss, "signingConfig" in foss)
+        assertTrue("pre(Github|Foss)ReleaseBuild" in gradle && "throw new GradleException(message)" in gradle)
+    }
+
+    /**
+     * The foss build is made of main and its own folder only: no updater, no Google Play services (no dependency, no
+     * import, no Play services permission), its own sensing and an APK check after every foss build.
+     */
+    @Test fun theFossBuildHasNoUpdaterAndNoPlayServices() {
+        val gradle = File(repo, "app/build.gradle").readText()
+        val sets = gradle.substringAfter("    sourceSets {").substringBefore("\n    }")
+        val foss = sets.substringAfter("        foss {").substringBefore("\n        }")
+        assertEquals(listOf("java.srcDirs = ['src/foss/java']", "res.srcDirs = ['src/foss/res']"), foss.lines().map { it.trim() }.filter { it.isNotEmpty() })
+        assertFalse(Regex("""(?m)^\s*(implementation|fossImplementation)\(libs\.play""").containsMatchIn(gradle))
+        assertFalse("fossImplementation" in gradle)
+        val google = Regex("""com\.google\.(android\.gms|firebase)""")
+        val dir = File(repo, "app/src/foss")
+        val found = dir.walkTopDown().filter { it.isFile && google.containsMatchIn(it.readText()) }.map(::rel).toList()
+        assertEquals(emptyList<String>(), found)
+        assertTrue(File(repo, "app/src/foss/java/io/github/excusemi/pulsesquared/phoneevents/PlatformSensing.kt").isFile)
+        assertTrue("REQUEST_INSTALL_PACKAGES" !in File(dir, "AndroidManifest.xml").readText())
+        assertTrue("tasks.register(\"checkFoss\${type}\", CheckFossApk)" in gradle && "finalizedBy(check)" in gradle)
     }
 }

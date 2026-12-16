@@ -7,7 +7,6 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.providers.builtin.ntfy.PrefsKeyValueStore
-import java.time.LocalTime
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -20,13 +19,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object MessagesRunner {
     const val OWNER = "messages"
-    /** The accounts' preference file: never in a backup, an export or Remote help. */
+    /** The accounts' preference file: never in a backup or an export; Remote help may restore a value (its `secrets`), never read one. */
     const val SECRETS = "message_secrets"
 
     /** The network; tests give a fake. */
     @Volatile var transport: HttpTransport = OkHttpTransport()
 
-    /** How long a location may be old to fill {near}, {distance} and {eta}. */
+    /** How long a location may be old to fill {near} and {distance}. */
     const val FRESH_MS = 5 * 60 * 1000L
 
     /** The step's preview takes a location up to this old (the last known one) rather than asking for a new fix. */
@@ -104,29 +103,82 @@ object MessagesRunner {
         }
     }
 
+    /** While driving the location may be only this old: a minute at speed is a kilometre or more. */
+    const val DRIVING_FRESH_MS = 60 * 1000L
+
+    /** How old a location may be: [freshMs], at most [DRIVING_FRESH_MS] while driving (not for the preview, [staleOk]). */
+    fun freshFor(drivingNow: Boolean, freshMs: Long = FRESH_MS, staleOk: Boolean = false): Long =
+        if (!staleOk && drivingNow) minOf(freshMs, DRIVING_FRESH_MS) else freshMs
+
     /**
-     * The placeholders' values now: a location younger than [FRESH_MS] or one quick current fix (10 s); null without
-     * location access or a fix. {near}: a place of the person's, else the town or district; {distance}: straight to Home;
-     * {eta}: by driving or walking speed.
+     * The placeholders' values now: a location younger than [freshFor] or one quick current fix (10 s; without one a
+     * last known under [FRESH_MS]); null without location access or a fix. {near}: a place of the person's, else the
+     * town or district; {distance}: straight to the centre of the step's place [zoneId] (null: Home). One log line when
+     * [log] (a send, not the preview).
      */
-    suspend fun placeholderValues(c: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = false, travel: Travel = Travel.AUTO): Map<String, String>? {
-        if (!io.github.excusemi.pulsesquared.watch.LastSeenAndroid.granted(c)) return null
-        val fix = io.github.excusemi.pulsesquared.watch.LastSeenAndroid.fix(c, freshMs, staleOk = staleOk) ?: return null
-        val places = runCatching { PhonePlaces.of(c).all() }.getOrDefault(emptyList())
-        val homeName = c.getString(R.string.msg_ph_home)
-        var near = MessagePlaceholders.near(fix.lat, fix.lon, places, homeName, null)
-        if (near == null) near = MessagePlaceholders.near(fix.lat, fix.lon, emptyList(), homeName, areaName(c, fix.lat, fix.lon))
-        val home = places.firstOrNull { it.id == PhonePlaces.HOME_ID }
-        val km = home?.let { MessagePlaceholders.distanceKm(fix.lat, fix.lon, it.lat, it.lon) }
+    suspend fun placeholderValues(c: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = false, zoneId: String? = null, log: Boolean = !staleOk): Map<String, String>? {
+        val say: ((String) -> Unit)? = if (log) { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) } else null
+        if (!io.github.excusemi.pulsesquared.watch.LastSeenAndroid.granted(c)) {
+            say?.invoke("Message placeholders: no location access, left out")
+            return null
+        }
         val driving = runCatching {
             io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.settings(c).state(io.github.excusemi.pulsesquared.phoneevents.PhoneSource.DRIVING).on &&
-                io.github.excusemi.pulsesquared.phoneevents.PhoneStatus.of(io.github.excusemi.pulsesquared.events.Events.events.value).driving == true
+                io.github.excusemi.pulsesquared.phoneevents.PhoneStatus.of(io.github.excusemi.pulsesquared.events.Events.events.value, io.github.excusemi.pulsesquared.events.Events.context.value).driving == true
         }.getOrDefault(false)
-        val locale = c.resources.configuration.locales[0] ?: Locale.getDefault()
-        val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.value
-        val dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val mode = Travel.resolve(travel, driving, io.github.excusemi.pulsesquared.events.Events.events.value, dayStart)
-        return MessagePlaceholders.values(Whereabouts(near, km, driving, mode), LocalTime.now(), miles, io.github.excusemi.pulsesquared.utils.AppClock.hour24(c), locale)
+        val fresh = freshFor(driving, freshMs, staleOk)
+        val fix = io.github.excusemi.pulsesquared.watch.LastSeenAndroid.fix(c, fresh, staleOk = staleOk, fallbackMs = if (staleOk) 0 else FRESH_MS)
+        val places = runCatching { PhonePlaces.of(c).all() }.getOrDefault(emptyList())
+        val homeName = c.getString(R.string.msg_ph_home)
+        val accuracy = fix?.accuracyM?.toDouble()
+        val near = fix?.let { f ->
+            // A coarse position (approximate location only) may be kilometres off: not matched to a small place of the person's.
+            (if (coarse(accuracy)) null else MessagePlaceholders.near(f.lat, f.lon, places, homeName, null))
+                ?: MessagePlaceholders.near(f.lat, f.lon, emptyList(), homeName, areaName(c, f.lat, f.lon))
+        }
+        return placeholderValues(PlaceholderInputs(
+            fix = fix?.let { it.lat to it.lon }, accuracyM = accuracy, zone = zoneOf(places, zoneId), near = near,
+            miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.value, locale = c.resources.configuration.locales[0] ?: Locale.getDefault(),
+        ), say)
+    }
+
+    /** The step's place [zoneId] among [places]; none kept, or one since removed: Home (null without one). */
+    fun zoneOf(places: List<io.github.excusemi.pulsesquared.phoneevents.Place>, zoneId: String?): io.github.excusemi.pulsesquared.phoneevents.Place? =
+        places.firstOrNull { it.id == zoneId } ?: places.firstOrNull { it.id == PhonePlaces.HOME_ID }
+
+    /** What one reading of the placeholders is made from ([fix]: lat to lon, [accuracyM] its doubt; [zone]: the place {distance} is to), without Android. */
+    data class PlaceholderInputs(
+        val fix: Pair<Double, Double>?, val zone: io.github.excusemi.pulsesquared.phoneevents.Place?, val near: String?,
+        val miles: Boolean = false, val locale: Locale = Locale.getDefault(), val accuracyM: Double? = null,
+    )
+
+    /** A position doubted by more than this (approximate location only) gives the distance in whole km and no place of the person's as {near}. */
+    const val COARSE_M = 500.0
+
+    fun coarse(accuracyM: Double?): Boolean = accuracyM != null && accuracyM > COARSE_M
+
+    /**
+     * The values from [i] (null: no fix), and one line to [log]: the distance (0.1 km) and to which place (Home, or
+     * "a place" for another, never its name). Never the message's text or coordinates.
+     */
+    fun placeholderValues(i: PlaceholderInputs, log: ((String) -> Unit)?): Map<String, String>? {
+        val fix = i.fix ?: run {
+            log?.invoke("Message placeholders: no current location, left out")
+            return null
+        }
+        val km = i.zone?.let { MessagePlaceholders.distanceKm(fix.first, fix.second, it.lat, it.lon) }
+        val values = MessagePlaceholders.values(Whereabouts(i.near, km), i.miles, i.locale).let { v ->
+            // A coarse position: no tenths it cannot give.
+            if (km != null && coarse(i.accuracyM)) v + (MessagePlaceholders.DISTANCE to MessagePlaceholders.wholeDistanceText(km, i.miles)) else v
+        }
+        val to = if (i.zone?.id == PhonePlaces.HOME_ID) "Home" else "a place"
+        log?.invoke(buildString {
+            append("Message placeholders: ")
+            if (km == null) append("no place set: no distance")
+            else append(String.format(Locale.ROOT, "%.1f", km)).append(" km straight to ").append(to)
+            if (i.accuracyM != null && coarse(i.accuracyM)) append(" (approximate location)")
+        })
+        return values
     }
 
     /** The town and district from Android's Geocoder; null without one or an answer in 10 s. */

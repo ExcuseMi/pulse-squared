@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertTextEquals
 import io.github.excusemi.pulsesquared.MainBottomBar
 import io.github.excusemi.pulsesquared.R
@@ -134,7 +135,12 @@ class S09UiScreensTest : ScreenshotTest() {
         )
         snap("multi_cards_same_model", false) { DevicesContent(ui, DevicesActions()) }
         val t = texts()
-        assertTrue(t, "83" in t && "47" in t && "61" in t)
+        // Each card its own battery: the H5600 pair as the watch's bars, a glyph that says them (83 = 4 bars, 47 = 2 bars),
+        // the GMW-B5000 in percent.
+        assertTrue(t, "61%" in t && "bars" !in t)
+        listOf("Watch battery 4 bars", "Watch battery 2 bars").forEach {
+            composeRule.onNodeWithContentDescription(it, useUnmergedTree = true).assertExists()
+        }
         assertEquals(t, 2, Regex(Regex.escape(str(R.string.multi_role_always))).findAll(t).count())
         assertEquals(t, 1, Regex(Regex.escape(str(R.string.multi_role_when_asked))).findAll(t).count())
     }

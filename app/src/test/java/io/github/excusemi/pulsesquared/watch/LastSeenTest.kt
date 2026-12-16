@@ -59,6 +59,37 @@ class LastSeenTest {
         assertEquals(LastSeenPoint(1_000_000L, dropped = true), store.last("gshock-a"))
     }
 
+    /** A screen reading as the link ends sees the end, not the connect before it, while the fix is still coming. */
+    @Test fun theLinksEndIsStoredBeforeTheFixComes() = runBlocking {
+        recorder.record("gshock-a", dropped = false)
+        clock = 1_360_000L
+        var seenDuringFix: LastSeenPoint? = null
+        var writes = 0
+        val r = LastSeenRecorder(store, { true }, { seenDuringFix = store.last("gshock-a"); PhoneFix(50.8467, 4.3525, 30f) }, { _, _ -> "Brussels" }, { clock },
+            onWritten = { writes++ })
+        r.record("gshock-a", dropped = true)
+        assertEquals(LastSeenPoint(1_360_000L, dropped = true), seenDuringFix)
+        assertEquals(LastSeenPoint(1_360_000L, 50.8467, 4.3525, 30f, "Brussels", dropped = true), store.last("gshock-a"))
+        assertEquals("the time, then its position in its place", listOf(1_000_000L, 1_360_000L), store.points("gshock-a").map { it.atMs })
+        assertEquals(2, writes)
+    }
+
+    /** A kept session: connect, the link drops (stored then), the session closes later: last seen stays the drop. */
+    @Test fun aSessionClosingAfterItsLinkDroppedKeepsTheDropsTime() = runBlocking {
+        recorder.record("gshock-a", dropped = false)
+        clock = 1_098_000L
+        recorder.record("gshock-a", dropped = true)
+        clock = 1_900_000L
+        assertNull("no second drop", recorder.record("gshock-a", dropped = true))
+        assertEquals(1_098_000L, store.last("gshock-a")!!.atMs)
+        // Back on the kept session, then a new drop is stored again.
+        clock = 2_000_000L
+        recorder.record("gshock-a", dropped = false)
+        clock = 2_100_000L
+        recorder.record("gshock-a", dropped = true)
+        assertEquals(LastSeenPoint(2_100_000L, 50.8467, 4.3525, 30f, "Brussels", dropped = true), store.last("gshock-a"))
+    }
+
     @Test fun theLineNamesThePlaceOrTheCoordinatesOrOnlyTheTime() {
         val day = LocalDate.of(2026, 11, 25)
         val at = day.atTime(14, 32).toInstant(ZoneOffset.UTC).toEpochMilli()

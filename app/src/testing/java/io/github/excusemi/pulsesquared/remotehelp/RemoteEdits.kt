@@ -139,45 +139,4 @@ object RemoteEdits {
 
     /** The one-off days of alarms that are gone are gone too. */
     fun oneOffsOf(oneOffs: List<OneOff>, alarms: List<WakeAlarm>): List<OneOff> = oneOffs.filter { o -> o.alarmId == null || alarms.any { it.id == o.alarmId } }
-
-    /**
-     * A calendar's reminder setup after `{"patch": {k: v}}`, keys: on, leadMinutes (minutes before the start,
-     * 0..[CalendarSetup.MAX_LEAD]: one number, a list "10,0" or a JSON list, at most [CalendarSetup.MAX_LEADS], each its own reminder),
-     * eveningBefore, eveningMinutes, allDay, waitUntil (start|end|morning), remindOn (watch|phone|both),
-     * earlyHomeMinutes (one of [CalendarSetup.EARLY_HOME]). Anything else, or a value out of range, is refused.
-     */
-    fun calendarSetup(before: io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarSetup, args: JsonObject):
-        Result<io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarSetup> = runCatching {
-        val patch = args.get("patch")?.takeIf { it.isJsonObject }?.asJsonObject ?: error("no patch")
-        require(patch.size() > 0) { "empty patch" }
-        var s = before
-        fun bool(e: JsonElement): Boolean = e.asJsonPrimitive.let { p -> if (p.isBoolean) p.asBoolean else p.asString.lowercase().let { v -> require(v in setOf("true", "false", "on", "off")) { "not a yes/no: $v" }; v == "true" || v == "on" } }
-        fun int(e: JsonElement): Int = e.asJsonPrimitive.let { p -> if (p.isNumber) p.asInt else p.asString.toIntOrNull() ?: error("not a number: ${p.asString}") }
-        /** One number, "10,0" or [10, 0]: each 0..MAX_LEAD, at most MAX_LEADS, each once. */
-        fun leads(v: JsonElement): List<Int> {
-            val C = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarSetup.Companion
-            val list = if (v.isJsonArray) v.asJsonArray.map(::int)
-                else if (v.asJsonPrimitive.isNumber) listOf(v.asInt)
-                else v.asString.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: error("leadMinutes: not a number: $it") }
-            require(list.isNotEmpty()) { "leadMinutes: at least one" }
-            require(list.all { it in 0..C.MAX_LEAD }) { "leadMinutes: each 0..${C.MAX_LEAD}" }
-            require(list.distinct().size <= C.MAX_LEADS) { "leadMinutes: at most ${C.MAX_LEADS}" }
-            return C.leads(list)
-        }
-        for ((k, v) in patch.entrySet()) {
-            require(v.isJsonPrimitive || (k == "leadMinutes" && v.isJsonArray)) { "$k: not a value" }
-            s = when (k) {
-                "on" -> s.copy(on = bool(v))
-                "leadMinutes" -> s.copy(leads = leads(v))
-                "eveningBefore" -> s.copy(eveningBefore = bool(v))
-                "eveningMinutes" -> int(v).also { require(it in 0 until 24 * 60) { "eveningMinutes: 0..1439" } }.let { s.copy(eveningMinutes = it) }
-                "allDay" -> s.copy(allDay = bool(v))
-                "waitUntil" -> io.github.excusemi.pulsesquared.providers.builtin.calendar.WaitUntil.entries.firstOrNull { it.key == v.asString } ?.let { s.copy(waitUntil = it) } ?: error("waitUntil: start, end or morning")
-                "remindOn" -> io.github.excusemi.pulsesquared.providers.core.RemindOn.entries.firstOrNull { it.key == v.asString }?.let { s.copy(remindOn = it) } ?: error("remindOn: watch, phone or both")
-                "earlyHomeMinutes" -> int(v).also { require(it in io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarSetup.EARLY_HOME) { "earlyHomeMinutes: one of ${io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarSetup.EARLY_HOME}" } }.let { s.copy(earlyHomeMinutes = it) }
-                else -> error("unknown key $k")
-            }
-        }
-        s
-    }
 }

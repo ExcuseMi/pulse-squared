@@ -305,10 +305,11 @@ class SessionManager @Inject constructor(
         reason: String = "Watch disconnected",
         isError: Boolean = false,
         address: String? = null,
+        cause: String = "",
     ) {
         synchronized(lock) {
             keyed(device, address)?.let { key ->
-                onWatchDisconnected(key, device, reason, isError)
+                onWatchDisconnected(key, device, reason, isError, cause)
                 return
             }
             if (_sessions.value.values.count { it.isActive } > 1) {
@@ -319,7 +320,7 @@ class SessionManager @Inject constructor(
             val current = _currentSession.value
 
             if (current == null) {
-                createSession(device).close(reason, device, isError)
+                createSession(device).close(reason, device, isError, cause)
                 return
             }
             if (!current.isActive) {
@@ -338,18 +339,19 @@ class SessionManager @Inject constructor(
                 }
                 return
             }
-            current.close(reason, device, isError)
+            current.close(reason, device, isError, cause)
         }
     }
 
     /**
      * An error the user should be told about. Closes the session with [reason] (blank means "use
      * the default message") and releases the connection. Components call this instead of
-     * broadcasting an "Error" event.
+     * broadcasting an "Error" event. [error]: what failed, named in the App log (not on screen).
      */
-    fun onError(reason: String = "", address: String? = null) {
-        if (!address.isNullOrBlank()) AppLog.log(LogSource.App, "Session: ${WatchLabel.of(address)} error${reason.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()}")
-        onDisconnected(reason = reason, isError = true, address = address)
+    fun onError(reason: String = "", address: String? = null, error: Throwable? = null) {
+        val cause = errorText(error)
+        if (!address.isNullOrBlank()) AppLog.log(LogSource.App, "Session: ${WatchLabel.of(address)} error (${closeWhy(reason, cause)})")
+        onDisconnected(reason = reason, isError = true, address = address, cause = cause)
     }
 
     /**
@@ -371,13 +373,13 @@ class SessionManager @Inject constructor(
         activeSession?.let { it.state.value.watch.address.ifBlank { it.device?.address.orEmpty() } }?.takeIf { it.isNotBlank() }
 
     /** [onDisconnected] of one watch: the other watches' sessions stay. */
-    private fun onWatchDisconnected(key: String, device: BluetoothDevice?, reason: String, isError: Boolean) {
+    private fun onWatchDisconnected(key: String, device: BluetoothDevice?, reason: String, isError: Boolean, cause: String = "") {
         val session = _sessions.value[key] ?: activeOf(key)
         if (session == null) {
             // No session yet: one is made and closed, so the failure reason is still observable.
             Session(id = UUID.randomUUID().toString(), repository = repository, device = device, keyed = true).also {
                 _sessions.value = _sessions.value + (key to it)
-                it.close(reason, device, isError)
+                it.close(reason, device, isError, cause)
             }
             refocus()
             return
@@ -394,9 +396,9 @@ class SessionManager @Inject constructor(
             }
             return
         }
-        AppLog.log(LogSource.App, "Session: ${WatchLabel.of(key)} ended ($reason)" +
+        AppLog.log(LogSource.App, "Session: ${WatchLabel.of(key)} ended (${closeWhy(reason, cause)})" +
             if (io.github.excusemi.pulsesquared.sync.HeldVisits.holds(key)) "; it was held, its next appearance is a new visit" else "")
-        session.close(reason, device, isError)
+        session.close(reason, device, isError, cause)
         refocus()
     }
 

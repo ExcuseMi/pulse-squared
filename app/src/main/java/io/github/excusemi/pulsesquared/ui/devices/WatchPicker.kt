@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.session.OpenOnConnect
 import io.github.excusemi.pulsesquared.session.WatchStatus
-import io.github.excusemi.pulsesquared.ui.battery.batteryColor
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 
 /** One watch in the picker: its name, connection and battery (null: no reading). */
-data class PickerWatch(val address: String, val name: String, val status: WatchStatus, val battery: Int? = null)
+data class PickerWatch(val address: String, val name: String, val status: WatchStatus, val battery: Int? = null) {
+    /** The H5600 family: its level as the watch shows it ("4 bars"). */
+    val steps: Boolean get() = io.github.excusemi.pulsesquared.battery.BatteryScale.isH5600(name)
+}
 
 /** The top bar chip's sheet (several watches): the watches, one tap opens one; the Battery page and the Watches page. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,7 +73,12 @@ fun WatchPicker(
                 onClick = { onPick(w.address) },
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        w.battery?.let { Text("$it%", style = MaterialTheme.typography.labelLarge, color = batteryColor(io.github.excusemi.pulsesquared.battery.BatteryLevel.of(it))) }
+                        // The H5600 family: the glyph alone, a screen reader gets the word.
+                        w.battery?.let {
+                            if (w.steps) io.github.excusemi.pulsesquared.ui.battery.BatteryGlyph(it, true, ink = MaterialTheme.colorScheme.onSurfaceVariant,
+                                description = io.github.excusemi.pulsesquared.ui.battery.batterySpoken(it, true))
+                            else Text(io.github.excusemi.pulsesquared.battery.BatteryScale.text(androidx.compose.ui.platform.LocalContext.current.resources, it, false), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                        }
                         if (mine) {
                             Spacer(Modifier.width(8.dp))
                             Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.multi_picker_shown), tint = MaterialTheme.colorScheme.primary)
@@ -81,8 +88,8 @@ fun WatchPicker(
                 modifier = Modifier.testTag("$WATCH_PICKER_TAG:${w.address.uppercase()}"),
             )
         }
-        onBattery?.let { SwListRow(stringResource(R.string.battery_page_title), icon = Icons.Filled.BatteryStd, onClick = it, modifier = Modifier.testTag(WATCH_PICKER_BATTERY_TAG)) }
-        SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, onClick = onAllWatches, modifier = Modifier.testTag(WATCH_PICKER_ALL_TAG))
+        onBattery?.let { SwListRow(stringResource(R.string.battery_page_title), icon = Icons.Filled.BatteryStd, opens = true, onClick = it, modifier = Modifier.testTag(WATCH_PICKER_BATTERY_TAG)) }
+        SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, opens = true, onClick = onAllWatches, modifier = Modifier.testTag(WATCH_PICKER_ALL_TAG))
     }
 }
 

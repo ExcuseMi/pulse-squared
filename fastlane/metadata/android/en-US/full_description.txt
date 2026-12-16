@@ -1,0 +1,43 @@
+Pulse Squared is an Android app for G-Shock H5600 watches (DW-H5600, GBX-H5600, GM-H5600). It reads health data from the watch, sets the watch up and changes its settings by itself as your day goes. Other models are refused. Not affiliated with Casio.
+
+Still in the testing phase: things may break or change between versions.
+
+<b>Today</b>
+<ul>
+<li>Steps, energy, active time, floors, heart rate now and at rest, blood oxygen, breathing</li>
+<li>Trends per week, month, 3 months and year; cardio load; morning readiness</li>
+</ul>
+
+<b>Workouts</b>
+<ul>
+<li>Workouts read from the watch with laps, charts, records and heart rate zones</li>
+<li>Phone GPS during a workout, route map (OpenStreetMap), export as GPX, TCX, FIT or CSV</li>
+<li>The watch's workout settings per sport, interval timer</li>
+</ul>
+
+<b>Sleep</b>
+<ul>
+<li>Nights from the watch: score, stages, heart rate and heart rate variability</li>
+<li>Night recovery, sleep rhythm, a wake-up window alarm</li>
+</ul>
+
+<b>Routines</b>
+<ul>
+<li>Watch face, light, hourly signal, step reminder and more that follow the time, your calendar, home and areas, Do Not Disturb or the weather</li>
+<li>"When this happens, do that" routines: buzz the watch, send a message to it, ring the phone, Home Assistant and plugin actions</li>
+<li>Nothing new is on by default</li>
+</ul>
+
+<b>Watch</b>
+<ul>
+<li>Alarms, world time, tide, calendar reminders, watch faces and the watch's settings</li>
+<li>Several watches at once, each with its own data and settings</li>
+<li>Plugins, Home Assistant, MQTT, ntfy, Telegram, TRMNL</li>
+</ul>
+
+<b>Privacy</b>
+No analytics, no crash reporting, no account. Health data stays on the phone. The app contacts GitHub (the plugin list, watch definitions), Open-Meteo (tide, surf and wind, only when those are on), OpenStreetMap (route map tiles), time servers for the watch's time, and only the services you set up yourself.
+
+This build is free software only: no Google Play services and no built-in updater. Phone location comes from Android itself; driving is detected with Android Auto only, and sleep detection by the phone is not in this build.
+
+Built on Ivo Zivkov's GShockAPI. Apache License 2.0.

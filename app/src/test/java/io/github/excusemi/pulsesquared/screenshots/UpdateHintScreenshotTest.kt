@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.excusemi.pulsesquared.MainTopActions
 import io.github.excusemi.pulsesquared.R
@@ -59,6 +60,18 @@ class UpdateHintScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag(SETTINGS_ACTION_TAG).assertExists()
         unseen = false
         composeRule.onNodeWithTag(NEW_DOT_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** With the dot App settings opens About (its Version group with the update on top); without it the settings list. */
+    @Test(timeout = 60_000) fun theGearOpensAboutWhileTheDotShows() {
+        var unseen by androidx.compose.runtime.mutableStateOf(true)
+        val opened = mutableListOf<String>()
+        composeRule.setContent { CompositionLocalProvider(LocalHostedBack provides true) { SwScreen("x", actions = { MainTopActions(newUpdate = unseen) { opened += it } }) {} } }
+        composeRule.onNodeWithTag(SETTINGS_ACTION_TAG).performClick()
+        unseen = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(SETTINGS_ACTION_TAG).performClick()
+        org.junit.Assert.assertEquals(listOf(io.github.excusemi.pulsesquared.Screens.About.route, io.github.excusemi.pulsesquared.Screens.Settings.route), opened)
     }
 
     @Test(timeout = 60_000) fun theRowShowsWhatsNew() {

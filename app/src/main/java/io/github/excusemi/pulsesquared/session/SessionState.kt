@@ -26,8 +26,11 @@ sealed interface SessionPhase {
     data object Connecting : SessionPhase
     /** [entryReason] is the screen the connection is on; see [Session.enterMainNavigation]. */
     data class Ready(val entryReason: EntryReason = EntryReason.NORMAL) : SessionPhase
-    /** [isError] marks a failure the user should be told about; [reason] may then be blank. */
-    data class Closed(val reason: String = "", val isError: Boolean = false) : SessionPhase
+    /**
+     * [isError] marks a failure the user should be told about; [reason] may then be blank. [cause]: what failed, for the
+     * App log only (an exception's message or class), blank when not known.
+     */
+    data class Closed(val reason: String = "", val isError: Boolean = false, val cause: String = "") : SessionPhase
 }
 
 /**

@@ -121,7 +121,7 @@ object WakeUpRuntime {
         val store = WakeUpStore(context)
         val alarm = store.wake().state.alarm
         return WakeUpMachine(s.snoozes, watchFirst = true, heavySleeper = store.heavyFor(alarm), watchConnected = watchReachable(context),
-            awakeCheck = store.awakeCheckFor(alarm)) {
+            awakeCheck = store.awakeCheckFor(alarm), phoneAfter = s.phoneAfter) {
             WakeUpProof.choose(
                 s.proof, s.steps, s.watchPresses,
                 canSteps = canCountSteps(context),
@@ -139,10 +139,7 @@ object WakeUpRuntime {
     )
 
     /** What the status bar's alarm icon opens: the Alarms page of the app. */
-    internal fun show(context: Context): PendingIntent = PendingIntent.getActivity(
-        context, 40, context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    internal fun show(context: Context): PendingIntent = WakeUpOpen.pending(context, 40)
 
     /** The exact job that writes the watch's alarms at [at] (null cancels it). */
     fun watchJob(context: Context, at: Instant?) {
@@ -184,20 +181,23 @@ object WakeUpRuntime {
 
     /**
      * Plans the next wake-up on the phone, then the watch (written in the watch sync's own scope when connected). A
-     * window that is open already opens now. Quick: preferences, the calendars and the alarm manager. [why]: who asked,
-     * for the watch's line in the App log; [watch] false: the caller writes the watch itself.
+     * window that is open already opens now. Quick: preferences, the calendars and the alarm manager. [why]: what changed
+     * (a calendar, the settings, the holiday, the start), for the watch's line in the App log; [watch] false: the caller
+     * writes the watch itself. The watch check it asks for is left out when one just ran for the same plan.
      */
-    fun replan(context: Context, now: ZonedDateTime = ZonedDateTime.now(), why: String = "the wake-up plan made again", watch: Boolean = true): WakeUpScheduler.Result {
+    fun replan(context: Context, now: ZonedDateTime = ZonedDateTime.now(), why: String = "no cause given", watch: Boolean = true): WakeUpScheduler.Result {
         val app = context.applicationContext
         val c = controller(app)
         // While the service runs it owns the state (a heavy sleeper may ring for hours).
         if (!WakeUpService.running) expireStale(app, c)
+        notePassed(app, now.toInstant())
         val i = inputs(app, now)
         val result = WakeUpScheduler(SchedulerPort(app)).replan(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(app).wake().lastFired, WakeUpStore(app).skipped())
         val next = (result as? WakeUpScheduler.Result.Planned)?.next ?: (result as? WakeUpScheduler.Result.NotAllowed)?.next
         next?.let { WakeUpStore(app).markHeavy(it.instant, it.heavy); WakeUpStore(app).markAwakeCheck(it.instant, it.awakeCheck) }
+        WakeUpStore(app).let { it.planned = WakeResults.keepPlanned(it.planned, next?.instant, it.wake().lastFired, now.toInstant()) }
         // A restart before the first unlock: the alarm is set and rung from this copy ([LockedWakeUp]).
-        LockedWakeUp.save(app, bootCopy(result, WakeUpStore(app).load().sound))
+        LockedWakeUp.save(app, bootCopy(result, WakeUpStore(app).load().lockedSound))
         // No exact alarms allowed: set anyway (it may be late), a notification until it is allowed.
         LateAlarmNotice.update(app, result is WakeUpScheduler.Result.NotAllowed)
         noteSkipped(app, now, i)
@@ -205,7 +205,7 @@ object WakeUpRuntime {
             val phone = next.level == WakeLevel.WATCH_THEN_PHONE
             main.post { c.handle(WakeEvent.Window(next.instant, phone)) }
         }
-        if (watch) SmartAlarmRunner.replanAsync(app, why)
+        if (watch) SmartAlarmRunner.replanAsync(app, "the wake-up plan made again: $why", coalesce = true)
         // The evening before the alarm: is the watch connected ([EveningCheck]).
         io.github.excusemi.pulsesquared.services.EveningCheck.plan(app)
         return result
@@ -247,11 +247,14 @@ object WakeUpRuntime {
     }.getOrDefault(null to null)
 
     /** Whether you are up for the morning now ([AlarmSkip.up]): readiness need not wait for a later alarm then. */
-    fun upNow(context: Context, now: Instant = Instant.now()): Boolean {
+    fun upNow(context: Context, now: Instant = Instant.now()): Boolean = upSince(context, now) != null
+
+    /** When the phone saw you wake, when you are up for the morning now ([AlarmSkip.up]); null: not up. */
+    fun upSince(context: Context, now: Instant = Instant.now()): Instant? {
         val app = context.applicationContext
         val (asleep, woke) = phoneSleep(app)
         val zone = ZoneId.systemDefault()
-        return AlarmSkip.up(now, nightOverAt(app, zone), woke, asleep, zone, activeAt())
+        return woke.takeIf { AlarmSkip.up(now, nightOverAt(app, zone), woke, asleep, zone, activeAt()) }
     }
 
     /**
@@ -286,7 +289,7 @@ object WakeUpRuntime {
         }
         runCatching { Events.emit(EventKind.PLUGIN_STATUS_CHANGED, Actor.app(), mapOf(EventText.MESSAGE to EventField(line.second), EventText.LOG to EventField(""))) }
         // The phone's alarm and the watch's backup follow; the night is over by then, so the watch may be written.
-        main.post { runCatching { replan(app) }.onFailure { Timber.w(it, "Wake-up: planning after up or asleep again failed") } }
+        main.post { runCatching { replan(app, why = if (step is SkipStep.Skip) "up before the alarm" else "asleep again") }.onFailure { Timber.w(it, "Wake-up: planning after up or asleep again failed") } }
         // Up: readiness need not wait for this alarm.
         if (step is SkipStep.Skip) io.github.excusemi.pulsesquared.insights.InsightsRunner.trigger(app)
     }
@@ -329,7 +332,7 @@ object WakeUpRuntime {
     fun replanForCalendars(context: Context) {
         val app = context.applicationContext
         if (WakeUpStore(app).alarms().none { it.on && it.appointment != null }) return
-        main.post { runCatching { replan(app) }.onFailure { Timber.w(it, "Wake-up: planning after the calendars failed") } }
+        main.post { runCatching { replan(app, why = "a calendar changed") }.onFailure { Timber.w(it, "Wake-up: planning after the calendars failed") } }
     }
 
     private class AndroidPort(private val context: Context) : WakeUpController.Port {
@@ -354,6 +357,9 @@ object WakeUpRuntime {
 
         override fun record(r: WakeUpRecord) {
             WakeUpStore(context).record(r)
+            // The alarm's one result line; the morning's steps are noted before its record.
+            val on = runCatching { WakeResults.rangOn(WakeUpStore(context).mornings().firstOrNull { it.alarm.toEpochMilli() == r.alarm.toEpochMilli() }) }.getOrNull()
+            AppLog.log(LogSource.App, "Wake-up result: ${clock(context, r.alarm)} alarm, " + (on?.let { "rang on ${it.name.lowercase()}" } ?: "nothing rang") + (r.up?.let { ", awake at ${clock(context, it)}" } ?: ", no sign of being up"))
             // The morning's wake-up is done (also turned off without a sign of being up): readiness may go now.
             io.github.excusemi.pulsesquared.insights.InsightsRunner.trigger(context)
             val text = recordLine(context, r)
@@ -372,10 +378,11 @@ object WakeUpRuntime {
 
         override fun missed(alarm: Instant) {
             AppLog.log(LogSource.App, "Wake-up: alarm came too late, not rung")
+            AppLog.log(LogSource.App, "Wake-up result: ${clock(context, alarm)} alarm, missed: it came too late (the phone was off or asleep)")
             WakeUpNotifications.info(context, context.getString(R.string.wakeup_missed_title), context.getString(R.string.wakeup_missed_text, clock(context, alarm)))
         }
 
-        override fun replan() { main.post { runCatching { replan(context) }.onFailure { Timber.w(it, "Wake-up: planning failed") } } }
+        override fun replan() { main.post { runCatching { replan(context, why = "a wake-up went off") }.onFailure { Timber.w(it, "Wake-up: planning failed") } } }
 
         override fun log(line: ((Instant) -> String) -> String?) {
             line { clock(context, it) }?.let { AppLog.log(LogSource.App, it) }
@@ -396,8 +403,12 @@ object WakeUpRuntime {
             runCatching { Events.emit(kind, Actor.app(), fields) }
         }
 
-        override fun upInWindow(alarm: Instant, up: Instant) {
-            AppLog.log(LogSource.App, "Wake-up: up at ${clock(context, up)} in the window (two kinds of sign), the alarm of ${clock(context, alarm)} will not ring; told")
+        override fun proven(alarm: Instant, why: String) {
+            runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake.proven(why, System.currentTimeMillis()) }
+        }
+
+        override fun upInWindow(alarm: Instant, up: Instant, why: String) {
+            AppLog.log(LogSource.App, "Wake-up: up at ${clock(context, up)} in the window ($why), the alarm of ${clock(context, alarm)} will not ring; told")
             WakeUpNotifications.info(context, context.getString(R.string.wakeup_up_in_window_title, clock(context, alarm)),
                 context.getString(R.string.wakeup_up_in_window_text, clock(context, up)))
         }
@@ -415,6 +426,24 @@ object WakeUpRuntime {
     }
 
     fun note(context: Context, alarm: Instant?, what: MorningWhat) { if (alarm != null) note(context, alarm, listOf(MorningStep(Instant.now(), what))) }
+
+    /**
+     * The alarm set last whose time passed without the full alarm firing: rung while the phone was locked, else missed
+     * (the phone was off, or the app was stopped). Noted once, with its result line; a missed one is told.
+     */
+    private fun notePassed(app: Context, now: Instant) = runCatching {
+        val store = WakeUpStore(app)
+        val alarm = WakeResults.passed(store.planned, store.wake().lastFired, now) ?: return@runCatching
+        store.planned = null
+        if (LockedWakeUp.rang(app) == alarm) {
+            store.addMorning(alarm, listOf(MorningStep(alarm, MorningWhat.RANG)), now)
+            AppLog.log(LogSource.App, "Wake-up result: ${clock(app, alarm)} alarm, rang on phone (while locked after a restart)")
+            return@runCatching
+        }
+        store.addMorning(alarm, listOf(MorningStep(alarm, MorningWhat.NOT_FIRED)), now)
+        AppLog.log(LogSource.App, "Wake-up result: ${clock(app, alarm)} alarm, missed: it never went off (the phone was off or the app was stopped), found at the next start")
+        WakeUpNotifications.info(app, app.getString(R.string.wakeup_missed_title), app.getString(R.string.wakeup_missed_text, clock(app, alarm)))
+    }.onFailure { Timber.w(it, "Wake-up: passed alarm not checked") }
 
     /** The mornings of yesterday and today a free day kept quiet, once their time passed ([Mornings.skipped]). */
     private fun noteSkipped(context: Context, now: ZonedDateTime, i: Inputs) = runCatching {

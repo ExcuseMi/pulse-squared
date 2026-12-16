@@ -13,8 +13,20 @@ import org.avmedia.gshockapi.NotificationType
  */
 data class KeptNotification(
     val key: String, val type: Int, val time: String, val app: String, val title: String, val shortText: String, val text: String,
-    val sentAt: Long, val watchId: Int = 0, val id: Int = 0,
+    val sentAt: Long, val watchId: Int = 0, val id: Int = 0, val until: Long = 0,
 ) {
+    /**
+     * What it says is over at [now] ([until]: a rain time, an event's start): not sent again. The app's or a plugin's
+     * own one with no end is over [WatchNotificationRules.OWN_MAX_AGE_MS] after it was sent; a phone one lasts while
+     * it is in the status bar.
+     */
+    fun over(now: Long): Boolean =
+        until in 1..now || (until == 0L && !ResendPlan.isPhoneKey(key) && now - sentAt >= WatchNotificationRules.OWN_MAX_AGE_MS)
+
+    /** The same message: the app's or a plugin's own with the same source (its app line) and text. */
+    fun sameOwn(o: KeptNotification): Boolean =
+        !ResendPlan.isPhoneKey(key) && !ResendPlan.isPhoneKey(o.key) && app == o.app && title == o.title && shortText == o.shortText && text == o.text
+
     /** The frame to send it again: its own id, no pop-up and no buzz (the watch showed it once). */
     fun again(): AppNotification = AppNotification(
         type = NotificationType.entries.firstOrNull { it.value == type } ?: NotificationType.GENERIC,
@@ -33,20 +45,27 @@ object WatchNotificationRules {
     /** The watch's list holds 10. */
     const val MAX = 10
 
+    /** How long the app's or a plugin's own message with no end stays current. */
+    const val OWN_MAX_AGE_MS = 12 * 60 * 60 * 1000L
+
     /** Incoming and missed calls are not kept: a call is over when it stops, and the app's buzzes are sent as calls. */
     fun kept(n: AppNotification): Boolean = n.type != NotificationType.PHONE_CALL_URGENT && n.type != NotificationType.PHONE_CALL
 
-    fun entry(n: AppNotification, key: String, sentAt: Long, watchId: Int) =
-        KeptNotification(key, n.type.value, n.timestamp, n.app, n.title, n.shortText, n.text, sentAt, watchId, n.id)
+    fun entry(n: AppNotification, key: String, sentAt: Long, watchId: Int, until: Long = 0) =
+        KeptNotification(key, n.type.value, n.timestamp, n.app, n.title, n.shortText, n.text, sentAt, watchId, n.id, until)
 
     /** [list] with [e] in place of the one with its key; the newest [MAX] stay, oldest first. */
     fun with(list: List<KeptNotification>, e: KeptNotification): List<KeptNotification> =
         (list.filter { it.key != e.key } + e).sortedBy { it.sentAt }.takeLast(MAX)
 
-    /** The list of today: one sent on an earlier day is no longer current and is not sent again. */
+    /**
+     * The list of today: one sent on an earlier day, or one whose moment is over, is not current and not sent again.
+     * Of the app's or a plugin's own messages with the same source and text only the newest is current.
+     */
     fun current(list: List<KeptNotification>, now: Long, zone: ZoneId): List<KeptNotification> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return list.filter { Instant.ofEpochMilli(it.sentAt).atZone(zone).toLocalDate() == today }.sortedBy { it.sentAt }
+        val live = list.filter { Instant.ofEpochMilli(it.sentAt).atZone(zone).toLocalDate() == today && !it.over(now) }.sortedBy { it.sentAt }
+        return live.filterIndexed { i, e -> live.subList(i + 1, live.size).none { it.sameOwn(e) } }
     }
 
     /** What is not on the watch on this link, oldest first. */
@@ -81,9 +100,29 @@ class WatchNotificationList(private val kv: KeyValueStore, private val key: Stri
 
     fun setLastUpdate(at: Long) = kv.put("$key$LAST", at.toString())
 
+    /**
+     * Status bar keys the app chose not to send when they were posted while the link was up (the app's filter then, a
+     * pause): never "arrived while the link was down", so a new link sends them silently. The newest [LEFT_OUT_MAX].
+     */
+    @Synchronized fun leftOut(): Set<String> = kv.get("$key$LEFT_OUT")?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+
+    @Synchronized fun addLeftOut(k: String) {
+        val now = leftOut().toMutableList().apply { remove(k); add(k) }.takeLast(LEFT_OUT_MAX)
+        kv.put("$key$LEFT_OUT", now.joinToString("\n"))
+    }
+
+    @Synchronized fun removeLeftOut(k: String) {
+        val was = leftOut()
+        if (k !in was) return
+        val now = was - k
+        if (now.isEmpty()) kv.delete("$key$LEFT_OUT") else kv.put("$key$LEFT_OUT", now.joinToString("\n"))
+    }
+
     companion object {
         const val KEY = "watch_notifications.list"
         private const val LAST = ".last_update"
+        private const val LEFT_OUT = ".left_out"
+        const val LEFT_OUT_MAX = 50
 
         /** The list of one watch when several watches are on: its own, never another watch's. */
         fun keyOf(watch: String): String = "$KEY.$watch"

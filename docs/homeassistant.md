@@ -24,6 +24,9 @@ Assistant's long-term statistics. It uses MQTT discovery. Full reference: [homea
 Topics: `plugins/homeassistant/README.md` (`<base>` is the base topic, see there). The old mobile app integration
 (`notify.mobile_app_<device_name>`) is gone from the app; delete its device in Home Assistant.
 
+A message reaches the watch through a routine: the trigger "Message from Home Assistant" (group Messages) with a
+watch message step, `{title}` and `{text}`. Without one that is on, nothing is shown.
+
 | Send | How |
 |---|---|
 | message (first line the title) | `notify.send_message` on the watch's notify entity; Home Assistant drops its `title` field |
@@ -68,13 +71,13 @@ actions:
         {{ {"who": state_attr("camera.front_door", "friendly_name") or "Someone", "door": "front"} | tojson }}
 ```
 
-With a message action "{who} at the {door} door", the watch shows "Someone at the front door".
+With a routine on this trigger and a watch message "{who} at the {door} door", the watch shows "Someone at the front door".
 
 - The result goes to `<base>/<watch>/result` (target `trigger/<id>`, `done` or `refused`). An id that is not named on
   the plugin's page is refused, and the app's log says to name it.
 - Field names are lower case letters, digits and `_`; texts, numbers and true/false; at most 10. The values are never
   logged.
-- The binding's own When rule still applies (a doorbell at night may stay quiet).
+- The routine on this trigger decides what happens; its conditions still apply (a doorbell at night may stay quiet).
 
 ## FAQ
 | Question | Answer |

@@ -14,6 +14,13 @@ class FirstRunTest {
         assertFalse(FirstRun.shows(pending = "1764000000000", done = "true"))
     }
 
+    @Test fun aRestoreWithAWatchIsASetUpApp() {
+        assertTrue(FirstRun.setUpBy(mapOf("DeviceAddresses" to "AA:BB:CC:00:11:22"), emptySet()))
+        assertTrue(FirstRun.setUpBy(mapOf("watch.id.AABBCC001122" to "gshock-aabbcc001122"), emptySet()))
+        assertTrue(FirstRun.setUpBy(emptyMap(), setOf("gshock-aabbcc001122")))
+        assertFalse(FirstRun.setUpBy(mapOf("units_miles" to "false"), emptySet()))
+    }
+
     @Test fun theUnitIsTheWatchsOwnValue() {
         assertEquals("km", WatchUnits.valueOf(false))
         assertEquals("miles", WatchUnits.valueOf(true))

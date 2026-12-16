@@ -12,7 +12,9 @@ import java.time.LocalTime
  * the sound 0x42, the others of 0x41, world cities, modes ...) may be written at night; each such write in the quiet
  * night is one App log line, to hold against the morning's sleep record. The guard holds
  * from the window's start until [AFTER_MIN] after its end, or until the night's record was read ([nightReadAt]),
- * whichever comes first ([holdsNow]); the automatic time sync waits too. The window is the union of the night
+ * whichever comes first ([holdsNow]). The time is sent inside it only when the watch asks or the phone's zone or DST
+ * offset changed (and when the person asks); "no time was sent to this watch yet" waits until the night is read
+ * ([io.github.excusemi.pulsesquared.time.NightTime], asked by every time path). The window is the union of the night
  * window (night_start to night_end) and the usual bedtime to wake-up (bedtime to wake_time), as read last; 22:00 to
  * 09:30 when neither is known. An automatic write inside it is refused, not kept for later
  * ([io.github.excusemi.pulsesquared.catalog.NightRefusals]): checked where a write runs
@@ -133,11 +135,19 @@ object NightGuard {
     fun reason(spans: List<Span>, heldUntil: Int? = null): String =
         "not changed during the night window ${text(spans)}${heldUntil?.let { ", held until ${HhMm.of(it)}" } ?: ""}: it can cost the night's sleep record"
 
+    /**
+     * The same for a quiet night the phone's asleep started before the window: the window has not begun, so the line
+     * says the asleep holds it ("asleep before the night window 22:00 to 09:00, so held until the night is read").
+     */
+    fun asleepReason(spans: List<Span>, heldUntil: Int? = null): String =
+        "not changed: asleep before the night window ${text(spans)}, so held until the night is read" +
+            "${heldUntil?.let { ", at the latest ${HhMm.of(it)}" } ?: ""}: it can cost the night's sleep record"
+
     /** The refusal of a write of [keys] at [minute]; null when it may go. */
     fun refusal(keys: Collection<String>, minute: Int, spans: List<Span>): String? =
         if (keys.any { it in guarded } && inside(spans, minute)) reason(spans) else null
 
-    private val REASON = Regex("""not changed during the night window (\d{2}:\d{2} to \d{2}:\d{2}(?:, \d{2}:\d{2} to \d{2}:\d{2})*)(?:, held until \d{2}:\d{2})?: it can cost the night's sleep record""")
+    private val REASON = Regex("""not changed(?: during the night window|: asleep before the night window) (\d{2}:\d{2} to \d{2}:\d{2}(?:, \d{2}:\d{2} to \d{2}:\d{2})*)(?:, held until \d{2}:\d{2}|, so held until the night is read(?:, at the latest \d{2}:\d{2})?)?: it can cost the night's sleep record""")
 
     /** A [reason] in [text]: where it stands and its spans, for a screen that words it in its own language; null without one. */
     fun parse(text: String): Pair<IntRange, List<Span>>? {
@@ -149,11 +159,21 @@ object NightGuard {
         return if (spans.isEmpty()) null else m.range to spans
     }
 
+    private val systemClock: () -> LocalTime = { LocalTime.now() }
+    private val systemDate: () -> LocalDate = { LocalDate.now() }
+
     /** The phone's time of day. */
-    @Volatile var clock: () -> LocalTime = { LocalTime.now() }
+    @Volatile var clock: () -> LocalTime = systemClock
 
     /** The phone's date. */
-    @Volatile var date: () -> LocalDate = { LocalDate.now() }
+    @Volatile var date: () -> LocalDate = systemDate
+
+    /**
+     * The phone's date and time, read at one moment: [date] and [clock] read one after the other at midnight gave
+     * yesterday's date with 00:00 (a quiet night "off" for one check). The two seams when a test sets them.
+     */
+    fun dateTimeNow(): LocalDateTime =
+        if (clock === systemClock && date === systemDate) LocalDateTime.now() else LocalDateTime.of(date(), clock())
 
     /**
      * A read that brought a night's record: when it was read ([at]) and when that night ended ([ended], the watch's
@@ -243,8 +263,8 @@ object NightGuard {
 
     /** Back to the phone's time and the event context (after a test). */
     fun reset() {
-        clock = { LocalTime.now() }
-        date = { LocalDate.now() }
+        clock = systemClock
+        date = systemDate
         known = ::fromContext
         guarded = setOf(SETTING)
         log = {}
@@ -257,6 +277,7 @@ object NightGuard {
         overs.clear()
         overLoaded.clear()
         earlyPermits.clear()
+        earlyUndos.clear()
         overStore = null
     }
 
@@ -284,7 +305,23 @@ object NightGuard {
      */
     fun permitEarlyStart(watch: String?) { earlyPermits[watch.orEmpty()] = System.currentTimeMillis() + EARLY_PERMIT_MS }
 
-    fun endEarlyStart(watch: String?) { earlyPermits.remove(watch.orEmpty()) }
+    fun endEarlyStart(watch: String?) { earlyPermits.remove(watch.orEmpty()); earlyUndos.remove(watch.orEmpty()) }
+
+    /** Per watch key: until when the write back of an early start may go. */
+    private val earlyUndos = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * The phone is awake again in the evening an early start added, before the set window's start
+     * ([io.github.excusemi.pulsesquared.nightwindow.EarlyNight.restoreDue]): the next write of the night window's start
+     * and end (the set hours back) may go although the moved window's quiet night holds, until [endEarlyStart] or
+     * [EARLY_PERMIT_MS].
+     */
+    fun permitEarlyUndo(watch: String?) { earlyUndos[watch.orEmpty()] = System.currentTimeMillis() + EARLY_PERMIT_MS }
+
+    private fun earlyUndo(keys: Collection<String>, watch: String?): Boolean {
+        val until = earlyUndos[watch.orEmpty()] ?: return false
+        return System.currentTimeMillis() <= until && keys.isNotEmpty() && NIGHT.containsAll(keys)
+    }
 
     /**
      * A write of [keys] is the early start: only the night window's settings, permitted now, in a quiet night the
@@ -295,12 +332,12 @@ object NightGuard {
         if (System.currentTimeMillis() > until || keys.isEmpty() || !NIGHT.containsAll(keys)) return false
         val w = watch?.ifBlank { null }
         if (quiet(w)?.by != Side.PHONE) return false
-        return startOf(LocalDateTime.of(date(), clock()), current(watch = w)) == null
+        return startOf(dateTimeNow(), current(watch = w)) == null
     }
 
     /** The refusal of a write of [keys] to the watch with key [watch] now (its own night settings); null when it may go. */
     fun refusalNow(keys: Collection<String>, watch: String? = null): String? {
-        if (keys.any { it in guarded }) return if (earlyStart(keys, watch)) null else held(watch)
+        if (keys.any { it in guarded }) return if (earlyStart(keys, watch) || earlyUndo(keys, watch)) null else held(watch)
         // Allowed: in the app's quiet night one line per write, so it can be held against the morning's sleep record.
         if (installed && keys.isNotEmpty() && held(watch) != null) {
             val id = "${watch.orEmpty()}|${keys.sorted().joinToString(",")}"
@@ -331,8 +368,8 @@ object NightGuard {
     })
 
     /**
-     * Why the watch with key [watch] is quiet now (the time sync, the notifications sent again, the background reads:
-     * [QuietNight]); null when it is not. Only in the app ([install]): a test is never quiet by the hour it runs.
+     * Why the watch with key [watch] is quiet now (the first time sync waits, [io.github.excusemi.pulsesquared.time.NightTime];
+     * the LifeLog reads and the notifications sent again go on: [QuietNight]); null when it is not. Only in the app ([install]): a test is never quiet by the hour it runs.
      */
     fun holdsNow(watch: String? = null): String? = if (installed) held(watch) else null
 
@@ -353,7 +390,8 @@ object NightGuard {
      * before the window, [nightTime]; a nap at another hour starts none). It ends at the night's read after its start once the person is up: the window over, or inside it the
      * phone awake for [AWAKE_MIN] (a read while asleep waits, [Quiet.read]); without one, once both the window's end and the phone's
      * wake-up ([phoneWokeAt]) passed, at the latest [AFTER_MIN] after the window's end (also when the phone's wake-up
-     * is not known or the phone still says asleep). Once over ([over]) it stays over until the next night's window.
+     * is not known or the phone still says asleep). Once over ([over]) it stays over until the next night's window,
+     * unless the phone says asleep again inside the window itself after the wake-up that ended it ([asleepAgain]).
      */
     fun quiet(watch: String? = null): Quiet? {
         val w = watch?.ifBlank { null }
@@ -361,7 +399,7 @@ object NightGuard {
         if (!runCatching { keepsNights(w) }.getOrDefault(true)) return null
         val window = current(watch = w)
         val guard = guardSpans(window)
-        val now = LocalDateTime.of(date(), clock())
+        val now = dateTimeNow()
         val watchStart = startOf(now, guard)
         val phoneStart = phoneStart(now, window, w)
         val (start, by) = when {
@@ -370,8 +408,9 @@ object NightGuard {
             else -> return null
         }
         val end = windowEndAfter(start, window)
-        // This night's quiet night is over already: it stays over until the next night.
-        if (over(w)?.end == end) return null
+        // This night's quiet night is over already: it stays over until the next night, unless the person sleeps again
+        // inside the window itself (awake 02:00 to 02:40, asleep again 02:45: the rest of the night is guarded again).
+        over(w)?.takeIf { it.end == end }?.let { o -> if (!asleepAgain(o, now, window)) return null }
         // The record of this night read (a night that ended after the start, read after it): nothing is left to lose. A
         // record of an earlier night does not count, also when it looks new to the app (the first read after a restart).
         val read = runCatching { nightReadAt(w) }.getOrNull()?.takeIf { it.of(start) }
@@ -390,7 +429,23 @@ object NightGuard {
             val woke = runCatching { phoneWokeAt() }.getOrNull()
             if (phoneStart == null && woke != null && !woke.isBefore(start)) { markOver(w, Over(end, OverBy.AWAKE, now, woke)); return null }
         }
-        return Quiet(start, by, reason(window, heldUntil(end, window)), end, read)
+        // Started by the phone's asleep before the window: the window is not the reason yet, the asleep is.
+        val before = by == Side.PHONE && now.isBefore(end) && startOf(now, window) == null
+        return Quiet(start, by, (if (before) asleepReason(window, heldUntil(end, window)) else reason(window, heldUntil(end, window))), end, read)
+    }
+
+    /**
+     * The quiet night [o] ended by the night's read while the person was up, inside the window: now still inside the
+     * window itself and the phone says asleep since after that wake-up, or woke from such an asleep under [AWAKE_MIN]
+     * ago. After the window (the morning) never.
+     */
+    private fun asleepAgain(o: Over, now: LocalDateTime, window: List<Span>): Boolean {
+        if (o.by != OverBy.READ || !now.isBefore(o.end) || !inside(window, now.hour * 60 + now.minute)) return false
+        val up = listOfNotNull(o.at, o.phoneWoke).max()
+        val asleep = runCatching { phoneAsleepSince() }.getOrNull()?.takeIf { !it.isAfter(now) }
+        if (asleep != null) return asleep.isAfter(up)
+        val woke = runCatching { phoneWokeAt() }.getOrNull()?.takeIf { !it.isAfter(now) } ?: return false
+        return woke.isAfter(up) && now.isBefore(woke.plusMinutes(AWAKE_MIN))
     }
 
     /**
@@ -422,7 +477,7 @@ object NightGuard {
     fun phoneAsleepNap(watch: String? = null): LocalDateTime? {
         val w = watch?.ifBlank { null }
         if (!runCatching { keepsNights(w) }.getOrDefault(true)) return null
-        val now = LocalDateTime.of(date(), clock())
+        val now = dateTimeNow()
         val asleep = runCatching { phoneAsleepSince() }.getOrNull()?.takeIf { !it.isAfter(now) } ?: return null
         if (morningAfter(asleep, w)) return null
         return asleep.takeIf { !nightTime(it, current(watch = w)) }
@@ -439,7 +494,7 @@ object NightGuard {
 
     /** The phone says asleep since this time, but it is the morning after a night that is over ([morningAfter]); null otherwise. */
     fun phoneAsleepNotNight(watch: String? = null): LocalDateTime? {
-        val now = LocalDateTime.of(date(), clock())
+        val now = dateTimeNow()
         val asleep = runCatching { phoneAsleepSince() }.getOrNull()?.takeIf { !it.isAfter(now) } ?: return null
         return asleep.takeIf { morningAfter(it, watch?.ifBlank { null }) }
     }
@@ -487,7 +542,7 @@ object NightGuard {
 
     /** The night [now] is in, by the date its span started ("2026-12-03"); null outside the window. */
     fun nightNow(watch: String? = null): String? =
-        (quiet(watch)?.start ?: startOf(LocalDateTime.of(date(), clock()), guardSpans(current(watch = watch?.ifBlank { null }))))?.toLocalDate()?.toString()
+        (quiet(watch)?.start ?: startOf(dateTimeNow(), guardSpans(current(watch = watch?.ifBlank { null }))))?.toLocalDate()?.toString()
 
     /** The window when now is inside it, else null. */
     fun insideNow(values: Map<String, Any?> = emptyMap()): List<Span>? = current(values).takeIf { inside(it, minuteNow()) }

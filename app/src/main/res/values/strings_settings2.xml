@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings2_about">About</string>
-    <string name="settings2_versions">Versions</string>
+    <string name="settings2_version">Version</string>
     <string name="settings2_app_version">App version</string>
     <string name="settings2_library_version">Library version</string>
     <string name="settings2_plugin_interface">Plugin interface</string>
@@ -17,26 +17,11 @@
     <string name="settings2_conn_notif">Connection notification</string>
     <string name="settings2_conn_channel">Notification in Android settings</string>
     <string name="settings2_conn_channel_sub">Hide it or change how it shows</string>
-    <string name="settings2_pn_nothing">Nothing is sent to the watch</string>
-    <string name="settings2_pn_turn_on">Turn on the apps below</string>
-    <string name="settings2_pn_send">Send phone notifications to the watch</string>
     <string name="settings2_pn_access">Open notification access</string>
-    <string name="settings2_pn_android">Android settings</string>
-    <string name="settings2_pn_add">Add an app</string>
-    <string name="settings2_pn_loading">Loading apps...</string>
-    <string name="settings2_pn_none_on">No app is on yet.</string>
-    <string name="settings2_pn_quiet_app">Work app: quiet on weekends and holidays</string>
-    <string name="settings2_pn_quiet_label">Work app</string>
-    <string name="settings2_pn_quiet_note">A work app is quiet on weekends and holidays.</string>
     <string name="settings2_pn_weekend_start_day">Starts on</string>
     <string name="settings2_pn_weekend_start_time">Starts at</string>
     <string name="settings2_pn_weekend_end_day">Ends on</string>
     <string name="settings2_pn_weekend_end_time">Ends at</string>
-    <string name="settings2_pn_note">Ongoing, silent and group summary notifications are never sent. Home Assistant messages are separate.</string>
-    <plurals name="settings2_pn_apps_on">
-        <item quantity="one">%1$d app on</item>
-        <item quantity="other">%1$d apps on</item>
-    </plurals>
     <string name="conn_reason_old_android">Shown because this Android version cannot keep the app running without it.</string>
     <string name="conn_reason_not_associated">Shown because the watch was paired the old way. Pair it again to hide it.</string>
     <string name="conn_reason_observing_failed">Shown because Android could not look out for the watch. The app needs it to stay running.</string>
@@ -46,7 +31,7 @@
     <string name="settings2_details_sub">Library and plugin interface versions, for a bug report</string>
     <string name="settings2_pn_access_off">Notification access is off: phone notifications cannot reach the watch. Turn it on for this app in Android settings.</string>
     <string name="holiday_title">Holiday</string>
-    <string name="holiday_off_sub">Work apps and work calendars stay quiet</string>
+    <string name="holiday_off_sub">Routines with the condition Day off follow it</string>
     <string name="holiday_sub_until">Until %1$s</string>
     <string name="holiday_sub_open">Until you turn it off</string>
     <string name="holiday_sub_from">From %1$s until %2$s</string>

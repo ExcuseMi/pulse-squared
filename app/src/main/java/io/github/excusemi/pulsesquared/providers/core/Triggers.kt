@@ -15,20 +15,6 @@ import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import java.time.Instant
 
-/**
- * `{name}` placeholders: an action's text with the values a trigger carried ("{title} starts" gives "Stand-up starts").
- * A name the fire did not carry stays as it is, so the person sees what is missing. Pure.
- */
-object Placeholders {
-    private val NAME = Regex("""\{([a-z0-9_]{1,40})\}""")
-
-    fun fill(text: String, values: Map<String, String>): String =
-        if (values.isEmpty() || '{' !in text) text else NAME.replace(text) { m -> values[m.groupValues[1]] ?: m.value }
-
-    fun fill(params: Map<String, String>, values: Map<String, String>): Map<String, String> =
-        if (values.isEmpty()) params else params.mapValues { (_, v) -> fill(v, values) }
-}
-
 /** One fire of a trigger, as kept for Remote help: never its values, only their names. [by]: who fired it. */
 data class TriggerFire(val at: Long, val watch: String, val fields: List<String>, val by: String)
 
@@ -38,7 +24,8 @@ data class TriggerRefusal(val at: Long, val why: String)
 /**
  * The triggers of every provider in the app: a fire is a TRIGGER_FIRED event (its
  * trigger and its field names), an App log line, and the last fire per trigger (Remote help). The values travel only in
- * memory, by the event's id, to the bindings it runs ([values]): never in a log, the activity log or the store.
+ * memory, by the event's id, to the routines it fires ([values], read by [io.github.excusemi.pulsesquared.routine.live.RoutineEvents]):
+ * never in a log, the activity log or the store.
  */
 object LiveTriggers {
     /** The values of the last fires, by event id; the oldest go first. */
@@ -60,7 +47,7 @@ object LiveTriggers {
      * fired it, in the App log's words ("Home Assistant", "Calendars"). Null when the chain was too deep.
      */
     fun fire(key: String, watch: String?, fields: Map<String, String>, actor: Actor, by: String, reason: String? = null, causedBy: String? = null): Event? {
-        val w = watch?.takeIf { it.isNotBlank() && it != SourceStore.ALL } ?: runCatching { Events.currentWatch() }.getOrDefault("")
+        val w = watch?.takeIf { it.isNotBlank() && it != ALL } ?: runCatching { Events.currentWatch() }.getOrDefault("")
         val id = Events.newId()
         if (fields.isNotEmpty()) synchronized(values) { values[id] = fields }
         val names = fields.keys.sorted()
@@ -92,12 +79,12 @@ object LiveTriggers {
             all[key] = change(all[key] ?: Kept())
             // The newest few only: a trigger that is gone drops out in time.
             val keep = all.entries.sortedByDescending { maxOf(it.value.last?.at ?: 0, it.value.refused?.at ?: 0) }.take(KEEP_KEYS)
-            s.put(SourceStore.ALL, KEY, JsonObject().apply { keep.forEach { (k, v) -> add(k, gson.toJsonTree(v)) } }.toString())
+            s.put(ALL, KEY, JsonObject().apply { keep.forEach { (k, v) -> add(k, gson.toJsonTree(v)) } }.toString())
         }
     }
 
     private fun read(s: WatchStore): Map<String, Kept> = runCatching {
-        val o = JsonParser.parseString(s.get(SourceStore.ALL, KEY)?.value ?: return emptyMap()).asJsonObject
+        val o = JsonParser.parseString(s.get(ALL, KEY)?.value ?: return emptyMap()).asJsonObject
         o.entrySet().associate { (k, v) -> k to gson.fromJson(v, Kept::class.java) }
     }.getOrDefault(emptyMap())
 
@@ -128,6 +115,7 @@ object LiveTriggers {
     }
 
     const val TRIGGER = "trigger"
+    const val ALL = WatchStore.ALL
     const val FIELDS = "fields"
     const val KEY = "trig.fired"
     const val KEEP_VALUES = 32

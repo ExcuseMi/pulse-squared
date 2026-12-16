@@ -39,22 +39,37 @@ class DiskStoreFile(private val file: File) : StoreFile {
 class PluginStoreFiles(val dir: File) {
     fun file(id: String, watch: String?): File = File(dir, name(id, watch))
 
-    /** The blocks plugin [id] shows ([JsUi]): next to the stores, not in Export data (the plugin shows them again). */
-    fun uiFile(id: String): File = File(File(dir.parentFile, UI_DIR), "$id.json")
+    /** The store all instances of plugin [id] share (`storage.shared`, plugin interface 0.4.28): `<id>.shared.json`. */
+    fun sharedFile(id: String): File = File(dir, "$id.${JsStorage.SHARED}.json")
+
+    /**
+     * The blocks instance [key] shows ([JsUi]; the plugin's id, `<id>@<watch>` for a watch other than the first):
+     * next to the stores, not in Export data (the plugin shows them again).
+     */
+    fun uiFile(key: String): File = File(uiDir(), name(key.substringBefore('@'), key.substringAfter('@', "").ifEmpty { null }))
+
+    private fun uiDir() = File(dir.parentFile, UI_DIR)
+
+    /** The cached list of the Pulse Squared plugins ([PluginCatalog.save]): next to the stores, not in Export data. */
+    fun catalogFile(): File = File(File(dir.parentFile, CATALOG_DIR), "official.json")
 
     /** Every store of plugin [id] (its own and its watches') and its blocks. */
     fun deleteAll(id: String) {
-        dir.listFiles()?.filter { it.name == "$id.json" || it.name.startsWith("$id@") }?.forEach { it.delete() }
-        uiFile(id).delete()
+        dir.listFiles()?.filter { it.name == "$id.json" || it.name == sharedFile(id).name || it.name.startsWith("$id@") }?.forEach { it.delete() }
+        uiDir().listFiles()?.filter { it.name == "$id.json" || it.name.startsWith("$id@") }?.forEach { it.delete() }
     }
 
-    /** Every plugin's store of [watch] (the watch's data was deleted). */
-    fun deleteWatch(watch: String) { val s = "@${safe(watch)}.json"; dir.listFiles()?.filter { it.name.endsWith(s) }?.forEach { it.delete() } }
+    /** Every plugin's store and blocks of [watch] (the watch's data was deleted). */
+    fun deleteWatch(watch: String) {
+        val s = "@${safe(watch)}.json"
+        (dir.listFiles().orEmpty().toList() + uiDir().listFiles().orEmpty().toList()).filter { it.name.endsWith(s) }.forEach { it.delete() }
+    }
 
     companion object {
         /** The folder under the app's files: Export data carries every file in it. */
         const val EXPORT_DIR = "plugin_storage"
         const val UI_DIR = "plugin_ui"
+        const val CATALOG_DIR = "plugin_catalog"
 
         fun name(id: String, watch: String?): String = if (watch == null) "$id.json" else "$id@${safe(watch)}.json"
 
@@ -88,6 +103,8 @@ class JsStorage(private val file: StoreFile) {
     companion object {
         const val PERMISSION = "storage"
         const val SUFFIX = "store"
+        /** The name part of the store all instances share (`storage.shared`): `<id>.shared`. */
+        const val SHARED = "shared"
         const val MAX_BYTES = 4 * 1024 * 1024
         const val MAX_VALUE = 1024 * 1024
         const val MAX_KEYS = 4096

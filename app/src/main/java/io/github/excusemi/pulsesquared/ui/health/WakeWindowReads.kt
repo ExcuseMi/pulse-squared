@@ -38,6 +38,15 @@ object WakeWindowReads {
         }.getOrDefault(true)
     }
 
+    /**
+     * Whether a wake-up's out of bed is still open ([io.github.excusemi.pulsesquared.wakeup.OutOfBedRunner]): the 4 min
+     * reads go on until it is decided, at most [io.github.excusemi.pulsesquared.wakeup.OutOfBed.CAP] after the alarm.
+     */
+    @Volatile var outOfBedPending: () -> Boolean = { false }
+
+    /** Whether the reads go on only for out of bed: its one line when that ends. */
+    @Volatile private var forOutOfBed = false
+
     @Volatile private var window = false
 
     /** When this morning's window opened (kept across a snooze), and when it last ended (0: not waiting for the night). */
@@ -46,7 +55,7 @@ object WakeWindowReads {
 
     /** The window, or after it while the night is not read yet ([waitsForNight]): read every [MS]. */
     var active: Boolean
-        get() = window || waitsForNight()
+        get() = window || waitsForNight() || waitsForOutOfBed()
         set(v) {
             synchronized(this) {
                 if (window == v) return
@@ -61,10 +70,13 @@ object WakeWindowReads {
                     return
                 }
                 if (runCatching { nightRead(openedAt) }.getOrDefault(true)) {
-                    log("Wake-up: the watch is read as usual again")
+                    if (runCatching { outOfBedPending() }.getOrDefault(false)) {
+                        forOutOfBed = true
+                        log("Wake-up: the wake-up is over, the watch is read every 4 min until you are out of bed")
+                    } else log("Wake-up: the watch is read as usual again")
                 } else {
                     closedAt = now
-                    log("Wake-up: the window is over, the watch is read every 4 min until the night is read (at most ${UNTIL_READ_MAX_MS / 3_600_000} h)")
+                    log("Wake-up: the wake-up is over, the watch is read every 4 min until the night is read (at most ${UNTIL_READ_MAX_MS / 3_600_000} h)")
                 }
             }
         }
@@ -76,15 +88,30 @@ object WakeWindowReads {
             val closed = closedAt
             if (closed == 0L || window) return window
             val now = clock()
+            val read = runCatching { nightRead(openedAt) }.getOrDefault(true)
+            if (!read && now - closed < UNTIL_READ_MAX_MS && now >= closed) return true
+            forOutOfBed = runCatching { outOfBedPending() }.getOrDefault(false)
+            val h = UNTIL_READ_MAX_MS / 3_600_000
             when {
-                runCatching { nightRead(openedAt) }.getOrDefault(true) -> log("Wake-up: the night is read, the watch is read as usual again")
-                now - closed >= UNTIL_READ_MAX_MS || now < closed ->
-                    log("Wake-up: the night was not read ${UNTIL_READ_MAX_MS / 3_600_000} h after the window, the watch is read as usual again")
-                else -> return true
+                read && forOutOfBed -> log("Wake-up: the night is read, the watch is read every 4 min until you are out of bed")
+                read -> log("Wake-up: the night is read, the watch is read as usual again")
+                forOutOfBed -> log("Wake-up: the night was not read $h h after the window, the watch is read every 4 min until you are out of bed")
+                else -> log("Wake-up: the night was not read $h h after the window, the watch is read as usual again")
             }
             closedAt = 0L
             return false
         }
+    }
+
+    /** After the window and the night: out of bed not decided yet. Ends once, with one line. */
+    private fun waitsForOutOfBed(): Boolean {
+        val open = runCatching { outOfBedPending() }.getOrDefault(false)
+        if (open) return true
+        if (forOutOfBed) synchronized(this) {
+            if (forOutOfBed && !window && closedAt == 0L) log("Wake-up: out of bed decided (or ${io.github.excusemi.pulsesquared.wakeup.OutOfBed.CAP.toHours()} h after the alarm), the watch is read as usual again")
+            forOutOfBed = false
+        }
+        return false
     }
 
     /** Since when the alarm rings (the watch buzzes or the phone rings); 0: not ringing. */
@@ -117,6 +144,6 @@ object WakeWindowReads {
 
     /** Tests: no window, nothing waited for. */
     internal fun reset() {
-        synchronized(this) { window = false; openedAt = 0L; closedAt = 0L; ringingSince = 0L }
+        synchronized(this) { window = false; openedAt = 0L; closedAt = 0L; ringingSince = 0L; forOutOfBed = false }
     }
 }

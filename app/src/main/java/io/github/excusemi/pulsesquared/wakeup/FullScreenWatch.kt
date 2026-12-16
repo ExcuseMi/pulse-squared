@@ -39,6 +39,11 @@ object FullScreenWatch {
         }
     }
 
+    /** The line when the phone's alarm of [clock] rings without the full-screen permission ([allowed] false); null when allowed. */
+    fun ringingLine(allowed: Boolean, clock: String): String? = if (allowed) null else
+        "Wake-up: the $clock alarm rings on the phone as a notification only, not full screen: Android does not allow " +
+            "this app full-screen alarms (USE_FULL_SCREEN_INTENT not granted, see the Permissions page)"
+
     private fun installer(app: Context): String? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
         else @Suppress("DEPRECATION") app.packageManager.getInstallerPackageName(app.packageName)

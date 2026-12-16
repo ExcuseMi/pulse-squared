@@ -85,10 +85,11 @@ object EveningCheckPlan {
 
     /**
      * Whether a watch battery read at [readAt] may not last the night until the alarm: at or below its red line
-     * ([level] critical), or about one day left by its estimate ([life]). An old reading never counts.
+     * ([level] critical), about one day left by its estimate ([life]), or, for a solar and cable watch without days
+     * left, [almostEmpty] by its level (1 bar or under). An old reading never counts.
      */
-    fun batteryShort(now: ZonedDateTime, level: BatteryLevel, life: BatteryLife?, readAt: Instant): Boolean =
-        Duration.between(readAt, now.toInstant()) <= BATTERY_FRESH && (level == BatteryLevel.CRITICAL || life == BatteryLife.Days(1))
+    fun batteryShort(now: ZonedDateTime, level: BatteryLevel, life: BatteryLife?, readAt: Instant, almostEmpty: Boolean = false): Boolean =
+        Duration.between(readAt, now.toInstant()) <= BATTERY_FRESH && (level == BatteryLevel.CRITICAL || life == BatteryLife.Days(1) || almostEmpty)
 
     /** Whether a check at [now] tells about a [short] watch battery: in the evening of the alarm, once a night ([toldFor]). */
     fun tellsBattery(now: ZonedDateTime, alarm: ZonedDateTime?, bedtime: Int?, short: Boolean, toldFor: Instant?): Boolean =
@@ -119,6 +120,20 @@ object EveningCheckPlan {
     /** When to look at an [unwritten] wake-up write again: [UNWRITTEN_BEFORE] before [alarm], when that is still ahead. */
     fun unwrittenCheck(now: ZonedDateTime, alarm: ZonedDateTime?, unwritten: Boolean): ZonedDateTime? =
         alarm?.minus(UNWRITTEN_BEFORE)?.takeIf { unwritten && it.isAfter(now) }
+
+    /**
+     * Why a notice of the evening check is posted silently (no sound, no vibration): "asleep" when the phone says the
+     * person is asleep, "quiet night" while a quiet night is on; null: it sounds as before. The wake-up itself still
+     * rings as planned, so a notice found in the morning loses nothing.
+     */
+    fun silentWhy(asleep: Boolean, quietNight: Boolean): String? = when {
+        asleep -> "asleep"
+        quietNight -> "quiet night"
+        else -> null
+    }
+
+    /** The end of a notice's App log line: "told", or "told, posted silently (why)" for a [silentWhy]. */
+    fun told(silentWhy: String?): String = if (silentWhy == null) "told" else "told, posted silently ($silentWhy)"
 
     /** The earliest of the check times (null: none). */
     fun earliest(vararg at: ZonedDateTime?): ZonedDateTime? = at.filterNotNull().minOrNull()

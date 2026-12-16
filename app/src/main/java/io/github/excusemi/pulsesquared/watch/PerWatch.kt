@@ -76,7 +76,7 @@ object PerWatch {
         global.get(OWNER) ?: candidate.ifBlank { shownOrActingKey(context) }.also { if (it.isNotBlank()) global.put(OWNER, it) }
 
     /** Per-watch values kept under a name that ends with the watch's key ("lastTimeZone_<key>"). */
-    private val SUFFIXED = listOf("lastTimeZone_", "lastTimeSync_")
+    private val SUFFIXED = listOf("lastTimeZone_", "lastTimeSync_", io.github.excusemi.pulsesquared.time.PhoneClock.SEEN)
 
     /**
      * A watch paired again took its earlier id: the feature values written meanwhile under [from] ("<from>/<key>") join

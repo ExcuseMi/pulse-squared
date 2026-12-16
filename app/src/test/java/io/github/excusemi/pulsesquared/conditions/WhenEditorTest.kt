@@ -51,11 +51,11 @@ class WhenEditorTest {
             val rule = RuleCodec.decode(text)!!
             val choice = WhenChoice(on = true, preset = null, custom = rule)
             // The rows are the kept conditions, in their order, and each finds its entry in the editor.
-            assertEquals(rule.conditions, WhenEdit.rule(WhenFeature.SOURCE, choice).conditions)
+            assertEquals(rule.conditions, WhenEdit.rule(WhenFeature.ROUTINE, choice).conditions)
             rule.conditions.forEach { c -> assertTrue(WhenPicker.entryId(c).isNotBlank()) }
             // Kept again unchanged, and no different answer at any moment.
             assertEquals(text, RuleCodec.encode(rule))
-            for (s in snapshots) assertEquals(When.evaluate(rule, s), When.evaluate(WhenEdit.rule(WhenFeature.SOURCE, choice), s))
+            for (s in snapshots) assertEquals(When.evaluate(rule, s), When.evaluate(WhenEdit.rule(WhenFeature.ROUTINE, choice), s))
         }
     }
 
@@ -67,7 +67,7 @@ class WhenEditorTest {
         assertEquals(WhenPicker.factId("js:weather/windy"), WhenPicker.entryId(Condition.Fact("js:weather/windy")))
         // A new value of the row is another kept key, the mode stays.
         val c = WhenChoice(on = true, preset = null, custom = Rule(listOf(Condition.Fact(rain(30), Mode.NOT_WHEN))))
-        val changed = WhenEdit.replace(WhenFeature.SOURCE, c, 0, Condition.Fact(rain(60), Mode.NOT_WHEN))
+        val changed = WhenEdit.replace(WhenFeature.ROUTINE, c, 0, Condition.Fact(rain(60), Mode.NOT_WHEN))
         assertEquals("""{"base":true,"conditions":[{"kind":"PROVIDER_FACT","mode":"NOT_WHEN","key":"js:weather/rain_within_60"}]}""", RuleCodec.encode(changed.custom))
     }
 
@@ -86,39 +86,39 @@ class WhenEditorTest {
     }
 
     @Test fun presetsFillTheRows() {
-        for (p in WhenPresets.of(WhenFeature.SOURCE)) {
-            assertEquals(p.rule.conditions, WhenEdit.rule(WhenFeature.SOURCE, WhenChoice(on = true, preset = p.id)).conditions)
+        for (f in listOf(WhenFeature.STEP_REMINDER, WhenFeature.HOURLY_SIGNAL)) for (p in WhenPresets.of(f)) {
+            assertEquals(p.rule.conditions, WhenEdit.rule(f, WhenChoice(on = true, preset = p.id)).conditions)
         }
-        assertEquals(emptyList<Condition>(), WhenEdit.rule(WhenFeature.BINDING, WhenChoice(on = true, preset = WhenPresets.ALWAYS)).conditions)
+        assertEquals(emptyList<Condition>(), WhenEdit.rule(WhenFeature.STEP_REMINDER, WhenChoice(on = true, preset = WhenPresets.ALWAYS)).conditions)
     }
 
     @Test fun editingARowMakesItCustom() {
-        val f = WhenFeature.SOURCE
-        val awakeNotDriving = WhenChoice(on = true, preset = "not_asleep_driving")
+        val f = WhenFeature.HOURLY_SIGNAL
+        val awake = WhenChoice(on = true, preset = "not_asleep")
         // Another mode: Custom, with the preset's conditions as they now are.
-        val m = WhenEdit.mode(f, awakeNotDriving, 1, Mode.ONLY_WHEN)
+        val m = WhenEdit.mode(f, awake, 0, Mode.ONLY_WHEN)
         assertNull(m.preset)
-        assertEquals(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.Driving(Mode.ONLY_WHEN)), m.custom.conditions)
+        assertEquals(listOf(Condition.Asleep(Mode.ONLY_WHEN)), m.custom.conditions)
         // A condition added: Custom.
-        val added = WhenEdit.add(f, awakeNotDriving, Condition.Fact(rain(15), Mode.NOT_WHEN))
+        val added = WhenEdit.add(f, awake, Condition.FreeDay(Mode.NOT_WHEN))
         assertNull(added.preset)
-        assertEquals(3, added.custom.conditions.size)
-        // Driving removed: that is the "Awake" preset, which is chosen.
-        assertEquals("awake", WhenEdit.remove(f, awakeNotDriving, 1).preset)
+        assertEquals(2, added.custom.conditions.size)
+        // The free day removed: that is the "Not asleep" preset, which is chosen.
+        assertEquals("not_asleep", WhenEdit.remove(f, added, 1).preset)
         // Everything removed: Always.
-        assertEquals(WhenPresets.ALWAYS, WhenEdit.remove(f, WhenEdit.remove(f, awakeNotDriving, 1), 0).preset)
-        // The same conditions in another order are still that preset.
-        assertEquals("not_asleep_driving", WhenEdit.with(f, WhenChoice(on = true), Rule(listOf(Condition.Driving(Mode.NOT_WHEN), Condition.Asleep(Mode.NOT_WHEN)))).preset)
+        assertEquals(WhenPresets.ALWAYS, WhenEdit.remove(f, WhenEdit.remove(f, added, 1), 0).preset)
+        // The same conditions are still that preset.
+        assertEquals("not_asleep", WhenEdit.with(f, WhenChoice(on = true), Rule(listOf(Condition.Asleep(Mode.NOT_WHEN)))).preset)
         // A preset chip after Custom keeps the custom rule for later, the switch as it was.
-        assertEquals(WhenChoice(on = true, preset = "awake", custom = m.custom), WhenEdit.preset(m, "awake"))
+        assertEquals(WhenChoice(on = true, preset = "daytime", custom = m.custom), WhenEdit.preset(m, "daytime"))
     }
 
     @Test fun thePickerGroupsFamiliesAndProviders() {
         val facts = weatherRows() + calendarRows() + haRows
-        val e = WhenPicker.entries(WhenFeature.SOURCE, facts, Rule(emptyList()))
+        val e = WhenPicker.entries(WhenFeature.ROUTINE, facts, Rule(emptyList()))
         // Groups in order, one per plugin after the built-in ones.
-        assertEquals(listOf(PickGroup.COMMON, PickGroup.TIME, PickGroup.YOU, PickGroup.PLACE, PickGroup.CALENDAR, PickGroup.WEATHER, PickGroup.OTHER), e.map { it.group }.distinct())
-        assertEquals(listOf("COMMON", "TIME", "YOU", "PLACE", "CALENDAR", "WEATHER", "other:Home Assistant"), WhenPicker.groups(e).map { it.first })
+        assertEquals(listOf(PickGroup.TIME, PickGroup.YOU, PickGroup.PLACE, PickGroup.CALENDAR, PickGroup.WEATHER, PickGroup.OTHER), e.map { it.group }.distinct())
+        assertEquals(listOf("TIME", "YOU", "PLACE", "CALENDAR", "WEATHER", "other:Home Assistant"), WhenPicker.groups(e).map { it.first })
         // Rain 15/30/60 is one entry with its three facts; pollen any and the six kinds one; each calendar one value.
         val rainEntry = e.single { it.family == FactFamily.RAIN }
         assertEquals(listOf(15, 30, 60).map(rain), rainEntry.facts.map { it.key })
@@ -141,7 +141,7 @@ class WhenEditorTest {
             ConditionKind.DRIVING, ConditionKind.IN_AREA), light.filter { it.preset == null }.map { it.kind })
         // Asleep and a fact of its own are set already; a place and a family may come again with another value.
         val rule = Rule(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.InArea("home"), Condition.Fact(rain(30)), Condition.Fact("js:weather/windy")))
-        val ids = WhenPicker.entries(WhenFeature.SOURCE, weatherRows(), rule).map { it.id }
+        val ids = WhenPicker.entries(WhenFeature.ROUTINE, weatherRows(), rule).map { it.id }
         assertTrue(WhenPicker.kindId(ConditionKind.ASLEEP) !in ids)
         assertTrue(WhenPicker.factId("js:weather/windy") !in ids)
         assertTrue("place" in ids)
@@ -149,8 +149,8 @@ class WhenEditorTest {
     }
 
     @Test fun theCommonGroupIsThePresets() {
-        val e = WhenPicker.entries(WhenFeature.SOURCE, emptyList(), Rule(emptyList()))
-        assertEquals(WhenPresets.of(WhenFeature.SOURCE).map { it.id }, e.filter { it.group == PickGroup.COMMON }.map { it.preset })
+        val e = WhenPicker.entries(WhenFeature.STEP_REMINDER, emptyList(), Rule(emptyList()))
+        assertEquals(WhenPresets.of(WhenFeature.STEP_REMINDER).map { it.id }, e.filter { it.group == PickGroup.COMMON }.map { it.preset })
         assertEquals(PickGroup.COMMON, e.first().group)
         // A preset adds no condition: it replaces them (the editor asks first).
         assertNull(WhenPicker.make(e.first(), emptyList()))
@@ -158,7 +158,7 @@ class WhenEditorTest {
     }
 
     @Test fun searchMatchesNamesGroupsAndValues() {
-        val e = WhenPicker.entries(WhenFeature.SOURCE, weatherRows() + haRows, Rule(emptyList()))
+        val e = WhenPicker.entries(WhenFeature.ROUTINE, weatherRows() + haRows, Rule(emptyList()))
         val texts = { x: PickEntry ->
             listOf(x.family?.name ?: x.kind?.name ?: x.fact?.name.orEmpty(), x.provider ?: x.group.name) + x.facts.map { it.name }
         }
@@ -180,10 +180,22 @@ class WhenEditorTest {
         assertEquals(Condition.InArea(PhonePlaces.HOME_ID), WhenPicker.make(entry(ConditionKind.IN_AREA), listOf(office, home)))
         assertEquals(Condition.InArea("area:o"), WhenPicker.make(entry(ConditionKind.IN_AREA), listOf(office)))
         assertEquals(Condition.Away(), WhenPicker.make(entry(ConditionKind.IN_AREA), emptyList()))
-        val rainEntry = WhenPicker.entries(WhenFeature.SOURCE, weatherRows(), Rule(emptyList())).single { it.family == FactFamily.RAIN }
+        val rainEntry = WhenPicker.entries(WhenFeature.ROUTINE, weatherRows(), Rule(emptyList())).single { it.family == FactFamily.RAIN }
         assertEquals(Condition.Fact(rain(15)), WhenPicker.make(rainEntry, emptyList()))
         assertEquals(PhoneSource.SLEEP, WhenPicker.source(ConditionKind.ASLEEP))
         assertEquals(PhoneSource.HOME, WhenPicker.source(ConditionKind.AWAY))
         assertNull(WhenPicker.source(ConditionKind.TIME))
+    }
+
+    @Test fun aConditionPickedForASettingsCaseHoldsAsPicked() {
+        fun entry(k: ConditionKind) = PickEntry(WhenPicker.kindId(k), PickGroup.YOU, kind = k)
+        listOf(WhenFeature.ROUTINE, WhenFeature.ROUTINE_FACE, WhenFeature.AUTO_LIGHT).forEach { f ->
+            assertEquals(Condition.Dnd(Mode.ONLY_WHEN), WhenPicker.make(entry(ConditionKind.DND), emptyList(), f))
+            assertEquals(Condition.Asleep(Mode.ONLY_WHEN), WhenPicker.make(entry(ConditionKind.ASLEEP), emptyList(), f))
+            assertEquals(Condition.Driving(Mode.ONLY_WHEN), WhenPicker.make(entry(ConditionKind.DRIVING), emptyList(), f))
+            assertEquals(Condition.FreeDay(Mode.ONLY_WHEN), WhenPicker.make(entry(ConditionKind.FREE_DAY), emptyList(), f))
+        }
+        // A plain rule keeps its start: "not when".
+        assertEquals(Condition.Asleep(Mode.NOT_WHEN), WhenPicker.make(entry(ConditionKind.ASLEEP), emptyList(), WhenFeature.STEP_REMINDER))
     }
 }

@@ -87,7 +87,7 @@ fun HealthConnectRowContent(state: State?, onOpen: () -> Unit = {}, onAction: (H
     // On and off has one home, App settings > Your data (and its page): here no Turn on, only the fix of a problem.
     val action = actionOf(state)?.takeIf { it != HcAction.TURN_ON }
     SwListRow(
-        HC_NAME, subtitle = state?.let { statusLine(it) }, onClick = onOpen, modifier = Modifier.testTag("settings-health-connect"),
+        HC_NAME, subtitle = state?.let { statusLine(it) }, opens = true, onClick = onOpen, modifier = Modifier.testTag("settings-health-connect"),
         icon = Icons.Filled.MonitorHeart,
         trailing = action?.let { a -> { SwButton(actionLabel(a), { onAction(a) }, kind = ButtonKind.TEXT, modifier = Modifier.testTag("health-connect-action")) } },
     )

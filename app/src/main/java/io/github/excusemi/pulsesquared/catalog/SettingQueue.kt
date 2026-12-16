@@ -21,8 +21,11 @@ import kotlinx.coroutines.sync.withLock
 /**
  * One change that waits for the watch: the value, and what the watch had when it was made (null: not known). [auto]:
  * the app's or a plugin's change, not the person's: refused when it would go inside the night window ([SettingQueue.sendTo]).
+ * [atNight]: the person's own change made in the quiet night (its row warned) on a link that was up, kept only because
+ * the watch was busy (a transfer, the watch asking to wait): it goes as soon as the watch is free, as the same tap
+ * would have gone without a transfer running, not held until the night is read.
  */
-data class Waiting(val value: Any, val was: Any? = null, val auto: Boolean = false)
+data class Waiting(val value: Any, val was: Any? = null, val auto: Boolean = false, val atNight: Boolean = false)
 
 /** The changes that wait for each watch, in the per-watch store: they survive a restart of the app. */
 class WaitingStore(private val watches: WatchStore) {
@@ -47,6 +50,7 @@ class WaitingStore(private val watches: WatchStore) {
                 add("v", primitive(w.value))
                 w.was?.let { add("was", primitive(it)) }
                 if (w.auto) addProperty("auto", true)
+                if (w.atNight) addProperty("night", true)
             })
         }.toString()
 
@@ -56,7 +60,8 @@ class WaitingStore(private val watches: WatchStore) {
                 val w = (e as? JsonObject) ?: return@mapNotNull null
                 val v = (w.get("v") as? JsonPrimitive)?.let(::valueOf) ?: return@mapNotNull null
                 val auto = (w.get("auto") as? JsonPrimitive)?.takeIf { it.isBoolean }?.asBoolean == true
-                id to Waiting(v, (w.get("was") as? JsonPrimitive)?.let(::valueOf), auto)
+                val atNight = (w.get("night") as? JsonPrimitive)?.takeIf { it.isBoolean }?.asBoolean == true
+                id to Waiting(v, (w.get("was") as? JsonPrimitive)?.let(::valueOf), auto, atNight)
             }.toMap()
         }
 
@@ -162,9 +167,10 @@ class SettingQueue(
     suspend fun change(setting: CatalogSetting, value: Any, was: Any?): WriteOutcome {
         val w = watch()
         if (!queues(setting) || w.isBlank()) return write(setting, value)
-        if (held(w, setting.id, value, was)) return WriteOutcome.Waiting
+        val atNight = madeAtNight(w, setting.id)
+        if (held(w, setting.id, value, was, atNight = atNight)) return WriteOutcome.Waiting
         if (!connected() || busy()) {
-            keep(w, setting.id, value, was)
+            keep(w, setting.id, value, was, atNight = atNight && connected())
             log("Settings: ${setting.id} waits for the watch${tag(w)}")
             if (connected()) sendWhenFree()
             return WriteOutcome.Waiting
@@ -191,9 +197,10 @@ class SettingQueue(
         val v = values[id] ?: return WriteOutcome.Failed(SettingReasons.UNKNOWN_SETTING)
         val w = watch()
         if (w.isBlank()) return v.write(value)
-        if (held(w, id, value, was, auto)) return WriteOutcome.Waiting
+        val atNight = !auto && madeAtNight(w, id)
+        if (held(w, id, value, was, auto, atNight)) return WriteOutcome.Waiting
         if (!connected() || busy()) {
-            keep(w, id, value, was, auto)
+            keep(w, id, value, was, auto, atNight && connected())
             log("Settings: $id waits for the watch${tag(w)}")
             if (connected()) sendWhenFree()
             return WriteOutcome.Waiting
@@ -220,11 +227,13 @@ class SettingQueue(
 
     /**
      * The app's own change of [setting] for [watch], which is away (a "When" rule): kept for its next connection like
-     * the person's, the last value wins. False for a setting that does not wait (a phone one).
+     * the person's, the last value wins. False for a setting that does not wait (a phone one). [auto] false (a rule's or
+     * routine's change): held, not dropped, when the watch comes back inside the quiet night ([holdUntilNightRead]);
+     * true: dropped then like any automatic change.
      */
-    fun keepFor(watch: String, setting: CatalogSetting, value: Any): Boolean {
+    fun keepFor(watch: String, setting: CatalogSetting, value: Any, auto: Boolean = false): Boolean {
         if (!queues(setting) || watch.isBlank()) return false
-        keep(watch, setting.id, value, null, auto = true)
+        keep(watch, setting.id, value, null, auto = auto)
         log("Settings: ${setting.id} waits for the watch${tag(watch)}")
         return true
     }
@@ -244,9 +253,9 @@ class SettingQueue(
     fun busyHolds(watch: String): Boolean = watch.isNotBlank() && busyGate?.holds(watch) == true
 
     /** [watch] is held: [id] is kept (the last value wins) with one line of the gate's. */
-    private fun held(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false): Boolean {
+    private fun held(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false): Boolean {
         if (!busyHolds(watch)) return false
-        keep(watch, id, value, was, auto)
+        keep(watch, id, value, was, auto, atNight)
         busyGate?.held(watch, id)
         return true
     }
@@ -262,11 +271,14 @@ class SettingQueue(
     /** " [watch]" for a line, so each line names the watch it is about. */
     private fun tag(watch: String): String = if (watch.isBlank()) "" else " [$watch]"
 
-    private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false) {
+    private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false) {
         val all = of(watch)
         // The last value wins (and whose it is); what the watch had stays the one from before the first waiting change.
-        set(watch, all + (id to Waiting(value, all[id]?.was ?: was, auto)))
+        set(watch, all + (id to Waiting(value, all[id]?.was ?: was, auto, atNight && !auto)))
     }
+
+    /** The person's change of [id] for [w] made now, in the quiet night ([night] refuses an automatic one now). */
+    private fun madeAtNight(w: String, id: String): Boolean = runCatching { night(w, id) }.getOrNull() != null
 
     /**
      * An automatic waiting change of [id] ([Waiting.auto]) that may not go now (inside the night window): dropped, never
@@ -288,6 +300,8 @@ class SettingQueue(
      * night is read. One line when it is first held. True when held.
      */
     private fun nightHold(w: String, id: String): Boolean {
+        // Made in the quiet night by the person (kept only because the watch was busy or away then): it goes.
+        if (of(w)[id]?.atNight == true) return false
         val why = runCatching { night(w, id) }.getOrNull() ?: return false
         if (nightHeld.add("$w/$id")) log("Settings: held for the quiet night: $id, written after the night is read ($why)${tag(w)}")
         return true
@@ -303,6 +317,23 @@ class SettingQueue(
         keep(w, setting.id, value, null)
         nightHeld.remove("$w/${setting.id}")
         nightHold(w, setting.id)
+        return why
+    }
+
+    /**
+     * A routine's change of [setting] to [value] for [w] while the quiet night holds that setting (the sleep-hours
+     * packet 0x13, the heart rate measurement): kept and sent once after the night is read, the last value wins. One
+     * line "held until the night is read" per value. The reason it is held; null when it is not (written now).
+     */
+    fun holdUntilNightRead(setting: CatalogSetting, value: Any, w: String = watch()): String? {
+        if (!queues(setting) || w.isBlank()) return null
+        val why = runCatching { night(w, setting.id) }.getOrNull() ?: return null
+        val again = "$w/${setting.id}" in nightHeld && of(w)[setting.id]?.let { same(it.value, value) } == true
+        keep(w, setting.id, value, null)
+        if (!again) {
+            nightHeld.add("$w/${setting.id}")
+            log("Settings: ${setting.id} $value held until the night is read, sent once after the night read ($why)${tag(w)}")
+        }
         return why
     }
 

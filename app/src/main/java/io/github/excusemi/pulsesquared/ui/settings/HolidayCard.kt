@@ -56,7 +56,7 @@ fun HolidayCard(onChanged: () -> Unit = {}) {
         holiday = settings.current(today)
         HolidaySync.run(context)
         // The wake-up alarms follow the holiday: the phone and the watch are planned again.
-        runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.replan(context) }
+        runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.replan(context, why = "the holiday changed") }
         onChanged()
     }
 }

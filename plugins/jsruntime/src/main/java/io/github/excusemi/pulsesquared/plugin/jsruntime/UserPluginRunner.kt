@@ -17,20 +17,9 @@ data class PlannedAction(
     val value: Any? = null,
     val reason: String? = null,
     val refused: String? = null,
-    /** The pattern of `watch.rhythm`. */
-    val beats: List<Beat>? = null,
-    /** `watch.notify`'s kind ([JsApi.NOTIFY_KINDS]) and source line, null for the defaults (generic, the plugin's name). */
-    val kind: String? = null,
-    val app: String? = null,
-    /** `watch.notify`'s (and `watch.rhythm`'s) source (`provides.sources`), its dedupe key and deadline (epoch ms); null for none. */
-    val source: String? = null,
-    val key: String? = null,
-    val deadline: Long? = null,
 ) {
     fun describe(): String = when (name) {
-        JsApi.NOTIFY -> "notify " + listOfNotNull(source?.let { "source $it" }, kind, app?.let { "from \"$it\"" }).joinToString(" ", postfix = " ").trimStart() + "\"$title\": \"$message\""
         JsApi.PHONE_NOTIFY -> "phone notify \"$title\": \"$message\""
-        JsRhythm.NAME -> JsRhythm.describe(beats.orEmpty())
         else -> "set $settingId to $value"
     } + (reason?.let { " (reason: $it)" } ?: "") + (refused?.let { ", refused: $it" } ?: "")
 }
@@ -119,6 +108,23 @@ class ActionLimit(private val perMinute: Int = 10, private val perHour: Int = 60
 }
 
 /**
+ * The rate limits of one instance ([UserPluginRunner]'s defaults), kept by the runtime per instance key: a restart (an
+ * overrun, a setting changed, an update) does not give it a fresh hour.
+ */
+class RunnerLimits {
+    val actions = ActionLimit()
+    val requests = ActionLimit(UserPluginRunner.REQUESTS_PER_MINUTE, UserPluginRunner.REQUESTS_PER_HOUR, what = "requests")
+    val history = ActionLimit(JsHistory.PER_MINUTE, JsHistory.PER_HOUR, what = "history requests")
+    val mqtt = ActionLimit(JsMqtt.PER_MINUTE, JsMqtt.PER_HOUR, what = "mqtt messages")
+    val emits = ActionLimit(JsMessages.PER_MINUTE, Int.MAX_VALUE, what = "messages")
+    val calendar = ActionLimit(JsCalendar.PER_MINUTE, JsCalendar.PER_HOUR, what = "calendar requests")
+    val bluetooth = ActionLimit(JsBluetooth.PER_MINUTE, JsBluetooth.PER_HOUR, what = "bluetooth scans")
+    val workoutFiles = ActionLimit(JsWorkoutFile.PER_MINUTE, JsWorkoutFile.PER_HOUR, what = "workout files")
+    val signIn = ActionLimit(JsSignIn.PER_MINUTE, JsSignIn.PER_HOUR, what = "sign-ins")
+    val food = ActionLimit(JsFood.PER_MINUTE, JsFood.PER_HOUR, what = "food writes")
+}
+
+/**
  * One JS plugin in its own warm context: created once ([start], the cold start measured), then each event of a kind
  * it listens to and was approved for is one call. Actions are checked (declared in the manifest, approved by the
  * person, under the rate limit) when the code asks and carried out by the caller after the call ([RunOutcome]):
@@ -158,8 +164,6 @@ class UserPluginRunner(
     private val emitLimit: ActionLimit = ActionLimit(JsMessages.PER_MINUTE, Int.MAX_VALUE, what = "messages"),
     /** `calendar.*` requests a minute and an hour: limits of their own (a local read). */
     private val calendarLimit: ActionLimit = ActionLimit(JsCalendar.PER_MINUTE, JsCalendar.PER_HOUR, what = "calendar requests"),
-    /** The beats of `watch.rhythm` a minute and an hour: its own limit ([JsRhythm]). */
-    private val rhythmLimit: ActionLimit = ActionLimit(JsRhythm.BEATS_PER_MINUTE, JsRhythm.BEATS_PER_HOUR, what = "rhythm beats"),
     /** `bluetooth.nearby` scans a minute and an hour ([JsBluetooth]). */
     private val bluetoothLimit: ActionLimit = ActionLimit(JsBluetooth.PER_MINUTE, JsBluetooth.PER_HOUR, what = "bluetooth scans"),
     /** `workoutFile` requests a minute and an hour ([JsWorkoutFile]). */
@@ -174,10 +178,14 @@ class UserPluginRunner(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Several watches: the watch this instance runs for ([InstanceWatches]); null: the watch connected now, as before. */
     val watch: io.github.excusemi.pulsesquared.plugin.api.WatchId? = null,
-    /** `sources.skipped` and `sources.setup` ([JsSources]); null: none (a check, a test). */
+    /** Calendars, watch content and routines in the app ([JsSourceCalls]); null: none (a check, a test). */
     private val sources: JsSourceCalls? = null,
     /** Its key among the runtime's runners: the plugin's id, or `<id>@<watch>` for a watch other than the first. */
     val key: String = manifest.id,
+    /** `storage.shared`: one store of all the plugin's instances (the same object for each), null when the runtime has none. */
+    private val shared: JsStorage? = null,
+    /** The name and model of a watch, for `plugin.watch`; null when the app does not know it. */
+    private val watchInfo: (io.github.excusemi.pulsesquared.plugin.api.WatchId) -> io.github.excusemi.pulsesquared.plugin.api.PairedWatch? = { null },
 ) : AutoCloseable {
     val stats = RunStats()
     var coldStartNanos: Long? = null; private set
@@ -203,6 +211,17 @@ class UserPluginRunner(
     /** Tickets handed out and not yet resumed, with the service of each. */
     private val waiting = mutableMapOf<String, String>()
     private var tickets = 0
+
+    /** The global `plugin`: its id as the app writes it (`js:<id>`), its version and the watch of this instance (null: none). */
+    fun selfJson(): String = com.google.gson.GsonBuilder().serializeNulls().create().toJson(
+        mapOf(
+            "id" to USER_PREFIX + manifest.id, "version" to manifest.version,
+            "watch" to watch?.let { w ->
+                val info = runCatching { watchInfo(w) }.getOrNull()
+                mapOf("id" to w.key, "address" to JsBluetooth.addressOf(w.key), "name" to info?.name.orEmpty(), "model" to info?.model.orEmpty())
+            },
+        ),
+    )
 
     /** [text] with its secret setting values masked. */
     fun mask(text: String): String = Secrets.mask(text, secrets())
@@ -230,17 +249,27 @@ class UserPluginRunner(
             JsBluetooth.PERMISSION !in approved -> "not approved: ${JsBluetooth.PERMISSION}"
             else -> null
         }
-        val storageCalls = StorageCalls(store, {
+        private val storageAllowed: () -> String? = {
             when {
                 !manifest.storage -> "not in manifest.yaml: ${JsStorage.PERMISSION}"
                 JsStorage.PERMISSION !in approved -> "not approved: ${JsStorage.PERMISSION}"
                 else -> null
             }
-        }, dry)
+        }
+        val storageCalls = StorageCalls(store, storageAllowed, dry)
+        val sharedCalls = StorageCalls(shared, storageAllowed, dry)
+
+        /** Both stores' changes of the call, written at its end. */
+        fun flushStores() {
+            runCatching { storageCalls.flush() }.onFailure { timber.log.Timber.tag(manifest.id).w("storage not written (${it.javaClass.simpleName})") }
+            runCatching { sharedCalls.flush() }.onFailure { timber.log.Timber.tag(manifest.id).w("shared storage not written (${it.javaClass.simpleName})") }
+        }
         val mqttCalls = MqttCalls(manifest, approved, mqtt, dry, mqttLimit) { loading }
 
         override fun service(name: String, argsJson: String): String = when {
+            name.startsWith(SHARED_PREFIX) -> sharedCalls.call(name.removePrefix(SHARED_PREFIX), argsJson)
             name.startsWith("storage.") -> storageCalls.call(name.removePrefix("storage."), argsJson)
+            name == SELF -> selfJson()
             name.startsWith("mqtt.") -> mqttCalls.call(name.removePrefix("mqtt."), argsJson)
             name == JsMessages.NAME -> emit(argsJson)
             name == JsSignIn.REDIRECT_URI -> "{\"value\":" + Gson().toJson(JsSignIn.redirectUri(manifest.id)) + "}"
@@ -265,23 +294,6 @@ class UserPluginRunner(
                 track = TrackCommand(key)
                 "{}"
             }
-            name == JsSources.SKIPPED -> {
-                val (source, rest) = JsSources.args(manifest, argsJson)
-                val reason = rest.get("reason")?.takeIf { it.isJsonPrimitive }?.asString?.trim()?.take(JsSources.REASON_MAX)?.ifEmpty { null }
-                    ?: throw JsRefused("${JsSources.SKIPPED}(source, reason): a reason, a few words")
-                if (!dry) sources?.skipped(source, watch?.key, reason)
-                "{}"
-            }
-            name == JsSources.SETUP -> {
-                val (source, rest) = JsSources.args(manifest, argsJson)
-                val w = rest.get("watch")?.takeIf { it.isJsonPrimitive }?.asString ?: watch?.key
-                "{\"value\":" + (sources?.setup(source, w) ?: "null") + "}"
-            }
-            name == JsProvides.SET -> {
-                val c = JsProvides.set(manifest, argsJson)
-                if (!dry) sources?.setCondition(c.id, c.value, c.validForMs)?.let { throw JsRefused("${JsProvides.SET}: $it") }
-                "{}"
-            }
             name == JsProvides.PUBLISH -> {
                 if (loading) throw JsRefused("${JsProvides.PUBLISH}: only inside a handler or timer, not at the top level")
                 val c = JsProvides.publish(manifest, argsJson)
@@ -294,11 +306,22 @@ class UserPluginRunner(
                 if (!dry) sources?.setContent(c.slot, c.value, c.watch ?: watch?.key)?.let { throw JsRefused("${JsContent.SET}: $it") }
                 "{}"
             }
-            name == JsTriggers.FIRE -> {
-                if (loading) throw JsRefused("${JsTriggers.FIRE}: only inside a handler or timer, not at the top level")
-                val c = JsTriggers.fire(manifest, argsJson)
-                if (!dry) sources?.fireTrigger(c.id, c.watch ?: watch?.key, c.fields)?.let { throw JsRefused("${JsTriggers.FIRE}: $it") }
-                "{}"
+            name in JsRoutines.NAMES -> {
+                if (loading && name != JsRoutines.USES && name != JsRoutines.OPTIONS) throw JsRefused("$name: only inside a handler or timer, not at the top level")
+                val json = JsRoutines.check(manifest, name, argsJson)
+                when {
+                    dry -> if (name == JsRoutines.USES) "{\"value\":[]}" else "{}"
+                    else -> {
+                        val calls = sources ?: throw JsRefused("$name: this app has no routines for plugins")
+                        val w = if (name == JsRoutines.FIRE || name == JsRoutines.UPDATE) json.let { j ->
+                            val o = Gson().fromJson(j, JsonObject::class.java)
+                            if (!o.has("watch") && watch != null) o.addProperty("watch", watch.key)
+                            o.toString()
+                        } else json
+                        val answer = calls.routine(name, w).getOrElse { throw JsRefused("$name: ${it.message}") }
+                        if (name == JsRoutines.USES) "{\"value\":$answer}" else "{}"
+                    }
+                }
             }
             name == JsActions.ON -> { actionIds += JsActions.on(manifest, argsJson); "{}" }
             name == JsActions.DONE -> { if (!dry) actionsDone += JsActions.done(argsJson); "{}" }
@@ -468,19 +491,12 @@ class UserPluginRunner(
             val a = runCatching { Gson().fromJson(argsJson, JsonObject::class.java) }.getOrNull() ?: JsonObject()
             fun str(k: String) = a.get(k)?.takeIf { !it.isJsonNull }?.asString
             val settingId = if (name == JsApi.SET_SETTING) str("id") else null
-            val permission = if (name == JsRhythm.NAME) JsApi.NOTIFY else JsApi.permissionOf(name, settingId)
-            val beats = if (name == JsRhythm.NAME) JsRhythm.parse(a) else null
-            val kind = if (name == JsApi.NOTIFY) str("kind")?.also { if (it !in JsApi.NOTIFY_KINDS) throw JsRefused("watch.notify: kind is one of ${JsApi.NOTIFY_KINDS.keys.joinToString()}") } else null
-            val app = if (name == JsApi.NOTIFY) str("app")?.trim()?.ifEmpty { null }?.also { if (it.length > JsApi.APP_MAX) throw JsRefused("watch.notify: app is at most ${JsApi.APP_MAX} characters") } else null
-            val notifies = name == JsApi.NOTIFY || name == JsRhythm.NAME
-            val source = if (notifies) str("source")?.trim()?.ifEmpty { null }?.also { JsSources.check(manifest, it, name) } else null
-            val key = if (name == JsApi.NOTIFY) str("key")?.take(JsSources.KEY_MAX)?.ifEmpty { null } else null
-            val deadline = if (name == JsApi.NOTIFY) a.get("deadline")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble?.toLong() else null
+            val permission = JsApi.permissionOf(name, settingId)
             val refused = when {
-                name != JsApi.NOTIFY && name != JsApi.SET_SETTING && name != JsRhythm.NAME && name != JsApi.PHONE_NOTIFY -> "unknown action"
+                name != JsApi.SET_SETTING && name != JsApi.PHONE_NOTIFY -> "unknown action"
                 permission !in manifest.actions -> "not in manifest.yaml: $permission"
                 permission !in approved -> "not approved: $permission"
-                !dry -> (if (beats != null) rhythmLimit.take(beats.size) else limit.take())?.let { "rate limit: $it" }
+                !dry -> limit.take()?.let { "rate limit: $it" }
                 else -> null
             }
             val value = a.get("value")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive?.let { p ->
@@ -491,7 +507,7 @@ class UserPluginRunner(
                 }
             }
             if (actions.size >= MAX_ACTIONS_PER_CALL) throw JsRefused("more than $MAX_ACTIONS_PER_CALL actions in one call")
-            actions += PlannedAction(name, permission, str("title"), str("message"), settingId, value, str("reason")?.take(200), refused, beats, kind, app, source, key, deadline)
+            actions += PlannedAction(name, permission, str("title"), str("message"), settingId, value, str("reason")?.take(200), refused)
             if (refused != null) throw JsRefused(refused)
         }
     }
@@ -506,7 +522,7 @@ class UserPluginRunner(
             bridge.loading = true
             context.load(code, manifest.main, modules)
             bridge.loading = false
-            runCatching { bridge.storageCalls.flush() }
+            bridge.flushStores()
             coldStartNanos = nanos() - t0
             live = Session(context, bridge)
             null
@@ -519,7 +535,7 @@ class UserPluginRunner(
 
     /** Whether an event of [kind] enters this plugin's context: it listens to it, declared it and the person approved it (a locale event needs neither). */
     fun wants(kind: String): Boolean = live != null && kind in listened &&
-        (kind in JsTexts.LOCALE_KINDS || kind in JsUi.KINDS || (kind == JsCalendar.SOON && calendarSoon) || (kind != JsCalendar.SOON && kind in manifest.events && (Manifest.EVENT_PREFIX + kind) in approved) ||
+        (kind in JsTexts.LOCALE_KINDS || kind in JsLifecycle.KINDS || kind in JsUi.KINDS || (kind == JsCalendar.SOON && calendarSoon) || (kind != JsCalendar.SOON && kind in manifest.events && (Manifest.EVENT_PREFIX + kind) in approved) ||
             (kind.startsWith(JsMessages.KIND_PREFIX) && kind.removePrefix(JsMessages.KIND_PREFIX).let { it in manifest.listens && (JsMessages.LISTEN_PREFIX + it) in approved }))
 
     /** Whether it may receive `CALENDAR_EVENT_SOON`: it declared the kind, the read CALENDAR and lead times, and the person approved the read. */
@@ -593,7 +609,7 @@ class UserPluginRunner(
         s.bridge.actionsDone.clear()
         val t0 = nanos()
         val error = try { block(); null } catch (e: JsError) { e }
-        runCatching { s.bridge.storageCalls.flush() }.onFailure { timber.log.Timber.tag(manifest.id).w("storage not written (${it.javaClass.simpleName})") }
+        s.bridge.flushStores()
         stats.record(nanos() - t0, today())
         val requests = s.bridge.requests.toList()
         requests.forEach { waiting[it.ticket] = it.name }
@@ -635,6 +651,11 @@ class UserPluginRunner(
     }
 
     companion object {
+        /** The prefix of a JS plugin's id where the app writes it (its food entries, its provider): `js:calories`. */
+        const val USER_PREFIX = "js:"
+        /** The global `plugin` ([selfJson]) and `storage.shared.*` (plugin interface 0.4.28). */
+        const val SELF = "plugin"
+        const val SHARED_PREFIX = "storage.shared."
         const val MAX_ACTIONS_PER_CALL = 5
         const val MAX_LOGS = 20
         /** Requests (`fetch`) handed out and not answered yet, per plugin; `history` has its own ([JsHistory.MAX_WAITING]). */

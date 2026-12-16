@@ -67,9 +67,9 @@ class StatsScreenshotTest : ScreenshotTest() {
     private fun Sleep(n: List<NightRow>) = Page { SleepRhythmCard(n, today, 7) }
 
     @Composable
-    private fun Workouts(w: List<WorkoutRow>) = Page {
+    private fun Workouts(w: List<WorkoutRow>, nowMs: Long = now) = Page {
         io.github.excusemi.pulsesquared.ui.activities.WorkoutRecordsCard(w, false, java.time.ZoneOffset.UTC) {}
-        WorkoutTotalsCard(w, false, now)
+        WorkoutTotalsCard(w, false, nowMs)
     }
 
     @Composable
@@ -99,8 +99,9 @@ class StatsScreenshotTest : ScreenshotTest() {
     @Test fun sleepDark() = snap("stats_sleep", true) { Sleep(nights) }
     @Test @Config(qualifiers = "+nl") fun sleepDutch() = snap("stats_sleep_nl", false) { Sleep(nights) }
     @Test fun sleepLittleLight() = snap("stats_sleep_little", false) { Sleep(nights.take(3)) }
-    @Test fun workoutsLight() = snap("stats_workouts", false) { Workouts(workouts) }
-    @Test fun workoutsDark() = snap("stats_workouts", true) { Workouts(workouts) }
+    private val demoWorkouts = DemoMonth.workouts.map { it.workout }
+    @Test fun workoutsLight() = snap("stats_workouts", false) { Workouts(demoWorkouts, DemoMonth.NOW_MS) }
+    @Test fun workoutsDark() = snap("stats_workouts", true) { Workouts(demoWorkouts, DemoMonth.NOW_MS) }
     @Test @Config(qualifiers = "+nl") fun workoutsDutch() = snap("stats_workouts_nl", false) { Workouts(workouts) }
     @Test fun workoutsOneLight() = snap("stats_workouts_one", false) { Workouts(workouts.take(1)) }
     @Test fun zonesLight() = snap("stats_zones", false) { Zones() }

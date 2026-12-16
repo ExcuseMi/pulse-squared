@@ -26,7 +26,7 @@ class DayOrNightWordsTest {
     }
 
     @Test @Config(qualifiers = "nl") fun dutch() {
-        assertEquals(listOf("Dag of nacht (zon)", "dag of nacht (zon)", "Dag", "Nacht", "het nacht is", "het dag is", "'s Nachts", "Overdag"),
+        assertEquals(listOf("Dag of nacht (zon)", "dag of nacht (zon)", "Dag", "Nacht", "het donker is", "het licht is", "'s Nachts", "Overdag"),
             listOf(R.string.when_e_dark, R.string.when_k_dark, R.string.when_dark_day, R.string.when_dark_night, R.string.when_c_dark,
                 R.string.when_c_not_dark, R.string.when_s_dark, R.string.when_s_not_dark).map(::s))
         assertEquals("Je slaapt, nacht", CaseNames.name(listOf(listOf(s(R.string.when_n_asleep), s(R.string.when_n_dark))), s(R.string.when_or_join)) { f, n -> "$f en nog $n" })

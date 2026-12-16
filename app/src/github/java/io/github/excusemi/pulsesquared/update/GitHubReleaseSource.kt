@@ -8,6 +8,7 @@ import com.google.gson.JsonParser
  * never the latest). What a release must hold (tools/release/publish-github.sh makes it so):
  * - the tag `v<versionName>`, versionName `0.1.<versionCode>`: the last number of the tag is the versionCode;
  * - one APK asset, `pulse-squared-<versionName>.apk` ([apkName]; a release with a single `.apk` asset also works);
+ *   the foss APK next to it (`pulse-squared-<versionName>-foss.apk`, [FOSS_SUFFIX]) is never taken: it has no updater;
  * - its sha256: the asset `<apk name>.sha256` (sha256sum's line, or the bare hex), else a line of the release notes
  *   with the APK's name or "sha256" and the 64 hex digits.
  * A release without a checksum is refused (nothing downloads); a download link outside the repository's releases too.
@@ -37,6 +38,9 @@ class GitHubReleaseSource(private val repo: String = REPO) : UpdateSource {
 
         fun latestUrl(repo: String) = "https://api.github.com/repos/$repo/releases/latest"
 
+        /** The foss build's APK name ends so: the updater never installs it over this build. */
+        const val FOSS_SUFFIX = "-foss.apk"
+
         /** The APK's name for [versionName]. */
         fun apkName(versionName: String) = "pulse-squared-$versionName.apk"
 
@@ -57,11 +61,13 @@ class GitHubReleaseSource(private val repo: String = REPO) : UpdateSource {
             Release(tag, code, versionName, o.s("body").orEmpty(), assets)
         }.getOrNull()
 
-        /** The release's APK: `pulse-squared-<versionName>.apk`, else its only `.apk` asset. */
+        /** The release's APK: `pulse-squared-<versionName>.apk`, else its only `.apk` asset that is not the foss one. */
         fun pickApk(release: Release): Asset? = pickApk(release.assets, release.versionName)
 
         private fun pickApk(assets: List<Asset>, versionName: String? = null): Asset? {
-            val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) && it.url.startsWith("https://") }
+            val apks = assets.filter {
+                it.name.endsWith(".apk", ignoreCase = true) && !it.name.endsWith(FOSS_SUFFIX, ignoreCase = true) && it.url.startsWith("https://")
+            }
             return versionName?.let { v -> apks.firstOrNull { it.name == apkName(v) } } ?: apks.singleOrNull()
         }
 
@@ -74,11 +80,17 @@ class GitHubReleaseSource(private val repo: String = REPO) : UpdateSource {
             return fromBody(release.notes, apk.name)
         }
 
-        /** A line of the release text that names [apkName] or sha256 and holds one 64 hex digit value. */
-        fun fromBody(body: String, apkName: String): String? = body.lineSequence()
-            .filter { apkName in it || it.contains("sha256", ignoreCase = true) || it.contains("sha-256", ignoreCase = true) }
-            .mapNotNull { HEX.find(it)?.groupValues?.get(1)?.lowercase() }
-            .firstOrNull()
+        /**
+         * A line of the release text that holds one 64 hex digit value: first one that names [apkName], else one about
+         * sha256 that names no other APK (the foss APK's line never stands in for this one).
+         */
+        fun fromBody(body: String, apkName: String): String? {
+            fun sha(line: String) = HEX.find(line)?.groupValues?.get(1)?.lowercase()
+            val lines = body.lineSequence().toList()
+            lines.filter { apkName in it }.firstNotNullOfOrNull(::sha)?.let { return it }
+            return lines.filter { (it.contains("sha256", ignoreCase = true) || it.contains("sha-256", ignoreCase = true)) && !it.contains(".apk", ignoreCase = true) }
+                .firstNotNullOfOrNull(::sha)
+        }
     }
 
 }

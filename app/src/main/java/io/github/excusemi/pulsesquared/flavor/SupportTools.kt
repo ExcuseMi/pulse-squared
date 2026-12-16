@@ -49,6 +49,9 @@ interface SupportTools {
 
     /** The Activity page's Technical log filter (the raw App log lines in English). */
     val technicalLog: Boolean
+
+    /** A Timber tree planted next to the logcat one, at the start (the testing build keeps its own log); null: none. */
+    fun logTree(app: Application): timber.log.Timber.Tree? = null
 }
 
 /** No support tools (the github build). */

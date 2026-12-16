@@ -3,7 +3,6 @@ package io.github.excusemi.pulsesquared.plugin.jsruntime
 import io.github.excusemi.pulsesquared.plugin.api.DataUse
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,11 +22,11 @@ class JsWorkoutTest {
                 spi: ${io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION}
                 permissions:
                   events: [WORKOUT_STARTED, WORKOUT_POSITION]
-                  actions: [watch.notify]
+                  actions: [watch.setSetting:note]
             """.trimIndent(),
             "index.js" to """
-                on('WORKOUT_POSITION', (e) => { watch.notify('Track', e.fields.latitude.toFixed(2) + ' ' + e.fields.paused, { reason: 'test' }); });
-                on('WORKOUT_STARTED', (e) => { watch.notify('Track', 'started', { reason: 'test' }); });
+                on('WORKOUT_POSITION', (e) => { watch.setSetting('note', e.fields.latitude.toFixed(2) + ' ' + e.fields.paused, { reason: 'test' }); });
+                on('WORKOUT_STARTED', (e) => { watch.setSetting('note', 'started', { reason: 'test' }); });
             """.trimIndent(),
         )),
         on = true, approved = approved,
@@ -40,16 +39,16 @@ class JsWorkoutTest {
         rt.activate(host)
         rt.onEvent(WatchEvent.WorkoutStarted(w, Instant.EPOCH))
         rt.onEvent(WatchEvent.WorkoutPosition(w, Instant.ofEpochMilli(5_000), 47.054, -30.02, 6.0, paused = true))
-        host.writes.map { (it.what as WatchNotification).text }
+        host.writes.map { it.note }
     }
 
     @Test fun approvedTheyArrive() {
-        assertEquals(listOf("started", "47.05 true"), run(setOf("event:WORKOUT_STARTED", "event:WORKOUT_POSITION", "watch.notify")))
+        assertEquals(listOf("started", "47.05 true"), run(setOf("event:WORKOUT_STARTED", "event:WORKOUT_POSITION", "watch.setSetting:note")))
     }
 
     @Test fun notApprovedNothingArrives() {
-        assertEquals(listOf("started"), run(setOf("event:WORKOUT_STARTED", "watch.notify")))
-        assertTrue(run(setOf("watch.notify")).isEmpty())
+        assertEquals(listOf("started"), run(setOf("event:WORKOUT_STARTED", "watch.setSetting:note")))
+        assertTrue(run(setOf("watch.setSetting:note")).isEmpty())
     }
 
     @Test fun theManifestAsksThemAsEventsTheRuntimeDeclaresTheLocation() {

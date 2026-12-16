@@ -64,7 +64,6 @@ class PluginInstancesTest {
 
     private fun hub(): PluginHub = mockk<PluginHub>(relaxed = true).also { h ->
         every { h.scheduler } returns CommandScheduler(scope, connected = { true }, transferRunning = { false })
-        io.github.excusemi.pulsesquared.plugins.TestSources().install(h)
         every { h.runtime } returns PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { _, _ -> })
         every { h.capsOf(any()) } returns emptySet()
         coEvery { h.showNotification(any(), any()) } returns CommandScheduler.DONE
@@ -88,10 +87,11 @@ class PluginInstancesTest {
         val runtime = AppPluginHost(hub(), P(all, isRuntime = true, id = "jsruntime"))
         assertEquals(listOf(a, b), runtime.context().pairedWatches().map { it.id })
         val user = runtime.userPlugin(UserPlugin("counter", "Counter", "0.1.0"))
-        assertEquals(PluginResult.Ok(Delivered.NOW), user.notify(a, note))
+        // Where it is on its notify is refused as not declared (JS plugins fire triggers); where it is off, as off.
+        assertEquals(FailReason.NOT_DECLARED, (user.notify(a, note) as PluginResult.Failed).reason)
         assertEquals(FailReason.INVALID, (user.notify(b, note) as PluginResult.Failed).reason)
         kv.put("${b.key}/plugin_on.${PluginInstances.userKey("counter")}", "on")
-        assertEquals(PluginResult.Ok(Delivered.NOW), user.notify(b, note))
+        assertEquals(FailReason.NOT_DECLARED, (user.notify(b, note) as PluginResult.Failed).reason)
         assertEquals("the built-in plugin p is still off there", false, PluginWatches.on(kv, a.key, "p", b.key))
     }
 }

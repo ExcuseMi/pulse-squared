@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="wp_action">Save waypoint</string>
-    <string name="wp_action_detail">Keeps where the phone is now; the watch buzzes once</string>
     <string name="wp_buzz_saved">Waypoint saved</string>
     <string name="wp_buzz_failed">No waypoint</string>
     <string name="wp_one">Waypoint</string>

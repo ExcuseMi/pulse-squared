@@ -206,8 +206,8 @@ class CalendarServiceTest {
         rt.activate(host)
         poke(rt)
         assertEquals(listOf("refused not in manifest.yaml: read:CALENDAR"), logs(lines(rt) { logs(it).isNotEmpty() }))
-        // In the manifest, not approved by the person.
-        val (rt2, host2, _) = setup(stored(asking("calendar.events({ from: 1, to: 2 })"), manifest(), approved = emptySet()))
+        // In the manifest, not approved by the person (who approved another read: one with nothing approved never starts).
+        val (rt2, host2, _) = setup(stored(asking("calendar.events({ from: 1, to: 2 })"), manifest(reads = "[CALENDAR, PHONE]"), approved = setOf("read:PHONE")))
         rt2.activate(host2)
         poke(rt2)
         assertEquals(listOf("refused not approved: read:CALENDAR"), logs(lines(rt2) { logs(it).isNotEmpty() }))
@@ -246,6 +246,41 @@ class CalendarServiceTest {
         hub.removeLink(link.id)
         assertTrue(hub.links().isEmpty())
         assertTrue(host.storage().keys().none { it.startsWith("calendar.link") })
+    }
+
+    /** A link restored without its address (backups leave it out) gets it back in place: same id, so its reminders, Work mark and copy stay. */
+    @Test fun editingALinkKeepsItsIdWorkMarkAndCopyAndFetchesAtOnce() {
+        val host = FakeHost()
+        val bodies = mutableMapOf("https://example.org/old.ics" to ICS_ONE)
+        val hub = CalendarHub(CalendarStore(host.storage(), null), FakePhone(), { url -> bodies[url] ?: throw IcsFetchError("http:404") }, { clockNow }, { zone })
+        assertNull(hub.addLink("Team", "https://example.org/old.ics"))
+        val id = hub.links().single().id
+        hub.setWork("link:$id", true)
+        // As after a restore: the address is gone, the rest is there.
+        host.storage().delete(CalendarStore.urlKey(id))
+        hub.refreshDue(force = true)
+        assertEquals("address_missing", hub.links().single().error)
+        assertTrue(hub.links().single().url == null)
+
+        bodies["https://example.org/new.ics"] = ICS_ONE
+        assertNull(hub.editLink(id, "Teams", "webcal://example.org/new.ics"))
+        val after = hub.links().single()
+        assertEquals(id, after.id)
+        assertEquals("Teams", after.name)
+        assertEquals("https://example.org/new.ics", after.url)
+        assertNull(after.error)
+        assertNotNull("fetched right after saving", after.fetchedAt)
+        assertEquals(setOf("link:$id"), hub.workIds())
+        assertEquals(listOf("link:$id"), hub.calendars().map { it.id })
+        assertTrue(hub.calendars().single().work)
+
+        // A blank address keeps the one there; a wrong one is refused and changes nothing.
+        assertNull(hub.editLink(id, "Team rota", "  "))
+        assertEquals("https://example.org/new.ics", hub.links().single().url)
+        assertEquals("Team rota", hub.links().single().name)
+        assertEquals("not_https", hub.editLink(id, "X", "http://example.org/x.ics"))
+        assertEquals("Team rota", hub.links().single().name)
+        assertEquals("unknown", hub.editLink("nope", "X", "https://example.org/x.ics"))
     }
 
     @Test fun theRuntimeDeliversTheSoonEventOnceWithItsLeadAndAllDayEventsToo() = runBlocking {
@@ -444,3 +479,15 @@ class CalendarServiceTest {
         }
     }
 }
+
+private val ICS_ONE = """
+BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:one@example.org
+DTSTART:20270115T090000Z
+DTEND:20270115T100000Z
+SUMMARY:Stand-up
+END:VEVENT
+END:VCALENDAR
+""".trimIndent().replace("\n", "\r\n")

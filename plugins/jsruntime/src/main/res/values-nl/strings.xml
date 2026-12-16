@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="jsruntime_gone">Deze plugin is er niet meer.</string>
+    <string name="jsruntime_gone">Deze plug-in is er niet meer.</string>
     <string name="jsruntime_back">Terug</string>
     <string name="jsruntime_beta">Beta</string>
     <string name="jsruntime_beta_line">Beta: deze plug-in wordt nog uitgeprobeerd; de cijfers kunnen nog veranderen.</string>
@@ -22,7 +22,6 @@
     <string name="jsruntime_check">Controleren</string>
     <string name="jsruntime_dry_run">Proefrit</string>
     <string name="jsruntime_receive">Ontvangen: %1$s</string>
-    <string name="jsruntime_notify">Meldingen op het horloge tonen</string>
     <string name="jsruntime_phone_notify">Meldingen op deze telefoon tonen</string>
     <string name="jsruntime_set_setting">Instelling %1$s wijzigen</string>
     <string name="jsruntime_timers">Op een timer draaien, ook op de achtergrond (hooguit elke 15 minuten)</string>
@@ -55,6 +54,8 @@
     <string name="jsruntime_remove_plugin_sub">7 dagen bewaard onder Verwijderde plug-ins om terug te zetten</string>
     <string name="jsruntime_remove_confirm">%1$s verwijderen? Hij stopt meteen en wordt 7 dagen bewaard onder Verwijderde plug-ins, waar je hem kunt terugzetten. Heeft de plek waar hij vandaan kwam hem nog, dan komt hij alleen terug als nieuwe plug-in die op je OK wacht.</string>
     <string name="jsruntime_cancel">Annuleren</string>
+    <string name="jsruntime_turn_on_ask">%1$s mag dit doen als je het toestaat:</string>
+    <string name="jsruntime_approve_turn_on">Toestaan en aanzetten</string>
     <string name="jsruntime_source_example">Voorbeeld</string>
     <string name="jsruntime_source_folder">Van jou, plug-inmap: %1$s</string>
     <string name="jsruntime_source_import">Van jou</string>
@@ -120,19 +121,19 @@
     <string name="jsruntime_read_calendar">Je agenda\'s lezen die je met plug-ins hebt gedeeld</string>
     <string name="jsruntime_cal_title">Agenda\'s beheren</string>
     <string name="jsruntime_cal_phone">Agenda\'s op de telefoon</string>
-    <string name="jsruntime_cal_phone_note">Plug-ins en wekkers die agenda\'s lezen, zien alleen de agenda\'s die je hier aanzet. Markeer een agenda als Werk: die geeft geen herinneringen op vrije dagen (App-instellingen, Vrije dagen).</string>
+    <string name="jsruntime_cal_phone_note">Plug-ins en wekkers die agenda\'s lezen, zien alleen de agenda\'s die je hier aanzet. Wil je de berichten van een agenda niet op vrije dagen, geef zijn routine dan de voorwaarde Vrije dag, omgedraaid: \"het een werkdag is\".</string>
     <string name="jsruntime_cal_work">Werk</string>
     <string name="jsruntime_cal_exact">Herinneringen kunnen te laat komen: sta exacte wekkers toe</string>
     <string name="jsruntime_cal_phone_allow">Een agenda van de telefoon delen</string>
     <string name="jsruntime_cal_phone_allow_sub">Android vraagt eerst toestemming. Er wordt niets gedeeld tot je een agenda aanzet.</string>
     <string name="jsruntime_cal_phone_none">Geen agenda\'s op deze telefoon.</string>
     <string name="jsruntime_cal_links">Agendalinks</string>
-    <string name="jsruntime_cal_links_note">ICS- of webcal-links. De app haalt ze om de 3 uur op en bij het openen. Het adres blijft op deze telefoon en zit niet in Gegevens exporteren.</string>
+    <string name="jsruntime_cal_links_note">ICS- of webcal-links. De app haalt ze om de 3 uur op en bij het openen. Het adres blijft op deze telefoon en zit niet in een gewone back-up. Tik op een link om die te wijzigen.</string>
     <string name="jsruntime_cal_links_none">Nog geen links.</string>
     <string name="jsruntime_cal_plugins">Van je plug-ins</string>
     <string name="jsruntime_cal_plugins_note">Agenda\'s die een plug-in voor je bijhoudt. Ze geven herinneringen en werken in Wanneer-regels zoals de andere; zet de plug-in uit om ze te stoppen.</string>
     <string name="jsruntime_cal_plugin_line">%1$s · %2$s</string>
-    <string name="jsruntime_cal_plugin_off">%1$s · Plugin uit</string>
+    <string name="jsruntime_cal_plugin_off">%1$s · Plug-in uit</string>
     <plurals name="jsruntime_cal_plugin_events">
         <item quantity="one">%1$d afspraak, bijgewerkt %2$s</item>
         <item quantity="other">%1$d afspraken, bijgewerkt %2$s</item>
@@ -148,12 +149,19 @@
     <string name="jsruntime_cal_name">Naam</string>
     <string name="jsruntime_cal_url">Adres (https of webcal)</string>
     <string name="jsruntime_cal_add_button">Toevoegen</string>
+    <string name="jsruntime_cal_add_open">Agenda toevoegen</string>
+    <string name="jsruntime_cal_add_open_sub">Een ICS- of webcal-link, uit Outlook, Google, Teams of een website</string>
+    <string name="jsruntime_cal_edit">%1$s bewerken</string>
+    <string name="jsruntime_cal_edit_title">Agendalink wijzigen</string>
+    <string name="jsruntime_cal_url_keep">Nieuw adres (leeg: het huidige blijft)</string>
+    <string name="jsruntime_cal_no_address">Nog geen adres op deze telefoon</string>
+    <string name="jsruntime_cal_enter_address">Adres invullen</string>
     <string name="jsruntime_cal_err_http">de server antwoordde %1$s</string>
     <string name="jsruntime_cal_err_large">groter dan 2 MB</string>
     <string name="jsruntime_cal_err_not_calendar">geen agenda</string>
     <string name="jsruntime_cal_err_offline">geen verbinding</string>
     <string name="jsruntime_cal_err_address">geen geldig adres</string>
-    <string name="jsruntime_cal_err_address_missing">het adres staat niet op deze telefoon, voeg de link opnieuw toe</string>
+    <string name="jsruntime_cal_err_address_missing">het adres staat niet op deze telefoon, vul het opnieuw in</string>
     <string name="jsruntime_cal_err_failed">er ging iets mis</string>
     <string name="jsruntime_cal_pick_none">Geen</string>
     <string name="jsruntime_cal_pick_empty">Nog geen agenda\'s gedeeld met plug-ins. Zet ze aan onder App-instellingen, Agenda\'s beheren.</string>

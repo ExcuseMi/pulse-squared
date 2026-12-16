@@ -45,6 +45,8 @@
     <string name="when_v_home">Home</string>
     <string name="when_v_no_place">None of your places</string>
     <string name="when_v_a_place">a place</string>
+    <!-- An area a rule names that is not on this phone (removed, or not restored): the rule stays. -->
+    <string name="when_area_missing">a missing area</string>
     <string name="when_v_no_places">Set your home or an area under Phone events</string>
 
     <string name="when_g_time">Time and days</string>
@@ -93,10 +95,6 @@
     <string name="when_src_dnd">Do Not Disturb</string>
     <string name="when_conflict">%1$s is set by its rule (Automatically) in the app: this plugin cannot change it while the rule is on.</string>
 
-    <string name="when_gate_title">Only when</string>
-    <string name="when_gate_open">Goes out now</string>
-    <string name="when_gate_closed">Waits now</string>
-    <string name="when_gate_note">When the conditions are not met, it waits until its deadline.</string>
     <string name="when_p_not_asleep_driving">Awake and not driving</string>
     <string name="when_p_home_awake">At home and awake</string>
     <string name="when_p_not_home">Not at home</string>
@@ -113,10 +111,6 @@
     <string name="when_replace">Replace</string>
     <string name="when_replace_line">Your conditions become “%1$s”.</string>
     <string name="when_now_line">Now: %1$s</string>
-    <string name="when_w_goes">goes out</string>
-    <string name="when_w_waits">waits</string>
-    <string name="when_w_runs">runs</string>
-    <string name="when_w_skipped">skipped</string>
     <string name="when_w_on">on</string>
     <string name="when_w_off">off</string>
     <string name="when_w_unknown">%1$s not known</string>
@@ -149,13 +143,11 @@
     <string name="when_f_rain">Rain within %1$s</string>
     <string name="when_f_cold">Colder than %1$s</string>
     <string name="when_f_gone">Condition no longer available: pick a new one</string>
-    <string name="when_f_gone_short">Condition no longer available</string>
     <string name="when_f_pollen">Pollen high: %1$s</string>
     <string name="when_f_calendar">In an event of %1$s</string>
     <string name="when_g_common">Common</string>
     <string name="when_always_line">Removes all conditions</string>
     <string name="when_and">and %1$s</string>
-    <string name="when_not_short">Not</string>
     <string name="when_c_fact">%1$s is so</string>
     <string name="when_c_not_phrase">not %1$s</string>
     <string name="when_s_fact">When %1$s is so</string>

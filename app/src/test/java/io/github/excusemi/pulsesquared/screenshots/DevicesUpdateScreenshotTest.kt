@@ -81,7 +81,6 @@ class DevicesUpdateScreenshotTest : ScreenshotTest() {
         val none = object : AppUpdates {
             override fun start(context: android.content.Context) {}
             override fun onUpdated(context: android.content.Context) {}
-            @androidx.compose.runtime.Composable override fun AboutGroup() {}
         }
         var state: DevicesUpdate? = DevicesUpdate("x", "")
         composeRule.setContent {

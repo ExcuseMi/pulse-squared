@@ -107,7 +107,7 @@ class ScreenInsetsTest : ScreenshotTest() {
     fun onlyTheFrameAppliesTheSystemBarInsets() {
         val main = File("src/main/java/io/github/excusemi/pulsesquared")
         val allowed = setOf(
-            "ui/design/Kit.kt", // SwFrame and SwScreen
+            "ui/design/KitScreen.kt", // SwFrame and SwScreen
             "MainTabs.kt", // the tab scaffold: the bottom inset for the bar
             "AppNavigationHost.kt", // the link bar takes the status bar and consumes it for the screen below
             "ui/common/AppSnackbar.kt", // the snackbar overlay, not a screen

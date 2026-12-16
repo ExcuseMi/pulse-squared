@@ -101,6 +101,32 @@ class WakingFaceTest {
         assertEquals(-1, e.pick?.index)
     }
 
+    /**
+     * A made-up quiet-night morning: awake at 08:40 (the phone's evidence-based awake), the watch keeps the night until
+     * 09:07. The hour counts from the night coming in, as it came within 2 h of waking: the score shows until 10:07.
+     */
+    @Test fun aNightReadLaterThanWakingShowsTheScoreForTheHourFromTheRead() {
+        go(AutoFaceInput.Values(at(7, 50), 0, 60))
+        go(AutoFaceInput.Sleep(at(8, 40), false))
+        assertEquals(at(8, 40), st.wokeUpAt)
+        assertEquals(Face.CUSTOM_STEPS, writes.last().second)
+        night(at(9, 7))
+        assertEquals(at(9, 7) to scoreFace, writes.last())
+        assertEquals(at(9, 7), st.nightInAt)
+        go(AutoFaceInput.Tick(at(9, 45)))
+        assertEquals("an hour after waking is over, an hour after the read is not", scoreFace, writes.last().second)
+        go(AutoFaceInput.Tick(at(10, 8)))
+        assertEquals(at(10, 8) to Face.CUSTOM_STEPS, writes.last())
+    }
+
+    /** The night read more than 2 h after waking: no shift, the hour after waking is long over. */
+    @Test fun aNightReadLongAfterWakingDoesNotShowTheScore() {
+        go(AutoFaceInput.Values(at(7, 50), 0, 60))
+        go(AutoFaceInput.Sleep(at(8, 0), false))
+        night(at(10, 30))
+        assertTrue(writes.none { it.second == scoreFace })
+    }
+
     @Test fun theNightInTheLogSaysWhichDateWasKeptAtTheLast5() {
         assertEquals("2026-12-08 (2026-12-07 at the last 05:00)", FaceFacts.nightWords("2026-12-08", "2026-12-07"))
     }

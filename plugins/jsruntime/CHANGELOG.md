@@ -1,6 +1,32 @@
 # jsruntime changelog
 
 ## Unreleased
+- A plugin may be 512 KB (was 48 KB; a repository's zip 8 MB, was 2 MB): its files, a waiting version, the previous one and a removed plugin are kept in
+  parts of the storage, so removing a plugin that was updated once (Weather, Prayer times, Stress) works again. A
+  folder over a limit is named in the App log and the repository's errors; a followed repository's other plugins are
+  still taken.
+- `health.recorded_at` is read for a plugin that reads only heart rate, sleep or blood oxygen, so its values of today
+  are left out after midnight too; a read dated after the phone's today (the watch ahead) is kept.
+- Several watches: a removed watch's instances stop at once; deleting its data (also of the first watch) deletes every
+  plugin's store, blocks and timers of it. A watch paired after a plugin was turned on gets its instance without a
+  restart. Each instance shows its own blocks (the page shows the opened watch's). A required setting is checked per
+  watch: an instance with it empty waits, the others run. An overrun restarts only that instance; rate limits survive
+  restarts. A secret of before is masked for the first watch.
+- `every(15)` runs at the wake-up 15 minutes later (a minute of slack), not 30. A failed look at the official
+  repository is tried again in 15 minutes; a restored plugin gets the update the list has. Trusting a repository takes
+  what already waited. A removed plugin's settings, secrets and calendar marks go after its 7 days.
+- GitHub: the limit's end is capped at an hour; a repository over 8 MB is "too big" (tried once a day, not downloaded
+  twice); a known repository takes nothing new while GitHub does not say which one the name is.
+- Plugin interface 0.4.28 (plugins of 0.4.27 and older run unchanged):
+  - `context()`: the health values of today (`health.kcal_today`, `health.steps_today`, the active times, the day's
+    heart rate) are left out when they are of an earlier day's read (after midnight, until the first read of the day);
+    `health.recorded_at` (when the watch's health values were read) comes with any `health.*` value.
+  - Events `PLUGIN_STARTED` (once per instance each time it starts) and `SETTINGS_CHANGED` (once per instance a setting
+    change is for, `fields.key`), no permission.
+  - The global `plugin`: `id` (`"js:<id>"`, as on its food entries), `version` and `watch` (the instance's watch,
+    `{id, address, name, model}`, or `null`).
+  - `storage.shared.*`: one store for all instances of a plugin (same limits, its own file `<id>.shared.json`), for
+    what must happen once and not once per watch.
 - The 200 ms limit counts the JS engine's own time only: the app's side of host calls (a `conditions.set` takes 14 to 56
   ms on a phone) no longer stops a plugin that writes many. A whole call is capped at 5 s; the stop line logs both times.
 - Plugin interface 0.4.27 (plugins of 0.4.26, the official ones too, run unchanged):

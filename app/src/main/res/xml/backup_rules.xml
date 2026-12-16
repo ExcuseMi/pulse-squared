@@ -11,6 +11,7 @@
     <exclude domain="sharedpref" path="remote_help_secrets.xml"/>
     <exclude domain="sharedpref" path="plugin_secrets.xml"/>
     <exclude domain="file" path="crash"/>
+    <exclude domain="file" path="applog"/>
     <exclude domain="sharedpref" path="wake_up_notice.xml"/>
     <exclude domain="sharedpref" path="startup_line.xml"/>
     <exclude domain="sharedpref" path="notification_names.xml"/>

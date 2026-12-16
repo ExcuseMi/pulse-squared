@@ -84,7 +84,7 @@ data class LastWrite(
 /**
  * The slots' owners and last writes in the watch store: `content.slots` (per watch: slot id to provider id, or
  * [NOBODY]; a slot not in it has its default owner) and `content.last` (per watch: slot id to its last write). The
- * providers that wrote a content key before 0.4.22 (implicit role) are kept under the pseudo watch [SourceStore.ALL].
+ * providers that wrote a content key before 0.4.22 (implicit role) are kept under the pseudo watch [io.github.excusemi.pulsesquared.watch.WatchStore.ALL].
  */
 class ContentStore(private val watches: WatchStore) {
     private val gson = Gson()
@@ -111,14 +111,14 @@ class ContentStore(private val watches: WatchStore) {
 
     /** The plugins that wrote a content key directly (`ChangeSettings`): offered for those slots as if declared. */
     fun implicit(): Set<String> = runCatching {
-        watches.get(SourceStore.ALL, IMPLICIT)?.value?.let { gson.fromJson(it, Array<String>::class.java)?.toSet() }
+        watches.get(io.github.excusemi.pulsesquared.watch.WatchStore.ALL, IMPLICIT)?.value?.let { gson.fromJson(it, Array<String>::class.java)?.toSet() }
     }.getOrNull().orEmpty()
 
     /** Adds [provider]; true when it was new. */
     fun addImplicit(provider: ProviderId): Boolean {
         val all = implicit()
         if (provider.value in all) return false
-        watches.put(SourceStore.ALL, IMPLICIT, gson.toJson((all + provider.value).sorted()))
+        watches.put(io.github.excusemi.pulsesquared.watch.WatchStore.ALL, IMPLICIT, gson.toJson((all + provider.value).sorted()))
         return true
     }
 

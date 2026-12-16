@@ -18,8 +18,8 @@ class SettingWritersTest {
     private fun parsed(text: String) = (ManifestParser.parse(text) as ManifestResult.Ok).manifest
 
     @Test fun theKeysOfItsSetSettingActions() {
-        assertEquals(setOf("auto_light", "light_duration"), JsRuntimePlugin.settingKeys(parsed(manifest("a", "A", "watch.notify, watch.setSetting:auto_light, watch.setSetting:light_duration"))))
-        assertEquals(emptySet<String>(), JsRuntimePlugin.settingKeys(parsed(manifest("b", "B", "watch.notify"))))
+        assertEquals(setOf("auto_light", "light_duration"), JsRuntimePlugin.settingKeys(parsed(manifest("a", "A", "phone.notify, watch.setSetting:auto_light, watch.setSetting:light_duration"))))
+        assertEquals(emptySet<String>(), JsRuntimePlugin.settingKeys(parsed(manifest("b", "B", "phone.notify"))))
         assertEquals(emptySet<String>(), JsRuntimePlugin.settingKeys(null))
     }
 

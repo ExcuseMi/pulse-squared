@@ -21,7 +21,7 @@ class PausedForTheNightTest {
     @Test fun theRoutinesTabSaysItWhilePaused() {
         compose.setContent { RoutinesContent(RoutinesUi(model = "GBX-H5600", pausedForNight = true)) }
         compose.onNodeWithTag(ROUTINES_PAUSED_TAG).performScrollTo()
-        compose.onNodeWithText("Paused for the night until the night is read").assertExists()
+        compose.onNodeWithText("At night the light, signal and heart rate settings wait until the night is read").assertExists()
     }
 
     @Test fun notByDay() {

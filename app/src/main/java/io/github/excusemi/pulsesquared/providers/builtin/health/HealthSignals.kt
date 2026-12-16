@@ -18,8 +18,9 @@ import kotlin.math.ceil
  *   Once a day, and not again within [RHR_COOLDOWN_MS].
  * - **No movement for 2 hours:** the last two whole hours both lie in the day ([DAY_START_HOUR] to [DAY_END_HOUR]),
  *   both have a step count, together under [STILL_STEPS] steps, the watch was worn in each hour (at least
- *   [WORN_SAMPLES] trusted heart rate values per hour: a reliability above HrTrust.LOW), not asleep, and the watch did
- *   not give its own step reminder in those hours. Once per still spell: only after an hour with [MOVED_STEPS] steps
+ *   [WORN_SAMPLES] trusted heart rate values per hour: a reliability above HrTrust.LOW), not asleep, the night over
+ *   (no quiet night, the night read), the person up since before the first of the two hours (the end of the last night
+ *   or nap: time asleep never counts), and the watch did not give its own step reminder in those hours. Once per still spell: only after an hour with [MOVED_STEPS] steps
  *   or more (or a new day) can it come again.
  * - **Step goal reached:** today's steps at or over the goal set on the watch. Once a day.
  * - **Watch battery low:** the app's existing low battery rule ([LowBatteryAlert]: the first reading at or below the
@@ -129,9 +130,16 @@ object HealthSignals {
         val worn = hourStarts.all { h -> s.hr.count { it.atMs in h until h + 3_600_000L && it.bpm > 0 && HrTrust.trusted(it.reliability) } >= HealthRules.WORN_SAMPLES }
         if (!worn) return null to "not worn"
         val trusted = s.hr.filter { it.bpm > 0 && HrTrust.trusted(it.reliability) }.map { it.atMs to it.bpm }
-        if (io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist(s.nowMs, trusted, s.hours.map { it.startMs to (it.steps ?: 0) }))
+        if (io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist(s.nowMs, trusted, s.hours.map { it.startMs to (it.steps ?: 0) }, s.hr.filter { it.bpm > 0 }.map { it.atMs }))
             return null to "taken off (no heart rate since ${java.time.Instant.ofEpochMilli(trusted.maxOf { it.first }).atZone(s.zone).toLocalTime().withSecond(0).withNano(0)})"
         if (s.asleep == true) return null to "asleep"
+        s.nightHeld?.let { return null to it }
+        // Time asleep is no time without movement: the window counts only from the moment the person was up.
+        val up = s.upSinceMs
+        if (up != null && up > fromMs) {
+            val upAt = Instant.ofEpochMilli(up).atZone(s.zone).toLocalTime()
+            return null to "not yet, up since " + String.format(java.util.Locale.ROOT, "%02d:%02d", upAt.hour, upAt.minute)
+        }
         val told = st.stillToldUntilMs
         if (told != null) {
             val sameDay = Instant.ofEpochMilli(told).atZone(s.zone).toLocalDate() == now.toLocalDate()

@@ -65,13 +65,13 @@ class RuleAlternativesTest {
     }
 
     @Test fun choiceEditsKeepPresetsApart() {
-        val f = WhenFeature.CALENDAR_REMINDERS
-        val c = WhenChoice(on = true, preset = "home_awake")
+        val f = WhenFeature.HOURLY_SIGNAL
+        val c = WhenChoice(on = true, preset = "not_asleep")
         val or = WhenEdit.or(f, c, cottage)
         assertEquals(null, or.preset)
-        assertEquals(rule, or.custom)
+        assertEquals(Rule(listOf(awake), or = listOf(listOf(cottage))), or.custom)
         // Back to one group: the preset it equals again.
-        assertEquals("home_awake", WhenEdit.remove(f, or, 0, 1).preset)
+        assertEquals("not_asleep", WhenEdit.remove(f, or, 0, 1).preset)
     }
 
     @Test fun logLineNamesTheAlternatives() {

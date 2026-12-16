@@ -3,6 +3,8 @@
     <string name="misc_tab_today">Vandaag</string>
     <string name="misc_tab_activities">Trainingen</string>
     <string name="misc_tab_sleep">Slaap</string>
+    <!-- Read after a tab's name when a new night or workout waits there (its dot). -->
+    <string name="misc_tab_new">nieuw</string>
     <string name="misc_tab_tide">Getijden</string>
     <string name="misc_tab_device">Horloge</string>
     <string name="misc_alarm_failed">Wekker op het horloge zetten mislukt</string>
@@ -30,29 +32,20 @@
     <string name="misc_delete_data_body">Instellingen, tokens en gegevens per horloge verdwijnen.</string>
     <string name="misc_turn_on_q">%1$s aanzetten?</string>
     <string name="misc_turn_on">Aanzetten</string>
-    <string name="misc_perm_title">Toestemmingen nodig</string>
-    <string name="misc_perm_text">Deze app heeft toestemming voor locatie en Bluetooth nodig om goed te werken.</string>
-    <string name="misc_retry">Opnieuw</string>
-    <string name="misc_exit">Afsluiten</string>
     <string name="plugin_needs">Nodig: %1$s</string>
     <string name="conn_notif_waiting">Wachten op het horloge</string>
     <string name="conn_notif_connected">%1$s verbonden</string>
     <string name="conn_notif_watch">Horloge</string>
     <string name="channel_watch_link">Verbinding met het horloge</string>
     <string name="channel_watch_link_desc">Alleen getoond zolang een voorgronddienst het horloge verbonden houdt</string>
-    <string name="channel_connection_problems">Verbindingsproblemen</string>
-    <string name="channel_connection_problems_desc">Als de verbinding met het horloge vaak wegvalt</string>
-    <string name="conn_problems_title">Verbinding met het horloge valt weg</string>
-    <string name="conn_problems_restricted">Android beperkt de app op de achtergrond. Sta achtergrondgebruik toe om verbonden te blijven met het horloge.</string>
-    <string name="conn_problems_allow">Achtergrondgebruik toestaan</string>
-    <string name="conn_problems_keep">Verbonden houden</string>
     <string name="channel_app_desc">Meldingen van de app Pulse Squared</string>
     <string name="misc_add_plugin">Plug-in toevoegen</string>
     <string name="misc_add_plugin_sub">Pulse Squared-plug-ins of een GitHub-repository</string>
     <string name="misc_sources">Waar plug-ins vandaan komen</string>
     <string name="misc_sources_sub">Pulse Squared-plug-ins en je GitHub-repository\'s</string>
     <string name="misc_calendars">Agenda\'s beheren</string>
-    <string name="settings_calendars_sub">De agenda\'s die plug-ins en wekkers mogen lezen, en welke van het werk zijn</string>
+    <string name="settings_calendars">Agenda\'s</string>
+    <string name="settings_calendars_sub">Telefoonagenda\'s en agendalinks</string>
     <plurals name="misc_waiting_ok">
         <item quantity="one">%1$d plug-in wacht op je OK</item>
         <item quantity="other">%1$d plug-ins wachten op je OK</item>
@@ -93,4 +86,6 @@
     <string name="restricted_open">App-info openen</string>
     <string name="restricted_email_line">E-mail heeft geen Android-instelling nodig.</string>
     <string name="restricted_email">Liever per e-mail sturen</string>
+    <string name="restricted_access_steps">Android blokkeert deze instelling voor apps die via een browser zijn geïnstalleerd. Open App-info, tik op het menu (⋮), kies Beperkte instellingen toestaan, bevestig en kom terug om toegang tot meldingen aan te zetten.</string>
+    <string name="restricted_access_button">Toegang tot meldingen</string>
 </resources>

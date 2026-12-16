@@ -21,10 +21,12 @@ data class PhoneStatus(
          * kept events (Home after a long day at home) is read from [context], which keeps every state's latest.
          */
         fun of(events: List<Event>, context: io.github.excusemi.pulsesquared.events.ContextState? = null): PhoneStatus {
-            fun kept(name: String) = context?.entries?.get(io.github.excusemi.pulsesquared.events.StateNames.key(
-                io.github.excusemi.pulsesquared.plugin.api.ContextScope.PHONE, null, name))?.field?.value as? Boolean
+            fun value(name: String) = context?.entries?.get(io.github.excusemi.pulsesquared.events.StateNames.key(
+                io.github.excusemi.pulsesquared.plugin.api.ContextScope.PHONE, null, name))?.field?.value
+            fun kept(name: String) = value(name) as? Boolean
             return fromEvents(events).let { s ->
-                s.copy(driving = s.driving ?: kept("driving"), asleep = s.asleep ?: kept("sleep"), atHome = s.atHome ?: kept("home"))
+                s.copy(driving = s.driving ?: kept("driving"), asleep = s.asleep ?: kept("sleep"), atHome = s.atHome ?: kept("home"),
+                    dnd = s.dnd ?: value("dnd.${PhoneEventKinds.MODE}") as? String)
             }
         }
 

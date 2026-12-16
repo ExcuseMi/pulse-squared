@@ -35,17 +35,16 @@ class WatchNotificationsPerWatchTest {
 
     private fun n(title: String) = AppNotification(NotificationType.GENERIC, "20261201T090000", "App", title, "Text", key = title)
 
-    @Test fun theTargetsAreTheConnectedAlwaysConnectedWatchesWithTheSwitchOn() {
+    @Test fun theTargetsAreTheConnectedAlwaysConnectedWatches() {
         val c = "CC:00:00:00:00:03"
         val d = "DD:00:00:00:00:04"
         val targets = WatchNotifications.targets(
             listOf(a, b, c, d),
             alwaysConnected = { it != c }, // C connects when it asks: never notifications
-            switchOn = { it != d }, // D: "Send phone notifications here" off
-            shows = { true },
+            shows = { it != d }, // D cannot show them
         )
         assertEquals(listOf(a, b), targets)
-        assertEquals(emptyList<String>(), WatchNotifications.targets(listOf(a), { true }, { true }, shows = { false }))
+        assertEquals(emptyList<String>(), WatchNotifications.targets(listOf(a), { true }, shows = { false }))
     }
 
     @Test fun eachWatchKeepsItsOwnListAndSendsItAgainAfterItsOwnLink(): Unit = runBlocking {

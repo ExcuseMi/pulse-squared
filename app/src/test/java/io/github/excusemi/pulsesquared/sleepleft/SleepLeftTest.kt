@@ -15,8 +15,6 @@ import io.github.excusemi.pulsesquared.events.EventField
 import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.providers.core.LiveTriggers
-import io.github.excusemi.pulsesquared.providers.core.Trigger
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -129,15 +127,6 @@ class SleepLeftTest {
         assertTrue(SleepLeftTrigger.due(listOf(24 * 60), of(at(12)), emptySet()).isEmpty())
     }
 
-    @Test fun aRoutineOnTheTriggerMatchesItsOwnThresholdOnly() {
-        fun fired(key: String) = Event("e1", EventKind.TRIGGER_FIRED, Actor.app("Sleep left"), 1L, "UTC", fields = mapOf(LiveTriggers.TRIGGER to EventField(key)))
-        val seven = Trigger(TriggerKind.SLEEP_LEFT, "420")
-        assertTrue(seven.matches(fired(SleepLeftTrigger.key(420))))
-        assertFalse(seven.matches(fired(SleepLeftTrigger.key(480))))
-        assertFalse(Trigger(TriggerKind.PROVIDER, "plugin:x/y").matches(fired(SleepLeftTrigger.key(420))))
-        assertFalse(seven.matches(Event("e2", EventKind.SLEEP_STARTED, Actor.phone(), 1L, "UTC")))
-    }
-
     @Test fun theConditionHoldsUnderItsHoursInTheWindowOnly() {
         val now = LocalDateTime.of(2026, 12, 5, 23, 30)
         val c = Condition.SleepLeft(420)
@@ -151,9 +140,5 @@ class SleepLeftTest {
         // Kept and read back with its hours.
         val r = Rule(listOf(Condition.SleepLeft(390, Mode.NOT_WHEN)))
         assertEquals(r, RuleCodec.decode(RuleCodec.encode(r)))
-        // Routines and the watch button's steps may use it.
-        assertTrue(ConditionKind.SLEEP_LEFT in WhenFeature.BINDING.allowed)
-        assertTrue(ConditionKind.SLEEP_LEFT in WhenFeature.BUTTON_STEP.allowed)
-        assertTrue(WhenPresets.validate(WhenFeature.BINDING, Rule(listOf(c))).isEmpty())
     }
 }

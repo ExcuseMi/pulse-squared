@@ -70,6 +70,8 @@ class SearchUiTest {
         SearchFocus.go(trouble)
         rule.setContent { SettingsContent(SettingsUi()) }
         rule.waitUntil(3_000) { rule.onAllNodes(marked).fetchSemanticsNodes().isNotEmpty() }
+        // The mark comes at once, the scroll after the page has laid out (SearchFocus waits 300 ms).
+        rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithTag("settings-troubleshooting").assertIsDisplayed()
     }
 

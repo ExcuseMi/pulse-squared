@@ -13,7 +13,7 @@
     <string name="activities_pace">Tempo</string>
     <string name="activities_speed">Snelheid</string>
     <string name="activities_lap_lines">De verticale lijnen geven het einde van elke ronde aan.</string>
-    <string name="activities_pause_bands">De lichte banden tonen wanneer de workout gepauzeerd was.</string>
+    <string name="activities_pause_bands">De lichte banden tonen wanneer de training gepauzeerd was.</string>
     <string name="activities_laps">Rondes</string>
     <string name="activities_lap_manual">%1$d handmatig</string>
     <string name="activities_live_title">Actieve training</string>

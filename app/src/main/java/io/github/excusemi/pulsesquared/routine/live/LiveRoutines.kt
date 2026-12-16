@@ -1,0 +1,262 @@
+package io.github.excusemi.pulsesquared.routine.live
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot
+import io.github.excusemi.pulsesquared.conditions.LiveConditions
+import io.github.excusemi.pulsesquared.di.appEntry
+import io.github.excusemi.pulsesquared.events.Event
+import io.github.excusemi.pulsesquared.events.EventKind
+import io.github.excusemi.pulsesquared.events.Events
+import io.github.excusemi.pulsesquared.events.inOrder
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.providers.core.LiveTriggers
+import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinConditions
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinFeeds
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
+import io.github.excusemi.pulsesquared.routine.engine.Fire
+import io.github.excusemi.pulsesquared.routine.engine.Moment
+import io.github.excusemi.pulsesquared.routine.engine.Occurrence
+import io.github.excusemi.pulsesquared.routine.engine.RoutineEngine
+import io.github.excusemi.pulsesquared.routine.engine.RoutineEnv
+import io.github.excusemi.pulsesquared.routine.engine.StepContext
+import io.github.excusemi.pulsesquared.routine.engine.StepOutcome
+import io.github.excusemi.pulsesquared.routine.model.Call
+import io.github.excusemi.pulsesquared.routine.model.Health
+import io.github.excusemi.pulsesquared.routine.model.Routine
+import io.github.excusemi.pulsesquared.routine.model.RoutineHealth
+import io.github.excusemi.pulsesquared.routine.model.StepCall
+import io.github.excusemi.pulsesquared.routine.model.StepDef
+import io.github.excusemi.pulsesquared.routine.model.TriggerDef
+import io.github.excusemi.pulsesquared.routine.store.RoutineStore
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+
+/**
+ * The routine engine in the app: its declarations ([AppRoutineCatalog]), the routines ([RoutineStore]), the runtime
+ * state ([io.github.excusemi.pulsesquared.routine.engine.RoutineStateDb]), the app's events turned into fires, the
+ * app's own feeds (calendars, clock), one exact alarm, and the steps ([AppSteps]). Providers and plugins call
+ * [publish], [fire] and [end].
+ */
+object LiveRoutines {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var app: Context? = null
+    @Volatile private var engineRef: RoutineEngine? = null
+    @Volatile private var catalogRef: AppRoutineCatalog? = null
+    @Volatile private var timer: Job? = null
+
+    val engine: RoutineEngine? get() = engineRef
+
+    fun install(context: Context) {
+        if (engineRef != null) return
+        val c = context.applicationContext
+        app = c
+        LiveTriggers.install(c)
+        // The app's own actions as steps (provider app:automations): names in the app's language, the settings of the watch shown.
+        ProviderRegistry.app.register(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.supplier(
+            { io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.ResWords(io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)) },
+            settings = { c.appEntry().pluginHub().settingCatalog(io.github.excusemi.pulsesquared.plugin.api.WatchId(Events.currentWatch())) },
+            patterns = { io.github.excusemi.pulsesquared.ui.patterns.PatternText.choices(io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c),
+                io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(c).all()) }))
+        val db = io.github.excusemi.pulsesquared.routine.engine.RoutineStateDb(c)
+        FactValues.attach(db)
+        AppRefs.Options.attach(db)
+        engineRef = RoutineEngine(Env(c), db)
+        scope.launch { for ((why, block) in calls) runCatching { block() }.onFailure { AppLog.failure(LogSource.App, "Routines: $why not taken", it) } }
+        scope.launch { ProviderRegistry.app.all.drop(1).collect { catalogRef = null; replan("providers") } }
+        scope.launch {
+            RoutineStore.of(c).all.drop(1).collect {
+                publishTimes(c)
+                replan("routines")
+                // What the routines use is worked out only while one that is on needs it.
+                io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
+                RoutineWorker.update(c)
+            }
+        }
+        scope.inOrder(Events.live, keep = { it.kind in KINDS || it.kind in RECHECK }) { e ->
+            runCatching { onEvent(c, e) }.onFailure { AppLog.failure(LogSource.App, "Routines: ${e.kind.name} not followed", it) }
+        }
+        scope.launch {
+            publishCalendar(c)
+            publishTimes(c)
+            engineRef?.replan()
+        }
+    }
+
+    /** The declarations now, in the app's language. */
+    fun catalog(context: Context): AppRoutineCatalog = catalogRef ?: run {
+        val c = context.applicationContext
+        val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
+        val locale = res.configuration.locales[0]
+        AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }) { it.getDisplayName(java.time.format.TextStyle.FULL, locale) }, ProviderRegistry.app.all.value)
+            .also { catalogRef = it }
+    }
+
+    /** The language changed: the declarations are named again. */
+    fun languageChanged() { catalogRef = null }
+
+    /** The plugins' calls, in the order they came (a publish before the fire that follows it). */
+    private val calls = kotlinx.coroutines.channels.Channel<Pair<String, suspend () -> Unit>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+
+    /** Runs [block] after the calls before it ([why] for the log when it fails). */
+    fun submit(context: Context, why: String, block: suspend () -> Unit) {
+        install(context)
+        calls.trySend(why to block)
+    }
+
+    suspend fun publish(trigger: String, moments: List<Moment>) { engineRef?.publish(trigger, moments) }
+    suspend fun fire(trigger: String, f: Fire) { engineRef?.fire(trigger, f) }
+    suspend fun end(trigger: String, key: String) { engineRef?.end(trigger, key) }
+
+    /** Fire what is due and recheck what waits (the alarm, the safety net, a fact that changed). */
+    fun poke(why: String) { scope.launch { runCatching { engineRef?.wake() }.onFailure { AppLog.failure(LogSource.App, "Routines: wake ($why) failed", it) } } }
+
+    /** The routines or the providers changed. */
+    fun replan(why: String) { scope.launch { runCatching { engineRef?.replan() }.onFailure { AppLog.failure(LogSource.App, "Routines: plan ($why) failed", it) } } }
+
+    /** The calendars changed (a link fetched, a plugin published): their events as the calendar trigger's feed. */
+    fun calendarsChanged() { val c = app ?: return; scope.launch { publishCalendar(c) } }
+
+    private suspend fun publishCalendar(c: Context) {
+        val cal = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() ?: return
+        val now = System.currentTimeMillis()
+        val events = runCatching { cal.events(now - 24 * 3_600_000L, now + BuiltinFeeds.HORIZON_MS) }.getOrDefault(emptyList())
+        engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()))
+    }
+
+    private suspend fun publishTimes(c: Context) {
+        engineRef?.publish(B.TIME_AT, BuiltinFeeds.times(RoutineStore.of(c).all.value, System.currentTimeMillis(), ZoneId.systemDefault()))
+    }
+
+    /** The 15-minute safety net: the feeds again, then what is due. */
+    suspend fun safetyNet(context: Context) {
+        val c = context.applicationContext
+        install(c)
+        publishCalendar(c)
+        publishTimes(c)
+        engineRef?.wake()
+    }
+
+    /** The events that fire a trigger. */
+    private val KINDS = setOf(
+        EventKind.WATCH_CONNECTION_CHANGED, EventKind.WATCH_BUTTON_PRESSED, EventKind.HOME_ENTERED, EventKind.HOME_LEFT,
+        EventKind.AREA_ENTERED, EventKind.AREA_LEFT, EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED, EventKind.WAKEUP_ALARM_STOPPED,
+        EventKind.AWAKE_CHECK_CONFIRMED, EventKind.AWAKE_CHECK_MISSED, EventKind.TRIGGER_FIRED, EventKind.CONDITION_CHANGED,
+    )
+
+    /** The events that change a condition: what waits is checked again. */
+    private val RECHECK = setOf(
+        EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED, EventKind.DND_CHANGED, EventKind.HOLIDAY_STARTED, EventKind.HOLIDAY_ENDED,
+        EventKind.PHONE_ACTIVITY_CHANGED, EventKind.WATCH_VALUES_CHANGED,
+    )
+
+    private suspend fun onEvent(c: Context, e: Event) {
+        val f = RoutineEvents.of(e, places = { name -> runCatching { io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.of(c).areas() }.getOrDefault(emptyList())
+            .firstOrNull { it.name.equals(name, ignoreCase = true) }?.id },
+            values = { LiveTriggers.values(it) })
+        f?.let { (trigger, fire) -> engineRef?.fire(trigger, fire) }
+        if (e.kind == EventKind.WATCH_CONNECTION_CHANGED && e.fields[RoutineEvents.CONNECTED]?.value == true) e.watch?.takeIf { it.isNotBlank() }?.let { w ->
+            AppSteps.sendQueued(c, w, engineRef?.state ?: return@let)
+        }
+        if (f == null || e.kind in RECHECK || e.kind == EventKind.CONDITION_CHANGED) engineRef?.wake()
+    }
+
+    private class Env(private val c: Context) : RoutineEnv {
+        private val refs = AppRefs(c)
+        private val snapshots = HashMap<String, Pair<Long, ConditionsSnapshot>>()
+
+        override fun now() = System.currentTimeMillis()
+        override fun routines(): List<Routine> = RoutineStore.of(c).all.value
+        override val catalog get() = catalog(c)
+        override fun health(r: Routine): Health = RoutineHealth.of(r, catalog, refs)
+
+        override fun holds(call: Call, watch: String): Boolean? {
+            val s = snapshot(watch)
+            val extra = BuiltinConditions.Extra(
+                holiday = runCatching { io.github.excusemi.pulsesquared.watch.AppStores.holiday(c).active(java.time.LocalDate.now()) != null }.getOrNull(),
+                values = FactValues.all(),
+                now = now(),
+            )
+            return BuiltinConditions.holds(call, catalog.condition(call.key), s, extra)
+        }
+
+        @Synchronized private fun snapshot(watch: String): ConditionsSnapshot {
+            val w = if (watch == Routine.ALL) runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(c) }.getOrDefault("") else watch
+            val now = now()
+            snapshots[w]?.let { (at, s) -> if (now - at < 2_000) return s }
+            return LiveConditions(c, w).snapshot().also { snapshots[w] = now to it }
+        }
+
+        override fun nextEdge(call: Call, now: Long): Long? {
+            catalog.condition(call.key)?.takeIf { it.op == io.github.excusemi.pulsesquared.routine.model.ConditionDef.WITHIN }?.let { def ->
+                return BuiltinConditions.withinEdge(def, call, FactValues.get(def.fact.orEmpty(), now) as? Number, now)
+            }
+            val spans = if (call.key == B.NIGHT) snapshot(Routine.ALL).nightSpans.orEmpty().flatMap { listOf(it.start, it.end + 1) } else emptyList()
+            return BuiltinConditions.nextEdge(call, now, ZoneId.systemDefault(), spans)
+        }
+
+        override fun accepts(r: Routine, trigger: TriggerDef, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean = when (trigger.key) {
+            B.CAL_EVENT -> BuiltinFeeds.noSkipWord(r, values["title"].orEmpty())
+            B.NOTIFICATION -> PhoneRoutines.accepts(r, attrs, values)
+            else -> true
+        }
+
+        override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome = AppSteps.run(c, step, def, ctx, engineRef!!.state)
+
+        override suspend fun retract(o: Occurrence) = AppSteps.retract(c, o)
+
+        override fun schedule(at: Long?) {
+            RoutineAlarm.set(c, at)
+            timer?.cancel()
+            if (at == null) return
+            timer = scope.launch {
+                delay((at - System.currentTimeMillis()).coerceIn(0L, 15 * 60_000L))
+                engineRef?.wake()
+            }
+        }
+
+        override fun log(line: String) = AppLog.log(LogSource.App, line)
+        override fun depth(causedBy: String?): Int = Events.depthFor(causedBy)
+    }
+}
+
+/** The one exact alarm of the routines (at the next due occurrence, or the next time a waiting one is checked). */
+object RoutineAlarm {
+    const val ACTION = "io.github.excusemi.pulsesquared.ROUTINE_ALARM"
+
+    fun set(context: Context, at: Long?) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        val p = PendingIntent.getBroadcast(context, 0x52_02, Intent(context, RoutineAlarmReceiver::class.java).setAction(ACTION),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        if (at == null) { manager.cancel(p); return }
+        runCatching {
+            if (io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+        }.onFailure { AppLog.log(LogSource.App, "Routines: alarm not set (${it.javaClass.simpleName})") }
+    }
+}
+
+/** The routines' alarm, and the clock or the time zone changed: plan again and fire what is due. */
+class RoutineAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val done = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                LiveRoutines.install(context)
+                if (intent.action == RoutineAlarm.ACTION) LiveRoutines.engine?.wake() else LiveRoutines.safetyNet(context)
+            } finally { done.finish() }
+        }
+    }
+}

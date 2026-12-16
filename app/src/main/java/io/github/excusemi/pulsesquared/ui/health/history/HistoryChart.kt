@@ -161,7 +161,8 @@ fun HistoryChart(
             detectHorizontalDragGestures { change, _ -> pick.onPick(slotAt(change.position.x)) }
         })
     Canvas(Modifier.fillMaxWidth().height(height).then(if (zoom != null) Modifier.chartZoom(zoom, doubleTap = pick == null) else Modifier).then(picking)) {
-        val scale = chartScale(range ?: chartRange(withBands, kind)?.let { r -> listOfNotNull(level?.value, rangeBand?.low, rangeBand?.high).filter { it.isFinite() }
+        val scale = if (range != null && axes.yStep != null && range.second > range.first) ChartScale(range.first, range.second, axes.yStep)
+        else chartScale(range ?: chartRange(withBands, kind)?.let { r -> listOfNotNull(level?.value, rangeBand?.low, rangeBand?.high).filter { it.isFinite() }
             .fold(r) { acc, v -> minOf(acc.first, v) to maxOf(acc.second, v) } }, kind)
         val n = series.maxOfOrNull { it.values.size } ?: 0
         val ticks = scale?.ticks ?: emptyList()

@@ -40,7 +40,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** A plugin's reason and cause reach the request event; a chain too deep is refused; a subscription gets the context. */
+/** A plugin's reason and cause reach the request event; a notify is its routine trigger; a chain too deep is refused; a subscription gets the context. */
 class PluginRequestsTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val w = WatchId("gshock-aabbccddeeff")
@@ -71,7 +71,6 @@ class PluginRequestsTest {
 
     private fun hub(): PluginHub = mockk<PluginHub>(relaxed = true).also { h ->
         every { h.scheduler } returns CommandScheduler(scope, connected = { true }, transferRunning = { false })
-        io.github.excusemi.pulsesquared.plugins.TestSources().install(h)
         every { h.runtime } returns PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { _, _ -> })
         every { h.capsOf(any()) } returns emptySet()
         every { h.connectedWatch() } returns w
@@ -92,37 +91,18 @@ class PluginRequestsTest {
         host.command(w, WatchCommand.ChangeSettings(mapOf("step_goal" to 8000)), Delivery.Now, RequestContext(reason = "  User went outside  "))
         assertEquals("User went outside", requests(EventKind.WATCH_SETTING_CHANGE_REQUESTED).single().reason)
         assertEquals("User went outside", requests(EventKind.WATCH_SETTING_CHANGE_DONE).single().reason)
-        host.notify(w, note, Delivery.Now, RequestContext(reason = "door bell"))
-        assertEquals("door bell", requests(EventKind.WATCH_NOTIFICATION_REQUESTED).single().reason)
     }
 
-    @Test fun withoutAReasonThereIsNone() = runBlocking {
-        val host = AppPluginHost(hub(), P(all))
-        host.notify(w, note)
-        host.notify(w, note, Delivery.Now, RequestContext(reason = " "))
-        assertTrue(requests(EventKind.WATCH_NOTIFICATION_REQUESTED).all { it.reason == null })
-        assertEquals(2, requests(EventKind.WATCH_NOTIFICATION_REQUESTED).size)
-    }
-
-    @Test fun aReactionNamesItsCauseAndAChainTooDeepIsNeverWritten() = runBlocking {
+    @Test fun aNotifyIsTheRoutineTriggerAndWritesNothingItself() = runBlocking {
         val h = hub()
         val host = AppPluginHost(h, P(all))
-        val cause = Events.emit(EventKind.WATCH_BUTTON_PRESSED, Actor.watch(w.key), watch = w.key)!!
-        host.notify(w, note, Delivery.Now, RequestContext(causedBy = cause.id))
-        val req = requests(EventKind.WATCH_NOTIFICATION_REQUESTED).single()
-        assertEquals(cause.id, req.causedBy)
-        assertEquals(1, req.depth)
-        coVerify(exactly = 1) { h.showNotification(any(), any()) }
-        // A chain of reactions at the limit: one more is refused before anything is written.
-        var last = cause
-        repeat(Events.MAX_DEPTH) { last = Events.emit(EventKind.PLUGIN_STATUS_CHANGED, Actor.plugin("x", "X", null), mapOf(EventText.MESSAGE to EventField("r")), causedBy = last.id)!! }
-        assertEquals(Events.MAX_DEPTH, last.depth)
-        val refused = host.notify(w, note, Delivery.Now, RequestContext(causedBy = last.id)) as PluginResult.Failed
-        assertEquals(FailReason.INVALID, refused.reason)
-        coVerify(exactly = 1) { h.showNotification(any(), any()) }
+        assertTrue(host.notify(w, note, Delivery.Now, RequestContext(causedBy = "e1")) is PluginResult.Ok)
+        coVerify(exactly = 1) { h.messageTrigger("plugin:home_assistant", w.key, "t", "x", null, "e1") }
+        coVerify(exactly = 0) { h.showNotification(any(), any()) }
+        assertTrue(requests(EventKind.WATCH_NOTIFICATION_REQUESTED).isEmpty())
     }
 
-    @Test fun aReceivedNotificationIsAFactAndTheRequestItCausedWithTheReason() = runBlocking {
+    @Test fun aReceivedNotificationIsAFactAndTheTriggerItCaused() = runBlocking {
         val h = hub()
         val host = AppPluginHost(h, P(all))
         val secret = WatchNotification(NotificationKind.MESSAGE, "Doorbell", "Front door", "Someone rang")
@@ -136,12 +116,9 @@ class PluginRequestsTest {
         assertEquals("MESSAGE", fact.fields[EventText.TYPE]?.value)
         assertEquals(EventText.SENT, fact.fields[EventText.ROUTED]?.value)
         assertTrue("never the words: ${fact.fields}", fact.fields.values.none { "Front door" in it.value.toString() || "rang" in it.value.toString() })
-        val req = requests(EventKind.WATCH_NOTIFICATION_REQUESTED).single()
-        assertEquals(fact.id, req.causedBy)
-        assertEquals(fact.depth + 1, req.depth)
-        assertEquals("User went outside", req.reason)
-        assertEquals("User went outside", requests(EventKind.WATCH_NOTIFICATION_DONE).single().reason)
-        coVerify(exactly = 1) { h.showNotification(w, secret) }
+        // The routines on the plugin's trigger decide what reaches the watch; the fact is their cause.
+        coVerify(exactly = 1) { h.messageTrigger("plugin:home_assistant", w.key, "Front door", "Someone rang", null, fact.id) }
+        coVerify(exactly = 0) { h.showNotification(any(), any()) }
         assertNull("the fact has no Recent row of its own", EventText.line(fact))
     }
 

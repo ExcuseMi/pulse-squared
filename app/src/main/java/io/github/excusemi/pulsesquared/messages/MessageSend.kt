@@ -12,8 +12,8 @@ object MessageStep {
     const val SUBJECT = "subject"
     const val TEXT = "text"
     const val LOCATION = "location"
-    /** How the person travels for {eta} ([Travel.id]); none kept: Automatic. */
-    const val TRAVEL = "travel"
+    /** The place {distance} is to (a place id of [io.github.excusemi.pulsesquared.phoneevents.PhonePlaces]); none kept: Home. */
+    const val ZONE = "zone"
     /** A web link's method (GET or POST) and its body template (`{text}` is the message). */
     const val METHOD = "method"
     const val BODY = "body"
@@ -23,8 +23,9 @@ object MessageStep {
     const val TELL_FAILED = "tell_failed"
 
     /**
-     * How the watch is told after the send (pattern ids): when it went (None for new steps), when it failed
-     * (Important). [io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE]: not told.
+     * How the watch is told after the send (pattern ids): when it went, when it failed. A new step is made with None
+     * for sent (the action's default); a step without the field reads Normal and Important ([patternOf]).
+     * [io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE]: not told.
      */
     const val SENT_PATTERN = "pattern_sent"
     const val FAILED_PATTERN = "pattern_failed"
@@ -62,6 +63,24 @@ object MapLink {
     }
 }
 
+/**
+ * "Add location": the phone's position as a map link, by how old it is. A current one alone; one up to [RECENT_MS]
+ * old with its age said, so the recipient knows it may be behind; an older one is not sent as where the phone is. Pure.
+ */
+object MessageLocation {
+    /** As fresh as the placeholders' location ([MessagesRunner.FRESH_MS]): the link alone. */
+    const val FRESH_MS = MessagesRunner.FRESH_MS
+    /** The oldest position that is sent, with its age. */
+    const val RECENT_MS = 30 * 60_000L
+
+    /** The link for a position [ageMs] old (null: not known, taken as current), with [ageLine] (its minutes) when older than [FRESH_MS]; null when too old. */
+    fun text(lat: Double, lon: Double, ageMs: Long?, ageLine: (Long) -> String): String? = when {
+        ageMs == null || ageMs <= FRESH_MS -> MapLink.of(lat, lon)
+        ageMs <= RECENT_MS -> MapLink.of(lat, lon) + "\n" + ageLine((ageMs + 59_999) / 60_000)
+        else -> null
+    }
+}
+
 /** How one send went: the result, how many recipients, and the buzz on the watch (null: none asked, false: not written). */
 data class SendOutcome(val result: SendResult, val recipients: Int, val buzzed: Boolean? = null)
 
@@ -77,8 +96,8 @@ class MessageSend(
     /** Buzzes the watch by the pattern for the result; false when it could not (no watch connected). */
     private val buzz: suspend (SendResult) -> Boolean,
     private val log: (String) -> Unit,
-    /** The placeholders' values ({near}, {distance}, {eta}; an unknown one empty); null without a location. Asked only when the text has one. */
-    private val placeholders: suspend (Travel) -> Map<String, String>? = { null },
+    /** The placeholders' values ({near}, {distance} to the step's place id, null: Home; an unknown one empty); null without a location. Asked only when the text has one. */
+    private val placeholders: suspend (String?) -> Map<String, String>? = { null },
 ) {
     /** [why]: the routine's trigger ("Watch button") or "test"; [feedback]: buzz the watch after it. */
     suspend fun run(params: Map<String, String>, why: String, feedback: Boolean = true): SendOutcome {
@@ -98,9 +117,13 @@ class MessageSend(
                 var text = params[MessageStep.TEXT].orEmpty().trim()
                 var subject = params[MessageStep.SUBJECT].orEmpty().trim()
                 var body = params[MessageStep.BODY].orEmpty()
-                if (MessagePlaceholders.uses(text) || MessagePlaceholders.uses(subject) || MessagePlaceholders.uses(body)) {
-                    val values = try { placeholders(Travel.of(params[MessageStep.TRAVEL])) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
-                    val used = MessagePlaceholders.NAMES.filter { n -> listOf(text, subject, body).any { MessagePlaceholders.token(n) in it } }
+                val textHadPlaceholders = MessagePlaceholders.uses(text)
+                // A web body's "{text}" is the message, filled by the web link, not a placeholder.
+                val keepBody = setOf(WebSend.TEXT.removeSurrounding("{", "}"))
+                if (MessagePlaceholders.uses(text) || MessagePlaceholders.uses(subject) || MessagePlaceholders.uses(body, keepBody)) {
+                    val known = MessagePlaceholders.NAMES.any { n -> listOf(text, subject, body).any { MessagePlaceholders.token(n) in it } }
+                    val values = if (!known) emptyMap() else try { placeholders(params[MessageStep.ZONE]) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+                    val used = (MessagePlaceholders.tokens(text) + MessagePlaceholders.tokens(subject) + MessagePlaceholders.tokens(body, keepBody))
                     val unknown = used.filter { values?.get(it).isNullOrEmpty() }
                     filled = when {
                         values == null -> "placeholders left out (no location)"
@@ -110,7 +133,7 @@ class MessageSend(
                     val v = values ?: emptyMap()
                     text = MessagePlaceholders.fill(text, v)
                     subject = MessagePlaceholders.fill(subject, v)
-                    body = MessagePlaceholders.fill(body, v)
+                    body = MessagePlaceholders.fill(body, v, keepBody)
                 }
                 if (params[MessageStep.LOCATION].toBoolean()) {
                     val link = try { location() } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
@@ -119,7 +142,9 @@ class MessageSend(
                 }
                 if (kind == ChannelKind.EMAIL) subject = subject.ifEmpty { why }
                 val options = if (kind == ChannelKind.WEB) mapOf(MessageStep.METHOD to (params[MessageStep.METHOD] ?: WebSend.POST), MessageStep.BODY to body) else emptyMap()
-                try { ch.send(OutMessage(to, subject, text, options)) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                // Every clause held a placeholder not known now: an empty message is no message.
+                if (textHadPlaceholders && text.isBlank()) SendResult.Failed(SendFailure.NO_TEXT, "every part of the text needs what is not known")
+                else try { ch.send(OutMessage(to, subject, text, options)) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                     SendResult.Failed(SendFailure.SERVER, e.javaClass.simpleName)
                 }
             }

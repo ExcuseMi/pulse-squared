@@ -5,12 +5,10 @@ import com.google.gson.JsonObject
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.providers.builtin.BuiltinMessage
-import io.github.excusemi.pulsesquared.providers.builtin.BuiltinSources
 import io.github.excusemi.pulsesquared.providers.builtin.ntfy.PrefsKeyValueStore
 import io.github.excusemi.pulsesquared.providers.core.FactStore
 import io.github.excusemi.pulsesquared.providers.core.FactUse
 import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
-import io.github.excusemi.pulsesquared.providers.core.SourceStore
 import io.github.excusemi.pulsesquared.watch.AppStores
 import java.security.SecureRandom
 import java.time.Instant
@@ -19,12 +17,11 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * The app's side of Email: the accounts ([EmailStore], user and app password in [SECRETS]), the poll every 15 minutes
- * (the calendar's periodic work, [io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderWorker]), IDLE on
+ * (the calendar's periodic work, [io.github.excusemi.pulsesquared.routine.live.RoutineWorker]), IDLE on
  * the Inbox of an account with "instant" while a service holds the watch link, the fact per account, and the messages
- * into the pipeline ([BuiltinSources.submit], deadline [DEADLINE_MS]).
+ * as routine triggers (deadline [DEADLINE_MS]).
  *
- * An account is only opened when one of its sources is on somewhere or a rule uses its fact; only the folders of those
- * rules are opened.
+ * An account is only opened when a routine that is on waits for its mail or a rule uses its fact.
  */
 object EmailRunner {
     /** The prefs file of users and app passwords: never in LocalDataStorage, so never exported or backed up. */
@@ -40,18 +37,13 @@ object EmailRunner {
     /** Sending (the "Send a message" step); tests replace it. */
     @Volatile var smtp: SmtpConnector = SmtpSockets
     @Volatile var startThread: (String, Runnable) -> Unit = { name, r -> Thread(r, name).apply { isDaemon = true }.start() }
-    @Volatile var submit: suspend (Context, String, BuiltinMessage) -> Unit = { c, key, m -> BuiltinSources.submit(c, key, m, defaultDeadlineMs = DEADLINE_MS) }
+    @Volatile var submit: suspend (Context, String, BuiltinMessage) -> Unit = { c, key, m ->
+        io.github.excusemi.pulsesquared.routine.live.MessageTriggers.email(c, EmailSupplier.accountOf(key), m, DEADLINE_MS)
+    }
     @Volatile var background: (Runnable) -> Unit = { r -> Thread(r, "email-sync").apply { isDaemon = true }.start() }
     @Volatile var log: (String) -> Unit = { AppLog.log(LogSource.App, it) }
     @Volatile var clock: () -> Long = System::currentTimeMillis
     @Volatile var facts: FactStore = FactStore.app
-    /** Which rules' sources are on somewhere (by source key); tests replace it. */
-    @Volatile var sourceOn: (Context, String, Boolean) -> Boolean = { c, key, defaultOn ->
-        runCatching {
-            val store = SourceStore(AppStores.watchStore(c))
-            io.github.excusemi.pulsesquared.conditions.WhenRunner.watches(c).any { w -> store.saved(key, w)?.on ?: defaultOn }
-        }.getOrDefault(false)
-    }
     /** Whether a rule uses the fact [key]. */
     @Volatile var factUsed: (Context, String) -> Boolean = { c, key -> key in FactUse.used(c) }
 
@@ -83,9 +75,14 @@ object EmailRunner {
         running.clear(); holders.clear(); supplier = null
     }
 
-    /** The rules of [a] whose source is on somewhere. */
+    /** The rules of [a] that are read: all of them while a routine that is on waits for its mail, else none. */
     fun wantedRules(c: Context, a: EmailAccount): Set<String> =
-        a.rules.filter { r -> sourceOn(c, EmailSupplier.key(a.id, r.id), r.kind != RuleKind.INBOX) }.map { it.id }.toSet()
+        if (routineWants(c, a.id)) a.rules.map { it.id }.toSet() else emptySet()
+
+    /** Whether a routine that is on waits for mail of the account [id]; tests replace it. */
+    @Volatile var routineWants: (Context, String) -> Boolean = { c, id ->
+        runCatching { io.github.excusemi.pulsesquared.routine.live.MessageTriggers.wants(c, io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.EMAIL, io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.ACCOUNTS, id) }.getOrDefault(false)
+    }
 
     /** One poll of every account. Blocking: not on the main thread. */
     fun poll(context: Context) {
@@ -189,7 +186,7 @@ object EmailRunner {
     private fun changed(c: Context) {
         ProviderRegistry.app.refresh()
         syncInstant(c)
-        runCatching { io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderWorker.update(c) }
+        runCatching { io.github.excusemi.pulsesquared.routine.live.RoutineWorker.update(c) }
     }
 
     /** Remote help's "email" part: per account its host, port, preset, rules, instant and state. Never the user or password. */

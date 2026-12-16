@@ -4,19 +4,25 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 
 /**
- * The app's own updates: the built-in updater (app/src/updater: a check at the start and once a day, the download,
- * its checksum and the install), in both builds. The app reaches the updater only through [Flavor.updates].
+ * The app's own updates: the built-in updater (app/src/updater: a check at the start, every 6 hours and when the app
+ * comes to the front, the download, its checksum and the install), in both builds. The app reaches the updater only through [Flavor.updates].
  */
 interface AppUpdates {
-    /** At the app's start: a waiting download looked at again, the first check and the daily one. */
+    /** At the app's start: a waiting download looked at again, the first check and the periodic one. */
     fun start(context: Context)
+
+    /** The app came to the front: a check, unless one finished a short while ago (none where the build has no updater). */
+    fun onForeground(context: Context) {}
 
     /** The app was just replaced by a newer version: what the updater left for the install goes. */
     fun onUpdated(context: Context)
 
-    /** Settings > About: the update rows (none where the build has no updater). */
+    /**
+     * Settings > About: the update rows and the note where updates come from, inside the Version group between the
+     * App version and Details (none where the build has no updater).
+     */
     @Composable
-    fun AboutGroup()
+    fun aboutRows(): List<@Composable () -> Unit> = emptyList()
 
     /**
      * The Devices page's view of the updater, so a person whose watch is not supported (yet) can still update: the

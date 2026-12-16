@@ -171,11 +171,11 @@ class WatchBusyGateTest {
     }
 
     @Test fun theWakeUpBuzzIsNoWriteAndNeverPassesTheGate() {
-        val src = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHub.kt").readText()
-        val buzz = src.substringAfter("suspend fun buzzWatch(").substringBefore("suspend fun deleteBuzz(")
+        val src = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHubDelivery.kt").readText()
+        val buzz = src.substringAfter("suspend fun PluginHub.sendBuzz(").substringBefore("suspend fun PluginHub.writeSettingsOnLink(")
         assertTrue("sent straight", "sendNotificationNow" in buzz)
         assertFalse("not held", "busy" in buzz.lowercase())
-        val settings = src.substringAfter("suspend fun writeSettings(").substringBefore("private fun actingAddress")
+        val settings = src.substringAfter("suspend fun PluginHub.writeSettingsOnLink(").substringBefore("fun PluginHub.actingAddress")
         assertTrue("the plugins' settings writes are", "busyHold(" in settings)
     }
 }

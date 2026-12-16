@@ -136,7 +136,7 @@ object AutoFaceRunner {
     /** What the phone says now against the kept state: a lost "woke up", "stopped driving" or "left the area" is made up for, and logged. */
     private suspend fun reconcile(context: Context, now: Long) {
         val st = store(context)
-        val phone = PhoneStatus.of(Events.events.value)
+        val phone = PhoneStatus.of(Events.events.value, Events.context.value)
         // Places are read by the rules themselves (the phone's areas): only asleep and driving are kept here.
         val drivingAt = Events.events.value.firstOrNull { it.actor.type == ActorType.PHONE && (it.kind == EventKind.DRIVING_STARTED || it.kind == EventKind.DRIVING_STOPPED) }?.createdAt ?: 0L
         val inputs = AutoFacePlan.reconcile(st.load().copy(tideArea = ""), st.state, PhoneNow(phone.driving, phone.asleep, phone.areas, drivingAt), now)
@@ -168,7 +168,6 @@ object AutoFaceRunner {
             val st = store(context)
             val f = st.pending ?: return@withLock
             if (FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return@withLock
-            if (io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(SmartAlarmRunner.live.orEmpty())) return@withLock
             st.pending = null
             write(context, f) { it.getString(R.string.autoface_reason_back) }
         }
@@ -252,7 +251,7 @@ object AutoFaceRunner {
     /** The conditions of [watch] as the face's rules read them now (the phone's, with the face's own facts). */
     fun snapshot(context: Context, watch: String): io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot {
         val now = System.currentTimeMillis()
-        return FaceFacts.snapshot(io.github.excusemi.pulsesquared.conditions.LiveConditions.now(context), store(context, watch).state, now, ZoneId.systemDefault())
+        return FaceFacts.snapshot(io.github.excusemi.pulsesquared.conditions.LiveConditions(context, watch).snapshot(), store(context, watch).state, now, ZoneId.systemDefault())
     }
 
     /** A face in the App log: "custom heart_rate", "keep". */
@@ -273,16 +272,18 @@ object AutoFaceRunner {
 
     /** Turned on: asleep, driving and the tide area from the latest phone events, worn from the history, the watch's face. */
     private suspend fun start(context: Context) {
-        val phone = PhoneStatus.of(Events.events.value)
+        val phone = PhoneStatus.of(Events.events.value, Events.context.value)
         val now = System.currentTimeMillis()
         val caps = runCatching { watchCapabilities(context.appEntry().features()) }.getOrDefault(emptySet())
-        val worn = AutoLightRunner.worn(context, caps, now) == true
+        // Worn as the shared judgement keeps it; the history only before any read was kept.
+        val kept = if (Capabilities.CODED_SETTINGS in caps) AutoLightRunner.wornMarks(context) else null
+        val worn = kept == null && AutoLightRunner.worn(context, caps, now) == true
         lock.withLock {
             val st = store(context)
             val old = st.state
             st.state = old.copy(
                 tick = 0, asleep = phone.asleep == true, driving = phone.driving == true,
-                wornAt = if (worn) now else old.wornAt, winner = null,
+                wornAt = kept?.wornAt ?: if (worn) now else old.wornAt, offAt = kept?.offAt ?: old.offAt, winner = null,
             )
             st.pending = null
         }
@@ -319,9 +320,15 @@ object AutoFaceRunner {
             else lock.withLock { store(context).let { it.state = it.state.copy(hrMode = mode) } }
             return
         }
-        if (e.actor.type != ActorType.PHONE || !isOn(context)) return
+        if (e.actor.type != ActorType.PHONE) return
+        val sleepHrAt = if (e.kind != EventKind.SLEEP_STARTED && e.kind != EventKind.SLEEP_STOPPED) 0L
+        else runCatching { AutoLightRunner.lastHeartRate(context, watchCapabilities(context.appEntry().features()), e.createdAt) }.getOrDefault(0L)
+        // The shared worn judgement takes the heart rate too, with the face off as well.
+        runCatching { AutoLightRunner.wornHeartRate(context, sleepHrAt, e.createdAt) }
+        if (!isOn(context)) return
         val input = when (e.kind) {
-            EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED -> AutoFaceInput.Sleep(e.createdAt, e.kind == EventKind.SLEEP_STARTED)
+            // A recent heart rate of the watch with it: asleep wearing the watch is worn.
+            EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED -> AutoFaceInput.Sleep(e.createdAt, e.kind == EventKind.SLEEP_STARTED, sleepHrAt)
             EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED -> AutoFaceInput.Driving(e.createdAt, e.kind == EventKind.DRIVING_STARTED)
             EventKind.AREA_ENTERED, EventKind.AREA_LEFT -> (e.fields[PhoneEventKinds.AREA]?.value as? String)?.let {
                 AutoFaceInput.Area(e.createdAt, it, e.kind == EventKind.AREA_ENTERED)
@@ -335,15 +342,21 @@ object AutoFaceRunner {
 
     /** A health read was stored: today's values to the plan. */
     private suspend fun healthRead(context: Context) {
-        if (!isOn(context)) return
         val v = HealthVariables.values(H5600Session.data ?: return)
         fun n(k: String) = (v[k] as? Number)?.toLong()
+        // Worn and taken off are read from the history: this read's heart rate and steps first, not the read's before.
+        io.github.excusemi.pulsesquared.history.HistoryStore.settled()
         val now = System.currentTimeMillis()
         val caps = runCatching { watchCapabilities(context.appEntry().features()) }.getOrDefault(emptySet())
+        // The shared worn judgement, kept with the face off too (the light and sound routines read it).
+        val worn = AutoLightRunner.wornRead(context, caps, now, n("health.steps_today"), n("health.hr_recent_avg"))
+        if (!isOn(context)) return
         step(context, AutoFaceInput.Values(
             now, n("health.steps_today"), n("health.hr_recent_avg"), n("health.step_goal"),
             v["health.sleep_date"] as? String, n("health.sleep_score"), n("health.sleep_total_min"),
             offWrist = AutoLightRunner.offWrist(context, caps, now) == true,
+            hrAt = AutoLightRunner.lastHeartRate(context, caps, now),
+            worn = worn,
         ))
     }
 
@@ -399,26 +412,23 @@ object AutoFaceRunner {
                 return@runCatching
             }
             val area = areaName(context, plan, rules, before.winnerRule)
-            write(context, f) { reasonText(it, plan.reason, bpm, area) }
+            val areaLog = areaName(context, plan, rules, before.winnerRule, forLog = true)
+            write(context, f, { reasonText(it, plan.reason, bpm, areaLog) }) { reasonText(it, plan.reason, bpm, area) }
         }.onFailure { Timber.w(it, "Automatic watch face: a step failed") }
     }
 
     /**
      * Writes [f] where the watch shows something else; kept for later while the watch is away. Under [lock]. [why]: the
-     * reason in a context's language, shown in the app's and logged in English.
+     * reason in a context's language, shown in the app's and logged in English; [logWhy] the logged one where it differs
+     * (an area by its id, never the place's name).
      */
-    private suspend fun write(context: Context, f: Face, why: (Context) -> String) {
+    private suspend fun write(context: Context, f: Face, logWhy: ((Context) -> String)? = null, why: (Context) -> String) {
         val reason = why(context)
-        val log = english(context, why) ?: reason
+        val log = english(context, logWhy ?: why) ?: (logWhy?.invoke(context) ?: reason)
         val st = store(context)
         if (SmartAlarmRunner.live.isNullOrBlank()) { st.pending = f; AppLog.log(LogSource.App, "Automatic watch face: ${f.face} ${f.item.orEmpty()} waits for the watch"); return }
-        // The quiet night: routines are paused; the face for the moment is written when it is over.
-        val key = SmartAlarmRunner.live.orEmpty()
-        if (io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(key)) {
-            if (st.pending != f) AppLog.log(LogSource.App, "Automatic watch face: paused for the night, ${f.face} ${f.item.orEmpty()} written after the night is read")
-            st.pending = f
-            return
-        }
+        // At night too: the face (0x51) and its item are outside the sleep-hours packet, their write is allowed (logged
+        // "night write allowed" by the night guard).
         // Checked before anything is sent (the face and its item alike): while pinned, nothing goes out to be refused.
         if (FacePin.holds(FacePin.until.value, System.currentTimeMillis())) {
             AppLog.log(LogSource.App, "Automatic watch face: the face is pinned, ${f.face} ${f.item.orEmpty()} not written; the face for the moment comes when the pin ends")
@@ -459,14 +469,14 @@ object AutoFaceRunner {
 
     /** One slot's write through [LiveContent.writer] as provider app:autoface; [write] null (no such setting) fails. */
     private suspend fun content(watch: String, slot: ContentSlot, value: String, reason: String, log: String, write: suspend () -> WriteOutcome?): ContentResult =
-        LiveContent.write(ContentRequest(watch, slot, BuiltinContent.AUTOFACE, NAME, value, reason, log)) { write() ?: WriteOutcome.Failed("no such setting") }
+        LiveContent.write(ContentRequest(watch, slot, BuiltinContent.AUTOFACE, NAME, value, reason, log)) { write() ?: WriteOutcome.Failed(io.github.excusemi.pulsesquared.log.StepReasons.NO_SUCH_SETTING) }
 
     /** The provider's name in the App log. */
     private const val NAME = "Automatic watch face"
 
     /** "case 2, in Zwembad": the case (as numbered on the routine's page, "otherwise" for none) and why, for the log (English). */
     private fun caseWhy(context: Context, plan: FaceDecision, rules: io.github.excusemi.pulsesquared.conditions.ValueRules<Face>, before: Int): String {
-        val area = areaName(context, plan, rules, before)
+        val area = areaName(context, plan, rules, before, forLog = true)
         val bpm = plan.state.hr.takeIf { plan.reason == Reason.HR_HIGH || plan.reason == Reason.HR_BACK }
         return caseWhyText(context, plan.pick, plan.reason, bpm, area)
     }
@@ -481,16 +491,24 @@ object AutoFaceRunner {
     private fun english(context: Context, text: (Context) -> String): String? =
         runCatching { text(io.github.excusemi.pulsesquared.i18n.AppLanguage.english(context)) }.getOrNull()
 
-    /** The place of an area reason: the one the holding case is in, or the one the case before was in; null for none. */
-    private fun areaName(context: Context, plan: FaceDecision, rules: io.github.excusemi.pulsesquared.conditions.ValueRules<Face>, before: Int): String? {
+    /**
+     * The place of an area reason: the one the holding case is in, or the one the case before was in; null for none. Its
+     * name, or for the App log ([forLog]) its short id, never the place's name.
+     */
+    private fun areaName(context: Context, plan: FaceDecision, rules: io.github.excusemi.pulsesquared.conditions.ValueRules<Face>, before: Int, forLog: Boolean = false): String? {
         val conds = when (plan.reason) {
             Reason.AREA_IN -> plan.pick?.held.orEmpty()
             Reason.AREA_OUT -> rules.rules.getOrNull(before)?.rule?.all.orEmpty()
             else -> return null
         }
         val id = conds.filterIsInstance<io.github.excusemi.pulsesquared.conditions.Condition.InArea>().firstOrNull()?.id ?: return null
+        if (forLog) return areaLogWord(id)
         return areaWord(context, id, runCatching { io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.of(context).all() }.getOrDefault(emptyList()))
     }
+
+    /** A place in the App log: Home as [HOME_WORD], an area as "area <short id>" (the uploaded log carries no place's name). */
+    fun areaLogWord(id: String): String =
+        if (id == io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.HOME_ID) HOME_WORD else "area " + id.removePrefix("area:").take(8)
 
     /** A place's name for a reason; Home as [HOME_WORD]. */
     fun areaWord(context: Context, id: String, places: List<io.github.excusemi.pulsesquared.phoneevents.Place>): String? =

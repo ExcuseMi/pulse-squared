@@ -68,7 +68,7 @@ object RecentWords {
         OutcomeStatus.FAILED -> {
             val titles = fields.keys.joinToString(", ") { w.settingTitle(it) }
             // One setting: its own "key: " prefix says nothing the title does not.
-            val why = why(outcome, w).let { r -> fields.keys.singleOrNull()?.let { k -> r.removePrefix("${w.settingTitle(k)}: ") } ?: r }
+            val why = why(outcome, w).let { r -> fields.keys.singleOrNull()?.let { k -> r.removePrefix("${w.settingTitle(k)}: ").removePrefix("$k: ") } ?: r }
             w.t("recent_not_set", "%1\$s not set: %2\$s", titles, why)
         }
         else -> faceFields(fields).entries.joinToString(", ") { (k, f) -> "${w.settingTitle(k)}: ${faceValue(k, f.value, fields, w)}" } +
@@ -96,7 +96,7 @@ object RecentWords {
         val name = what.replaceFirstChar { it.uppercase() }
         return when (outcome.status) {
             OutcomeStatus.FAILED -> w.t("recent_job_failed", "%1\$s failed: %2\$s", name, why(outcome, w))
-            OutcomeStatus.SKIPPED -> w.t("recent_job_skipped", "%1\$s skipped: %2\$s", name, outcome.why?.takeIf { it.isNotBlank() } ?: w.t("recent_job_skipped_rule", "the conditions were not met"))
+            OutcomeStatus.SKIPPED -> w.t("recent_job_skipped", "%1\$s skipped: %2\$s", name, if (outcome.why.isNullOrBlank()) w.t("recent_job_skipped_rule", "the conditions were not met") else why(outcome, w))
             else -> if (delivered == LATER) w.t("recent_job_waits", "%1\$s: waiting for the watch", name) else w.t("recent_job_done", "%1\$s: done", name)
         }
     }
@@ -119,14 +119,16 @@ object RecentWords {
     fun failure(r: PluginResult.Failed): String? = r.message.trim().takeUnless { it.isEmpty() || EXCEPTION.matches(it) }
 
     /**
-     * Why [o] failed, in words: its message with setting keys as titles (a catalog reason in this language), else the
-     * words of its reason code, else "an error in the app".
+     * Why [o] failed, in words: its message with setting keys as titles and each reason in this language (a catalog
+     * reason, a [StepReasons] text), else the words of its reason code, else "an error in the app". An exception's
+     * class name says nothing to a person: the code's words then.
      */
     fun why(o: Outcome, w: Words = Words.English): String {
-        o.why?.takeIf { it.isNotBlank() }?.let { m ->
+        o.why?.trim()?.takeIf { it.isNotEmpty() && !EXCEPTION.matches(it) }?.let { m ->
             // "vo2max: the write failed": a key in front of its reason, also a one-word key; then any snake_case key left.
-            val named = NAMED.replace(m) { it.groupValues[1] + w.settingTitle(it.groupValues[2]) + ":" }
-            return w.reason(KEY.replace(named) { w.settingTitle(it.value) })
+            // Only settings' keys: "scene.movie_night" in a plugin's text is an id and stays as it is.
+            val named = NAMED.replace(m) { if (known(it.groupValues[2])) it.groupValues[1] + w.settingTitle(it.groupValues[2]) + ":" else it.value }
+            return reword(KEY.replace(named) { if (known(it.value)) w.settingTitle(it.value) else it.value }, w)
         }
         return when (o.code?.let { c -> FailReason.entries.firstOrNull { it.name == c } }) {
             FailReason.TIMEOUT -> w.t("recent_reason_timeout", "the watch did not answer in time")
@@ -136,6 +138,20 @@ object RecentWords {
             else -> w.t("recent_reason_error", "an error in the app")
         }
     }
+
+    /** A setting's key: the catalog's or the watch registry's. */
+    private fun known(key: String) = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find(key) != null ||
+        io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.find(key) != null
+
+    /**
+     * Each "; " part of [text] in [w]'s words: the whole part, else what follows its "Title: " (the setting it is
+     * about stays in front); a part that is none of the known reasons stays as it is.
+     */
+    private fun reword(text: String, w: Words): String = text.split("; ").joinToString("; ") { part ->
+        one(part, w) ?: part.indexOf(": ").takeIf { it > 0 }?.let { i -> one(part.substring(i + 2), w)?.let { part.substring(0, i + 2) + it } } ?: w.reason(part)
+    }
+
+    private fun one(text: String, w: Words): String? = StepReasons.words(text, w) ?: w.reason(text).takeIf { it != text }
 
     /** At most [max] characters, cut after a whole word with "…". */
     fun fit(text: String, max: Int): String {

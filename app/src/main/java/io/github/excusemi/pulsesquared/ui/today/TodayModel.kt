@@ -69,10 +69,27 @@ data class TodayUi(
 /** A card a plugin adds to Today: the id of the [plugin] that gave it, and the card. */
 data class TodayPluginCard(val plugin: String, val card: io.github.excusemi.pulsesquared.plugin.api.PluginCard)
 
+/** Last night on the sleep card ([TodayModel.lastNightState]). */
+enum class LastNightState { READ, ON_WATCH, NOT_RECEIVED, NONE }
+
 /** Builds [TodayUi] from the screens' states. Pure. */
 object TodayModel {
     /** Morning (04:00 to 13:00): a night not in yet is most likely still on the watch, not missing. */
     fun nightMayWait(now: java.time.LocalDateTime): Boolean = now.hour in 4 until 13
+
+    /** The day "last night" ended on: [today], or before 04:00 the day before (the night of now still runs). */
+    fun nightDay(today: java.time.LocalDate, now: LocalDateTime): java.time.LocalDate = if (now.hour < 4) today.minusDays(1) else today
+
+    /**
+     * What the sleep card says of last night, given the newest stored night: read, still on the watch (morning), not
+     * received (later), or no night at all. An older night is never shown as last night.
+     */
+    fun lastNightState(newest: NightRow?, today: java.time.LocalDate, now: LocalDateTime): LastNightState = when {
+        newest == null -> LastNightState.NONE
+        io.github.excusemi.pulsesquared.history.NightEvening.noNightSince(listOf(newest), nightDay(today, now)) == null -> LastNightState.READ
+        nightMayWait(now) -> LastNightState.ON_WATCH
+        else -> LastNightState.NOT_RECEIVED
+    }
 
     /** The plugins' cards (each plugin's id with its cards) in the order Today shows them: by title, then by id; one without blocks is left out. */
     fun pluginCards(byPlugin: List<Pair<String, List<io.github.excusemi.pulsesquared.plugin.api.PluginCard>>>): List<TodayPluginCard> =

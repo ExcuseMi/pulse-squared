@@ -6,7 +6,7 @@ import io.github.excusemi.pulsesquared.events.EventField
 import io.github.excusemi.pulsesquared.events.EventJson
 import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
-import io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder
+import io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy
 import io.github.excusemi.pulsesquared.ui.recent.RecentText
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,8 +27,8 @@ class RecentRowsTest {
         Events.emit(EventKind.WATCH_CONNECTION_CHANGED, Actor.watch("A"), mapOf(EventText.CONNECTED to EventField(true)), watch = "A")
         AppLog.failure(LogSource.Health, "LifeLog step refresh failed")
         AppLog.failure(LogSource.App, "Session closed with an error")
-        PhoneNotificationForwarder.decisionEvent("Signal", null)
-        PhoneNotificationForwarder.decisionEvent("Mail", "muted")
+        PhoneNotificationPolicy.decisionEvent("Signal", null)
+        PhoneNotificationPolicy.decisionEvent("Mail", "muted")
         Events.emit(EventKind.WATCH_WORKOUT_RECEIVED, Actor.watch("A"), mapOf(EventText.SPORT to EventField("Running")), watch = "A")
         Events.emit(EventKind.WATCH_CONNECTION_CHANGED, Actor.watch("A"), mapOf(EventText.CONNECTED to EventField(false)), watch = "A")
         assertEquals(

@@ -43,6 +43,10 @@ class LockedWakeUpTest {
         assertNull(LockedWakeUp.decode("garbage"))
     }
 
+    @Test fun theLinesSayPhoneTime() {
+        assertEquals("Sat 10:00", LockedWakeUp.phoneTime(Instant.parse("2026-12-12T09:00:00Z"), java.time.ZoneId.of("Europe/Brussels")))
+    }
+
     @Test fun planningKeepsTheCopyAndALockedBootSetsIt() {
         val store = WakeUpStore(context)
         store.save(WakeUpSettings(sound = "content://tone/1"))

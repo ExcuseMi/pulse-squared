@@ -66,4 +66,14 @@ object LinkRedial {
         val m = ms / 60_000
         return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
     }
+
+    /**
+     * Waits the gap before the next try: [ms], or less when [poke] wakes it (the redial's alarm, the person's ask). A
+     * poke left over from before the wait (the alarm of the gap that just ended went off while its try ran: the wait's
+     * timeout and its alarm are due at the same moment) is dropped first, so it never skips the gap. True: poked.
+     */
+    suspend fun waitGap(poke: kotlinx.coroutines.channels.Channel<Unit>, ms: Long): Boolean {
+        while (poke.tryReceive().isSuccess) Unit
+        return kotlinx.coroutines.withTimeoutOrNull(ms) { poke.receive() } != null
+    }
 }

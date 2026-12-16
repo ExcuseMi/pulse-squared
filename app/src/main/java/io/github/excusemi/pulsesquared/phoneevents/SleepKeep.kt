@@ -45,7 +45,41 @@ object SleepKeep {
     fun saved(): Saved? = runCatching { parse(store?.get(KEY)) }.getOrNull()
 
     /** Asleep now: the history's latest sleep event, or the kept state after a restart. */
-    fun asleepNow(): Boolean? = decide(PhoneFacts.latest(EventKind.SLEEP_STARTED), saved(), now())
+    fun asleepNow(): Boolean? {
+        val latest = PhoneFacts.latest(EventKind.SLEEP_STARTED)
+        val saved = saved()
+        val t = now()
+        val asleep = decide(latest, saved, t)
+        val line = synchronized(this) {
+            val was = lastAnswer
+            lastAnswer = asleep
+            silentEnd(was, asleep, latest, saved, t)
+        }
+        line?.let { runCatching { log(it) } }
+        return asleep
+    }
+
+    /** What [asleepNow] last said in this process; null: nothing yet, or not known. */
+    private var lastAnswer: Boolean? = null
+
+    /**
+     * The App line of an end of asleep that no sleep event gave ([was] true, [asleep] not, the latest sleep event
+     * [latest] no SLEEP_STOPPED, whose own line says why): the kept state ran out with no sleep event left in the
+     * history to say asleep. Null for any other change.
+     */
+    fun silentEnd(was: Boolean?, asleep: Boolean?, latest: Event?, saved: Saved?, now: Long): String? {
+        if (was != true || asleep == true || latest?.kind == EventKind.SLEEP_STOPPED) return null
+        val since = latest?.takeIf { it.kind == EventKind.SLEEP_STARTED }?.createdAt
+        val why = when {
+            saved == null -> "no kept sleep state"
+            !saved.asleep -> "the kept sleep state says awake (as of ${hm(saved.at)})"
+            else -> "the kept asleep state ran out (as of ${hm(saved.at)}, more than ${MAX_MS / 3_600_000} h ago)"
+        } + if (latest == null) " and no sleep event left in the kept history" else ""
+        return "Awake: $why" + (since?.let { " (asleep since ${hm(it)})" } ?: "")
+    }
+
+    private fun hm(ms: Long): String = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+        .let { io.github.excusemi.pulsesquared.utils.HhMm.of(it.hour, it.minute) }
 
     /** Keeps [asleep] as of [at]. */
     fun save(asleep: Boolean, at: Long = now()) {

@@ -37,7 +37,7 @@ class WakeUpActivity : ComponentActivity() {
                 val ringing = state as? WakeState.Ringing
                 val asked = (state as? WakeState.AwakeCheck)?.asked
                 if (asked != null) AwakeAskContent(
-                    WakeUpRuntime.clock(this, java.time.Instant.now()), WakeUpRuntime.clock(this, asked + WakeUpMachine.ANSWER),
+                    WakeUpRuntime.clock(this, asked + WakeUpMachine.ANSWER),
                     onAwake = { controller.handle(WakeEvent.Answer) },
                     onNoMoreAsks = { controller.handle(WakeEvent.NoMoreAsks) },
                 )

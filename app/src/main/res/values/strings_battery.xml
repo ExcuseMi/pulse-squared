@@ -3,7 +3,7 @@
     <!-- The watch battery: the top bar's indicator, the Device card, the low card on Today and its notification. -->
     <string name="battery_watch_line">Watch battery %1$s</string>
     <string name="battery_percent" translatable="false">%1$d%%</string>
-    <string name="battery_percent_life" translatable="false">%1$d%% · %2$s</string>
+    <string name="battery_level_life" translatable="false">%1$s · %2$s</string>
     <plurals name="battery_about_days">
         <item quantity="one">about %1$d day</item>
         <item quantity="other">about %1$d days</item>
@@ -20,10 +20,12 @@
         <item quantity="one">about %1$d day left</item>
         <item quantity="other">about %1$d days left</item>
     </plurals>
-    <string name="battery_charge">Charge your watch: %1$d%%</string>
-    <string name="battery_charge_left">Charge your watch: %1$d%%, %2$s</string>
-    <string name="battery_light">Put your watch in the light: %1$d%%</string>
-    <string name="battery_light_left">Put your watch in the light: %1$d%%, %2$s</string>
+    <string name="battery_charge">Charge your watch: %1$s</string>
+    <string name="battery_charge_now">Charge your watch</string>
+    <string name="battery_light_now">Put your watch in the light</string>
+    <string name="battery_charge_left">Charge your watch: %1$s, %2$s</string>
+    <string name="battery_light">Put your watch in the light: %1$s</string>
+    <string name="battery_light_left">Put your watch in the light: %1$s, %2$s</string>
     <string name="battery_light_note">It charges from light: a few hours by a window or outdoors.</string>
     <string name="battery_charge_note">Charge it soon: the watch stops measuring when the battery runs out.</string>
     <string name="channel_watch_battery">Watch battery</string>
@@ -69,12 +71,8 @@
     <string name="battery_solar_down_cable">Lower than usual: give it some light or charge it</string>
     <string name="battery_solar_low">Low: give it some light</string>
     <string name="battery_solar_low_cable">Low: charge it or give it some light</string>
-    <string name="battery_legend_cable">Charged by cable</string>
-    <string name="battery_cable_last">Last charged by cable on %1$s</string>
-    <string name="battery_cable_none">No charge by cable seen yet.</string>
     <string name="battery_solar_note">Light keeps this watch charged, so the level follows light, not use. It shows no drain or days left.</string>
     <string name="battery_solar_note_cable">Light tops this watch up between charges, so the level follows light as much as use. It shows no drain or days left.</string>
-    <string name="battery_solar_note_cable_left">Light tops this watch up between charges, so the level follows light as much as use. The days left are a rough guess; there is no drain per day.</string>
     <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
     <string name="battery_temperature_title">Watch temperature</string>
     <plurals name="battery_temperature_last_hours">
@@ -96,4 +94,13 @@
     <string name="battery_temperature_high">Highest</string>
     <string name="battery_temperature_none">Not enough readings yet. The chart fills as the watch syncs.</string>
     <string name="battery_temperature_note">From the watch\'s own sensor, warmed by your wrist: not the air around you. In whole degrees.</string>
+    <!-- The H5600 family's own battery scale, as the watch shows it (CHG, LOW, 1 to 4 bars, HIGH). -->
+    <string name="battery_step_high">High</string>
+    <plurals name="battery_step_bars">
+        <item quantity="one">%1$d bar</item>
+        <item quantity="other">%1$d bars</item>
+    </plurals>
+    <string name="battery_step_low">Low</string>
+    <string name="battery_step_charging">Charging</string>
+    <string name="battery_soon_sub_level">Once per charge, when the watch shows 1 bar or Low</string>
 </resources>

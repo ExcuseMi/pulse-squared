@@ -34,4 +34,15 @@ class WorkoutStoreTest {
         assertEquals(1, rows.size)
         assertEquals("one Home Assistant update", 1, pushes)
     }
+
+    /**
+     * The Workouts tab's key is when the workout was: before, a workout without a start time got the time it was read,
+     * so a later read of an older real workout gave no dot. Without a start: its end; without either: no key (no dot).
+     */
+    @Test fun theTabKeyIsWhenTheWorkoutWas() {
+        assertEquals(WorkoutTestData.START, WorkoutStore.dotKey(WorkoutTestData.session()))
+        val noStart = WorkoutTestData.session().copy(startUtcMillis = null)
+        assertEquals(WorkoutTestData.START + 1800_000, WorkoutStore.dotKey(noStart))
+        assertEquals(null, WorkoutStore.dotKey(noStart.copy(endUtcMillis = null)))
+    }
 }

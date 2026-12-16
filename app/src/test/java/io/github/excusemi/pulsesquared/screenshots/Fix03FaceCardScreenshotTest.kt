@@ -3,7 +3,7 @@ package io.github.excusemi.pulsesquared.screenshots
 import io.github.excusemi.pulsesquared.autoface.AutoFaceChoice
 import io.github.excusemi.pulsesquared.autoface.Face
 import io.github.excusemi.pulsesquared.conditions.Pick
-import io.github.excusemi.pulsesquared.providers.ui.BindingsUi
+import io.github.excusemi.pulsesquared.providers.ui.WhileListUi
 import io.github.excusemi.pulsesquared.providers.ui.WhileRow
 import io.github.excusemi.pulsesquared.routines.RoutineFixtures
 import io.github.excusemi.pulsesquared.ui.device.AutoKind
@@ -28,7 +28,7 @@ class Fix03FaceCardScreenshotTest : ScreenshotTest() {
 
     private fun tab(name: String, withRoutine: Boolean) = snap(name, false) {
         RoutinesContent(RoutinesUi(model = "GBX-H5600", watchName = "CASIO GBX-H5600", changing = listOf(steps)),
-            list = BindingsUi(whiles = if (withRoutine) listOf(WhileRow(face, met = false, now = Pick(face.cases.otherwise, -1, emptyList()))) else emptyList()))
+            list = WhileListUi(whiles = if (withRoutine) listOf(WhileRow(face, met = false, now = Pick(face.cases.otherwise, -1, emptyList()))) else emptyList()))
     }
 
     @Test fun theRoutineRowIsTheOnlyLine() {

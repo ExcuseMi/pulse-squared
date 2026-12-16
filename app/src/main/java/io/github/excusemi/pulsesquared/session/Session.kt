@@ -52,6 +52,16 @@ internal fun currentConnectionCause(
 internal fun errorCauseOf(sessionCause: ConnectionCause, watch: String?): ConnectionCause =
     sessionCause.takeIf { it != ConnectionCause.USER } ?: currentConnectionCause(watch = watch?.takeIf { it.isNotBlank() })
 
+/** What failed, for the App log: [error]'s message, else its cause's, else its class; blank without [error]. */
+internal fun errorText(error: Throwable?): String {
+    if (error == null) return ""
+    return error.message?.takeIf { it.isNotBlank() } ?: error.cause?.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName.ifBlank { error.javaClass.name }
+}
+
+/** Why a session ended, for the App log: [reason] and [cause] when they say something, else "no reason given". */
+internal fun closeWhy(reason: String, cause: String = ""): String =
+    listOf(reason, cause).filter { it.isNotBlank() }.distinct().joinToString(": ").ifBlank { "no reason given" }
+
 /** Whether a connection ended by an error shows it on screen: only one the person started. */
 internal fun errorShowsSnackbar(cause: ConnectionCause): Boolean = cause == ConnectionCause.USER
 
@@ -187,16 +197,18 @@ class Session(
         if (!applied || _state.value.link != LinkState.RECONNECTING) return false
         linkAwaySince = clock()
         linkTimer?.cancel()
+        // A delay does not run while the phone sleeps: the lines say the real time away ([clock] from the drop), and the
+        // window counts from the drop too.
         linkTimer = sessionScope.launch {
             val barAfter = linkBarAfterMs.coerceAtMost(reconnectWindowMs)
             delay(barAfter)
             if (updateIfActive { if (it.link == LinkState.RECONNECTING) it.copy(linkBarShown = true) else it } &&
                 _state.value.link == LinkState.RECONNECTING) {
-                logLinkBar("Link: Reconnecting shown in the header, the watch is away ${seconds(barAfter)} (longer than a link change after a transfer)")
+                logLinkBar("Link: Reconnecting shown in the header, the watch is away ${seconds(away(barAfter))} (longer than a link change after a transfer)")
             }
-            delay(reconnectWindowMs - barAfter)
+            delay(reconnectWindowMs - away(barAfter).coerceAtMost(reconnectWindowMs))
             updateIfActive { if (it.link == LinkState.RECONNECTING) it.copy(link = LinkState.LOST, linkBarShown = true) else it }
-            if (_state.value.link == LinkState.LOST) logLinkBar("Link: Watch disconnected bar shown, away ${seconds(reconnectWindowMs)}")
+            if (_state.value.link == LinkState.LOST) logLinkBar("Link: Watch disconnected bar shown, away ${seconds(away(reconnectWindowMs))}")
         }
         return true
     }
@@ -215,6 +227,9 @@ class Session(
             })
         }
     }
+
+    /** How long the watch has been away by [clock], at least [waited] (the time the timer itself waited). */
+    private fun away(waited: Long): Long = maxOf(waited, clock() - linkAwaySince)
 
     private fun seconds(ms: Long) = String.format(java.util.Locale.ROOT, "%.1f s", ms / 1000.0)
 
@@ -274,7 +289,8 @@ class Session(
     fun close(
         reason: String = "Disconnected",
         deviceHint: BluetoothDevice? = null,
-        isError: Boolean = false
+        isError: Boolean = false,
+        cause: String = "",
     ) {
         var alreadyClosed = false
         _state.update {
@@ -284,7 +300,7 @@ class Session(
             } else {
                 alreadyClosed = false
                 it.copy(
-                    phase = SessionPhase.Closed(reason, isError),
+                    phase = SessionPhase.Closed(reason, isError, cause),
                     pendingSaves = emptySet(),
                     isRunningActions = false
                 )

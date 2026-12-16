@@ -24,7 +24,7 @@ in its repository): copy them when they change, do not edit them.
   folder, no URL, no package names (no node_modules).
 
 - A folder is a plugin when it holds `manifest.yaml`. Its id is `<id>`, in a pack `<pack id>__<id>` (at most 40).
-- Files: .js, .json, .md, .txt, .yaml, .yml only, UTF-8, names of letters, digits, `.`, `_`, `-`; at most 40 files and 48 KB a plugin.
+- Files: .js, .json, .md, .txt, .yaml, .yml only, UTF-8, names of letters, digits, `.`, `_`, `-`; at most 40 files and 512 KB a plugin.
 
 ## manifest.yaml
 
@@ -32,12 +32,12 @@ in its repository): copy them when they change, do not edit them.
 |---|---|
 | id | `[a-z0-9_]`, no `__`; keep it when changing a plugin (a new id is a new plugin) |
 | name, version | raise `version` with every change |
-| spi | `0.4.27` (the plugin interface; a plugin of an earlier 0.4 version keeps running, a newer or another minor is refused) |
+| spi | `0.5.0` (the plugin interface; a plugin of an earlier 0.4 version keeps running, a newer or another minor is refused) |
 | main | the code file, default `index.js` |
 | description, author | optional |
 | beta | `true`: still being tried out; the app shows a Beta mark by its name (lists, its page, its Today card) and one line on its page that its numbers may change (0.4.27); leave out when it is not |
 | permissions.events | the event kinds it listens to with `on()` (`EventKind` in `pulsesquared.d.ts`) |
-| permissions.actions | `watch.notify`, `watch.setSetting:<setting key>`, `phone.notify` (a notification on the phone) |
+| permissions.actions | `watch.setSetting:<setting key>`, `phone.notify` (a notification on the phone) |
 | permissions.fetch | the hosts `fetch` may reach, each by name (`api.example.com`; HTTPS, no IP address) |
 | permissions.timers | `true` to use `every`, `at` and `after` |
 | permissions.storage | `true` to use `storage` |
@@ -55,12 +55,15 @@ in its repository): copy them when they change, do not edit them.
 | strings | `{ en: { key: text }, nl: { ... } }` for `t()`; setting labels that are keys, `plugin.name` and `plugin.description` show in the app's language |
 | settings | its own settings, set on its page: a list of `key`, `type` (text, number, boolean, choice, secret, calendar, calendars), `label`, `default`, `options` (choice), `min` / `max` (number), `description`, `per_watch` (`true`: one value per paired watch), `shared` (`true`: one value for all instances with several watches at once), `required` (`true`: the plugin cannot be switched on while it is empty, or for a key ending in url or naming a webhook not an http(s) address; cleared while it runs, it stops with that reason) |
 | uses | the keys of its pack's `variables` it reads |
-| provides.sources | its notification sources (plugin interface 0.4.18): a list of `id`, `name` and `description` (text or a key of its strings), `urgent` (`true`: When Always, no wait, remind on watch and phone), `kind` (`generic`, `calendar`, `email`, `message`, `call`), `when` (`always`, `not_asleep_driving`: the rule of a source never set up), `wait` (`0`, `15`, `30`, `60`, `-1` minutes; `-1` until its deadline) and `fields` (as `settings`: text, number, boolean, choice); needs `permissions.actions: [watch.notify]` |
-| provides.conditions | its facts for When rules (plugin interface 0.4.19): a list of `id`, `name` and `description` (text or a key of its strings) and `validMinutes` (1 to 10080: how long a value holds when `conditions.set` gives none); set with `conditions.set(id, value)` |
+| provides.facts | its typed facts (plugin interface 0.5.0): `id`, `type` (`bool`, `number`, `text`, `enum`, `time`), `unit`, `options`, `validMinutes`; set with `facts.set` |
+| provides.conditions | what the person picks under And if: `id`, `fact`, `op` (`lt`, `gt`, `eq`, `in`, `within`), `name`, `sentence`, `notSentence` (after Only if), `line`, `notLine` (standing alone, as a row says it; keys of its strings) and `params` |
+| provides.moments | moments the app schedules: `id`, `group` (`agenda`, `weather`, `health`, `places`, `phone_notifications`, `messages`, `watch`, `sleep`, `other`), `name`, `sentence` (`{param}` places), `lead`, `late`, `tolerance`, `otherwise`, `params`, `values` |
+| provides.triggers | event and mirror triggers: `id`, `group`, `shape` (`event`, `mirror`), `name`, `sentence`, `params`, `values` |
+| provides.actions | steps for routines: `id`, `name`, `watch`, `params`; handled with `actions.on` |
+| provides.suggestions | ready-made routines, made off: `id`, `group`, `title`, `about`, `routine` (`trigger`, `conditions`, `steps`, each `{key, args}`), `asks` |
+| params | `id`, `type` (`app`, `calendar`, `contact`, `duration`, `enum`, `ntfy`, `number`, `pattern`, `place`, `switch`, `text`, `time`), `label`, `required`, `default`, `help`; enum `options`, `labels`, `multi`, `dynamic`; duration `picks`, `min`, `max`; number `min`, `max`, `step`, `unit`; text `placeholders`, `lines`; `match` (`attr` the app filters on the fire's tags, `plugin` the plugin reads `routines.uses`) |
 | provides.calendars | its calendars (plugin interface 0.4.19): a list of `id` and `name`; published with `calendars.publish(id, name, events)`, listed in Manage calendars with reminders and When facts like the person's own |
 | provides.content | what it can put on the watch (plugin interface 0.4.22): a list of `slots` (`FACE`, `CUSTOM_ITEM`, `WORLD_CITY`) and `name`; written with `content.set(slot, value, {watch})` ("WORLD_CITY:2" takes a time zone id) only once the person picks the plugin for that slot (Watch tab > On the watch) |
-| provides.actions | its actions for the person's bindings (plugin interface 0.4.20): a list of `id`, `name` and `description` (text or a key of its strings) and `fields` (as `settings`: text, number, boolean, choice); handled with `actions.on(id, async (params, ctx) => "result")`, added to a trigger on the Watch tab under Automations |
-| provides.triggers | its triggers for the person's bindings (plugin interface 0.4.21): a list of `id`, `name` and `description` (text or a key of its strings) and `fields` (the names of the values a fire carries, `{name}` placeholders in the actions' texts); fired with `triggers.fire(id, {name: value}, {watch})`, picked as a trigger on the Watch tab under Automations (a binding on it needs an action on the watch) |
 
 `pack.yaml` `variables`: the same fields as `settings`, shared by the pack's plugins that list them under `uses`. The
 code reads both as `settings.<key>` (the default until the person sets one). A boolean is an on/off switch; a choice
@@ -77,7 +80,11 @@ list of them (`calendars`, `[]` while none is picked; decide yourself what empty
 stays when the calendar is renamed: compare it with an event's `calendarId`, or pass the list as
 `calendar.events({calendars: settings.<key>})`.
 
-LOCALE_CHANGED, UNITS_CHANGED and TIMEZONE_CHANGED need no permission.
+LOCALE_CHANGED, UNITS_CHANGED and TIMEZONE_CHANGED need no permission, and neither do the plugin's own events
+(plugin interface 0.4.28): `PLUGIN_STARTED` once per instance each time it starts (turned on, installed or
+updated, the app started, its watches changed; fill its page there instead of waiting for a timer) and
+`SETTINGS_CHANGED` once per instance when the person changes one of its settings (`event.fields.key` the setting's key,
+never its value; a per-watch one has `event.watch` and reaches only that watch's instance).
 
 `CALENDAR_EVENT_SOON` needs `permissions.reads: [CALENDAR]` (that is its permission) and `calendarLeadMinutes: [10]`: the
 app delivers it at each event's start minus each lead, for the events of the next 24 hours of the shared calendars, once
@@ -98,12 +105,9 @@ in) and `away` (in none of them). A fact that is not known (its source is off, o
 
 ## The API
 
-`pulsesquared.d.ts` in this repository: `on(kind, handler)`, `watch.notify(title, message, {reason, kind, app, source, key, deadline})` (`kind`
-`generic`, `calendar`, `email`, `message`, `call`, default `generic`; `app` the source line, default the plugin's
-name, at most 20 characters; `source` one of `provides.sources`, `key` given once per watch within 24 h,
-`deadline` epoch ms), `sources.skipped(source, reason)`, `sources.setup(source, watch?)`, `conditions.set(id, value, {validMinutes})` (a fact of `provides.conditions`), `calendars.publish(id, name, events)` (a calendar of `provides.calendars`), `watch.setSetting(id, value, {reason})`,
+`pulsesquared.d.ts` in this repository: `on(kind, handler)`, `moments.publish(trigger, list)`, `triggers.fire(trigger, {key, attrs, values, until})`, `triggers.update`, `triggers.end(trigger, key)`, `facts.set(id, value, {validMinutes})`, `options.set(trigger, param, list)`, `routines.uses(trigger)` (plugin interface 0.5.0: a plugin never sends to the watch itself, a routine does), `calendars.publish(id, name, events)` (a calendar of `provides.calendars`), `watch.setSetting(id, value, {reason})`,
 `phone.notify(title, message, {reason})` (a notification on the phone, counted as an action), `log(text)`,
-`t(key, args, count)`, `locale`, `format.*`, `settings`, `ui.show(blocks)` / `ui.clear()` (Blocks, below), and the services below. Each service needs its permission in
+`t(key, args, count)`, `locale`, `format.*`, `settings`, `plugin` (0.4.28: `id`, this plugin's id as the app writes it, `"js:<id>"`, the `plugin` of its food entries; `version`; `watch`, the watch of this instance, `{id, address, name, model}`, or `null` for an instance of no one watch), `ui.show(blocks)` / `ui.clear()` (Blocks, below), and the services below. Each service needs its permission in
 manifest.yaml; the person approves it.
 
 ## Services
@@ -114,8 +118,8 @@ manifest.yaml; the person approves it.
 | `upload(url, {method, headers, fields, file: {name, type, base64, field}})`: a multipart/form-data request, a `Promise` like `fetch`'s | `permissions.fetch: [<host>]` | as `fetch` (the same waiting count and rates); `POST` (default) or `PUT`; the app sets the Content-Type; fields 64 KB, 20 at most; the file 2 MB; 30 s |
 | `workoutFile(id, format, {watch})`: a `Promise` of `{name, type, size, base64}`, the app's file of a stored workout (`id` of `history("workouts")`; `fit` (default), `gpx` with a route only, `tcx`) | `permissions.files: [workouts]` and `permissions.history: [workouts]` | 2 MB; 2 waiting, 10 a minute, 120 an hour |
 | `signIn({authorizeUrl, redirectUri})`: opens the sign-in page in the browser; a `Promise` of the answer's query values (`code`, `state`, `error`, ...); `signIn.redirectUri` is `pulsesquared://plugin-signin/<plugin id>` | `permissions.signin: true`, the page's host under `permissions.fetch` | inside a handler while the app is open (a button on the page); one sign-in at a time in the app, 5 minutes; 3 a minute, 10 an hour; a state is added when the page's address has none, and an answer with another state rejects; exchange the code yourself with `fetch` (the client secret in a `secret` setting) |
-| `storage.get(key)`, `storage.set(key, value)`, `storage.remove(key)`, `storage.keys()`: values JSON can hold, kept across restarts and in Export data | `permissions.storage: true` | 4 MB keys and values together, a value (as JSON) 1 MB, 4096 keys, a key 1 to 100 characters; the changes of a call are written once at its end; a dry run stores nothing; a value read is held in the plugin's memory (8 MB): keep many small keys (one a day) rather than one big value |
-| `context()`: `{watches: [{id, name, model, connected, values, settings}]}`, the app's state now | `permissions.reads: [<kind>]` | values of the approved kinds only; `settings` (the watch settings by key) only with `WATCH_SETTINGS`; name, model and connection for every plugin; never a read of the watch |
+| `storage.get(key)`, `storage.set(key, value)`, `storage.remove(key)`, `storage.keys()`: values JSON can hold, kept across restarts and in Export data; `storage.shared.*` (0.4.28) the same calls on one store of all the plugin's instances | `permissions.storage: true` | each store (its own, the shared one) has its own limits: 4 MB keys and values together, a value (as JSON) 1 MB, 4096 keys, a key 1 to 100 characters; the changes of a call are written once at its end; a dry run stores nothing; a value read is held in the plugin's memory (8 MB): keep many small keys (one a day) rather than one big value |
+| `context()`: `{watches: [{id, name, model, connected, values, settings}]}`, the app's state now | `permissions.reads: [<kind>]` | values of the approved kinds only; `settings` (the watch settings by key) only with `WATCH_SETTINGS`; name, model and connection for every plugin; never a read of the watch; `health.recorded_at` (when the watch's health values were read, watch local time) with any `health.*` value, and the values of today (`health.kcal_today`, `health.steps_today`, ...) only of a read of today (0.4.28): after midnight they are absent until the first read of the day |
 | `history(kind, {from, to, watch})`: a `Promise` of the stored records, oldest first (`from`/`to` `"YYYY-MM-DD"`, `to` included, or `"YYYY-MM-DDTHH:MM"`; the watch of the call unless `watch` names one) | `permissions.history: [<kind>]` | 400 days, 5000 records; a value the watch did not give is left out (never 0); 8 waiting, 60 a minute, 1200 an hour (its own limits, apart from `fetch`'s) |
 | `food.add({time, kcal, name, amount, unit, protein, carbs, fat})`: a `Promise` of the new entry's id; `food.update(id, {...})`, `food.remove(id)` (0.4.27) | `permissions.food: write` | inside a handler only; the app's data, not the plugin's: every plugin with `food` under `permissions.history` reads it, Export data, the backup and Health Connect (nutrition, with its plugin on) have it; only your own entries change; `time` in epoch milliseconds (or a `Date`) within a year back and a day ahead, `kcal` 0 to 20000, macros in grams; 8 waiting, 60 a minute, 600 an hour |
 | `calendar.events({from, to, calendars})`: a `Promise` of the events overlapping the range, oldest first, and `calendar.list()`: a `Promise` of `{id, name, source, work}` (`phone` or `link`; `work`: the person marked it as a work calendar). An event: `{id, calendar, calendarId, title, start, end, allDay, location, work, reminders}` (epoch milliseconds; an all-day event from local midnight, `end` excluded; `reminders` the phone event's own minutes before, `[]` for an ICS link; a link's to-do (VTODO) comes as an event at its due time, `start` = `end`, unless it is completed) | `permissions.reads: [CALENDAR]` | only the calendars the person shared with plugins (phone calendars switched on, ICS links; App settings > Manage calendars); `from` and `to` epoch milliseconds, a `Date`, `"YYYY-MM-DD"` or `"YYYY-MM-DDTHH:MM"`, at most 62 days, 2000 events; 4 waiting, 30 a minute, 600 an hour (its own limits); `calendars` keeps the calendars of those names or ids (or of a `calendars` setting's `{id, name}` items) |
@@ -168,7 +172,9 @@ Show the blocks again from the handler (the value saved, the row gone): the page
 - Burned energy: `history("days")` records have `kcal`, the watch's one energy value of the day (it counts no separate
   resting or active value); `history("hours")` records have `kcal` per hour (absent
   for hours read before the app kept it). Today so far: `context()` values `health.kcal_today` (`permissions.reads: [STEPS]`), new after each read
-  of the watch: listen to `WATCH_VALUES_CHANGED` (or `WATCH_HEALTH_READ_DONE` after a health read).
+  of the watch: listen to `WATCH_VALUES_CHANGED` (or `WATCH_HEALTH_READ_DONE` after a health read). It is today's only:
+  after midnight it is absent until the first read of the day (0.4.28); `health.recorded_at` says when the
+  values were read.
 - With `permissions.reads: [BODY_PROFILE]` each watch of `context()` has `profile`: `heightCm`, `weightKg`, `birthDate`
   (`"YYYY-MM-DD"`) and `sex` (`male`, `female`), as set on the watch: enough for a resting energy estimate
   (Mifflin-St Jeor). A value not read yet is absent.
@@ -190,6 +196,10 @@ Show the blocks again from the handler (the value saved, the row gone): the page
   watch, never to another. A phone event, a calendar reminder and an MQTT message reach every instance (one MQTT
   subscription, shared); an event about a watch only that watch's instance. `history` without `watch` reads the
   instance's watch (outside an instance: the watch the app shows). With one watch at a time: one instance, as above.
+  `plugin.watch` is the instance's watch (`null` with one watch at a time). What must happen once, not once per watch
+  (a daily reminder on the phone), keeps its mark in `storage.shared`, one store for all instances (0.4.28):
+  `if (storage.shared.get("day") === today) return; storage.shared.set("day", today);`. The calls of all instances run
+  one after another, never at once.
 - Put tokens and passwords in a setting of type `secret` and read them from `settings`; never log them.
 - Messages between plugins, a sender and a receiver (each declares its side in `manifest.yaml`):
 
@@ -198,7 +208,7 @@ Show the blocks again from the handler (the value saved, the row gone): the page
 on("WATCH_BUTTON_PRESSED", (e) => emit("stress.detected", { level: 3 }));
 // receiver: permissions.listens: [stress.detected]
 on("plugin:stress.detected", (m) => {
-  watch.notify("Stress", "Level " + m.data.level + " from " + m.from, { reason: "stress message" });
+  log("stress level " + m.data.level + " from " + m.from);
 });
 ```
 
@@ -211,7 +221,7 @@ on("plugin:stress.detected", (m) => {
   (the run says so). Set the face again on a later event rather than once.
 - Give every action a short `reason`: the person sees it in Recent.
 - Texts through `t()`, numbers, dates and units through `format.*`: never by hand.
-- 200 ms of JS per call (the app's side of its calls not counted; 5 s in all), 8 MB per plugin, 5 actions per call, 10 a minute, 60 an hour (`watch.rhythm` apart: 90 beats a minute, 1800 an hour). A plugin over its
+- 200 ms of CPU time in JS per call (the app's side of its calls not counted; 1 s of JS by the clock, 5 s in all), 8 MB per plugin, 5 actions per call, 10 a minute, 60 an hour. A plugin over its
   time or memory limit is turned off with the reason.
 
 ## How a change reaches the app
@@ -227,30 +237,53 @@ the person's OK and kept 7 days to restore.
 
 `button_note/manifest.yaml`:
 ```yaml
-# An example JS plugin: a note on the watch when its button is pressed.
+# An example JS plugin: a trigger for routines when the watch button is pressed, and a suggested routine.
 id: button_note
 name: Button note
-version: 0.1.0
+version: 0.2.0
 # The plugin interface version it was written for.
-spi: 0.4.0
-description: Shows a notification on the watch when you press its button.
+spi: 0.5.0
+description: A trigger for your routines when you press the watch button, and a ready-made routine that shows a note.
 author: Pulse Squared
 permissions:
   events: [WATCH_BUTTON_PRESSED]
-  actions: [watch.notify]
+provides:
+  triggers:
+    - {id: pressed, group: watch, name: t_pressed, sentence: t_pressed_s, values: [{id: at, type: time, label: v_at}]}
+  suggestions:
+    - id: note
+      group: watch
+      title: sg_note
+      about: sg_note_about
+      routine:
+        trigger: {key: pressed}
+        steps: [{key: "app:watch/message", args: {title: sg_note_title, text: sg_note_text}}]
 strings:
   en:
-    pressed: Button pressed
+    t_pressed: Button pressed
+    t_pressed_s: If the watch button is pressed
+    v_at: Time
+    sg_note: A note on the watch
+    sg_note_about: Shows a note when you press the button.
+    sg_note_title: Pulse Squared
+    sg_note_text: Button pressed at {at}
   nl:
-    pressed: Knop gedrukt
+    t_pressed: Knop gedrukt
+    t_pressed_s: Als de knop van het horloge gedrukt wordt
+    v_at: Tijd
+    sg_note: Een briefje op het horloge
+    sg_note_about: Toont een briefje als je op de knop drukt.
+    sg_note_title: Pulse Squared
+    sg_note_text: Knop gedrukt om {at}
 ```
 
 `button_note/index.js`:
 ```js
-// Runs on each press of the watch button (permissions.events in manifest.yaml).
-// t("pressed") is the text in the app's language: "Knop gedrukt" in Dutch, "Button pressed" in English.
+// Runs on each press of the watch button (permissions.events in manifest.yaml) and fires the trigger "pressed".
+// The plugin never sends to the watch itself: the person's routines on "pressed" do (the suggestion "note" is one).
 on("WATCH_BUTTON_PRESSED", (event) => {
-  watch.notify("Pulse Squared", t("pressed"), { reason: "example" });
+  const now = Date.now();
+  triggers.fire("pressed", { key: "press:" + now, values: { at: now } });
 });
 ```
 

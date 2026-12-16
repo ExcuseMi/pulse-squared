@@ -178,8 +178,8 @@ fun PhoneEventsContent(
 @Composable
 private fun PlacesGroup(ui: PhoneEventsUi, onOpen: (Place?) -> Unit, onAdd: (Boolean) -> Unit) {
     val rows = buildList<@Composable () -> Unit> {
-        add { SwListRow(stringResource(R.string.phoneev_place_home), leading = { if (ui.home != null) PlaceMark() }, subtitle = ui.home?.let { stringResource(R.string.phoneev_around, it.radiusM) } ?: stringResource(R.string.tidew_not_set), onClick = { ui.home?.let(onOpen) ?: onAdd(false) }, modifier = androidx.compose.ui.Modifier.searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.place("home"))) }
-        ui.areas.forEach { a -> add { SwListRow(a.name, leading = { PlaceMark() }, subtitle = "${a.radiusM} m", onClick = { onOpen(a) }, modifier = androidx.compose.ui.Modifier.searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.place(a.id))) } }
+        add { SwListRow(stringResource(R.string.phoneev_place_home), leading = { if (ui.home != null) PlaceMark() }, subtitle = ui.home?.let { stringResource(R.string.phoneev_around, it.radiusM) } ?: stringResource(R.string.tidew_not_set), opens = ui.home != null, onClick = { ui.home?.let(onOpen) ?: onAdd(false) }, modifier = androidx.compose.ui.Modifier.searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.place("home"))) }
+        ui.areas.forEach { a -> add { SwListRow(a.name, leading = { PlaceMark() }, subtitle = "${a.radiusM} m", opens = true, onClick = { onOpen(a) }, modifier = androidx.compose.ui.Modifier.searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.place(a.id))) } }
         add { SwListRow(stringResource(R.string.phoneev_add_area), leading = {}, subtitle = stringResource(R.string.phoneev_add_area_sub), onClick = { onAdd(true) }, modifier = androidx.compose.ui.Modifier.searchTarget("places/add")) }
     }
     GroupCard(title = stringResource(R.string.phoneev_places), note = ui.placeError, rows = rows)
@@ -263,7 +263,7 @@ fun PhoneEventsScreen(onBack: () -> Unit) {
     }
     val waypointStore = remember { io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.store(app) }
     val waypointVersion by io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.version.collectAsState()
-    val onButton = waypointsOnButton()
+    val onButton = waypointsByRoutine()
     val hour24 = io.github.excusemi.pulsesquared.utils.AppClock.hour24(context)
     val ui = remember(events, version, placeError, open, locating, waypointVersion, onButton, hour24) {
         val waypoints = waypointStore.all()
@@ -326,13 +326,10 @@ fun PhoneEventsScreen(onBack: () -> Unit) {
 private const val SAVE_DELAY_MS = 700L
 private const val BACKGROUND = "android.permission.ACCESS_BACKGROUND_LOCATION"
 
-/** Whether the watch button of the watch shown saves waypoints (false for a watch without the button). */
+/** Whether a routine that is on saves waypoints. */
 @Composable
-fun waypointsOnButton(): Boolean {
+fun waypointsByRoutine(): Boolean {
     val context = LocalContext.current
-    val vm: io.github.excusemi.pulsesquared.ui.device.WatchButtonViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-    val version by vm.button.version.collectAsState()
-    return remember(version) {
-        runCatching { io.github.excusemi.pulsesquared.watchbutton.ButtonStep.Waypoint in vm.button.plan(io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context)).steps }.getOrDefault(false)
-    }
+    val all by remember { io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context).all }.collectAsState()
+    return all.any { r -> r.on && r.steps.any { it.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.WAYPOINT } }
 }

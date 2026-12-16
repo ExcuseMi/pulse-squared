@@ -14,7 +14,7 @@ class ManifestTest {
         val m = (ManifestParser.parse(ex.files.manifestText!!) as ManifestResult.Ok).manifest
         assertEquals("index.js", m.main)
         assertEquals(setOf("en", "nl"), m.strings.keys)
-        assertEquals("Knop gedrukt", m.strings["nl"]?.get("pressed"))
+        assertEquals("Knop gedrukt", m.strings["nl"]?.get("t_pressed"))
     }
 
     @Test fun theDocsExamplePassesCheck() = runBlocking {
@@ -39,9 +39,8 @@ class ManifestTest {
         assertEquals(false, CatalogEntry("a", parsed(base), PluginFiles(emptyMap()), "a").texts("en").beta)
     }
 
-    @Test fun betaIsTrueOrFalseAndNeedsItsPluginInterface() {
+    @Test fun betaIsTrueOrFalse() {
         assertEquals(listOf("beta"), errors("id: a\nname: A\nversion: 1\nspi: ${PluginApi.VERSION}\nbeta: yes please\n").map { it.field })
-        assertEquals(listOf("beta"), errors("id: a\nname: A\nversion: 1\nspi: 0.4.26\nbeta: true\n").map { it.field })
     }
 
     @Test fun anErrorNamesFileLineAndField() {
@@ -50,7 +49,7 @@ class ManifestTest {
             listOf(
                 "manifest.yaml:8 colour: unknown field (known: author, beta, calendarLeadMinutes, description, id, main, name, permissions, provides, settings, spi, strings, uses, version)",
                 "manifest.yaml:6 permissions.events: unknown event kind NO_SUCH_EVENT",
-                "manifest.yaml:7 permissions.actions: unknown action watch.explode (watch.notify, watch.setSetting:<setting>, phone.notify)",
+                "manifest.yaml:7 permissions.actions: unknown action watch.explode (watch.setSetting:<setting>, phone.notify)",
             ),
             e.map { it.toString() },
         )
@@ -70,14 +69,14 @@ class ManifestTest {
     @Test fun checkListsEventsAndCallsAndWhatTheManifestLacks() = runBlocking {
         val files = PluginFiles(
             mapOf(
-                Manifest.FILE to "id: a\nname: A\nversion: 1\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [WATCH_BUTTON_PRESSED]\n  actions: [watch.notify]\n",
-                "index.js" to "on('WATCH_BUTTON_PRESSED', e => { watch.notify('a', 'b'); watch.setSetting('step_goal', 8000) })",
+                Manifest.FILE to "id: a\nname: A\nversion: 1\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [WATCH_BUTTON_PRESSED]\n  actions: [phone.notify]\n",
+                "index.js" to "on('WATCH_BUTTON_PRESSED', e => { phone.notify('a', 'b'); watch.setSetting('step_goal', 8000) })",
             ),
         )
         val r = PluginCheck.check(files, QuickJsEngine())
         assertTrue(r.errors.toString(), r.ok)
         assertEquals(setOf("WATCH_BUTTON_PRESSED"), r.listens)
-        assertEquals(setOf("watch.notify", "watch.setSetting:step_goal"), r.calls)
+        assertEquals(setOf("phone.notify", "watch.setSetting:step_goal"), r.calls)
         assertEquals(listOf("watch.setSetting:step_goal"), r.undeclared)
         val broken = PluginCheck.check(PluginFiles(files.files + ("index.js" to "on('WATCH_BUTTON_PRESSED', e => {")), QuickJsEngine())
         assertEquals("index.js", broken.errors.single().file)

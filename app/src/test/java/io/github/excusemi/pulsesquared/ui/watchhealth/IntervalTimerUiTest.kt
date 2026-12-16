@@ -73,14 +73,14 @@ class IntervalTimerUiTest {
         assertNull(base.timerNameShown(3))
     }
 
-    @Test fun theTimerPageHasItsNameTimeAndTheNotCheckedNote() {
+    @Test fun theTimerPageHasItsNameTimeAndNoNotCheckedNote() {
         val ui = base.copy(activity = WorkoutActivities.INTERVAL_TIMER, programTimer = program, timerNames = mapOf(1 to "SQUATS"))
         rule.setContent { PulseSquaredTheme { IntervalTimerPage(ui, 1, {}, { _, _ -> }, {}) } }
         rule.onNodeWithTag("timer-name:1").assertExists()
         rule.onNodeWithTag("timer-time:1").assertExists()
         rule.onNodeWithText("Name").assertExists()
         rule.onNodeWithText("10:00").assertExists()
-        rule.onNodeWithTag("timer-name-not-checked").assertExists()
+        rule.onNodeWithTag("timer-name-not-checked").assertDoesNotExist()
     }
 
     @Test fun theNamesMayBeWrittenAtNight() {

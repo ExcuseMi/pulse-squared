@@ -42,7 +42,7 @@ class R08VisitWaitsForItsAsyncActionsTest {
         coEvery { time.updateTimeOrLog(any()) } coAnswers { gate.await(); true }
         val container = ActionContainer(
             w.repository, context, storage, mockk(relaxed = true), time, mockk(relaxed = true),
-            mockk<AlarmNameStorage>(relaxed = true), w.sessions, w.hub, mockk(relaxed = true), mockk(relaxed = true),
+            mockk<AlarmNameStorage>(relaxed = true), w.sessions, w.hub, mockk(relaxed = true),
         )
         w.connect(G1.address)
         val ran = AtomicInteger()

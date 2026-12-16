@@ -27,13 +27,6 @@ import io.github.excusemi.pulsesquared.log.EventText
 import io.github.excusemi.pulsesquared.log.LogLine
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.mainTabs
-import io.github.excusemi.pulsesquared.providers.core.BindingRun
-import io.github.excusemi.pulsesquared.providers.core.Layer
-import io.github.excusemi.pulsesquared.providers.core.Outcome
-import io.github.excusemi.pulsesquared.providers.core.RunEnd
-import io.github.excusemi.pulsesquared.providers.ui.SourcePage
-import io.github.excusemi.pulsesquared.providers.ui.SourcePageUi
-import io.github.excusemi.pulsesquared.providers.core.SourceSetup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -43,7 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Activity: what each chip keeps, the "Last:" lines that open it filtered to their item, and its route. */
+/** Activity: what each chip keeps, an item's filter, and its route. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class ActivityTest {
@@ -61,19 +54,17 @@ class ActivityTest {
     private val byRoutine = ev(5_000, EventKind.WATCH_COMMAND_REQUESTED, Actor.app(), reason = "Automations: rain starts")
     private val phoneApp = ev(6_000, EventKind.PHONE_NOTIFICATION_RECEIVED, Actor.phone(), mapOf(EventText.APP to EventField("Signal"), EventText.ROUTED to EventField(EventText.SENT)))
     private val dnd = ev(7_000, EventKind.DND_CHANGED, Actor.phone())
-    private val rain = ActivityEntry.Delivery("js:weather/rain_ahead", "Rain ahead", Outcome(now - 500, "w", Layer.SENT_WATCH, "no rule"))
-    private val ran = ActivityEntry.Ran("b1", "Rain starts", BindingRun(now - 8_000, "Rain within 15 min", "w", RunEnd.RAN))
-    private val all = ActivityFeed.build(listOf(connected, haError, jsError, byRule, byRoutine, phoneApp, dnd), listOf(rain), listOf(ran))
+    private val all = ActivityFeed.build(listOf(connected, haError, jsError, byRule, byRoutine, phoneApp, dnd))
 
     private fun kept(f: ActivityFilter) = all.filter(f::keeps)
 
     @Test fun eachChipKeepsItsOwn() {
         assertEquals("newest first", all.sortedByDescending { it.at }, all)
-        assertEquals(9, kept(ActivityFilter()).size)
+        assertEquals(7, kept(ActivityFilter()).size)
         assertEquals(listOf(connected), kept(ActivityFilter(ActivityKind.WATCH)).map { (it as ActivityEntry.Happened).event })
-        assertEquals(setOf("js:weather/rain_ahead", "e6000"), kept(ActivityFilter(ActivityKind.NOTIFICATIONS)).map { (it as? ActivityEntry.Happened)?.event?.id ?: (it as ActivityEntry.Delivery).source }.toSet())
+        assertEquals(listOf("e6000"), kept(ActivityFilter(ActivityKind.NOTIFICATIONS)).map { (it as ActivityEntry.Happened).event.id })
         // What the app changes by itself counts as Routines.
-        assertEquals(3, kept(ActivityFilter(ActivityKind.ROUTINES)).size)
+        assertEquals(2, kept(ActivityFilter(ActivityKind.ROUTINES)).size)
         assertTrue(kept(ActivityFilter(ActivityKind.ROUTINES)).any { (it as? ActivityEntry.Happened)?.event == byRule })
         // The phone's own facts and the plugins belong to no chip: only All shows them.
         for (e in listOf(dnd, jsError, haError)) assertTrue(ActivityKind.entries.none { k -> kept(ActivityFilter(k)).any { (it as? ActivityEntry.Happened)?.event == e } })
@@ -82,28 +73,23 @@ class ActivityTest {
     }
 
     @Test fun anItemKeepsOnlyWhatItDid() {
-        assertEquals(listOf(rain), kept(ActivityFilter.source("js:weather/rain_ahead")))
-        assertEquals(listOf(ran), kept(ActivityFilter.routine("b1")))
         assertEquals(listOf(haError), kept(ActivityFilter.plugin("homeassistant")).map { (it as ActivityEntry.Happened).event })
-        assertEquals(rain, ActivityFeed.last(all, ActivityFilter.source("js:weather/rain_ahead")))
-        assertNull(ActivityFeed.last(all, ActivityFilter.routine("b2")))
+        assertEquals(haError, (ActivityFeed.last(all, ActivityFilter.plugin("homeassistant")) as ActivityEntry.Happened).event)
+        assertNull(ActivityFeed.last(all, ActivityFilter.plugin("none")))
     }
 
     @Test fun theRouteCarriesTheFilter() {
-        val r = Screens.Activity.route(ActivityFilter.source("js:weather/rain_ahead"))
-        assertTrue(r, r.startsWith("Activity?kind=notifications&item="))
+        val r = Screens.Activity.route(ActivityFilter.plugin("homeassistant"))
+        assertEquals("Activity?item=plugin%3Ahomeassistant", r)
         assertTrue(MainRoutes.isAppPage(r))
         assertEquals("Activity", Screens.Activity.route())
     }
 
     @Test fun chipsFilterTheList() {
         rule.setContent { ActivityContent(all, kinds = ActivityKind.entries) }
-        rule.onNodeWithText("Rain ahead: Sent to the watch").assertIsDisplayed()
-        rule.onNodeWithTag(activityChipTag(ActivityKind.ROUTINES)).performScrollTo().performClick()
-        rule.onNodeWithText("Rain starts").assertIsDisplayed()
-        rule.onNodeWithText("Rain ahead: Sent to the watch").assertDoesNotExist()
-        rule.onNodeWithTag(activityChipTag(ActivityKind.APP_LOG)).performScrollTo().performClick()
-        rule.onNodeWithText("Rain starts").assertDoesNotExist()
+        rule.onNodeWithText("Server not reachable", substring = true).assertIsDisplayed()
+        rule.onNodeWithTag(activityChipTag(ActivityKind.WATCH)).performScrollTo().performClick()
+        rule.onNodeWithText("Server not reachable", substring = true).assertDoesNotExist()
     }
 
     @Test fun theAppLogChipShowsTheLogAndOpensItInFull() {
@@ -119,38 +105,12 @@ class ActivityTest {
     }
 
     @Test fun openedForAnItemShowsItsChipAndOnlyIt() {
-        rule.setContent { ActivityContent(all, initial = ActivityFilter.source("js:weather/rain_ahead")) }
+        rule.setContent { ActivityContent(all, initial = ActivityFilter.plugin("homeassistant")) }
         rule.onNodeWithTag(ACTIVITY_ITEM_CHIP_TAG).assertIsDisplayed()
-        rule.onAllNodesWithText("Rain ahead")[0].assertIsDisplayed()
-        rule.onNodeWithText("Rain starts").assertDoesNotExist()
+        rule.onNodeWithText("GitHub sign-in expired", substring = true).assertDoesNotExist()
         // All again.
         rule.onNodeWithTag(activityChipTag(null)).performScrollTo().performClick()
-        rule.onNodeWithText("Rain starts").assertIsDisplayed()
-    }
-
-    @Test fun aSourcePagesLastLineOpensActivityFilteredToIt() {
-        val asked = mutableListOf<ActivityFilter>()
-        rule.setContent {
-            CompositionLocalProvider(LocalOpenActivity provides { asked += it }) {
-                SourcePage(SourcePageUi("Rain ahead", SourceSetup(on = true), outcomes = listOf(rain.outcome), key = rain.source))
-            }
-        }
-        rule.onNodeWithTag(LAST_LINE_TAG).assertIsDisplayed().performClick()
-        assertEquals(listOf(ActivityFilter.source(rain.source)), asked)
-    }
-
-    @Test fun aRoutinesLastLineOpensActivityFilteredToIt() {
-        val asked = mutableListOf<ActivityFilter>()
-        rule.setContent {
-            CompositionLocalProvider(LocalOpenActivity provides { asked += it }) { io.github.excusemi.pulsesquared.providers.ui.LastRunCard(ran.run, "b1") }
-        }
-        rule.onNodeWithText("Last: Done", substring = true).assertIsDisplayed().performClick()
-        assertEquals(listOf(ActivityFilter.routine("b1")), asked)
-    }
-
-    @Test fun noRunYetSaysSo() {
-        rule.setContent { io.github.excusemi.pulsesquared.providers.ui.LastRunCard(null, "b1") }
-        rule.onNodeWithText("Last: nothing yet").assertIsDisplayed()
+        rule.onNodeWithText("GitHub sign-in expired", substring = true).assertIsDisplayed()
     }
 
     /** A connection's row (Home Assistant, Tasker, TRMNL, Health Connect) shows its own icon; only a real plugin the puzzle. */
@@ -163,23 +123,6 @@ class ActivityTest {
         assertEquals(1, rule.onAllNodesWithContentDescription("plugin").fetchSemanticsNodes().size)
     }
 
-    /** A waiting or held back message says why in the agreed words, not "the rule". */
-    @Test fun waitingSaysTheConditionsAreNotMet() {
-        val waits = ActivityEntry.Delivery("app:calendar/x", "Bins", Outcome(now - 100, "w", Layer.WAITING, "rule off"))
-        val held = ActivityEntry.Delivery("app:calendar/y", "Work", Outcome(now - 200, "w", Layer.WHEN, "rule off"))
-        rule.setContent { ActivityContent(listOf(waits, held)) }
-        rule.onNodeWithText("Bins: Held back until the conditions are met").assertIsDisplayed()
-        rule.onNodeWithText("Work: Held back: the conditions were not met").assertIsDisplayed()
-        rule.onNodeWithText("rule", substring = true).assertDoesNotExist()
-    }
-
-    @Config(qualifiers = "nl-w412dp-h915dp-420dpi")
-    @Test fun waitingInDutch() {
-        val waits = ActivityEntry.Delivery("app:calendar/x", "Afval", Outcome(now - 100, "w", Layer.WAITING, "rule off"))
-        rule.setContent { ActivityContent(listOf(waits)) }
-        rule.onNodeWithText("Afval: Wacht tot aan de voorwaarden is voldaan").assertIsDisplayed()
-    }
-
     /** The real tab host: the route of a "Last:" line opens the Activity page above the tabs with its filter. */
     @Test fun theHostOpensActivityWithTheFilter() {
         lateinit var nav: TabNav
@@ -190,8 +133,8 @@ class ActivityTest {
             }
         }
         rule.waitForIdle()
-        rule.runOnUiThread { nav.open(Screens.Activity.route(ActivityFilter.routine("b1"))) }
+        rule.runOnUiThread { nav.open(Screens.Activity.route(ActivityFilter.plugin("homeassistant"))) }
         rule.waitForIdle()
-        rule.onNodeWithText("page ${Screens.Activity.route} item=bind:b1 kind=routines").assertIsDisplayed()
+        rule.onNodeWithText("page ${Screens.Activity.route} item=plugin:homeassistant kind=null").assertIsDisplayed()
     }
 }

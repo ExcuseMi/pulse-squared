@@ -2,6 +2,13 @@ package io.github.excusemi.pulsesquared.ui.devices
 
 import io.github.excusemi.pulsesquared.ui.design.SwTextButton
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -119,7 +126,9 @@ fun RenameDialog(current: String, onDone: (String?) -> Unit) {
 
 /**
  * After a pairing: an older card of the same model, or a removed watch of it, may be this watch under its old address.
- * One: "Same watch as X?"; several: the person picks which, or none. Dismissed: a watch of its own.
+ * One: "Same watch as X?"; several: the person picks which, or none. Dismissed: a watch of its own. Each old watch
+ * shows what tells it apart ([RePairDetails]: its history, when it was last connected, its battery, from a backup);
+ * of several, the most likely one first and marked ([DevicesModel.recommended]).
  */
 @Composable
 fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) -> Unit, onKeepBoth: () -> Unit) {
@@ -128,29 +137,72 @@ fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) ->
         AlertDialog(
             onDismissRequest = onKeepBoth,
             title = { Text(stringResource(R.string.device_repair_title, one.name)) },
-            text = { Text(stringResource(if (one.removed) R.string.device_repair_removed_text else R.string.device_repair_text)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(if (one.removed) R.string.device_repair_removed_text else R.string.device_repair_text))
+                    RePairFacts(one, Modifier.testTag(REPAIR_DETAILS_TAG))
+                }
+            },
             confirmButton = { SwTextButton(stringResource(if (one.removed) R.string.device_same_watch else R.string.device_replace), { onSame(one) }) },
             dismissButton = { SwTextButton(stringResource(if (one.removed) R.string.device_new_watch else R.string.device_keep_both), onKeepBoth) },
         )
         return
     }
+    val likely = DevicesModel.recommended(candidates)
+    val shown = listOfNotNull(likely) + candidates.filter { it != likely }
     AlertDialog(
         onDismissRequest = onKeepBoth,
         title = { Text(stringResource(R.string.device_repair_which_title)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.device_repair_which_text))
-                Spacer(Modifier.height(8.dp))
-                candidates.forEach { c ->
-                    val label = c.removedAtMs?.let { at ->
-                        val day = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                            .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
-                        stringResource(R.string.device_repair_removed_on, c.name, day)
-                    } ?: c.name
-                    SwTextButton(label, { onSame(c) })
+                shown.forEach { c ->
+                    io.github.excusemi.pulsesquared.ui.design.SwCard(Modifier.fillMaxWidth().testTag(REPAIR_CANDIDATE_TAG), onClick = { onSame(c) }, padding = 12.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (c == likely) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag(REPAIR_LIKELY_TAG)) {
+                                // Colour on the mark only, the words in ink.
+                                androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.device_repair_likely), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            RePairFacts(c)
+                        }
+                    }
                 }
             }
         },
         confirmButton = { SwTextButton(stringResource(R.string.device_new_watch), onKeepBoth) },
     )
 }
+
+/** One old watch's name and model, then its facts, one per line; nothing yet while they are read. */
+@Composable
+private fun RePairFacts(c: RePairCandidate, modifier: Modifier = Modifier) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val full = io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.DAY_MONTH_YEAR)
+    fun day(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(full)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(c.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        if (c.model.isNotBlank() && c.model != c.name) Text(c.model, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+        val d = c.details ?: return@Column
+        val lines = buildList {
+            c.removedAtMs?.let { add(stringResource(R.string.device_repair_removed, day(it))) }
+            add(d.lastSeenMs?.let { stringResource(R.string.device_repair_last_seen, day(it)) } ?: stringResource(R.string.device_repair_never_seen))
+            add(d.firstDate?.let { first ->
+                val (from, to) = io.github.excusemi.pulsesquared.ui.settings.importRange(first, d.lastDate, locale)
+                stringResource(R.string.device_repair_history, stringResource(R.string.data_import_range, from, to),
+                    stringResource(R.string.data_import_watch, pluralStringResource(R.plurals.data_import_days, d.days, d.days),
+                        pluralStringResource(R.plurals.data_import_nights, d.nights, d.nights),
+                        pluralStringResource(R.plurals.data_import_workouts, d.workouts, d.workouts)))
+            } ?: stringResource(R.string.device_repair_no_history))
+            d.battery?.let { add(stringResource(R.string.device_repair_battery, it)) }
+            if (d.restored) add(stringResource(R.string.device_repair_from_backup))
+        }
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface) }
+    }
+}
+
+const val REPAIR_DETAILS_TAG = "repair-details"
+const val REPAIR_CANDIDATE_TAG = "repair-candidate"
+const val REPAIR_LIKELY_TAG = "repair-likely"

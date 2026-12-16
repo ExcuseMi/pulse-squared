@@ -1,0 +1,331 @@
+# Weather for your routines, from Open-Meteo (free, no account): moments, triggers and conditions, nothing sent by itself.
+id: weather
+name: Weather
+version: 0.2.2
+# The plugin interface version it was written for.
+spi: 0.5.0
+description: "Weather for your routines: rain, snow or hail coming (15 min to 3 h before), rain today, pollen high today and poor air today, and conditions (raining, rain within, colder than, windy, poor air, pollen high). It sends nothing to the watch by itself: a routine does. Uses the phone's coarse location (about 5 km) and the free Open-Meteo forecast, no account."
+author: ExcuseMi
+permissions:
+  events: [WATCH_CONNECTION_CHANGED]
+  fetch: [api.open-meteo.com, air-quality-api.open-meteo.com]
+  reads: [PHONE_LOCATION]
+  storage: true
+  timers: true
+provides:
+  facts:
+    - {id: raining, type: bool, validMinutes: 35}
+    - {id: rain_at, type: time, validMinutes: 180}
+    - {id: temperature, type: number, unit: "°C", validMinutes: 60}
+    - {id: windy, type: bool, validMinutes: 60}
+    - {id: air_poor, type: bool, validMinutes: 60}
+    - {id: pollen_high, type: bool, validMinutes: 60}
+    - {id: pollen_high_alder, type: bool, validMinutes: 60}
+    - {id: pollen_high_birch, type: bool, validMinutes: 60}
+    - {id: pollen_high_grass, type: bool, validMinutes: 60}
+    - {id: pollen_high_mugwort, type: bool, validMinutes: 60}
+    - {id: pollen_high_olive, type: bool, validMinutes: 60}
+    - {id: pollen_high_ragweed, type: bool, validMinutes: 60}
+  conditions:
+    - {id: raining, fact: raining, name: c_raining, sentence: c_raining_s, notSentence: c_raining_not, line: c_raining_l, notLine: c_raining_nl}
+    - {id: rain_within, fact: rain_at, op: within, name: c_rain_within, sentence: c_rain_within_s, notSentence: c_rain_within_not, line: c_rain_within_l, notLine: c_rain_within_nl,
+       params: [{id: n, type: duration, picks: [15, 30, 60, 120, 180], min: 5, max: 360, default: 15, label: p_within}]}
+    - {id: colder_than, fact: temperature, op: lt, name: c_colder, sentence: c_colder_s, notSentence: c_colder_not, line: c_colder_l, notLine: c_colder_nl,
+       params: [{id: n, type: number, min: -30, max: 30, step: 1, default: 5, unit: "°C", label: p_degrees}]}
+    - {id: windy, fact: windy, name: c_windy, sentence: c_windy_s, notSentence: c_windy_not, line: c_windy_l, notLine: c_windy_nl}
+    - {id: air_poor, fact: air_poor, name: c_air_poor, sentence: c_air_poor_s, notSentence: c_air_poor_not, line: c_air_poor_l, notLine: c_air_poor_nl}
+    - {id: pollen_high, fact: pollen_high, name: c_pollen_high, sentence: c_pollen_high_s, notSentence: c_pollen_high_not, line: c_pollen_high_l, notLine: c_pollen_high_nl}
+    - {id: pollen_high_alder, fact: pollen_high_alder, name: c_pollen_high_alder, sentence: c_pollen_high_alder_s, notSentence: c_pollen_high_alder_not, line: c_pollen_high_alder_l, notLine: c_pollen_high_alder_nl}
+    - {id: pollen_high_birch, fact: pollen_high_birch, name: c_pollen_high_birch, sentence: c_pollen_high_birch_s, notSentence: c_pollen_high_birch_not, line: c_pollen_high_birch_l, notLine: c_pollen_high_birch_nl}
+    - {id: pollen_high_grass, fact: pollen_high_grass, name: c_pollen_high_grass, sentence: c_pollen_high_grass_s, notSentence: c_pollen_high_grass_not, line: c_pollen_high_grass_l, notLine: c_pollen_high_grass_nl}
+    - {id: pollen_high_mugwort, fact: pollen_high_mugwort, name: c_pollen_high_mugwort, sentence: c_pollen_high_mugwort_s, notSentence: c_pollen_high_mugwort_not, line: c_pollen_high_mugwort_l, notLine: c_pollen_high_mugwort_nl}
+    - {id: pollen_high_olive, fact: pollen_high_olive, name: c_pollen_high_olive, sentence: c_pollen_high_olive_s, notSentence: c_pollen_high_olive_not, line: c_pollen_high_olive_l, notLine: c_pollen_high_olive_nl}
+    - {id: pollen_high_ragweed, fact: pollen_high_ragweed, name: c_pollen_high_ragweed, sentence: c_pollen_high_ragweed_s, notSentence: c_pollen_high_ragweed_not, line: c_pollen_high_ragweed_l, notLine: c_pollen_high_ragweed_nl}
+  moments:
+    - id: precipitation
+      group: weather
+      name: t_precip
+      sentence: t_precip_s
+      lead: before
+      late: 0
+      tolerance: 90
+      otherwise: wait
+      params:
+        - {id: kinds, type: enum, multi: true, options: [any, rain, snow, hail], labels: k_, default: [any], label: p_kinds}
+        - {id: before, type: duration, picks: [15, 30, 60, 120, 180], min: 5, max: 360, default: 15, label: p_before}
+      values: [{id: kind, type: text, label: v_kind}, {id: start, type: time, label: v_start}, {id: end, type: time, label: v_end}]
+  triggers:
+    - id: rain_today
+      group: weather
+      shape: event
+      name: t_rain_today
+      sentence: t_rain_today_s
+      params: [{id: at, type: time, default: "08:00", match: plugin, label: p_at}]
+      values: [{id: start, type: time, label: v_start}, {id: forecast, type: text, label: v_forecast}]
+    - id: pollen_high_today
+      group: weather
+      shape: event
+      name: t_pollen_today
+      sentence: t_pollen_today_s
+      params: [{id: kinds, type: enum, multi: true, options: [any, alder, birch, grass, mugwort, olive, ragweed], labels: pollen_, default: [any], label: p_pollen}]
+      values: [{id: types, type: text, label: v_types}]
+    - id: air_poor_today
+      group: weather
+      shape: event
+      name: t_air_today
+      sentence: t_air_today_s
+      values: [{id: level, type: text, label: v_level}]
+  suggestions:
+    - id: rain_soon
+      group: weather
+      title: sg_rain
+      about: sg_rain_about
+      routine:
+        trigger: {key: precipitation, args: {kinds: [any], before: 15}}
+        conditions: [{key: "app:places/at", args: {places: [{kind: place, id: home, label: Home}]}, not: true},
+                     {key: "app:sleep/asleep", not: true}]
+        steps: [{key: "app:watch/message", args: {title: sg_rain_msg_title, text: sg_rain_msg_text}}]
+      asks: []
+strings:
+  en:
+    plugin.name: "Weather"
+    plugin.description: "Weather for your routines: rain, snow or hail coming (15 min to 3 h before), rain today, pollen high today and poor air today, and conditions (raining, rain within, colder than, windy, poor air, pollen high). It sends nothing to the watch by itself: a routine does. Uses the phone's coarse location (about 5 km) and the free Open-Meteo forecast, no account."
+    app: "Weather"
+    rain: "Rain"
+    snow: "Snow"
+    hail: "Hail"
+    rain_from: "{what} from {from}"
+    rain_span: "{what} {from} to {to}"
+    rain_now: "{what} now"
+    rain_now_until: "{what} now to {to}"
+    pollen_any: "any kind"
+    pollen_alder: "alder"
+    pollen_birch: "birch"
+    pollen_grass: "grass"
+    pollen_mugwort: "mugwort"
+    pollen_olive: "olive"
+    pollen_ragweed: "ragweed"
+    level_poor: "poor"
+    level_very_poor: "very poor"
+    c_raining: "Raining"
+    c_raining_s: "it is raining or snowing"
+    c_raining_not: "it is dry"
+    c_raining_l: "It is raining or snowing"
+    c_raining_nl: "It is dry"
+    c_rain_within: "Rain within"
+    c_rain_within_s: "rain or snow comes within {n}"
+    c_rain_within_not: "no rain or snow comes within {n}"
+    c_rain_within_l: "Rain or snow comes within {n}"
+    c_rain_within_nl: "No rain or snow within {n}"
+    p_within: "Within"
+    c_colder: "Colder than"
+    c_colder_s: "it is colder than {n}"
+    c_colder_not: "it is not colder than {n}"
+    c_colder_l: "It is colder than {n}"
+    c_colder_nl: "It is not colder than {n}"
+    p_degrees: "Temperature"
+    c_windy: "Windy (gusts from 50 km/h)"
+    c_windy_s: "it is windy"
+    c_windy_not: "it is not windy"
+    c_windy_l: "It is windy"
+    c_windy_nl: "It is not windy"
+    c_air_poor: "Air quality poor or worse"
+    c_air_poor_s: "the air quality is poor or worse"
+    c_air_poor_not: "the air quality is not poor"
+    c_air_poor_l: "The air quality is poor or worse"
+    c_air_poor_nl: "The air quality is not poor"
+    c_pollen_high: "Pollen high (any kind)"
+    c_pollen_high_s: "pollen is high"
+    c_pollen_high_not: "pollen is not high"
+    c_pollen_high_l: "Pollen is high"
+    c_pollen_high_nl: "Pollen is not high"
+    c_pollen_high_alder: "Pollen high: alder"
+    c_pollen_high_alder_s: "alder pollen is high"
+    c_pollen_high_alder_not: "alder pollen is not high"
+    c_pollen_high_alder_l: "Alder pollen is high"
+    c_pollen_high_alder_nl: "Alder pollen is not high"
+    c_pollen_high_birch: "Pollen high: birch"
+    c_pollen_high_birch_s: "birch pollen is high"
+    c_pollen_high_birch_not: "birch pollen is not high"
+    c_pollen_high_birch_l: "Birch pollen is high"
+    c_pollen_high_birch_nl: "Birch pollen is not high"
+    c_pollen_high_grass: "Pollen high: grass"
+    c_pollen_high_grass_s: "grass pollen is high"
+    c_pollen_high_grass_not: "grass pollen is not high"
+    c_pollen_high_grass_l: "Grass pollen is high"
+    c_pollen_high_grass_nl: "Grass pollen is not high"
+    c_pollen_high_mugwort: "Pollen high: mugwort"
+    c_pollen_high_mugwort_s: "mugwort pollen is high"
+    c_pollen_high_mugwort_not: "mugwort pollen is not high"
+    c_pollen_high_mugwort_l: "Mugwort pollen is high"
+    c_pollen_high_mugwort_nl: "Mugwort pollen is not high"
+    c_pollen_high_olive: "Pollen high: olive"
+    c_pollen_high_olive_s: "olive pollen is high"
+    c_pollen_high_olive_not: "olive pollen is not high"
+    c_pollen_high_olive_l: "Olive pollen is high"
+    c_pollen_high_olive_nl: "Olive pollen is not high"
+    c_pollen_high_ragweed: "Pollen high: ragweed"
+    c_pollen_high_ragweed_s: "ragweed pollen is high"
+    c_pollen_high_ragweed_not: "ragweed pollen is not high"
+    c_pollen_high_ragweed_l: "Ragweed pollen is high"
+    c_pollen_high_ragweed_nl: "Ragweed pollen is not high"
+    t_precip: "Rain or snow coming"
+    t_precip_s: "If {kinds} starts within {before}"
+    k_any: "rain, snow or hail"
+    k_rain: "rain"
+    k_snow: "snow"
+    k_hail: "hail"
+    p_kinds: "What"
+    p_before: "How long before"
+    v_kind: "Kind"
+    v_start: "Start"
+    v_end: "End"
+    t_rain_today: "Rain today"
+    t_rain_today_s: "If rain or snow comes today before 22:00, checked at {at}"
+    p_at: "Check at"
+    v_forecast: "Forecast"
+    t_pollen_today: "Pollen high today"
+    t_pollen_today_s: "If pollen is high today ({kinds})"
+    p_pollen: "Kinds"
+    v_types: "Kinds"
+    t_air_today: "Air quality poor today"
+    t_air_today_s: "If the air quality is poor today"
+    v_level: "Level"
+    sg_rain: "Rain warning when you are out"
+    sg_rain_about: "A message on the watch 15 min before rain, snow or hail starts, when you are not at home and not asleep"
+    sg_rain_msg_title: "{kind} at {start}"
+    sg_rain_msg_text: "Take a coat or an umbrella"
+    ui_rain_next: "Rain or snow"
+    ui_rain_in: "in {n} min"
+    ui_rain_none: "not within {h} h"
+    yes: "Yes"
+    no: "No"
+    unknown: "Not known"
+    ui_now: "Now"
+    ui_updated: "Forecast of {time}"
+    ui_conditions: "Conditions"
+    ui_no_location: "The phone has no recent location: allow this plugin the phone's location, or wait for one"
+    ui_failed: "Open-Meteo did not answer; trying again in 10 minutes"
+    ui_rate_limited: "Open-Meteo asked to wait; trying again later"
+    ui_credit: "Weather data by Open-Meteo.com"
+  nl:
+    plugin.name: "Weer"
+    plugin.description: "Weer voor je routines: regen, sneeuw of hagel op komst (15 min tot 3 u vooraf), regen vandaag, veel pollen vandaag en slechte lucht vandaag, en voorwaarden (het regent, regen binnen, kouder dan, winderig, slechte lucht, veel pollen). Het stuurt zelf niets naar het horloge: een routine doet dat. Gebruikt de grove locatie van de telefoon (zo'n 5 km) en de gratis verwachting van Open-Meteo, zonder account."
+    app: "Weer"
+    rain: "Regen"
+    snow: "Sneeuw"
+    hail: "Hagel"
+    rain_from: "{what} vanaf {from}"
+    rain_span: "{what} {from} tot {to}"
+    rain_now: "{what} nu"
+    rain_now_until: "{what} nu tot {to}"
+    pollen_any: "elke soort"
+    pollen_alder: "els"
+    pollen_birch: "berk"
+    pollen_grass: "gras"
+    pollen_mugwort: "bijvoet"
+    pollen_olive: "olijf"
+    pollen_ragweed: "ambrosia"
+    level_poor: "slecht"
+    level_very_poor: "zeer slecht"
+    c_raining: "Het regent"
+    c_raining_s: "het regent of sneeuwt"
+    c_raining_not: "het droog is"
+    c_raining_l: "Het regent of sneeuwt"
+    c_raining_nl: "Het is droog"
+    c_rain_within: "Regen binnen"
+    c_rain_within_s: "er binnen {n} regen of sneeuw komt"
+    c_rain_within_not: "er binnen {n} geen regen of sneeuw komt"
+    c_rain_within_l: "Er komt binnen {n} regen of sneeuw"
+    c_rain_within_nl: "Er komt binnen {n} geen regen of sneeuw"
+    p_within: "Binnen"
+    c_colder: "Kouder dan"
+    c_colder_s: "het kouder is dan {n}"
+    c_colder_not: "het niet kouder is dan {n}"
+    c_colder_l: "Het is kouder dan {n}"
+    c_colder_nl: "Het is niet kouder dan {n}"
+    p_degrees: "Temperatuur"
+    c_windy: "Winderig (windstoten vanaf 50 km/u)"
+    c_windy_s: "het winderig is"
+    c_windy_not: "het niet winderig is"
+    c_windy_l: "Het waait hard"
+    c_windy_nl: "Het waait niet hard"
+    c_air_poor: "Luchtkwaliteit slecht of erger"
+    c_air_poor_s: "de luchtkwaliteit slecht of erger is"
+    c_air_poor_not: "de luchtkwaliteit niet slecht is"
+    c_air_poor_l: "De luchtkwaliteit is slecht of erger"
+    c_air_poor_nl: "De luchtkwaliteit is niet slecht"
+    c_pollen_high: "Veel pollen (elke soort)"
+    c_pollen_high_s: "er veel pollen is"
+    c_pollen_high_not: "er niet veel pollen is"
+    c_pollen_high_l: "Er is veel pollen"
+    c_pollen_high_nl: "Er is niet veel pollen"
+    c_pollen_high_alder: "Veel pollen: els"
+    c_pollen_high_alder_s: "er veel elzenpollen is"
+    c_pollen_high_alder_not: "er niet veel elzenpollen is"
+    c_pollen_high_alder_l: "Er is veel elzenpollen"
+    c_pollen_high_alder_nl: "Er is niet veel elzenpollen"
+    c_pollen_high_birch: "Veel pollen: berk"
+    c_pollen_high_birch_s: "er veel berkenpollen is"
+    c_pollen_high_birch_not: "er niet veel berkenpollen is"
+    c_pollen_high_birch_l: "Er is veel berkenpollen"
+    c_pollen_high_birch_nl: "Er is niet veel berkenpollen"
+    c_pollen_high_grass: "Veel pollen: gras"
+    c_pollen_high_grass_s: "er veel graspollen is"
+    c_pollen_high_grass_not: "er niet veel graspollen is"
+    c_pollen_high_grass_l: "Er is veel graspollen"
+    c_pollen_high_grass_nl: "Er is niet veel graspollen"
+    c_pollen_high_mugwort: "Veel pollen: bijvoet"
+    c_pollen_high_mugwort_s: "er veel bijvoetpollen is"
+    c_pollen_high_mugwort_not: "er niet veel bijvoetpollen is"
+    c_pollen_high_mugwort_l: "Er is veel bijvoetpollen"
+    c_pollen_high_mugwort_nl: "Er is niet veel bijvoetpollen"
+    c_pollen_high_olive: "Veel pollen: olijf"
+    c_pollen_high_olive_s: "er veel olijfpollen is"
+    c_pollen_high_olive_not: "er niet veel olijfpollen is"
+    c_pollen_high_olive_l: "Er is veel olijfpollen"
+    c_pollen_high_olive_nl: "Er is niet veel olijfpollen"
+    c_pollen_high_ragweed: "Veel pollen: ambrosia"
+    c_pollen_high_ragweed_s: "er veel ambrosiapollen is"
+    c_pollen_high_ragweed_not: "er niet veel ambrosiapollen is"
+    c_pollen_high_ragweed_l: "Er is veel ambrosiapollen"
+    c_pollen_high_ragweed_nl: "Er is niet veel ambrosiapollen"
+    t_precip: "Regen of sneeuw op komst"
+    t_precip_s: "Als {kinds} binnen {before} begint"
+    k_any: "regen, sneeuw of hagel"
+    k_rain: "regen"
+    k_snow: "sneeuw"
+    k_hail: "hagel"
+    p_kinds: "Wat"
+    p_before: "Hoe lang vooraf"
+    v_kind: "Soort"
+    v_start: "Begin"
+    v_end: "Einde"
+    t_rain_today: "Regen vandaag"
+    t_rain_today_s: "Als er vandaag voor 22:00 regen of sneeuw komt, gekeken om {at}"
+    p_at: "Kijken om"
+    v_forecast: "Verwachting"
+    t_pollen_today: "Veel pollen vandaag"
+    t_pollen_today_s: "Als er vandaag veel pollen is ({kinds})"
+    p_pollen: "Soorten"
+    v_types: "Soorten"
+    t_air_today: "Slechte luchtkwaliteit vandaag"
+    t_air_today_s: "Als de luchtkwaliteit vandaag slecht is"
+    v_level: "Niveau"
+    sg_rain: "Regenwaarschuwing als je weg bent"
+    sg_rain_about: "Een bericht op het horloge 15 min voor er regen, sneeuw of hagel begint, als je niet thuis bent en niet slaapt"
+    sg_rain_msg_title: "{kind} om {start}"
+    sg_rain_msg_text: "Neem een jas of paraplu mee"
+    ui_rain_next: "Regen of sneeuw"
+    ui_rain_in: "over {n} min"
+    ui_rain_none: "niet binnen {h} u"
+    yes: "Ja"
+    no: "Nee"
+    unknown: "Onbekend"
+    ui_now: "Nu"
+    ui_updated: "Verwachting van {time}"
+    ui_conditions: "Voorwaarden"
+    ui_no_location: "De telefoon heeft geen recente locatie: geef deze plug-in de locatie van de telefoon, of wacht op een locatie"
+    ui_failed: "Open-Meteo antwoordde niet; over 10 minuten opnieuw"
+    ui_rate_limited: "Open-Meteo vroeg om te wachten; later opnieuw"
+    ui_credit: "Weergegevens van Open-Meteo.com"

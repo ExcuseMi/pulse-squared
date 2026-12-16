@@ -16,16 +16,21 @@ class GitHubSyncTest {
     private val repo = GitHubRepo("someone/my-plugins")
 
     /** A GitHub with one public repository ([private]: GitHub answers 404): its head [sha] and a zip of a pack with one plugin of [version] and [actions]. */
-    private inner class FakeGitHub(var sha: String, var version: String = "0.1.0", var actions: String = "[watch.notify]", var other: Boolean = false, var private: Boolean = false) : GitHubFetch {
+    private inner class FakeGitHub(var sha: String, var version: String = "0.1.0", var actions: String = "[watch.setSetting:note]", var other: Boolean = false, var private: Boolean = false) : GitHubFetch {
         val asked = mutableListOf<String>()
         /** The folder of the pack in the repository. */
         var dir = "mine"
+        /** More files of the repository, by path in it. */
+        var extra: Map<String, String> = emptyMap()
+        /** github.com's refs list and codeload's zip ([asked] "refs", "zip/<sha>"); the API is not needed and answers 404. */
         override fun get(url: String, accept: String, maxBytes: Int): Pair<Int, ByteArray?> {
-            asked += url.substringAfter("/repos/someone/my-plugins/")
-            if (private) return 404 to null
-            return when {
-                url.endsWith("/commits/main") -> 200 to sha.toByteArray()
-                url.endsWith("/zipball/$sha") -> 200 to zip()
+            val r = "someone/my-plugins"
+            asked += if (url == GitHubReader.refsUrl(r)) "refs" else url.substringAfter("https://codeload.github.com/$r/").substringAfter("/repos/$r/")
+            // A private repository asks to sign in.
+            if (private) return (if (url == GitHubReader.refsUrl(r)) 401 else 404) to null
+            return when (url) {
+                GitHubReader.refsUrl(r) -> 200 to refsList("main" to sha)
+                GitHubReader.zipUrl(r, sha) -> 200 to zip()
                 else -> 404 to null
             }
         }
@@ -36,10 +41,10 @@ class GitHubSyncTest {
                 "README.md" to "my plugins",
                 "$dir/pack.yaml" to "id: mine\nname: Mine\nversion: 0.1.0\n",
                 "$dir/note/manifest.yaml" to "id: note\nname: Note\nversion: $version\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [WATCH_BUTTON_PRESSED]\n  actions: $actions\n",
-                "$dir/note/index.js" to "on('WATCH_BUTTON_PRESSED', () => watch.notify('Note', '$version'));\n",
-            ) + if (!other) emptyMap() else mapOf(
-                "$dir/other/manifest.yaml" to "id: other\nname: Other\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [WATCH_BUTTON_PRESSED]\n  actions: [watch.notify]\n",
-                "$dir/other/index.js" to "on('WATCH_BUTTON_PRESSED', () => watch.notify('Other', '1'));\n",
+                "$dir/note/index.js" to "on('WATCH_BUTTON_PRESSED', () => watch.setSetting('note', '$version'));\n",
+            ) + extra + if (!other) emptyMap() else mapOf(
+                "$dir/other/manifest.yaml" to "id: other\nname: Other\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [WATCH_BUTTON_PRESSED]\n  actions: [watch.setSetting:note]\n",
+                "$dir/other/index.js" to "on('WATCH_BUTTON_PRESSED', () => watch.setSetting('note', '1'));\n",
             )
             val out = ByteArrayOutputStream()
             ZipOutputStream(out).use { z -> files.forEach { (n, t) -> z.putNextEntry(ZipEntry(top + n)); z.write(t.toByteArray()); z.closeEntry() } }
@@ -64,7 +69,7 @@ class GitHubSyncTest {
         val (rt, host) = runtime(gh)
         val r = rt.checkGitHub()
         assertEquals(listOf("someone/my-plugins: niet bereikbaar (repository's moeten openbaar zijn), of er is geen branch main"), r.errors)
-        assertEquals(listOf("commits/main"), gh.asked)
+        assertEquals(listOf("refs"), gh.asked)
         rt.removeGitHub(repo.repo)
         assertTrue(GitHubSources.repos(host.storage()).isEmpty())
     }
@@ -85,14 +90,14 @@ class GitHubSyncTest {
         // The same commit: only the head is asked.
         gh.asked.clear()
         rt.checkGitHub()
-        assertEquals(listOf("commits/main"), gh.asked)
+        assertEquals(listOf("refs"), gh.asked)
         // A new commit with the same permissions: installed at once.
         gh.sha = sha('b'); gh.version = "0.2.0"
         rt.checkGitHub()
         assertEquals("0.2.0", rt.views["mine__note"]!!.manifest!!.version)
         assertTrue(rt.folderView.changes.isEmpty())
         // One that asks more: waits.
-        gh.sha = sha('c'); gh.version = "0.3.0"; gh.actions = "[watch.notify, watch.setSetting:step_goal]"
+        gh.sha = sha('c'); gh.version = "0.3.0"; gh.actions = "[watch.setSetting:note, watch.setSetting:step_goal]"
         rt.checkGitHub()
         assertEquals("0.2.0", rt.views["mine__note"]!!.manifest!!.version)
         assertEquals(listOf("watch.setSetting:step_goal"), rt.folderView.changes.single().newPermissions)
@@ -113,7 +118,7 @@ class GitHubSyncTest {
         val gh = FakeGitHub(sha('a'))
         val (rt, _) = runtime(gh, trusted = true)
         rt.checkGitHub()
-        gh.sha = sha('b'); gh.version = "0.2.0"; gh.actions = "[watch.notify, watch.setSetting:step_goal]"
+        gh.sha = sha('b'); gh.version = "0.2.0"; gh.actions = "[watch.setSetting:note, watch.setSetting:step_goal]"
         val r = rt.checkGitHub()
         assertEquals("0.2.0", rt.views["mine__note"]!!.manifest!!.version)
         assertTrue(rt.folderView.changes.isEmpty())
@@ -223,6 +228,12 @@ class GitHubSyncTest {
     /** [gh]'s repository, followed as [OLD]; GitHub names it [now] and numbers it [number]. */
     private class Renamed(val gh: GitHubFetch, var now: String = OLD, var number: Long = 42) : GitHubFetch {
         override fun get(url: String, accept: String, maxBytes: Int): Pair<Int, ByteArray?>? {
+            // github.com and codeload answer for the old name too (they follow a rename).
+            val mine = "someone/my-plugins"
+            for (n in listOf(OLD, now)) {
+                if (url == GitHubReader.refsUrl(n)) return gh.get(GitHubReader.refsUrl(mine), accept, maxBytes)
+                if (url.startsWith("https://codeload.github.com/$n/")) return gh.get(GitHubReader.zipUrl(mine, url.substringAfterLast('/')), accept, maxBytes)
+            }
             val path = url.removePrefix("${GitHubSync.API}/repos/")
             val name = listOf(OLD, now).firstOrNull { path == it || path.startsWith("$it/") } ?: return 404 to null
             if (path == name) return 200 to """{"id":$number,"full_name":"$now"}""".toByteArray()
@@ -322,6 +333,49 @@ class GitHubSyncTest {
         // Restored from the removed list: back as it was.
         rt.restore("mine__note")
         assertEquals("0.1.0", rt.views["mine__note"]!!.manifest!!.version)
+    }
+
+    @Test fun trustingARepositoryTakesWhatAlreadyWaits() = runBlocking {
+        val gh = FakeGitHub(sha('a'))
+        val (rt, _) = runtime(gh, trusted = false)
+        rt.checkGitHub()
+        assertEquals(listOf("mine__note"), rt.folderView.changes.map { it.id })
+        rt.setGitHubTrusted(repo.repo, true)
+        rt.checkGitHub()
+        assertTrue(rt.folderView.changes.toString(), rt.folderView.changes.isEmpty())
+        val v = rt.views["mine__note"]!!
+        assertFalse("a new plugin stays off", v.stored.on)
+    }
+
+    @Test fun aKnownRepositoryTakesNothingWhileGitHubDoesNotSayWhichItIs() = runBlocking {
+        val gh = FakeGitHub(sha('a'))
+        val f = Renamed(gh)
+        val (rt, host) = renamedRuntime(f)
+        rt.checkGitHub(); rt.approveChange("mine__note")
+        assertEquals(42L, GitHubSources.repoId(host.storage(), GitHubRepo(OLD)))
+        // A new commit while GitHub's API does not answer (limited, or down): nothing taken, the commit not kept.
+        val down = GitHubFetch { url, accept, max -> if (url.startsWith(GitHubSync.API)) null else f.get(url, accept, max) }
+        rt.githubFetch = down
+        gh.sha = sha('b'); gh.version = "0.2.0"
+        rt.checkGitHub()
+        assertEquals("0.1.0", rt.views["mine__note"]!!.manifest!!.version)
+        assertEquals(sha('a'), GitHubSources.sha(host.storage(), GitHubRepo(OLD)))
+        // The API answers again: taken.
+        rt.githubFetch = f
+        rt.checkGitHub()
+        assertEquals("0.2.0", rt.views["mine__note"]!!.manifest!!.version)
+    }
+
+    @Test fun aFolderOverTheLimitIsNamedAndTheOthersAreTaken() = runBlocking {
+        val gh = FakeGitHub(sha('a'), other = true)
+        gh.extra = mapOf(
+            "mine/huge/manifest.yaml" to "id: huge\nname: Huge\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [WATCH_BUTTON_PRESSED]\n",
+            "mine/huge/index.js" to "// " + "x".repeat(PluginTree.MAX_PLUGIN_BYTES) + "\n",
+        )
+        val (rt, _) = runtime(gh, trusted = true)
+        val r = rt.checkGitHub()
+        assertTrue(r.errors.toString(), r.errors.any { "huge" in it && "too big" in it })
+        assertEquals(setOf("mine__note", "mine__other"), rt.views.keys)
     }
 
     @Test fun eachCheckIsOneLogLine() {

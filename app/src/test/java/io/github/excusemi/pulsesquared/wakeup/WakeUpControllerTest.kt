@@ -24,11 +24,12 @@ class WakeUpControllerTest {
         override fun keepRunning() { calls += "run" }
         override fun snoozeAlarm(at: Instant?) { calls += "snooze:$at"; snooze = at }
         override fun backupAlarm(at: Instant?) { backup = at }
-        override fun record(r: WakeUpRecord) { records += r }
+        override fun record(r: WakeUpRecord) { records += r; calls += "record" }
+        override fun log(line: ((Instant) -> String) -> String?) { line { it.toString() }?.let { calls += "log:$it" } }
         override fun capped(alarm: Instant) { calls += "capped" }
         override fun missed(alarm: Instant) { calls += "missed" }
         override fun replan() { calls += "replan" }
-        override fun upInWindow(alarm: Instant, up: Instant) { calls += "up:$up" }
+        override fun upInWindow(alarm: Instant, up: Instant, why: String) { calls += "up:$up" }
     }
 
     private class FakeMemory(var kept: String? = null) : WakeUpController.Memory {
@@ -127,6 +128,22 @@ class WakeUpControllerTest {
         assertEquals(listOf(WakeUpRecord(alarm, alarm + WakeUpMachine.QUIET + Duration.ofMinutes(1))), port.records)
         assertEquals(WakeState.Idle, c.state.value)
         assertNull(port.backup)
+    }
+
+    /** What ended the check is logged before the morning's result, so the log reads cause, then effect. */
+    @Test fun theCheckLineComesBeforeTheResult() {
+        val c = WakeUpController(port, memory, { WakeUpMachine(1, awakeCheck = true) { WakeUpProof.Sum(20, 22) } }, { now })
+        broadcast(c, WakeUpRuntime.ACTION_FIRE, alarm)
+        c.handle(WakeEvent.Proof(WakeUpProof.Sum(20, 22).submit(42)))
+        now = alarm + WakeUpMachine.QUIET
+        c.handle(WakeEvent.Tick)
+        port.calls.clear()
+        now += Duration.ofSeconds(35)
+        c.handle(WakeEvent.NoMoreAsks)
+        val order = port.calls.filter { it == "record" || it.startsWith("log:") }
+        assertEquals(2, order.size)
+        assertTrue(order[0], order[0].startsWith("log:Wake-up: awake check ended: don't ask again"))
+        assertEquals("record", order[1])
     }
 
     @Test fun ringingNeverGoesOnForever() {

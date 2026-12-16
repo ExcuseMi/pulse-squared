@@ -58,7 +58,6 @@ fun DevicesScreen(
     val kept by vm.kept.collectAsState()
     val waiting by vm.waitingAddress.collectAsState()
     val reading by vm.reading.collectAsState()
-    val rePair by vm.rePair.collectAsState()
     val showPreparing by vm.showPreparing.collectAsState()
     val removed by vm.removed.collectAsState()
     val deleting by vm.deleting.collectAsState()
@@ -139,8 +138,6 @@ fun DevicesScreen(
 
     PreparingPairingDialog(showPreparing, onCancel = vm::hidePreparing)
 
-    rePair?.let { ask -> RePairDialog(ask.candidates, onSame = { vm.replaceOld(context, it) }, onKeepBoth = vm::keepBoth) }
-
     optionsFor?.let { shown ->
         val device = devices.firstOrNull { it.address == shown.address } ?: shown
         DeviceOptionsSheet(
@@ -170,12 +167,15 @@ fun DevicesScreen(
         return
     }
     val updates = io.github.excusemi.pulsesquared.flavor.Flavor.updates
+    val restoredCards by vm.restored.collectAsState()
+    // Restore before the first watch: the same file, preview and import as Settings > Your data > Restore.
+    val restore = io.github.excusemi.pulsesquared.ui.settings.rememberRestoreFromBackup(onImported = { vm.loadPairedDevices() })
     DevicesContent(
         DevicesUi(devices, summaries, session, kept, waiting, reading = reading, sessions = cardSessions,
             roles = devices.associate { d ->
                 d.address.uppercase() to if (io.github.excusemi.pulsesquared.session.WatchRoles.of(d.address) == io.github.excusemi.pulsesquared.session.WatchRoles.Role.ALWAYS_CONNECTED) R.string.multi_role_always else R.string.multi_role_when_asked
             }, removed = removed, deleting = deleting, homeAssistant = removed.isNotEmpty() && vm.homeAssistantOn(), refused = refused,
-            update = updates.devicesUpdate(), updateChecked = updateChecked),
+            update = updates.devicesUpdate(), updateChecked = updateChecked, restored = restoredCards),
         DevicesActions(
             open = { vm.open(it) },
             options = { optionsFor = it },
@@ -185,6 +185,7 @@ fun DevicesScreen(
             checkUpdate = { updateChecked = true; updates.checkNow(context) },
             installUpdate = { updates.install(context) },
             openAbout = { about = true },
+            restore = restore,
         ),
         topActions = topActions,
         // Notification access when it is off.

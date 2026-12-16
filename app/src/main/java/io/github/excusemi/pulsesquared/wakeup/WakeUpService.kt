@@ -42,6 +42,7 @@ class WakeUpService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var controller: WakeUpController
     private lateinit var audio: WakeUpAudio
+    private lateinit var ring: WakeUpRing
     private lateinit var sensors: SensorManager
     private var wakeLock: PowerManager.WakeLock? = null
     private var rendered: Any? = null
@@ -61,6 +62,7 @@ class WakeUpService : Service() {
         running = true
         controller = WakeUpRuntime.controller(this)
         audio = WakeUpAudio(this)
+        ring = WakeUpRing(audio, { AppLog.log(LogSource.App, it) })
         sensors = getSystemService(SensorManager::class.java)
     }
 
@@ -116,8 +118,7 @@ class WakeUpService : Service() {
         val ringing = s as? WakeState.Ringing
         val buzzing = s as? WakeState.Buzzing
         val asking = (s as? WakeState.AwakeCheck)?.takeIf { it.asked != null }
-        val key = ringing?.let { Triple(it.alarm, it.since, it.stillInBed) } ?: buzzing?.let { Triple(it.alarm, it.since, "buzz") }
-            ?: asking?.let { Triple(it.alarm, it.asked, "ask") }
+        val key = WakeUpRing.key(s)
         if (key != ringKey) {
             stopRinging()
             if (ringing != null) startRinging(ringing)
@@ -166,33 +167,49 @@ class WakeUpService : Service() {
     /** The alarm whose muted phone ([PhoneSilence]) is logged already. */
     private var silentFor: Instant? = null
 
+    /** The alarm whose ringing without the full-screen permission is logged already. */
+    private var notFullFor: Instant? = null
+
     private fun startRinging(s: WakeState.Ringing) {
         WakeUpNotifications.cancelFallback(this)
+        // A sound test still playing on the settings page gives way to the real ringing.
+        WakeUpSoundTest.stop()
         val settings = WakeUpStore(this).load()
         if (silentFor != s.alarm) PhoneSilence.line(io.github.excusemi.pulsesquared.notifications.PhoneDnd.filter(), WakeUpRuntime.clock(this, s.alarm), WakeUpRuntime.watchReachable(this))?.let {
             silentFor = s.alarm
             AppLog.log(LogSource.App, it)
             WakeUpRuntime.note(this, s.alarm, MorningWhat.PHONE_SILENT)
         }
-        // After the watch did not wake you it is loud at once; a heavy sleeper's next stretch starts at full volume and stays there.
-        if (!audio.start(settings.sound, gentle = s.stillInBed && s.stretch == 0, full = s.loud || s.stretch > 0)) {
-            AppLog.log(LogSource.App, "Wake-up: no tone could play, vibration only")
-            WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_TONE)
+        // Every ring starts the player with a new pick of the folder (or the chosen sound) and logs what plays.
+        val store = WakeUpStore(this)
+        val tree = settings.sound?.takeIf { settings.soundFolder != null }
+        val folder = tree?.let {
+            val uri = android.net.Uri.parse(it)
+            WakeUpRing.Folder(settings.soundFolder!!, settings.folderOrder, WakeUpFolder.list(this, uri), WakeUpFolder.allowed(this, uri), store.folderLast(it)?.first)
         }
+        val rang = ring.start(s, WakeUpRing.Sound(settings.sound, settings.soundFile != null, folder, settings.fadeSeconds))
+        if (tree != null) rang.folderFile?.let { store.saveFolderLast(tree, it, s.alarm) }
+        if (!rang.played) WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_TONE)
         if (!s.loud && !s.stillInBed && noWatchFor != s.alarm && !WakeUpRuntime.watchReachable(this)) {
             noWatchFor = s.alarm
             AppLog.log(LogSource.App, "Wake-up: ${WakeUpRuntime.clock(this, s.alarm)}, no watch connected: the phone rings")
             WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_WATCH)
         }
-        if (s.loud && s.stretch == 0 && !s.stillInBed) AppLog.log(LogSource.App, "Wake-up: not awake ${WakeUpMachine.PHONE_AFTER.toMinutes()} min after ${WakeUpRuntime.clock(this, s.alarm)}, the phone rings loud")
+        if (notFullFor != s.alarm) FullScreenWatch.ringingLine(WakeUpNotifications.canFullScreen(this), WakeUpRuntime.clock(this, s.alarm))?.let {
+            notFullFor = s.alarm
+            AppLog.log(LogSource.App, it)
+        }
+        if (s.loud && s.stretch == 0 && !s.stillInBed) AppLog.log(LogSource.App, "Wake-up: not awake ${settings.phoneMinutes} min after ${WakeUpRuntime.clock(this, s.alarm)}, the phone rings loud")
         val hub = WakeUpRuntime.hub(this) ?: return
         val title = if (s.stillInBed) getString(R.string.wakeup_still_in_bed) else getString(R.string.wakeup_ringing_title, WakeUpRuntime.clock(this, s.alarm))
+        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.stillInBed) "still in bed" else "wake-up ringing", WatchWakeUpBuzz.STRONGEST))
         buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, getString(R.string.wakeup_watch_buzz_text)).ring() }
     }
 
     /** The time came: the watch buzzes, stronger each round, until you stop it; the phone stays silent. */
     private fun startBuzzing(s: WakeState.Buzzing) {
         WakeUpNotifications.cancelFallback(this)
+        WakeUpSoundTest.stop()
         val hub = WakeUpRuntime.hub(this)
         // Every connected always-connected watch with its wake-up buzz on buzzes.
         val reachable = WakeUpRuntime.watchReachable(this)
@@ -201,12 +218,14 @@ class WakeUpService : Service() {
         if (!reachable) WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_WATCH)
         if (hub == null) return
         val title = getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(this, s.alarm))
+        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine("wake-up"))
         buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, getString(R.string.wakeup_buzz_text)).rising() }
     }
 
     /** "Are you awake?" on the watch: one entry, buzzing gently and rising until answered, then deleted. The phone shows it full screen. */
     private fun startAsking() {
         val hub = WakeUpRuntime.hub(this) ?: return
+        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine("awake check question"))
         buzz = scope.launch { WatchWakeUpBuzz.using(hub, getString(R.string.wakeup_awake_ask), getString(R.string.wakeup_awake_watch_text)).rising() }
     }
 
@@ -216,7 +235,7 @@ class WakeUpService : Service() {
         mainHandler.removeCallbacks(unhush)
         buzz?.cancel()
         buzz = null
-        audio.stop()
+        ring.stop()
     }
 
     /** The phone's sensors for the proof; the watch's button presses for the watch proof. The sum is typed on the screen. */
@@ -337,6 +356,13 @@ class WakeUpService : Service() {
                 }
                 // Asleep again in the check after the alarm: "Still in bed?" ([WakeUpMachine.asleep]).
                 if (e.kind == EventKind.SLEEP_STARTED) controller.handle(WakeEvent.Asleep)
+                // In the window the phone's asleep ended (phone use, the watch's night read, a watch button, steps, the
+                // Sleep API's night segment): known awake, up on its own.
+                if (e.kind == EventKind.SLEEP_STOPPED && controller.state.value is WakeState.Early) {
+                    val basis = e.fields[io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.BASIS]?.value as? String
+                    sign(strong = true, what = WakeSigns.awakeWhat(basis), kind = SignKind.AWAKE, now = true)
+                }
+                if (read) upAlready()
                 val button = e.kind == EventKind.WATCH_BUTTON_PRESSED
                 if (button || (e.kind == EventKind.WATCH_HEALTH_READ_DONE && added >= WATCH_STEPS)) {
                     val what = if (button) "watch button" else "$added new watch steps"
@@ -348,8 +374,19 @@ class WakeUpService : Service() {
         // In the window and the awake check a phone already in use gives no new unlock: looked at every 2 min.
         val polled = controller.state.value
         if (polled is WakeState.Early || polled is WakeState.AwakeCheck) inUseJob = scope.launch {
-            while (true) { delay(IN_USE_EVERY_MS); inUseSign() }
+            if (polled is WakeState.Early) upAlready()
+            while (true) { delay(IN_USE_EVERY_MS); inUseSign(); upAlready() }
         }
+    }
+
+    /**
+     * In the window: up already as for skipping the alarm ([WakeUpRuntime.upSince]: the phone saw the wake-up, and the
+     * night is read or there was activity since), also from before the window opened. Known awake, up on its own.
+     */
+    private fun upAlready() {
+        if (controller.state.value !is WakeState.Early) return
+        val woke = runCatching { WakeUpRuntime.upSince(this) }.getOrNull() ?: return
+        sign(strong = true, what = WakeSigns.upWhat(WakeUpRuntime.clock(this, woke)), kind = SignKind.AWAKE, now = true)
     }
 
     private var heartLogged = false
@@ -382,7 +419,8 @@ class WakeUpService : Service() {
             // The same kind again within SIGN_EVERY_MS changes nothing (a walk gives a step a second).
             if (last[kind]?.let { Instant.now().toEpochMilli() - it.toEpochMilli() < SIGN_EVERY_MS } == true) return
             val seen = last.keys
-            if (kind !in seen) AppLog.log(LogSource.App, "Wake-up: in the window, a sign of being up ($what)" +
+            // Known awake is up on its own: the line of the window's end names it.
+            if (kind !in seen && kind != SignKind.AWAKE) AppLog.log(LogSource.App, "Wake-up: in the window, a sign of being up ($what)" +
                 if (seen.isEmpty()) "; one more kind of sign within ${WakeUpMachine.PAIR.toMinutes()} min is needed" else "")
         }
         controller.handle(WakeEvent.Sign(strong, watchButton, what, kind))

@@ -44,11 +44,18 @@ import io.github.excusemi.pulsesquared.log.LogSource
 fun visibleLogLines(raw: List<String>, filter: LogSource?): List<LogLine> =
     AppLogModel { raw }.apply { load() }.page(filter, showRaw = true, limit = Int.MAX_VALUE).map { it.line }
 
-/** What the screen can show: the app's own logcat. */
-
-/** Settings > Troubleshooting > App log: the app's own logcat, newest first in pages, a filter by source, raw frames on demand, Share and Clear. */
+/** Settings > Troubleshooting > App log: the app's own lines (its own log store, else logcat), newest first in pages, a filter by source, raw frames on demand, Share and Clear. */
 @Composable
-fun AppLogScreen(onBack: () -> Unit) {
+fun AppLogScreen(onBack: () -> Unit, onOpenRoutine: (String) -> Unit = {}, onOpenRun: (String) -> Unit = {}) {
+    val names = io.github.excusemi.pulsesquared.ui.routine.rememberRoutineNames()
+    androidx.compose.runtime.CompositionLocalProvider(
+        io.github.excusemi.pulsesquared.ui.activity.LocalRoutineLinks provides io.github.excusemi.pulsesquared.ui.activity.RoutineLinks(onOpenRoutine, onOpenRun, names)) {
+        AppLogPage(onBack)
+    }
+}
+
+@Composable
+private fun AppLogPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val model = remember { AppLogModel() }
     var loaded by remember { mutableStateOf(0) }
@@ -150,7 +157,11 @@ private fun LogRow(l: LogLine) {
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
         Text(listOfNotNull(l.time.takeIf { it.isNotEmpty() }, l.source?.let { sourceName(it) }).joinToString("  "),
             style = io.github.excusemi.pulsesquared.theme.SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The routine's name now, shown only here: the line itself keeps the ids (no personal text in the log).
+        io.github.excusemi.pulsesquared.ui.routine.RoutineLogName(l.text)
         Text(l.text, style = MaterialTheme.typography.bodyMedium)
+        // A line of a routine: one tap to its run's why page, or to the routine.
+        io.github.excusemi.pulsesquared.ui.routine.RoutineLogLinkRow(l.text)
     }
 }
 

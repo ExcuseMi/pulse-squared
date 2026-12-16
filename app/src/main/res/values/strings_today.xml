@@ -2,9 +2,6 @@
 <resources>
     <string name="today_battery">Battery</string>
     <string name="today_last_night">Last night</string>
-    <string name="today_night_of">Night of %1$s</string>
-    <string name="today_last_night_missing">last night not received from the watch</string>
-    <string name="today_last_night_waiting">last night is still on the watch: open Nightly Recharge there to send it</string>
     <string name="today_score">score %1$d of 100</string>
     <string name="today_no_night_yet">no night yet</string>
     <string name="today_range_week">Week</string>

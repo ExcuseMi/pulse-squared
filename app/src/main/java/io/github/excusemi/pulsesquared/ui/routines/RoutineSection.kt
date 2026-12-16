@@ -25,10 +25,7 @@ import io.github.excusemi.pulsesquared.routines.LightRoutine
 import io.github.excusemi.pulsesquared.routines.SubjectRoutines
 import io.github.excusemi.pulsesquared.routines.WhileRoutine
 import io.github.excusemi.pulsesquared.routines.WhileRunner
-import io.github.excusemi.pulsesquared.suggestions.Suggestion
-import io.github.excusemi.pulsesquared.suggestions.Suggestions
 import io.github.excusemi.pulsesquared.ui.catalog.watchCapabilities
-import io.github.excusemi.pulsesquared.watch.AppStores
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,17 +34,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Which setting a routine button speaks of: the light, the face (Watch settings), the hourly signal, ... */
-enum class RoutineSubject(val suggestions: List<Suggestion>, val subject: SubjectRoutines.Subject? = null) {
-    LIGHT(listOf(Suggestion.LIGHT_USEFUL)),
-    FACE(listOf(Suggestion.FACE_DRIVING, Suggestion.FACE_HR_HIGH, Suggestion.FACE_TIDE, Suggestion.FACE_NIGHT, Suggestion.FACE_WAKING)),
+enum class RoutineSubject(val subject: SubjectRoutines.Subject? = null) {
+    LIGHT,
+    FACE,
     /** The hourly signal (Sound and notifications > Other sounds). */
-    HOURLY(listOf(Suggestion.HOURLY_OFF_ASLEEP), SubjectRoutines.Subject.HOURLY),
+    HOURLY(SubjectRoutines.Subject.HOURLY),
     /** The step reminder (Profile and goals > Steps). */
-    STEP(listOf(Suggestion.STEP_WORK_HOURS), SubjectRoutines.Subject.STEP),
-    /** The watch's sound and vibration (Sound and notifications > Quiet); here the Do Not Disturb idea is its quiet way. */
-    SOUND(listOf(Suggestion.QUIET_DND, Suggestion.SOUND_QUIET_ASLEEP), SubjectRoutines.Subject.SOUND),
+    STEP(SubjectRoutines.Subject.STEP),
+    /** The watch's sound and vibration (Sound and notifications > Quiet). */
+    SOUND(SubjectRoutines.Subject.SOUND),
     /** The heart rate sensor (Profile and goals > Heart rate). */
-    HR(listOf(Suggestion.HR_NIGHT), SubjectRoutines.Subject.HR);
+    HR(SubjectRoutines.Subject.HR);
 
     companion object {
         /** The setting that carries the routine button of a subject on its row (the light's switch, the face, ...); null: none. */
@@ -62,33 +59,24 @@ enum class RoutineSubject(val suggestions: List<Suggestion>, val subject: Subjec
     }
 }
 
-/**
- * What a section says of its setting's routine: whether a routine can set it on this watch, the routine that sets it
- * (null: none), the ready-made ones not there yet, and the settings a new one sets.
- */
+/** What a section says of its setting's routine: whether one sets it on this watch ([owner], null: none) and what it sets. */
 data class RoutineSectionUi(
     val subject: RoutineSubject = RoutineSubject.LIGHT,
     val available: Boolean = false,
     val owner: WhileRoutine? = null,
-    val templates: List<Suggestion> = subject.suggestions,
     val sets: List<String> = emptyList(),
-    /** The face's: its ideas ask for the face of the rest of the time first ([Suggestions.asksFallbackFace]). */
-    val asksFace: Boolean = false,
 )
 
 /** The routine button of [s]'s setting row. */
 fun routineButtonTag(s: RoutineSubject) = "routine-button:" + s.name
 
-/**
- * The small routine button on a setting's row: with a routine that sets the setting it opens that routine; without
- * one "Let a routine set this" ([onLet]: the New routine page for this setting). Nothing where no routine can set it.
- */
+/** The small routine button on a setting's row: there only while a routine sets the setting; it opens that routine. */
 @Composable
-fun RoutineButtonContent(ui: RoutineSectionUi, onOpen: (String) -> Unit = {}, onLet: () -> Unit = {}) {
-    if (!ui.available) return
-    IconButton(onClick = { ui.owner?.let { onOpen(it.id) } ?: onLet() }, modifier = Modifier.testTag(routineButtonTag(ui.subject))) {
-        Icon(Icons.Filled.AutoMode, contentDescription = stringResource(if (ui.owner != null) R.string.wr_routine_button else R.string.wr_let_routine),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+fun RoutineButtonContent(ui: RoutineSectionUi, onOpen: (String) -> Unit = {}) {
+    val owner = ui.owner
+    if (!ui.available || owner == null) return
+    IconButton(onClick = { onOpen(owner.id) }, modifier = Modifier.testTag(routineButtonTag(ui.subject))) {
+        Icon(Icons.Filled.AutoMode, contentDescription = stringResource(R.string.wr_routine_button), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -107,35 +95,25 @@ class RoutineSectionViewModel @Inject constructor(@param:ApplicationContext priv
     private suspend fun read(): RoutineSectionUi {
         val caps = watchCapabilities(context.appEntry().features())
         val w = watch
-        val store = AppStores.watchStore(context)
-        val facts = LiveSuggestions.facts(context, w, io.github.excusemi.pulsesquared.session.ScreenWatch.name())
+        val all = WhileRunner.store(context).all(w)
         return when (subject) {
             RoutineSubject.LIGHT -> {
                 val c = AutoLightControls.of(caps) ?: return RoutineSectionUi(subject)
-                val all = WhileRunner.store(context).all(w)
-                RoutineSectionUi(subject, true, LightRoutine.owner(all, c), subject.suggestions.filter { !Suggestions.done(it, store, w, c) }, LightRoutine.sets(c))
+                RoutineSectionUi(subject, true, LightRoutine.owner(all, c), LightRoutine.sets(c))
             }
-            RoutineSubject.FACE -> {
-                if (!facts.face) return RoutineSectionUi(subject)
-                val all = WhileRunner.store(context).all(w)
-                RoutineSectionUi(subject, true, FaceRoutine.owner(all),
-                    subject.suggestions.filter { Suggestions.fits(it, facts) && !Suggestions.done(it, store, w) }, FaceRoutine.SETS, Suggestions.asksFallbackFace(store, w, facts))
-            }
+            RoutineSubject.FACE -> RoutineSectionUi(subject, true, FaceRoutine.owner(all), FaceRoutine.SETS)
             RoutineSubject.HOURLY, RoutineSubject.STEP, RoutineSubject.SOUND, RoutineSubject.HR -> {
                 val sub = subject.subject!!
-                if (sub.id !in facts.subjects) return RoutineSectionUi(subject)
-                val all = WhileRunner.store(context).all(w)
-                RoutineSectionUi(subject, true, SubjectRoutines.owner(all, sub),
-                    subject.suggestions.filter { Suggestions.fits(it, facts) && !Suggestions.done(it, store, w) }, sub.sets)
+                RoutineSectionUi(subject, true, SubjectRoutines.owner(all, sub), sub.sets)
             }
         }
     }
 }
 
-/** The routine button of [subject]'s setting row, with its routine and templates read for the watch shown. */
+/** The routine button of [subject]'s setting row, with its routine read for the watch shown. */
 @Composable
-fun RoutineButton(subject: RoutineSubject, onOpen: (String) -> Unit, onLet: () -> Unit, vm: RoutineSectionViewModel = hiltViewModel(key = "routine-section-" + subject.name)) {
-    RoutineButtonContent(routineSectionUi(subject, vm), onOpen, onLet)
+fun RoutineButton(subject: RoutineSubject, onOpen: (String) -> Unit, vm: RoutineSectionViewModel = hiltViewModel(key = "routine-section-" + subject.name)) {
+    RoutineButtonContent(routineSectionUi(subject, vm), onOpen)
 }
 
 /** What [subject]'s routine is now (read again when the page comes back). */

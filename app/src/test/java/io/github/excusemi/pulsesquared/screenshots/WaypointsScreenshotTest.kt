@@ -13,12 +13,9 @@ import io.github.excusemi.pulsesquared.ui.device.DeviceContent
 import io.github.excusemi.pulsesquared.ui.device.DeviceLinks
 import io.github.excusemi.pulsesquared.ui.device.DeviceUi
 import io.github.excusemi.pulsesquared.ui.device.WAYPOINTS_ROW_TAG
-import io.github.excusemi.pulsesquared.ui.device.WatchButtonContent
-import io.github.excusemi.pulsesquared.ui.device.WatchButtonUi
 import io.github.excusemi.pulsesquared.ui.settings.PhoneEventsContent
 import io.github.excusemi.pulsesquared.ui.settings.PhoneEventsUi
 import io.github.excusemi.pulsesquared.ui.settings.WAYPOINTS_TAG
-import io.github.excusemi.pulsesquared.watchbutton.ButtonStep
 import io.github.excusemi.pulsesquared.waypoints.Waypoint
 import java.time.ZoneOffset
 import org.junit.Test
@@ -64,7 +61,4 @@ class WaypointsScreenshotTest : ScreenshotTest() {
     @Test fun watchTabRow() = snap("device_waypoints_row", false, before = { composeRule.onNodeWithTag(WAYPOINTS_ROW_TAG).performScrollTo() }, content = tab)
     @Test @Config(qualifiers = "+nl") fun watchTabRowDutch() = snap("device_waypoints_row_nl", false, before = { composeRule.onNodeWithTag(WAYPOINTS_ROW_TAG).performScrollTo() }, content = tab)
 
-    private val button = @Composable { WatchButtonContent(WatchButtonUi(listOf(ButtonStep.Ring, ButtonStep.Waypoint)), onBack = {}) }
-    @Test fun buttonStep() = snap("watch_button_waypoint", false, content = button)
-    @Test @Config(qualifiers = "+nl") fun buttonStepDutch() = snap("watch_button_waypoint_nl", false, content = button)
 }

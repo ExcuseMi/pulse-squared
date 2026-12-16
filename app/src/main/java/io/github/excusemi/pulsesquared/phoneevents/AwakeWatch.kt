@@ -19,17 +19,22 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * What reaches [AwakeSigns] on the phone: the unlock and the screen (a screen on without a lock screen counts once it
- * stays on [SCREEN_ON_MS], a notification lights it shorter), and from the event stream the watch's button presses,
- * its health reads (steps) and the phone's activity. In every build: it works with whatever said asleep.
+ * What reaches [AwakeSigns] on the phone: the unlock, the screen (a screen on counts once it is on and unlocked
+ * [SCREEN_ON_MS] or [SCREEN_LATE_MS] later; a notification lights a locked screen shorter) and the app's own screens
+ * opened on an unlocked phone, and from the event stream the watch's button presses, its health reads (steps) and the
+ * phone's activity. In every build: it works with whatever said asleep.
  */
 object AwakeWatch {
-    /** A screen on without the lock screen is the phone in use once it is still on after this. */
+    /** A screen on is the phone in use once it is still on and unlocked after this. */
     private const val SCREEN_ON_MS = 10_000L
+    /** A second look for an unlock that took longer (a PIN typed slowly). */
+    private const val SCREEN_LATE_MS = 30_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var started = false
     @Volatile private var app: Context? = null
+    /** The phone was seen in use since the screen last went on: its going off ends that use. */
+    @Volatile private var using = false
 
     private val signs get() = PhoneEventsRuntime.awake
 
@@ -50,34 +55,58 @@ object AwakeWatch {
         app = c
         seed(Events.events.value)
         keepActive(io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(c))
+        // Started (an update, a restart) while the phone is in use: no unlock will come for this use.
+        if (inUseNow()) used()
         val main = Handler(Looper.getMainLooper())
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, i: Intent) {
                 runCatching {
-                    when (use(i.action, inUseNow())) {
-                        Use.NOW -> signs.phoneUsed(System.currentTimeMillis())
-                        Use.IF_STILL_ON -> main.postDelayed({ if (inUseNow()) signs.phoneUsed(System.currentTimeMillis()) }, SCREEN_ON_MS)
+                    when (use(i.action)) {
+                        Use.NOW -> used()
+                        // Looked at again: by then unlocked is use, still locked (a notification) is not.
+                        Use.IF_STILL_ON -> listOf(SCREEN_ON_MS, SCREEN_LATE_MS).forEach { ms -> main.postDelayed({ if (!using && inUseNow()) used() }, ms) }
+                        // In use until now: the end of a long use (no unlock in between) is the last activity.
+                        Use.OFF -> if (using) { using = false; signs.phoneLeft(System.currentTimeMillis()) }
                         Use.NO -> Unit
                     }
                 }
             }
         }
+        // Exported: the unlock (USER_PRESENT) is sent by the lock screen's process, not the system's, and a receiver that
+        // is not exported never gets it. All three are protected broadcasts: no other app can send them.
         ContextCompat.registerReceiver(c, r, IntentFilter().apply {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_ON)
-        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }, ContextCompat.RECEIVER_EXPORTED)
+        // One of the app's screens shown on an unlocked phone is use (a full-screen alarm over the lock screen is not).
+        (c as? android.app.Application)?.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(a: android.app.Activity) { runCatching { if (inUseNow()) used() } }
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
+            override fun onActivityStarted(a: android.app.Activity) = Unit
+            override fun onActivityPaused(a: android.app.Activity) = Unit
+            override fun onActivityStopped(a: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: android.app.Activity) = Unit
+        })
         scope.launch { Events.live.collect { e -> runCatching { onEvent(e) } } }
     }
 
-    enum class Use { NOW, IF_STILL_ON, NO }
+    private fun used() {
+        using = true
+        signs.phoneUsed(System.currentTimeMillis())
+    }
+
+    enum class Use { NOW, IF_STILL_ON, OFF, NO }
 
     /**
-     * Whether the broadcast [action] is the phone in use, [unlocked] the screen on without the lock screen: the unlock
-     * is; a screen on without the lock screen is once it stays on; a screen lit on the lock screen (a notification) is not.
+     * Whether the broadcast [action] is the phone in use: the unlock is; a screen on is once it is still on and unlocked
+     * a little later ([inUseNow]), so a screen lit on the lock screen (a notification) is not.
      */
-    fun use(action: String?, unlocked: Boolean): Use = when (action) {
+    fun use(action: String?): Use = when (action) {
         Intent.ACTION_USER_PRESENT -> Use.NOW
-        Intent.ACTION_SCREEN_ON -> if (unlocked) Use.IF_STILL_ON else Use.NO
+        Intent.ACTION_SCREEN_ON -> Use.IF_STILL_ON
+        Intent.ACTION_SCREEN_OFF -> Use.OFF
         else -> Use.NO
     }
 
@@ -96,6 +125,9 @@ object AwakeWatch {
             e.kind == EventKind.WATCH_BUTTON_PRESSED || (e.kind == EventKind.PHONE_ACTIVITY_CHANGED && moving(e)) ||
                 (e.kind == EventKind.WATCH_HEALTH_READ_DONE && ((number(e, EventText.STEPS_ADDED) ?: number(e, EventText.STEPS_TODAY)) ?: 0) >= AwakeSigns.MOVED_STEPS)
         }?.let { signs.seed(it.createdAt) }
+        // The watches' last reads: the first read after a restart gives what it added, and asleep sees the last one.
+        history.filter { it.kind == EventKind.WATCH_HEALTH_READ_DONE }.take(SEED_READS)
+            .forEach { e -> signs.seedRead(number(e, EventText.STEPS_ADDED), number(e, EventText.STEPS_TODAY), e.createdAt, e.watch) }
     }
 
     /**
@@ -114,6 +146,8 @@ object AwakeWatch {
     }
 
     internal const val KEY_ACTIVE = "awake.last_active"
+    /** The newest health reads looked at for [AwakeSigns.seedRead]: enough for every watch's last one. */
+    private const val SEED_READS = 50
     private const val KEEP_EVERY_MS = 60_000L
 
     private fun number(e: Event, key: String): Long? = (e.fields[key]?.value as? Number)?.toLong()

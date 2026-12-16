@@ -16,6 +16,8 @@ data class WatchAlarmState(
     val failed: Boolean = false,
     /** When the app last read the smart alarm (ms); null: not known. */
     val seenAt: Long? = null,
+    /** When the app last read the watch's wake-up alarms and compared them with the plan (ms); null: not known. */
+    val checkedAt: Long? = null,
 )
 
 /** The per-watch store (Export data carries it): the watch alarms' state. */
@@ -26,6 +28,7 @@ class SmartAlarmStore(private val watches: WatchStore) {
         heldOf(watches.get(watch, SYNC_BACKUP)?.value, ::slotOf),
         watches.get(watch, SYNC_FAILED)?.value == "1",
         watches.get(watch, SYNC_SEEN)?.value?.toLongOrNull(),
+        watches.get(watch, SYNC_CHECKED)?.value?.toLongOrNull(),
     )
 
     fun save(watch: String, s: WatchAlarmState) = watches.putAll(
@@ -35,6 +38,7 @@ class SmartAlarmStore(private val watches: WatchStore) {
             SYNC_BACKUP to heldText(s.backup) { "${if (it.on) 1 else 0},${it.minutes}" },
             SYNC_FAILED to if (s.failed) "1" else null,
             SYNC_SEEN to s.seenAt?.toString(),
+            SYNC_CHECKED to s.checkedAt?.toString(),
         ),
     )
 
@@ -44,6 +48,7 @@ class SmartAlarmStore(private val watches: WatchStore) {
         const val SYNC_BACKUP = "wake_watch.backup"
         const val SYNC_FAILED = "wake_watch.failed"
         const val SYNC_SEEN = "wake_watch.seen"
+        const val SYNC_CHECKED = "wake_watch.checked"
 
         private fun smartOf(t: String): SmartValue? = t.split(',').takeIf { it.size == 3 }?.let { p ->
             val m = p[1].toIntOrNull() ?: return null

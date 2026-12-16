@@ -47,49 +47,29 @@ object SolarBattery {
         val late = recent.filter { it.atMs >= nowMs - span / 3 }.map { it.percent }.ifEmpty { listOf(last.percent) }.average()
         return if (early - last.percent >= DROP && early - late >= DROP) SolarStatus.TRENDING_DOWN else SolarStatus.STEADY
     }
-
-    /** A cable charge: the level rose [CABLE_RISE] points or more in a day to [CABLE_FULL] % or more. */
-    const val CABLE_RISE = 25
-    const val CABLE_FULL = 90
-
-    /**
-     * The days the watch was charged by cable, from the daily summaries: a day that counts as charged, reached
-     * [CABLE_FULL] % and rose [CABLE_RISE] points or more from the lower of its own lowest reading and the day before's
-     * last. Light lifts a solar watch a few points over hours; a cable lifts it tens of points in an hour or two.
-     */
-    fun cableCharges(days: List<BatteryDay>): List<LocalDate> {
-        val sorted = days.sortedBy { it.date }
-        return sorted.mapIndexedNotNull { i, d ->
-            val max = d.max ?: return@mapIndexedNotNull null
-            val before = sorted.subList(0, i).lastOrNull { it.last != null }?.last
-            val from = listOfNotNull(d.min, before).minOrNull() ?: return@mapIndexedNotNull null
-            LocalDate.parse(d.date).takeIf { d.charged && max >= CABLE_FULL && max - from >= CABLE_RISE }
-        }
-    }
 }
 
 /**
  * The level over time of a solar watch: one value a day over the last [n] days up to [today] (the day's last reading,
- * held over days without one, none before the first), the [labels], and the days charged by cable ([cable]: index and the day's highest level).
+ * held over days without one, none before the first) and the [labels]. With [steps] (the H5600 family) each value is
+ * the watch's own step 1..6 ([BatteryScale.step]), not a percent.
  */
-data class BatteryLevelChart(val level: List<Float?>, val labels: List<String?>, val cable: List<Pair<Int, Float>>) {
+data class BatteryLevelChart(val level: List<Float?>, val labels: List<String?>) {
     companion object {
-        fun of(days: List<BatteryDay>, today: LocalDate, n: Int, locale: Locale, withCable: Boolean): BatteryLevelChart? {
+        fun of(days: List<BatteryDay>, today: LocalDate, n: Int, locale: Locale, steps: Boolean = false): BatteryLevelChart? {
             val by = days.associateBy { it.date }
             val from = today.minusDays(n - 1L)
-            var held = days.filter { it.last != null && LocalDate.parse(it.date).isBefore(from) }.maxByOrNull { it.date }?.last?.toFloat()
+            var held = days.filter { it.last != null && LocalDate.parse(it.date).isBefore(from) }.maxByOrNull { it.date }?.last
+                ?.let { (if (steps) BatteryScale.step(it) else it).toFloat() }
             val level = List(n) { i ->
-                by[from.plusDays(i.toLong()).toString()]?.last?.let { held = it.toFloat() }
+                by[from.plusDays(i.toLong()).toString()]?.last?.let { held = (if (steps) BatteryScale.step(it) else it).toFloat() }
                 held
             }
             if (level.count { it != null } < 2 || days.none { d -> d.last != null && !LocalDate.parse(d.date).isBefore(from) }) return null
             val format = DateText.pattern(locale, DateText.DAY_MONTH)
             val every = when { n <= 30 -> 7; n <= 90 -> 30; else -> 91 }
             val labels = List(n) { i -> if ((n - 1 - i) % every == 0) from.plusDays(i.toLong()).format(format).trimEnd('.') else null }
-            val cable = if (!withCable) emptyList() else SolarBattery.cableCharges(days)
-                .map { java.time.temporal.ChronoUnit.DAYS.between(from, it).toInt() to (by[it.toString()]?.max ?: 100).toFloat() }
-                .filter { it.first in 0 until n }
-            return BatteryLevelChart(level, labels, cable)
+            return BatteryLevelChart(level, labels)
         }
     }
 }

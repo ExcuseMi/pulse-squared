@@ -7,7 +7,6 @@ import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.plugin.api.NotificationKind
 import io.github.excusemi.pulsesquared.providers.builtin.BuiltinMessage
-import io.github.excusemi.pulsesquared.providers.builtin.BuiltinSources
 import io.github.excusemi.pulsesquared.providers.core.FieldSpec
 import io.github.excusemi.pulsesquared.providers.core.FieldType
 import io.github.excusemi.pulsesquared.providers.core.Provider
@@ -16,38 +15,24 @@ import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
 import io.github.excusemi.pulsesquared.providers.core.ProviderSupplier
 import io.github.excusemi.pulsesquared.providers.core.Role
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
-import io.github.excusemi.pulsesquared.providers.core.SourceSpec
 import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.runBlocking
 
-/** ntfy as a provider (app:ntfy), declared like any plugin's: one source per subscription, named after it. */
+/** ntfy as a provider (app:ntfy): its messages are a routine trigger, one subscription each. */
 class NtfySupplier(private val res: () -> Resources?, private val subs: () -> List<NtfySubscription>) : ProviderSupplier {
     override fun providers(): List<Provider> = listOf(provider(res(), subs()))
 
     companion object {
         val ID = ProviderId("app:ntfy")
-        /** The source field: urgent messages (priority 5) go out at once, whatever the rule and the wait. */
-        const val URGENT = "urgent"
         const val LOG_LABEL = "ntfy"
 
         fun key(subId: String) = SourceKeys.of(ID, subId)
 
-        fun spec(res: Resources?, s: NtfySubscription) = SourceSpec(
-            id = s.id,
-            name = s.name?.trim()?.takeIf { it.isNotEmpty() } ?: s.topic,
-            description = NtfyRequest.server(s.server)?.let(NtfyRequest::host),
-            kind = NotificationKind.GENERIC,
-            // A subscription the person added themselves: on from the start.
-            defaultOn = true,
-            fields = listOf(FieldSpec(URGENT, res?.getString(R.string.ntfy_urgent) ?: "Urgent messages (priority 5) always go out", FieldType.SWITCH, "true",
-                res?.getString(R.string.ntfy_urgent_sub) ?: "At once, whatever the conditions and the wait")),
-        )
-
-        fun provider(res: Resources?, subs: List<NtfySubscription>) =
-            Provider(ID, "ntfy", setOf(Role.SOURCE), subs.map { spec(res, it) }, logLabel = LOG_LABEL)
+        @Suppress("UNUSED_PARAMETER")
+        fun provider(res: Resources?, subs: List<NtfySubscription>) = Provider(ID, "ntfy", setOf(Role.SOURCE), logLabel = LOG_LABEL)
     }
 }
 
@@ -62,9 +47,9 @@ class PrefsKeyValueStore(context: Context, name: String) : KeyValueStore {
 
 /**
  * The app's side of ntfy: the subscriptions ([NtfyStore], secrets in [SECRETS]), the poll every 15 minutes (the
- * calendar's periodic work, [io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderWorker]), the instant
- * streams while a service holds the watch link ([serviceUp], [serviceDown]) and the messages into the pipeline
- * ([BuiltinSources.submit], key the ntfy id, deadline [DEADLINE_MS]).
+ * calendar's periodic work, [io.github.excusemi.pulsesquared.routine.live.RoutineWorker]), the instant
+ * streams while a service holds the watch link ([serviceUp], [serviceDown]) and the messages as routine triggers
+ * (deadline [DEADLINE_MS]).
  */
 object NtfyRunner {
     /** The prefs file of tokens, users and passwords: never in LocalDataStorage, so never exported or backed up. */
@@ -77,7 +62,7 @@ object NtfyRunner {
     @Volatile var transport: NtfyTransport = OkHttpNtfyTransport()
     @Volatile var startThread: (String, Runnable) -> Unit = { name, r -> Thread(r, name).apply { isDaemon = true }.start() }
     @Volatile var submit: suspend (Context, String, BuiltinMessage) -> Unit = { c, key, m ->
-        BuiltinSources.submit(c, key, m, urgentField = NtfySupplier.URGENT, defaultDeadlineMs = DEADLINE_MS)
+        io.github.excusemi.pulsesquared.routine.live.MessageTriggers.ntfy(c, io.github.excusemi.pulsesquared.providers.core.SourceKeys.source(key), m, DEADLINE_MS)
     }
     /** Off the main thread (a service's start reads the store). */
     @Volatile var background: (Runnable) -> Unit = { r -> Thread(r, "ntfy-sync").apply { isDaemon = true }.start() }
@@ -190,7 +175,7 @@ object NtfyRunner {
     private fun changed(c: Context) {
         ProviderRegistry.app.refresh()
         syncInstant(c)
-        io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderWorker.update(c)
+        io.github.excusemi.pulsesquared.routine.live.RoutineWorker.update(c)
     }
 
     /** How a subscription signs in, in the log's words (never the token, the user or the password). */

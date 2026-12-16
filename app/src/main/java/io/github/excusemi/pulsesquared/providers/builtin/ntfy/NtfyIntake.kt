@@ -46,6 +46,7 @@ object NtfyIntake {
         app = sub.name?.trim()?.takeIf { it.isNotEmpty() } ?: e.topic?.takeIf { it.isNotBlank() } ?: sub.topic,
         reason = "ntfy priority ${e.priority}",
         urgent = e.priority >= URGENT_PRIORITY,
+        priority = e.priority,
         words = e.tags,
         link = e.click?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
     )

@@ -2,7 +2,6 @@ package io.github.excusemi.pulsesquared.plugin.jsruntime
 
 import com.google.gson.Gson
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
-import io.github.excusemi.pulsesquared.plugin.api.PluginStorage
 
 /**
  * The Pulse Squared plugins: a public GitHub repository, one folder per plugin, built into the app and on until the
@@ -11,6 +10,10 @@ import io.github.excusemi.pulsesquared.plugin.api.PluginStorage
  */
 object OfficialPlugins {
     val REPO = GitHubRepo("ExcuseMi/pulse-squared-official-plugins")
+
+    /** The branch the public build reads; the testing build reads [TESTING_BRANCH]. The app passes its own in. */
+    const val STABLE_BRANCH = "main"
+    const val TESTING_BRANCH = "testing"
     const val NAME = "Pulse Squared plugins"
 
     /** Read about daily, and on opening a list at most this often. */
@@ -19,8 +22,15 @@ object OfficialPlugins {
 
     fun source(folder: String) = PluginSource(PluginSource.Kind.CHANNEL, channel = NAME, channelUrl = REPO.id, path = folder)
 
-    /** Whether [s] is this repository (also when the person follows it as one of their own). */
-    fun isFrom(s: PluginSource?) = s?.kind == PluginSource.Kind.CHANNEL && s.channelUrl == REPO.id
+    /**
+     * Whether [s] is this repository (also when the person follows it as one of their own), or the old official
+     * channel it replaced ([Channels.OFFICIAL_ID]): a plugin installed from that channel, also one a data import
+     * brought back, gets this repository's updates; its update stores this repository as its source. A plugin with no
+     * stored source ([PluginSource.Kind.EXAMPLE], the default of a store written before sources were kept, as an older
+     * app's data import brings back) counts too: it only meets this repository for an id the repository offers.
+     */
+    fun isFrom(s: PluginSource?) = s?.kind == PluginSource.Kind.EXAMPLE ||
+        s?.kind == PluginSource.Kind.CHANNEL && (s.channelUrl == REPO.id || s.channelUrl == Channels.OFFICIAL_ID)
 }
 
 /** One plugin the repository offers: its [manifest] and [files] as found in [folder]. */
@@ -37,9 +47,9 @@ data class CatalogEntry(val id: String, val manifest: Manifest, val files: Plugi
             name = own[NAME_KEY] ?: manifest.name,
             line = firstSentence(description),
             needs = manifest.settings.filter { it.required }.map { t(it.label) },
-            sources = manifest.sources.map { t(it.name) },
-            conditions = manifest.conditions.map { t(it.name) },
-            triggers = manifest.providedTriggers.map { t(it.name) },
+            sources = emptyList(),
+            conditions = manifest.routines.conditions.map { t(it.name) },
+            triggers = manifest.routines.triggers.map { t(it.name) },
             beta = manifest.beta,
         )
     }
@@ -90,45 +100,76 @@ data class CatalogState(
 sealed interface CatalogRead {
     /** The same commit as the one cached. */
     data object Same : CatalogRead
-    data class Fresh(val sha: String, val entries: List<CatalogEntry>) : CatalogRead
-    /** Offline, GitHub did not answer or the zip could not be read. */
-    data object Failed : CatalogRead
+    /** A new commit: its plugins, and [errors] naming each folder left out (over the size limit, bad files). */
+    data class Fresh(val sha: String, val entries: List<CatalogEntry>, val errors: List<String> = emptyList()) : CatalogRead
+    /** Offline, GitHub did not answer or the zip could not be read; [limited]: GitHub's API limit was reached. */
+    data class Failed(val limited: Boolean = false) : CatalogRead
 }
 
-/** Reads the repository without a token: its newest commit, and when it is new its zip, each plugin folder an entry. */
-class PluginCatalog(private val fetch: GitHubFetch) {
+/**
+ * Reads the repository's [branch] without a token: its newest commit, and when it is new its zip, each plugin folder
+ * an entry. Through git's refs list and codeload; GitHub's API (and its [limit]) only when those did not answer.
+ */
+class PluginCatalog(fetch: GitHubFetch, private val branch: String = OfficialPlugins.STABLE_BRANCH, limit: GitHubLimit = GitHubLimit(System::currentTimeMillis)) {
+    private val reader = GitHubReader(fetch, limit)
+
     fun read(lastSha: String?): CatalogRead {
-        val r = OfficialPlugins.REPO
-        val head = fetch.get("${GitHubSync.API}/repos/${r.repo}/commits/${r.branch}", "application/vnd.github.sha", 256) ?: return CatalogRead.Failed
-        if (head.first != 200) return CatalogRead.Failed
-        val sha = head.second?.decodeToString()?.trim()?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: return CatalogRead.Failed
+        val repo = OfficialPlugins.REPO.repo
+        val sha = when (val head = reader.head(repo, branch)) {
+            is GitHubReader.Head.Found -> head.sha
+            GitHubReader.Head.Limited -> return CatalogRead.Failed(limited = true)
+            else -> return CatalogRead.Failed()
+        }
         if (sha == lastSha) return CatalogRead.Same
-        val zip = fetch.get("${GitHubSync.API}/repos/${r.repo}/zipball/$sha", "application/vnd.github+json", Channels.MAX_ZIP)
-        val bytes = zip?.second?.takeIf { zip.first == 200 } ?: return CatalogRead.Failed
-        val tree = (ZipTree.read(bytes) as? ZipTree.Result.Ok)?.tree ?: return CatalogRead.Failed
-        return CatalogRead.Fresh(sha, entries(tree))
+        val bytes = when (val zip = reader.zip(repo, sha)) {
+            is GitHubReader.Zip.Ok -> zip.bytes
+            GitHubReader.Zip.Limited -> return CatalogRead.Failed(limited = true)
+            GitHubReader.Zip.Failed, GitHubReader.Zip.TooBig -> return CatalogRead.Failed()
+        }
+        val tree = (ZipTree.read(bytes) as? ZipTree.Result.Ok)?.tree ?: return CatalogRead.Failed()
+        val scan = PluginTree.scan(tree)
+        return CatalogRead.Fresh(sha, entries(scan), scan.errors.map { it.toString() })
     }
 
     companion object {
-        const val SHA_KEY = "catalog.sha"
-        const val FILES_KEY = "catalog.files"
+        /** The cached list in a host without files (JVM tests): the app keeps it as its own file ([PluginStoreFiles.catalogFile]). */
+        const val CACHE_KEY = "catalog.cache"
         const val CHECKED_KEY = "catalog.checked"
         const val FAILED_KEY = "catalog.failed"
+        /** When a failed look is tried again (epoch ms); none after a look that worked. */
+        const val RETRY_KEY = "catalog.retry"
+        /** The plugin interface of the app at the last look that worked: another one (an app update) makes a look due at once. */
+        const val SPI_KEY = "catalog.spi"
+        /** The app's version at the last look that worked: another one (any app update) makes a look due at once. */
+        const val APP_KEY = "catalog.app"
 
         private val gson = Gson()
 
         /** The plugins of a repository's tree: those this app can run (its plugin interface), a bad folder left out. */
-        fun entries(tree: Map<String, ByteArray>): List<CatalogEntry> =
-            PluginTree.scan(tree).plugins.filter { PluginApi.compatible(it.manifest.spi) }.map { CatalogEntry(it.id, it.manifest, it.files, it.folder) }.sortedBy { it.manifest.name.lowercase() }
+        fun entries(tree: Map<String, ByteArray>): List<CatalogEntry> = entries(PluginTree.scan(tree))
+
+        private fun entries(scan: TreeScan): List<CatalogEntry> =
+            scan.plugins.filter { PluginApi.compatible(it.manifest.spi) }.map { CatalogEntry(it.id, it.manifest, it.files, it.folder) }.sortedBy { it.manifest.name.lowercase() }
 
         private class Cached(val id: String = "", val folder: String = "", val files: Map<String, String> = emptyMap())
 
-        fun save(storage: PluginStorage?, sha: String, entries: List<CatalogEntry>) {
-            storage?.putAll(mapOf(SHA_KEY to sha, FILES_KEY to gson.toJson(entries.map { Cached(it.id, it.folder, it.files.files) })))
-        }
+        /** The cached list: the branch and commit it is of and its plugins' files (well over a setting's 64K characters). */
+        private class Cache(val sha: String = "", val plugins: List<Cached> = emptyList(), val branch: String = "")
 
-        fun load(storage: PluginStorage?): List<CatalogEntry> = runCatching {
-            gson.fromJson(storage?.get(FILES_KEY), Array<Cached>::class.java).mapNotNull { c ->
+        /** Keeps [entries] of commit [sha] on [branch] in [file]; false (and the old cache gone) when it could not be written. */
+        fun save(file: StoreFile?, branch: String, sha: String, entries: List<CatalogEntry>): Boolean = file != null && runCatching {
+            file.write(gson.toJson(Cache(sha, entries.map { Cached(it.id, it.folder, it.files.files) }, branch)))
+        }.onFailure { runCatching { file.write(null) } }.isSuccess
+
+        /** The cached list, only when it is of [branch]: another branch's is read again. */
+        private fun cache(file: StoreFile?, branch: String): Cache? =
+            runCatching { gson.fromJson(file?.read(), Cache::class.java) }.getOrNull()?.takeIf { it.branch == branch }
+
+        /** The commit of the cached list: the next look downloads only when the repository has a newer one. */
+        fun cachedSha(file: StoreFile?, branch: String): String? = cache(file, branch)?.sha?.takeIf { it.isNotEmpty() }
+
+        fun load(file: StoreFile?, branch: String): List<CatalogEntry> = runCatching {
+            cache(file, branch)!!.plugins.mapNotNull { c ->
                 val m = (ManifestParser.parse(c.files[Manifest.FILE].orEmpty()) as? ManifestResult.Ok)?.manifest ?: return@mapNotNull null
                 CatalogEntry(c.id, m, PluginFiles(c.files), c.folder).takeIf { PluginApi.compatible(m.spi) }
             }

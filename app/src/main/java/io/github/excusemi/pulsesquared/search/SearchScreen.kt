@@ -73,19 +73,8 @@ fun searchResultTag(e: SearchEntry) = "search-result:" + e.key
 object SearchDataLoader {
     fun load(c: Context, watch: String, name: String): SearchData {
         val reg = io.github.excusemi.pulsesquared.providers.core.ProviderRegistry.app
-        val providers = runCatching { reg.refresh() }.getOrDefault(emptyList())
-        val sources = providers.filter { it.id != io.github.excusemi.pulsesquared.providers.core.ProviderId.PHONE }.flatMap { p ->
-            p.sources.map { s -> SearchSource(s.key(p.id), s.name, p.name, p.id.value, calendar = p.id == io.github.excusemi.pulsesquared.providers.core.ProviderId.CALENDAR) }
-        }
+        runCatching { reg.refresh() }
         val icons = mutableMapOf<String, io.github.excusemi.pulsesquared.routines.RoutineIcon>()
-        val routines = runCatching {
-            io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.store(c).all()
-                .filter { it.id != io.github.excusemi.pulsesquared.providers.core.Binding.BUTTON && it.isFor(watch) }
-                .map {
-                    icons[SearchKeys.routine(it.id)] = io.github.excusemi.pulsesquared.routines.RoutineIcons.ofTrigger(it.trigger)
-                    it.id to io.github.excusemi.pulsesquared.providers.builtin.automations.BindingWords.of(c.resources, it.trigger)
-                }
-        }.getOrDefault(emptyList())
         val whiles = runCatching {
             val t = io.github.excusemi.pulsesquared.ui.catalog.CatalogStrings(c)
             io.github.excusemi.pulsesquared.routines.WhileRunner.store(c).all(watch).map { r ->
@@ -115,13 +104,19 @@ object SearchDataLoader {
                 SearchAvailable(t.id, t.name, t.line, t.sources + t.conditions + t.triggers + t.line)
             }
         }.getOrDefault(emptyList())
-        // Found only by someone who uses them: some saved, or the button of this watch saves them.
+        // Found only by someone who uses them: some saved, or a routine that is on saves them.
         val waypoints = runCatching {
-            val plan = io.github.excusemi.pulsesquared.watchbutton.ButtonPlan.decode(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(c).get(watch, io.github.excusemi.pulsesquared.watchbutton.WatchButton.KEY)?.value)
-            io.github.excusemi.pulsesquared.waypoints.WaypointsSection.visible(io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.store(c).count(),
-                io.github.excusemi.pulsesquared.watchbutton.ButtonStep.Waypoint in plan.steps)
+            val byRoutine = io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(c).all.value
+                .any { r -> r.on && r.steps.any { it.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.WAYPOINT } }
+            io.github.excusemi.pulsesquared.waypoints.WaypointsSection.visible(io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.store(c).count(), byRoutine)
         }.getOrDefault(false)
-        return SearchData(sources, routines, whiles, conditions, plugins, places, slots, available, icons, waypoints)
+        val routines = runCatching {
+            io.github.excusemi.pulsesquared.routine.live.LiveRoutines.install(c)
+            val env = io.github.excusemi.pulsesquared.ui.routine.RoutineData.env(c)
+            val say = io.github.excusemi.pulsesquared.ui.routine.RoutineSay(c.resources)
+            io.github.excusemi.pulsesquared.ui.routine.RoutineData.rows(c, env, watch).map { SearchRoutine(it.routine.id, it.title, it.sentence, say.group(it.group)) }
+        }.getOrDefault(emptyList())
+        return SearchData(whiles, conditions, plugins, places, slots, available, icons, waypoints = waypoints, routines = routines)
     }
 }
 

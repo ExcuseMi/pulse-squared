@@ -1,0 +1,339 @@
+package io.github.excusemi.pulsesquared.routine.engine
+
+import io.github.excusemi.pulsesquared.routine.model.Call
+import io.github.excusemi.pulsesquared.routine.model.Health
+import io.github.excusemi.pulsesquared.routine.model.Otherwise
+import io.github.excusemi.pulsesquared.routine.model.Part
+import io.github.excusemi.pulsesquared.routine.model.Routine
+import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
+import io.github.excusemi.pulsesquared.routine.model.RoutineIds
+import io.github.excusemi.pulsesquared.routine.model.Shape
+import io.github.excusemi.pulsesquared.routine.model.StepCall
+import io.github.excusemi.pulsesquared.routine.model.StepDef
+import io.github.excusemi.pulsesquared.routine.model.TriggerDef
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * What a step is given. [silent]: an earlier routine of the same wake already alerted, this one goes in quietly.
+ * [update]: the occurrence changed (a phone notification updated): the step replaces what it did, without an alert.
+ */
+data class StepContext(
+    val routine: Routine,
+    val run: String,
+    val occurrence: Occurrence,
+    val trigger: TriggerDef,
+    val watch: String,
+    val values: Map<String, String>,
+    val silent: Boolean = false,
+    val update: Boolean = false,
+    val causedBy: String? = null,
+)
+
+/** What a step did: [code] an English reason ("sent", "queued_for_link", "paused"), [message] the watch's id of it. */
+data class StepOutcome(val ok: Boolean, val code: String, val message: Int? = null, val alerted: Boolean = false) {
+    companion object {
+        fun done(code: String = "done", message: Int? = null, alerted: Boolean = false) = StepOutcome(true, code, message, alerted)
+        fun failed(code: String) = StepOutcome(false, code)
+    }
+}
+
+/** The engine's world: the routines, the declarations, conditions, steps, the alarm and the log. Tests give their own. */
+interface RoutineEnv {
+    fun now(): Long
+    fun routines(): List<Routine>
+    val catalog: RoutineCatalog
+    fun health(r: Routine): Health
+
+    /** Whether condition [call] holds on [watch] now; null when unknown (it then does not hold a routine back). */
+    fun holds(call: Call, watch: String): Boolean?
+
+    /** When [call]'s value next changes by the clock alone (a time window's edge); null when it does not. */
+    fun nextEdge(call: Call, now: Long): Long? = null
+
+    /** The provider's own filter on a fire (an app chip's people and words); true by default. */
+    fun accepts(r: Routine, trigger: TriggerDef, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean = true
+
+    suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome
+
+    /** Takes what occurrence [o] put on the watch off it (its moment left the feed before its deadline). */
+    suspend fun retract(o: Occurrence) {}
+
+    /** The one alarm: wake the engine at [at] (null: nothing planned). */
+    fun schedule(at: Long?)
+
+    /** An App log line: English, ids and codes only. */
+    fun log(line: String)
+
+    /** A run was recorded (the app emits its event). */
+    fun recorded(r: Run) {}
+
+    /** How deep in a chain of reactions the event [causedBy] is. */
+    fun depth(causedBy: String?): Int = 0
+}
+
+/**
+ * Runs the routines: occurrences of their triggers fire once each, are held by a condition and wait or are skipped,
+ * expire at their deadline, and run their steps in order. Every outcome is a [Run] record and one App log line with
+ * ids and codes only. All calls are serial; the occurrence's claim makes a fire happen once even across processes.
+ */
+class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
+    private val lock = Mutex()
+    private val recent = HashMap<String, ArrayDeque<Long>>()
+
+    /** A MOMENT trigger's provider published its upcoming moments (replacing the ones before). */
+    suspend fun publish(trigger: String, moments: List<Moment>) = lock.withLock {
+        state.putFeed(trigger, RoutinePlanner.encodeFeed(moments))
+        replanLocked()
+        wakeLocked()
+    }
+
+    /** The routines or the providers changed: plan again and fire what is due (a routine turned on inside its late window). */
+    suspend fun replan() = lock.withLock {
+        replanLocked()
+        wakeLocked()
+    }
+
+    /** The alarm, the 15-min safety net, or a fact that changed: fire what is due, recheck what waits. */
+    suspend fun wake() = lock.withLock { wakeLocked() }
+
+    /** An EVENT happened, or a MIRROR began or changed. */
+    suspend fun fire(trigger: String, f: Fire) = lock.withLock {
+        val def = env.catalog.trigger(trigger) ?: return@withLock
+        val now = env.now()
+        val batch = Batch()
+        for (r in env.routines()) {
+            if (!r.on || r.trigger.key != trigger) continue
+            if (f.watch != null && !r.isFor(f.watch)) continue
+            if (!RoutinePlanner.matches(def, r.trigger, f.attrs)) continue
+            if (!runCatching { env.accepts(r, def, f.attrs, f.values) }.getOrDefault(true)) continue
+            val health = env.health(r)
+            if (health is Health.Broken) { broken(r, health, f.watch ?: r.watch, now); continue }
+            val watch = r.watch
+            if (def.shape == Shape.MIRROR) {
+                val before = state.occurrences(r.id).filter { it.source == f.key && it.watch == watch && it.end == null && it.state != OccState.CANCELLED }
+                    .maxByOrNull { it.instant }
+                if (before != null) {
+                    when (before.state) {
+                        OccState.FIRED -> { update(r, def, before.copy(values = f.values), f); continue }
+                        OccState.PENDING, OccState.WAITING -> {
+                            val o = before.copy(values = f.values, deadline = f.until ?: before.deadline)
+                            state.put(o)
+                            process(o, def, batch, f.causedBy)
+                            continue
+                        }
+                        // Skipped or expired: a change of the same notification does not try again.
+                        else -> continue
+                    }
+                }
+            }
+            val deadline = f.until ?: if (def.shape == Shape.MIRROR) null else f.at + EVENT_WAIT_MS
+            val o = Occurrence(r.id, watch, trigger, f.key, f.at, 0, f.at, deadline, OccState.PENDING, f.values, causedBy = f.causedBy, changedAt = now)
+            if (state.occurrence(o.id) != null) continue
+            state.put(o)
+            process(o, def, batch, f.causedBy)
+        }
+        scheduleLocked()
+    }
+
+    /** A MIRROR's object is gone (the notification removed), or an EVENT's thing ended: what waits for it stops. */
+    suspend fun end(trigger: String, key: String) = lock.withLock {
+        val now = env.now()
+        for (o in state.occurrences().filter { it.trigger == trigger && it.source == key && it.end == null }) {
+            when {
+                o.state == OccState.WAITING -> {
+                    val gone = o.copy(state = OccState.EXPIRED, end = now, changedAt = now)
+                    if (state.claim(o.id, setOf(OccState.WAITING), gone)) record(o, RunEnd.EXPIRED, null, "ended", now)
+                }
+                o.state == OccState.PENDING -> state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.CANCELLED, end = now, changedAt = now))
+                else -> state.put(o.copy(end = now))
+            }
+        }
+        scheduleLocked()
+    }
+
+    private suspend fun replanLocked() {
+        val now = env.now()
+        val routines = env.routines()
+        val healthy = HashMap<String, Boolean>()
+        for (r in routines) {
+            val h = env.health(r)
+            healthy[r.id] = h !is Health.Broken
+            if (r.on && h is Health.Broken) broken(r, h, r.watch, now)
+        }
+        val feeds = state.feeds().mapValues { RoutinePlanner.decodeFeed(it.value) }
+        val plan = RoutinePlanner.plan(routines, env.catalog::trigger, { healthy[it.id] == true }, feeds, state.occurrences(), now)
+        state.delete(plan.delete)
+        plan.put.forEach(state::put)
+        plan.cancel.forEach { o -> state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.CANCELLED, changedAt = now)) }
+        for (o in plan.retract) {
+            if (!state.claim(o.id, setOf(OccState.FIRED), o.copy(state = OccState.CANCELLED, end = now, changedAt = now))) continue
+            env.log("Routine ${o.routine}: occurrence ${o.id} left its feed, its message comes off the watch")
+            runCatching { env.retract(o) }.onFailure { if (it is CancellationException) throw it }
+        }
+        state.prune(now)
+    }
+
+    private suspend fun wakeLocked() {
+        val now = env.now()
+        val batch = Batch()
+        val open = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING)).sortedWith(compareBy({ it.fireAt }, { it.instant }))
+        for (o in open) {
+            if (o.state == OccState.PENDING && o.fireAt > now) continue
+            val def = env.catalog.trigger(o.trigger)
+            if (def == null) {
+                state.claim(o.id, setOf(o.state), o.copy(state = OccState.CANCELLED, changedAt = now))
+                continue
+            }
+            // Due while the phone could not run it, and now past its late window: missed, once.
+            if (o.state == OccState.PENDING && o.deadline != null && now > o.deadline) {
+                if (state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.MISSED, changedAt = now))) record(o, RunEnd.MISSED, null, "late", now)
+                continue
+            }
+            process(o, def, batch, o.causedBy)
+        }
+        scheduleLocked()
+    }
+
+    /** The occurrences that fire in one go: the first to alert buzzes, the rest go in silently. */
+    private class Batch { var alerted = false }
+
+    private suspend fun process(o: Occurrence, def: TriggerDef, batch: Batch, causedBy: String?) {
+        val now = env.now()
+        val r = env.routines().firstOrNull { it.id == o.routine }
+        if (r == null || !r.on || r.trigger.key != o.trigger) {
+            state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.CANCELLED, changedAt = now))
+            return
+        }
+        val health = env.health(r)
+        if (health is Health.Broken) {
+            state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.CANCELLED, changedAt = now))
+            broken(r, health, o.watch, now)
+            return
+        }
+        if (env.depth(causedBy) + 1 > MAX_DEPTH) {
+            if (state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.TOO_DEEP, null, "chain", now)
+            return
+        }
+        val held = r.conditions.withIndex().firstOrNull { (_, c) ->
+            val h = runCatching { env.holds(c.call, o.watch) }.getOrNull() ?: return@firstOrNull false
+            if (c.not) h else !h
+        }
+        if (held != null) {
+            val part = Part.Condition(held.index)
+            val why = "condition:${held.value.call.key}"
+            val otherwise = r.otherwise ?: def.defaultOtherwise
+            val waitUntil = waitDeadline(o, otherwise)
+            when {
+                otherwise is Otherwise.Wait && (waitUntil == null || now <= waitUntil) -> {
+                    if (o.state == OccState.PENDING &&
+                        state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.WAITING, changedAt = now))) record(o, RunEnd.HELD, part, why, now)
+                }
+                o.state == OccState.WAITING -> {
+                    if (state.claim(o.id, setOf(OccState.WAITING), o.copy(state = OccState.EXPIRED, changedAt = now))) record(o, RunEnd.EXPIRED, part, why, now)
+                }
+                else -> if (state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.SKIPPED, part, why, now)
+            }
+            return
+        }
+        if (def.shape != Shape.MIRROR && !take(r.id, now)) {
+            if (state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.RATE, null, "rate", now)
+            return
+        }
+        val runId = RoutineIds.run()
+        // The claim: only the one that moves it to FIRED runs the steps, and it is marked before the first step.
+        if (!state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.FIRED, run = runId, changedAt = now))) return
+        val steps = runSteps(r, def, o, runId, StepContext(r, runId, o, def, o.watch, o.values, silent = batch.alerted, causedBy = causedBy), batch)
+        val failed = steps.firstOrNull { it.ok == false }
+        record(o, if (failed == null) RunEnd.FIRED else RunEnd.FAILED_STEP, failed?.let { Part.Step(it.step) }, failed?.code.orEmpty(), now, runId, steps)
+    }
+
+    private suspend fun update(r: Routine, def: TriggerDef, o: Occurrence, f: Fire) {
+        state.put(o)
+        val ctx = StepContext(r, o.run ?: RoutineIds.run(), o, def, o.watch, o.values, silent = true, update = true, causedBy = f.causedBy)
+        runSteps(r, def, o, ctx.run, ctx, Batch().apply { alerted = true }, log = false)
+    }
+
+    private suspend fun runSteps(r: Routine, def: TriggerDef, o: Occurrence, runId: String, ctx0: StepContext, batch: Batch, log: Boolean = true): List<StepRecord> {
+        val out = mutableListOf<StepRecord>()
+        var stopped = false
+        for (s in r.steps) {
+            if (stopped) { out += StepRecord(s.id, null, "not_run"); continue }
+            val sd = env.catalog.step(s.call.key)
+            val res = when {
+                sd == null -> StepOutcome.failed("step_gone")
+                else -> try {
+                    env.step(s, sd, ctx0.copy(silent = batch.alerted))
+                } catch (e: CancellationException) { throw e } catch (e: Throwable) { StepOutcome.failed("thrown:" + e.javaClass.simpleName) }
+            }
+            if (res.alerted) batch.alerted = true
+            out += StepRecord(s.id, res.ok, res.code, res.message)
+            if (log) env.log("Routine ${r.id} $runId step ${s.id} ${s.call.key}: ${if (res.ok) "done" else "failed"}, ${res.code}")
+            if (!res.ok && s.stopOnFail) stopped = true
+        }
+        return out
+    }
+
+    private fun waitDeadline(o: Occurrence, otherwise: Otherwise): Long? {
+        val max = (otherwise as? Otherwise.Wait)?.maxMinutes?.let { (if (o.state == OccState.WAITING) o.changedAt else env.now()) + it * RoutinePlanner.MIN }
+        return listOfNotNull(o.deadline, max).minOrNull()
+    }
+
+    private fun broken(r: Routine, h: Health, watch: String, now: Long) {
+        val why = h.problems.joinToString(",") { it.code }
+        val last = state.runs(r.id, 1).firstOrNull()
+        if (last?.end == RunEnd.BROKEN && last.why == why) return
+        val run = Run(RoutineIds.run(), r.id, watch, now, "", RunEnd.BROKEN, h.problems.firstOrNull()?.part, why)
+        state.addRun(run)
+        env.log("Routine ${r.id} ${run.id}: broken ($why)")
+        runCatching { env.recorded(run) }
+    }
+
+    private fun record(o: Occurrence, end: RunEnd, part: Part?, why: String, now: Long, id: String = RoutineIds.run(), steps: List<StepRecord> = emptyList()) {
+        val run = Run(id, o.routine, o.watch, now, o.id, end, part, why, steps, o.values)
+        state.addRun(run)
+        val where = when (part) {
+            is Part.Condition -> " (condition ${part.index + 1}: ${why.removePrefix("condition:")})"
+            is Part.Step -> " (step ${part.id}: $why)"
+            else -> if (why.isNotEmpty()) " ($why)" else ""
+        }
+        val tail = if (end == RunEnd.FIRED) ", ${steps.size} step(s)" else ""
+        env.log("Routine ${o.routine} $id: ${end.code}$where$tail, occurrence ${o.id}")
+        runCatching { env.recorded(run) }
+    }
+
+    private fun scheduleLocked() {
+        val now = env.now()
+        val open = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING))
+        val routines by lazy { env.routines().associateBy { it.id } }
+        val times = open.mapNotNull { o ->
+            when (o.state) {
+                OccState.PENDING -> o.fireAt
+                else -> {
+                    val r = routines[o.routine]
+                    val otherwise = r?.otherwise ?: env.catalog.trigger(o.trigger)?.defaultOtherwise ?: Otherwise.Skip
+                    val edges = r?.conditions?.mapNotNull { c -> runCatching { env.nextEdge(c.call, now) }.getOrNull() }.orEmpty()
+                    (edges + listOfNotNull(waitDeadline(o, otherwise)?.plus(1))).minOrNull()
+                }
+            }
+        }
+        env.schedule(times.minOrNull()?.coerceAtLeast(now))
+    }
+
+    @Synchronized private fun take(id: String, now: Long): Boolean {
+        val q = recent.getOrPut(id) { ArrayDeque() }
+        while (q.isNotEmpty() && q.first() < now - 60_000) q.removeFirst()
+        if (q.size >= PER_MINUTE) return false
+        q.addLast(now)
+        return true
+    }
+
+    companion object {
+        const val PER_MINUTE = 6
+        const val MAX_DEPTH = 5
+
+        /** An EVENT without its own deadline waits at most this long for its conditions. */
+        const val EVENT_WAIT_MS = 12 * 3_600_000L
+    }
+}

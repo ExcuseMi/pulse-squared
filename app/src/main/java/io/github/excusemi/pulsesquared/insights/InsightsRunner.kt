@@ -250,7 +250,7 @@ object InsightsRunner {
         return outcome
     }
 
-    private fun patternLog(pattern: String) = io.github.excusemi.pulsesquared.providers.core.SourcePipeline.patternLog(pattern)
+    private fun patternLog(pattern: String) = io.github.excusemi.pulsesquared.notifications.BuzzPattern.logId(pattern)
 
     /** Null when the text reached the watch by [pattern], else why not (for the log line). */
     private suspend fun send(app: Context, t: WatchText, pattern: String): String? {

@@ -212,7 +212,7 @@ object WatchSettingRegistry {
      * canonical values; else the first refusal, naming its key.
      */
     fun checkAll(values: Map<String, Any?>, watchName: String? = null): SettingsCheck {
-        if (values.isEmpty()) return SettingsCheck.Refused(io.github.excusemi.pulsesquared.plugin.api.FailReason.INVALID, "no setting named")
+        if (values.isEmpty()) return SettingsCheck.Refused(io.github.excusemi.pulsesquared.plugin.api.FailReason.INVALID, io.github.excusemi.pulsesquared.log.StepReasons.NO_SETTING_NAMED)
         val ok = LinkedHashMap<String, Any>()
         for ((key, raw) in values) {
             val setting = find(key) ?: return SettingsCheck.Refused(io.github.excusemi.pulsesquared.plugin.api.FailReason.NOT_SUPPORTED, "$key: unknown setting")
@@ -237,7 +237,7 @@ object WatchSettingRegistry {
         return when (t) {
             is SettingType.Choice -> {
                 val w = (raw as? String)?.let(::word)
-                if (w != null && w in t.values) SettingCheck.Ok(w) else SettingCheck.Refused("allowed values: " + t.values.joinToString(", "))
+                if (w != null && w in t.values) SettingCheck.Ok(w) else SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.allowedValues(t.values.joinToString(", ")))
             }
             is SettingType.Whole -> {
                 val n = when (raw) {
@@ -246,24 +246,24 @@ object WatchSettingRegistry {
                     else -> null
                 }
                 when {
-                    n == null -> SettingCheck.Refused("a whole number is needed")
-                    n !in t.range -> SettingCheck.Refused("allowed range: ${t.range.first} to ${t.range.last}")
-                    t.only != null && n !in t.only -> SettingCheck.Refused("allowed values: " + t.only.sorted().joinToString(", "))
+                    n == null -> SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.WHOLE_NUMBER)
+                    n !in t.range -> SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.allowedRange(t.range.first, t.range.last))
+                    t.only != null && n !in t.only -> SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.allowedValues(t.only.sorted().joinToString(", ")))
                     else -> SettingCheck.Ok(n)
                 }
             }
             SettingType.Bool -> when (if (raw is String) raw.trim().lowercase() else raw) {
                 true, "true", "on" -> SettingCheck.Ok(true)
                 false, "false", "off" -> SettingCheck.Ok(false)
-                else -> SettingCheck.Refused("true or false is needed")
+                else -> SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.TRUE_OR_FALSE)
             }
             SettingType.Time -> {
                 val m = HhMm.minutes(raw as? String)
-                if (m != null) SettingCheck.Ok(HhMm.of(m)) else SettingCheck.Refused("a time like 07:30 is needed")
+                if (m != null) SettingCheck.Ok(HhMm.of(m)) else SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.TIME_NEEDED)
             }
             SettingType.Date -> {
                 val d = (raw as? String)?.trim()?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
-                if (d != null && d.year in 1900..2100) SettingCheck.Ok(d.toString()) else SettingCheck.Refused("a date like 1990-04-21 is needed")
+                if (d != null && d.year in 1900..2100) SettingCheck.Ok(d.toString()) else SettingCheck.Refused(io.github.excusemi.pulsesquared.log.StepReasons.DATE_NEEDED)
             }
         }
     }

@@ -68,3 +68,16 @@ object AssociationResult {
         return true
     }
 }
+
+/**
+ * One pairing reports its watch twice: the chooser's answer, then the bond broadcast (the only report on some ROMs).
+ * Only the first report of an address goes on, so one new pairing asks "Which watch is this?" once; [newPairing]
+ * (Add a watch tapped) lets the next pairing through again.
+ */
+class PairingReports {
+    private val seen = mutableSetOf<String>()
+
+    @Synchronized fun first(address: String): Boolean = seen.add(address.uppercase())
+
+    @Synchronized fun newPairing() = seen.clear()
+}

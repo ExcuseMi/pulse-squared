@@ -20,26 +20,19 @@ object JsApi {
     data class Member(val declaration: String, val doc: String)
 
     /** An action a plugin may call, with the permission it needs ([permissionOf]). */
-    const val NOTIFY = "watch.notify"
     const val SET_SETTING = "watch.setSetting"
     const val PHONE_NOTIFY = "phone.notify"
 
-    /** `watch.notify`'s kinds (option `kind`, default generic): how the watch shows it. */
-    val NOTIFY_KINDS: Map<String, NotificationKind> = linkedMapOf(
-        "generic" to NotificationKind.GENERIC, "calendar" to NotificationKind.CALENDAR, "email" to NotificationKind.EMAIL,
-        "message" to NotificationKind.MESSAGE, "call" to NotificationKind.CALL,
-    )
-
-    /** The longest source line (`watch.notify` option `app`); some watches show about 10 characters. */
-    const val APP_MAX = 20
-
-    /** The permission of action [name] with its arguments: `watch.notify`, `watch.setSetting:<setting key>`. */
+    /** The permission of action [name] with its arguments: `phone.notify`, `watch.setSetting:<setting key>`. */
     fun permissionOf(name: String, settingId: String?): String = if (name == SET_SETTING) "$SET_SETTING:$settingId" else name
 
     val members = listOf(
         Member(
             "declare function on<K extends EventKind>(kind: K, handler: (event: PulseSquaredEvent) => void): void;",
-            "Runs handler for each event of kind. Needs that kind under permissions.events in manifest.yaml.",
+            "Runs handler for each event of kind. Needs that kind under permissions.events in manifest.yaml, but the locale events and the plugin's own " +
+                "(plugin interface ${JsLifecycle.SINCE}): PLUGIN_STARTED once per instance each time it starts (turned on, installed or updated, the app started, " +
+                "its watches changed), SETTINGS_CHANGED once per instance when the person changes one of its settings (fields.key the setting's key, never its " +
+                "value; a per-watch setting has watch and reaches only that watch's instance).",
         ),
         Member(
             "declare function on(kind: `plugin:${'$'}{string}`, handler: (message: PluginMessage) => void): void;",
@@ -56,34 +49,41 @@ object JsApi {
         ),
         Member(
             "declare const watch: {\n" +
-                "  /** Shows a notification on the watch the event is about (the connected one for an event about no watch, such as a phone event; with several watches at once, the watch of this instance): kind how the watch shows it (default \"generic\"), app its source line (default the plugin's name; at most ${APP_MAX} characters, some watches show about 10). It goes through the person's settings of its source (on, remind on watch or phone, the When rule, the wait limit, skip words): source one of manifest.yaml provides.sources (default: the first declared, or the plugin's own source when it declares none), key makes it one message (given once per watch within 24 h), deadline (epoch ms or a Date) when it is of no use any more. Needs permission watch.notify. */\n" +
-                "  notify(title: string, message: string, options?: ActionOptions & { kind?: ${union(NOTIFY_KINDS.keys.toList())}; app?: string; source?: string; key?: string; deadline?: number | Date }): void;\n" +
                 "  /** Changes one watch setting by its catalog key. Needs permission watch.setSetting:<id>. */\n" +
                 "  setSetting(id: string, value: string | number | boolean, options?: ActionOptions): void;\n" +
-                "  /** Plays beats as notifications: each a gap in ms after the one before (${JsRhythm.MIN_GAP_MS} to ${JsRhythm.MAX_GAP_MS}; the first may be 0) or {gap, buzz: true} for the call buzz without a beep. At most ${JsRhythm.MAX_BEATS} beats and ${JsRhythm.MAX_TOTAL_MS / 1000} s; the timing is rough. Permission watch.notify; at most ${JsRhythm.BEATS_PER_MINUTE} beats a minute and ${JsRhythm.BEATS_PER_HOUR} an hour (its own limit); a new rhythm stops the one playing. */\n" +
-                "  rhythm(beats: Array<number | { gap: number; buzz?: boolean }>, options?: ActionOptions & { title?: string; source?: string }): void;\n" +
                 "};",
             "Asks the app for watch actions. They run after the handler returns, through the app's watch queue, as " +
                 "requests with this plugin as actor (PLUGIN, kind USER) and the reason given.",
         ),
         Member(
-            "declare const sources: {\n" +
-                "  /** This plugin skipped a message of source itself (its own filter: a skipped repo): reason a few words (at most ${JsSources.REASON_MAX} characters), never a title or text. Shown in the source's recent outcomes and the App log; no permission. */\n" +
-                "  skipped(source: string, reason: string): void;\n" +
-                "  /** The person's setup of source on watch (default: the watch of this instance or of the last event); null for an unknown source. wait in minutes, -1 until its deadline; fields the source's own settings by key. */\n" +
-                "  setup(source: string, watch?: string): Readonly<{ on: boolean; remindOn: \"watch\" | \"phone\" | \"both\"; wait: number; fields: Readonly<Record<string, string>>; isDefault: boolean }> | null;\n" +
+            "declare const facts: {\n" +
+                "  /** Sets this plugin's fact id (one of manifest.yaml provides.facts) to a value of its type (bool true or false, number, text, enum one of its options, time epoch ms or a Date), or null when not known (a condition on it then does not hold a routine back). validMinutes: how long it holds (default the manifest's validMinutes, else until the next set; at most ${ManifestRoutines.MAX_VALID_MINUTES}). Kept across a restart of the app. Throws for an undeclared id or a value of another type. */\n" +
+                "  set(id: string, value: boolean | number | string | Date | null, options?: { validMinutes?: number }): void;\n" +
                 "};",
-            "The plugin's notification sources (manifest.yaml provides.sources, plugin interface 0.4.18). The person sets each " +
-                "one up in the app (Watch > Sources): every watch.notify goes through those settings.",
+            "The plugin's facts (manifest.yaml provides.facts, plugin interface ${ManifestRoutines.SINCE}): the conditions it declares under provides.conditions compare them " +
+                "(op lt, gt, eq, in; within for a time fact: at most the param's minutes ahead, a passed one counting while the fact holds). A change is an App log line and waiting routines are checked again.",
         ),
         Member(
-            "declare const conditions: {\n" +
-                "  /** Sets this plugin's fact id (one of manifest.yaml provides.conditions): true, false, or null when not known (a rule then uses its base value, never \"no\"). validMinutes: how long it holds (default: the manifest's validMinutes, else until the next set; at most ${ManifestCondition.MAX_VALID_MINUTES}). Throws for an undeclared id or another value. No permission. */\n" +
-                "  set(id: string, value: boolean | null, options?: { validMinutes?: number }): void;\n" +
+            "declare const moments: {\n" +
+                "  /** Replaces the feed of moment trigger (one of manifest.yaml provides.moments) with list, at least 48 h ahead: each {key, at, end?, attrs?, values?}. key is the plugin's own identity of the thing; the same key and instant is the same occurrence (a moment moved within the trigger's tolerance too). attrs tags it for the routine's params ({param: [option ids]}); values are its {placeholders} (time as epoch ms). At most ${JsRoutines.MAX_MOMENTS}. */\n" +
+                "  publish(trigger: string, list: Array<{ key: string; at: number | Date; end?: number | Date; attrs?: Record<string, string[]>; values?: Record<string, string | number> }>): void;\n" +
                 "};",
-            "The plugin's facts for the person's When rules (manifest.yaml provides.conditions, plugin interface ${ManifestCondition.SINCE}). The person " +
-                "picks them in a custom rule under \"From your providers\", under the plugin's name. A change is an App log line and the rules are checked " +
-                "again; while the plugin is off its facts are unknown.",
+            "The plugin's moments (manifest.yaml provides.moments, plugin interface ${ManifestRoutines.SINCE}): the app schedules each routine on one, takes off its lead and fires it once per occurrence, " +
+                "also when the phone sleeps. The plugin never sends to the watch itself.",
+        ),
+        Member(
+            "declare const options: {\n" +
+                "  /** The options of dynamic enum param of trigger (dynamic: true), each {id, label} in the app's language; given again after a start or a change. At most ${JsRoutines.MAX_OPTIONS}. */\n" +
+                "  set(trigger: string, param: string, list: Array<{ id: string; label: string }>): void;\n" +
+                "};",
+            "The choices of a param that the plugin knows only at run time (a tradition's prayers). A routine keeps the picked ones with their labels.",
+        ),
+        Member(
+            "declare const routines: {\n" +
+                "  /** The args of the routines that are on with trigger: one object per routine, each param by its id (a text, or a list of ids for an enum). For params with match: plugin (a threshold or a check time the plugin works with). */\n" +
+                "  uses(trigger: string): ReadonlyArray<Readonly<Record<string, string | string[]>>>;\n" +
+                "};",
+            "What the person's routines ask of this plugin's triggers, read when the plugin works out its fires.",
         ),
         Member(
             "declare const content: {\n" +
@@ -94,28 +94,28 @@ object JsApi {
         ),
         Member(
             "declare const actions: {\n" +
-                "  /** Handles action id (one of manifest.yaml provides.actions) when one of the person's bindings runs it. params: the person's field values by key (a number field as a number, a boolean field as true or false); ctx: { watch, trigger, binding }. Return (or resolve to) a short result text; throw to fail it. The app waits at most ${io.github.excusemi.pulsesquared.plugin.api.ActionSpec.TIMEOUT_MS / 1000} s. What the handler does with watch.* or phone.* needs their own permissions. */\n" +
+                "  /** Handles action id (one of manifest.yaml provides.actions) when a routine's step runs it. params: the step's args by param id (a number or duration as a number, a switch as true or false, else a text); ctx: { watch, trigger, binding } (binding the routine's id). Return (or resolve to) a short result text; throw to fail it. The app waits at most ${io.github.excusemi.pulsesquared.plugin.api.ActionSpec.TIMEOUT_MS / 1000} s. */\n" +
                 "  on(id: string, handler: (params: Record<string, string | number | boolean>, ctx: { watch: string | null; trigger: string; binding: string }) => string | void | Promise<string | void>): void;\n" +
                 "};",
-            "The plugin's actions for the person's bindings (manifest.yaml provides.actions, plugin interface ${ManifestAction.SINCE}): on the Watch tab under " +
-                "Automations the person picks a trigger (the watch button, arriving home, a fact turning true, ...) and adds actions to it, this plugin's among them. " +
-                "A binding must involve the watch, in its trigger or another action. Each run and its result is an App log line.",
+            "The plugin's steps for routines (manifest.yaml provides.actions, plugin interface ${ManifestRoutines.SINCE}). Each run and its result is an App log line.",
         ),
         Member(
             "declare const triggers: {\n" +
-                "  /** Fires trigger id (one of manifest.yaml provides.triggers): the person's bindings on it run. fields: values the actions use as {name} placeholders (\"{who} is at the door\"); with declared fields only those, at most ${io.github.excusemi.pulsesquared.plugin.api.TriggerSpec.MAX_FIELDS}, each a text, number or true/false (as text, cut at ${io.github.excusemi.pulsesquared.plugin.api.TriggerSpec.VALUE_MAX}). They are never logged. options.watch: the watch it is about (default this plugin's watch, else the connected one). Throws for an undeclared id or field. Inside a handler or timer only. No permission. */\n" +
-                "  fire(id: string, fields?: Record<string, string | number | boolean> | null, options?: { watch?: string }): void;\n" +
+                "  /** Fires event or mirror trigger (one of manifest.yaml provides.triggers): the routines on it run. key is the thing's own identity (fired once per key); attrs tags it for the routines' params; values are its {placeholders}; until when it is of no use any more; watch the watch it is about. */\n" +
+                "  fire(trigger: string, f: { key: string; attrs?: Record<string, string[]>; values?: Record<string, string | number>; until?: number | Date; watch?: string }): void;\n" +
+                "  /** A mirror trigger's thing with key changed: what the routines put on the watch is changed in place. */\n" +
+                "  update(trigger: string, f: { key: string; attrs?: Record<string, string[]>; values?: Record<string, string | number>; until?: number | Date }): void;\n" +
+                "  /** The thing with key is over (a mirror: gone, its message is taken off the watch). */\n" +
+                "  end(trigger: string, key: string): void;\n" +
                 "};",
-            "The plugin's triggers for the person's bindings (manifest.yaml provides.triggers, plugin interface ${ManifestTrigger.SINCE}): on the Watch tab under " +
-                "Automations the person picks one as a trigger, under the plugin's name, and adds actions to it. A binding on it needs an action on the watch " +
-                "(a buzz, a message, a setting). Each fire is an App log line and a TRIGGER_FIRED event with the field names, never the values.",
+            "The plugin's triggers (manifest.yaml provides.triggers, plugin interface ${ManifestRoutines.SINCE}). Each fire is an App log line with the trigger and the key's routine, never the values.",
         ),
         Member(
             "declare const calendars: {\n" +
                 "  /** Publishes this plugin's calendar id (one of manifest.yaml provides.calendars) with all its events, replacing the ones before; name its name (default the manifest's). At most ${CalendarEvent.MAX_EVENTS} events; throws for an undeclared id or a bad event. Inside a handler or timer only. No permission. */\n" +
                 "  publish(id: string, name: string | null, events: Array<{ id: string; title: string; start: number | Date; end?: number | Date; allDay?: boolean; location?: string; reminders?: number[]; todo?: boolean }>): void;\n" +
                 "};",
-            "The plugin's calendars (manifest.yaml provides.calendars, plugin interface ${ManifestCondition.SINCE}). An event has the shape calendar.events gives: " +
+            "The plugin's calendars (manifest.yaml provides.calendars, plugin interface 0.4.19). An event has the shape calendar.events gives: " +
                 "id (unique in the calendar), title, start and end (epoch milliseconds or a Date; end excluded, an all-day event from local midnight), allDay, location, " +
                 "reminders (minutes before the start) and todo (a to-do due at start; end may be left out). The calendar shows in Manage calendars with the plugin's name " +
                 "and gets reminders on the watch and the \"In an event of\" fact like the person's own calendars; it is not in calendar.events of plugins.",
@@ -176,9 +176,22 @@ object JsApi {
                 "  set(key: string, value: any): void;\n" +
                 "  remove(key: string): void;\n" +
                 "  keys(): string[];\n" +
+                "  /** The same calls on one store of all this plugin's instances (plugin interface ${JsLifecycle.SINCE}), apart from storage's own: with several watches at once each instance has its own storage, this one they share. */\n" +
+                "  readonly shared: { get(key: string): any; set(key: string, value: any): void; remove(key: string): void; keys(): string[] };\n" +
                 "};",
-            "This plugin's own store (${JsStorage.MAX_BYTES / 1024 / 1024} MB, a value ${JsStorage.MAX_VALUE / 1024 / 1024} MB, ${JsStorage.MAX_KEYS} keys of at most ${JsStorage.MAX_KEY} characters): kept across restarts and in Export " +
+            "This plugin's own store, and storage.shared (each ${JsStorage.MAX_BYTES / 1024 / 1024} MB, a value ${JsStorage.MAX_VALUE / 1024 / 1024} MB, ${JsStorage.MAX_KEYS} keys of at most ${JsStorage.MAX_KEY} characters): kept across restarts and in Export " +
                 "data, so never a token (use a setting of type secret). Needs permissions.storage: true in manifest.yaml.",
+        ),
+        Member(
+            "declare const plugin: Readonly<{\n" +
+                "  /** This plugin's id as the app writes it: \"js:\" + the id of manifest.yaml (\"js:calories\"), the plugin field of its food entries. */\n" +
+                "  id: string;\n" +
+                "  /** The version of manifest.yaml. */\n" +
+                "  version: string;\n" +
+                "  /** The watch this instance runs for (several watches at once): id as in context() and event.watch, address its Bluetooth address (null when unknown), name and model. Null for an instance of no one watch (one watch at a time: it follows the connected watch). */\n" +
+                "  watch: { id: string; address: string | null; name: string; model: string } | null;\n" +
+                "}>;",
+            "Who this plugin and this instance are (plugin interface ${JsLifecycle.SINCE}). No permission.",
         ),
         Member(
             "declare function every(minutes: number, fn: () => void): void;",
@@ -201,7 +214,9 @@ object JsApi {
             "declare function context(): Readonly<{ watches: Array<{ id: string; name: string; model: string; connected: boolean; values: Record<string, any>; settings?: Record<string, any>; profile?: { heightCm?: number; weightKg?: number; birthDate?: string; sex?: \"male\" | \"female\" } }>; phone?: { holiday: boolean; holidayUntil?: string; time?: string; date?: string; day?: string; freeDay?: boolean; dayKind?: \"work\" | \"weekend\" | \"holiday\"; asleep?: boolean; driving?: boolean; areas?: string[]; away?: boolean; dark?: boolean; dnd?: boolean; worn?: boolean } }>;",
             "The app's state now, as its events built it (never a read of the watch): every paired watch with its name, model " +
                 "and connection, and its values of the kinds under permissions.reads in manifest.yaml (approved by the person), " +
-                "by key (watch.battery, health.steps_today, ...; with STEPS health.kcal_today, the watch's energy of today so far in kcal, new after each read of the watch (WATCH_VALUES_CHANGED; WATCH_HEALTH_READ_DONE after a health read); with PHONE_LOCATION phone.location, {latitude, longitude} to 2 decimals, about 1 km). A value the watch did not give is left out. With WATCH_SETTINGS " +
+                "by key (watch.battery, health.steps_today, ...; with STEPS health.kcal_today, the watch's energy of today so far in kcal, new after each read of the watch (WATCH_VALUES_CHANGED; WATCH_HEALTH_READ_DONE after a health read); " +
+                "every health.* value is of one read, health.recorded_at (watch local time, \"YYYY-MM-DDTHH:MM:SS\"), given with any of them, and the values of today (health.kcal_today, health.steps_today, the active times, the day's heart rate) " +
+                "are of a read of today only: after midnight they are absent until the first read of the day (plugin interface ${JsLifecycle.SINCE}); with PHONE_LOCATION phone.location, {latitude, longitude} to 2 decimals, about 1 km). A value the watch did not give is left out. With WATCH_SETTINGS " +
                 "approved, each watch also has settings: its watch settings by catalog key, as the app last read them (else no settings field). With BODY_PROFILE approved, each watch has profile: the body profile set on the watch (heightCm, weightKg, birthDate \"YYYY-MM-DD\", sex \"male\" or \"female\"; plugin interface 0.4.27), for example for a resting energy estimate (Mifflin-St Jeor); a value not read yet is absent. With PHONE_STATE approved there is also phone: {holiday, holidayUntil} (holiday mode; holidayUntil is the last day, \"YYYY-MM-DD\", absent when it lasts until the person turns it off), " +
                 "and the facts the app's own \"When\" rules use: time (\"HH:MM\"), date (\"YYYY-MM-DD\"), day (\"monday\" ...), freeDay and dayKind (the weekend window or a holiday), " +
                 "asleep, driving, dnd (from the Phone events sources), dark (the sun, as auto light counts it), worn (the connected watch's heart rate or steps of the last 2 hours); " +
@@ -354,7 +369,7 @@ object JsApi {
         appendLine("// pulsesquared.d.ts for JS plugins, plugin interface ${PluginApi.VERSION}.")
         appendLine("// Generated from the Kotlin definitions (plugins/jsruntime JsApi.kt, plugin-api ActivityLog.kt): do not edit.")
         appendLine()
-        appendLine("type EventKind = ${union(EventKind.entries.map { it.name } + JsTexts.LOCALE_KINDS.sorted() + JsCalendar.SOON + JsWorkout.KINDS.sorted())};")
+        appendLine("type EventKind = ${union(EventKind.entries.map { it.name } + JsTexts.LOCALE_KINDS.sorted() + JsLifecycle.KINDS.sorted() + JsCalendar.SOON + JsWorkout.KINDS.sorted())};")
         appendLine("type EventFamily = ${union(EventFamily.entries.map { it.name })};")
         appendLine("type ActorType = ${union(ActorType.entries.map { it.name })};")
         appendLine("type PluginKind = ${union(PluginKind.entries.map { it.name })};")
@@ -495,7 +510,7 @@ object JsApi {
         Triple("kind", "EventKind", "What happened."),
         Triple("family", "EventFamily", "WATCH, PHONE or APP."),
         Triple("actor", "{ type: ActorType; id: string; name: string; kind?: PluginKind }", "Who did or asked it."),
-        Triple("fields", "Readonly<Record<string, string | number | boolean>>", "Its values by key. On WORKOUT_POSITION (a workout with the phone's GPS; needs the person's yes like every event): latitude, longitude (degrees), accuracy (metres, when known) and paused (true while the watch's workout is paused, at most one every 10 s); time is the position's. WORKOUT_STARTED and WORKOUT_STOPPED have none."),
+        Triple("fields", "Readonly<Record<string, string | number | boolean>>", "Its values by key. On SETTINGS_CHANGED: key, the setting's key. On WORKOUT_POSITION (a workout with the phone's GPS; needs the person's yes like every event): latitude, longitude (degrees), accuracy (metres, when known) and paused (true while the watch's workout is paused, at most one every 10 s); time is the position's. WORKOUT_STARTED and WORKOUT_STOPPED have none."),
         Triple("reason", "string | undefined", "The asker's reason, when given. The app's own short change of a setting (heart rate measurement Always from a wake-up window until you are up, then back) has reason \"wake-up\" on its WATCH_SETTING_CHANGE_* and WATCH_SETTING_CHANGED: a plugin that follows the setting can leave it be. A change by Remote help (the developer's signed commands, switched on in App settings) has reason \"remote help\"."),
         Triple("time", "number", "When it was made, epoch milliseconds."),
         Triple("watch", "string | undefined", "The watch it is about, when it is about one."),

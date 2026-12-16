@@ -68,8 +68,8 @@ class WakeUpController(
         /** An alarm rang: the next one is planned. */
         fun replan()
 
-        /** Up in the early window of [alarm] since [up]: it will not ring at its time, the person is told. */
-        fun upInWindow(alarm: Instant, up: Instant) {}
+        /** Up in the early window of [alarm] since [up] ([why]: the sign): it will not ring at its time, the person is told. */
+        fun upInWindow(alarm: Instant, up: Instant, why: String = WakeSleep.PAIR) {}
 
         /** You are awake for [alarm]: the watch is planned again without its backup. */
         fun awake(alarm: Instant) {}
@@ -82,6 +82,9 @@ class WakeUpController(
 
         /** The alarm was stopped, or the awake check answered or missed ([WakeTransitions]): an event for the bindings. */
         fun transition(t: WakeTransition, alarm: Instant, how: String) {}
+
+        /** The wake-up proved the person awake ([WakeSleep.proven]): the sleep state becomes awake. */
+        fun proven(alarm: Instant, why: String) {}
     }
 
     private var wake: Wake = memory.load()
@@ -111,6 +114,8 @@ class WakeUpController(
             WakeEvent.Expire -> WakeUpMachine.expire(old, at) ?: Step(old)
         }
         val new = step.wake
+        // The decision first, then what follows from it (the morning's result, the service, the reads).
+        port.log { clock -> CheckLog.line(old.state, new.state, event, at, clock) }
         if (new != old) {
             wake = new
             // Proof progress is shown at once; it is kept too, but a lost reading only means counting again.
@@ -131,14 +136,14 @@ class WakeUpController(
         if (step.capped) old.state.alarm?.let(port::capped)
         step.missed?.let(port::missed)
         if (new.lastFired != old.lastFired) port.replan()
-        port.log { clock -> CheckLog.line(old.state, s, event, at, clock) }
         if (old.state is WakeState.Early && (s is WakeState.Checking || s is WakeState.AwakeCheck)) {
-            port.upInWindow(s.alarm!!, (s as? WakeState.Checking)?.firstSign ?: at)
+            port.upInWindow(s.alarm!!, (s as? WakeState.Checking)?.firstSign ?: at, WakeSleep.windowWhy(event))
         }
         // Awake (stopped, a sign, the proof): the watch's backup alarm for this morning is taken back (once a morning).
         if (s is WakeState.Checking && old.state !is WakeState.Checking) port.awake(s.alarm)
         if (s is WakeState.AwakeCheck && !old.state.inAwakeHour) port.awake(s.alarm)
         step.awake?.let(port::awake)
+        (old.state.alarm ?: s.alarm)?.let { alarm -> WakeSleep.proven(old.state, event, s)?.let { port.proven(alarm, it) } }
         (old.state.alarm ?: s.alarm)?.let { alarm -> WakeTransitions.of(old.state, event, s, step.capped).forEach { (t, how) -> port.transition(t, alarm, how) } }
         return s
     }
@@ -176,4 +181,54 @@ object WakeTransitions {
         }
         if (old is WakeState.AwakeCheck && ringing(new)) add(WakeTransition.AWAKE_CHECK_MISSED to "NO_ANSWER")
     }
+}
+
+/**
+ * The wake-up and the sleep state agree. While the wake-up runs it alone says awake ([holds]: the sleep detection's
+ * readings are left out), and its proof, an answer to the awake check or a clear sign in it makes the sleep state awake
+ * ([proven]). Turned off without the proof, snoozed or stopped on the watch is no proof. Pure.
+ */
+object WakeSleep {
+    /** Why the wake-up decides awake now; null: idle, the sleep detection decides. */
+    fun holds(s: WakeState): String? = when (s) {
+        WakeState.Idle -> null
+        is WakeState.Early -> "the wake-up alarm's window is open"
+        is WakeState.Buzzing, is WakeState.Ringing, is WakeState.Snoozed -> "the wake-up alarm rings"
+        is WakeState.Checking -> "the check after the wake-up alarm runs"
+        is WakeState.AwakeCheck -> "the wake-up alarm's awake check runs"
+    }
+
+    /**
+     * What the wake-up still needs once the alarm rang, when the Sleep API's night segment or the watch's night read
+     * ends the phone's asleep: those end the sleep record, never the alarm or its checks. Null: idle or the early
+     * window (there the phone's awake counts as up).
+     */
+    fun goesOn(s: WakeState): String? = when (s) {
+        WakeState.Idle, is WakeState.Early -> null
+        is WakeState.Buzzing, is WakeState.Ringing, is WakeState.Snoozed -> "the wake-up alarm goes on until it is stopped"
+        is WakeState.Checking -> "the check after the wake-up alarm goes on"
+        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use"
+    }
+
+    /** What proved the person awake in the step from [old] to [new] by [event]; null: nothing did. */
+    fun proven(old: WakeState, event: WakeEvent, new: WakeState): String? = when {
+        event is WakeEvent.Proof && old is WakeState.Ringing && new !is WakeState.Ringing ->
+            "the alarm's proof done (" + when (event.value) {
+                is WakeUpProof.Sum -> "sum"
+                is WakeUpProof.Steps -> "steps"
+                is WakeUpProof.Upright -> "upright"
+                is WakeUpProof.WatchButton -> "watch button"
+            } + ")"
+        old is WakeState.AwakeCheck && new is WakeState.Idle && event == WakeEvent.Answer -> "answered \"I'm awake\""
+        old is WakeState.AwakeCheck && new is WakeState.Idle && event is WakeEvent.Sign ->
+            "a sign of being up in the awake check" + event.what.let { if (it.isBlank()) "" else " ($it)" }
+        old is WakeState.Early && (new is WakeState.Checking || new is WakeState.AwakeCheck) -> "up in the window (${windowWhy(event)})"
+        else -> null
+    }
+
+    const val PAIR = "two kinds of sign"
+
+    /** What made the person up in the early window: a known awake names itself, else two kinds of sign. */
+    fun windowWhy(event: WakeEvent): String =
+        (event as? WakeEvent.Sign)?.takeIf { it.kind == SignKind.AWAKE }?.what?.ifBlank { null } ?: PAIR
 }

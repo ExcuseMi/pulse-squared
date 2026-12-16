@@ -2,9 +2,6 @@
 <resources>
     <string name="today_battery">Batterij</string>
     <string name="today_last_night">Afgelopen nacht</string>
-    <string name="today_night_of">Nacht van %1$s</string>
-    <string name="today_last_night_missing">afgelopen nacht niet ontvangen van het horloge</string>
-    <string name="today_last_night_waiting">afgelopen nacht staat nog op het horloge: open daar Nightly Recharge om ze te sturen</string>
     <string name="today_score">score %1$d van 100</string>
     <string name="today_no_night_yet">nog geen nacht</string>
     <string name="today_range_week">Week</string>
@@ -138,5 +135,5 @@
     <string name="today_card_trends_line">Grafieken van de afgelopen week of maand</string>
     <string name="today_card_table_line">Deze periode tegenover de vorige</string>
     <string name="today_card_insight_line">Wat deze week opviel</string>
-    <string name="today_card_plugin_line">Een kaart van een plugin</string>
+    <string name="today_card_plugin_line">Een kaart van een plug-in</string>
 </resources>

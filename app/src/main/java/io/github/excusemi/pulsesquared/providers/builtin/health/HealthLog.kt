@@ -9,7 +9,7 @@ object HealthLog {
         HealthSignalKind.BATTERY_LOW -> "watch battery low"
     }
 
-    /** "Health signal resting heart rate higher than usual (watch ab12): sent, 74 bpm, usual 61 bpm (over 71)". */
+    /** "Health signal resting heart rate higher than usual (watch ab12): fired, 74 bpm, usual 61 bpm (over 71)". */
     fun line(watch: String, d: HealthDecision): String =
-        "Health signal ${name(d.kind)} (watch $watch): " + (if (d.sent) "sent, " else "held back, ") + d.why
+        "Health signal ${name(d.kind)} (watch $watch): " + (if (d.sent) "fired, " else "held back, ") + d.why
 }

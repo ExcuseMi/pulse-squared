@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 
 /** The import's preview (changes with their ticks, a login mark, what is left out) and its row in Your data. */
 class SetupImportScreenshotTest : ScreenshotTest() {
-    private val file = """{"pulse_squared_import":1,"title":"Evenings and arriving",
+    private val file = """{"pulse_squared_import":2,"title":"Evenings and arriving",
         "places":[{"name":"Work","lat":51.2194,"lon":4.4025,"radius_m":200}],
         "routines":[{"name":"Arrived safely","on":true,"trigger":{"type":"area_entered","place":"Work"},
             "steps":[{"type":"send_message","way":"telegram","to":"123456789","text":"Arrived at work."}]},
@@ -38,7 +38,7 @@ class SetupImportScreenshotTest : ScreenshotTest() {
         val c = androidx.compose.ui.platform.LocalContext.current
         val plan = remember {
             (SetupFormat.read(file, SetupState(places = listOf(Place("home", "Home", 50.0, 4.0, 150)), watch = "W1", watchRoutines = listOf(light),
-                ways = mapOf("telegram" to true), newPlaceId = { "area:1" })) as SetupRead.Ok).plan
+                newPlaceId = { "area:1" })) as SetupRead.Ok).plan
         }
         val ui = remember { SetupWords.preview(c, plan) }
         var selected by remember { mutableStateOf(plan.all()) }

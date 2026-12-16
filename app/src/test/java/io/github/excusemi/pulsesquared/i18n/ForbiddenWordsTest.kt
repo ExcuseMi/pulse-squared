@@ -54,7 +54,8 @@ class ForbiddenWordsTest {
                 val line = raw.trim()
                 if (line.startsWith("#") || line.isEmpty()) return@mapIndexedNotNull null
                 val value = keyed.find(raw)?.groupValues?.get(1) ?: line
-                if (value.startsWith("[") || ' ' !in value) return@mapIndexedNotNull null
+                // A list or a flow mapping is code: ids and keys.
+                if (value.startsWith("[") || value.trimStart('-', ' ').startsWith("{") || ' ' !in value) return@mapIndexedNotNull null
                 hit(value)?.let { "${rel(f)}:${i + 1} (\"$it\"): $line" }
             }
         }

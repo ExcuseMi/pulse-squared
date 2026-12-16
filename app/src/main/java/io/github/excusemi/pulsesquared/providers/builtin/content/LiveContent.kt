@@ -184,7 +184,7 @@ object LiveContent {
 
     /** World city [slot] of the watch in [zone]: its pick waits in the setting queue with the others, as the World time page sends it. */
     suspend fun worldCity(context: Context, slot: Int, zone: String): WriteOutcome {
-        val id = runCatching { java.time.ZoneId.of(zone).id }.getOrNull() ?: return WriteOutcome.Failed("not a time zone: $zone")
+        val id = runCatching { java.time.ZoneId.of(zone).id }.getOrNull() ?: return WriteOutcome.Failed(io.github.excusemi.pulsesquared.log.StepReasons.notATimeZone(zone))
         val queue = context.appEntry().catalog().queue
         val waiting = io.github.excusemi.pulsesquared.worldtime.WorldTime.decode(queue.of()[io.github.excusemi.pulsesquared.worldtime.WorldTime.QUEUE_ID]?.value as? String).orEmpty()
         val name = io.github.excusemi.pulsesquared.worldtime.WorldZones().choice(id, java.util.Locale.ENGLISH).english

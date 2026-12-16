@@ -72,6 +72,13 @@ object LinkKeeper {
             EventAction("Disconnect") {
                 (ProgressEvents.getPayload("Disconnect") as? BluetoothDevice)?.address?.let { onDropped(app, it) }
             },
+            // The kind of connection is known once the watch is initialized: one by itself ends the wait after a pairing.
+            EventAction("WatchInitializationCompleted") {
+                ProgressEvents.getAddress("WatchInitializationCompleted")?.let { a ->
+                    val automatic = runCatching { io.github.excusemi.pulsesquared.data.repository.Watches.of(a)?.automaticConnect }.getOrNull() == true
+                    io.github.excusemi.pulsesquared.services.ConnectFromWatchNotice.linkUp(app, a, automatic)
+                }
+            },
         ))
     }
 
@@ -105,6 +112,9 @@ object LinkKeeper {
     /** What the last presence event said of [address]: true present, false gone; null before any event. */
     fun presentNow(address: String): Boolean? = address.uppercase().let { a -> if (a in present) true else if (a in gone) false else null }
 
+    /** When [address]'s current link came up; null without one. */
+    fun upSince(address: String): Long? = connectedAt[address.uppercase()]
+
     fun holderOf(address: String): LinkHolder =
         LinkHolders.holder(ConnectionNotificationSetting.on.value, LinkHolders.presenceOf(address))
 
@@ -120,8 +130,11 @@ object LinkKeeper {
             ConnectionNotification.update(context, ConnectionNotification.text(context, name, connected = true))
         }
         AppLog.log(LogSource.App, "Link up: ${name ?: a}; ${describe(context, a)}")
+        // Presence may have said "lost" after the link came back: the watch is not away.
+        runCatching { io.github.excusemi.pulsesquared.pairing.PresenceDropLog.main.linkUp(a) }
         LinkOutages.up(context, clock(), io.github.excusemi.pulsesquared.watch.WatchIds.of(a))
         io.github.excusemi.pulsesquared.services.EveningCheck.linkBack(context)
+        io.github.excusemi.pulsesquared.services.ConnectFromWatchNotice.linkUp(context, a, automatic = false)
     }
 
     fun onDropped(context: Context, address: String) {
@@ -132,9 +145,9 @@ object LinkKeeper {
         val afterTransfer = runCatching { org.avmedia.gshockapi.ble.DisconnectReason.endedAfterTransfer(a, clock()) }.getOrDefault(false)
         val why = LinkDropCause.notCounted(up != null, bluetoothOn(context), processStartMs, intendedAt(a), clock(), afterTransfer)
         AppLog.log(LogSource.App, "Link dropped: ${name ?: a} ($a)$since; ${describe(context, a)}" + why?.let { "; not counted: $it" }.orEmpty())
-        if (why == null) io.github.excusemi.pulsesquared.services.ConnectionProblems.onDrop(context, near = a in present)
         // The link health (Watch tab, Watches page): a drop of a link this process had up, of a kept watch.
         if (up != null && KeepConnected.holds(a)) LinkOutages.dropped(context, clock(), intended = intendedRecently(a) || bluetoothOn(context) == false, watch = io.github.excusemi.pulsesquared.watch.WatchIds.of(a))
+        io.github.excusemi.pulsesquared.services.ConnectFromWatchNotice.dropped(context, a, clock(), intended = intendedRecently(a) || bluetoothOn(context) == false)
         // Another kept watch still connected (several watches): its link stays held, its notification stays connected.
         val other = otherHeld(a)
         if (other != null) {

@@ -40,41 +40,15 @@ import org.robolectric.annotation.Config
 
 /** The main screens of the redesign, light and dark: Today, Activities (list and one workout), Sleep, Device, Recent, the bottom bar. */
 class MainScreensScreenshotTest : ScreenshotTest() {
-    private val today = LocalDate.of(2026, 11, 24)
+    // One made-up person's month (DemoMonth): the same story on every README picture.
+    private val today = DemoMonth.TODAY
     private val now = System.currentTimeMillis()
 
-    private val slots = (0 until 600).map { i ->
-        val t = today.atStartOfDay().plusMinutes(i * 2L)
-        HeartRateSlot(t, (58 + 18 * kotlin.math.sin(i / 40.0) + if (i in 300..330) 45 else 0).toInt())
-    }
-    private val days = (0 until 30).map { b ->
-        val d = today.minusDays(b.toLong())
-        // Walking, running and still kept on every day; cycle and other only on the last days (older days have the rest as other).
-        val walk = 1800 + (b * 937) % 3600
-        val run = if (b % 5 == 2) 900 else 0
-        val cycle = 300 + (b * 311) % 1500
-        val other = 400 + (b * 173) % 700
-        DayRow(d.toString(), steps = if (b == 4) null else 4000 + (b * 1373) % 7000, hrRest = 52 + b % 6, hrMax = 120 + (b * 7) % 40,
-            activeMin = if (b == 9) null else (walk + run + cycle + other) / 60, walkSec = if (b == 9) null else walk, runSec = if (b == 9) null else run,
-            cycleSec = if (b in 1..3) cycle else null, otherSec = if (b in 1..3) other else null)
-    }
-    // A made-up day's activity, in the form the watch reads it.
-    private val dayActivity = io.github.excusemi.pulsesquared.ui.today.DayActivity.of(3900, 0, 420, 600, 4920)
-    private val nights = (1 until 30).map { b ->
-        val d = today.minusDays(b.toLong() - 1)
-        val start = d.minusDays(1).atTime(23, 10 + b % 30)
-        val stages = listOf(0 to "light", 25 to "deep", 80 to "light", 150 to "rem", 175 to "light", 260 to "deep", 300 to "awake", 305 to "light", 380 to "rem", 420 to "light")
-            .joinToString("\n") { (m, s) -> "${start.plusMinutes(m.toLong())},$s" }
-        val end = 452 - b % 50
-        // Totals that fit the timeline (a night whose timeline does not fit is shown without its hypnogram).
-        NightRow(d.toString(), score = 70 + b % 20, fellAsleep = start.toString(), wokeUp = start.plusMinutes(end.toLong()).toString(),
-            totalMin = end - 5, deepMin = 95, lightMin = 255 + end - 420, remMin = 65, awakeMin = 5, hr = 54, breathing = 14.2f, stages = stages)
-    }
-    private val workouts = listOf(
-        WorkoutTestData.session(sport = 1, laps = 5, samples = 90),
-        WorkoutTestData.session(start = WorkoutTestData.START - 2 * 86_400_000, sport = 8, kcal = null, distance = null),
-        WorkoutTestData.session(start = WorkoutTestData.START - 5 * 86_400_000, sport = 11, hrAvg = null, distance = null),
-    ).map { WorkoutMapper.map(it, 1L) }
+    private val slots = DemoMonth.slots
+    private val days = DemoMonth.days.take(30)
+    private val dayActivity = io.github.excusemi.pulsesquared.ui.today.DayActivity.of(DemoMonth.todayRow)
+    private val nights = DemoMonth.nights.take(29)
+    private val workouts = DemoMonth.workouts
     private val ha = Actor.plugin("home_assistant", "Home Assistant", null)
 
     private fun ev(ago: Long, kind: EventKind, actor: Actor, fields: Map<String, EventField>, outcome: Outcome? = null, reason: String? = null) =
@@ -95,19 +69,19 @@ class MainScreensScreenshotTest : ScreenshotTest() {
         ev(7_200_000, EventKind.WATCH_CONNECTION_CHANGED, Actor.watch("w"), mapOf(EventText.CONNECTED to EventField(true))),
         ev(86_400_000, EventKind.PLUGIN_ERROR_RECEIVED, Actor.plugin("trmnl", "TRMNL", null), mapOf(EventText.MESSAGE to EventField("Server not reachable"))),
     )
-    // Today per hour to 20:00, and 30 days before it for the usual steps per hour.
-    private val todaySteps = listOf(0, 0, 0, 0, 0, 0, 0, 310, 820, 540, 380, 460, 1180, 640, 300, 280, 520, 610, 240, 140)
-    private val hourRows = todaySteps.mapIndexed { h, st -> io.github.excusemi.pulsesquared.history.HourRow(today.toString(), h, steps = st) } +
-        (1..30).flatMap { b -> (7..22).map { h -> io.github.excusemi.pulsesquared.history.HourRow(today.minusDays(b.toLong()).toString(), h, steps = 200 + (h * 131 + b * 47) % 600) } }
-    private val dayline = io.github.excusemi.pulsesquared.ui.today.DayTimelineModel.of(today, today.atTime(20, 0), emptyList(), null, hourRows, slots, emptyList(),
-        listOf(java.time.LocalTime.of(10, 50), java.time.LocalTime.of(15, 30)))
-    private val todayUi = TodayUi(
-        steps = 6420, goal = 8000, distanceKm = 4.7f, kcal = 312, activeMin = 48, hrNow = 64, hrRest = 52, hrMin = 47, hrMax = 131,
-        slots = slots, battery = 83, lastNight = nights.first(), lastWorkout = workouts.first().workout, days = days,
-        activity = dayActivity, hours = hourRows, dayline = dayline,
-    )
+    // Today per hour to now, and 30 days before it for the usual steps per hour.
+    private val hourRows = DemoMonth.hours
+    private val dayline = io.github.excusemi.pulsesquared.ui.today.DayTimelineModel.of(today, DemoMonth.NOW, emptyList(), null, hourRows, slots, emptyList(),
+        listOf(java.time.LocalTime.of(10, 52), java.time.LocalTime.of(15, 34)))
+    private val todayUi = DemoMonth.todayRow.let { d ->
+        TodayUi(
+            steps = d.steps, goal = 8000, distanceKm = d.distanceM!! / 1000f, kcal = d.kcal, activeMin = d.activeMin, hrNow = slots.last().bpm, hrRest = d.hrRest,
+            hrMin = slots.minOf { it.bpm }, hrMax = slots.maxOf { it.bpm }, slots = slots, battery = 83, lastNight = nights.first(), lastWorkout = workouts.first().workout,
+            days = days, activity = dayActivity, hours = hourRows, dayline = dayline,
+        )
+    }
     // The steps card's active time is the watch's too: the same as the day's.
-    private val todayDayUi = todayUi.copy(activeMin = 90)
+    private val todayDayUi = todayUi
     private val toDay = { composeRule.onNodeWithTag("today-day").performScrollTo(); Unit }
     // The trends at the bottom of Today: steps with the average line, heart, and the active time per day.
     private val toCompare = {
@@ -120,10 +94,10 @@ class MainScreensScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag("today-more").performScrollTo()
         Unit
     }
-    private val wo = WorkoutsUi(workouts = workouts.map { it.workout }, zone = ZoneOffset.UTC)
+    private val wo = WorkoutsUi(workouts = workouts.map { it.workout }, zone = ZoneOffset.UTC, nowMs = DemoMonth.NOW_MS)
 
 
-    private val alarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(today.plusDays(1).atTime(8, 0).atZone(ZoneOffset.UTC), today = today)
+    private val alarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(today.plusDays(1).atTime(6, 45).atZone(ZoneOffset.UTC), today = today)
     private val holidayAlarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(today.plusDays(4).atTime(8, 0).atZone(ZoneOffset.UTC),
         io.github.excusemi.pulsesquared.notifications.Holiday(today.minusDays(2), today.plusDays(3)), today)
     private val face = io.github.excusemi.pulsesquared.ui.today.TodayFace("custom", "steps")
@@ -187,16 +161,14 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     @Test fun workoutDark() = snap("main_workout", true) { ActivitiesContent(wo.copy(selected = WorkoutDetail(workouts[0].workout, workouts[0].laps, workouts[0].samples)), WorkoutEvents()) }
     @Test fun sleepLight() = snap("main_sleep", false) { SleepContent(nights, today) }
     @Test fun sleepDark() = snap("main_sleep", true) { SleepContent(nights, today) }
-    @Test fun deviceLight() = snap("main_device", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3), button = io.github.excusemi.pulsesquared.ui.device.WatchButtonUi(listOf(io.github.excusemi.pulsesquared.watchbutton.ButtonStep.Ring))) }
-    @Test fun deviceDark() = snap("main_device", true) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3), button = io.github.excusemi.pulsesquared.ui.device.WatchButtonUi(listOf(io.github.excusemi.pulsesquared.watchbutton.ButtonStep.Ring))) }
-    @Test @Config(qualifiers = "+nl") fun deviceDutch() = snap("main_device_nl", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3), button = io.github.excusemi.pulsesquared.ui.device.WatchButtonUi(listOf(io.github.excusemi.pulsesquared.watchbutton.ButtonStep.Ring))) }
+    @Test fun deviceLight() = snap("main_device", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
+    @Test fun deviceDark() = snap("main_device", true) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
+    @Test @Config(qualifiers = "+nl") fun deviceDutch() = snap("main_device_nl", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
     // The background-read banner in full at phone width (it was cut to one line: "Laatste lezing ... wordt o...").
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayBannerDutch() = snap("main_today_banner_nl", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED"), today = today) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayBannerDutchLarge() = snap("main_today_banner_nl_large", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED"), today = today) }
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayBannerLarge() = snap("main_today_banner_large", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 BUSY"), today = today) }
     @Test @Config(qualifiers = "+nl") fun todayDutch() = snap("main_today_nl", false) { TodayContent(todayUi, today = today) }
-    @Test fun deviceDropsLight() = snap("main_device_drops", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3), drops = 3) }
-    @Test fun deviceDropsDark() = snap("main_device_drops", true) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3), drops = 3) }
     // The texts in the run's language (a Dutch run has no English "Open the manual").
     private fun text(id: Int, vararg args: Any) = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
     private val openAbout = { Unit } // About this watch is always shown

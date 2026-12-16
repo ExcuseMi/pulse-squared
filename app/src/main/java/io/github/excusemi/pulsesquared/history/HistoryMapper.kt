@@ -35,8 +35,8 @@ object HistoryMapper {
                 hrRest = hr?.restingBpm, hrMin = hr?.minBpm, hrMax = hr?.maxBpm,
                 stepReminders = reminders(h.stepReminders),
             )
+            // The steps and energy of the hours this read carried: only its own slots, added to the stored hour when stored ([HourKcal]).
             data.hourlyByHour.forEachIndexed { i, steps -> if (steps != null) hours[i] = HourRow(today.toString(), i, steps = steps) }
-            // The energy of the hours this read carried: only its own slots, added to the stored hour when stored ([HourKcal]).
             h.hourlyKcal.take(24).forEachIndexed { i, kcal -> if (kcal != null) hours[i] = (hours[i] ?: HourRow(today.toString(), i)).copy(kcal = kcal) }
             val recentHr = h.recentHeartRate?.averageBpm
             val hour = ts.hour
@@ -69,17 +69,26 @@ object HistoryMapper {
         val sleep = h.sleep
         val stages = sleep?.stages.orEmpty().joinToString("\n") { "${iso(it.time)},${it.stage}" }.takeIf { it.isNotEmpty() }
         val read = (sleep?.nights.orEmpty() + listOfNotNull(sleep?.night)).filter { !it.isEmpty }
-        val owner = stages?.let { owner(it, read.map { n -> night(n, null) }, sleep?.night?.date?.toString()) }
-        val nights = read.map { n -> night(n, stages.takeIf { n.date.toString() == owner }) } +
-            listOfNotNull(owner?.takeIf { o -> read.none { it.date.toString() == o } }?.let { NightRow(it, stages = stages) })
+        // Each timeline on the night the decoder read it with (two nights in one read: each its own). Without those (a
+        // transfer decoded before they were given), the newest timeline on the night [owner] finds.
+        val own = sleep?.stagesByNight.orEmpty().mapKeys { it.key.toString() }.mapValues { (_, l) -> l.joinToString("\n") { "${iso(it.time)},${it.stage}" } }
+            .filterValues { it.isNotEmpty() }
+        val owner = stages?.takeIf { own.isEmpty() }?.let { owner(it, read.map { n -> night(n, null) }, sleep?.night?.date?.toString()) }
+        val nights = read.map { n -> night(n, own[n.date.toString()] ?: stages.takeIf { n.date.toString() == owner }) } +
+            listOfNotNull(owner?.takeIf { o -> read.none { it.date.toString() == o } }?.let { NightRow(it, stages = stages) }) +
+            own.filterKeys { d -> read.none { it.date.toString() == d } }.map { (d, st) -> NightRow(d, stages = st) }
 
         // Each reading also on its own, with its measurement time.
         val spo2 = h.body?.spo2.orEmpty().filter { it.percent in 1..100 }
             .map { Spo2Row(iso(it.time)!!, it.time.toLocalDate().toString(), it.percent) }.distinctBy { it.time }
 
+        // The slots of the days before the read's (the first read after midnight): their own hours, added like today's.
+        val earlier = h.earlierHours.filter { it.hour in 0 until 24 && (it.steps != null || it.kcal != null) }
+            .map { HourRow(it.date.toString(), it.hour, steps = it.steps, kcal = it.kcal) }
+
         return HistoryBatch(
             days.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } },
-            hours.values.toList(),
+            earlier + hours.values,
             nights.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } },
             DayHeartRate.rows(h.heartRateSlots),
             spo2,

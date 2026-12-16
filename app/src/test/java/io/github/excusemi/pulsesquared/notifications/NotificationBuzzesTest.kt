@@ -1,7 +1,6 @@
 package io.github.excusemi.pulsesquared.notifications
 
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
-import io.github.excusemi.pulsesquared.watch.WatchStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -240,55 +239,6 @@ class NotificationBuzzesTest {
         assertEquals(BuzzPattern.NORMAL, M.patternOf(emptyMap(), true))
         assertEquals(BuzzPattern.IMPORTANT, M.patternOf(emptyMap(), false))
         assertEquals("own:p", M.patternOf(mapOf(M.FAILED_PATTERN to "own:p"), false))
-    }
-
-    @Test fun theForwarderBuzzesAsThePatternSays() {
-        val family = BuzzPattern.URGENT
-        s.setFilter("w", "com.whatsapp", AppFilter(people = listOf("Mom", "Bob"), style = BuzzPattern.IMPORTANT, personStyles = mapOf(Names.key("Mom") to family)))
-        val fw = PhoneNotificationForwarder(s, { true }, { "w" }, { true }, { })
-        assertEquals(3, fw.pattern(PostedNotification("com.whatsapp", 0, 4, Who("Mom", named = true)), "WhatsApp", "w").count)
-        assertEquals(2, fw.pattern(PostedNotification("com.whatsapp", 0, 4, Who("Bob", named = true)), "WhatsApp", "w").count)
-        assertEquals(1, fw.pattern(PostedNotification("com.other", 0, 4), "Other", "w").count)
-    }
-
-    private val kv = Mem()
-    private val s = PhoneNotificationSettings(kv, WatchStore(kv)).apply { setOn("w", true); setChosen("w", "com.whatsapp", true) }
-
-    @Test fun aTypeThatIsOffStaysOnThePhone() {
-        s.setFilter("w", "com.whatsapp", AppFilter(off = listOf("promo")))
-        assertEquals(PhoneNotificationPolicy.TYPE_OFF, s.skipReason("w", PostedNotification("com.whatsapp", 0, 4, channel = "promo"), "own", true))
-        assertNull(s.skipReason("w", PostedNotification("com.whatsapp", 0, 4, channel = "chat"), "own", true))
-        assertNull(s.skipReason("w", PostedNotification("com.whatsapp", 0, 4), "own", true))
-    }
-
-    @Test fun notWhileUsingThePhoneIsOffUntilTurnedOn() {
-        val p = PostedNotification("com.whatsapp", 0, 4)
-        assertFalse(s.notWhileUsing("w"))
-        assertNull(s.skipReason("w", p, "own", true, phoneInUse = true))
-        s.setNotWhileUsing("w", true)
-        assertEquals(PhoneNotificationPolicy.IN_USE, s.skipReason("w", p, "own", true, phoneInUse = true))
-        assertNull(s.skipReason("w", p, "own", true, phoneInUse = false))
-        // The forwarder asks whether the phone is in use and says why.
-        val out = mutableListOf<String>()
-        val fw = PhoneNotificationForwarder(s, { true }, { "w" }, { true }, { out += it }, inUse = { true })
-        assertFalse(fw.decide(p, "WhatsApp", "own"))
-        assertEquals(listOf("Phone notification from WhatsApp: skipped (you were using the phone)"), out)
-    }
-
-    @Test fun atMostOneBuzzingPerFiveMinutesTheRestSilently() {
-        var now = 0L
-        s.setFilter("w", "com.whatsapp", AppFilter(style = BuzzPattern.IMPORTANT, limitCount = 1, limitMinutes = 5))
-        val out = mutableListOf<String>()
-        val fw = PhoneNotificationForwarder(s, { true }, { "w" }, { true }, { out += it }, clock = { now })
-        val p = PostedNotification("com.whatsapp", 0, 4)
-        assertEquals(2, fw.pattern(p, "WhatsApp", "w").count)
-        now += 60_000
-        assertEquals(0, fw.pattern(p, "WhatsApp", "w").count)
-        assertEquals(listOf("Phone notification from WhatsApp: sent silently (at most 1 buzzing per 5 min)"), out)
-        now += 4 * 60_000
-        assertEquals(2, fw.pattern(p, "WhatsApp", "w").count)
-        // Another app has no limit.
-        assertEquals(1, fw.pattern(PostedNotification("com.other", 0, 4), "Other", "w").count)
     }
 
     @Test fun theLimiterCountsWithinTheWindow() {

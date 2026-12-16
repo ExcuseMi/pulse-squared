@@ -23,16 +23,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.excusemi.pulsesquared.R
-import io.github.excusemi.pulsesquared.conditions.WhenChoice
-import io.github.excusemi.pulsesquared.conditions.WhenSection
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
-import io.github.excusemi.pulsesquared.providers.core.SourceSetup
-import io.github.excusemi.pulsesquared.providers.core.SourceStore
-import io.github.excusemi.pulsesquared.providers.core.SourceSpec
-import io.github.excusemi.pulsesquared.providers.ui.FieldRows
-import io.github.excusemi.pulsesquared.providers.ui.GenericSourceViewModel
-import io.github.excusemi.pulsesquared.providers.ui.SourcePage
-import io.github.excusemi.pulsesquared.providers.ui.SourcePageUi
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.RowText
@@ -220,7 +211,7 @@ fun NtfyAddContent(ui: NtfyAddUi, onChange: (NtfyAddUi) -> Unit = {}, onFind: ()
     }
 }
 
-/** A subscription's page: the generic source page, with the subscription's own rows under the provider's fields. */
+/** A subscription's page: its server, topic, sign-in and instant switch; routines decide what reaches the watch. */
 @HiltViewModel
 class NtfySubViewModel @Inject constructor(@param:ApplicationContext private val context: Context) : ViewModel() {
     private val _sub = MutableStateFlow<NtfySubscription?>(null)
@@ -253,38 +244,25 @@ fun NtfyRoute(key: String, onBack: () -> Unit) {
 fun NtfySourceScreen(
     key: String,
     onBack: () -> Unit,
-    viewModel: GenericSourceViewModel = hiltViewModel(key = "source-$key"),
     subModel: NtfySubViewModel = hiltViewModel(key = "ntfy-$key"),
 ) {
-    LaunchedEffect(key) { viewModel.open(key); subModel.open(SourceKeys.source(key)) }
-    val ui by viewModel.ui.collectAsState()
+    LaunchedEffect(key) { subModel.open(SourceKeys.source(key)) }
     val sub by subModel.sub.collectAsState()
-    val ref = ui.ref
-    val page = ui.page
     val s = sub
-    if (ref == null || page == null || s == null) { SwScreen("", onBack = onBack) {}; return }
-    NtfySourceContent(page, ref.spec, s, viewModel::setup, viewModel::shared, { n, what -> subModel.update(n, what) }, { subModel.remove(onBack) }, onBack) { note ->
-        WhenSection(ref.whenRef.feature, ref.whenRef.scope, ref.spec.name, note, watch = if (page.shared) SourceStore.ALL else null,
-            fallback = WhenChoice(on = true, preset = SourceSetup.defaultWhen(ref.spec)))
-    }
+    if (s == null) { SwScreen("", onBack = onBack) {}; return }
+    NtfySourceContent(s, { n, what -> subModel.update(n, what) }, { subModel.remove(onBack) }, onBack)
 }
 
 @Composable
 fun NtfySourceContent(
-    page: SourcePageUi,
-    spec: SourceSpec,
     sub: NtfySubscription,
-    onSetup: (SourceSetup) -> Unit = {},
-    onShared: (Boolean) -> Unit = {},
     onSub: (NtfySubscription, String) -> Unit = { _, _ -> },
     onRemove: () -> Unit = {},
     onBack: () -> Unit = {},
-    whenCard: @Composable (String) -> Unit = {},
 ) {
     var confirm by remember { mutableStateOf(false) }
     val host = NtfyRequest.server(sub.server)?.let(NtfyRequest::host) ?: sub.server
-    val rows = FieldRows(spec.fields, page.setup.fields) { id, v -> onSetup(page.setup.copy(fields = page.setup.fields + (id to v))) } +
-        listOf<@Composable () -> Unit>(
+    val rows = listOf<@Composable () -> Unit>(
             { SettingRowFrame(RowText(stringResource(R.string.ntfy_server))) { RowValue(host) } },
             { SettingRowFrame(RowText(stringResource(R.string.ntfy_topic))) { RowValue(sub.topic) } },
         ) + signInRows(signInOf(sub), !sub.token.isNullOrBlank(), sub.user.orEmpty(), !sub.password.isNullOrEmpty(),
@@ -299,8 +277,10 @@ fun NtfySourceContent(
                 }
             }
         })
-    SourcePage(page, onBack, onSetup, onShared, onAbout = spec.description, whenCard = whenCard, providerRows = rows,
-        providerNote = stringResource(R.string.ntfy_secrets_note), providerLink = stringResource(R.string.ntfy_remove) to { confirm = true })
+    SwScreen(sub.name?.trim()?.takeIf { it.isNotEmpty() } ?: sub.topic, onBack = onBack) {
+        GroupCard(note = stringResource(R.string.ntfy_secrets_note), rows = rows)
+        GroupCard(Modifier.padding(top = 8.dp), rows = listOf { SwListRow(stringResource(R.string.ntfy_remove), onClick = { confirm = true }) })
+    }
     if (confirm) SwDialog(stringResource(R.string.ntfy_remove), { confirm = false }, stringResource(R.string.ntfy_remove_ok), { confirm = false; onRemove() },
         dismiss = stringResource(R.string.cancel), destructive = true) { androidx.compose.material3.Text(stringResource(R.string.ntfy_remove_q)) }
 }

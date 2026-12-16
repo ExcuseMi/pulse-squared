@@ -59,7 +59,7 @@ class TodayHoursTest {
         val now = day.atTime(16, 19)
         val merged = TodayHours.merge(transfer(now, 16 to 122), rows, now)
         val screen = StoredHealth.stepData(listOf(DayRow(day.toString(), steps = 2445)), now = now) { stored(merged) }!!
-        assertEquals(HealthVariables.values(merged)["health.steps_by_hour"], screen.hourlySteps)
+        assertEquals(HealthVariables.values(merged, day)["health.steps_by_hour"], screen.hourlySteps)
     }
 
     @Test fun theStoredDayKeepsTheLastGoalAndTime() {
@@ -74,7 +74,7 @@ class TodayHoursTest {
         val first = TodayHours.merge(transfer(day.atTime(20, 15), 13 to 242, 14 to 518, 20 to 18), emptyList(), day.atTime(20, 15))
         val now = day.atTime(21, 26)
         val empty = TodayHours.merge(transfer(now), stored(first), now)
-        val values = HealthVariables.values(empty)
+        val values = HealthVariables.values(empty, day)
         assertTrue("health.steps_today" in values)
         assertEquals(first.hourlyByHour.subList(0, 21), (values.getValue("health.steps_by_hour") as List<*>).subList(0, 21))
     }

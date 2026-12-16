@@ -145,5 +145,5 @@ fun MessagesConnectionRowContent(ui: MessagesUi, onOpen: () -> Unit = {}) {
     )
     SwListRow(stringResource(R.string.msg_page), Modifier.testTag(MESSAGES_ROW_TAG),
         subtitle = if (names.isEmpty()) stringResource(R.string.msg_page_row_none) else stringResource(R.string.msg_page_row_set, names.joinToString(", ")),
-        icon = Icons.Filled.Forum, onClick = onOpen)
+        icon = Icons.Filled.Forum, opens = true, onClick = onOpen)
 }

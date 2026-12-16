@@ -84,6 +84,8 @@ data class JsPluginView(
     val missing: SettingField? = null,
     /** "Fill in <name> first" for [missing]: the switch's line while it cannot be turned on. */
     val missingLine: String? = null,
+    /** "Fill in <name> for <watch> first": an instance waits for a required setting of its watch, the plugin's others run. */
+    val waitLine: String? = null,
 )
 
 /** What Settings > Plugins shows around the JS plugins' rows: which are [official] (by id), the names [waiting] for the OK, and whether there is a source to show. */
@@ -166,9 +168,15 @@ class JsRuntimePlugin internal constructor(
 
     /** GitHub, for the repositories plugins come from; a test sets its own. */
     internal var githubFetch: GitHubFetch = GitHubHttp
+    /** GitHub's API limit (per address, without a token): the official repository and the person's share it. */
+    internal val githubLimit = GitHubLimit { clock() }
     /** The Pulse Squared plugins repository, read without a token ([PluginCatalog]); null: not read (a test, unless it sets one). */
     internal var catalogFetch: GitHubFetch? = null
         get() = field ?: defaultCatalogFetch
+
+    /** The official repository's branch this build reads ([defaultCatalogBranch] unless a test sets its own). */
+    internal var catalogBranch: String? = null
+        get() = field ?: defaultCatalogBranch
 
 
     override val id = "jsruntime"
@@ -229,23 +237,29 @@ class JsRuntimePlugin internal constructor(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Timber.w(e, "JS plugins: a task failed (${e.javaClass.simpleName})") })
         openCalendars(host)
         if (storeFiles == null) storeFiles = runCatching { PluginStoreFiles(java.io.File(host.context.filesDir, PluginStoreFiles.EXPORT_DIR)) }.getOrNull()
-        val s = UserPluginStore(host.storage(), storeFiles).also { store = it }
+        val s = UserPluginStore(host.storage(), storeFiles) { paired.mapNotNull { (w, _) -> runCatching { host.storage(WatchId(w)) }.getOrNull() } }.also { store = it }
         library = PluginLibrary(s, engine, clock).also { it.words = words }
         settingValues = SettingValues(host.storage())
         refreshWatchesLocked()
+        val cached = PluginCatalog.load(catalogFile(), catalogBranch!!)
+        takeRestoredLocked(cached, start = false)
+        // The app reads the plugins' declarations ([providedSources]) while they start: a fact their PLUGIN_STARTED sets is checked against them.
+        activating = this
         s.all().forEach { p -> if (p.on) startLocked(p) else show(p) }
         resubscribeLocked()
         refreshFolderView()
-        catalogFlow.value = catalogFlow.value.copy(entries = PluginCatalog.load(host.storage()), ready = true,
+        catalogFlow.value = catalogFlow.value.copy(entries = cached, ready = true,
             checked = host.storage().get(PluginCatalog.CHECKED_KEY)?.toLongOrNull(), unreachable = host.storage().get(PluginCatalog.FAILED_KEY) != null,
             installed = s.ids().toSet(), on = officialOn)
         active = this
+        activating = null
         // The repositories when the app comes to the front and every few minutes while it is there (each when due).
         foreground = JsAppForeground.watch(host, SYNC_MINUTES * 60_000L) { later { sync(auto = true); calendarTick() } }
         later { sync(auto = true); calendarTick() }
     }
 
     override suspend fun deactivate(): Unit = lock.withLock {
+        if (activating === this) activating = null
         if (active === this) { active = null; catalogFlow.value = catalogFlow.value.copy(ready = false, busy = false) }
         foreground?.close(); foreground = null
         runners.values.forEach { it.close() }
@@ -279,7 +293,16 @@ class JsRuntimePlugin internal constructor(
             }
             return
         }
-        if (event is WatchEvent.WatchForgotten) { runCatching { storeFiles?.deleteWatch(event.watch.key) }; return }
+        when (event) {
+            // A watch gone: its instances stop now (their timers, fetches and blocks), not at the next start.
+            is WatchEvent.WatchRemoved -> { lock.withLock { dropWatchLocked(event.watch, Dropped.REMOVED) }; return }
+            // Its data deleted: its instances are gone first, so none writes its store again afterwards.
+            is WatchEvent.WatchForgotten -> { lock.withLock { dropWatchLocked(event.watch, Dropped.FORGOTTEN); forgetWatchLocked(event.watch) }; return }
+            is WatchEvent.WatchRePaired -> { lock.withLock { dropWatchLocked(event.from, Dropped.RE_PAIRED, event.watch); followWatchesLocked() }; return }
+            // A watch that connects may be one a plugin is on for without an instance yet (the first watch paired).
+            is WatchEvent.Connected -> { lock.withLock { followWatchesLocked() }; return }
+            else -> {}
+        }
         if (event !is WatchEvent.Logged) return
         val e = event.event
         val kind = e.kind.name
@@ -314,7 +337,7 @@ class JsRuntimePlugin internal constructor(
         val target = if (about == null && allowed.isNotEmpty()) connectedWatch() else about
         if (r.watch != null && !(kind == JsWorkout.POSITION && allowed.isEmpty())) Timber.tag(r.manifest.id).i("instance for ${r.watch}: $kind" + if (allowed.isEmpty()) "" else ", ${allowed.size} watch action(s) to $target")
         if (h != null) for (a in allowed) lines += carryOut(h, r, a, target, causedBy)
-        out.ui?.let { lines += it.describe(); showUiLocked(r.manifest.id, it) }
+        out.ui?.let { lines += it.describe(); showUiLocked(r.key, it) }
         afterRun(r, kind, out, lines)
         serve(r, out.requests, about, causedBy, depth)
         scheduleDelays(r, out.delays, about, causedBy, depth)
@@ -339,7 +362,7 @@ class JsRuntimePlugin internal constructor(
         try {
             val why = lock.withLock {
                 val r = instancesOf(id).firstOrNull { watch == null || it.watch == null || it.watch == watch } ?: return@withLock JsActions.notRunning(id)
-                val spec = r.manifest.providedActions.firstOrNull { it.id == actionId } ?: return@withLock JsActions.noAction(id, actionId)
+                val spec = r.manifest.routines.actions.firstOrNull { it.id == actionId } ?: return@withLock JsActions.noAction(id, actionId)
                 refreshStateLocked()
                 val out = r.action(actionId, ticket, JsActions.paramsJson(spec, params), JsActions.ctxJson(watch?.key, trigger, binding))
                     ?: return@withLock JsActions.noHandler(id, actionId)
@@ -392,34 +415,45 @@ class JsRuntimePlugin internal constructor(
     /** The change of each plugin that waits for its turn ([UiThrottle]): a newer one takes its place. */
     private val uiWaiting = mutableMapOf<String, UiRequest>()
 
-    /** What [id] shows, read from the storage the first time. */
-    /** Where [id]'s blocks are kept: a file on the phone ([PluginStoreFiles.uiFile]), else a key of the runtime's storage. */
-    private fun uiFile(id: String): StoreFile? = storeFiles?.let { DiskStoreFile(it.uiFile(id)) } ?: storage?.let { KvStoreFile(it, "$id.${JsUi.SUFFIX}") }
+    /** Where the Pulse Squared plugins' list is cached: its own file, a key of the settings store only without files. */
+    private fun catalogFile(): StoreFile? = storeFiles?.let { DiskStoreFile(it.catalogFile()) } ?: storage?.let { KvStoreFile(it, PluginCatalog.CACHE_KEY) }
 
-    private fun uiOf(id: String): UiShown? {
-        if (uiLoaded.add(id)) uiFile(id)?.let { JsUi.load(it) }?.let { uiShown[id] = it }
-        return uiShown[id]
+    /**
+     * Where the blocks of instance [key] ([UserPluginRunner.key]: with several watches each instance shows its own) are
+     * kept: a file on the phone ([PluginStoreFiles.uiFile]), else a key of the runtime's storage.
+     */
+    private fun uiFile(key: String): StoreFile? = storeFiles?.let { DiskStoreFile(it.uiFile(key)) } ?: storage?.let { KvStoreFile(it, "${key.replace('@', '.')}.${JsUi.SUFFIX}") }
+
+    /** The blocks the page of [id] shows: those of the opened watch's instance ([pageInstance]), else of the first watch's. */
+    private fun pageUiKey(id: String): String = pageInstance(id)?.key ?: openedWatch()?.let { instanceKey(id, it, ownerWatch()) } ?: id
+
+    /** What instance [key] shows, read from the storage the first time. */
+    private fun uiOf(key: String): UiShown? {
+        if (uiLoaded.add(key)) uiFile(key)?.let { JsUi.load(it) }?.let { uiShown[key] = it }
+        return uiShown[key]
     }
 
-    /** [req] of [id] reaches its page and the storage now, or after the wait of its limit with only the last one kept. */
-    private fun showUiLocked(id: String, req: UiRequest) {
-        val throttle = uiThrottles.getOrPut(id) { UiThrottle() }
-        if (id in uiWaiting) { uiWaiting[id] = req; return }
+    /** [req] of instance [key] reaches its page and the storage now, or after the wait of its limit with only the last one kept. */
+    private fun showUiLocked(key: String, req: UiRequest) {
+        val throttle = uiThrottles.getOrPut(key) { UiThrottle() }
+        if (key in uiWaiting) { uiWaiting[key] = req; return }
         val wait = throttle.take(clock())
-        if (wait == 0L) { putUiLocked(id, req); return }
-        uiWaiting[id] = req
+        if (wait == 0L) { putUiLocked(key, req); return }
+        uiWaiting[key] = req
         scope?.launch {
             waitFor(wait)
-            lock.withLock { uiWaiting.remove(id)?.let { throttle.shown(clock()); putUiLocked(id, it) } }
+            lock.withLock { uiWaiting.remove(key)?.let { throttle.shown(clock()); putUiLocked(key, it) } }
         }
     }
 
-    private fun putUiLocked(id: String, req: UiRequest) {
-        uiLoaded += id
+    private fun putUiLocked(key: String, req: UiRequest) {
+        val id = key.substringBefore('@')
+        uiLoaded += key
         val shown = req.shown?.copy(at = clock())
-        if (shown == null) uiShown.remove(id) else uiShown[id] = shown
-        uiFile(id)?.let { f -> runCatching { JsUi.save(f, shown) }.onFailure { Timber.tag(id).w("blocks not kept (${it.javaClass.simpleName})") } }
-        views[id]?.let { views[id] = it.copy(ui = shown) }
+        if (shown == null) uiShown.remove(key) else uiShown[key] = shown
+        uiFile(key)?.let { f -> runCatching { JsUi.save(f, shown) }.onFailure { Timber.tag(id).w("blocks not kept (${it.javaClass.simpleName})") } }
+        // The page (and the Today card) shows the opened watch's instance: another instance's blocks wait until it is opened.
+        if (pageUiKey(id) == key) views[id]?.let { views[id] = it.copy(ui = shown) }
     }
 
     /** The person tapped button [button] of [id]'s blocks: its `ui:button` handlers run, one call; nothing while it does not run. */
@@ -431,7 +465,8 @@ class JsRuntimePlugin internal constructor(
      */
     internal suspend fun uiEvent(id: String, event: io.github.excusemi.pulsesquared.plugin.api.UiEvent): Unit = lock.withLock {
         val r = pageInstance(id) ?: return@withLock
-        val blocks = uiOf(id)?.blocks ?: return@withLock
+        // The blocks of the instance the tap runs on: those its page shows.
+        val blocks = uiOf(r.key)?.blocks ?: return@withLock
         val (kind, json) = JsUi.eventOf(blocks, event, clock()).getOrElse { Timber.tag(id).i("ui event not delivered: ${it.message}"); return@withLock }
         refreshStateLocked()
         val out = r.handle(kind, json) ?: return@withLock
@@ -576,10 +611,11 @@ class JsRuntimePlugin internal constructor(
         if (!silent) record(r.manifest.id, RunRecord(clock(), kind, lines.map(r::mask) + out.logs.map { "log: $it" }, out.error?.message))
         if (out.error != null && !r.running) {
             // One run over the time limit is often the phone being busy (an update, a reconnect burst), not the plugin:
-            // it starts again, fresh. Only the [OVERRUNS]th overrun within an hour turns it off.
+            // it starts again, fresh. Only the [OVERRUNS]th overrun within an hour turns it off. Only that instance: the
+            // plugin's others keep their delays, requests and tracks.
             if (out.error.failure == JsFailure.TIME_LIMIT && overrun(r.manifest.id) < OVERRUNS) {
-                Timber.tag("App").w("Plugins: ${r.manifest.name} ran over its time in $kind (${out.error.message}), started again")
-                store?.load(r.manifest.id)?.takeIf { it.on }?.let { startLocked(it) }
+                Timber.tag("App").w("Plugins: ${r.manifest.name} ran over its time in $kind (${out.error.message}), started again" + (r.watch?.let { " (instance for $it)" } ?: ""))
+                restartInstanceLocked(r)
                 return
             }
             // Under the App tag, so the uploaded log (only the app's own tags) says which plugin stopped and why.
@@ -611,43 +647,12 @@ class JsRuntimePlugin internal constructor(
         if (watch == null) return words.tr("run_no_watch")
         val as_ = h.userPlugin(UserPlugin(m.id, m.name, m.version))
         val ctx = RequestContext(reason = a.reason, causedBy = causedBy)
-        if (a.name == JsRhythm.NAME) { playRhythm(as_, r.key, m, a, watch, ctx); return words.tr("run_playing") }
         // The person pinned this setting (the watch face, for a while): the plugin's change waits until the pin ends.
         if (a.name == JsApi.SET_SETTING && settingPin?.pinned(a.settingId.orEmpty()) == true) return words.tr("run_pinned")
-        val kind = a.kind?.let(JsApi.NOTIFY_KINDS::get) ?: NotificationKind.GENERIC
-        val result = when (a.name) {
-            // With a source, a key or a deadline: a message of that source (none named: the first declared); else as before (its default source).
-            JsApi.NOTIFY -> if (a.source == null && a.key == null && a.deadline == null) as_.notify(watch, WatchNotification(kind, a.app ?: m.name, a.title.orEmpty(), a.message.orEmpty()), Delivery.Now, ctx)
-                else as_.message(a.source ?: SourceSpec.DEFAULT, watch, SourceMessage(a.title.orEmpty(), a.message.orEmpty(), kind, a.app ?: m.name, a.key, a.deadline, a.reason), ctx)
-            else -> as_.command(watch, WatchCommand.ChangeSettings(mapOf(a.settingId.orEmpty() to a.value)), Delivery.Now, ctx)
-        }
+        val result = as_.command(watch, WatchCommand.ChangeSettings(mapOf(a.settingId.orEmpty() to a.value)), Delivery.Now, ctx)
         return when (result) {
             is PluginResult.Ok -> words.tr("run_done")
             is PluginResult.Failed -> words.tr("run_failed", "reason" to result.reason.name.lowercase(), "message" to result.message)
-        }
-    }
-
-    /** Playing rhythms by plugin: a new one stops the one before; each beat is a notification of its own. */
-    private val rhythms = java.util.concurrent.ConcurrentHashMap<String, Job>()
-
-    /** Plays [a]'s beats off the lock (a pattern takes seconds): a beep is a notification, a buzz a call notification. */
-    private fun playRhythm(h: PluginHost, key: String, m: Manifest, a: PlannedAction, watch: WatchId, ctx: RequestContext) {
-        val sc = scope ?: return
-        rhythms.remove(key)?.cancel()
-        // One decision of its source for the whole pattern: every beat is the one message of this key ([SourceSpec.DEFAULT]: the plugin's own).
-        val once = RHYTHM_KEY + java.util.UUID.randomUUID()
-        rhythms[key] = sc.launch {
-            // Each beat at its time from the start: a slow delivery does not push the rest later (a late one waits less).
-            val start = System.nanoTime()
-            var at = 0L
-            for (b in a.beats.orEmpty()) {
-                at += b.gapMs
-                delay((at - (System.nanoTime() - start) / 1_000_000).coerceAtLeast(0))
-                val kind = if (b.buzz) NotificationKind.CALL else NotificationKind.GENERIC
-                val r = h.message(a.source ?: SourceSpec.DEFAULT, watch, SourceMessage(a.title ?: m.name, "\u266A", kind, m.name, once, System.currentTimeMillis(), a.reason), ctx)
-                // Declined (off, its rule): the rest of the pattern is too.
-                if (r is PluginResult.Failed && r.reason == io.github.excusemi.pulsesquared.plugin.api.FailReason.DECLINED) break
-            }
         }
     }
 
@@ -669,7 +674,15 @@ class JsRuntimePlugin internal constructor(
         dropRunnerLocked(p.id)
         val m = (p.files.manifestText?.let(ManifestParser::parse) as? ManifestResult.Ok)?.manifest
         val code = m?.let { p.files.code(it) }
-        if (m == null || code == null) { show(p, words.tr("status_off_check")); return }
+        // Files this app cannot run (an older plugin interface after an app update, an error): it stays on, so its
+        // update runs at once, and its page, the state and the log say why ([show]).
+        if (m == null || code == null) { cannotRun[p.id] = whyNotRunnable(p, m); show(p); return }
+        cannotRun.remove(p.id)
+        // Nothing it asks for approved (a restore brings it so): never started, it waits for the person's approval.
+        if (!accessSeen(p, m)) {
+            Timber.tag(p.id).i("not started: waits for approval")
+            show(p.copy(on = false), words.tr("status_off_approval")); store?.save(p.copy(on = false)); return
+        }
         // A required setting empty (an older version without it, a file put in place): off, with which one.
         missingLocked(p, m)?.let { why ->
             Timber.tag(p.id).i("off: $why")
@@ -677,12 +690,22 @@ class JsRuntimePlugin internal constructor(
         }
         val watches = instanceWatches(p.id)
         val owner = if (watches == null) null else ownerWatch()
+        // storage.shared: one store object for all its instances, so each sees the others' writes at once.
+        val shared = sharedStoreOf(p.id).also { sharedStores[p.id] = it }
+        notStarted.remove(p.id)
         for (w in watches ?: listOf(null)) {
-            val r = runnerFor(p, m, code, w, instanceKey(p.id, w, owner))
+            // A required setting empty for this watch: its instance waits for it (the others run).
+            val missing = w?.let { missingForLocked(p, m, it) }
+            if (w != null && missing != null) {
+                Timber.tag(p.id).i("instance for $w not started: ${missing.key} is required and empty for it")
+                notStarted[p.id] = notStarted[p.id].orEmpty() + (w to missing)
+                continue
+            }
+            val r = runnerFor(p, m, code, w, instanceKey(p.id, w, owner), shared)
             val error = r.start()
             if (error != null) {
                 dropRunnerLocked(p.id)
-                Timber.tag("App").w("Plugins: ${p.id} could not start: ${error.failure} ${error.message}")
+                startFailed(p.id, error)
                 show(p.copy(on = false), offLine(error)); store?.save(p.copy(on = false)); return
             }
             Timber.tag(p.id).i(if (w == null) "started in ${RunStats.ms(r.coldStartNanos ?: 0)}" else "instance for $w started in ${RunStats.ms(r.coldStartNanos ?: 0)}")
@@ -691,23 +714,218 @@ class JsRuntimePlugin internal constructor(
         if (watches != null && watches.isEmpty()) Timber.tag(p.id).i("on, but for no watch: no instance runs")
         instancesOf(p.id).firstOrNull()?.let { openMqttLocked(it) }
         show(p)
+        lifecycleLocked(instancesOf(p.id), JsLifecycle.STARTED) { it.watch?.key }
     }
+
+    /**
+     * [kind] of the plugins' own life ([JsLifecycle]) to each of [rs] that listens to it: one call each, about the
+     * watch [watchOf] gives (the event's `watch`). A runner gone meanwhile (a handler before it stopped the plugin) is skipped.
+     */
+    private suspend fun lifecycleLocked(rs: List<UserPluginRunner>, kind: String, fields: Map<String, Any> = emptyMap(), watchOf: (UserPluginRunner) -> String?) {
+        val listening = rs.filter { it.wants(kind) }
+        if (listening.isEmpty()) return
+        refreshStateLocked()
+        for (r in listening) {
+            if (runners[r.key] !== r) continue
+            val out = r.handle(kind, JsLifecycle.eventJson(kind, clock(), watchOf(r), fields)) ?: continue
+            ranLocked(r, kind, out, r.watch, null)
+        }
+    }
+
+    /** Why each plugin that is on cannot run with its files ([whyNotRunnable]): shown and logged by [show]. */
+    private val cannotRun = java.util.concurrent.ConcurrentHashMap<String, NotRunnable>()
+
+    /** A text of [RuntimeTexts] with its values, made in the app's language when shown. */
+    private class NotRunnable(val key: String, val args: List<Pair<String, Any?>>)
+
+    /**
+     * Why [p] cannot run: built for another plugin interface (its update brings one for this app), another error in its
+     * manifest, or its code missing.
+     */
+    private fun whyNotRunnable(p: StoredPlugin, m: Manifest?): NotRunnable {
+        val text = p.files.manifestText
+        if (m != null) return NotRunnable("status_on_no_code", listOf("file" to m.main))
+        if (text == null) return NotRunnable("status_on_no_code", listOf("file" to Manifest.FILE))
+        val spi = ManifestParser.header(text)?.spi
+        if (spi != null && !PluginApi.compatible(spi)) return NotRunnable(OLD_INTERFACE, listOf("spi" to spi, "api" to PluginApi.VERSION))
+        val error = (ManifestParser.parse(text) as? ManifestResult.Invalid)?.errors?.firstOrNull()?.toString() ?: Manifest.FILE
+        return NotRunnable("status_on_check", listOf("error" to error))
+    }
+
+    /** The instances that wait for a required setting of their watch ([missingForLocked]), by plugin id. */
+    private val notStarted = mutableMapOf<String, List<Pair<WatchId, SettingField>>>()
+
+    /** The `storage.shared` object each plugin's instances use now: an instance started again gets the same one. */
+    private val sharedStores = mutableMapOf<String, JsStorage?>()
+
+    /** The rate limits of each instance key ([RunnerLimits]): kept across its restarts. */
+    private val limitsByKey = mutableMapOf<String, RunnerLimits>()
+
+    /**
+     * The first required instance setting ([SettingField.instance]) of [p] that is empty for watch [w] (its default
+     * counts); null when its instance may start.
+     */
+    private fun missingForLocked(p: StoredPlugin, m: Manifest, w: WatchId): SettingField? {
+        val ps = settingsOf(m, p)
+        val required = ps.own.filter { it.instance && it.required }
+        if (required.isEmpty()) return null
+        val values = settingValues?.let { ps.values(it, p.id, ownerWatch()?.key) } ?: return null
+        return required.firstOrNull { f -> !f.filled((values[f.key] as? Map<*, *>)?.get(w.key) ?: f.default) }
+    }
+
+    /**
+     * A restored backup's switch and approvals ([UserPluginStore.restored]), taken only for the official repository's
+     * code: a plugin from that repository whose files are the ones of [entries] (its list) comes back as it was, with
+     * what the backup approved and its current version still asks; a permission it asks for beyond that waits for the
+     * person. A plugin of another source stays off and waits for approval (an imported file never runs code with
+     * permissions by itself). One of the repository with other files (an older version) waits for the update to its code.
+     */
+    private suspend fun takeRestoredLocked(entries: List<CatalogEntry>, start: Boolean) {
+        val st = store ?: return
+        for (id in st.ids()) {
+            val r = st.restored(id) ?: continue
+            val p = st.load(id) ?: continue
+            if (!OfficialPlugins.isFrom(p.source)) {
+                st.clearRestored(id)
+                Timber.tag("App").i("Plugins: $id restored off, waits for approval: not from the official repository")
+                continue
+            }
+            val e = entries.firstOrNull { it.id == id } ?: continue
+            if (p.files != e.files) continue
+            val asked = e.manifest.permissions.toSet()
+            // What the person approved here meanwhile (a new permission of the update, on its OK) stays approved.
+            val q = p.copy(on = r.on, approved = (r.approved + p.approved) intersect asked)
+            st.save(q)
+            st.clearRestored(id)
+            val waits = asked - q.approved
+            if (waits.isEmpty()) Timber.tag("App").i("Plugins: $id restored ${if (q.on) "on" else "off"} as the backup had it")
+            else Timber.tag("App").i("Plugins: $id restored ${if (q.on) "on" else "off"} as the backup had it, waits for approval: ${waits.sorted().joinToString()}")
+            if (!start) continue
+            if (q.on) startLocked(q) else show(q)
+            resubscribeLocked()
+        }
+    }
+
+
+    /** The manifest of [p], null when it does not parse. */
+    private fun manifestOf(p: StoredPlugin): Manifest? = (p.files.manifestText?.let(ManifestParser::parse) as? ManifestResult.Ok)?.manifest
+
+    /**
+     * Instance [r] alone starts again, fresh (with the plugin's shared store and its own limits): the plugin's other
+     * instances go on. One that cannot start turns the plugin off, as at its start.
+     */
+    private suspend fun restartInstanceLocked(r: UserPluginRunner) {
+        if (runners[r.key] !== r) return
+        val p = store?.load(r.manifest.id)?.takeIf { it.on } ?: return
+        val m = manifestOf(p)
+        val code = m?.let { p.files.code(it) }
+        if (m == null || code == null) { startLocked(p); return }
+        runners.remove(r.key)
+        r.close()
+        tracks.remove(r.key)?.cancel()
+        val fresh = runnerFor(p, m, code, r.watch, r.key, sharedStores[p.id] ?: sharedStoreOf(p.id))
+        val error = fresh.start()
+        if (error != null) {
+            dropRunnerLocked(p.id)
+            startFailed(p.id, error)
+            show(p.copy(on = false), offLine(error)); store?.save(p.copy(on = false))
+            resubscribeLocked()
+            return
+        }
+        runners[fresh.key] = fresh
+        resubscribeLocked()
+        lifecycleLocked(listOf(fresh), JsLifecycle.STARTED) { it.watch?.key }
+    }
+
+    /**
+     * The instances follow the watches each plugin is on for now: a plugin whose instances are not those (the first
+     * watch paired after it was turned on, a watch paired again) starts again.
+     */
+    private suspend fun followWatchesLocked(only: Set<String>? = null) {
+        if (!parallel()) return
+        if (only == null) refreshWatchesLocked()
+        var changed = false
+        for (p in store?.all().orEmpty()) {
+            if (!p.on || (only != null && p.id !in only)) continue
+            val m = manifestOf(p) ?: continue
+            val want = instanceWatches(p.id).orEmpty().filter { missingForLocked(p, m, it) == null }.toSet()
+            val have = instancesOf(p.id).mapNotNull { it.watch }.toSet()
+            if (want == have) continue
+            Timber.tag(p.id).i("watches now: " + want.joinToString().ifEmpty { "none" })
+            startLocked(p)
+            changed = true
+        }
+        if (changed) resubscribeLocked()
+    }
+
+    /** Why a watch's instances stop: for the log line only. */
+    private enum class Dropped { REMOVED, FORGOTTEN, RE_PAIRED }
+
+    /** The instances of [watch] stop ([why]: removed, its data deleted, paired again as [now]). */
+    private fun dropWatchLocked(watch: WatchId, why: Dropped, now: WatchId? = null) {
+        val gone = runners.values.filter { it.watch == watch }
+        if (gone.isEmpty()) return
+        for (r in gone) {
+            runners.remove(r.key)
+            r.close()
+            tracks.remove(r.key)?.cancel()
+            uiWaiting.remove(r.key)
+            when (why) {
+                Dropped.REMOVED -> Timber.tag(r.manifest.id).i("instance for $watch stopped: the watch was removed")
+                Dropped.FORGOTTEN -> Timber.tag(r.manifest.id).i("instance for $watch stopped: its data was deleted")
+                Dropped.RE_PAIRED -> Timber.tag(r.manifest.id).i("instance for $watch stopped: it is $now paired again")
+            }
+        }
+        for (id in gone.map { it.manifest.id }.toSet()) {
+            if (instancesOf(id).isEmpty()) { mqttSessions.remove(id)?.close(); buttonLink?.release(id) }
+            store?.load(id)?.let { show(it) }
+        }
+        resubscribeLocked()
+    }
+
+    /**
+     * The person deleted the data of [watch]: every plugin's store, blocks and timers of its instance. The first
+     * watch's instance keeps its plugin's store of before (`<id>.json`, [instanceKey]): that goes too, not the store
+     * all instances share.
+     */
+    private fun forgetWatchLocked(watch: WatchId) {
+        runCatching { storeFiles?.deleteWatch(watch.key) }
+        val ids = (store?.ids().orEmpty() + store?.removedIds().orEmpty()).distinct()
+        ids.forEach { id -> uiShown.remove(instanceKey(id, watch, null)); uiLoaded.remove(instanceKey(id, watch, null)) }
+        if (!parallel() || ownerWatch() != watch) return
+        val st = host?.storage()
+        for (id in ids) {
+            runCatching { storeFiles?.file(id, null)?.delete() }
+            runCatching { uiFile(id)?.write(null) }
+            uiShown.remove(id); uiLoaded.remove(id)
+            views[id]?.let { views[id] = it.copy(ui = null) }
+            runCatching { st?.putAll(listOf("$id.${JsStorage.SUFFIX}", "$id.timers", sentKey(id)).associateWith { null }) }
+        }
+        Timber.tag(this.id).i("data of the first watch $watch deleted: the stores, blocks and timers of ${ids.size} plugin(s)")
+    }
+
+    /** `storage.shared` of plugin [id]: its own file next to the stores, else a key of the runtime's storage. */
+    private fun sharedStoreOf(id: String): JsStorage? =
+        storeFiles?.let { JsStorage(DiskStoreFile(it.sharedFile(id))) } ?: host?.storage()?.let { JsStorage(it, "$id.${JsStorage.SHARED}") }
 
     /** The settings of [m] as its page and code see them: with several watches each instance has its own ([PluginSettings.forInstances]). */
     private fun settingsOf(m: Manifest, p: StoredPlugin): PluginSettings =
         PluginSettings.of(m, p.files.files).let { if (parallel()) it.forInstances() else it }
 
-    private fun runnerFor(p: StoredPlugin, m: Manifest, code: String, watch: WatchId? = null, key: String = p.id): UserPluginRunner {
+    private fun runnerFor(p: StoredPlugin, m: Manifest, code: String, watch: WatchId? = null, key: String = p.id, shared: JsStorage? = null): UserPluginRunner {
         val settings = settingsOf(m, p)
         // The first watch's instance (and the one of one watch at a time) keeps the runtime's storage of before.
         val own = key == p.id
         // The first watch reads the plugin's settings of before as its own until it has its own ([SettingValues.perWatch]).
+        val l = limitsByKey.getOrPut(key) { RunnerLimits() }
         val first = if (watch == null) null else ownerWatch()?.key
         return UserPluginRunner(
             m, code, p.approved.intersect(m.permissions.toSet()), engine, strings = JsTexts.table(m, p.files), locale = { locale },
+            limit = l.actions, requestLimit = l.requests, historyLimit = l.history, mqttLimit = l.mqtt, emitLimit = l.emits, calendarLimit = l.calendar,
+            bluetoothLimit = l.bluetooth, workoutFileLimit = l.workoutFiles, signInLimit = l.signIn, foodLimit = l.food,
             modules = JsModules.modules(p.files.files),
             settings = { settingValues?.let { settings.forCode(it, p.id, calendarNames, watch?.key, first) }.orEmpty() },
-            secrets = { settingValues?.let { settings.secrets(it, p.id) }.orEmpty() },
+            secrets = { settingValues?.let { settings.secrets(it, p.id, first) }.orEmpty() },
             store = storeFiles?.let { JsStorage(DiskStoreFile(it.file(p.id, watch?.key?.takeIf { !own }))) } ?: storageFor(watch, own)?.let { JsStorage(it, p.id) },
             mqtt = { mqttSessions[p.id] },
             state = { stateJson(m, p.approved) },
@@ -716,32 +934,22 @@ class JsRuntimePlugin internal constructor(
             watch = watch,
             key = key,
             sources = sourceCalls(m),
+            shared = shared,
+            watchInfo = { w -> pairedWatches[w.key] },
         )
     }
 
-    /** `sources.skipped` and `sources.setup` of [m]: the host's calls as the JS plugin's own ([PluginHost.userPlugin]). */
+    /** Calendars, watch content and routines of [m]: the host's calls as the JS plugin's own ([PluginHost.userPlugin]). */
     private fun sourceCalls(m: Manifest): JsSourceCalls = object : JsSourceCalls {
         private fun h() = host?.userPlugin(UserPlugin(m.id, m.name, m.version))
-        override fun skipped(source: String, watch: String?, reason: String) { runCatching { h()?.sourceSkipped(source, watch?.let(::WatchId), reason) } }
-        override fun setup(source: String, watch: String?): String? {
-            val w = watch ?: lastWatch?.key ?: return null
-            val s = runCatching { h()?.sourceSettings(source, WatchId(w)) }.getOrNull() ?: return null
-            return com.google.gson.Gson().toJson(mapOf("on" to s.on, "remindOn" to s.remindOn, "wait" to s.waitMinutes, "fields" to s.fields, "isDefault" to s.isDefault))
-        }
-        override fun setCondition(id: String, value: Boolean?, validForMs: Long?): String? =
-            when (val r = runCatching { h()?.setCondition(id, value, validForMs) }.getOrNull()) {
-                is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Failed -> r.message
-                null -> RUNTIME_OFF
-                else -> null
+        override fun routine(name: String, json: String): Result<String> =
+            when (val r = runCatching { h()?.routineCall(name, json) }.getOrNull()) {
+                is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Failed -> Result.failure(IllegalStateException(r.message))
+                is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Ok -> Result.success(r.value)
+                null -> Result.failure(IllegalStateException(RUNTIME_OFF))
             }
         override fun publishCalendar(id: String, name: String, events: List<io.github.excusemi.pulsesquared.plugin.api.CalendarEvent>): String? =
             when (val r = runCatching { h()?.publishCalendar(id, name, events) }.getOrNull()) {
-                is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Failed -> r.message
-                null -> RUNTIME_OFF
-                else -> null
-            }
-        override fun fireTrigger(id: String, watch: String?, fields: Map<String, String>): String? =
-            when (val r = runCatching { h()?.fireTrigger(id, watch?.let(::WatchId), fields) }.getOrNull()) {
                 is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Failed -> r.message
                 null -> RUNTIME_OFF
                 else -> null
@@ -794,6 +1002,7 @@ class JsRuntimePlugin internal constructor(
     internal suspend fun instancesChanged(id: String): Unit = lock.withLock {
         val p = store?.load(id) ?: return@withLock
         Timber.tag(id).i("watches now: " + (instanceWatches(id)?.joinToString().orEmpty().ifEmpty { "none" }))
+        refreshWatchesLocked()
         if (p.on) startLocked(p) else show(p)
         resubscribeLocked()
     }
@@ -809,21 +1018,32 @@ class JsRuntimePlugin internal constructor(
     private fun usesOf(m: Manifest, approved: Set<String>): Set<DataUse> =
         m.reads.filter { (JsState.PREFIX + it) in approved }.mapNotNullTo(HashSet()) { JsState.use(it) } - DataUse.CALENDAR
 
-    private fun stateJson(m: Manifest, approved: Set<String>): String = JsState.json(snapshot, catalog, usesOf(m, approved), phoneConditions)
+    private fun stateJson(m: Manifest, approved: Set<String>): String = JsState.json(
+        snapshot, catalog, usesOf(m, approved), phoneConditions,
+        today = java.time.Instant.ofEpochMilli(clock()).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+    )
 
     /** The paired watches (id, name) from the host's context, for the per-watch settings' groups: named as Devices names them ([watchLabel]). */
     @Volatile private var paired: List<Pair<String, String>> = emptyList()
 
+    /** The paired watches by id, for `plugin.watch` (its name and model). */
+    @Volatile private var pairedWatches: Map<String, io.github.excusemi.pulsesquared.plugin.api.PairedWatch> = emptyMap()
+
     private suspend fun refreshWatchesLocked() {
         val h = host ?: return
-        paired = runCatching { h.context().pairedWatches().map { it.id.key to watchLabel(it.model, it.name) } }.getOrDefault(paired)
+        val now = runCatching { h.context().pairedWatches() }.getOrNull() ?: return
+        paired = now.map { it.id.key to watchLabel(it.model, it.name) }
+        pairedWatches = now.associateBy { it.id.key }
     }
 
-    /** The page of [id] opened: the watches its per-watch settings list are read again. */
+    /**
+     * The page of [id] opened: the watches its per-watch settings list are read again, and its blocks are those of the
+     * watch opened now ([pageUiKey]).
+     */
     internal suspend fun refreshWatches(id: String): Unit = lock.withLock {
         val before = paired
         refreshWatchesLocked()
-        if (paired != before) store?.load(id)?.let { show(it) }
+        if (paired != before || views[id]?.ui !== uiOf(pageUiKey(id))) store?.load(id)?.let { show(it) }
     }
 
     /** The state now, when a running plugin may read it (a host call per event only then). */
@@ -840,7 +1060,6 @@ class JsRuntimePlugin internal constructor(
         for (r in had) {
             runners.remove(r.key)
             r.close()
-            rhythms.remove(r.key)?.cancel()
             tracks.remove(r.key)?.cancel()
             if (r.watch != null) Timber.tag(id).i("instance for ${r.watch} stopped")
         }
@@ -898,12 +1117,20 @@ class JsRuntimePlugin internal constructor(
         if (watch != null && paired.none { it.first == watch }) return@withLock
         if (settingValues?.set(id, ps.packId.takeIf { pack }, field, value, watch) != true) return@withLock
         // A pack variable is every plugin of the pack's. A required one emptied: a plugin that is on stops and says why.
-        store?.all()?.filter { it.id == id || (pack && it.id.substringBefore("__", "") == ps.packId) }?.forEach { q ->
+        val affected = store?.all()?.filter { it.id == id || (pack && it.id.substringBefore("__", "") == ps.packId) }.orEmpty()
+        affected.forEach { q ->
             val why = if (q.on) missingLocked(q) else null
             if (why != null) {
                 Timber.tag(q.id).i("stopped: $why")
                 stopLocked(q.copy(on = false), offLine(why)); resubscribeLocked()
             } else show(q)
+        }
+        // An instance that waited for a required setting of its watch starts (or one emptied stops).
+        followWatchesLocked(affected.map { it.id }.toSet())
+        // SETTINGS_CHANGED once per running instance it is for: a per-watch value only that watch's.
+        for (q in affected) {
+            val rs = instancesOf(q.id).filter { watch == null || it.watch == null || it.watch.key == watch }
+            lifecycleLocked(rs, JsLifecycle.SETTINGS_CHANGED, mapOf("key" to key)) { watch }
         }
     }
 
@@ -974,7 +1201,7 @@ class JsRuntimePlugin internal constructor(
             val work = hub.workIds()
             CalendarView(
                 permission, hub.phoneCalendars().map { (c, on) -> PhoneCalendarRow(c.id, c.name, c.account, on, "phone:${c.id}" in work) },
-                hub.links().map { CalendarLinkRow(it.id, it.name, it.fetchedAt, it.error, "link:${it.id}" in work) }, exactAlarmsMissing = late,
+                hub.links().map { CalendarLinkRow(it.id, it.name, it.fetchedAt, it.error, "link:${it.id}" in work, hasAddress = it.url != null) }, exactAlarmsMissing = late,
                 plugins = runCatching { pluginCalendars?.invoke() }.getOrNull().orEmpty(),
             )
         }
@@ -991,7 +1218,45 @@ class JsRuntimePlugin internal constructor(
         return null
     }
 
+    /** Like [addCalendarLink] for link [id] in place (a blank [url] keeps its address); fetched right after. */
+    internal fun editCalendarLink(id: String, name: String, url: String): String? {
+        if (url.isNotBlank() && CalendarUrl.normalize(url) == null) return words.tr("calendar_not_https")
+        later { calendars?.editLink(id, name, url) }
+        return null
+    }
+
     internal fun removeCalendarLink(id: String) = later { calendars?.removeLink(id) }
+
+    /** Remote help's secrets: each JS plugin's secret setting (its own and its pack's, not per watch) and whether it holds a value. Never the value. */
+    private suspend fun secretSettingsState(): List<Pair<String, Boolean>> = lock.withLock {
+        val sv = settingValues ?: return@withLock emptyList()
+        store?.all().orEmpty().sortedBy { it.id }.flatMap { p ->
+            val m = (p.files.manifestText?.let(ManifestParser::parse) as? ManifestResult.Ok)?.manifest ?: return@flatMap emptyList()
+            val ps = settingsOf(m, p)
+            val values = ps.values(sv, p.id)
+            (ps.own + ps.variables).filter { it.type == SettingField.Type.SECRET && !it.perWatch }.map { f ->
+                "${p.id}:${f.key}" to ((values[f.key] as? String)?.isNotEmpty() == true)
+            }
+        }
+    }
+
+    /**
+     * Remote help sets secret setting [key] of JS plugin [id] as its page would ([setSetting]); null when set, else a
+     * code ([SecretRefusal]), never the value.
+     */
+    private suspend fun setSecretSettingOf(id: String, key: String, value: String): String? {
+        val (field, pack) = lock.withLock {
+            val p = store?.load(id) ?: return SecretRefusal.NO_PLUGIN
+            val m = (p.files.manifestText?.let(ManifestParser::parse) as? ManifestResult.Ok)?.manifest ?: return SecretRefusal.NO_MANIFEST
+            val ps = settingsOf(m, p)
+            ps.own.firstOrNull { it.key == key }?.let { it to false } ?: ps.variables.firstOrNull { it.key == key }?.let { it to true } ?: return SecretRefusal.NO_SETTING
+        }
+        if (field.type != SettingField.Type.SECRET) return SecretRefusal.NOT_SECRET
+        if (field.perWatch) return SecretRefusal.PER_WATCH
+        if (field.accept(value) == null) return SecretRefusal.BAD_VALUE
+        setSetting(id, key, value, pack)
+        return null
+    }
 
     internal fun refreshCalendars(force: Boolean) = later { calendars?.refreshDue(force); refreshCalendarView() }
 
@@ -1124,9 +1389,13 @@ class JsRuntimePlugin internal constructor(
         val want = timersWanted || calendarWantedLocked()
         // What the host reads for the plugins' context(): the values of the kinds they may read, health, settings.
         val uses = runners.values.flatMapTo(HashSet()) { usesOf(it.manifest, it.approved) }
-        val keys = if (uses.isEmpty()) emptySet() else runCatching { host?.valueCatalog() }.getOrNull().orEmpty().filter { it.use in uses }.mapTo(sortedSetOf()) { it.key }
+        val health = uses.any { it in JsState.HEALTH }
+        // health.recorded_at with any health kind, whichever kind the catalog gives it: context() leaves out yesterday's
+        // values of today by it ([JsState.ofToday]), so it must be read for a plugin that reads heart rate or sleep alone.
+        val keys = if (uses.isEmpty()) emptySet() else runCatching { host?.valueCatalog() }.getOrNull().orEmpty()
+            .filter { it.use in uses || (health && it.key == io.github.excusemi.pulsesquared.plugin.api.ContextNames.HEALTH_RECORDED_AT) }.mapTo(sortedSetOf()) { it.key }
         val needs = PluginNeeds(
-            values = keys, healthReads = uses.any { it in JsState.HEALTH }, settings = DataUse.WATCH_SETTINGS in uses,
+            values = keys, healthReads = health, settings = DataUse.WATCH_SETTINGS in uses,
             wakeEveryMinutes = JsTimers.MIN_MINUTES.takeIf { want },
             exactAlarmAt = calendarAlarmAt.takeIf { calendarWantedLocked() },
         )
@@ -1189,40 +1458,66 @@ class JsRuntimePlugin internal constructor(
     /** "Off: <why>" in the app's language. */
     private fun offLine(why: String?): String = words.tr("status_off_why", "why" to why.orEmpty())
 
-    /** A plain line by what stopped it ("Off: took too long, stopped by the app"); the engine's own words go to the log only. */
-    private fun offLine(error: JsError): String = words.tr(when (error.failure) {
-        JsFailure.TIME_LIMIT -> "status_off_time_limit"
-        JsFailure.MEMORY_LIMIT -> "status_off_memory_limit"
-        JsFailure.ERROR -> "status_off_error"
+    /**
+     * A plain line by what stopped it ("Off: took too long, stopped by the app"); the engine's own words go to the log
+     * only. A start refused for a permission not approved is no error of the plugin: it waits for the approval.
+     */
+    private fun offLine(error: JsError): String = words.tr(when {
+        notApproved(error) -> "status_off_approval"
+        error.failure == JsFailure.TIME_LIMIT -> "status_off_time_limit"
+        error.failure == JsFailure.MEMORY_LIMIT -> "status_off_memory_limit"
+        else -> "status_off_error"
     })
+
+    private fun notApproved(error: JsError): Boolean = error.failure == JsFailure.ERROR && NOT_APPROVED.containsMatchIn(error.message.orEmpty())
+
+    /** The runner's refusal for a permission the person has not approved (UserPluginRunner). */
+    private val NOT_APPROVED = Regex("""\bnot\sapproved:\s""")
+
+    private fun startFailed(id: String, error: JsError) {
+        if (notApproved(error)) Timber.tag("App").i("Plugins: $id not started, waits for approval: ${error.message}")
+        else Timber.tag("App").w("Plugins: $id could not start: ${error.failure} ${error.message}")
+    }
 
     /** [status]: an off line ([offLine]) that stays until the plugin runs again. */
     private fun show(p: StoredPlugin, status: String? = null) {
         val m = (p.files.manifestText?.let(ManifestParser::parse) as? ManifestResult.Ok)?.manifest
         val r = runners[p.id] ?: instancesOf(p.id).firstOrNull()
         val before = views[p.id]
-        val off = status ?: before?.offLine?.takeIf { r == null && !p.on }
-        val note = off ?: words.tr("status_on_not_running").takeIf { r == null && p.on }
-        val line = note ?: words.tr(if (r != null) "status_on" else "status_off")
+        val off = status ?: words.tr("status_off_approval").takeIf { r == null && !p.on && m != null && !accessSeen(p, m) }
+            ?: before?.offLine?.takeIf { r == null && !p.on }
+        val texts = m?.let { io.github.excusemi.pulsesquared.plugin.api.PluginStrings(JsTexts.table(it, p.files), locale) }
+        // An instance that waits for a required setting of its watch; with none running for that alone, or on for no watch, it says so.
+        val waits = notStarted[p.id]?.firstOrNull()?.takeIf { p.on }
+        val waitLine = waits?.let { (w, f) -> words.tr("required_fill_in_watch", "name" to (texts?.t(f.label) ?: f.label), "watch" to (paired.firstOrNull { it.first == w.key }?.second ?: w.key)) }
+        val cannot = cannotRun[p.id]?.let { words.tr(it.key, *it.args.toTypedArray()) }
+        val notRunning = cannot ?: waitLine ?: words.tr("status_on_no_watch").takeIf { instanceWatches(p.id)?.isEmpty() == true } ?: words.tr("status_on_not_running")
+        val note = off ?: notRunning.takeIf { r == null && p.on }
+        // One line per change, under the App tag (the uploaded log has the app's tags, not a JS plugin's id).
+        if (r == null && p.on && note != null && note != before?.note) {
+            val h = if (m == null) p.files.manifestText?.let(ManifestParser::header) else null
+            Timber.tag("App").i("Plugins: ${m?.name ?: h?.name ?: p.id} ${m?.version ?: h?.version.orEmpty()} (${p.id}) is on but not running: ${words.english(note)}")
+        }
+        val shownNote = note ?: waitLine
+        val line = shownNote ?: words.tr(if (r != null) "status_on" else "status_off")
         val waiting = store?.pending(p.id) != null
         val prev = store?.previous(p.id)?.files?.get(Manifest.FILE)?.let { (ManifestParser.parse(it) as? ManifestResult.Ok)?.manifest?.version }
         val settings = m?.let { settingsOf(it, p) } ?: PluginSettings(emptyList(), null, null, emptyList())
         // Several watches: a per-watch field for each watch the plugin is on for; the first watch reads the values of before.
         val ownerKey = if (parallel()) ownerWatch()?.key else null
         val fieldWatches = instanceWatches(p.id)?.map { it.key }?.toSet()
-        val texts = m?.let { io.github.excusemi.pulsesquared.plugin.api.PluginStrings(JsTexts.table(it, p.files), locale) }
         views[p.id] = JsPluginView(
             p, m, line, r?.stats?.summary(LocalDate.now(), words) ?: words.tr("stats_none"), before?.check.orEmpty(), before?.runs.orEmpty(), prev, waiting,
-            settings, settingValues?.let { settings.values(it, p.id, ownerKey) }.orEmpty(), { key -> texts?.t(key) ?: key }, note = note, offLine = off,
+            settings, settingValues?.let { settings.values(it, p.id, ownerKey) }.orEmpty(), { key -> texts?.t(key) ?: key }, note = note, offLine = off, waitLine = waitLine.takeIf { note == null },
             watches = paired.takeIf { settings.own.any { it.perWatch } }.orEmpty().filter { fieldWatches == null || it.first in fieldWatches },
-            ui = uiOf(p.id),
-            missing = if (r == null) m?.let { mm -> settingValues?.let { sv -> SettingField.missing(settings.own + settings.variables, settings.values(sv, p.id, ownerKey)) } } else null,
+            ui = uiOf(pageUiKey(p.id)),
+            missing = (if (r == null) m?.let { mm -> settingValues?.let { sv -> SettingField.missing(settings.own + settings.variables, settings.values(sv, p.id, ownerKey)) } } else null) ?: waits?.second,
             missingLine = if (r == null) missingLocked(p, m) else null,
         )
         // The list's sections say whose it is (Official, My plugins) and one heading names another source (a GitHub
         // repository: [listExtras]): the row says only whether it is on.
         val rowLine = listOfNotNull(line, words.tr("status_new_version").takeIf { waiting }).joinToString(" · ")
-        val row = UserPluginRow(p.id, texts?.t(NAME_KEY)?.takeIf { it != NAME_KEY } ?: m?.name ?: p.id, rowLine, r != null, beta = m?.beta == true)
+        val row = UserPluginRow(p.id, texts?.t(NAME_KEY)?.takeIf { it != NAME_KEY } ?: m?.name ?: nameOf(p), rowLine, r != null, beta = m?.beta == true)
         val i = rows.indexOfFirst { it.id == p.id }
         if (i >= 0) rows[i] = row else rows += row
         // Its facts and calendars follow whether it runs (the app: unknown and unused while it does not).
@@ -1288,6 +1583,8 @@ class JsRuntimePlugin internal constructor(
         val p = store?.load(id) ?: return@withLock
         // A required setting empty: it stays off and says which one (its page shows the switch disabled already).
         if (on) missingLocked(p)?.let { why -> Timber.tag(p.id).i("not turned on: $why"); show(p.copy(on = false), offLine(why)); return@withLock }
+        // Not approved (after a restore): the page asks first ([approveAndTurnOn]); the switch alone never starts it.
+        if (on && !accessSeen(p, manifestOf(p))) { Timber.tag(p.id).i("not turned on: waits for approval"); show(p.copy(on = false)); return@withLock }
         if (on) { store?.save(p.copy(on = true)); startLocked(p.copy(on = true)) } else stopLocked(p.copy(on = false))
         resubscribeLocked()
     }
@@ -1312,8 +1609,16 @@ class JsRuntimePlugin internal constructor(
     internal suspend fun approve(id: String, permissions: Set<String>): Unit = lock.withLock {
         val p = store?.load(id)?.copy(approved = permissions) ?: return@withLock
         store?.save(p)
+        // The person decided themselves: a restored backup's approvals no longer apply.
+        store?.clearRestored(id)
         if (p.on) startLocked(p) else show(p)
         resubscribeLocked()
+    }
+
+    /** The switch's approval prompt: the person approves [permissions] and the plugin turns on, in one step. */
+    internal suspend fun approveAndTurnOn(id: String, permissions: Set<String>) {
+        approve(id, permissions)
+        setOn(id, true)
     }
 
     internal suspend fun saveFiles(id: String, files: Map<String, String>): Unit = lock.withLock {
@@ -1367,6 +1672,7 @@ class JsRuntimePlugin internal constructor(
     private fun githubStateText(r: GitHubRepo, s: GitHubState): String = when (s.failure) {
         GitHubFailure.NOT_PUBLIC -> words.tr("github_state_not_public", "branch" to r.branch)
         GitHubFailure.LIMITED -> words.tr("github_state_limited")
+        GitHubFailure.TOO_BIG -> words.tr("github_state_too_big")
         else -> words.tr("github_state_failed")
     }
 
@@ -1387,7 +1693,29 @@ class JsRuntimePlugin internal constructor(
         report
     }
 
-    private fun officialDue(): Boolean = officialOn && clock() - (storage?.get(PluginCatalog.CHECKED_KEY)?.toLongOrNull() ?: 0L) > OfficialPlugins.EVERY_MS
+    /**
+     * The official repository is due: a day after its last look, at the retry time a failed look set
+     * ([PluginCatalog.RETRY_KEY]), or at once when the app's plugin interface is not the one of the last look (an app
+     * update to a new interface: its installed plugins may need their versions for it, [PluginCatalog.SPI_KEY]), or
+     * when the app is another version than at the last look ([PluginCatalog.APP_KEY]). While a plugin of the
+     * repository is on but made for an older interface, an hour after the last look ([STUCK_EVERY_MS]).
+     */
+    private fun officialDue(): Boolean {
+        if (!officialOn) return false
+        storage?.get(PluginCatalog.RETRY_KEY)?.toLongOrNull()?.let { return clock() >= it }
+        val checked = storage?.get(PluginCatalog.CHECKED_KEY)?.toLongOrNull()
+        // Only after a look: with none there is no interface to compare, and a runtime without the official reader
+        // would otherwise be due at every sync.
+        if (checked != null && storage?.get(PluginCatalog.SPI_KEY) != PluginApi.VERSION) return true
+        if (checked != null && host != null && storage?.get(PluginCatalog.APP_KEY) != host?.appVersion) return true
+        if (checked != null && clock() - checked >= STUCK_EVERY_MS && waitsForUpdate()) return true
+        return clock() - (checked ?: 0L) > OfficialPlugins.EVERY_MS
+    }
+
+    /** A plugin of the official repository is on but made for an older plugin interface: it runs once its update is in. */
+    private fun waitsForUpdate(): Boolean = cannotRun.entries.any { (id, why) ->
+        why.key == OLD_INTERFACE && store?.load(id)?.let { it.on && OfficialPlugins.isFrom(it.source) } == true
+    }
     private fun githubDue(): Boolean = GitHubSources.repos(storage).isNotEmpty() && clock() - (storage?.get(GITHUB_CHECK_KEY)?.toLongOrNull() ?: 0L) > GITHUB_EVERY_MS
 
     /**
@@ -1414,8 +1742,13 @@ class JsRuntimePlugin internal constructor(
     internal suspend fun approveChange(id: String) {
         lock.withLock {
             if (library?.isRemoval(id) == true) {
+                // Taken away only once the storage took the removal: else it stays, runs on and the removal still waits.
+                if (library?.remove(id) == null) {
+                    Timber.tag("App").w("Plugins: $id not removed, the storage did not take it")
+                    refreshFolderView()
+                    return
+                }
                 dropRunnerLocked(id)
-                library?.remove(id)
                 views.remove(id)
                 rows.removeAll { it.id == id }
                 resubscribeLocked()
@@ -1454,6 +1787,11 @@ class JsRuntimePlugin internal constructor(
             resubscribeLocked()
         }
         refreshFolderView()
+        // An official one restored after the list moved on gets its update now, not only at the repository's next commit.
+        if (officialOn) syncLock.withLock {
+            val behind = catalogFlow.value.entries.filter { it.id == id }
+            if (behind.isNotEmpty() && updateFromCatalogLocked(behind, onlyBehind = true).lines.isNotEmpty()) refreshFolderView()
+        }
     }
 
     /** Back to the previous version. */
@@ -1492,42 +1830,105 @@ class JsRuntimePlugin internal constructor(
         val f = catalogFetch ?: return SyncReport(clock())
         val st = storage ?: return SyncReport(clock())
         catalogFlow.value = catalogFlow.value.copy(busy = true)
-        val read = withContext(Dispatchers.IO) { runCatching { PluginCatalog(f).read(st.get(PluginCatalog.SHA_KEY)) }.getOrDefault(CatalogRead.Failed) }
+        val branch = catalogBranch!!
+        val read = withContext(Dispatchers.IO) {
+            runCatching { PluginCatalog(f, branch, githubLimit).read(PluginCatalog.cachedSha(catalogFile(), branch)) }.getOrDefault(CatalogRead.Failed())
+        }
         val now = clock()
         st.put(PluginCatalog.CHECKED_KEY, now.toString())
         var report = SyncReport(now)
         when (read) {
-            CatalogRead.Failed -> { st.put(PluginCatalog.FAILED_KEY, now.toString()); Timber.tag(id).i("Pulse Squared plugins: not reached") }
-            CatalogRead.Same -> st.delete(PluginCatalog.FAILED_KEY)
+            is CatalogRead.Failed -> {
+                // Logged when it starts failing, not at every look; the cached list stays.
+                if (st.get(PluginCatalog.FAILED_KEY) == null) {
+                    Timber.tag(id).i("Pulse Squared plugins: not reached${if (read.limited) " (GitHub limit)" else ""}, the cached list stays")
+                    // Under the App tag too while a plugin that is on waits for its update to run.
+                    val stuck = lock.withLock { cannotRun.keys.sorted() }.filter { store?.load(it)?.on == true }
+                    if (stuck.isNotEmpty()) Timber.tag("App").i("Plugins: official look ($branch) failed${if (read.limited) " (GitHub limit)" else ""}, no update for ${stuck.joinToString()}")
+                }
+                st.put(PluginCatalog.FAILED_KEY, now.toString())
+                // A failed look is no day's look: tried again soon (after GitHub's limit when that was it).
+                val retry = if (read.limited) maxOf(githubLimit.until, now + CATALOG_RETRY_MS) else now + CATALOG_RETRY_MS
+                st.put(PluginCatalog.RETRY_KEY, retry.toString())
+            }
+            CatalogRead.Same -> {
+                st.putAll(mapOf(PluginCatalog.FAILED_KEY to null, PluginCatalog.RETRY_KEY to null, PluginCatalog.SPI_KEY to PluginApi.VERSION, PluginCatalog.APP_KEY to host?.appVersion))
+                // An installed plugin behind the cached list (restored, or the app ended before it was updated) is updated now.
+                report += updateFromCatalogLocked(catalogFlow.value.entries.ifEmpty { PluginCatalog.load(catalogFile(), branch) }, onlyBehind = true)
+            }
             is CatalogRead.Fresh -> {
-                st.delete(PluginCatalog.FAILED_KEY)
-                PluginCatalog.save(st, read.sha, read.entries)
-                Timber.tag(id).i("Pulse Squared plugins ${read.sha.take(7)}: ${read.entries.joinToString { it.id + " " + it.manifest.version }}")
+                st.putAll(mapOf(PluginCatalog.FAILED_KEY to null, PluginCatalog.RETRY_KEY to null, PluginCatalog.SPI_KEY to PluginApi.VERSION, PluginCatalog.APP_KEY to host?.appVersion))
+                read.errors.forEach { Timber.tag(id).w("Pulse Squared plugins $branch ${read.sha.take(7)}: left out, $it") }
+                if (read.errors.isNotEmpty()) report += SyncReport(now, errors = read.errors, logged = read.errors.toSet())
+                if (!PluginCatalog.save(catalogFile(), branch, read.sha, read.entries)) Timber.tag(id).i("Pulse Squared plugins: list not kept, read again at the next look")
+                Timber.tag(id).i("Pulse Squared plugins $branch ${read.sha.take(7)}: ${read.entries.joinToString { it.id + " " + it.manifest.version }}")
                 report += updateFromCatalogLocked(read.entries)
             }
         }
         catalogFlow.value = catalogFlow.value.copy(
-            entries = if (read is CatalogRead.Fresh) read.entries else catalogFlow.value.entries.ifEmpty { PluginCatalog.load(st) },
-            unreachable = read == CatalogRead.Failed, checked = now, busy = false, installed = store?.ids()?.toSet().orEmpty(),
+            entries = if (read is CatalogRead.Fresh) read.entries else catalogFlow.value.entries.ifEmpty { PluginCatalog.load(catalogFile(), branch) },
+            unreachable = read is CatalogRead.Failed, checked = now, busy = false, installed = store?.ids()?.toSet().orEmpty(),
         )
         return report
     }
 
-    /** A plugin installed from the repository before gets its new version: without new permissions at once, else it waits. */
-    private suspend fun updateFromCatalogLocked(entries: List<CatalogEntry>): SyncReport {
+    /**
+     * A plugin installed from the repository before gets its new version: without new permissions at once, else it
+     * waits. [onlyBehind]: only those whose files are not the list's (no check of the others).
+     */
+    private suspend fun updateFromCatalogLocked(entries: List<CatalogEntry>, onlyBehind: Boolean = false): SyncReport {
         val lib = library ?: return SyncReport(clock())
         val st = store ?: return SyncReport(clock())
         val lines = mutableListOf<String>()
+        // Each plugin that is on but cannot run with this app gets one App line on what the look did for it.
+        val stuck = lock.withLock { cannotRun.keys.toSet() }.mapNotNull { st.load(it)?.takeIf { p -> p.on } }.associateBy { it.id }
+        val outcome = mutableMapOf<String, String>()
+        /** Records the English App line part for [id] (logged below). */
+        fun log(id: String, line: String) { outcome[id] = line }
         for (e in entries) {
-            if (!OfficialPlugins.isFrom(st.load(e.id)?.source)) continue
+            val current = st.load(e.id)
             val label = "${e.manifest.name} ${e.manifest.version}"
-            when (lib.offer(e.id, e.files, OfficialPlugins.source(e.folder), autoInstall = true)) {
-                Offer.Ready -> { approveChange(e.id); lines += words.tr("report_installed", "name" to label) }
-                Offer.Waiting -> lines += words.tr("report_waits", "name" to label)
-                else -> {}
+            if (!OfficialPlugins.isFrom(current?.source)) {
+                if (e.id in stuck) log(e.id, "the list has $label, not offered, its source: ${current?.source?.let(Words.ENGLISH::source)}")
+                continue
+            }
+            if (onlyBehind && current?.files == e.files) { log(e.id, "already the list's version"); continue }
+            if (onlyBehind && st.declined(e.id) == UserPluginStore.hash(e.files.files)) { log(e.id, "the list's $label was declined before"); continue }
+            when (val o = lib.offer(e.id, e.files, OfficialPlugins.source(e.folder), autoInstall = true)) {
+                Offer.Ready -> { approveChange(e.id); lines += words.tr("report_installed", "name" to label); log(e.id, "update $label installed") }
+                Offer.Waiting, Offer.StillWaiting ->
+                    if (st.restored(e.id) != null && updateRestored(e.id)) { lines += words.tr("report_installed", "name" to label); log(e.id, "update $label installed (restored)") }
+                    else {
+                        lines += words.tr("report_waits", "name" to label)
+                        log(e.id, "update $label waits for your OK, new permissions: ${lib.change(e.id)?.newPermissions?.joinToString().orEmpty().ifEmpty { "none" }}")
+                    }
+                Offer.Same -> log(e.id, "already the list's version")
+                Offer.Declined -> log(e.id, "the list's $label was declined before")
+                is Offer.Refused -> log(e.id, "update $label refused: ${o.reasons.joinToString("; ") { words.english(it) }}")
             }
         }
+        for ((id, p) in stuck.toSortedMap()) {
+            val m = p.files.manifestText?.let(ManifestParser::header)
+            if (id !in outcome && !OfficialPlugins.isFrom(p.source)) log(id, "not from the official repository (its source: ${Words.ENGLISH.source(p.source)})")
+            if (id !in outcome) log(id, "the list has no version of it for plugin interface ${PluginApi.VERSION}")
+            val what = outcome.getValue(id)
+            Timber.tag("App").i("Plugins: official look ($catalogBranch): ${m?.name ?: id} ${m?.version.orEmpty()} ($id): $what")
+        }
+        // A restored plugin updated to the repository's code now: its backup's switch and approvals are taken.
+        lock.withLock { takeRestoredLocked(entries, start = true) }
         return SyncReport(clock(), lines)
+    }
+
+    /**
+     * A restored plugin of the official repository whose update asks for more: the repository's code is taken without
+     * the person's OK (the backup's approvals stand for it), but a permission the update adds is not approved: it
+     * waits for the person ([takeRestoredLocked] then sets the backup's switch and approvals). True when it was taken.
+     */
+    private suspend fun updateRestored(id: String): Boolean = lock.withLock {
+        val before = store?.load(id)?.approved.orEmpty()
+        val p = library?.approve(id) ?: return@withLock false
+        store?.save(p.copy(approved = before intersect p.approved))
+        true
     }
 
     /** A list that shows the catalog opened: read it again unless that was done a moment ago ([OfficialPlugins.OPEN_MIN_MS]). */
@@ -1583,7 +1984,7 @@ class JsRuntimePlugin internal constructor(
     private suspend fun checkGitHubLocked(force: Boolean = false): SyncReport {
         val lib = library ?: return SyncReport(clock())
         val st = storage
-        val sync = GitHubSync(lib, githubFetch, clock, install = { approveChange(it) }, keepOff = { setOn(it, false) }).also { it.words = words }
+        val sync = GitHubSync(lib, githubFetch, clock, install = { approveChange(it) }, keepOff = { setOn(it, false) }, limit = githubLimit).also { it.words = words }
         var report = SyncReport(clock())
         val errors = mutableListOf<String>()
         var trusted = TrustedChanges()
@@ -1615,7 +2016,8 @@ class JsRuntimePlugin internal constructor(
             if (failure != null) {
                 val logged = c.logError ?: c.error.orEmpty()
                 if (before?.failure != failure || before.error != logged) Timber.tag(id).w(c.logLine())
-                GitHubSources.setState(st, r, GitHubState(failure, logged, clock() + GitHubSources.backoffMs(failure)))
+                val retryAt = clock() + GitHubSources.backoffMs(failure)
+                GitHubSources.setState(st, r, GitHubState(failure, logged, if (failure == GitHubFailure.LIMITED) maxOf(retryAt, githubLimit.until) else retryAt))
             } else {
                 if (before != null) Timber.tag(id).i("GitHub ${r.repo}: reachable again")
                 GitHubSources.setState(st, r, null)
@@ -1717,6 +2119,10 @@ class JsRuntimePlugin internal constructor(
         const val CALENDAR_RECHECK_MS = 15 * 60_000L
         /** Set while the person turned the official repository off. */
         const val OFFICIAL_OFF_KEY = "official.off"
+        /** How often the official repository is looked at while one of its plugins waits for an update to run. */
+        const val STUCK_EVERY_MS = 3_600_000L
+        /** [NotRunnable] of a plugin made for another plugin interface. */
+        private const val OLD_INTERFACE = "status_on_old_interface"
         const val GITHUB_CHECK_KEY = "github.checked"
         /** How often the repositories are looked at while the app is open (each only when due), besides when it opens. */
         const val SYNC_MINUTES = 15
@@ -1724,6 +2130,9 @@ class JsRuntimePlugin internal constructor(
         const val GITHUB_EVERY_MS = 15 * 60_000L
         /** An automatic sync this soon after the last one is skipped. */
         const val AUTO_SYNC_GAP_MS = 60_000L
+
+        /** A failed look at the official repository is tried again after this (or after GitHub's limit). */
+        const val CATALOG_RETRY_MS = 15 * 60_000L
         /** How long the app's update job waits for the check of the repositories. */
         const val BACKGROUND_MS = 60_000L
 
@@ -1732,6 +2141,8 @@ class JsRuntimePlugin internal constructor(
 
         /** What new runtimes read the Pulse Squared plugins with: the app sets it ([GitHubHttp]); null (tests): not read. */
         @Volatile var defaultCatalogFetch: GitHubFetch? = null
+        /** The official repository's branch: the app's build sets it (public "main", testing "testing"). */
+        @Volatile var defaultCatalogBranch: String = OfficialPlugins.STABLE_BRANCH
 
         private val catalogFlow = kotlinx.coroutines.flow.MutableStateFlow(CatalogState())
 
@@ -1748,28 +2159,20 @@ class JsRuntimePlugin internal constructor(
 
         suspend fun userPluginIds(): List<String> = active?.let { r -> r.lock.withLock { r.store?.ids().orEmpty() } }.orEmpty()
 
-        /** The key prefix of a rhythm's beats: the host decides once per rhythm on its source and plays the rest. */
-        const val RHYTHM_KEY = "rhythm:"
 
         /**
          * The notification sources of every JS plugin (on or off), as the app's providers list them: its declared
          * sources (`provides.sources`, names in the app's language), or none and [JsProvided.notifies] for the implicit
          * one. Null while the runtime is off.
          */
-        fun providedSources(): List<JsProvided>? = active?.let { r ->
+        fun providedSources(): List<JsProvided>? = (active ?: activating)?.let { r ->
             r.views.values.toList().sortedBy { it.stored.id }.map { v ->
                 val m = v.manifest
                 val name = v.label(NAME_KEY).takeIf { it != NAME_KEY } ?: m?.name ?: v.stored.id
                 JsProvided(
                     v.stored.id, name, m?.version.orEmpty(), on = v.stored.on, running = v.stored.on && v.note == null,
-                    notifies = m?.actions?.contains(JsApi.NOTIFY) == true,
-                    sources = m?.sources.orEmpty().map { s -> s.copy(name = v.label(s.name), description = s.description.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty(),
-                        fields = s.fields.map { f -> f.copy(label = v.label(f.label), description = f.description.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty()) }) },
-                    conditions = m?.conditions.orEmpty().map { c -> c.copy(name = v.label(c.name), description = c.description.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty()) },
                     calendars = m?.calendars.orEmpty().map { c -> c.copy(name = v.label(c.name)) },
-                    actions = m?.providedActions.orEmpty().map { a -> a.copy(name = v.label(a.name), description = a.description.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty(),
-                        fields = a.fields.map { f -> f.copy(label = v.label(f.label), description = f.description.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty()) }) },
-                    triggers = m?.providedTriggers.orEmpty().map { t -> t.copy(name = v.label(t.name), description = t.description.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty()) },
+                    routines = m?.routines?.labelled(v.label) ?: ManifestRoutines(),
                     content = m?.content.orEmpty().map { c -> c.copy(name = c.name.takeIf { it.isNotEmpty() }?.let(v.label).orEmpty()) },
                     setsFace = settingKeys(m).any { it in FACE_KEYS },
                 )
@@ -1789,11 +2192,33 @@ class JsRuntimePlugin internal constructor(
 
         /** The JS plugins as their pages show them (remote help's state); empty while the runtime is off. */
         fun userPluginStates(): List<UserPluginState> = active?.views?.values?.toList().orEmpty().sortedBy { it.stored.id }.map { v ->
-            UserPluginState(v.stored.id, v.label(NAME_KEY).takeIf { it != NAME_KEY } ?: v.manifest?.name ?: v.stored.id, v.stored.on, v.note == null && v.stored.on, accessSeen(v.stored, v.manifest), v.note)
+            UserPluginState(v.stored.id, v.label(NAME_KEY).takeIf { it != NAME_KEY } ?: v.manifest?.name ?: nameOf(v.stored), v.stored.on, v.note == null && v.stored.on, accessSeen(v.stored, v.manifest), v.note)
         }
 
         /** Remote help's calendars part ([calendarState]); null while the runtime or its calendars are off. Reads the calendars: not on the main thread. */
         fun calendarStateJson(): com.google.gson.JsonObject? = active?.calendarState()
+
+        /** Remote help's secrets: each ICS link's id and whether its address is set; null while the runtime or its calendars are off. */
+        fun calendarLinkAddresses(): List<Pair<String, Boolean>>? = active?.calendars?.links()?.map { it.id to !it.url.isNullOrBlank() }
+
+        /**
+         * Remote help sets the address of ICS link [id] and fetches it (blocking: not on the main thread); null when set,
+         * else a code ([SecretRefusal], or [CalendarHub.setLinkAddress]'s `not_https`, `no_link`).
+         */
+        fun setCalendarLinkAddress(id: String, url: String): String? {
+            val r = active ?: return SecretRefusal.RUNTIME_OFF
+            val hub = r.calendars ?: return SecretRefusal.CALENDARS_OFF
+            return hub.setLinkAddress(id, url).also { if (it == null) r.later { r.refreshCalendarView() } }
+        }
+
+        /** Remote help's secrets: `<plugin id>:<key>` of each JS plugin's secret setting and whether it is set; null while the runtime is off. */
+        suspend fun secretSettings(): List<Pair<String, Boolean>>? = active?.secretSettingsState()
+
+        /** Remote help sets secret setting [key] of JS plugin [id]; null when set, else a code ([SecretRefusal]). */
+        suspend fun setSecretSetting(id: String, key: String, value: String): String? {
+            val r = active ?: return SecretRefusal.RUNTIME_OFF
+            return r.setSecretSettingOf(id, key, value)
+        }
 
         /** Remote help's switch of a JS plugin ([remoteSwitch]); null while the runtime is off. */
         suspend fun switchUserPlugin(id: String, on: Boolean): RemoteSwitch? = active?.remoteSwitch(id, on)
@@ -1806,7 +2231,10 @@ class JsRuntimePlugin internal constructor(
 
         /** The running runtime, for the share and open-with screen ([PluginImportActivity]). */
         @Volatile internal var active: JsRuntimePlugin? = null
+        /** The runtime while [activate] starts the plugins, before it is [active]. */
+        @Volatile private var activating: JsRuntimePlugin? = null
         const val KIND_BUTTON = "WATCH_BUTTON_PRESSED"
+        /** The start of the runner's refusal of a permission the person has not approved. */
 
         /** The files of stored workouts for `workoutFile` (FIT, GPX, TCX): the app sets it; null: refused as not available. */
         @Volatile var workoutFiles: WorkoutFileSource? = null
@@ -1862,6 +2290,9 @@ class JsRuntimePlugin internal constructor(
 
         /** The app's switches of a JS plugin per watch (several watches), drawn on its page under its switch; null: none. */
         @Volatile var watchSwitches: (@androidx.compose.runtime.Composable (id: String) -> Unit)? = null
+
+        /** The app's ready-made routines of JS plugin [id] ("What <plugin> can do for you"), drawn on its page; null: none. */
+        @Volatile var routineIdeas: (@androidx.compose.runtime.Composable (id: String) -> Unit)? = null
 
         /** The app's "Last:" line of JS plugin [id] ([what] it did last, in words; null: nothing yet), opening its Activity; null: the page's own line. */
         @Volatile var lastLine: (@androidx.compose.runtime.Composable (id: String, what: String?) -> Unit)? = null
@@ -1930,20 +2361,13 @@ sealed interface RemoteSwitch {
     data class Done(val name: String, val notRunning: String?) : RemoteSwitch
 }
 
-/** A JS plugin as a provider of notification sources ([JsRuntimePlugin.providedSources]). */
+/** A JS plugin as a provider ([JsRuntimePlugin.providedSources]): what it declares, texts in the app's language. */
 data class JsProvided(
     val id: String, val name: String, val version: String, val on: Boolean, val running: Boolean,
-    /** It may call `watch.notify` (manifest.yaml actions): with no [sources], it has the implicit one. */
-    val notifies: Boolean,
-    val sources: List<ManifestSource>,
-    /** Its facts for "When" rules (`provides.conditions`, names in the app's language). */
-    val conditions: List<ManifestCondition> = emptyList(),
     /** Its calendars (`provides.calendars`). */
     val calendars: List<ManifestCalendar> = emptyList(),
-    /** Its actions for the person's bindings (`provides.actions`, names in the app's language). */
-    val actions: List<ManifestAction> = emptyList(),
-    /** Its triggers for the person's bindings (`provides.triggers`, names in the app's language). */
-    val triggers: List<ManifestTrigger> = emptyList(),
+    /** What it declares for routines (`provides.facts`, `conditions`, `moments`, `triggers`, `actions`, `suggestions`). */
+    val routines: ManifestRoutines = ManifestRoutines(),
     /** What it can put on the watch (`provides.content`, names in the app's language). */
     val content: List<ManifestContent> = emptyList(),
     /** It may set the watch face or its item (`watch.setSetting:watch_face` or `:custom_slot`): an implicit content role. */
@@ -1952,3 +2376,6 @@ data class JsProvided(
 
 /** One JS plugin for remote help's state: [seen] the person approved what it may do ([JsRuntimePlugin.accessSeen]). */
 data class UserPluginState(val id: String, val name: String, val on: Boolean, val running: Boolean, val seen: Boolean, val note: String?)
+
+/** The name its manifest gives, also one this app cannot run ([ManifestParser.header]); else its id. */
+private fun nameOf(p: StoredPlugin): String = p.files.manifestText?.let(ManifestParser::header)?.name ?: p.id

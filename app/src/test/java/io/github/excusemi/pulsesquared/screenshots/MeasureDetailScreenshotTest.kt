@@ -13,17 +13,11 @@ import org.robolectric.annotation.Config
 
 /** A measure's history opened from its chart: the chart over the chosen period, the step back and forward, and the days. */
 class MeasureDetailScreenshotTest : ScreenshotTest() {
-    private val today = LocalDate.of(2026, 11, 30)
-    // 120 days stored: a year says the store starts later.
-    private val days = (0 until 120).map { b ->
-        DayRow(today.minusDays(b.toLong()).toString(), steps = if (b % 11 == 4) null else 4200 + (b * 1373) % 7000, hrRest = 51 + (b * 7) % 6, hrMax = 120 + (b * 13) % 50,
-            cardioRatio = 0.8f + (b % 9) * 0.07f, activeMin = 40 + b % 30, walkSec = 1800 + (b * 97) % 1500, runSec = if (b % 4 == 0) 1200 else 0, cycleSec = 0, otherSec = 300)
-    }
-    private val nights = (0 until 60).map { b ->
-        val d = today.minusDays(b.toLong())
-        NightRow(d.toString(), score = 60 + (b * 7) % 30, fellAsleep = "${d.minusDays(1)}T23:${10 + b % 40}:00", wokeUp = "${d}T07:${10 + b % 40}:00", totalMin = 380 + (b * 17) % 100)
-    }
-    private val hours = (6..22).map { h -> HourRow(today.minusDays(2).toString(), h, steps = 120 + (h * 211) % 900) }
+    // One made-up person's last 120 days (DemoMonth): a year says the store starts later.
+    private val today = DemoMonth.TODAY
+    private val days = DemoMonth.days
+    private val nights = DemoMonth.nights.take(60)
+    private val hours = DemoMonth.hours.filter { it.date == today.minusDays(2).toString() }
 
     private fun content(m: Measure, p: DetailPeriod = DetailPeriod.of(DetailRange.MONTH, today), open: LocalDate? = null) =
         @androidx.compose.runtime.Composable { MeasureDetailContent(m, days, nights, today, selectedHours = hours, initial = p, initialOpen = open) }

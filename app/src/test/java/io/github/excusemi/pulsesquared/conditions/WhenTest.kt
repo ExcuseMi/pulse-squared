@@ -241,7 +241,7 @@ class WhenTest {
     }
 
     @Test fun validationChecksValues() {
-        val f = WhenFeature.NOTIFICATIONS
+        val f = WhenFeature.STEP_REMINDER
         assertEquals(listOf(RuleProblem.BadTime(Condition.TimeWindow(60, 60))), WhenPresets.validate(f, Rule(listOf(Condition.TimeWindow(60, 60)))))
         assertEquals(1, WhenPresets.validate(f, Rule(listOf(Condition.TimeWindow(0, 1440)))).size)
         assertEquals(1, WhenPresets.validate(f, Rule(listOf(Condition.TimeWindow(-1, 60)))).size)

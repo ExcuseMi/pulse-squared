@@ -13,15 +13,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import io.github.excusemi.pulsesquared.ui.design.GroupCard
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import io.github.excusemi.pulsesquared.ui.design.InfoNote
+import io.github.excusemi.pulsesquared.ui.design.Space
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 
 /**
- * Settings > About, Updates: where they come from, "Check now" with the last result, and Install when a build waits
+ * Settings > About, the update rows of the Version group: where they come from, "Check now" with the last result, and Install when a build waits
  * (only a tap installs). The channel is not shown: it keeps its value, and Remote help can change it (testing build).
  */
 @Composable
-fun UpdateGroup() {
+fun aboutUpdateRows(): List<@Composable () -> Unit> {
     val context = LocalContext.current
     val status by Updater.status.collectAsState()
     val ready by Updater.ready.collectAsState()
@@ -31,7 +36,7 @@ fun UpdateGroup() {
         value = if (ready) withContext(Dispatchers.IO) { runCatching { Updater.waiting(context) }.getOrNull() } else null
     }
     LaunchedEffect(waiting?.code) { if (waiting != null) withContext(Dispatchers.IO) { Updater.markSeen(context) } }
-    UpdateGroupContent(
+    return updateRows(
         channel = channel,
         status = status,
         ready = ready,
@@ -44,15 +49,14 @@ fun UpdateGroup() {
 }
 
 /**
- * About's Updates: Check now, and Install when a build waits (with its [version] and one [whatsNew] line of its notes
- * when it has them); the note says where updates come from (each build's update_from). [channel] blank: no checks
+ * About's update rows: Check now, and Install when a build waits (with its [version] and one [whatsNew] line of its notes
+ * when it has them); the note under them says where updates come from (each build's update_from). [channel] blank: no checks
  * (Check now does nothing).
  */
-@Composable
-fun UpdateGroupContent(
+fun updateRows(
     channel: String, status: String, ready: Boolean, onSetChannel: (String) -> Unit, onCheckNow: () -> Unit, onInstall: () -> Unit,
     version: String? = null, whatsNew: String? = null,
-) {
+): List<@Composable () -> Unit> {
     val rows = mutableListOf<@Composable () -> Unit>({
         // A tap on the row checks; no button beside it.
         SwListRow(stringResource(R.string.misc_check_updates), subtitle = status.ifBlank { stringResource(R.string.misc_not_checked) },
@@ -62,5 +66,11 @@ fun UpdateGroupContent(
         SwListRow(version?.let { stringResource(R.string.misc_install_update_version, it) } ?: stringResource(R.string.misc_install_update),
             subtitle = whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.misc_install_update_sub), onClick = onInstall)
     }
-    GroupCard(title = stringResource(R.string.misc_updates), note = stringResource(R.string.update_from), rows = rows)
+    // Where updates come from, right under the update rows (Details follows in the same group).
+    rows += {
+        InfoNote(stringResource(R.string.update_from), Modifier.padding(horizontal = Space.inner - 4.dp, vertical = 12.dp).testTag(UPDATE_FROM_TAG))
+    }
+    return rows
 }
+
+const val UPDATE_FROM_TAG = "about-update-from"

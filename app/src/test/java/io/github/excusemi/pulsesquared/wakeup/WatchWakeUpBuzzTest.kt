@@ -34,4 +34,12 @@ class WatchWakeUpBuzzTest {
         assertEquals("Wake-up window: heart rate 66 bpm (first read 52), 0 new steps: heart rate up, no sign on its own, waiting (the watch's smart alarm picks light sleep itself)",
             WakeSigns.windowRead(52, 66, 0))
     }
+
+    /** One line at the start says the rounds, so the same entry sent at 0, 20, 37 and 38.5 s reads as one pattern. */
+    @Test fun theBuzzPatternIsLoggedOnce() {
+        assertEquals("Buzz pattern wake-up: rising, rounds 1 buzz then 20 s, 1 buzz then 17 s, 2 buzzes then 14 s, up to 4 buzzes then 5 s " +
+            "(buzzes of a round 1.5 s apart), the same watch entry sent again for each buzz until stopped", WatchWakeUpBuzz.patternLine("wake-up"))
+        assertEquals("Buzz pattern still in bed: strongest, 4 buzzes then 5 s (buzzes of a round 1.5 s apart), the same watch entry sent again for each buzz until stopped",
+            WatchWakeUpBuzz.patternLine("still in bed", WatchWakeUpBuzz.STRONGEST))
+    }
 }

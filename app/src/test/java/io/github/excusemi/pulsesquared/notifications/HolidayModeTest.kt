@@ -19,7 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Holiday mode: the window, the rule for work apps, the old "Not on weekends" values, its events and its export. */
+/** Holiday mode: the window, its events and its export. */
 class HolidayModeTest {
     private class Mem : KeyValueStore {
         val m = HashMap<String, String>()
@@ -95,53 +95,7 @@ class HolidayModeTest {
     private val watch = "gshock-aaaaaaaaaa01"
     private val zone = ZoneId.of("Europe/Brussels")
 
-    private fun forwarder(kv: Mem, decisions: MutableList<Pair<String, String?>>, now: () -> Long): Pair<PhoneNotificationSettings, PhoneNotificationForwarder> {
-        val settings = PhoneNotificationSettings(kv, WatchStore(kv))
-        settings.setOn(watch, true)
-        settings.setChosen(watch, "com.teams", true)
-        settings.setChosen(watch, "com.chat", true)
-        settings.setWork(watch, "com.teams", true)
-        return settings to PhoneNotificationForwarder(settings, { true }, { watch }, { true }, { }, clock = now, decided = { app, why -> decisions += app to why }, zone = { zone })
-    }
-
     private fun ms(day: Int, h: Int) = ZonedDateTime.of(2026, 11, day, h, 0, 0, 0, zone).toInstant().toEpochMilli()
-
-    @Test fun theForwarderSkipsWorkAppsOnHolidayButNotOthersAndNotAfterIt() {
-        val kv = Mem()
-        val decisions = ArrayList<Pair<String, String?>>()
-        var now = ms(25, 10) // a Wednesday
-        val (settings, f) = forwarder(kv, decisions) { now }
-        val teams = PostedNotification("com.teams", 0, 4)
-        val chat = PostedNotification("com.chat", 0, 4)
-        assertTrue("no holiday yet", f.decide(teams, "Teams", own))
-        settings.holiday.set(Holiday(d(24), d(30)), d(25))
-        assertFalse(f.decide(teams, "Teams", own))
-        assertTrue(f.decide(chat, "Chat", own))
-        repeat(3) { f.decide(teams, "Teams", own) }
-        val told = decisions.filter { it.second != null }
-        assertEquals("one line for the holiday", listOf("Teams" to PhoneNotificationPolicy.QUIET_HOLIDAY), told)
-        // The last day still quiet, the day after (a Tuesday) not.
-        now = ms(30, 12)
-        assertFalse(f.decide(teams, "Teams", own))
-        now = ZonedDateTime.of(2026, 12, 1, 10, 0, 0, 0, zone).toInstant().toEpochMilli()
-        assertTrue(f.decide(teams, "Teams", own))
-    }
-
-    @Test fun theOldNotOnWeekendsValueBecomesTheWorkAppsOnceAndTheOldKeyGoes() {
-        val kv = Mem()
-        val store = WatchStore(kv)
-        store.put(watch, "phone_notifications.quiet", "com.chat\ncom.teams")
-        val settings = PhoneNotificationSettings(kv, store)
-        assertEquals(setOf("com.chat", "com.teams"), settings.work(watch))
-        assertNull("moved, not copied", store.get(watch, "phone_notifications.quiet"))
-        assertEquals("com.chat\ncom.teams", store.get(watch, "phone_notifications.work")?.value)
-        assertEquals(setOf("com.chat", "com.teams"), settings.work(watch))
-        settings.setWork(watch, "com.chat", false)
-        assertEquals(setOf("com.teams"), settings.work(watch))
-        // A new value is never overwritten by an old one that an import brings back.
-        store.put(watch, "phone_notifications.quiet", "com.old")
-        assertEquals(setOf("com.teams"), settings.work(watch))
-    }
 
     // Events: STARTED with the last day, ENDED once, nothing again and again.
     private fun event(kind: EventKind, fields: Map<String, EventField> = emptyMap()) = Event("e", kind, Actor.phone(), 0, "", fields = fields)

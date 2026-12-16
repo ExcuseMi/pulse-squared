@@ -1,6 +1,8 @@
 package io.github.excusemi.pulsesquared.watchvalues
 
+import io.github.excusemi.pulsesquared.plugin.api.ContextNames
 import io.github.excusemi.pulsesquared.ui.health.resolveDistanceKm
+import java.time.LocalDate
 import org.avmedia.gshockapi.model.ActivitySeconds
 import org.avmedia.gshockapi.model.H5600HealthData
 import org.avmedia.gshockapi.model.HeartRateSamples
@@ -25,7 +27,7 @@ object HealthVariables {
     /** name to description, in display order. */
     val DESCRIPTIONS: Map<String, String> = linkedMapOf(
         "health.steps_today" to "Steps today ($UNCONFIRMED_STEPS)",
-        "health.recorded_at" to "When the LifeLog was recorded, watch local time, ISO 8601 without offset",
+        "health.recorded_at" to "When the LifeLog read was recorded, watch local time, ISO 8601 without offset; every health value is of that read, and the values of today are empty while it is of an earlier day",
         "health.kcal_today" to "Energy today so far, kcal (the watch's total, resting included)",
         "health.energy_total_kcal" to "Total energy, kcal, $CLOSED_DAY",
         "health.energy_resting_kcal" to "Resting energy, kcal ($NO_RESTING)",
@@ -56,7 +58,11 @@ object HealthVariables {
 
     val NAMES: List<String> = DESCRIPTIONS.keys.toList()
 
-    fun values(data: StepCounterData?): Map<String, Any?> {
+    /**
+     * The values of [data]. Of a read recorded before [today] (the watch's date, as the phone's) the values that count
+     * today ([ContextNames.HEALTH_TODAY]) are empty: yesterday's energy is not today's after midnight.
+     */
+    fun values(data: StepCounterData?, today: LocalDate = LocalDate.now()): Map<String, Any?> {
         val h = data?.h5600
         val hr = h?.heartRate
         val recent = h?.recentHeartRate
@@ -68,7 +74,9 @@ object HealthVariables {
                 (0..intervals.maxOf { it.index }).map { byIndex[it] }
             }
         }
-        return base(data, h, hr, recent, act, slots) + HeartRateDayVariables.values(data) + SleepVariables.values(data)
+        val all = base(data, h, hr, recent, act, slots) + HeartRateDayVariables.values(data) + SleepVariables.values(data)
+        val day = data?.timestamp?.toLocalDate()
+        return if (day == null || !day.isBefore(today)) all else all.mapValues { (k, v) -> if (k in ContextNames.HEALTH_TODAY) null else v }
     }
 
     private fun base(

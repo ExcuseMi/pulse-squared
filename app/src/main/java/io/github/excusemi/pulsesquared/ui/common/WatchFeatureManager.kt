@@ -81,7 +81,7 @@ class WatchFeatureManager @Inject constructor(
     )
 
     // To group features under one card: add/extend one line here.
-    // A cardId with no entry (or an empty list) falls back to "always supported" —
+    // A cardId with no entry (or an empty list) falls back to "always supported":
     // see isCardSupported below.
     private val cardGroups = mapOf(
         "locale_card" to listOf("locale.date_format", "locale.time_format", "locale.week_language"),
@@ -107,7 +107,7 @@ class WatchFeatureManager @Inject constructor(
 
         val lookup = featureMap[featureId]
         if (lookup == null) {
-            Timber.w("isFeatureSupported: unknown featureId '$featureId' — defaulting to supported=true")
+            Timber.w("isFeatureSupported: unknown featureId '$featureId', defaulting to supported=true")
         }
         val supported = lookup?.invoke() ?: true
         Timber.d("isFeatureSupported: id=$featureId, supported=$supported (Watch: ${w()?.model})")
@@ -118,7 +118,7 @@ class WatchFeatureManager @Inject constructor(
         refreshCounter.intValue // Observe for recomposition
         val features = cardGroups[cardId]
         if (features == null) {
-            Timber.w("isCardSupported: unknown cardId '$cardId' — defaulting to supported=true")
+            Timber.w("isCardSupported: unknown cardId '$cardId', defaulting to supported=true")
             return true
         }
         val supported = features.any { isFeatureSupported(it) }

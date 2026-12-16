@@ -14,9 +14,9 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 
-/** The gain starts quietly and reaches full volume after one minute. */
-internal fun wakeUpGain(elapsedMillis: Long): Float =
-    0.1f + 0.9f * (elapsedMillis.coerceIn(0, 60_000).toFloat() / 60_000f)
+/** The gain starts quietly and reaches full volume after [fadeMillis] (one minute by default); 0: full at once. */
+internal fun wakeUpGain(elapsedMillis: Long, fadeMillis: Long = WakeUpAudio.FADE_MILLIS): Float =
+    if (fadeMillis <= 0) 1f else 0.1f + 0.9f * (elapsedMillis.coerceIn(0, fadeMillis).toFloat() / fadeMillis.toFloat())
 
 /**
  * The phone's Do Not Disturb at total silence: Android mutes every sound and vibration then, alarms too, and the app
@@ -33,7 +33,7 @@ object PhoneSilence {
 }
 
 /** Owns the phone sound and vibration for one ringing session. Call on the main thread. */
-class WakeUpAudio(context: Context) {
+class WakeUpAudio(context: Context) : RingPlayer {
     private val app = context.applicationContext
     private val audio = app.getSystemService(AudioManager::class.java)
     private val vibrator = app.getSystemService(Vibrator::class.java)
@@ -45,6 +45,7 @@ class WakeUpAudio(context: Context) {
     private var oldVolume: Int? = null
     private var raisedVolume: Int? = null
     private var startedAt = 0L
+    private var fadeMillis = FADE_MILLIS
     private var gainLimit = 1f
     private var hushed = false
     private var hushedAt = 0L
@@ -52,25 +53,50 @@ class WakeUpAudio(context: Context) {
         override fun run() {
             val active = player ?: return
             if (hushed) return
-            val gain = wakeUpGain(SystemClock.elapsedRealtime() - startedAt) * gainLimit
+            val gain = wakeUpGain(SystemClock.elapsedRealtime() - startedAt, fadeMillis) * gainLimit
             runCatching { active.setVolume(gain, gain) }
             if (gain < gainLimit) handler.postDelayed(this, 1_000)
         }
     }
 
     /**
-     * Returns false when no available alarm tone could be played. Vibration can still work. [full]: at full volume at
-     * once, the alarm stream too (a heavy sleeper's ringing after its first stretch).
+     * The [sound] passed to the last [start] could not be played (a file deleted or no longer allowed, a tone gone):
+     * a tone of the fallback chain plays instead, or none.
      */
-    fun start(sound: String?, gentle: Boolean = false, full: Boolean = false): Boolean {
+    var soundFailed = false
+        private set
+
+    /**
+     * Returns false when no available alarm tone could be played. Vibration can still work. [full]: at full volume at
+     * once, the alarm stream too (a heavy sleeper's ringing after its first stretch). [fadeMillis]: how long it takes
+     * to reach full volume otherwise; 0: at once (the alarm stream stays at the person's volume, at least half).
+     * [test]: the sound test on the settings page, the same sound and fallbacks at the alarm volume as it is set, at
+     * once, without vibration and without raising the volume.
+     */
+    fun start(sound: String?, gentle: Boolean = false, full: Boolean = false, fadeMillis: Long = FADE_MILLIS, test: Boolean = false): Boolean {
+        val started = play(listOfNotNull(sound), gentle, full, fadeMillis, test)
+        soundFailed = sound != null && started.sound != sound
+        return started.sound != null
+    }
+
+    /** A ring: the first of [sounds] that can be played (a folder's files in turn), else the phone's alarm tones. */
+    override fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): RingPlayer.Started {
+        val started = play(sounds, gentle, full, fadeMillis, test = false)
+        soundFailed = sounds.isNotEmpty() && started.sound !in sounds
+        return started
+    }
+
+    private fun play(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long, test: Boolean): RingPlayer.Started {
         stop()
         hushed = false
-        gainLimit = if (gentle) GENTLE else 1f
-        runCatching { vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 500, 600, 1300), 0), attributes) }
-        val candidates = listOfNotNull(sound?.let(Uri::parse),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+        soundFailed = false
+        this.fadeMillis = if (full || test) 0 else fadeMillis.coerceAtLeast(0)
+        gainLimit = if (gentle && !test) GENTLE else 1f
+        if (!test) runCatching { vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 500, 600, 1300), 0), attributes) }
+        val tones = listOfNotNull(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).distinct()
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).map { it.toString() }
+        val candidates = (sounds + tones).distinct()
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attributes).setOnAudioFocusChangeListener { }.build()
         runCatching { audio.requestAudioFocus(request) }
@@ -79,38 +105,41 @@ class WakeUpAudio(context: Context) {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
         val floor = if (full) max else (max + 1) / 2
         val current = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-        if (current < floor) {
+        if (current < floor && !test) {
             oldVolume = current
             raisedVolume = floor
             runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, floor, 0) }
         }
+        val failed = linkedMapOf<String, String>()
         for (uri in candidates) {
             val candidate = MediaPlayer()
             try {
                 candidate.setAudioAttributes(attributes)
-                candidate.setDataSource(app, uri)
+                candidate.setDataSource(app, Uri.parse(uri))
                 candidate.isLooping = true
                 candidate.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
                 candidate.prepare()
-                val first = if (full) gainLimit else 0.1f * gainLimit
+                val first = wakeUpGain(0, this.fadeMillis) * gainLimit
                 candidate.setVolume(first, first)
                 candidate.start()
                 player = candidate
-                // At full volume the ramp is already at its end.
-                startedAt = SystemClock.elapsedRealtime() - if (full) 60_000 else 0
+                startedAt = SystemClock.elapsedRealtime()
                 handler.postDelayed(ramp, 1_000)
-                return true
-            } catch (_: Exception) {
+                return RingPlayer.Started(uri, failed)
+            } catch (e: Exception) {
                 candidate.release()
+                if (uri in sounds) failed[uri] = (e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")).take(160)
             }
         }
         restoreAudio()
-        return false
+        return RingPlayer.Started(null, failed)
     }
 
     companion object {
         /** The "Still in bed?" ring stays at this part of the volume. */
         const val GENTLE = 0.35f
+        /** How long the ringing takes to reach full volume unless set otherwise ([WakeUpSettings.fadeSeconds]). */
+        const val FADE_MILLIS = 60_000L
     }
 
     /**
@@ -132,7 +161,7 @@ class WakeUpAudio(context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         hushed = false
         handler.removeCallbacks(ramp)
         player?.let { runCatching { it.stop() }; it.release() }

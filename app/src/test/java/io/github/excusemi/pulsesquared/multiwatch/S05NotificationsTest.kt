@@ -5,15 +5,11 @@ import io.github.excusemi.pulsesquared.multiwatch.harness.TwoWatches.Companion.G
 import io.github.excusemi.pulsesquared.multiwatch.harness.TwoWatches.Companion.H1
 import io.github.excusemi.pulsesquared.multiwatch.harness.TwoWatches.Companion.H2
 import io.github.excusemi.pulsesquared.multiwatch.harness.TwoWatches.Kind
-import io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder
-import io.github.excusemi.pulsesquared.notifications.PhoneNotificationSettings
-import io.github.excusemi.pulsesquared.notifications.PostedNotification
 import io.github.excusemi.pulsesquared.notifications.WatchNotificationList
 import io.github.excusemi.pulsesquared.notifications.WatchNotifications
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import io.github.excusemi.pulsesquared.watch.PerWatch
 import io.github.excusemi.pulsesquared.watch.WatchIds
-import io.github.excusemi.pulsesquared.watch.WatchStore
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -43,43 +39,14 @@ class S05NotificationsTest {
         override fun keys(): Set<String> = m.keys.toSet()
     }
 
-    private val own = "io.github.excusemi.pulsesquared"
-    private val chat = PostedNotification("com.chat", flags = 0, importance = 4)
-    private val kv = Mem()
-    private val settings = PhoneNotificationSettings(kv, WatchStore(kv))
-    private val forwarder = PhoneNotificationForwarder(settings, supported = { false }, watch = { "" }, access = { true }, log = {})
-
-    /** Sends [n] to each watch of [to] on its own link, as MainEventHandler's sendToWatches does. */
-    private suspend fun send(n: AppNotification, to: List<String>) = to.forEach { a ->
-        w.repository.onWatch(a) { withTimeout(10_000) { w.repository.sendNotificationNow(n) } }
-    }
-
     private fun note(key: String = "k1") = AppNotification(NotificationType.GENERIC, "20261201T100000", "Chat", "Hi", "text", key = key)
-
-    @Test fun n1_switchedOnForH1OnlyOnlyH1GetsTheFrame() = runBlocking {
-        w.connect(H1.address)
-        w.connect(H2.address)
-        settings.setOn(H1.key, true); settings.setChosen(H1.key, "com.chat", true)
-        settings.setOn(H2.key, false)
-        val to = forwarder.route(chat, "Chat", own, PerWatch.live(), WatchIds::of, shows = { true })
-        assertEquals(listOf(H1.address), to)
-        send(note(), to)
-        assertTrue(w.recorder.of(Kind.WRITE).isNotEmpty())
-        assertEquals(setOf("H1"), w.recorder.of(Kind.WRITE).map { it.watch }.toSet())
-        // Each watch's own app list decides: on for both, chosen on H2 only.
-        settings.setOn(H2.key, true); settings.setChosen(H2.key, "com.chat", true); settings.setChosen(H1.key, "com.chat", false)
-        assertEquals(listOf(H2.address), forwarder.route(chat, "Chat", own, PerWatch.live(), WatchIds::of, shows = { true }))
-    }
 
     @Test fun n2_neverToTheGAlsoDuringItsVisit() {
         w.connect(H1.address)
         w.connect(G1.address)
-        settings.setOn(H1.key, true); settings.setChosen(H1.key, "com.chat", true)
-        settings.setOn(G1.key, true); settings.setChosen(G1.key, "com.chat", true)
         PerWatch.visitStarted(G1.address)
         assertEquals("the G is never live", setOf(H1.address), PerWatch.live())
-        assertEquals(listOf(H1.address), forwarder.route(chat, "Chat", own, PerWatch.live(), WatchIds::of, shows = { true }))
-        assertEquals(listOf(H1.address), WatchNotifications.targets(listOf(H1.address, G1.address), alwaysConnected = { it == H1.address }, switchOn = { true }, shows = { true }))
+        assertEquals(listOf(H1.address), WatchNotifications.targets(listOf(H1.address, G1.address), alwaysConnected = { it == H1.address }, shows = { true }))
         PerWatch.visitEnded(G1.address)
         val service = File("src/main/java/io/github/excusemi/pulsesquared/services/NotificationMonitorService.kt").readText()
         assertTrue("the service routes over the live watches only", "PerWatch.live()" in service)

@@ -120,4 +120,24 @@ class HistoryMapperTest {
         // A later read of the day adds its reminders to the stored ones.
         assertEquals("09:30,11:00,14:05", DayRow("2026-11-20", stepReminders = "11:00").over(day).stepReminders)
     }
+
+    /**
+     * Two nights without a read in between come in one read with a timeline each: each night keeps its own. Before,
+     * only the newest timeline was kept and the older night had its totals only, never repaired.
+     */
+    @Test fun twoNightsInOneReadEachKeepTheirOwnStages() {
+        val older = HistoryTestData.night(java.time.LocalDate.of(2026, 11, 19))
+        val newer = HistoryTestData.night()
+        fun stages(n: org.avmedia.gshockapi.model.SleepNight) = listOf(
+            org.avmedia.gshockapi.model.SleepStage(n.fellAsleep!!, "light"), org.avmedia.gshockapi.model.SleepStage(n.fellAsleep!!.plusMinutes(50), "deep"),
+        )
+        val base = HistoryTestData.transfer()
+        val data = base.copy(h5600 = base.h5600!!.copy(sleep = org.avmedia.gshockapi.model.SleepData(
+            night = newer, nights = listOf(older, newer), stages = stages(newer), stagesStart = newer.fellAsleep,
+            stagesByNight = mapOf(older.date to stages(older), newer.date to stages(newer)),
+        )))
+        val nights = HistoryMapper.map(data).nights.associateBy { it.date }
+        assertEquals("2026-11-19T00:10:00,light\n2026-11-19T01:00:00,deep", nights.getValue("2026-11-19").stages)
+        assertEquals("2026-11-20T00:10:00,light\n2026-11-20T01:00:00,deep", nights.getValue("2026-11-20").stages)
+    }
 }

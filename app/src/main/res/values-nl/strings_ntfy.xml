@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ntfy_group">Pushberichten</string>
     <string name="ntfy_add">Abonnement toevoegen</string>
-    <string name="ntfy_add_sub">Onderwerpen op ntfy.sh of je eigen ntfy-server</string>
-    <string name="ntfy_urgent">Urgente berichten (prioriteit 5) gaan altijd door</string>
-    <string name="ntfy_urgent_sub">Meteen, wat de voorwaarden en de wachttijd ook zeggen</string>
     <string name="ntfy_server">Server</string>
     <string name="ntfy_server_invalid">Een adres zoals https://ntfy.sh</string>
     <string name="ntfy_signin">Aanmelden</string>
@@ -29,7 +25,6 @@
     <string name="ntfy_instant">Direct zolang verbonden</string>
     <string name="ntfy_instant_sub">Luistert doorlopend zolang de app de verbinding met het horloge vasthoudt; anders elke 15 minuten</string>
     <string name="ntfy_save">Toevoegen</string>
-    <string name="ntfy_sub_group">Abonnement</string>
     <string name="ntfy_secrets_note">Tokens en wachtwoorden blijven op deze telefoon: niet in back-ups, exports of logs.</string>
     <string name="ntfy_remove">Abonnement verwijderen</string>
     <string name="ntfy_remove_q">Dit abonnement verwijderen? De aanmelding wordt van deze telefoon gewist.</string>

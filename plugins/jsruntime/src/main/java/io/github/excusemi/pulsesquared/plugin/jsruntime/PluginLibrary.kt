@@ -55,7 +55,9 @@ class PluginLibrary(private val store: UserPluginStore, private val engine: JsEn
         if (current != null && current.source.kind == PluginSource.Kind.CHANNEL && source.kind != PluginSource.Kind.CHANNEL) {
             return Offer.Refused(listOf(words.tr("refused_official_id", "id" to id, "source" to words.source(current.source))))
         }
-        if (current != null && source.kind == PluginSource.Kind.CHANNEL && current.source.kind == PluginSource.Kind.CHANNEL && current.source.channelUrl != source.channelUrl) {
+        // The official repository follows the old official channel: not another channel.
+        val sameOfficial = OfficialPlugins.isFrom(current?.source) && OfficialPlugins.isFrom(source)
+        if (current != null && !sameOfficial && source.kind == PluginSource.Kind.CHANNEL && current.source.kind == PluginSource.Kind.CHANNEL && current.source.channelUrl != source.channelUrl) {
             return Offer.Refused(listOf(words.tr("refused_other_channel", "id" to id, "source" to words.source(current.source))))
         }
         if (current != null && current.files.files == files.files) {
@@ -66,10 +68,12 @@ class PluginLibrary(private val store: UserPluginStore, private val engine: JsEn
         }
         val hash = UserPluginStore.hash(files.files)
         if (store.declined(id) == hash) return Offer.Declined
-        if (store.pending(id)?.files == files.files) return Offer.StillWaiting
-        store.setPending(id, PendingVersion(files.files, source, clock()))
+        val already = store.pending(id)?.files == files.files
+        if (!already) store.setPending(id, PendingVersion(files.files, source, clock()))
+        // Also a version that already waits: it may have been offered by an app that counted more as new (one that
+        // could not read the current version's permissions), and asks for nothing new now.
         if (autoInstall && current != null && change(id)?.newPermissions?.isEmpty() == true) return Offer.Ready
-        return Offer.Waiting
+        return if (already) Offer.StillWaiting else Offer.Waiting
     }
 
     fun changes(): List<PluginChange> = store.pendingIds().mapNotNull(::change)
@@ -90,7 +94,9 @@ class PluginLibrary(private val store: UserPluginStore, private val engine: JsEn
         val new = parse(pending.files) ?: return null
         val current = store.load(id)
         val old = current?.files?.manifestText?.let(::parseManifest)
-        val newPermissions = new.permissions.filter { old == null || it !in old.permissions }
+        // A current version this app no longer reads (made for an older plugin interface): what the person approved for it.
+        val before = old?.permissions?.toSet() ?: current?.approved?.takeIf { current.files.manifestText != null }
+        val newPermissions = new.permissions.filter { before == null || it !in before }
         val names = (current?.files?.files?.keys.orEmpty() + pending.files.keys).sorted()
         val diffs = names.mapNotNull { TextDiff.diff(it, current?.files?.files?.get(it), pending.files[it]) }
         val summary = buildList {

@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -132,7 +133,6 @@ class BatteryPageUiTest {
         rule.onNodeWithText("Drain per day").assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_PROJECTION_TAG).assertDoesNotExist()
-        rule.onNodeWithTag(BATTERY_CABLE_TAG).assertDoesNotExist()
         rule.onNodeWithText("Notify when almost empty").assertDoesNotExist()
         rule.onNodeWithText("90 days").performClick()
         rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertExists()
@@ -143,21 +143,30 @@ class BatteryPageUiTest {
         rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Lower than usual: give it some light")
     }
 
-    @Test fun aSolarAndCableWatchShowsItsCableCharges() {
+    /** The H5600 family (solar and cable): its own scale, how the level stands, no days left and no cable guess. */
+    @Test fun aSolarAndCableWatchShowsItsLevelOnItsOwnScaleAndNoDaysLeft() {
         val h = io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17)
-        page(solar("CASIO DW-H5600", listOf(r(13.0, 83), r(10.0, 33), r(9.95, 100), r(3.0, 83), r(0.2, 17)), h))
+        val rs = listOf(r(13.0, 83), r(10.0, 33), r(9.95, 100), r(3.0, 83), r(0.2, 17))
+        val ui = solar("CASIO DW-H5600", rs, h)
+        page(ui.copy(now = ui.now!!.copy(steps = true)))
+        rule.onNodeWithTag("battery-level").assertContentDescriptionEquals("Watch battery Low")
         rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Low: charge it or give it some light")
-        rule.onNodeWithTag(BATTERY_CABLE_TAG).assertExists()
-        rule.onNodeWithText("Last charged by cable on Nov 17").assertExists()
+        rule.onNodeWithTag("battery-life").assertDoesNotExist()
+        rule.onNodeWithText("charged by cable", substring = true, ignoreCase = true).assertDoesNotExist()
+        rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertExists()
+        rule.onNodeWithText("It shows no drain or days left", substring = true).performScrollTo().assertExists()
+        rule.onNodeWithText("Once per charge, when the watch shows 1 bar or Low").performScrollTo().assertExists()
+        rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()
     }
 
-    @Test fun aSolarAndCableWatchKeepsItsDaysLeftAndTheAlmostEmptySwitch() {
+    @Test fun aSolarAndCableWatchSteadyInTheLightSaysSo() {
+        val rs = listOf(r(13.0, 90), r(10.0, 83), r(9.9, 100), r(5.0, 100), r(2.0, 90), r(0.2, 83))
         val charging = io.github.excusemi.pulsesquared.battery.WatchCharging.of("CASIO GBX-H5600")
-        page(ui(steps).let { it.copy(now = it.now!!.copy(charging = charging), days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(steps, ZoneOffset.UTC).days) })
-        rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertExists()
-        rule.onNodeWithTag("battery-life").assertTextEquals("about 12 days left")
-        rule.onNodeWithText("Notify when almost empty").performScrollTo().assertExists()
-        rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()
+        page(BatteryPageUi(BatteryNow("w", 83, rs.last().atMs, null, charging = charging, steps = true), rs, now,
+            days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(rs, ZoneOffset.UTC).days))
+        rule.onNodeWithTag("battery-level").assertContentDescriptionEquals("Watch battery 4 bars")
+        rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Kept charged by light")
+        rule.onNodeWithTag("battery-life").assertDoesNotExist()
     }
 
     @Test fun aWatchWithACellKeepsTheDrain() {
@@ -177,20 +186,5 @@ class BatteryPageUiTest {
         rule.onNodeWithText("Drain per day").assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()
         rule.onNodeWithText("Notify when almost empty").performScrollTo().assertExists()
-    }
-
-    /** Solar and cable with days left: "Kept charged by light" would say the opposite, so it is left out; the note matches. */
-    @Test fun aSolarAndCableWatchWithDaysLeftIsNotKeptChargedByLight() {
-        val rs = listOf(r(13.0, 90), r(10.0, 83), r(9.9, 100), r(5.0, 100), r(2.0, 90), r(0.2, 83))
-        val charging = io.github.excusemi.pulsesquared.battery.WatchCharging.of("CASIO GBX-H5600")
-        val life = BatteryEstimate.life(rs, now)
-        org.junit.Assert.assertTrue("$life", life is io.github.excusemi.pulsesquared.battery.BatteryLife.Days)
-        page(BatteryPageUi(BatteryNow("w", 83, rs.last().atMs, life, charging = charging), rs, now,
-            days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(rs, ZoneOffset.UTC).days))
-        rule.onNodeWithTag(BATTERY_STATUS_TAG).assertDoesNotExist()
-        rule.onNodeWithText("Kept charged by light").assertDoesNotExist()
-        rule.onNodeWithTag("battery-life").assertExists()
-        rule.onNodeWithText("It shows no drain or days left", substring = true).assertDoesNotExist()
-        rule.onNodeWithText("The days left are a rough guess", substring = true).performScrollTo().assertExists()
     }
 }

@@ -2,7 +2,6 @@ package io.github.excusemi.pulsesquared.providers.builtin.automations
 
 import android.content.res.Resources
 import io.github.excusemi.pulsesquared.R
-import io.github.excusemi.pulsesquared.conditions.WhenPresets
 import io.github.excusemi.pulsesquared.notifications.BuzzPattern
 import io.github.excusemi.pulsesquared.plugin.api.SettingInfo
 import io.github.excusemi.pulsesquared.plugin.api.SettingType
@@ -14,24 +13,27 @@ import io.github.excusemi.pulsesquared.providers.core.ProviderId
 import io.github.excusemi.pulsesquared.providers.core.ProviderSupplier
 import io.github.excusemi.pulsesquared.providers.core.Role
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
-import io.github.excusemi.pulsesquared.providers.core.SourceSpec
 
 /**
- * The app's own actions as a provider (`app:automations`), declared like a plugin's: ring the phone, buzz the watch, a message to the watch (through its source "Automations", so the person's source
- * settings apply), a watch setting (through the same guards as every write) and a notification on the phone.
+ * The app's own actions as a provider (`app:automations`), declared like a plugin's: ring the phone, buzz the watch,
+ * a watch setting (through the same guards as every write), a notification on the phone, a message to people, and
+ * the phone's flashlight, media keys, camera and a waypoint. Routines run them as steps ([io.github.excusemi.pulsesquared.routine.live.AppActions]).
  */
 object AutomationsProvider {
     val ID = ProviderId("app:automations")
-    const val SOURCE = "messages"
-    val SOURCE_KEY = SourceKeys.of(ID, SOURCE)
 
     const val RING = "ring_phone"
     const val BUZZ = "buzz_watch"
-    const val MESSAGE = "message"
     const val SETTING = "watch_setting"
     const val PHONE = "phone_notification"
     /** A message to people: email, ntfy, Home Assistant, SMS, Telegram, Nextcloud Talk, a web link ([io.github.excusemi.pulsesquared.messages.MessageChannels]). */
     const val SEND = "send_message"
+    const val FLASHLIGHT = "flashlight"
+    const val PLAY_PAUSE = "media_play_pause"
+    const val NEXT_TRACK = "media_next"
+    const val PREVIOUS_TRACK = "media_previous"
+    const val PHOTO = "photo"
+    const val WAYPOINT = "waypoint"
 
     const val F_TITLE = "title"
     const val F_TEXT = "text"
@@ -64,12 +66,27 @@ object AutomationsProvider {
         fun t(key: String): String
     }
 
+    /** The string of the app's own action [id]; null for another id. */
+    fun actionNameId(id: String): Int? = when (id) {
+        RING -> R.string.bind_act_ring
+        BUZZ -> R.string.bind_act_buzz
+        SETTING -> R.string.bind_act_setting
+        PHONE -> R.string.bind_act_phone
+        SEND -> R.string.bind_act_send
+        FLASHLIGHT -> R.string.torch_action
+        PLAY_PAUSE -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.PLAY_PAUSE)
+        NEXT_TRACK -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.NEXT)
+        PREVIOUS_TRACK -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.PREVIOUS)
+        PHOTO -> R.string.photo_action
+        WAYPOINT -> R.string.wp_action
+        else -> null
+    }
+
     class ResWords(private val res: Resources) : Words {
         override fun t(key: String): String = when (key) {
             "name" -> res.getString(R.string.bind_provider)
             RING -> res.getString(R.string.bind_act_ring)
             BUZZ -> res.getString(R.string.bind_act_buzz)
-            MESSAGE -> res.getString(R.string.bind_act_message)
             SETTING -> res.getString(R.string.bind_act_setting)
             PHONE -> res.getString(R.string.bind_act_phone)
             F_TITLE -> res.getString(R.string.bind_f_title)
@@ -89,30 +106,22 @@ object AutomationsProvider {
             F_METHOD -> res.getString(R.string.bind_f_method)
             F_BODY -> res.getString(R.string.bind_f_body)
             "body_about" -> res.getString(R.string.bind_f_body_about)
-            "source" -> res.getString(R.string.bind_source)
-            "source_about" -> res.getString(R.string.bind_source_about)
-            else -> key
+            else -> actionNameId(key)?.let(res::getString) ?: key
         }
     }
 
     /**
      * [settings]: the watch settings an action may set on the watch shown (key to its name); empty: none offered.
-     * [messages]: an automation sends a message to the watch. Only then is the source "Automations" there, and it has
-     * no switch of its own ([SourceSpec.followsUse]): the automation's switch is the one. [channels]: the ways to send
+     * [channels]: the ways to send
      * a message that exist (id to label), the choices of "Send a message". [patterns]: the buzz patterns (id to label),
      * the choices of every buzz.
      */
-    fun provider(w: Words, settings: List<SettingInfo> = emptyList(), messages: Boolean = false, channels: List<Pair<String, String>> = emptyList(),
+    fun provider(w: Words, settings: List<SettingInfo> = emptyList(), channels: List<Pair<String, String>> = emptyList(),
         patterns: List<Pair<String, String>> = DEFAULT_PATTERNS): Provider = Provider(
-        ID, w.t("name"), setOf(Role.SOURCE, Role.ACTION),
-        sources = if (messages) listOf(SourceSpec(SOURCE, w.t("source"), w.t("source_about"), defaultWhen = WhenPresets.ALWAYS, followsUse = true)) else emptyList(),
+        ID, w.t("name"), setOf(Role.ACTION),
         actions = listOf(
             ActionSpec(BUZZ, w.t(BUZZ), watch = true, fields = listOf(
                 FieldSpec(F_PATTERN, w.t(F_PATTERN), FieldType.CHOICE, BuzzPattern.IMPORTANT, choices = patterns),
-            )),
-            ActionSpec(MESSAGE, w.t(MESSAGE), watch = true, fields = listOf(
-                FieldSpec(F_TITLE, w.t(F_TITLE), FieldType.TEXT),
-                FieldSpec(F_TEXT, w.t(F_TEXT), FieldType.TEXT),
             )),
             // Any setting or a group of them, each with the control of its settings page (its own rows on the step).
             ActionSpec(SETTING, w.t(SETTING), watch = true, fields = listOf(
@@ -137,6 +146,12 @@ object AutomationsProvider {
                 FieldSpec(F_TITLE, w.t(F_TITLE), FieldType.TEXT),
                 FieldSpec(F_TEXT, w.t(F_TEXT), FieldType.TEXT),
             )),
+            ActionSpec(FLASHLIGHT, w.t(FLASHLIGHT)),
+            ActionSpec(PLAY_PAUSE, w.t(PLAY_PAUSE)),
+            ActionSpec(NEXT_TRACK, w.t(NEXT_TRACK)),
+            ActionSpec(PREVIOUS_TRACK, w.t(PREVIOUS_TRACK)),
+            ActionSpec(PHOTO, w.t(PHOTO)),
+            ActionSpec(WAYPOINT, w.t(WAYPOINT)),
         ),
     )
 
@@ -152,40 +167,36 @@ object AutomationsProvider {
     fun parse(info: SettingInfo, raw: String): Result<Any> {
         val p = raw.trim()
         fun no(why: String) = Result.failure<Any>(IllegalArgumentException("${info.label}: $why"))
-        if (p.isEmpty()) return no("no value")
+        if (p.isEmpty()) return no(io.github.excusemi.pulsesquared.log.StepReasons.NO_VALUE)
         return when (info.type) {
-            SettingType.CHOICE -> info.choices.firstOrNull { it.equals(p, ignoreCase = true) }?.let { Result.success(it) } ?: no("one of " + info.choices.joinToString(", "))
+            SettingType.CHOICE -> info.choices.firstOrNull { it.equals(p, ignoreCase = true) }?.let { Result.success(it) } ?: no(io.github.excusemi.pulsesquared.log.StepReasons.oneOf(info.choices.joinToString(", ")))
             SettingType.BOOL -> when (p.lowercase()) {
                 "on", "true", "1", "yes", "aan", "ja" -> Result.success(true)
                 "off", "false", "0", "no", "uit", "nee" -> Result.success(false)
-                else -> no("on or off")
+                else -> no(io.github.excusemi.pulsesquared.log.StepReasons.ON_OR_OFF)
             }
             SettingType.WHOLE -> {
                 val n = p.toIntOrNull()
                 when {
-                    n == null -> no("a whole number")
-                    info.range != null && n !in info.range!! -> no("${info.range!!.first} to ${info.range!!.last}")
-                    info.only != null && n !in info.only!! -> no("one of " + info.only!!.sorted().joinToString(", "))
+                    n == null -> no(io.github.excusemi.pulsesquared.log.StepReasons.A_WHOLE_NUMBER)
+                    info.range != null && n !in info.range!! -> no(io.github.excusemi.pulsesquared.log.StepReasons.range(info.range!!.first, info.range!!.last))
+                    info.only != null && n !in info.only!! -> no(io.github.excusemi.pulsesquared.log.StepReasons.oneOf(info.only!!.sorted().joinToString(", ")))
                     else -> Result.success(n)
                 }
             }
             SettingType.TIME -> Regex("^([01]?[0-9]|2[0-3]):([0-5][0-9])$").matchEntire(p)
-                ?.let { Result.success(it.groupValues[1].padStart(2, '0') + ":" + it.groupValues[2]) } ?: no("a time as HH:MM")
+                ?.let { Result.success(it.groupValues[1].padStart(2, '0') + ":" + it.groupValues[2]) } ?: no(io.github.excusemi.pulsesquared.log.StepReasons.A_TIME)
         }
     }
 
     /** The registry's supplier: names in the app's language, the settings of the watch shown. */
-    fun supplier(words: () -> Words, settings: () -> List<SettingInfo>, messages: () -> Boolean = { false },
+    fun supplier(words: () -> Words, settings: () -> List<SettingInfo>,
         channels: () -> List<Pair<String, String>> = { io.github.excusemi.pulsesquared.messages.MessageChannels.choices() },
         patterns: () -> List<Pair<String, String>> = { DEFAULT_PATTERNS }) = ProviderSupplier {
-        listOf(provider(words(), runCatching { settings() }.getOrDefault(emptyList()), runCatching { messages() }.getOrDefault(false),
+        listOf(provider(words(), runCatching { settings() }.getOrDefault(emptyList()),
             runCatching { channels() }.getOrDefault(emptyList()), runCatching { patterns() }.getOrDefault(DEFAULT_PATTERNS)))
     }
 
     /** The built-in patterns by id, where no words are at hand (tests). */
     val DEFAULT_PATTERNS: List<Pair<String, String>> = BuzzPattern.BUILT_IN.map { it to it }
-
-    /** Whether one of [bindings] sends a message to the watch (the source "Automations" is there then). */
-    fun sendsMessages(bindings: List<io.github.excusemi.pulsesquared.providers.core.Binding>): Boolean =
-        bindings.any { b -> b.actions.any { it.action == key(MESSAGE) } }
 }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="wp_action">Waypoint opslaan</string>
-    <string name="wp_action_detail">Bewaart waar de telefoon nu is; het horloge trilt één keer</string>
     <string name="wp_buzz_saved">Waypoint opgeslagen</string>
     <string name="wp_buzz_failed">Geen waypoint</string>
     <string name="wp_one">Waypoint</string>

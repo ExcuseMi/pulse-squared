@@ -26,4 +26,6 @@ data class BuiltinMessage(
     val words: List<String> = emptyList(),
     /** Extra: a link the message points at (ntfy `click`); the watch cannot open it, the phone can. */
     val link: String? = null,
+    /** Extra: the sender's priority (ntfy 1 to 5, 3 normal). */
+    val priority: Int = 3,
 )

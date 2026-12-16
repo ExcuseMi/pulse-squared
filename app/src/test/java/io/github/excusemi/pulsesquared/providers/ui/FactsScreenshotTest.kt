@@ -52,7 +52,7 @@ class FactsScreenshotTest : ScreenshotTest() {
         val rule = Rule(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.Fact("$WEATHER_PLUGIN/rain_within_30", Mode.ONLY_WHEN),
             Condition.Fact("app:calendar/in_event:work", Mode.NOT_WHEN)))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            io.github.excusemi.pulsesquared.conditions.WhenEditor(WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = null, custom = rule), connected = true, facts = facts()))
+            io.github.excusemi.pulsesquared.conditions.WhenEditor(WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null, custom = rule), connected = true, facts = facts()))
         }
     }
 
@@ -60,7 +60,7 @@ class FactsScreenshotTest : ScreenshotTest() {
     private val gone = @Composable {
         val rule = Rule(listOf(Condition.Fact("app:weather/rain_within_30", Mode.NOT_WHEN), Condition.Asleep(Mode.NOT_WHEN)))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            io.github.excusemi.pulsesquared.conditions.WhenEditor(WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = null, custom = rule), connected = true, facts = facts()))
+            io.github.excusemi.pulsesquared.conditions.WhenEditor(WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null, custom = rule), connected = true, facts = facts()))
         }
     }
 
@@ -76,7 +76,7 @@ class FactsScreenshotTest : ScreenshotTest() {
     private val pluginPicker = @Composable {
         val rule = Rule(listOf(Condition.Fact("plugin:home_assistant_mqtt/f1", Mode.ONLY_WHEN), Condition.Fact("js:rota/on_call", Mode.NOT_WHEN)))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            io.github.excusemi.pulsesquared.conditions.WhenEditor(WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = null, custom = rule), connected = true, facts = pluginFacts()))
+            io.github.excusemi.pulsesquared.conditions.WhenEditor(WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null, custom = rule), connected = true, facts = pluginFacts()))
         }
     }
 
@@ -97,7 +97,7 @@ class FactsScreenshotTest : ScreenshotTest() {
     }
 
     @Test fun theWeatherGroupIsHiddenWithoutFacts() {
-        composeRule.setContent { io.github.excusemi.pulsesquared.conditions.ConditionPicker(WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = null), connected = true), Rule(emptyList())) }
+        composeRule.setContent { io.github.excusemi.pulsesquared.conditions.ConditionPicker(WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null), connected = true), Rule(emptyList())) }
         composeRule.onNodeWithTag(GROUP_TAG + "WEATHER").assertDoesNotExist()
     }
 

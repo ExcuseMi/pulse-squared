@@ -28,7 +28,7 @@ class JsPluginSettingsScreenshotTest : ScreenshotTest() {
         spi: ${io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION}
         permissions:
           events: [HOME_ENTERED]
-          actions: [watch.notify]
+          actions: [phone.notify]
     """.trimIndent()
     private val m = (ManifestParser.parse(manifest) as ManifestResult.Ok).manifest
     private val own = listOf(
@@ -39,7 +39,7 @@ class JsPluginSettingsScreenshotTest : ScreenshotTest() {
     )
     private val vars = listOf(SettingField("city", SettingField.Type.TEXT, "Home town", "Oakvale"))
     private val view = JsPluginView(
-        StoredPlugin("trip__arrive", PluginFiles(mapOf("manifest.yaml" to manifest, "index.js" to "")), on = true, approved = setOf("event:HOME_ENTERED", "watch.notify"), source = PluginSource.folder("trip/arrive")),
+        StoredPlugin("trip__arrive", PluginFiles(mapOf("manifest.yaml" to manifest, "index.js" to "")), on = true, approved = setOf("event:HOME_ENTERED", "phone.notify"), source = PluginSource.folder("trip/arrive")),
         m, status = "On", stats = "No runs today",
         settings = PluginSettings(own, "trip", "Trip", vars),
         values = mapOf("greeting" to "Welcome home", "goal" to 9000, "loud" to true, "style" to "long", "city" to "Bruges"),

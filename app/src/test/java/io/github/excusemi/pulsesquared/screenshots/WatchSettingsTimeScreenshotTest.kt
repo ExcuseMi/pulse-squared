@@ -42,7 +42,7 @@ class WatchSettingsTimeScreenshotTest : ScreenshotTest() {
         WatchSettingsContent(dw, null, time = time, worldTime = "Tokyo", hasWorldTime = true, almanac = AlmanacRow.Phone)
 
     @androidx.compose.runtime.Composable private fun Gbx() =
-        WatchSettingsContent(gbx, null, time = time, button = "Press: find my phone", functions = {}, worldTime = "London, New York", hasWorldTime = true, almanac = AlmanacRow.TidePort)
+        WatchSettingsContent(gbx, null, time = time, functions = {}, worldTime = "London, New York", hasWorldTime = true, almanac = AlmanacRow.TidePort)
 
     @Test fun dwLight() = snap("watch_settings_time_dw", false, before = toGroup) { Dw() }
     @Test fun dwDark() = snap("watch_settings_time_dw", true, before = toGroup) { Dw() }

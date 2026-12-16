@@ -94,12 +94,16 @@ class GShockApplication : Application() {
         }
     }
 
+    /** The process started before the first unlock after a restart: the phone's restart started it. */
+    private var startedLocked = false
+
     @SuppressLint("NewApi")
     override fun onCreate() {
         super.onCreate()
         // Before the first unlock after a restart only direct boot aware parts run (the wake-up alarm from its kept
         // copy): the rest reads credential-protected storage, so it starts with the unlock.
         if (io.github.excusemi.pulsesquared.wakeup.LockedWakeUp.locked(this)) {
+            startedLocked = true
             androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
                 override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
                     runCatching { unregisterReceiver(this) }
@@ -147,6 +151,8 @@ class GShockApplication : Application() {
         } else {
             Timber.plant(InfoLogTree())
         }
+        // The testing build's own log of the same lines (its upload reads it; logcat drops lines on a busy phone).
+        runCatching { io.github.excusemi.pulsesquared.flavor.Flavor.support.logTree(this) }.getOrNull()?.let { Timber.plant(it) }
 
         // Every watch's own link (one watch at a time too), for the code that names its watch.
         repository.installWatches()
@@ -177,6 +183,8 @@ class GShockApplication : Application() {
         runCatching { io.github.excusemi.pulsesquared.phoneevents.AwakeWatch.install(this) }.onFailure { Timber.w(it, "Awake signs not installed") }
         // The morning's alarm skipped when you are up already, back on when asleep again.
         runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.installUpCheck(this) }.onFailure { Timber.w(it, "Wake-up: up check not installed") }
+        // Out of bed after each wake-up alarm, from the watch's steps.
+        runCatching { io.github.excusemi.pulsesquared.wakeup.OutOfBedRunner.install(this) }.onFailure { Timber.w(it, "Out of bed not installed") }
         // A crash of the run before: one Recent row, once.
         val crashedBefore = runCatching { CrashLog.announce() }
             .onFailure { Timber.w(it, "Telling the last crash failed") }.getOrDefault(false)
@@ -229,6 +237,7 @@ class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.time.WatchTime.install(this)
         // The time at a connection only when the watch or the person asks, or the zone changed.
         runCatching { io.github.excusemi.pulsesquared.time.ConnectionTime.install(this) }.onFailure { Timber.w(it, "Connection time not installed") }
+        runCatching { io.github.excusemi.pulsesquared.time.PhoneClock.install(this) }.onFailure { Timber.w(it, "Phone clock changes not followed") }
         runCatching { ConnectionNotification.ensureChannel(this) }
         // The plugins (Home Assistant, ...) start before the session wiring, so they hear the first connection.
         pluginHub.start()
@@ -243,6 +252,18 @@ class GShockApplication : Application() {
         eventHandler.setupEventSubscription()
         // A watch that asks not to be changed (0x28 b8 bit 04): the app's settings writes to it wait until it allows it.
         io.github.excusemi.pulsesquared.catalog.WatchBusyGateRuntime.install(this)
+        // A LifeLog read the watch answered busy: the next link reads at once, and the app ends the busy link itself.
+        io.github.excusemi.pulsesquared.session.BusyRelink.apply {
+            markNextLink = { key -> io.github.excusemi.pulsesquared.ui.health.BackgroundHealthSync.leftForNextLink(key) }
+            log = { line -> io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.Watch, line) }
+            endLink = { address ->
+                runCatching { repository.disconnect(address) }
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+                    kotlinx.coroutines.delay(io.github.excusemi.pulsesquared.session.BusyRelink.RELINK_AFTER_MS)
+                    io.github.excusemi.pulsesquared.pairing.RedialAlarm.coordinator(this@GShockApplication)?.relinkNow(address)
+                }
+            }
+        }
         // The watch's temperature from each 0x28, kept per watch for the Battery page.
         io.github.excusemi.pulsesquared.battery.WatchTemperature.install(this)
         // Phone events (App settings > Phone events): each source off until turned on.
@@ -261,6 +282,7 @@ class GShockApplication : Application() {
             this,
             sendOn = { address, n -> repository.onWatch(address) { repository.sendNotificationNow(n) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
             deleteOn = { address, id -> repository.onWatch(address) { repository.deleteNotificationNow(id) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
+            replaceOn = { address, n -> repository.onWatch(address) { repository.replaceNotificationNow(n) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
             connectedTo = { runCatching { repository.isConnectedTo(it) }.getOrDefault(false) },
             keyOf = { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) },
         )
@@ -278,7 +300,10 @@ class GShockApplication : Application() {
         JsRuntimePlugin.instanceWatches = io.github.excusemi.pulsesquared.plugins.PluginInstances.forJs(this)
         // The Pulse Squared plugins: a known source, read without a token; listed, never installed by itself.
         JsRuntimePlugin.defaultCatalogFetch = io.github.excusemi.pulsesquared.plugin.jsruntime.GitHubHttp
+        // Its branch is the build's: the public build reads the stable one, the testing build its own.
+        JsRuntimePlugin.defaultCatalogBranch = io.github.excusemi.pulsesquared.flavor.Flavor.pluginBranch
 
+        JsRuntimePlugin.routineIdeas = { id -> io.github.excusemi.pulsesquared.ui.routine.PluginRoutineIdeas("js:$id") }
         JsRuntimePlugin.watchSwitches = { id -> io.github.excusemi.pulsesquared.plugins.ui.PluginWatchSwitches(io.github.excusemi.pulsesquared.plugins.PluginInstances.userKey(id)) }
         // A JS plugin's "Last:" line is the app's: a tap opens Activity with what the plugin did.
         JsRuntimePlugin.lastLine = { id, what -> io.github.excusemi.pulsesquared.ui.activity.LastLine(what, io.github.excusemi.pulsesquared.ui.activity.ActivityFilter.plugin(id)) }
@@ -296,25 +321,22 @@ class GShockApplication : Application() {
         // first planning may come before them) and when what is shared changes.
         JsRuntimePlugin.onAppCalendars = {
             runCatching { WakeUpRuntime.replanForCalendars(this) }
-            io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRemindersRunner.poke(this, "calendars changed")
+            io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.poke(this)
         }
         // The shared calendar links are fetched only while something uses them: a wake-up alarm before the first
-        // appointment, calendar reminders (added by their runner), or a plugin.
+        // appointment, a routine on the calendars (added by CalendarRuntime), or a plugin.
         JsRuntimePlugin.appUsesCalendars = { runCatching { WakeUpRuntime.alarms(this).any { it.on && it.appointment != null } }.getOrDefault(false) }
-        // Calendar reminders on the watch (per watch, off until turned on).
-        // ntfy and the health signals: built-in sources like the calendars (registered before the first check).
+        // ntfy, email and the health signals: routine triggers.
         io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.install(this)
-        // Email (IMAP, read-only): one source per rule of each account.
         io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.install(this)
         // Send a message's other ways: ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, a web link.
         io.github.excusemi.pulsesquared.messages.MessagesRunner.install(this)
         io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.install(this)
-        io.github.excusemi.pulsesquared.providers.builtin.BuiltinSources.install(this)
         // Provider facts for When rules: each change logged and an event.
-        io.github.excusemi.pulsesquared.providers.core.LiveFacts.install()
-        io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRemindersRunner.install(this)
-        // Automations: the app's actions (provider app:automations) and the bindings run on the app's events.
-        io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.install(this)
+        io.github.excusemi.pulsesquared.providers.core.LiveFacts.install(keep = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(this))
+        io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.install(this)
+        // Routines: the app's actions (provider app:automations), the triggers, and the engine on the app's events.
+        runCatching { io.github.excusemi.pulsesquared.routine.live.LiveRoutines.install(this) }.onFailure { Timber.w(it, "Routines not installed") }
         // "Sleep left drops below…": fired in the evening for the routines that have it.
         io.github.excusemi.pulsesquared.sleepleft.SleepLeftRunner.install(this)
         // Watch content: the face, tide ports, world cities and the wake-up alarm, one owner per slot; the tide's facts.
@@ -330,7 +352,7 @@ class GShockApplication : Application() {
                 "Keep connected in background: ${io.github.excusemi.pulsesquared.session.KeepConnected.kept.value.ifEmpty { setOf("none") }.joinToString()}",
         )
         // The version before this start, what Android allows and the phone's state as kept: one line per start.
-        io.github.excusemi.pulsesquared.log.StartupLine.log(this)
+        io.github.excusemi.pulsesquared.log.StartupLine.log(this, startedLocked)
         // What the wake-up did before the first unlock after a restart.
         io.github.excusemi.pulsesquared.wakeup.LockedWakeUp.drainLines(this).forEach { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
     }

@@ -51,7 +51,7 @@ data class TestNotificationForm(
 
         /** The App log line of one send: the type, the pattern (never the person's own name) and how it ended, never the texts. */
         fun logLine(type: NotificationType, result: TestResult, pattern: String = io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL): String =
-            "Test notification (${type.name}, pattern ${io.github.excusemi.pulsesquared.providers.core.SourcePipeline.patternLog(pattern)}): " + when (result) {
+            "Test notification (${type.name}, pattern ${io.github.excusemi.pulsesquared.notifications.BuzzPattern.logId(pattern)}): " + when (result) {
             TestResult.Sent -> "sent"
             TestResult.NotConnected -> "not sent (no watch connected)"
             TestResult.NotSupported -> "not sent (this watch can't show notifications)"

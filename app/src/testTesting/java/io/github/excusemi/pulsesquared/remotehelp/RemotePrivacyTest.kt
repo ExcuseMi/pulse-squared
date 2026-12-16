@@ -38,7 +38,9 @@ class RemotePrivacyTest {
     @Test fun theCommandsAsk() {
         val run = File("src/testing/java/io/github/excusemi/pulsesquared/remotehelp/RemoteRun.kt").readText()
         assertTrue("RemotePrivacy.logTailRefused(LogUpload.sharing(app).log)" in run)
-        assertEquals(2, Regex("""RemotePrivacy\.frameShown\(""").findAll(run).count())
+        // raw_read asks twice (request and answer), raw_write once before a profile write.
+        assertEquals(3, Regex("""RemotePrivacy\.frameShown\(""").findAll(run).count())
+        assertTrue("if (!RemotePrivacy.frameShown(request, null, LogUpload.sharing(app).log)) return failed(RemotePrivacy.NOT_SHARED)" in run)
         assertTrue("RemotePrivacy.settingShown(" in File("src/testing/java/io/github/excusemi/pulsesquared/remotehelp/RemoteState.kt").readText())
     }
 }

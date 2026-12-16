@@ -65,7 +65,7 @@ fun <T> ValueRulesContent(
         val rows = mutableListOf<@Composable () -> Unit>()
         rules.rules.forEachIndexed { i, vr ->
             rows += {
-                SwListRow(label(vr.value), Modifier.testTag(VR_ROW_TAG + i), subtitle = onlyWhen(vr.rule, base), onClick = { open = i },
+                SwListRow(label(vr.value), Modifier.testTag(VR_ROW_TAG + i), subtitle = onlyWhen(vr.rule, base), opens = true, onClick = { open = i },
                     trailing = if (now?.index == i) { { NowMark() } } else null)
             }
         }

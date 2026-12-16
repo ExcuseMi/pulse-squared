@@ -60,6 +60,16 @@ data class UiNode(
         (text ?: desc)?.let { append(" \"").append(it.take(60)).append('"') }
     }
 
+    /**
+     * The node as the App log names it: its path with slashes (a dotted one reads as an IP address to the log's
+     * masking), its test tag and role; never its screen text, which is in the person's language and may be theirs.
+     */
+    fun logShort(): String = buildString {
+        append("node ").append(id.replace('.', '/'))
+        tag?.let { append(" #").append(it) }
+        role?.let { append(" [").append(it).append(']') }
+    }
+
     override fun equals(other: Any?) = other is UiNode && other.json() == json()
     override fun hashCode() = json().hashCode()
 }

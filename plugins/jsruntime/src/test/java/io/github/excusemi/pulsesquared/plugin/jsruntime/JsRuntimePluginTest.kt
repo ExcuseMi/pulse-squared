@@ -7,7 +7,6 @@ import io.github.excusemi.pulsesquared.plugin.api.EventRecord
 import io.github.excusemi.pulsesquared.plugin.api.UserPlugin
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,9 +43,16 @@ class JsRuntimePluginTest {
           actions: [$actions]
     """.trimIndent()
 
-    /** The docs' example as the person's own plugin (from the Plugins folder). */
-    private val example = DocsExample.plugin.copy(source = PluginSource.folder("button_note"))
-    private val all = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify")
+    /** A press plugin as the person's own (from the Plugins folder): each press sets a setting (its observable action). */
+    private val example = StoredPlugin(
+        "button_note",
+        PluginFiles(mapOf(
+            Manifest.FILE to manifest("button_note", "WATCH_BUTTON_PRESSED", "watch.setSetting:note").replace("name: Button_note", "name: Button note"),
+            "index.js" to "on('WATCH_BUTTON_PRESSED', () => { watch.setSetting('note', 'Knop gedrukt', { reason: 'example' }); });",
+        )),
+        on = false, approved = emptySet(), source = PluginSource.folder("button_note"),
+    )
+    private val all = setOf("event:WATCH_BUTTON_PRESSED", "watch.setSetting:note")
 
     private fun runtime(engine: JsEngine = QuickJsEngine(), vararg plugins: StoredPlugin): Pair<JsRuntimePlugin, FakeHost> {
         val host = FakeHost()
@@ -71,7 +77,7 @@ class JsRuntimePluginTest {
         assertEquals(UserPlugin("button_note", "Button note", "0.1.0"), write.by)
         assertEquals("example", write.context?.reason)
         assertEquals(press.event.id, write.context?.causedBy)
-        assertEquals("Knop gedrukt", (write.what as WatchNotification).text)
+        assertEquals("Knop gedrukt", write.note)
         assertEquals(w, write.watch)
         assertTrue(rt.views["button_note"]!!.stats, rt.views["button_note"]!!.stats.startsWith("1 keer gedraaid vandaag, "))
     }
@@ -81,7 +87,7 @@ class JsRuntimePluginTest {
         rt.activate(host)
         rt.onEvent(event(EventKind.WATCH_BUTTON_PRESSED))
         assertTrue(host.writes.isEmpty())
-        assertTrue(rt.views["button_note"]!!.runs.single().lines.single().contains("refused: not approved: watch.notify"))
+        assertTrue(rt.views["button_note"]!!.runs.single().lines.single().contains("refused: not approved: watch.setSetting:note"))
 
         // Not even the event approved: it is not subscribed and never delivered.
         val engine = Counting()
@@ -95,7 +101,7 @@ class JsRuntimePluginTest {
 
     @Test fun anEndlessLoopStopsOnlyThatPluginWithAClearError() = runBlocking {
         val loop = StoredPlugin(
-            "loop", PluginFiles(mapOf(Manifest.FILE to manifest("loop", "WATCH_BUTTON_PRESSED", "watch.notify"), "index.js" to "on('WATCH_BUTTON_PRESSED', () => { for (;;) {} })")),
+            "loop", PluginFiles(mapOf(Manifest.FILE to manifest("loop", "WATCH_BUTTON_PRESSED", "watch.setSetting:note"), "index.js" to "on('WATCH_BUTTON_PRESSED', () => { for (;;) {} })")),
             on = true, approved = all,
         )
         // The loop runs first: the plugin after it must still get the same event.
@@ -128,7 +134,7 @@ class JsRuntimePluginTest {
         assertTrue(host.writes.isEmpty())
         val run = rt.views["button_note"]!!.runs.single()
         assertTrue(run.dry)
-        assertEquals(listOf("would notify \"Pulse Squared\": \"Knop gedrukt\" (reason: example)"), run.lines)
+        assertEquals(listOf("would set note to Knop gedrukt (reason: example)"), run.lines)
         // Nor does it count as a run of the warm context.
         assertEquals("Vandaag niet gedraaid", rt.views["button_note"]!!.stats)
     }
@@ -157,8 +163,7 @@ class JsRuntimePluginTest {
     @Test fun turningOnAndApprovingFromThePageStartsIt() = runBlocking {
         val (rt, host) = runtime()
         rt.activate(host)
-        rt.setOn("button_note", true)
-        rt.approve("button_note", all)
+        rt.approveAndTurnOn("button_note", all)
         assertEquals(setOf(EventKind.WATCH_BUTTON_PRESSED), host.subscriptions.last()?.kinds)
         rt.onEvent(event(EventKind.WATCH_BUTTON_PRESSED))
         assertEquals(1, host.writes.size)
@@ -192,13 +197,54 @@ class JsRuntimePluginTest {
     }
 
     @Test fun accessIsSeenWhenItAsksNothingOrSomethingWasApproved() {
-        val m = (ManifestParser.parse(manifest("a", "WATCH_BUTTON_PRESSED", "watch.notify")) as ManifestResult.Ok).manifest
+        val m = (ManifestParser.parse(manifest("a", "WATCH_BUTTON_PRESSED", "watch.setSetting:note")) as ManifestResult.Ok).manifest
         val p = example.copy(approved = emptySet())
         assertFalse(JsRuntimePlugin.accessSeen(p, m))
-        assertTrue(JsRuntimePlugin.accessSeen(p.copy(approved = setOf("watch.notify")), m))
+        assertTrue(JsRuntimePlugin.accessSeen(p.copy(approved = setOf("watch.setSetting:note")), m))
         // An approval of something it no longer asks for is no approval.
         assertFalse(JsRuntimePlugin.accessSeen(p.copy(approved = setOf("watch.setSetting:x")), m))
         val none = (ManifestParser.parse(manifest("b", "", "")) as ManifestResult.Ok).manifest
         assertTrue(JsRuntimePlugin.accessSeen(p, none))
+    }
+
+    /** A plugin with a top-level timer, as the weather plugin: its start is refused while timers is not approved. */
+    private val ticker = StoredPlugin(
+        "ticker", PluginFiles(mapOf(Manifest.FILE to """
+            id: ticker
+            name: Ticker
+            version: 0.1.0
+            spi: ${io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION}
+            permissions:
+              actions: [watch.setSetting:note]
+              timers: true
+        """.trimIndent(), "index.js" to "every(15, () => {});")), on = false, approved = emptySet(),
+    )
+    private val waits = "Uit: wacht opnieuw op je toestemming, zet hem aan om toe te staan"
+
+    @Test fun aRestoredPluginIsNeverStartedAndWaitsForApprovalNotAnError() = runBlocking {
+        // As a restore brings it: off, nothing approved.
+        val (rt, host) = runtime(QuickJsEngine(), ticker)
+        rt.activate(host)
+        assertEquals(waits, rt.views["ticker"]!!.status)
+        assertEquals(waits, rt.ui.userPlugins().single { it.id == "ticker" }.status)
+        // The switch alone does not start it: it stays off and still waits for approval.
+        rt.setOn("ticker", true)
+        assertFalse(UserPluginStore(host.storage()).load("ticker")!!.on)
+        assertEquals(waits, rt.views["ticker"]!!.status)
+        assertTrue(JsRuntimePlugin.userPluginStates().none { it.running })
+        // Approved and turned on: it runs.
+        rt.approveAndTurnOn("ticker", setOf("timers", "watch.setSetting:note"))
+        assertTrue(UserPluginStore(host.storage()).load("ticker")!!.on)
+        assertEquals("Aan", rt.views["ticker"]!!.status)
+        rt.deactivate()
+    }
+
+    @Test fun aStartRefusedForAMissingApprovalIsNoPluginError() = runBlocking {
+        // On, part approved: its top-level timer is refused. Off, waiting for approval, not "stopped after an error".
+        val (rt, host) = runtime(QuickJsEngine(), ticker.copy(on = true, approved = setOf("watch.setSetting:note")))
+        rt.activate(host)
+        assertFalse(UserPluginStore(host.storage()).load("ticker")!!.on)
+        assertEquals(waits, rt.views["ticker"]!!.status)
+        rt.deactivate()
     }
 }

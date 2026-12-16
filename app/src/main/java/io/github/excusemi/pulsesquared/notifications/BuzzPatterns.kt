@@ -28,6 +28,8 @@ data class BuzzPattern(val id: String, val count: Int, val dnd: String = id) {
         const val NONE = "none"
         /** The start of the id of a pattern the person added before patterns were fixed (moved at the start). */
         const val OWN = "own:"
+        /** A pattern id for the log: a built-in's id, "own" for the person's own (never its name). */
+        fun logId(id: String): String = if (id.startsWith(OWN)) "own" else id
         const val MAX = 3
         /**
          * The time between the alerts of one pattern. The app sends the same notification again under the same id and

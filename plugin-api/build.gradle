@@ -7,7 +7,7 @@ plugins {
 }
 
 // The interface version: also PluginApi.VERSION (PluginApiVersionTest keeps both the same). Tag: plugin-api-v<version>.
-version = '0.4.27'
+version = '0.5.0'
 
 android {
     namespace = 'io.github.excusemi.pulsesquared.plugin.api'

@@ -115,6 +115,59 @@ class RemovedWatchDataTest {
         assertNull(list[2].lastSeenMs)
     }
 
+    @Test fun keptValuesAreWhatDeleteTakesWithoutTheNameAndTheTimesSeen() {
+        fill(removed, removedAddress)
+        identity.forget(removedAddress, "GBX-H5600")
+        // A watch name and the times it was seen are no settings.
+        store.put(removed, "address.DeviceName_", "CASIO GBX-H5600")
+        store.put(removed, LastSeenStore.KEY, "[]")
+        store.put(removed, "health.last_read.read_at", "2026-11-30T08:05:00+01:00")
+        kv.put("WatchAlias_${removedAddress.uppercase()}", "Running watch")
+        // values 1 (plugins.caps), plugin 2, feature 5, address 2 (role, snapshot).
+        assertEquals(10, data.keptValues(removed, emptyList()))
+        assertTrue(data.hasHomeAssistantDevice(removed))
+        val d = data.delete(removed, emptyList())!!
+        assertTrue(d.total > 10)
+        assertEquals(0, data.keptValues(removed, emptyList()))
+        assertTrue(!data.hasHomeAssistantDevice(removed))
+    }
+
+    @Test fun aWatchWithOnlyItsNameKeepsNoValues() {
+        identity.forget(removedAddress, "GBX-H5600")
+        store.put(removed, "address.WatchAlias_", "Running watch")
+        store.put(removed, "history.db", "health_history-$removed.db")
+        store.put(removed, AppStores.KEY_LAST_SYNC, "2026-11-30T08:00:00+01:00")
+        assertEquals(0, data.keptValues(removed, emptyList()))
+        assertTrue(!data.hasHomeAssistantDevice(removed))
+    }
+
+    @Test fun aPairedWatchKeepsNothingToDelete() {
+        fill(paired, pairedAddress)
+        identity.ownWatch(pairedAddress)
+        assertEquals(0, data.keptValues(paired, listOf(pairedAddress)))
+    }
+
+    @Test fun lastSeenIsTheLatestLinkSyncOrReadToTheMinute() {
+        identity.forget(removedAddress, "GBX-H5600")
+        store.put(removed, AppStores.KEY_LAST_SYNC, "2026-11-30T08:00:00+01:00")
+        val drop = java.time.OffsetDateTime.parse("2026-12-01T21:47:00+01:00").toInstant().toEpochMilli()
+        LastSeenStore(store).add(removed, LastSeenPoint(drop, dropped = true))
+        store.put(removed, "health.last_read.read_at", "2026-12-01T21:40:12+01:00")
+        assertEquals(drop, data.list(emptyList()).single().lastSeenMs)
+    }
+
+    @Test fun theModelIsThePickedOneElseTheWatchNamesFamily() {
+        identity.forget(removedAddress, "Running watch")
+        store.put(removed, "address.DeviceName_", "CASIO GBX-H5600")
+        assertEquals("GBX-H5600", data.list(emptyList()).single().model)
+        WatchModelStore(store).choose(removed, "GBX-H5600-1")
+        assertEquals("GBX-H5600-1", data.list(emptyList()).single().model)
+        // Nothing known: no model.
+        val other = WatchKeys.of("DD:00:00:00:00:07")
+        store.put(other, "plugins.caps", "SLEEP")
+        assertEquals(null, data.list(emptyList()).single { it.id == other }.model)
+    }
+
     @Test fun aHistoryFileAnotherWatchNamesIsNotDeleted() {
         store.put(removed, "history.db", "health_history-shared.db")
         store.put(paired, "history.db", "health_history-shared.db")

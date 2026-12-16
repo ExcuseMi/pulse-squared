@@ -19,8 +19,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The phone's signals, stepped through time, to the face writes: the drive's end is decided once, by the stop window,
- * and the face follows at once; a stop shorter than the window never reaches the face.
+ * The phone's signals, stepped through time, to the face writes: the drive's end is decided once, by the stop window
+ * and the grace after it, and the face follows at once; a stop shorter than both never reaches the face.
  */
 class DriveStopFaceTest {
     private val zone = ZoneId.of("Europe/Brussels")
@@ -66,8 +66,8 @@ class DriveStopFaceTest {
         until(at(16, 40)); vehicle(true)
         until(at(17, 0, 18)); vehicle(false)
         until(at(17, 10))
-        // The 17:02 drive: driving at 16:40, the day face the moment the 2 min stop window ends, nothing later.
-        assertEquals(listOf(at(16, 40) to driveFace, at(17, 2, 18) to Face.CUSTOM_STEPS), writes)
+        // Driving at 16:40, the day face the moment the 2 min stop window and its 60 s grace end, nothing later.
+        assertEquals(listOf(at(16, 40) to driveFace, at(17, 3, 18) to Face.CUSTOM_STEPS), writes)
         val ended = log.filter { "drive ended" in it }
         assertEquals(ended.toString(), 1, ended.size)
         assertTrue(ended[0], ended[0].startsWith("Phone events: drive ended: stopped 2 min (no vehicle signal since "))
@@ -89,17 +89,30 @@ class DriveStopFaceTest {
         face(AutoFaceInput.Tick(start))
         until(at(16, 40)); vehicle(true)
         until(at(17, 14, 32)); vehicle(false)
-        assertEquals(at(17, 16, 32), alarm)
+        assertEquals(at(17, 17, 32), alarm)
         // Deep sleep in a pocket: the wall clock goes on, the timer does not; the alarm wakes the phone on time.
-        slept += at(17, 16, 32) - now()
+        slept += at(17, 17, 32) - now()
         detector.checkStop()
-        assertEquals(listOf(at(16, 40) to driveFace, at(17, 16, 32) to Face.CUSTOM_STEPS), writes)
+        assertEquals(listOf(at(16, 40) to driveFace, at(17, 17, 32) to Face.CUSTOM_STEPS), writes)
         assertEquals(null, alarm)
         val ended = log.single { "drive ended" in it }
-        assertTrue(ended, ended.endsWith("by the phone alarm, 0 s after the stop window"))
+        assertTrue(ended, ended.endsWith("by the phone alarm, 0 s after the grace"))
         // The timer that comes later ends nothing more.
         until(at(17, 30))
         assertEquals(2, writes.size)
+    }
+
+    @Test fun walkingJustOverTheWindowThenDrivingAgainIsTheSameDrive() {
+        face(AutoFaceInput.Tick(start))
+        until(at(16, 40)); vehicle(true)
+        // Slow traffic taken as walking for 2 min 11 s, then in a vehicle again: one drive, no face write in between.
+        until(at(17, 5)); detector.onActivity(PhoneActivity.WALKING, true, now())
+        until(at(17, 7, 11)); vehicle(true)
+        until(at(17, 20))
+        assertEquals(listOf(at(16, 40) to driveFace), writes)
+        assertTrue(log.none { "drive ended" in it })
+        assertTrue(log.toString(), log.any { it.startsWith("Phone events: the same drive goes on") && "after 131 s" in it })
+        assertEquals(null, alarm)
     }
 
     @Test fun anAlarmBeforeTheWindowEndsNothing() {
@@ -121,7 +134,7 @@ class DriveStopFaceTest {
         detector.onActivity(PhoneActivity.STILL, true, now())
         assertEquals(listOf(at(16, 40) to driveFace, at(17, 21, 2) to Face.CUSTOM_STEPS), writes)
         val ended = log.single { "drive ended" in it }
-        assertTrue(ended, ended.endsWith("by the next signal, 270 s after the stop window"))
+        assertTrue(ended, ended.endsWith("by the next signal, 210 s after the grace"))
         until(at(17, 30))
         assertEquals(2, writes.size)
     }

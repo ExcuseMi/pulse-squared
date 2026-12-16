@@ -94,9 +94,13 @@ object AutoLightPlan {
      * Worn: a heart rate or steps in the last [WORN_MS], and not [offWrist]. [hr] are (epoch ms, bpm) of trusted
      * values, [steps] (start of the hour in epoch ms, steps).
      */
-    fun worn(now: Long, hr: List<Pair<Long, Int>>, steps: List<Pair<Long, Int>>): Boolean =
-        !offWrist(now, hr, steps) && (hr.any { (t, bpm) -> bpm > 0 && t in (now - WORN_MS)..now } ||
+    fun worn(now: Long, hr: List<Pair<Long, Int>>, steps: List<Pair<Long, Int>>, anyHr: List<Long> = emptyList()): Boolean =
+        !offWrist(now, hr, steps, anyHr) && (hr.any { (t, bpm) -> bpm > 0 && t in (now - WORN_MS)..now } ||
             steps.any { (t, n) -> n > 0 && t + 3_600_000L > now - WORN_MS && t <= now })
+
+    /** The newest trusted heart rate (epoch ms) in the last [WORN_MS], when the watch is not [offWrist]; null: none. */
+    fun lastHeartRate(now: Long, hr: List<Pair<Long, Int>>, steps: List<Pair<Long, Int>>, anyHr: List<Long> = emptyList()): Long? =
+        if (offWrist(now, hr, steps, anyHr)) null else hr.filter { (t, bpm) -> bpm > 0 && t in (now - WORN_MS)..now }.maxOfOrNull { it.first }
 
     /** A heart rate measured all along stops this long before now: the watch was taken off. */
     const val OFF_WRIST_MS = 30 * 60_000L
@@ -111,12 +115,15 @@ object AutoLightPlan {
      * Taken off: the watch measured the heart rate all along (at least [OFF_WRIST_RUN] trusted values in the
      * [OFF_WRIST_MS] before its last one, within [OFF_WRIST_LOOKBACK_MS]), then gave none for [OFF_WRIST_MS], and no
      * walk ([WALK_STEPS] or more) in an hour that starts after that last value. A watch lying still keeps counting time,
-     * not pulses, and a few steps from handling it don't put it back on.
+     * not pulses, and a few steps from handling it don't put it back on. [anyHr] are the times of every heart rate
+     * sample, low reliability ones too: a sample in the last [OFF_WRIST_MS] means the sensor still reads a wrist (a
+     * watch off the wrist gives none), so the heart rate did not stop.
      */
-    fun offWrist(now: Long, hr: List<Pair<Long, Int>>, steps: List<Pair<Long, Int>>): Boolean {
+    fun offWrist(now: Long, hr: List<Pair<Long, Int>>, steps: List<Pair<Long, Int>>, anyHr: List<Long> = emptyList()): Boolean {
         val times = hr.filter { (t, bpm) -> bpm > 0 && t in (now - OFF_WRIST_LOOKBACK_MS)..now }.map { it.first }
         val last = times.maxOrNull() ?: return false
         if (now - last < OFF_WRIST_MS) return false
+        if (anyHr.any { it in (now - OFF_WRIST_MS)..now }) return false
         if (times.count { it in (last - OFF_WRIST_MS)..last } < OFF_WRIST_RUN) return false
         return steps.none { (t, n) -> n >= WALK_STEPS && t > last && t <= now }
     }

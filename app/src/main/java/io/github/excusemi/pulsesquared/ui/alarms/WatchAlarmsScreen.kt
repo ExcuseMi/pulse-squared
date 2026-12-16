@@ -161,7 +161,7 @@ fun WatchAlarmsRow(managed: Boolean, slots: WatchSlotsCount? = null, onOpen: () 
         SwListRow(stringResource(R.string.alarms_on_watch), Modifier.testTag(WATCH_ALARMS_TAG),
             subtitle = slots?.let { watchSlotsLine(it) }?.takeIf { it.isNotEmpty() }
                 ?: stringResource(if (managed) R.string.alarms_on_watch_used else R.string.alarms_on_watch_sub),
-            icon = Icons.Filled.Alarm, onClick = onOpen)
+            icon = Icons.Filled.Alarm, opens = true, onClick = onOpen)
     })
 }
 

@@ -62,8 +62,11 @@ data class TreeScan(val plugins: List<FoundPlugin>, val errors: List<ManifestErr
 object PluginTree {
     const val MAX_FILES = 40
 
-    /** A plugin's files at most, as stored (one value of the runtime's storage holds them). */
-    const val MAX_PLUGIN_BYTES = 48 * 1024
+    /**
+     * A plugin's files at most, as stored ([UserPluginStore.encodedSize]; kept in parts of a storage value, so not
+     * bound by one value's 64K characters).
+     */
+    const val MAX_PLUGIN_BYTES = 512 * 1024
 
     /** A folder of imported zips (older versions kept them there): never read as plugins. */
     const val IMPORTED = "imported"

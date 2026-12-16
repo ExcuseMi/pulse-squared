@@ -29,6 +29,7 @@ object MorningText {
             }
             rang != null -> parts += r.getString(R.string.mornings_rang_phone, t(rang))
             first(MorningWhat.MISSED) != null -> parts += r.getString(R.string.mornings_missed)
+            first(MorningWhat.NOT_FIRED) != null -> parts += r.getString(R.string.mornings_not_fired)
         }
         m.steps.count { it.what == MorningWhat.SNOOZED }.takeIf { it > 0 }?.let { parts += r.getQuantityString(R.plurals.mornings_snoozed, it, it) }
         for (s in m.steps) stopText(context, s, t(s))?.let { parts += it }
@@ -97,6 +98,7 @@ object MorningText {
             MorningWhat.SKIPPED_WEEKEND -> r.getString(R.string.mornings_step_skipped_weekend)
             MorningWhat.SKIPPED_HOLIDAY -> r.getString(R.string.mornings_step_skipped_holiday)
             MorningWhat.MISSED -> r.getString(R.string.mornings_step_missed)
+            MorningWhat.NOT_FIRED -> r.getString(R.string.mornings_step_not_fired)
             MorningWhat.LEFT_OVER -> r.getString(R.string.mornings_step_left_over)
             MorningWhat.NOT_WRITTEN -> r.getString(R.string.mornings_step_not_written)
             MorningWhat.NO_WATCH -> r.getString(R.string.mornings_step_no_watch)

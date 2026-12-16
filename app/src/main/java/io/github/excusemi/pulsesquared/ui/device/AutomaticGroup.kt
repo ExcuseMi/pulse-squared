@@ -157,7 +157,7 @@ fun AutomaticGroup(rows: List<AutoRow>, places: List<Place> = emptyList(), onOpe
 @Composable
 fun AutomaticRowsCard(rows: List<AutoRow>, places: List<Place> = emptyList(), onOpen: (AutoKind) -> Unit) {
     GroupCard(rows = rows.map { r -> {
-        SwListRow(automaticLine(r, places), icon = r.kind.icon(), onClick = { onOpen(r.kind) }, modifier = Modifier.testTag("$AUTOMATIC_ROW_TAG-${r.kind.name.lowercase()}"))
+        SwListRow(automaticLine(r, places), icon = r.kind.icon(), opens = true, onClick = { onOpen(r.kind) }, modifier = Modifier.testTag("$AUTOMATIC_ROW_TAG-${r.kind.name.lowercase()}"))
     } })
 }
 

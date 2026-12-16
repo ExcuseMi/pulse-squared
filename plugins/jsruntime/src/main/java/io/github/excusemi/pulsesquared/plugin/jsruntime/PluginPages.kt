@@ -78,6 +78,8 @@ internal interface PageActions {
     /** Marks a calendar (`phone:<n>`, `link:<id>`) as work: no reminders for it in the weekend or on holiday. */
     fun setCalendarWork(id: String, on: Boolean) {}
     fun addCalendarLink(name: String, url: String): String? = null
+    /** Changes link [id] in place (a blank [url] keeps its address); the reason when refused. */
+    fun editCalendarLink(id: String, name: String, url: String): String? = null
     fun removeCalendarLink(id: String) {}
     fun refreshCalendars(force: Boolean) {}
     /** Opens Android's setting that allows the app exact alarms. */
@@ -99,6 +101,7 @@ private fun actionsOf(runtime: JsRuntimePlugin, context: Context) = object : Pag
     override fun setPhoneCalendar(id: String, on: Boolean) = runtime.setPhoneCalendar(id, on)
     override fun setCalendarWork(id: String, on: Boolean) = runtime.setCalendarWork(id, on)
     override fun addCalendarLink(name: String, url: String) = runtime.addCalendarLink(name, url)
+    override fun editCalendarLink(id: String, name: String, url: String) = runtime.editCalendarLink(id, name, url)
     override fun removeCalendarLink(id: String) = runtime.removeCalendarLink(id)
     override fun refreshCalendars(force: Boolean) = runtime.refreshCalendars(force)
     override fun openExactAlarmSettings() {
@@ -377,5 +380,10 @@ private fun GitHubRepository(view: FolderView, actions: PageActions) {
 
 /** A runtime page for [view] with no actions behind its rows: for the app's screenshot tests. */
 @Composable
-fun RuntimePagePreview(view: FolderView, page: RuntimePage, catalog: CatalogState = CatalogState(), calendars: CalendarView = CalendarView(), approveAll: Boolean = false, onApproveAll: (List<String>) -> Unit = {}) =
-    RuntimePagesContent(view, catalog, object : PageActions { override fun approveAll(ids: List<String>) = onApproveAll(ids) }, page, onBack = {}, calendars = calendars, approveAllOpen = approveAll)
+fun RuntimePagePreview(
+    view: FolderView, page: RuntimePage, catalog: CatalogState = CatalogState(), calendars: CalendarView = CalendarView(), approveAll: Boolean = false, onApproveAll: (List<String>) -> Unit = {},
+    onEditLink: (id: String, name: String, url: String) -> String? = { _, _, _ -> null },
+) = RuntimePagesContent(view, catalog, object : PageActions {
+    override fun approveAll(ids: List<String>) = onApproveAll(ids)
+    override fun editCalendarLink(id: String, name: String, url: String) = onEditLink(id, name, url)
+}, page, onBack = {}, calendars = calendars, approveAllOpen = approveAll)

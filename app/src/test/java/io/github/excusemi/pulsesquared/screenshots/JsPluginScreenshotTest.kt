@@ -46,9 +46,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.ui.design.SwScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Settings > Plugins with JS plugins (official and the person's own), a JS plugin's page, and the runtime's pages: Add plugin, Sources, the approvals. */
@@ -64,10 +66,10 @@ class JsPluginScreenshotTest : ScreenshotTest() {
         exampleManifest,
         status = "On",
         stats = words.tr("stats_runs", "avg" to io.github.excusemi.pulsesquared.plugin.jsruntime.RunStats.ms(300_000, words.numbers), "max" to io.github.excusemi.pulsesquared.plugin.jsruntime.RunStats.ms(1_200_000, words.numbers), count = 3),
-        check = io.github.excusemi.pulsesquared.plugin.jsruntime.CheckReport(exampleManifest, emptyList(), setOf("WATCH_BUTTON_PRESSED"), setOf("watch.notify")).lines(words),
+        check = io.github.excusemi.pulsesquared.plugin.jsruntime.CheckReport(exampleManifest, emptyList(), setOf("WATCH_BUTTON_PRESSED"), setOf("phone.notify")).lines(words),
         runs = listOf(
             RunRecord(1_764_000_000_000, "WATCH_BUTTON_PRESSED", listOf("would notify \"Pulse Squared\": \"Knop gedrukt\" (reason: example)"), null, dry = true),
-            RunRecord(1_763_999_000_000, "WATCH_BUTTON_PRESSED", listOf("notify \"Pulse Squared\": \"Knop gedrukt\" (reason: example), refused: not approved: watch.notify"), "not approved: watch.notify"),
+            RunRecord(1_763_999_000_000, "WATCH_BUTTON_PRESSED", listOf("notify \"Pulse Squared\": \"Knop gedrukt\" (reason: example), refused: not approved: phone.notify"), "not approved: phone.notify"),
         ),
     )
     // A plugin that sends and receives plugin-to-plugin messages: its page names both in plain words.
@@ -78,14 +80,14 @@ class JsPluginScreenshotTest : ScreenshotTest() {
         spi: ${io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION}
         permissions:
           events: [WATCH_BUTTON_PRESSED]
-          actions: [watch.notify]
+          actions: [phone.notify]
           emits: [stress.detected]
           listens: [stress.detected, stress.cleared]
     """.trimIndent()
     private val messagesView = JsPluginView(
         example.copy(
             id = "stress_relay", files = io.github.excusemi.pulsesquared.plugin.jsruntime.PluginFiles(mapOf("manifest.yaml" to messagesManifest, "index.js" to "on('plugin:stress.detected', (m) => log(m.from));")),
-            on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify", "emit:stress.detected", "listen:stress.detected", "listen:stress.cleared"),
+            on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "phone.notify", "emit:stress.detected", "listen:stress.detected", "listen:stress.cleared"),
         ),
         (ManifestParser.parse(messagesManifest) as ManifestResult.Ok).manifest,
         status = "On", stats = "Not run today",
@@ -108,12 +110,12 @@ class JsPluginScreenshotTest : ScreenshotTest() {
         "trip__arrive", "Arrive", isNew = false, fromVersion = "0.1.0", toVersion = "0.2.0", source = GitHubRepo("someone/my-plugins").let { PluginSource(PluginSource.Kind.CHANNEL, it.name, it.id, "trip/arrive") },
         summary = listOf("Arrive 0.1.0 → 0.2.0", "From: GitHub someone/my-plugins (trip/arrive)", "Changed index.js (+1 -1)", "Changed manifest.yaml (+1 -1)"),
         newPermissions = listOf("watch.setSetting:step_goal"),
-        diff = listOf(FileDiff("index.js", 1, 1, listOf("  on('HOME_ENTERED', (e) => {", "- watch.notify('Home', 'Welcome')", "+ watch.setSetting('step_goal', 9000, { reason: 'home' })", "  });"))),
+        diff = listOf(FileDiff("index.js", 1, 1, listOf("  on('HOME_ENTERED', (e) => {", "- phone.notify('Home', 'Welcome')", "+ watch.setSetting('step_goal', 9000, { reason: 'home' })", "  });"))),
     )
     private val leave = PluginChange(
         "trip__leave", "Leave", isNew = true, fromVersion = null, toVersion = "0.1.0", source = GitHubRepo("someone/my-plugins").let { PluginSource(PluginSource.Kind.CHANNEL, it.name, it.id, "trip/leave") },
         summary = listOf("Leave 0.1.0", "From: GitHub someone/my-plugins (trip/leave)"),
-        newPermissions = listOf("event:HOME_LEFT", "watch.notify"), diff = emptyList(),
+        newPermissions = listOf("event:HOME_LEFT", "phone.notify"), diff = emptyList(),
     )
     private fun entry(id: String, name: String, version: String, description: String) =
         (ManifestParser.parse("id: $id\nname: $name\nversion: $version\nspi: ${io.github.excusemi.pulsesquared.plugin.api.PluginApi.VERSION}\ndescription: $description\n") as ManifestResult.Ok).manifest
@@ -203,6 +205,43 @@ class JsPluginScreenshotTest : ScreenshotTest() {
     @Test fun calendarsWithoutPluginsHaveNoPluginGroup() {
         composeRule.setContent { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars) }
         composeRule.onNodeWithTag("cal-plugin:js:rota.shifts").assertDoesNotExist()
+    }
+
+    // After a restore of a normal backup: the links are there without their addresses.
+    private val restored = calendars.copy(links = listOf(
+        CalendarLinkRow("l1", "Teams", null, "address_missing", work = true, hasAddress = false),
+        CalendarLinkRow("l2", "Bins", todayAt, null),
+    ))
+    private val toEdit = { composeRule.onNodeWithTag("cal-enter-address:l1").performClick(); Unit }
+    @Test fun calendarsMissingAddressLight() = snap("js_plugins_calendars_missing_address", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = restored) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun calendarsMissingAddressDutchLight() = snap("js_plugins_calendars_missing_address_nl", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = restored) }
+    @Test fun calendarsEditLight() = snap("js_plugins_calendars_edit", dark = false, before = toEdit) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = restored) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun calendarsEditDutchLight() = snap("js_plugins_calendars_edit_nl", dark = false, before = toEdit) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = restored) }
+
+    /** A link without its address offers Enter address on its row; saving changes that link (same id), it adds none. */
+    @Test fun aLinkWithoutAddressIsEditedInPlace() {
+        val edits = mutableListOf<Triple<String, String, String>>()
+        composeRule.setContent { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = restored, onEditLink = { i, n, u -> edits += Triple(i, n, u); null }) }
+        composeRule.onNodeWithTag("cal-enter-address:l2").assertDoesNotExist()
+        composeRule.onNodeWithTag("cal-enter-address:l1").performClick()
+        composeRule.onNodeWithTag("cal-edit-form:l1").assertExists()
+        composeRule.onNodeWithTag("cal-url").performTextInput("webcal://example.org/teams.ics")
+        composeRule.onNodeWithTag("cal-add").performClick()
+        assertEquals(listOf(Triple("l1", "Teams", "webcal://example.org/teams.ics")), edits)
+        composeRule.onNodeWithTag("cal-edit-form:l1").assertDoesNotExist()
+        // A link with its address opens the same form from its row, the address left empty (kept).
+        composeRule.onNodeWithTag("cal-edit:l2").performClick()
+        composeRule.onNodeWithTag("cal-add").performClick()
+        assertEquals(Triple("l2", "Bins", ""), edits.last())
+    }
+
+    /** Add a calendar is the first row of the links, above them. */
+    @Test fun addACalendarIsOnTopOfTheLinks() {
+        composeRule.setContent { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars) }
+        val add = composeRule.onNodeWithTag("cal-add-open").fetchSemanticsNode().boundsInRoot.top
+        val first = composeRule.onNodeWithTag("cal-link:l1").fetchSemanticsNode().boundsInRoot.top
+        val phone = composeRule.onNodeWithTag("cal-phone:1").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(add < first && first < phone)
     }
 
     @Test fun calendarsWithoutPermissionLight() = snap("js_plugins_calendars_allow", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = CalendarView()) }

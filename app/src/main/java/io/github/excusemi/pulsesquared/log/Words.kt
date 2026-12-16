@@ -31,6 +31,12 @@ interface Words {
     /** A catalog reason ("Connect the watch to change this") in this language; another text as it is. */
     fun reason(text: String): String
 
+    /**
+     * A text stored with an event as a string resource [key] and its [args] (an arg "@string/<key>" is that resource's
+     * text, [EventText.what]), in this language; [english] is the same text in English, as it was stored.
+     */
+    fun stored(key: String, args: List<Any?>, english: String): String = english
+
     /** The English of the code, US number format. */
     object English : Words {
         override fun t(key: String, english: String, vararg args: Any) = if (args.isEmpty() && '%' !in english) english else String.format(Locale.US, english, *args)

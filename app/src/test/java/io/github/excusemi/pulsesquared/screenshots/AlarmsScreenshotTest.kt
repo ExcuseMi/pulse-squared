@@ -59,7 +59,7 @@ class AlarmsScreenshotTest : ScreenshotTest() {
     private val sheet = @Composable { SwFrame { WakeAlarmEditor(work, false, ui, at("2026-11-30T07:00"), {}) } }
     private val sheetAppt = @Composable { SwFrame { WakeAlarmEditor(appt, false, ui, at("2026-11-30T07:15"), {}) } }
     private val sheetWatch = @Composable { SwFrame { WakeAlarmEditor(work.copy(level = WakeLevel.WATCH, heavy = false), false, ui, at("2026-11-30T07:00"), {}) } }
-    private val ask = @Composable { io.github.excusemi.pulsesquared.wakeup.AwakeAskContent("7:24 AM", "7:26 AM") }
+    private val ask = @Composable { io.github.excusemi.pulsesquared.wakeup.AwakeAskContent("07:26", now = java.time.ZonedDateTime.parse("2026-11-30T07:24:00+01:00[Europe/Amsterdam]")) }
     private val oneOffs = @Composable { SwFrame { OneOffList(ui, {}) } }
 
     private val watchAlarms = listOf(

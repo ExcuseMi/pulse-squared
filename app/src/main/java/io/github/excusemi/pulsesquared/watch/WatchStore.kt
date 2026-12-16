@@ -13,6 +13,11 @@ class WatchStore(
 ) {
     private val gson = Gson()
 
+    companion object {
+        /** The pseudo watch of what is the same on every watch. */
+        const val ALL = "_all"
+    }
+
     private class Envelope(val v: String? = null, val at: Long = 0)
 
     fun put(watch: String, name: String, value: String, atMs: Long = clock()) {

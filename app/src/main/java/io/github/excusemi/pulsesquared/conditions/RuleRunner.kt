@@ -156,6 +156,12 @@ object RuleRunner {
         return st.copy(value = v, switchedAt = now, hold = ManualHold(v, st.evaluated ?: wanted, now), waitUntil = null)
     }
 
+    /**
+     * The state after a switch the watch did not take ([step]'s [after], [before] the state before the check): the
+     * rule's view is kept, the switch is not, so the next check writes it again.
+     */
+    fun notWritten(after: RuleState, before: RuleState): RuleState = after.copy(value = before.value, switchedAt = before.switchedAt)
+
     /** Who sets the setting: the rule while it is on, else a JS plugin that may write it ([writers]), else the person. */
     fun owner(ruleOn: Boolean, writers: List<String>): Owner = when {
         ruleOn -> Owner.RULE
@@ -167,11 +173,17 @@ object RuleRunner {
     fun refusesPlugin(owner: Owner): Boolean = owner == Owner.RULE
 
     /** The next moment after [now] at which a clock condition of [rule] may change: a window's edge, or midnight for days. */
-    fun nextEdge(rule: Rule, now: java.time.LocalDateTime): java.time.LocalDateTime? {
+    fun nextEdge(rule: Rule, now: java.time.LocalDateTime, nightSpans: List<io.github.excusemi.pulsesquared.utils.NightGuard.Span>? = null): java.time.LocalDateTime? {
+        val dayMin = 24 * 60
         val minutes = rule.all.flatMap { c ->
             when (c) {
                 is Condition.TimeWindow -> listOf(c.startMinute, c.endMinute)
                 is Condition.Days -> listOf(0)
+                // The night window ([nightSpans]) with its minutes before and after: its start, its end (the minute after
+                // its last), and those moved by the condition's minutes.
+                is Condition.NightWindow -> nightSpans.orEmpty().flatMap { s ->
+                    listOf(s.start, (s.end + 1) % dayMin, (s.start - c.beforeMin % dayMin + dayMin) % dayMin, (s.end + 1 + c.afterMin) % dayMin)
+                }
                 else -> emptyList()
             }
         }.distinct()
@@ -188,12 +200,8 @@ object RuleRunner {
 class WhenStore(private val watches: WatchStore) {
     private val gson = Gson()
 
-    /**
-     * A gate feature ([WhenFeature.gate]) never chosen yet has its first preset, in force. [scope]: one of several rules
-     * of the feature on a watch (a calendar id: each calendar has its own).
-     */
-    fun choice(watch: String, f: WhenFeature, scope: String? = null): WhenChoice =
-        saved(watch, f, scope) ?: if (f.gate) WhenChoice.first(f).copy(on = true) else WhenChoice()
+    /** The choice for [f] on [watch], off when none was made. [scope]: one of several rules of the feature on a watch. */
+    fun choice(watch: String, f: WhenFeature, scope: String? = null): WhenChoice = saved(watch, f, scope) ?: WhenChoice()
 
     /** The choice kept for [f] (and [scope]), null when none was made. */
     fun saved(watch: String, f: WhenFeature, scope: String? = null): WhenChoice? {

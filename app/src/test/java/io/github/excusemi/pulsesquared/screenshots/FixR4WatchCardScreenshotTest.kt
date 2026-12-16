@@ -1,8 +1,5 @@
 package io.github.excusemi.pulsesquared.screenshots
 
-import io.github.excusemi.pulsesquared.R
-import io.github.excusemi.pulsesquared.providers.ui.BindingRow
-import io.github.excusemi.pulsesquared.providers.ui.BindingsUi
 import io.github.excusemi.pulsesquared.ui.routines.RoutinesContent
 import io.github.excusemi.pulsesquared.ui.routines.RoutinesUi
 import org.junit.Test
@@ -14,8 +11,7 @@ class FixR4WatchCardScreenshotTest : ScreenshotTest() {
     private val paired = listOf("CASIO GBX-H5600", "CASIO GMW-B5000")
 
     private fun tab(name: String, watches: Int) = snap(name, false) {
-        RoutinesContent(RoutinesUi(model = "GBX-H5600", watchName = "CASIO GBX-H5600", watches = watches),
-            list = BindingsUi(rows = listOf(BindingRow("r1", str(R.string.bind_t_woke_up), listOf(str(R.string.bind_act_buzz))))))
+        RoutinesContent(RoutinesUi(model = "GBX-H5600", watchName = "CASIO GBX-H5600", watches = watches))
     }
 
     @Test fun beforeEnglish() = tab("before_routines_en_360", paired.size)

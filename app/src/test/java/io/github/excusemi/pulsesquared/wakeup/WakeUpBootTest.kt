@@ -52,6 +52,50 @@ class WakeUpBootTest {
         assertNull(manager.nextAlarmClock)
     }
 
+    private fun everyDay(at: LocalTime) = WakeAlarm("wake-1", time = at, level = WakeLevel.WATCH_THEN_PHONE, window = 15,
+        free = io.github.excusemi.pulsesquared.smartalarm.FreeRule(io.github.excusemi.pulsesquared.smartalarm.Mode.SAME, at.hour * 60 + at.minute))
+
+    /** The broadcast as Android sends it (to the receiver in the manifest); waits for its planning, which runs off the main thread. */
+    private fun broadcast(action: String, until: () -> Boolean) {
+        context.sendBroadcast(Intent(action).setPackage(context.packageName))
+        val end = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < end) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (until()) return
+            Thread.sleep(50)
+        }
+    }
+
+    /** An app update the evening before: the alarm clock is set again for the same time. */
+    @Test fun appUpdateSetsTheAlarmClockAgain() {
+        WakeUpStore(context).saveAlarms(listOf(everyDay(LocalTime.of(6, 45))))
+        val r = WakeUpRuntime.replan(context) as WakeUpScheduler.Result.Planned
+        assertEquals(r.next.instant.toEpochMilli(), manager.nextAlarmClock?.triggerTime)
+        // The alarm is gone (as after an update that dropped it); the update's broadcast sets it again.
+        manager.cancel(WakeUpRuntime.broadcast(context, WakeUpRuntime.CODE_FIRE, WakeUpRuntime.ACTION_FIRE, null))
+        assertNull(manager.nextAlarmClock)
+        broadcast(Intent.ACTION_MY_PACKAGE_REPLACED) { manager.nextAlarmClock != null }
+        assertEquals(r.next.instant.toEpochMilli(), manager.nextAlarmClock?.triggerTime)
+    }
+
+    /** A new time zone: the alarm follows the local time (06:45 there, not the old zone's moment). */
+    @Test fun timeZoneChangeFollowsTheLocalTime() {
+        val was = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Brussels"))
+            WakeUpStore(context).saveAlarms(listOf(everyDay(LocalTime.of(6, 45))))
+            val before = (WakeUpRuntime.replan(context) as WakeUpScheduler.Result.Planned).next.instant.toEpochMilli()
+            val ny = java.time.ZoneId.of("America/New_York")
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(ny))
+            val now = ZonedDateTime.now(ny)
+            val expected = now.with(LocalTime.of(6, 45)).let { if (it.isAfter(now)) it else it.plusDays(1) }.toInstant().toEpochMilli()
+            broadcast(Intent.ACTION_TIMEZONE_CHANGED) { manager.nextAlarmClock?.triggerTime != before }
+            assertEquals(expected, manager.nextAlarmClock?.triggerTime)
+        } finally {
+            java.util.TimeZone.setDefault(was)
+        }
+    }
+
     /** A heavy sleeper's ringing knows it is one, also after the next alarm was planned; */
     @Test fun heavyAndHeartRateAreKept() {
         val store = WakeUpStore(context)

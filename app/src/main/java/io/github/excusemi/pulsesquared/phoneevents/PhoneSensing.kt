@@ -5,8 +5,9 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * What a build can sense on the phone. Both builds use Google Play services (fused position, geofences, activity
- * recognition, the Sleep API: app/src/gms). A build that lacks one shows its sources as "Not in this version".
+ * What a build can sense on the phone. beta and github use Google Play services (fused position, geofences, activity
+ * recognition, the Sleep API: app/src/gms); foss uses Android's LocationManager (position and places only:
+ * app/src/foss). A build that lacks one shows its sources as "Not in this version".
  */
 enum class Sensing {
     /** The phone's current position (the place check, "where the phone is now" for a new place). */

@@ -21,15 +21,12 @@ import org.robolectric.annotation.Config
 
 /** Night starts and Night ends on the Sleep page's "Sleep recording hours" card, one value for them on the page; not on Profile and goals. */
 class SleepWindowScreenshotTest : ScreenshotTest() {
-    private val today = LocalDate.of(2026, 11, 30)
+    private val today = DemoMonth.TODAY
     private val h5600 = TestCaps.GBX_H5600
     private val values = mapOf("night_start" to "22:00", "night_end" to "09:30", "bedtime" to "23:00", "wake_time" to "07:00")
     private fun window(connected: Boolean = true, loading: Boolean = false, shown: Map<String, Any?> = values) =
         CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = shown, confirmed = shown), h5600, connected = connected, loading = loading, read = true)
-    private val nights = (0 until 10).map { b ->
-        val d = today.minusDays(b.toLong())
-        NightRow(d.toString(), score = 70 + b, fellAsleep = "${d.minusDays(1)}T23:${10 + b}:00", wokeUp = "${d}T07:${10 + b}:00", totalMin = 440 - b)
-    }
+    private val nights = DemoMonth.nights.take(10)
     private val plan = io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Plan(23 * 60 + 15, 7 * 60, 22 * 60 + 45, 7 * 60 + 30, 4,
         io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Source.WATCH, io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Kind.WORK,
         io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Why.ALARM, byKind = true, alarm = 6 * 60 + 45)

@@ -31,6 +31,8 @@ data class ChartAxes(
     val yUnit: String,
     val xLabels: List<String?> = emptyList(),
     val yFormat: ((Float, Float) -> String)? = null,
+    /** With a fixed range: a tick at every [yStep] from its low to its high (a battery's steps), not round ones. */
+    val yStep: Float? = null,
 )
 
 /** The y-axis of a chart: the snapped range [low] to [high] and the tick values at every [step]. */

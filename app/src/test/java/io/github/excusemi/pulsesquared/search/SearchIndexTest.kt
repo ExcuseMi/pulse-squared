@@ -22,18 +22,12 @@ class SearchIndexTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     private val data = SearchData(
-        sources = listOf(
-            SearchSource("app:calendar/phone:1", "Family", "Calendars", "app:calendar", calendar = true),
-            SearchSource("js:weather/rain_ahead", "Rain ahead", "Weather", "js:weather"),
-            SearchSource("app:health/battery", "Watch battery low", "Health alerts", "app:health"),
-            SearchSource("app:ntfy/pulse", "pulse-squared", "ntfy", "app:ntfy"),
-        ),
-        routines = listOf("b1" to "Rain within 15 min"),
         conditions = listOf(SearchCondition("js:weather/rain_within_30", "Rain within 30 min", "Weather", "js:weather"),
             SearchCondition("plugin:home_assistant/door", "Front door open", "Home Assistant", "plugin:home_assistant")),
         plugins = listOf(SearchPlugin("home_assistant", "Home Assistant", connection = true),
             SearchPlugin("gh", "GitHub notifications", listOf("Token", "Repositories"), host = "jsruntime")),
         places = listOf("home" to "Home", "a1" to "Gym"),
+        whiles = listOf(Triple("w1", "At night", listOf("Light"))),
         slots = listOf("FACE" to "Watch face", "TIDE_PORT:1" to "Tide port 1"),
     )
     private val h5600 = SearchWatch("GBX-H5600", 1, TabCaps(tide = true, worldCities = true), TestCaps.H5600_PLAIN, button = true)
@@ -70,6 +64,14 @@ class SearchIndexTest {
         assertTrue(light.words.containsAll(listOf("Short", "Long")))
         // An option value finds its setting.
         assertTrue(find("long").any { it.key == SearchKeys.catalog("light_duration") })
+    }
+
+    /** Where calendar links are added: Calendars in App settings and Manage calendars under Notifications come first. */
+    @Test fun addingACalendarIsFound() {
+        val homes = setOf("settings/calendars")
+        for (q in listOf("ics", "webcal", "agenda toevoegen", "add calendar", "calendar link", "calendars", "kalender"))
+            assertTrue("$q: ${find(q).take(3).map { it.key }}", find(q).first().key in homes)
+        for (q in listOf("agenda", "calendar")) assertTrue(q, find(q).map { it.key }.containsAll(homes))
     }
 
     @Test fun synonymsInEnglishAndDutch() {
@@ -144,9 +146,6 @@ class SearchIndexTest {
     }
 
     @Test fun kindsByNameRoutinesConditionsPluginsPlaces() {
-        assertEquals(SearchKeys.source("app:calendar/phone:1"), find("Family").first().key)
-        assertEquals(listOf("Watch", "Notifications", "Calendars"), find("Family").first().path)
-        assertEquals(SearchKeys.routine("b1"), find("Rain within 15").first().key)
         assertTrue(find("front door").any { it.route == Screens.Plugin.route("home_assistant") && it.icon == SearchIcon.CONDITION })
         assertTrue(find("token").any { it.route == Screens.UserPlugin.route("jsruntime", "gh") })
         assertEquals(SearchKeys.place("a1"), find("gym").first().key)
@@ -172,7 +171,6 @@ class SearchIndexTest {
     @Test fun thePathNamesTheWatchWhenThereAreTwo() {
         val two = h5600.copy(count = 2)
         assertEquals(listOf("Watch (GBX-H5600)", "Watch settings", "Light"), find("Light duration", two).first().path)
-        assertEquals("Watch (GBX-H5600)", find("Family", two).first().path.first())
         // App settings are the same for every watch.
         assertEquals(listOf("App settings"), find("Units", two).first().path)
     }

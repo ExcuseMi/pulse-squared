@@ -11,7 +11,6 @@ import io.github.excusemi.pulsesquared.plugin.api.PluginHost
 import io.github.excusemi.pulsesquared.plugin.api.PluginStorage
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,7 +44,7 @@ class InstancesTest {
         spi: ${PluginApi.VERSION}
         permissions:
           events: [WATCH_BUTTON_PRESSED, HOME_ENTERED]
-          actions: [watch.notify]
+          actions: [watch.setSetting:note]
           storage: true
         settings:
           - key: greeting
@@ -59,8 +58,8 @@ class InstancesTest {
 
     private val code = """
         function count() { const n = (storage.get('n') || 0) + 1; storage.set('n', n); return n; }
-        on('WATCH_BUTTON_PRESSED', () => watch.notify(settings.greeting, String(count()) + ' ' + settings.url));
-        on('HOME_ENTERED', () => watch.notify('home', String(count())));
+        on('WATCH_BUTTON_PRESSED', () => watch.setSetting('note', settings.greeting + ' ' + String(count()) + ' ' + settings.url));
+        on('HOME_ENTERED', () => watch.setSetting('note', 'home' + ' ' + String(count())));
     """.trimIndent()
 
     private fun press(w: WatchId, id: String) = WatchEvent.Logged(
@@ -79,13 +78,13 @@ class InstancesTest {
             PairedWatch(b, "CASIO GMW-B5000", emptySet(), connected = true),
         ))
         UserPluginStore(host.storage()).save(StoredPlugin("counter", PluginFiles(mapOf(Manifest.FILE to manifest, "index.js" to code)), on = true,
-            approved = setOf("event:WATCH_BUTTON_PRESSED", "event:HOME_ENTERED", "watch.notify", "storage")))
+            approved = setOf("event:WATCH_BUTTON_PRESSED", "event:HOME_ENTERED", "watch.setSetting:note", "storage")))
         JsStorage(host.storage(), "counter").write(mapOf("n" to "5"))
         host.storage().put("counter.settings", "{\"greeting\":\"Hi\",\"url\":\"https://home\"}")
         return host
     }
 
-    private fun sent(host: Host) = host.base.writes.map { it.watch to (it.what as WatchNotification).let { n -> "${n.title} ${n.text}" } }.also { host.base.writes.clear() }
+    private fun sent(host: Host) = host.base.writes.map { it.watch to it.note }.also { host.base.writes.clear() }
 
     @Test fun oneWatchAtATimeIsOneRunnerForTheConnectedWatch() = runBlocking {
         val host = before()

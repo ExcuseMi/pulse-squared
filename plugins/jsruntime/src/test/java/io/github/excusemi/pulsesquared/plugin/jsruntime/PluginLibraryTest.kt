@@ -16,7 +16,7 @@ class PluginLibraryTest {
     private val library = PluginLibrary(store, QuickJsEngine()) { now }
 
     companion object {
-        fun manifest(id: String, version: String = "0.1.0", actions: String = "watch.notify", extra: String = "") = """
+        fun manifest(id: String, version: String = "0.1.0", actions: String = "watch.setSetting:note", extra: String = "") = """
             # a comment
             id: $id
             name: ${id.replaceFirstChar { it.uppercase() }}
@@ -27,7 +27,7 @@ class PluginLibraryTest {
               actions: [$actions]
         """.trimIndent() + extra + "\n"
 
-        fun code(message: String = "hi") = "on('WATCH_BUTTON_PRESSED', () => { watch.notify('T', '$message', { reason: 'test' }); });\n"
+        fun code(message: String = "hi") = "on('WATCH_BUTTON_PRESSED', () => { watch.setSetting('note', '$message', { reason: 'test' }); });\n"
 
         fun zip(files: Map<String, String>): ByteArray {
             val out = ByteArrayOutputStream()

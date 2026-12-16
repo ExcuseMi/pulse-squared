@@ -14,8 +14,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A JS plugin's watch content (plugin interface 0.4.22): manifest.yaml `provides.content` read and checked,
- * `content.set` passed to the host only for a declared slot kind, plugins of 0.4.17 to 0.4.21 still loading, and the
+ * A JS plugin's watch content: manifest.yaml `provides.content` read and checked,
+ * `content.set` passed to the host only for a declared slot kind, and the
  * implicit role of a plugin that may set the face (`watch.setSetting:watch_face`).
  */
 class ContentServiceTest {
@@ -37,8 +37,8 @@ class ContentServiceTest {
               name: Next meeting
     """.trimIndent() + "\n"
 
-    private fun errors(provides: String, spi: String = PluginApi.VERSION) =
-        (ManifestParser.parse("id: x\nname: X\nversion: 1\nspi: $spi\nprovides:\n$provides") as ManifestResult.Invalid).errors.map { "${it.field}: ${it.message}" }
+    private fun errors(provides: String) =
+        (ManifestParser.parse("id: x\nname: X\nversion: 1\nspi: ${PluginApi.VERSION}\nprovides:\n$provides") as ManifestResult.Invalid).errors.map { "${it.field}: ${it.message}" }
 
     @Test fun theManifestDeclaresContent() {
         val m = (ManifestParser.parse(manifest) as ManifestResult.Ok).manifest
@@ -46,14 +46,6 @@ class ContentServiceTest {
         assertTrue(errors("  content:\n    - slots: [ALARM]\n").single().startsWith("provides.content[0].slots: one of FACE, CUSTOM_ITEM, WORLD_CITY"))
         assertTrue(errors("  content:\n    - name: X\n").single().startsWith("provides.content[0].slots:"))
         assertTrue(errors("  content:\n    - slots: [FACE]\n      id: x\n").single().contains("unknown field"))
-    }
-
-    @Test fun olderPluginsLoadAndCannotDeclareIt() {
-        assertTrue(errors("  content:\n    - slots: [FACE]\n", spi = "0.4.21").single().contains("needs spi: 0.4.22"))
-        for (v in listOf("0.4.17", "0.4.18", "0.4.19", "0.4.20", "0.4.21")) {
-            assertTrue(v, PluginApi.compatible(v))
-            assertTrue(v, ManifestParser.parse("id: x\nname: X\nversion: 1\nspi: $v\n") is ManifestResult.Ok)
-        }
     }
 
     @Test fun setChecksTheSlot() {

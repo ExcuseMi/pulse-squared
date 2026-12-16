@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="email_name">E-mail</string>
-    <string name="email_add">Account toevoegen</string>
-    <string name="email_add_sub">Gmail, Outlook, iCloud of elke IMAP-server</string>
     <string name="email_add_title">Mailaccount toevoegen</string>
     <string name="email_service">Dienst</string>
     <string name="email_service_other">Andere (IMAP)</string>
@@ -32,7 +30,7 @@
     <string name="email_instant">Meteen zolang verbonden</string>
     <string name="email_instant_sub">Nieuwe mail in de Inbox meteen zolang de app verbonden is; anders elke 15 minuten</string>
     <string name="email_rules">Waarover melden</string>
-    <string name="email_rules_note">Elke regel is een eigen melding, met eigen voorwaarden en waar ze verschijnt. Alleen nieuwe, ongelezen mail van de laatste dag.</string>
+    <string name="email_rules_note">Mail die bij een regel past is een routinetrigger: een routine op E-mail bepaalt wat het horloge bereikt. Alleen nieuwe, ongelezen mail van de laatste dag.</string>
     <string name="email_add_senders">Belangrijke afzenders toevoegen</string>
     <string name="email_add_folder">Map of label toevoegen</string>
     <string name="email_add_subject">Woorden in het onderwerp toevoegen</string>

@@ -51,7 +51,8 @@ class WakeUpReceiver : BroadcastReceiver() {
         val pending = goAsync()
         scope.launch {
             try {
-                val work = async { WakeUpRuntime.replan(context) }
+                val why = causeOf(intent.action)
+                val work = async { WakeUpRuntime.replan(context, why = why) }
                 if (withTimeoutOrNull(BUDGET_MS) { work.await() } == null) WakeUpReplanWorker.enqueue(context)
             } catch (e: Exception) {
                 Timber.w(e, "Wake-up: planning after a broadcast failed")
@@ -70,6 +71,16 @@ class WakeUpReceiver : BroadcastReceiver() {
         )
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+        /** What a [REPLAN] broadcast says changed, for the App log. */
+        fun causeOf(action: String?): String = when (action) {
+            Intent.ACTION_BOOT_COMPLETED -> "the phone started"
+            Intent.ACTION_TIME_CHANGED -> "the phone's time changed"
+            Intent.ACTION_TIMEZONE_CHANGED -> "the time zone changed"
+            Intent.ACTION_MY_PACKAGE_REPLACED -> "the app was updated"
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> "the exact alarm permission changed"
+            else -> "a broadcast ($action)"
+        }
+
         /** One path for every alarm event: the service, or (refused) the event here and a ringing notification. */
         fun deliver(context: Context, event: WakeEvent) {
             if (WakeUpService.start(context, event)) return
@@ -87,7 +98,7 @@ class WakeUpReceiver : BroadcastReceiver() {
 /** Plans the wake-up again when its receiver ran out of time. Expedited from Android 12, so it runs in Doze too. */
 class WakeUpReplanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        WakeUpRuntime.replan(applicationContext)
+        WakeUpRuntime.replan(applicationContext, why = "a broadcast's planning, taken up by a job")
         Result.success()
     } catch (e: Exception) {
         Timber.w(e, "Wake-up: planning failed")

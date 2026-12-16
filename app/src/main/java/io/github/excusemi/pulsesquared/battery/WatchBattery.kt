@@ -30,11 +30,17 @@ data class BatteryNow(
     val charging: ChargingInfo? = null,
     /** The watch gives its level in bars (the GMW-B5000 family: 5 bars kept as 20..100): shown as "about". */
     val coarse: Boolean = false,
+    /** The H5600 family's 7-step scale ([BatteryScale]): shown as the watch shows it (High, 4 bars .. Low), never as a percent. */
+    val steps: Boolean = false,
 ) {
     val level: BatteryLevel get() = BatteryLevel.of(percent, family?.low)
     val solarOnly: Boolean get() = family?.solarOnly == true || (family?.charging.isNullOrEmpty() && charging?.charging == Charging.SOLAR)
     /** The Battery page it gets: the level kept by light, or the drain. */
     val view: BatteryView get() = BatteryView.of(charging)
+    /** Solar and cable: no days left, so "almost empty" goes by the level ([SoonEmptyAlert.byLevel]). */
+    val byLevel: Boolean get() = charging?.charging == Charging.SOLAR_USB
+    /** [byLevel] at 1 bar or under. */
+    val almostEmpty: Boolean get() = byLevel && percent <= SoonEmptyAlert.LEVEL_AT
 }
 
 /**
@@ -88,13 +94,13 @@ object WatchBattery {
         runCatching { FamilyProfiles.family(FamilyProfiles.get(context), watchName)?.battery }.getOrNull()
 
     /**
-     * The battery now. A watch that light alone keeps charged has no estimate (its level follows light, not use); a
-     * solar watch that also needs its cable (the GBX-H5600) keeps its days left and its "almost empty" alert.
+     * The battery now. A watch that light keeps charged (solar, or solar and cable like the GBX-H5600) has no estimate:
+     * its level follows light as much as use.
      */
-    internal fun of(watch: String, readings: List<BatteryReading>, family: FamilyBattery?, nowMs: Long, charging: ChargingInfo? = null, coarse: Boolean = false): BatteryNow? =
+    internal fun of(watch: String, readings: List<BatteryReading>, family: FamilyBattery?, nowMs: Long, charging: ChargingInfo? = null, coarse: Boolean = false, steps: Boolean = false): BatteryNow? =
         readings.lastOrNull()?.let { last ->
-            val life = if (charging?.charging == Charging.SOLAR) null else BatteryEstimate.life(readings, nowMs, BatteryLevel.criticalAt(family?.low))
-            BatteryNow(watch, last.percent, last.atMs, life, family, charging, coarse)
+            val life = if (charging?.charging?.solar == true) null else BatteryEstimate.life(readings, nowMs, BatteryLevel.criticalAt(family?.low))
+            BatteryNow(watch, last.percent, last.atMs, life, family, charging, coarse, steps)
         }
 
     /** A watch whose level comes in bars (the GMW-B5000 family's watch status). */
@@ -150,22 +156,21 @@ object WatchBattery {
                 step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
             }
             val family = family(app, watchName)
-            val now = of(watch, readings, family, nowMs, WatchCharging.of(watchName, family), inBars(watchName)) ?: return
+            val now = of(watch, readings, family, nowMs, WatchCharging.of(watchName, family), inBars(watchName), BatteryScale.isH5600(watchName)) ?: return
             set(now)
             val store = AppStores.watchStore(app)
             val alerted = store.get(watch, ALERTED)?.value == "1"
             val step = LowBatteryAlert.step(alerted, percent, BatteryLevel.criticalAt(family?.low))
             if (step.alerted != alerted) store.put(watch, ALERTED, if (step.alerted) "1" else "0")
             val soonAlerted = store.get(watch, SOON_ALERTED)?.value == "1"
-            val soon = SoonEmptyAlert.step(soonAlerted, now.life)
+            val soon = if (now.byLevel) SoonEmptyAlert.byLevel(soonAlerted, percent) else SoonEmptyAlert.step(soonAlerted, now.life)
             if (soon.alerted != soonAlerted) store.put(watch, SOON_ALERTED, if (soon.alerted) "1" else "0")
             val soonFire = soon.fire && soonNotification(app)
-            // The health signal "Watch battery low" on: it tells the red line itself (the same rule), so not twice.
-            val bySource = step.fire && io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.batterySourceOn(app, watch)
-            if (bySource) AppLog.log(LogSource.App, "Watch battery at $percent %: low, told by the health signal Watch battery low (no battery notification)")
-            else if (step.fire) AppLog.log(LogSource.App, "Watch battery at $percent %: low battery notification")
-            else if (soonFire) AppLog.log(LogSource.App, "Watch battery at $percent %, under ${SoonEmptyAlert.UNDER_DAYS} days left: low battery notification")
-            if ((step.fire && !bySource) || soonFire) notifyLow(app, now)
+            // The red line is the health trigger "Watch battery low" (the same rule): a routine on it tells it, never the app itself.
+            if (step.fire) AppLog.log(LogSource.App, "Watch battery at $percent %: low, the trigger Watch battery low fires (no notification of its own)")
+            else if (soonFire) AppLog.log(LogSource.App, "Watch battery at $percent %, " +
+                (if (now.byLevel) "at 1 bar or under" else "under ${SoonEmptyAlert.UNDER_DAYS} days left") + ": low battery notification")
+            if (soonFire) notifyLow(app, now)
             io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.check(app, watch, "battery reading")
         }
     }
@@ -191,7 +196,7 @@ object WatchBattery {
             val app = context.applicationContext
             val name = nameOf(app, watch)
             val family = name.takeIf { it.isNotBlank() }?.let { family(app, it) }
-            of(watch, readings(app, watch), family, nowMs, name.takeIf { it.isNotBlank() }?.let { WatchCharging.of(it, family) }, name.isNotBlank() && inBars(name))
+            of(watch, readings(app, watch), family, nowMs, name.takeIf { it.isNotBlank() }?.let { WatchCharging.of(it, family) }, name.isNotBlank() && inBars(name), BatteryScale.isH5600(name))
         }.getOrNull()
 
     /** The stored battery of the watch at [address] on screen (a screen opened without a read). */
@@ -203,7 +208,7 @@ object WatchBattery {
             if (_byWatch.value[watch] != null && _now.value?.watch == watch) return
             rememberName(app, watch, watchName)
             val family = family(app, watchName)
-            of(watch, history(app).readings(watch), family, System.currentTimeMillis(), WatchCharging.of(watchName, family), inBars(watchName))?.let { set(it) }
+            of(watch, history(app).readings(watch), family, System.currentTimeMillis(), WatchCharging.of(watchName, family), inBars(watchName), BatteryScale.isH5600(watchName))?.let { set(it) }
         }
     }
 
@@ -236,14 +241,15 @@ object BatteryTexts {
         BatteryLife.Charging -> res.getString(R.string.battery_charging)
     }
 
-    /** "83% · about 12 days" in one line (what a screen reader says for the top bar); the percentage alone without an estimate. */
+    /** "83% · about 12 days" in one line (what a screen reader says for the top bar); the level alone without an estimate. */
     fun line(res: Resources, now: BatteryNow): String =
-        if (now.coarse) percent(res, now).let { p -> life(res, now.life)?.let { "$p · $it" } ?: p }
-        else life(res, now.life)?.let { res.getString(R.string.battery_percent_life, now.percent, it) } ?: res.getString(R.string.battery_percent, now.percent)
+        level(res, now).let { p -> life(res, now.life)?.let { res.getString(R.string.battery_level_life, p, it) } ?: p }
 
-    /** "60%", or "about 60%" for a watch that gives its level in bars. */
-    fun percent(res: Resources, now: BatteryNow): String =
-        res.getString(if (now.coarse) R.string.battery_percent_about else R.string.battery_percent, now.percent)
+    /** The level as a person reads it: "4 bars" on the H5600 family ([BatteryScale]), "60%", or "about 60%" for a watch that gives its level in bars. */
+    fun level(res: Resources, now: BatteryNow): String = when {
+        now.steps -> BatteryScale.label(res, now.percent)
+        else -> res.getString(if (now.coarse) R.string.battery_percent_about else R.string.battery_percent, now.percent)
+    }
 
     /** "empty around Wed 9 Dec": the day the projection reaches empty, written as the phone's locale writes a date. */
     fun emptyAround(res: Resources, emptyAtMs: Long, zone: java.time.ZoneId, locale: java.util.Locale): String {
@@ -259,14 +265,22 @@ object BatteryTexts {
     fun left(res: Resources, life: BatteryLife?): String? =
         (life as? BatteryLife.Days)?.let { res.getQuantityString(R.plurals.battery_left_days, it.n, it.n) }
 
-    /** "Charge your watch: 12 %, about 3 days left"; a watch that charges from light only is put in the light. */
-    fun lowTitle(res: Resources, now: BatteryNow): String {
+    /**
+     * "Charge your watch: 12%, about 3 days left" ("Charge your watch: Low" on an H5600); a watch that charges from light
+     * only is put in the light. Without [level] (a card that shows the H5600's glyph): "Charge your watch", with the days left if known.
+     */
+    fun lowTitle(res: Resources, now: BatteryNow, level: Boolean = true): String {
         val left = left(res, now.life)
+        if (!level) return when {
+            left != null -> res.getString(if (now.solarOnly) R.string.battery_light else R.string.battery_charge, left)
+            else -> res.getString(if (now.solarOnly) R.string.battery_light_now else R.string.battery_charge_now)
+        }
+        val level = if (now.steps) BatteryScale.label(res, now.percent) else res.getString(R.string.battery_percent, now.percent)
         return when {
-            now.solarOnly && left != null -> res.getString(R.string.battery_light_left, now.percent, left)
-            now.solarOnly -> res.getString(R.string.battery_light, now.percent)
-            left != null -> res.getString(R.string.battery_charge_left, now.percent, left)
-            else -> res.getString(R.string.battery_charge, now.percent)
+            now.solarOnly && left != null -> res.getString(R.string.battery_light_left, level, left)
+            now.solarOnly -> res.getString(R.string.battery_light, level)
+            left != null -> res.getString(R.string.battery_charge_left, level, left)
+            else -> res.getString(R.string.battery_charge, level)
         }
     }
 

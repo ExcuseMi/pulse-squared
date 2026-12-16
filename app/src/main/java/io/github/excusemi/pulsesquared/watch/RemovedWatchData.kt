@@ -6,8 +6,50 @@ package io.github.excusemi.pulsesquared.watch
  * but no removal mark. Android-free: the history files and the pictures are the caller's.
  */
 class RemovedWatchData(private val kv: KeyValueStore, private val identity: WatchIdentity = WatchIdentity(kv)) {
-    /** A removed watch with data: its [id], its last [name] ("" unknown), when it was removed and when it was last seen. */
-    data class Entry(val id: String, val name: String, val address: String?, val removedAtMs: Long?, val lastSeenMs: Long?)
+    /**
+     * A removed watch with data: its [id], its last [name] ("" unknown), when it was removed and when it was last seen
+     * (its last link, sync or stored read; null: the app kept none). [model]: its model when known. [kept]: what
+     * deleting its data takes, null until counted (its history files are read off the main thread).
+     */
+    data class Entry(
+        val id: String,
+        val name: String,
+        val address: String?,
+        val removedAtMs: Long?,
+        val lastSeenMs: Long?,
+        val model: String? = null,
+        val kept: Kept? = null,
+    )
+
+    /**
+     * The health history in a watch's files: days with data (steps, hours or heart rate) with their first and last
+     * date ("2026-11-12"), nights, workouts and days with heart rate.
+     */
+    data class History(
+        val days: Int = 0,
+        val firstDay: String? = null,
+        val lastDay: String? = null,
+        val nights: Int = 0,
+        val workouts: Int = 0,
+        val hrDays: Int = 0,
+    ) {
+        val isEmpty: Boolean get() = days == 0 && nights == 0 && workouts == 0 && hrDays == 0
+
+        /** Two files of one watch together (rare: an old default file and the one its values name). */
+        operator fun plus(o: History) = History(
+            days + o.days, listOfNotNull(firstDay, o.firstDay).minOrNull(), listOfNotNull(lastDay, o.lastDay).maxOrNull(),
+            nights + o.nights, workouts + o.workouts, hrDays + o.hrDays,
+        )
+    }
+
+    /**
+     * What deleting a watch's data would take: its [history] (only the files [historyFiles] gives: history that joined
+     * another watch is in no file of its own any more), its saved settings and values ([keptValues]) and whether Home
+     * Assistant has a device of it.
+     */
+    data class Kept(val history: History = History(), val values: Int = 0, val homeAssistant: Boolean = false) {
+        val isEmpty: Boolean get() = history.isEmpty && values == 0 && !homeAssistant
+    }
 
     /** What [delete] deleted, per kind, for the App log. */
     data class Deleted(
@@ -33,7 +75,7 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
         val ids = (keys.mapNotNull(::idOfKey) + databases.mapNotNull(::idOfFile) + extraIds.filter { ID.matches(it) }).toSet() - excluded
         return ids.map { id ->
             val mark = marks[id]
-            Entry(id, nameOf(id, mark, keys), mark?.address ?: addresses(id, keys).firstOrNull(), mark?.atMs?.takeIf { it > 0 }, lastSeen(id))
+            Entry(id, nameOf(id, mark, keys), mark?.address ?: addresses(id, keys).firstOrNull(), mark?.atMs?.takeIf { it > 0 }, lastSeen(id), modelOf(id, keys))
         }.sortedByDescending { it.removedAtMs ?: it.lastSeenMs ?: 0L }
     }
 
@@ -56,30 +98,58 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
      * the plugins' own. Null, deleting nothing, when the watch is paired ([isPaired]).
      */
     fun delete(id: String, paired: Collection<String>): Deleted? {
+        val gone = plan(id, paired) ?: return null
+        if (gone.isNotEmpty()) kv.putAll(gone.keys.associateWith { null })
+        val n = gone.values.groupingBy { it }.eachCount()
+        return Deleted(n[Kind.VALUE] ?: 0, n[Kind.PLUGIN] ?: 0, n[Kind.FEATURE] ?: 0, n[Kind.ADDRESS] ?: 0, n[Kind.MARK] ?: 0)
+    }
+
+    /**
+     * How many saved settings and values [delete] would take of watch [id]: its own, the plugins' and the features'
+     * values and those kept from its addresses, without its name, its history file's name, the times it was last
+     * seen and its id marks. 0 for a paired watch.
+     */
+    fun keptValues(id: String, paired: Collection<String>): Int {
+        val names = listOf(AddressValues.Kind.ALIAS.prefix, AddressValues.Kind.DEVICE_NAME.prefix)
+        val notes = setOf(HISTORY_FILE, AppStores.KEY_LAST_SYNC, VISIT, LastSeenStore.KEY, LAST_READ_AT) + names.map { "address.$it" }
+        return plan(id, paired).orEmpty().count { (k, kind) ->
+            when (kind) {
+                Kind.VALUE -> k.removeSuffix("@$id") !in notes
+                Kind.ADDRESS -> names.none { k.startsWith(it) }
+                Kind.MARK -> false
+                else -> true
+            }
+        }
+    }
+
+    /** Whether Home Assistant made a device of watch [id]: the plugin kept its node with the watch. */
+    fun hasHomeAssistantDevice(id: String): Boolean = ID.matches(id) && store.get(id, HA_NODE) != null
+
+    private enum class Kind { VALUE, PLUGIN, FEATURE, ADDRESS, MARK }
+
+    /** The keys [delete] takes of watch [id], each with its kind; null when the watch is paired. */
+    private fun plan(id: String, paired: Collection<String>): Map<String, Kind>? {
         if (!ID.matches(id) || isPaired(id, paired)) return null
         val keys = keys()
         val pairedNorm = paired.map(::norm).toSet()
         val addresses = addresses(id, keys).filter { norm(it) !in pairedNorm }
-        val gone = LinkedHashMap<String, String?>()
-        var values = 0; var plugin = 0; var feature = 0; var address = 0; var marks = 0
+        val gone = LinkedHashMap<String, Kind>()
         for (k in keys) {
-            when {
-                WatchKeys.belongsTo(k, id) -> if (k.startsWith("plugin.")) plugin++ else values++
-                k.startsWith("$id/") -> feature++
+            gone[k] = when {
+                WatchKeys.belongsTo(k, id) -> if (k.startsWith("plugin.")) Kind.PLUGIN else Kind.VALUE
+                k.startsWith("$id/") -> Kind.FEATURE
                 pluginGlobal(k) -> continue
                 k.startsWith(WatchIdentity.KEY) || k.startsWith(WatchIdentity.REMOVED) -> {
                     val n = k.substringAfter(if (k.startsWith(WatchIdentity.KEY)) WatchIdentity.KEY else WatchIdentity.REMOVED)
                     if (n in pairedNorm || n !in addresses.map(::norm)) continue
-                    marks++
+                    Kind.MARK
                 }
-                endsWithToken(k, id) -> feature++
-                addresses.any { a -> endsWithAddress(k, a) } -> address++
+                endsWithToken(k, id) -> Kind.FEATURE
+                addresses.any { a -> endsWithAddress(k, a) } -> Kind.ADDRESS
                 else -> continue
             }
-            gone[k] = null
         }
-        if (gone.isNotEmpty()) kv.putAll(gone)
-        return Deleted(values, plugin, feature, address, marks)
+        return gone
     }
 
     private fun keys(): Set<String> = runCatching { kv.keys() }.getOrDefault(emptySet())
@@ -112,11 +182,25 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
         return store.get(id, WatchModelStore.KEY)?.value?.takeIf { it.isNotBlank() && it != WatchModels.NOT_LISTED }.orEmpty()
     }
 
-    /** Its last connection or sync visit; null when the app never stored one. */
+    /** Its last link (connected or dropped), sync, sync visit or stored read; null when the app never stored one. */
     private fun lastSeen(id: String): Long? = listOfNotNull(
-        store.get(id, AppStores.KEY_LAST_SYNC)?.value?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() },
+        store.get(id, AppStores.KEY_LAST_SYNC)?.value?.let(::instant),
         store.get(id, VISIT)?.value?.toLongOrNull(),
-    ).maxOrNull()
+        runCatching { LastSeenStore(store).last(id)?.atMs }.getOrNull(),
+        store.get(id, LAST_READ_AT)?.value?.let(::instant),
+    ).filter { it > 0 }.maxOrNull()
+
+    private fun instant(text: String): Long? = runCatching { java.time.OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
+
+    /** Its model: the one the person picked, else the family its watch name gives ("GBX-H5600"); null when unknown. */
+    private fun modelOf(id: String, keys: Set<String>): String? {
+        store.get(id, WatchModelStore.KEY)?.value?.takeIf { it.isNotBlank() && it != WatchModels.NOT_LISTED }?.let { return it }
+        val kind = AddressValues.Kind.DEVICE_NAME.prefix
+        val name = store.get(id, "address.$kind")?.value?.takeIf { it.isNotBlank() }
+            ?: addresses(id, keys).firstNotNullOfOrNull { a -> (kv.get(kind + a.uppercase()) ?: kv.get(kind + a))?.takeIf { it.isNotBlank() } }
+            ?: return null
+        return WatchModels.familyName(name).takeIf { it.isNotBlank() }
+    }
 
     private fun pluginGlobal(k: String) = k.startsWith("plugin.") || k.startsWith("ha.")
 
@@ -138,5 +222,9 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
         const val HISTORY_FILE = "history.db"
         /** A sync watch's last visit ([io.github.excusemi.pulsesquared.sync.SyncVisitRunner.KEY_LAST_SYNC]). */
         private const val VISIT = "sync_last_visit_ms"
+        /** When the app last stored a read of the watch ([io.github.excusemi.pulsesquared.history.LastReadStore]). */
+        private const val LAST_READ_AT = "health.last_read.read_at"
+        /** The Home Assistant plugin's node of a watch, in its per-watch storage (the plugin's HaIds.KEY_NODE). */
+        private const val HA_NODE = "plugin.home_assistant_mqtt.ha.node"
     }
 }

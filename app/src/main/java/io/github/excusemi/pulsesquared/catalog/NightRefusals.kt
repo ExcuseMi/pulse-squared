@@ -9,7 +9,8 @@ import kotlinx.coroutines.launch
 /**
  * The automatic writes the night guard ([NightGuard]) refuses: inside the night window an automatic write of a watch
  * setting or content is not written, not kept and never written later. Each setting says it once per night
- * ([refused]). The routines are paused anyway and check once when the quiet night ends. The person's own change goes.
+ * ([refused]). A routine's change of them is held instead and sent once after the night read
+ * ([SettingQueue.holdUntilNightRead]). The person's own change goes.
  */
 object NightRefusals {
     @Volatile var log: (String) -> Unit = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) }
@@ -52,6 +53,10 @@ object NightRefusals {
      */
     fun install(context: Context) {
         val app = context.applicationContext
+        // The night whose quiet night is over, per watch: kept across restarts so it never starts again that morning.
+        // Set before the guard is on, so its first check reads the kept one.
+        val local = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(app)
+        NightGuard.overStore = Pair({ k: String -> local.get("quiet_night_over_$k") }, { k: String, v: String -> local.put("quiet_night_over_$k", v) })
         NightGuard.install { watch -> io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, watch) }
         // Only a watch that keeps a sleep record has a quiet night; an unknown model is taken as one that does.
         NightGuard.keepsNights = { watch -> keepsNights(app, watch) }
@@ -63,9 +68,6 @@ object NightRefusals {
                 ?: io.github.excusemi.pulsesquared.phoneevents.SleepKeep.saved()?.at)?.let(NightGuard::local)
         }
         NightGuard.phoneWokeAt = { io.github.excusemi.pulsesquared.utils.QuietNight.wokeAt()?.let(NightGuard::local) }
-        // The night whose quiet night is over, per watch: kept across restarts so it never starts again that morning.
-        val local = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(app)
-        NightGuard.overStore = Pair({ k: String -> local.get("quiet_night_over_$k") }, { k: String, v: String -> local.put("quiet_night_over_$k", v) })
         if (started) return
         started = true
         scope.launch {

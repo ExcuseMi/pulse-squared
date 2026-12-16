@@ -23,13 +23,8 @@ import io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestResult
 import io.github.excusemi.pulsesquared.plugin.jsruntime.PluginFiles
 import io.github.excusemi.pulsesquared.plugin.jsruntime.RuntimePage
 import io.github.excusemi.pulsesquared.plugin.jsruntime.RuntimePagePreview
-import io.github.excusemi.pulsesquared.providers.core.BindingRun
-import io.github.excusemi.pulsesquared.providers.core.Layer
-import io.github.excusemi.pulsesquared.providers.core.Outcome
-import io.github.excusemi.pulsesquared.providers.core.RunEnd
 import io.github.excusemi.pulsesquared.session.WatchStatus
 import io.github.excusemi.pulsesquared.ui.activity.ActivityContent
-import io.github.excusemi.pulsesquared.ui.activity.ActivityEntry
 import io.github.excusemi.pulsesquared.ui.activity.ActivityFeed
 import io.github.excusemi.pulsesquared.ui.alarms.SET_BY_WAKEUP_TAG
 import io.github.excusemi.pulsesquared.ui.alarms.WatchAlarmsPageContent
@@ -81,8 +76,6 @@ class Fix13BundleScreenshotTest : ScreenshotTest() {
                 mapOf(EventText.MESSAGE to EventField("app call failed (IllegalStateException)"), EventText.LOG to EventField("app call failed (IllegalStateException)"),
                     EventText.HOST_FAILED to EventField(true))),
         ),
-        listOf(ActivityEntry.Delivery("js:weather/rain_ahead", "Regen op komst", Outcome(now - 300_000, "w", Layer.SENT_WATCH, "no rule"))),
-        listOf(ActivityEntry.Ran("b1", "Regen binnen 15 min", BindingRun(now - 900_000, "Regen binnen 15 min", "w", RunEnd.RAN))),
     )
 
     // #17 and #13: four chips; the plugin failure in Dutch.

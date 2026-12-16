@@ -3,7 +3,7 @@
 id: calories
 name: Calories
 version: 0.1.0
-spi: 0.4.27
+spi: 0.5.0
 description: "Eaten against burned, per day: quick add, recent foods, a barcode lookup at Open Food Facts, your goal and a 30-day chart. What you eat is the app's data, so other plugins and Health Connect see it too."
 author: ExcuseMi
 permissions:

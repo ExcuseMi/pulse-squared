@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.services
 
+import kotlinx.coroutines.launch
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
@@ -80,59 +81,59 @@ class NotificationMonitorService : NotificationListenerService() {
             .getOrDefault(io.github.excusemi.pulsesquared.notifications.Who.NONE)
         val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn), who, sbn.notification.channelId)
         rememberNames(posted, sbn)
-        // Each connected always-connected watch decides by its own setting, on its own link, whichever watch the screens
-        // show (an offline or a sync watch opened never holds the others' notifications back).
+        // What is never a person's choice: this app's own, ongoing ones, group summaries and silent ones.
+        PhoneNotificationPolicy.skipReason(true, true, setOf(sbn.packageName), posted, packageName)?.let { leftOut(sbn, posted, emptyList()); return }
         val appName = getAppName(sbn.packageName)
-        val to: List<String> = routes(posted, appName).ifEmpty { return }
-        // How often each watch buzzes for it (its app and type), or silently past the app's limit. Once per notification.
-        val patterns = to.associate { a ->
-            a.uppercase() to runCatching { forwarder(applicationContext).pattern(posted, appName, WatchIds.of(a), WatchLabel.of(a) ?: a) }
-                .getOrDefault(io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL_PATTERN)
-        }
-
         processNotification(sbn)
-            .onSuccess { notificationInfo ->
-                Timber.i("Notification received: ${notificationInfo.logLine()}")
+            .onSuccess { info ->
+                Timber.i("Notification received: ${info.logLine()}")
                 // The phone's key: the same notification posted again replaces itself on the watch, a removed one is deleted there.
-                createAppNotification(notificationInfo).copy(key = sbn.key)
-                    .let { appNotification ->
-                        // Several watches: with the watches that took it, so each gets it on its own link.
-                        val shown = runCatching {
-                            io.github.excusemi.pulsesquared.notifications.Glance.phone(appNotification, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)))
-                        }.getOrNull()
-                        // Android's verdict under Do Not Disturb: one it silenced plays its pattern's Do Not Disturb pattern.
-                        val dnd = io.github.excusemi.pulsesquared.notifications.DndWay.phone(sbn.notification.category == Notification.CATEGORY_CALL, letThrough(sbn))
-                        ProgressEvents.onNext("AppNotification", RoutedNotification(appNotification, to, patterns, shown, dnd))
-                    }
+                val n = createAppNotification(info).copy(key = sbn.key)
+                val shown = runCatching {
+                    io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)))
+                }.getOrNull()
+                // Android's verdict under Do Not Disturb: one it silenced plays its pattern's Do Not Disturb pattern.
+                val dnd = io.github.excusemi.pulsesquared.notifications.DndWay.phone(sbn.notification.category == Notification.CATEGORY_CALL, letThrough(sbn))
+                io.github.excusemi.pulsesquared.routine.live.PhoneMirror.post(sbn.key, io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Posted(n, shown, dnd, sbn.postTime))
+                // The routines on "Notification from [apps]" decide; one that forwards it hands it to the watches.
+                routineScope.launch {
+                    io.github.excusemi.pulsesquared.routine.live.LiveRoutines.fire(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION,
+                        io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.fire(sbn.key, sbn.postTime, sbn.packageName, appName, n.title, n.text, who, channel = sbn.notification.channelId))
+                    // A forwarded one is a row in Recent and Activity, as before the routines.
+                    if (io.github.excusemi.pulsesquared.routine.live.PhoneMirror.wasForwarded(sbn.key)) PhoneNotificationPolicy.decisionEvent(appName, null)
+                    else leftOut(sbn, posted, emptyList())
+                }
             }
             .onFailure { error ->
                 Timber.e(error, "Error processing notification")
             }
     }
 
+    private val routineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
     /**
-     * Several watches: the connected always-connected watches that take [posted] now, each by its own setting and
-     * whether it shows notifications on its own link. One decision line per watch.
+     * The connected watches [posted] does not go to now (their filter, Not while I use the phone, an Only-when rule):
+     * a new link of theirs sends it silently, it did not arrive while their link was down. Ongoing ones, services and
+     * summaries are never sent again at all: not kept.
      */
-    private fun routes(posted: PostedNotification, appName: String): List<String> {
-        val repository = runCatching { applicationContext.appEntry().repository() }.getOrNull() ?: return emptyList()
-        return forwarder(applicationContext).route(
-            posted, appName, packageName, io.github.excusemi.pulsesquared.watch.PerWatch.live(), keyOf = WatchIds::of,
-            shows = { runCatching { repository.supportsAppNotifications(it) }.getOrDefault(false) },
-            label = { WatchLabel.of(it) ?: it },
-        )
+    private fun leftOut(sbn: StatusBarNotification, posted: PostedNotification, to: List<String>) {
+        if (posted.flags and (PhoneNotificationPolicy.FLAG_ONGOING_EVENT or PhoneNotificationPolicy.FLAG_FOREGROUND_SERVICE or PhoneNotificationPolicy.FLAG_GROUP_SUMMARY) != 0) return
+        runCatching {
+            io.github.excusemi.pulsesquared.watch.PerWatch.live().filter { a -> to.none { it.equals(a, ignoreCase = true) } }.forEach { a ->
+                io.github.excusemi.pulsesquared.notifications.WatchNotifications.forWatch(a)?.leftOutOnPost(sbn.key)
+            }
+        }
     }
 
     /**
-     * The names of a chosen app's notification (sender, group), kept on the phone for its filter page. Only apps chosen
-     * for a connected watch, and not ongoing ones or summaries. Also whether the app names senders at all.
+     * The names of a chosen app's notification (sender, group), kept on the phone for its filter. Only apps a routine
+     * forwards, and not ongoing ones or summaries. Also whether the app names senders at all.
      */
     private fun rememberNames(posted: PostedNotification, sbn: StatusBarNotification) {
         if (posted.flags and (PhoneNotificationPolicy.FLAG_ONGOING_EVENT or PhoneNotificationPolicy.FLAG_FOREGROUND_SERVICE or PhoneNotificationPolicy.FLAG_GROUP_SUMMARY) != 0) return
         runCatching {
-            val settings = AppStores.phoneNotifications(applicationContext)
-            val chosen = io.github.excusemi.pulsesquared.watch.PerWatch.live().map(WatchIds::of)
-                .filter { it.isNotBlank() }.any { posted.packageName in settings.chosen(it) }
+            val chosen = posted.packageName in io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.chosenApps(
+                io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(applicationContext).all.value)
             if (chosen) {
                 val names = AppStores.recentNames(applicationContext)
                 names.seen(posted.packageName, posted.who)
@@ -144,13 +145,16 @@ class NotificationMonitorService : NotificationListenerService() {
 
     /** Gone from the phone (read, dismissed, cancelled): off the watch's list too, as the watch's own app does. */
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        // A dismissal works whatever the routines are now: straight to the mirror layer.
         io.github.excusemi.pulsesquared.notifications.WatchNotifications.removedOnPhone(sbn.key)
+        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(sbn.key)
+        routineScope.launch {
+            io.github.excusemi.pulsesquared.routine.live.LiveRoutines.end(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION, sbn.key)
+        }
     }
 
-    /** [sbn] as [currentFor] reads it for the watch with key [watch]. */
-    private fun phoneNow(
-        sbn: StatusBarNotification, f: io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder, watch: String,
-    ): io.github.excusemi.pulsesquared.notifications.PhoneNow {
+    /** [sbn] as [currentFor] reads it for the watch with key [watch]: left out and silent as the routines forward it. */
+    private fun phoneNow(sbn: StatusBarNotification, watch: String): io.github.excusemi.pulsesquared.notifications.PhoneNow {
         val who = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationWho.of(sbn.notification) }
             .getOrDefault(io.github.excusemi.pulsesquared.notifications.Who.NONE)
         val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn), who, sbn.notification.channelId)
@@ -158,9 +162,13 @@ class NotificationMonitorService : NotificationListenerService() {
         val shown = runCatching {
             io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)))
         }.getOrNull() ?: n
+        val patterns = AppStores.buzzPatterns(applicationContext)
+        val (routineSkip, silent) = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.resend(
+            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(applicationContext).all.value, watch, sbn.packageName, who, sbn.notification.channelId) { patterns.get(it).silent }
+        val skip = PhoneNotificationPolicy.skipReason(true, true, setOf(sbn.packageName), posted, packageName)
+            ?: io.github.excusemi.pulsesquared.notifications.NotificationPause.reason() ?: routineSkip
         return io.github.excusemi.pulsesquared.notifications.PhoneNow(
-            sbn.key, shown, sbn.postTime, sbn.notification.flags, sbn.notification.category,
-            skip = f.skipReasonNow(posted, packageName, watch, useInUse = false), silent = runCatching { f.silentFor(posted, watch) }.getOrDefault(false),
+            sbn.key, shown, sbn.postTime, sbn.notification.flags, sbn.notification.category, skip = skip, silent = silent,
         )
     }
 
@@ -268,8 +276,7 @@ class NotificationMonitorService : NotificationListenerService() {
         fun currentFor(context: Context, watch: String): List<io.github.excusemi.pulsesquared.notifications.PhoneNow>? {
             val s = running ?: return null
             val active = try { s.activeNotifications?.toList() } catch (t: Throwable) { null } ?: return null
-            val f = forwarder(context.applicationContext)
-            return active.mapNotNull { sbn -> runCatching { s.phoneNow(sbn, f, watch) }.getOrNull() }
+            return active.mapNotNull { sbn -> runCatching { s.phoneNow(sbn, watch) }.getOrNull() }
         }
 
         /** The phone is in use: its screen is on and unlocked. */
@@ -278,41 +285,6 @@ class NotificationMonitorService : NotificationListenerService() {
             val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
             power?.isInteractive == true && keyguard?.isKeyguardLocked != true
         }.getOrDefault(false)
-
-        @Volatile private var shared: io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder? = null
-
-        /** One forwarder for the process, so the once-per-session lines stay once. */
-        fun forwarder(context: Context): io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder =
-            shared ?: synchronized(this) {
-                shared ?: io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder(
-                    AppStores.phoneNotifications(context.applicationContext),
-                    // The watch the running code is for, on its link (its model has them and its link lists them).
-                    supported = {
-                        runCatching { context.applicationContext.appEntry().repository().supportsAppNotifications() }.getOrDefault(false)
-                    },
-                    watch = { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() },
-                    access = { isNotificationGranted(context.applicationContext) },
-                    log = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) },
-                    decided = { app, why -> io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder.decisionEvent(app, why) },
-                    decidedFor = { app, why, watch -> io.github.excusemi.pulsesquared.notifications.PhoneNotificationForwarder.decisionEvent(app, why, watch) },
-                    // The phone apps' "Only when" (Do Not Disturb, say): kept per watch, read with that watch's facts now.
-                    rule = { w ->
-                        val c = context.applicationContext
-                        io.github.excusemi.pulsesquared.notifications.PhoneAppsRule.heldBack(
-                            io.github.excusemi.pulsesquared.conditions.WhenRunner.store(c).saved(w, io.github.excusemi.pulsesquared.conditions.WhenFeature.NOTIFICATIONS),
-                            io.github.excusemi.pulsesquared.conditions.LiveConditions(c, w).snapshot())
-                    },
-                    inUse = { phoneInUse(context.applicationContext) },
-                    // The chosen app's own "Only when": read only when it is on.
-                    appRule = { w, pkg ->
-                        val c = context.applicationContext
-                        val choice = io.github.excusemi.pulsesquared.conditions.WhenRunner.store(c).saved(
-                            w, io.github.excusemi.pulsesquared.conditions.WhenFeature.NOTIFICATIONS, io.github.excusemi.pulsesquared.notifications.PhoneAppsRule.scope(pkg))
-                        if (choice?.on != true) null
-                        else io.github.excusemi.pulsesquared.notifications.PhoneAppsRule.heldBack(choice, io.github.excusemi.pulsesquared.conditions.LiveConditions(c, w).snapshot())
-                    },
-                ).also { shared = it }
-            }
 
         /** This listener as Android names it in the notification access grant. */
         fun component(context: Context) = ComponentName(context.packageName, NotificationMonitorService::class.java.name)
@@ -329,16 +301,32 @@ class NotificationMonitorService : NotificationListenerService() {
             flat.orEmpty().split(':').any { ComponentName.unflattenFromString(it.trim()) == listener }
 
 
-        fun startService(context: Context) {
-            if (!isNotificationGranted(context)) {
-                openNotificationListenerSettings(context)
+        /**
+         * Binds the listener when Android allows it. Never opens a settings page: only the person's tap does (the
+         * Permissions page, its notice, Phone notifications' banner). False when notification access is off.
+         */
+        fun startService(context: Context): Boolean {
+            if (!isNotificationGranted(context)) return false
+            if (!isBound) {
+                requestRebind(component(context))
             } else {
-                if (!isBound) {
-                    requestRebind(component(context))
-                } else {
-                    Timber.d("NotificationMonitorService already bound. Skipping rebind.")
-                }
+                Timber.d("NotificationMonitorService already bound. Skipping rebind.")
             }
+            return true
+        }
+
+        /** The watches already named in the App log as missing notification access ([accessMissingLine]). */
+        private val toldMissing = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+        /**
+         * The App log's line when [watch] has phone notifications on but Android's notification access is off: once
+         * per watch until access is on again; null otherwise.
+         */
+        fun accessMissingLine(watch: String, phoneNotificationsOn: Boolean, granted: Boolean): String? {
+            if (granted) { toldMissing.clear(); return null }
+            if (!phoneNotificationsOn || !toldMissing.add(watch)) return null
+            return "Phone notifications: on for ${watch.ifBlank { "the watch" }} but Android's notification access is off; " +
+                "its settings page opens only from a tap (Permissions page or notice)"
         }
 
         /** Android's switch for this app's notification access (its own page from Android 11), else the list. */

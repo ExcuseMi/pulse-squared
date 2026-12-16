@@ -7,9 +7,7 @@ import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
-import io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings
 import io.github.excusemi.pulsesquared.providers.core.LiveTriggers
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +51,9 @@ object SleepLeftRunner {
 
     /** The thresholds of the routines that are on with this trigger. */
     private fun thresholds(c: Context): List<Int> = runCatching {
-        LiveBindings.store(c).all().filter { it.on && it.trigger.kind == TriggerKind.SLEEP_LEFT }.mapNotNull { it.trigger.param.toIntOrNull() }
+        val b = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
+        io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(c).all.value.filter { it.on && it.trigger.key == b.SLEEP_LEFT }
+            .flatMap { io.github.excusemi.pulsesquared.routine.model.Params.minutes(it.trigger.arg(b.MINUTES)) }.distinct()
     }.getOrDefault(emptyList())
 
     /** Fires what is due; the time until the next look. */

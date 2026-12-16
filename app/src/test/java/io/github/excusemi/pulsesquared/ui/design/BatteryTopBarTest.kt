@@ -71,6 +71,8 @@ class BatteryTopBarTest {
         Case(WatchStatus.NOT_CONNECTED, BatteryNow("w", 12, 0, io.github.excusemi.pulsesquared.battery.BatteryLife.Days(3)), daysAgo(0)),
         Case(WatchStatus.NOT_CONNECTED, BatteryNow("w", 17, 0, null, FamilyBattery(listOf("solar"), 17)), daysAgo(1)),
         Case(WatchStatus.NOT_CONNECTED, BatteryNow("w", 100, 0), daysAgo(20)),
+        // The H5600 family on its own scale: the glyph alone, no words.
+        Case(WatchStatus.NOT_CONNECTED, BatteryNow("w", 83, 0, steps = true), daysAgo(1)),
         Case(WatchStatus.NOT_CONNECTED, null, null),
     )
     private val tabs: List<Pair<String, @Composable () -> Unit>> = listOf(
@@ -118,7 +120,8 @@ class BatteryTopBarTest {
             val width: Dp = rule.onRoot().getBoundsInRoot().right
             if (cases[k].battery != null) {
                 rule.onNodeWithTag("watch_battery", useUnmergedTree = true).assertExists("$at: no battery glyph")
-                assertTrue("$at: the percentage is cut", whole(rule.onNodeWithTag("watch_battery_text", useUnmergedTree = true).layout()))
+                if (cases[k].battery!!.steps) rule.onNodeWithTag("watch_battery_text", useUnmergedTree = true).assertDoesNotExist()
+                else assertTrue("$at: the percentage is cut", whole(rule.onNodeWithTag("watch_battery_text", useUnmergedTree = true).layout()))
             }
             assertTrue("$at: the connection word is cut", whole(rule.onNodeWithTag("watch_status_text", useUnmergedTree = true).layout()))
             assertTrue("$at: the title is cut", whole(rule.onNodeWithTag("top_bar_title").layout()))

@@ -7,12 +7,13 @@ import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * docs/IMPORT.md and docs/import.schema.json say what the app reads: every example there passes the schema, reads
- * without a part left out and applies; every setting, trigger, condition and step the page names is one the app takes.
+ * without a part left out and applies; every setting and condition the page names is one the app takes.
  */
 class ImportDocTest {
     private val doc = File("../docs/IMPORT.md").readText()
@@ -30,11 +31,10 @@ class ImportDocTest {
             val kv = SetupApplyTest.Mem()
             val places = PhonePlaces(kotlin.io.path.createTempFile("places", ".json").toFile().also { it.delete() })
             var n = 0
-            val state = SetupImportTestState.of(WatchStore(kv), places, "W1", { "area:${++n}" }, ready = mapOf("telegram" to true, "sms" to true), ha = true)
+            val state = SetupImportTestState.of(WatchStore(kv), places, "W1", { "area:${++n}" })
             val plan = (SetupFormat.read(text, state) as SetupRead.Ok).plan
             assertEquals("example ${i + 1} left out", emptyList<Skipped>(), plan.skipped)
             assertTrue(plan.changes.isNotEmpty())
-            assertTrue("example ${i + 1}: no login needed with every way set up", plan.changes.none { it.needsLogin })
             assertEquals(plan.changes.size, SetupApply(kv, places).apply(plan, plan.all()).done.size)
             // The same through the link.
             assertEquals(json, JsonParser.parseString(SetupLink.decode(SetupLink.of(text))))
@@ -42,20 +42,19 @@ class ImportDocTest {
     }
 
     @Test fun whatThePageNamesIsWhatTheAppTakes() {
-        val ids = Regex("^\\| (`[a-z_]+`(?:, `[a-z_]+`)*) \\|", RegexOption.MULTILINE).findAll(doc.substringAfter("Setting ids and values").substringBefore("## watch_button"))
+        val ids = Regex("^\\| (`[a-z_]+`(?:, `[a-z_]+`)*) \\|", RegexOption.MULTILINE).findAll(doc.substringAfter("Setting ids and values").substringBefore("## only_when"))
             .flatMap { Regex("`([a-z_]+)`").findAll(it.groupValues[1]).map { m -> m.groupValues[1] } }.toList()
         assertTrue("settings named: ${ids.size}", ids.size >= 15)
-        assertEquals("settings the page names that the app does not take", emptyList<String>(), ids.filter { it !in SetupFormat.CODED })
+        assertEquals("settings the page names that the app does not take", emptyList<String>(), ids.filter { it !in SetupFormat.SETTABLE })
         val defs = schema.getAsJsonObject("\$defs")
         fun enum(def: String) = defs.getAsJsonObject(def).getAsJsonObject("properties").getAsJsonObject("type").getAsJsonArray("enum").map { it.asString }.toSet()
-        assertEquals(SetupFormat.TRIGGERS.toSet(), enum("trigger"))
         assertEquals(SetupFormat.CONDITIONS.keys, enum("condition"))
-        assertEquals(SetupFormat.STEPS.toSet(), enum("step"))
-        (SetupFormat.TRIGGERS + SetupFormat.CONDITIONS.keys + SetupFormat.STEPS).forEach { assertTrue("$it on IMPORT.md", doc.contains("`$it`")) }
+        SetupFormat.CONDITIONS.keys.forEach { assertTrue("$it on IMPORT.md", doc.contains("`$it`")) }
+        assertFalse("the old watch button part is gone from the page", doc.contains("watch_button"))
     }
 
-    @Test fun theSchemaRefusesASecretField() {
-        val bad = JsonParser.parseString("""{"pulse_squared_import":1,"routines":[{"trigger":{"type":"home_left"},"steps":[{"type":"send_message","way":"telegram","to":"1","text":"x","token":"abc"}]}]}""")
+    @Test fun theSchemaRefusesAnUnknownField() {
+        val bad = JsonParser.parseString("""{"pulse_squared_import":2,"places":[{"name":"Work","lat":1,"lon":2,"token":"abc"}]}""")
         assertTrue(Schema(schema).check(bad).isNotEmpty())
     }
 

@@ -123,7 +123,7 @@ object WakeUpNotifications {
         if (s is WakeState.AwakeCheck && s.asked != null) return askBuilder(context, s, s.asked).build()
         if (s is WakeState.Buzzing) {
             // The phone stays silent: the watch buzzes; Stop here or on the watch.
-            val text = if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + WakeUpMachine.PHONE_AFTER))
+            val text = if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + s.phoneAfter))
                 else context.getString(R.string.wakeup_buzz_note)
             return NotificationCompat.Builder(context, QUIET)
                 .setSmallIcon(R.drawable.ic_alarm_black_24dp)
@@ -134,12 +134,16 @@ object WakeUpNotifications {
                 .setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .addAction(0, context.getString(R.string.wakeup_stop), stop(context))
-                .setContentIntent(open(context))
+                .setContentIntent(WakeUpOpen.pending(context, 50))
                 .build()
         }
         val text = when (s) {
-            is WakeState.Early -> context.getString(if (s.phone) R.string.wakeup_quiet_early_phone else R.string.wakeup_quiet_early, WakeUpRuntime.clock(context, s.alarm),
-                WakeUpRuntime.clock(context, s.alarm + WakeUpMachine.PHONE_AFTER))
+            is WakeState.Early -> {
+                // "Never, only the watch": the phone does not ring loud after the watch.
+                val after = if (s.phone) WakeUpStore(context).load().phoneAfter else null
+                context.getString(if (after != null) R.string.wakeup_quiet_early_phone else R.string.wakeup_quiet_early, WakeUpRuntime.clock(context, s.alarm),
+                    WakeUpRuntime.clock(context, s.alarm + (after ?: WakeUpMachine.PHONE_AFTER)))
+            }
             is WakeState.Checking -> context.getString(if (s.byWatch) R.string.wakeup_quiet_checking_watch else R.string.wakeup_quiet_checking, WakeUpRuntime.clock(context, s.dismissed + WakeUpMachine.CHECK))
             is WakeState.AwakeCheck -> context.getString(R.string.wakeup_quiet_awake, WakeUpRuntime.clock(context, s.until))
             else -> context.getString(R.string.wakeup_title)
@@ -150,12 +154,10 @@ object WakeUpNotifications {
             .setContentText(text)
             .setOngoing(true)
             .setSilent(true)
-            .setContentIntent(screen(context))
+            // Not ringing: the alarm screen would close at once, so the tap opens the alarm page.
+            .setContentIntent(WakeUpOpen.pending(context, 54))
             .build()
     }
-
-    private fun open(context: Context): PendingIntent? = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        ?.let { PendingIntent.getActivity(context, 50, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
 
     /** The service could not start: a notification that rings by itself and opens the alarm screen. */
     fun fallback(context: Context, s: WakeState.Ringing) {
@@ -167,8 +169,7 @@ object WakeUpNotifications {
     /** A gentle line: the ringing stopped at its cap, or the alarm was missed. */
     fun info(context: Context, title: String, text: String) {
         channels(context)
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?.let { PendingIntent.getActivity(context, 47, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
+        val open = WakeUpOpen.pending(context, 47)
         val n = NotificationCompat.Builder(context, INFO)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
             .setContentTitle(title)

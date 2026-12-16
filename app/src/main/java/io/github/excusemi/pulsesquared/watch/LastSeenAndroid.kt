@@ -32,12 +32,15 @@ object LastSeenAndroid {
 
     fun store(context: Context) = LastSeenStore(AppStores.watchStore(context))
 
+    /** Counts the writes, for the screens that show a last-seen time to read it again. */
+    val changed = kotlinx.coroutines.flow.MutableStateFlow(0)
+
     /** Records a point for [watch] in the background: its link dropped ([dropped]) or it connected. */
     fun record(context: Context, watch: String, dropped: Boolean) {
         val app = context.applicationContext
         scope.launch {
             runCatching {
-                LastSeenRecorder(store(app), { granted(app) }, { fix(app) }, { lat, lon -> place(app, lat, lon) }, onStored = ::emit)
+                LastSeenRecorder(store(app), { granted(app) }, { fix(app) }, { lat, lon -> place(app, lat, lon) }, onStored = ::emit, onWritten = { changed.value++ })
                     .record(watch, dropped)
             }
         }
@@ -58,10 +61,11 @@ object LastSeenAndroid {
 
     /**
      * A last known position younger than [freshMs], else one current fix (at most [WAIT_MS]); precise when the person
-     * allowed it. Without a current fix the older last known one, unless [staleOk] is false.
+     * allowed it. Without a current fix the older last known one, unless [staleOk] is false; then only one younger than
+     * [fallbackMs].
      */
     @SuppressLint("MissingPermission")
-    suspend fun fix(context: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = true): PhoneFix? {
+    suspend fun fix(context: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = true, fallbackMs: Long = 0): PhoneFix? {
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
         val providers = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
         val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
@@ -77,10 +81,10 @@ object LastSeenAndroid {
                 }
             }
         } else null
-        return (current ?: last?.takeIf { staleOk })?.toFix()
+        return (current ?: last?.takeIf { staleOk || System.currentTimeMillis() - it.time < fallbackMs })?.toFix()
     }
 
-    private fun Location.toFix() = PhoneFix(latitude, longitude, if (hasAccuracy()) accuracy else null)
+    private fun Location.toFix() = PhoneFix(latitude, longitude, if (hasAccuracy()) accuracy else null, time.takeIf { it > 0 })
 
     /** The place's name from Android's Geocoder (town, else street); null where there is no Geocoder or no answer. */
     private suspend fun place(context: Context, lat: Double, lon: Double): String? =

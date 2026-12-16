@@ -17,7 +17,7 @@ class LogUploadTest {
         override var token: String = "s3cretTokenValue",
     ) : UploadSettings {
         override val deviceId = "ab12cd34"
-        override var cursor: LogCursor? = null
+        override var cursor: Long? = null
         var status: Pair<UploadStatus, Long>? = null
         override fun saveStatus(status: UploadStatus, atMs: Long) { this.status = status to atMs }
     }
@@ -40,7 +40,7 @@ class LogUploadTest {
         "2026-11-27 21:04:%02d.%03d  100  200 I %s: %s".format(sec, ms, tag, text)
 
     private fun uploader(s: Store, p: Posts, lines: () -> List<String>) =
-        LogUploader(s, lines, header = { listOf("# Pulse Squared log upload", "# Device: ${s.deviceId}") }, post = p::post, clock = { 5L })
+        LogUploader(s, ListLog(lines), header = { listOf("# Pulse Squared log upload", "# Device: ${s.deviceId}") }, post = p::post, clock = { 5L })
 
     private fun sentLines(p: Posts) = p.bodies.flatMap { it.lines() }.filter { it.startsWith("2026-") }
 
@@ -133,7 +133,7 @@ class LogUploadTest {
         val p = Posts()
         val big = (0 until 59).map { line(it, "x".repeat(60_000)) }
         // The server takes the first part, and the switch goes off meanwhile.
-        val up = LogUploader(s, { big }, header = { emptyList() }, post = { a, t, d, gz -> p.post(a, t, d, gz).also { s.enabled = false } }, clock = { 5L })
+        val up = LogUploader(s, ListLog { big }, header = { emptyList() }, post = { a, t, d, gz -> p.post(a, t, d, gz).also { s.enabled = false } }, clock = { 5L })
         assertTrue(up.run() is UploadOutcome.Sent)
         assertEquals(1, p.bodies.size)
         assertEquals(UploadOutcome.NotConfigured, up.run())
@@ -237,53 +237,6 @@ class LogUploadTest {
         assertFalse(d.allow())
     }
 
-    @Test fun theRepeatedHourOfTheAutumnClockChangeIsSentOnceAndNothingOfItIsLost() {
-        // Brussels, 25 October 2026: 03:00 summer time is 02:00 winter time, so 02:00 to 02:59 comes twice in the log.
-        fun at(time: String, text: String) = "2026-10-25 $time.000  100  200 I App: $text"
-        val brussels = java.time.ZoneId.of("Europe/Brussels")
-        fun utc(time: String) = java.time.Instant.parse("2026-10-25T${time}Z").toEpochMilli()
-        var now = utc("00:59:30")
-        val log = mutableListOf(at("01:59:00", "summer"), at("02:30:00", "summer a"), at("02:59:00", "summer b"))
-        val s = Store(); val p = Posts()
-        val up = LogUploader(s, { log }, header = { listOf("# Pulse Squared log upload") }, post = p::post, clock = { now }, zone = { brussels })
-        assertEquals(UploadOutcome.Sent(3), up.run())
-        assertEquals(LogCursor(utc("00:59:00"), 1), s.cursor)
-        now = utc("01:31:00")
-        log += at("02:00:00", "winter c"); log += at("02:30:00", "winter d")
-        assertEquals(UploadOutcome.Sent(2), up.run())
-        assertEquals(LogCursor(utc("01:30:00"), 1), s.cursor)
-        assertEquals(UploadOutcome.NothingNew, up.run())
-        now = utc("02:00:30")
-        log += at("02:30:00", "winter e"); log += at("03:00:00", "winter f")
-        assertEquals(UploadOutcome.Sent(2), up.run())
-        assertEquals(log, p.accepted.flatMap { it.lines() }.filter { it.startsWith("2026-") })
-        // The log lost its older lines (the buffer wrapped): what is left of the second 02:00 hour is still after the cursor of the first.
-        s.cursor = LogCursor(utc("00:59:00"), 1)
-        val late = listOf(at("02:10:00", "winter g"), at("03:05:00", "winter h"))
-        now = utc("02:06:00")
-        assertEquals(late, LogCursor.next(late, s.cursor, 1_000_000, brussels, now).first)
-    }
-
-    @Test fun aChangeOfTimeZoneLosesNoLinesAndAnOlderCursorIsStillRead() {
-        // Logcat writes every line in the zone the phone is in now: after a flight west all stamps are earlier than before.
-        fun line(time: String, text: String) = "2026-11-27 $time.000  100  200 I App: $text"
-        val brussels = java.time.ZoneId.of("Europe/Brussels")
-        val newYork = java.time.ZoneId.of("America/New_York")
-        val now = java.time.Instant.parse("2026-11-27T21:00:00Z").toEpochMilli()
-        val (sent, cursor) = LogCursor.next(listOf(line("21:04:00", "one")), null, 1_000_000, brussels, now)
-        assertEquals(1, sent.size)
-        val after = listOf(line("15:04:00", "one"), line("15:30:00", "two"))
-        assertEquals(listOf(after[1]), LogCursor.next(after, cursor, 1_000_000, newYork, now).first)
-    }
-
-    @Test fun cursorRoundTrips() {
-        val c = LogCursor(1_795_809_841_000L, 3)
-        assertEquals("utc:1795809841000|3", c.format())
-        assertEquals(c, LogCursor.parse(c.format()))
-        assertNull(LogCursor.parse("garbage"))
-        assertNull(LogCursor.parse(null))
-    }
-
     @Test fun statusRoundTrips() {
         for (st in listOf(UploadStatus.Sent, UploadStatus.WrongToken, UploadStatus.Unreachable, UploadStatus.TooBig, UploadStatus.Http(500))) {
             assertEquals(st to 42L, UploadStatus.parse(st.format(42)))
@@ -297,4 +250,10 @@ class LogUploadTest {
         assertEquals(ExportRules.Verdict.LEFT_OUT, ExportRules.verdict("log_upload_device", "ab12cd34"))
         assertNotNull(LogUploader.address("https://logs.example.org/x"))
     }
+}
+
+/** A log of [lines] numbered by place (lines only ever added at the end), for tests. */
+internal class ListLog(private val lines: () -> List<String>) : io.github.excusemi.pulsesquared.log.NumberedLog {
+    override fun since(seq: Long) = lines().withIndex().drop(seq.toInt()).map { io.github.excusemi.pulsesquared.log.NumberedLine(it.index.toLong(), it.value) }
+    override fun next() = lines().size.toLong()
 }

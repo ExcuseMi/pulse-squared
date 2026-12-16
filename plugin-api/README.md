@@ -260,7 +260,7 @@ Sleep rule (phone and watch): the phone's Sleep API decides, the watch's heart r
 | Sleep API reading (about every 10 min) | asleep at 75 % confidence or more, awake at 30 % or less |
 | Watch heart rate (median of the slots of the last 20 min; absent when older) | sleeping at most 10 bpm over the resting rate (60 when unknown), awake more than 20 over it, in between nothing |
 | `SLEEP_STARTED` | two asleep readings in a row, or one with a sleeping heart rate; never while the heart rate is not sleeping or the phone is in use; only readings after the person's last activity count; outside the bedtime hours (the night window from an hour before it) only after 30 min without phone use, steps or the phone moving |
-| `SLEEP_STOPPED` | an awake reading, an awake heart rate while the reading is under 75 %, or the night's segment (also for a night that was missed); at once on a watch button press, the phone in use (unlocked) or 60 steps on the watch since the asleep started |
+| `SLEEP_STOPPED` | two awake readings in a row over 5 min, an awake heart rate while the reading is under 75 %, or the night's segment (also for a night that was missed); at once on a watch button press, the phone in use (unlocked) or 60 steps on the watch since the asleep started. While the wake-up alarm runs no reading ends it: its proof, an answer to its awake check or one of those signs does |
 
 ### Example
 ```kotlin

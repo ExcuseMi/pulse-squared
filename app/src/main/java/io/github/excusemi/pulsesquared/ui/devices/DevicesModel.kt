@@ -6,8 +6,32 @@ import io.github.excusemi.pulsesquared.session.OpenOnConnect
  * A watch a newly paired one may be ([DevicesModel.rePairCandidates]): a card of [address], or a removed watch whose
  * last address it was ([removedAtMs] then says when it was removed).
  */
-data class RePairCandidate(val address: String, val name: String, val removedAtMs: Long? = null) {
+data class RePairCandidate(
+    val address: String, val name: String, val removedAtMs: Long? = null,
+    /** The model as the app shows it ("GBX-H5600KI-5"); blank: the same as [name]. */
+    val model: String = "",
+    /** What the prompt says of it to tell it apart ([DevicesModel.rePairDetails]); null while it is read. */
+    val details: RePairDetails? = null,
+) {
     val removed: Boolean get() = removedAtMs != null
+}
+
+/**
+ * What the "Same watch?" prompt shows of an old watch: when the phone last had it ([lastSeenMs]), the history it holds
+ * (its first and last day, ISO dates, and how many days, nights and workouts), its battery at the last connection and
+ * whether it came with a restore ([restored]). Null: not known.
+ */
+data class RePairDetails(
+    val lastSeenMs: Long? = null,
+    val firstDate: String? = null,
+    val lastDate: String? = null,
+    val days: Int = 0,
+    val nights: Int = 0,
+    val workouts: Int = 0,
+    val battery: Int? = null,
+    val restored: Boolean = false,
+) {
+    val entries: Int get() = days + nights + workouts
 }
 
 /** One known watch on the Devices page. [name] is what the card shows (its own name or the one the person gave it). */
@@ -69,8 +93,52 @@ object DevicesModel {
         val cards = devices.filter { !OpenOnConnect.sameAddress(it.address, newAddress) && base(it.modelName) == model }
         val cardIds = cards.map { it.watchKey }.filter { it.isNotBlank() }.toSet()
         val gone = removed.filter { base(it.name) == model && it.id !in cardIds && !OpenOnConnect.sameAddress(it.address, newAddress) }
-        return cards.map { RePairCandidate(it.address, it.name) } +
-            gone.map { RePairCandidate(it.address, aliasOf(it.id)?.takeIf { a -> a.isNotBlank() } ?: model, removedAtMs = it.atMs) }
+        return cards.map { RePairCandidate(it.address, it.name, model = it.model) } +
+            gone.map { RePairCandidate(it.address, aliasOf(it.id)?.takeIf { a -> a.isNotBlank() } ?: model, removedAtMs = it.atMs, model = model) }
+    }
+
+    /**
+     * The details of one old watch from what is stored of it: the dates of its days, nights and workouts (ISO), the
+     * moments the phone had it ([seenMs]: last sync, last visit, last seen; the latest counts), its last [battery].
+     */
+    fun rePairDetails(
+        dayDates: List<String>, nightDates: List<String>, workoutDates: List<String>,
+        seenMs: List<Long?>, battery: Int?, restored: Boolean,
+    ): RePairDetails {
+        val dates = (dayDates + nightDates + workoutDates).filter { it.isNotBlank() }.sorted()
+        return RePairDetails(
+            lastSeenMs = seenMs.filterNotNull().filter { it > 0 }.maxOrNull(),
+            firstDate = dates.firstOrNull(), lastDate = dates.lastOrNull(),
+            days = dayDates.size, nights = nightDates.size, workouts = workoutDates.size,
+            battery = battery?.takeIf { it in 1..100 }, restored = restored,
+        )
+    }
+
+    /**
+     * Of several old watches, the one this watch most likely is: the latest history, then the most of it, then the
+     * latest seen. Null with one candidate, before the details are read, or when none stands out (none has history
+     * nor was seen, or two are equal).
+     */
+    fun recommended(candidates: List<RePairCandidate>): RePairCandidate? {
+        if (candidates.size < 2 || candidates.any { it.details == null }) return null
+        val order = compareBy<RePairCandidate>({ it.details?.lastDate.orEmpty() }, { it.details?.entries ?: 0 }, { it.details?.lastSeenMs ?: 0L })
+        val sorted = candidates.sortedWith(order.reversed())
+        val best = sorted[0]
+        val d = best.details ?: return null
+        if (d.entries == 0 && d.lastSeenMs == null) return null
+        return best.takeIf { order.compare(best, sorted[1]) > 0 }
+    }
+
+    /**
+     * The watch a new pairing joins without asking: the one card of the model a restore brought ([restored]) and this
+     * phone has no link to ([associated]: the addresses linked here). A restored watch was never linked on this phone,
+     * so its old address can never connect: the pairing of its model is that watch. Removed watches of the model do not
+     * count (a backup keeps older ones); with another card of the model the person is asked.
+     */
+    fun restoredMatch(candidates: List<RePairCandidate>, associated: List<String>, restored: (String) -> Boolean): RePairCandidate? {
+        val cards = candidates.filter { !it.removed }
+        val one = cards.singleOrNull() ?: return null
+        return one.takeIf { restored(it.address) && associated.none { a -> OpenOnConnect.sameAddress(a, it.address) } }
     }
 
     /** "GBX-H5600" from "CASIO GBX-H5600". */

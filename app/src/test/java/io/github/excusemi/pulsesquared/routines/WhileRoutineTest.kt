@@ -10,9 +10,6 @@ import io.github.excusemi.pulsesquared.conditions.ValueRule
 import io.github.excusemi.pulsesquared.conditions.ValueRules
 import io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider
 import io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep
-import io.github.excusemi.pulsesquared.providers.core.ActionStep
-import io.github.excusemi.pulsesquared.providers.core.Trigger
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import java.time.LocalDateTime
@@ -140,12 +137,11 @@ class WhileRoutineTest {
         assertEquals(1, after.case)
     }
 
-    @Test fun theActionSetsAGroup() {
-        val step = SettingsStep.with(ActionStep(AutomationsProvider.key(AutomationsProvider.SETTING)), mapOf("auto_light" to "on", "light_duration" to "long"))
-        assertEquals(listOf("auto_light", "light_duration"), SettingsStep.values(step.params).keys.toList())
-        assertEquals("long", SettingsStep.values(step.params)["light_duration"])
+    @Test fun theStepReadsAGroup() {
+        val params = mapOf(SettingsStep.F_SETTINGS to """{"auto_light":"on","light_duration":"long"}""")
+        assertEquals(listOf("auto_light", "light_duration"), SettingsStep.values(params).keys.toList())
+        assertEquals("long", SettingsStep.values(params)["light_duration"])
         assertTrue(SettingsStep.values(emptyMap()).isEmpty())
-        assertEquals(TriggerKind.WOKE_UP, SettingsStep.opposite(Trigger(TriggerKind.FELL_ASLEEP))?.kind)
     }
 
     @Test fun theListLine() {

@@ -20,11 +20,14 @@ switch, the added repositories, each removable, and the removed plugins) and the
 id: button_note          # [a-z0-9_]
 name: Button note
 version: 0.1.0
-spi: 0.4.0               # the plugin interface version it targets; an incompatible one is refused
+spi: 0.5.0               # the plugin interface version it targets; an incompatible one is refused
 main: index.js           # optional
 permissions:
   events: [WATCH_BUTTON_PRESSED]
-  actions: [watch.notify, watch.setSetting:step_goal]
+  actions: [watch.setSetting:step_goal]
+provides:                # what routines can use (PluginDocs / folder AGENTS.md)
+  triggers:
+    - {id: pressed, name: pressed, sentence: pressed}
 strings:                 # per BCP 47 tag, for t(); strings/<tag>.json next to it adds to these
   en: { pressed: Button pressed }
 ```
@@ -37,7 +40,7 @@ Texts and locale are plugin-api's (README "Texts and locale"): `t(key, args, cou
 watch's (same limits), shown by `PhoneNotes` (`AndroidPhoneNotes`: channel "JS plugins", the plugin's name as sub text,
 one notification per plugin, a tap opens the app; nothing while POST_NOTIFICATIONS is not granted).
 
-Limits: 200 ms of JS per call (host calls not counted; 5 s in all), 8 MB per context, 5 actions per call, 10 a minute and 60 an hour. A plugin over its time or
+Limits: 200 ms of CPU time in JS per call (host calls not counted; 1 s of JS by the clock, 5 s in all), 8 MB per context, 5 actions per call, 10 a minute and 60 an hour. A plugin over its time or
 memory limit is turned off with the reason; the others go on. Events of kinds no running plugin listens to (and was
 approved for) never reach the runtime. The runtime asks for wake-ups only while a running plugin has a timer.
 

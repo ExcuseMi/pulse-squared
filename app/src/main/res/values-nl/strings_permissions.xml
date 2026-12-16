@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perm_title">Machtigingen</string>
+    <string name="perm_settings_sub">Wat Android de app toestaat</string>
+    <plurals name="perm_settings_attention">
+        <item quantity="one">%d wacht op je toestemming</item>
+        <item quantity="other">%d wachten op je toestemming</item>
+    </plurals>
+    <string name="perm_group_missing">Nodig, niet toegestaan</string>
+    <string name="perm_group_optional">Nu niet nodig</string>
+    <string name="perm_group_allowed">Toegestaan</string>
+    <string name="perm_note">Toestaan vraagt het aan Android, of opent zijn eigen pagina ervoor. De staat wordt bijgewerkt als je terugkomt.</string>
+    <string name="perm_state_granted">Toegestaan</string>
+    <string name="perm_state_missing">Niet toegestaan</string>
+    <string name="perm_state_not_needed">Nu niet nodig</string>
+    <string name="perm_allow">Toestaan</string>
+    <string name="perm_notice_title">Android blokkeert iets dat je gebruikt</string>
+    <string name="perm_notice_line">%1$s. Tik om het toe te staan.</string>
+    <string name="perm_bluetooth">Apparaten in de buurt (Bluetooth)</string>
+    <string name="perm_bluetooth_why">Vindt en verbindt het horloge. Zonder dit kan het horloge niet verbinden.</string>
+    <string name="perm_notifications">Meldingen tonen</string>
+    <string name="perm_notifications_why">Toont de horlogeverbinding, wekkers en herinneringen. Zonder dit blijven ze verborgen.</string>
+    <string name="perm_full_screen">Wekker op volledig scherm</string>
+    <string name="perm_full_screen_why">Toont de wekker op het vergrendelscherm. Zonder dit is de telefoonwekker alleen een melding.</string>
+    <string name="perm_exact_alarm">Wekkers en herinneringen</string>
+    <string name="perm_exact_alarm_why">Laat wekkers en herinneringen op de minuut afgaan. Zonder dit kunnen ze te laat zijn.</string>
+    <string name="perm_notification_access">Toegang tot meldingen</string>
+    <string name="perm_notification_access_why">Leest telefoonmeldingen om ze naar het horloge te sturen. Zonder dit komt er geen aan.</string>
+    <string name="perm_activity">Lichamelijke activiteit</string>
+    <string name="perm_activity_why">Telt stappen voor het bewijs van de wekker en merkt rijden en slapen op. Zonder dit blijven die uit.</string>
+    <string name="perm_location">Locatie</string>
+    <string name="perm_location_why">Plaatsen, zonsondergang, getijden en waar het horloge laatst was. Zonder dit werken die niet.</string>
+    <string name="perm_background_location">Locatie altijd</string>
+    <string name="perm_background_location_why">Merkt aankomst thuis en in je gebieden op als de app dicht is. Zonder dit starten die routines niet.</string>
+    <string name="perm_battery">Batterij: onbeperkt</string>
+    <string name="perm_battery_why">Houdt gps-trainingen van de telefoon en de horlogeverbinding gaande met het scherm uit. Zonder dit kan Android ze pauzeren.</string>
+    <string name="perm_health_connect">Toegang tot Health Connect</string>
+    <string name="perm_health_connect_why">Deelt stappen, slaap en hartslag met andere gezondheidsapps. Zonder dit wordt niets gedeeld.</string>
+    <string name="perm_sms">Sms versturen</string>
+    <string name="perm_sms_why">Verstuurt de sms\'jes van je routines. Zonder dit mislukken die stappen.</string>
+    <string name="perm_calendar">Agenda\'s lezen</string>
+    <string name="perm_calendar_why">Leest de agenda\'s van de telefoon die je deelt, voor herinneringen en de wekker. Zonder dit werken alleen agendalinks.</string>
+    <string name="perm_tasker">Tasker-taken uitvoeren</string>
+    <string name="perm_tasker_why">Laat routines je Tasker-taken starten. Zonder dit mislukken die stappen.</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_camera_why">Maakt een foto met de horlogeknop. Zonder dit kan de knop er geen maken.</string>
+    <string name="perm_install_apps">Updates installeren</string>
+    <string name="perm_install_apps_why">Installeert een nieuwe versie van de app als je op Installeren tikt. Zonder dit kunnen updates niet installeren.</string>
+    <string name="start_perm_title">Je horloge verbinden</string>
+    <string name="start_perm_text">%1$s is nodig om het horloge te vinden en te verbinden. Wat Android verder vraagt is optioneel: de app werkt ook zonder, en via Instellingen, Machtigingen sta je het later toe.</string>
+    <string name="start_perm_denied">Zonder %1$s kan het horloge niet verbinden. Sta het toe om verder te gaan.</string>
+    <string name="start_perm_denied_settings">Android vraagt niet meer om %1$s. Sta het toe op de pagina van de app in de Android-instellingen en kom dan terug.</string>
+    <string name="start_perm_open_settings">Android-instellingen openen</string>
+</resources>

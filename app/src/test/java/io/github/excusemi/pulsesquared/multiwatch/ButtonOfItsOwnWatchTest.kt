@@ -88,7 +88,7 @@ class ButtonOfItsOwnWatchTest {
     @Test fun thePressGoesToThePluginsAsItsOwnWatchs() {
         val action = File("src/main/java/io/github/excusemi/pulsesquared/ActionContainer.kt").readText()
             .substringAfter("inner class PluginButtonAction").substringBefore("inner class SetAlarmAction")
-        assertTrue(action, "watchButton.press(actingWatch())" in action && "pluginHub.buttonPressed(actingWatch())" in action)
+        assertTrue(action, "pluginHub.buttonPressed(actingWatch())" in action)
         val hub = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHub.kt").readText()
         val pressed = hub.substringAfter("fun buttonPressed(address: String?) {").substringBefore("\n    }\n")
         assertFalse(pressed, "CurrentWatch" in pressed)

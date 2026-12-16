@@ -72,15 +72,15 @@ object MainRoutes {
     val tabRoots: List<Screens> = listOf(Screens.Today, Screens.Activities, Screens.Sleep, Screens.Routines, Screens.Device)
 
     val subPages: List<Screens> = listOf(
-        Screens.Alarms, Screens.WatchAlarms, Screens.WatchTimer, Screens.PhoneNotifications, Screens.PhoneNotificationApp, Screens.NotificationSettings, Screens.TideOnWatch,
-        Screens.WorkoutSettings, Screens.WorkoutActivity, Screens.HeartZones, Screens.LiveWorkout, Screens.Category, Screens.WatchButton, Screens.WatchTime, Screens.Battery,
-        Screens.Detail, Screens.Sources, Screens.Source,
-        Screens.Binding, Screens.WhileRoutine, Screens.OnTheWatch, Screens.Slot,
-        Screens.Tide, Screens.NewRoutine, Screens.NewRoutineFor, Screens.WatchSettings, Screens.WatchModes, Screens.WorldTime,
+        Screens.Alarms, Screens.WatchAlarms, Screens.WatchTimer, Screens.NotificationSettings, Screens.TideOnWatch,
+        Screens.WorkoutSettings, Screens.WorkoutActivity, Screens.HeartZones, Screens.LiveWorkout, Screens.Category, Screens.WatchTime, Screens.Battery,
+        Screens.Detail, Screens.Source,
+        Screens.WhileRoutine, Screens.Routine, Screens.RoutineRun, Screens.RoutinesSent, Screens.OnTheWatch, Screens.Slot,
+        Screens.Tide, Screens.WatchSettings, Screens.WatchModes, Screens.WorldTime,
     )
 
     val appPages: List<Screens> = listOf(
-        Screens.Activity, Screens.Search, Screens.Integrations, Screens.Settings, Screens.About, Screens.Troubleshooting, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.FreeDays, Screens.AppLog, Screens.Plugin, Screens.PluginOwn, Screens.UserPlugin,
+        Screens.Activity, Screens.Search, Screens.Integrations, Screens.Settings, Screens.About, Screens.Troubleshooting, Screens.Permissions, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.FreeDays, Screens.AppLog, Screens.Plugin, Screens.PluginOwn, Screens.UserPlugin,
         Screens.Connections, Screens.Messages, Screens.BuzzPatterns, Screens.TestNotification,
     )
 
@@ -173,7 +173,8 @@ class TabNav(private val nav: NavHostController) {
  * Activity and Profile and goals are rows in App settings, so the bar keeps few icons that read at a glance, and all
  * fit with their 48 dp touch targets on a small phone at a large font size (TopBarFitTest). [newUpdate]: a downloaded
  * version waits that the person has not seen yet; App settings carries a small accent dot ([NewDot]) until its About
- * page showed the update row. No notification, dialog or banner.
+ * page showed the update row; while it shows, App settings opens About straight away (its Version group with the
+ * update rows is at the top), and Back from there returns to where the person was. No notification, dialog or banner.
  */
 @Composable
 fun androidx.compose.foundation.layout.RowScope.MainTopActions(onControls: (() -> Unit)? = null, newUpdate: Boolean = false, open: (String) -> Unit) {
@@ -184,7 +185,8 @@ fun androidx.compose.foundation.layout.RowScope.MainTopActions(onControls: (() -
     androidx.compose.material3.IconButton(onClick = { open(Screens.Search.route) }, modifier = androidx.compose.ui.Modifier.testTag(SEARCH_ACTION_TAG)) {
         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.sr_title))
     }
-    androidx.compose.material3.IconButton(onClick = { open(Screens.Settings.route) }, modifier = androidx.compose.ui.Modifier.testTag(SETTINGS_ACTION_TAG)) {
+    androidx.compose.material3.IconButton(onClick = { open(if (newUpdate) Screens.About.route else Screens.Settings.route) },
+        modifier = androidx.compose.ui.Modifier.testTag(SETTINGS_ACTION_TAG)) {
         val label = stringResource(R.string.app_settings)
         if (!newUpdate) Icon(Icons.Filled.Settings, contentDescription = label)
         else Box {
@@ -326,18 +328,43 @@ fun MainTabsHost(
             else tabNav.open(Screens.LiveWorkout.route)
         }
     }
+    // A wake-up alarm notification was tapped: the wake-up alarm page in the Watch tab.
+    val openWakeUp by io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.asked.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(openWakeUp, entry == null) {
+        if (!openWakeUp || entry == null) return@LaunchedEffect
+        io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.consumed()
+        val there = MainRoutes.screenOf(route) == Screens.Alarms
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+            "Wake-up notification tapped: " + if (there) "the alarm page already shows" else "the alarm page opens")
+        if (!there) tabNav.openIn(Screens.Device.route, Screens.Alarms.route)
+    }
     // Without Today on the bar, Back on a tab's root goes to the first tab, and from there leaves the app (the start
     // under it is hidden: going back to it would only open the first tab again).
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     androidx.activity.compose.BackHandler(enabled = tabs.none { it.route == Screens.Today.route } && tabs.any { it.route == route }) {
         if (route != tabs.first().route) tabNav.select(tabs.first().route) else activity?.moveTaskToBack(true)
     }
+    // The Sleep and Workouts dots ([TabNews]): the tab on screen while the app is in front; opening a tab (for Sleep
+    // also a night's detail) clears its dot.
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val dots = TabNews.dots.collectAsState().value.map { it.route }.toSet()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val resumed by remember(lifecycle) { lifecycle.currentStateFlow.map { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) } }.collectAsState(false)
+    val measure = entry?.arguments?.getString("measure")
+    androidx.compose.runtime.LaunchedEffect(Unit) { TabNews.load(appContext) }
+    androidx.compose.runtime.LaunchedEffect(current, measure, resumed) {
+        TabNews.shown = current.takeIf { resumed }
+        if (!resumed) return@LaunchedEffect
+        TabNews.Tab.entries.firstOrNull { it.route == current }?.let { TabNews.opened(appContext, it) }
+        if (MainRoutes.screenOf(route) == Screens.Detail && io.github.excusemi.pulsesquared.ui.detail.Measure.of(measure)?.nightly == true)
+            TabNews.opened(appContext, TabNews.Tab.SLEEP)
+    }
     // A short window (a phone in landscape): the tabs on a rail at the side and one-line top bars, so a page keeps its
     // height. Measured in layout: the window's own height, not the screen's.
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
     val compact = maxHeight < io.github.excusemi.pulsesquared.ui.design.COMPACT_HEIGHT
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
-    if (compact) MainNavRail(tabs, current, tabNav::select)
+    if (compact) MainNavRail(tabs, current, dots, tabNav::select)
     CompositionLocalProvider(io.github.excusemi.pulsesquared.ui.design.LocalCompactHeight provides compact) {
     Scaffold(
         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -345,7 +372,7 @@ fun MainTabsHost(
         // The top inset is the page's own frame (SwFrame); the bar takes the bottom one; the rail takes the start.
         contentWindowInsets = if (compact) WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
             else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-        bottomBar = { if (!compact) MainBottomBar(tabs, current, tabNav::select) },
+        bottomBar = { if (!compact) MainBottomBar(tabs, current, dots, tabNav::select) },
         // While a phone GPS workout runs: its bar over every page but the live page itself. The bar takes the status
         // bar inset; the page below gets none (the content padding consumes it). The power saving question goes with it.
         topBar = { LiveWorkoutBar(tabs, route, tabNav); io.github.excusemi.pulsesquared.ui.activities.GpsPowerPrompt() },
@@ -388,7 +415,7 @@ const val NAV_RAIL_TAG = "main-nav-rail"
 
 /** The tabs on a rail at the start, for a short window ([io.github.excusemi.pulsesquared.ui.design.COMPACT_HEIGHT]): as the bottom bar, upright. */
 @Composable
-fun MainNavRail(tabs: List<MainTab>, current: String?, onSelect: (String) -> Unit) {
+fun MainNavRail(tabs: List<MainTab>, current: String?, dots: Set<String> = emptySet(), onSelect: (String) -> Unit) {
     val labels = tabs.map { stringResource(it.label) }
     androidx.compose.foundation.layout.Row(Modifier.fillMaxHeight().testTag(NAV_RAIL_TAG)) {
         androidx.compose.material3.NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -398,7 +425,7 @@ fun MainNavRail(tabs: List<MainTab>, current: String?, onSelect: (String) -> Uni
                 androidx.compose.material3.NavigationRailItem(
                     selected = tab.route == current || (current == null && tab.route == Screens.Today.route),
                     onClick = { onSelect(tab.route) },
-                    icon = { Icon(tab.icon, contentDescription = labels[i]) },
+                    icon = { TabIcon(tab, labels[i], tab.route in dots) },
                     label = { Text(labels[i], style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                     alwaysShowLabel = true,
                     colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
@@ -438,7 +465,7 @@ internal fun LiveWorkoutBar(tabs: List<MainTab>, route: String?, tabNav: TabNav)
 }
 
 private fun argumentsOf(s: Screens) = when (s) {
-    Screens.Category, Screens.Binding, Screens.WhileRoutine, Screens.Slot, Screens.PhoneNotificationApp, Screens.NewRoutineFor -> listOf(navArgument("id") { type = NavType.StringType })
+    Screens.Category, Screens.WhileRoutine, Screens.Routine, Screens.RoutineRun, Screens.Slot -> listOf(navArgument("id") { type = NavType.StringType })
     Screens.Source -> listOf(navArgument("key") { type = NavType.StringType })
     Screens.Plugin, Screens.PluginOwn -> listOf(navArgument("id") { type = NavType.StringType })
     Screens.UserPlugin -> listOf(navArgument("host") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })
@@ -450,9 +477,22 @@ private fun argumentsOf(s: Screens) = when (s) {
     else -> emptyList()
 }
 
-/** The bottom bar: two to five tabs, the selected one in the accent colour on a tinted pill. */
+/**
+ * A tab's icon; [new]: a night or workout came in that was not looked at yet ([TabNews]): the small accent dot of
+ * App settings' update hint ([io.github.excusemi.pulsesquared.ui.design.NewDot]) and ", new" for a screen reader.
+ */
 @Composable
-fun MainBottomBar(tabs: List<MainTab>, current: String?, onSelect: (String) -> Unit) {
+private fun TabIcon(tab: MainTab, label: String, new: Boolean) {
+    if (!new) { Icon(tab.icon, contentDescription = label); return }
+    Box {
+        Icon(tab.icon, contentDescription = "$label, ${stringResource(R.string.misc_tab_new)}")
+        io.github.excusemi.pulsesquared.ui.design.NewDot(Modifier.align(androidx.compose.ui.Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+    }
+}
+
+/** The bottom bar: two to five tabs, the selected one in the accent colour on a tinted pill; [dots]: the routes with a [TabIcon] dot. */
+@Composable
+fun MainBottomBar(tabs: List<MainTab>, current: String?, dots: Set<String> = emptySet(), onSelect: (String) -> Unit) {
     val labels = tabs.map { stringResource(it.label) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         // One size for every label: the largest at which each fits its tab with a margin (a large font size in Dutch
@@ -465,7 +505,7 @@ fun MainBottomBar(tabs: List<MainTab>, current: String?, onSelect: (String) -> U
                     NavigationBarItem(
                         selected = tab.route == current || (current == null && tab.route == Screens.Today.route),
                         onClick = { onSelect(tab.route) },
-                        icon = { Icon(tab.icon, contentDescription = labels[i]) },
+                        icon = { TabIcon(tab, labels[i], tab.route in dots) },
                         label = { TabLabel(labels[i], labelSize) },
                         alwaysShowLabel = true,
                         colors = NavigationBarItemDefaults.colors(

@@ -10,17 +10,39 @@ enum class ProofKind { STEPS, UPRIGHT, SUM, WATCH_BUTTON }
 
 /** How the phone's wake-up rings and how it is stopped, for every wake-up alarm. */
 data class WakeUpSettings(
-    /** A tone's content URI; null: the phone's alarm tone. */
+    /** A tone's or a file's content URI; null: the phone's alarm tone. */
     val sound: String? = null,
     val proof: ProofKind = ProofKind.STEPS,
     val steps: Int = 20,
     val watchPresses: Int = 3,
     val snoozes: Int = 2,
+    /** The name of the file picked as [sound]; null: [sound] is one of the phone's alarm tones. */
+    val soundFile: String? = null,
+    /** How long the phone's ringing takes to reach full volume, in seconds; 0: at once. */
+    val fadeSeconds: Int = 60,
+    /** How long the watch buzzes before the phone rings loud, in minutes; [NEVER]: the phone does not ring loud then. */
+    val phoneMinutes: Int = 5,
+    /** The name of the folder picked as [sound] (a document tree); null: [sound] is a tone or a file. */
+    val soundFolder: String? = null,
+    /** How each wake-up picks its file from [soundFolder]. */
+    val folderOrder: FolderOrder = FolderOrder.RANDOM,
 ) {
+    /** When the phone rings loud after the watch starts; null: never, only the watch. */
+    val phoneAfter: Duration? get() = if (phoneMinutes == NEVER) null else Duration.ofMinutes(phoneMinutes.toLong())
+
+    /**
+     * The sound for a ringing before the first unlock after a restart ([LockedWakeUp]): a picked file is not readable
+     * then (its provider and permission wait for the unlock), so the phone's alarm tone plays. The same for a folder.
+     */
+    val lockedSound: String? get() = sound.takeIf { soundFile == null && soundFolder == null }
+
     companion object {
         val STEPS = listOf(10, 20, 30, 50, 100)
         val PRESSES = listOf(1, 3, 5, 10)
         val SNOOZES = listOf(0, 1, 2, 3, 5)
+        val FADES = listOf(0, 30, 60, 120, 300)
+        const val NEVER = 0
+        val PHONE_DELAYS = listOf(1, 3, 5, 10, 15, NEVER)
     }
 }
 
@@ -40,7 +62,7 @@ object WakeCodec {
     private fun state(s: WakeState): String = when (s) {
         is WakeState.Idle -> "idle"
         is WakeState.Early -> "early,${s.alarm.ms()},${if (s.phone) 1 else 0},${s.seen.entries.joinToString(";") { "${it.key.name}:${it.value.ms()}" }}"
-        is WakeState.Buzzing -> "buzz,${s.alarm.ms()},${s.since.ms()},${if (s.phone) 1 else 0},${s.awakeUntil?.ms() ?: "-"}"
+        is WakeState.Buzzing -> "buzz,${s.alarm.ms()},${s.since.ms()},${if (s.phone) 1 else 0},${s.awakeUntil?.ms() ?: "-"},${s.phoneAfter.toMillis()}"
         is WakeState.Ringing -> "ring,${s.alarm.ms()},${s.since.ms()},${s.snoozesLeft},${if (s.stillInBed) 1 else 0},${s.reRings},${proof(s.proof)},${s.stretch},${if (s.loud) 1 else 0},${s.awakeUntil?.ms() ?: "-"},${if (s.afterBuzz) 1 else 0}"
         is WakeState.Snoozed -> "snooze,${s.alarm.ms()},${s.until.ms()},${s.snoozesLeft}"
         is WakeState.Checking -> "check,${s.alarm.ms()},${s.dismissed.ms()},${s.lastSign.ms()},${s.firstSign?.ms() ?: "-"},${s.reRings},${if (s.byWatch) 1 else 0},${if (s.afterBuzz) 1 else 0}"
@@ -53,7 +75,8 @@ object WakeCodec {
             "early" -> WakeState.Early(t(p[1]), p.getOrNull(2) != "0", p.getOrNull(3).orEmpty().split(';').filter { it.isNotEmpty() }.associate { e ->
                 e.substringBefore(':').let(SignKind::valueOf) to t(e.substringAfter(':'))
             })
-            "buzz" -> WakeState.Buzzing(t(p[1]), t(p[2]), p[3] == "1", p.getOrNull(4)?.takeIf { it != "-" }?.let(::t))
+            "buzz" -> WakeState.Buzzing(t(p[1]), t(p[2]), p[3] == "1", p.getOrNull(4)?.takeIf { it != "-" }?.let(::t),
+                p.getOrNull(5)?.toLongOrNull()?.let(Duration::ofMillis) ?: WakeUpMachine.PHONE_AFTER)
             // The last field of "ring" and "check" came later: a state kept before reads as the first stretch, not by the watch.
             "ring" -> WakeState.Ringing(t(p[1]), t(p[2]), proof(p[6]), p[3].toInt(), p[4] == "1", p[5].toInt(), p.getOrNull(7)?.toInt() ?: 0, p.getOrNull(8) == "1",
                 p.getOrNull(9)?.takeIf { it != "-" }?.let(::t), p.getOrNull(10) == "1")
@@ -117,12 +140,33 @@ class WakeUpStore(context: Context) {
             ProofKind.entries.firstOrNull { it.name == prefs.getString("proof", null) } ?: d.proof,
             prefs.getInt("steps", d.steps).coerceIn(1, 1000), prefs.getInt("presses", d.watchPresses).coerceIn(1, 100),
             prefs.getInt("snoozes", d.snoozes).coerceIn(0, 10),
+            prefs.getString("sound_file", null),
+            prefs.getInt("fade", d.fadeSeconds).coerceIn(0, 600),
+            prefs.getInt("phone_minutes", d.phoneMinutes).coerceIn(0, 60),
+            prefs.getString("sound_folder", null),
+            FolderOrder.entries.firstOrNull { it.name == prefs.getString("folder_order", null) } ?: d.folderOrder,
         )
     }
 
     fun save(s: WakeUpSettings) {
         prefs.edit().putString("sound", s.sound).putString("proof", s.proof.name)
-            .putInt("steps", s.steps).putInt("presses", s.watchPresses).putInt("snoozes", s.snoozes).commit()
+            .putInt("steps", s.steps).putInt("presses", s.watchPresses).putInt("snoozes", s.snoozes)
+            .putString("sound_file", s.soundFile).putInt("fade", s.fadeSeconds).putInt("phone_minutes", s.phoneMinutes)
+            .putString("sound_folder", s.soundFolder).putString("folder_order", s.folderOrder.name).commit()
+    }
+
+    /**
+     * The file last played from the folder [tree] and for which alarm; null when none was played from this folder.
+     * A ringing again for the same alarm (snooze, still in bed) plays the same file.
+     */
+    fun folderLast(tree: String): Pair<String, Instant?>? {
+        if (prefs.getString("folder_last_tree", null) != tree) return null
+        val name = prefs.getString("folder_last", null) ?: return null
+        return name to prefs.getLong("folder_last_alarm", 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+    }
+
+    fun saveFolderLast(tree: String, name: String, alarm: Instant) {
+        prefs.edit().putString("folder_last_tree", tree).putString("folder_last", name).putLong("folder_last_alarm", alarm.toEpochMilli()).commit()
     }
 
     /** The wake-up alarms. */
@@ -160,6 +204,11 @@ class WakeUpStore(context: Context) {
     var awake: Instant?
         get() = prefs.getLong("awake", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
         set(v) { prefs.edit().putLong("awake", v?.toEpochMilli() ?: 0L).commit() }
+
+    /** The alarm set last ([WakeResults.keepPlanned]): one whose time passes without firing is missed ([WakeResults.notFired]). */
+    var planned: Instant?
+        get() = prefs.getLong("planned", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+        set(v) { prefs.edit().putLong("planned", v?.toEpochMilli() ?: 0L).commit() }
 
     /** The mornings skipped because you were up already, and those back on ([AlarmSkip]). */
     fun skips(): List<SkipMark> = AlarmSkip.decode(prefs.getString("skips", null))
@@ -206,6 +255,20 @@ class WakeUpStore(context: Context) {
         val all = mornings(now)
         val left = Mornings.clear(all, alarm, what)
         if (left != all) prefs.edit().putString("mornings", Mornings.encode(left)).commit()
+    }
+
+    /** The watch's step totals of the last hours ([OutOfBed.keepReads]), oldest first. */
+    fun stepReads(now: Instant = Instant.now()): List<StepRead> = OutOfBed.keepReads(OutOfBed.decodeReads(prefs.getString("step_reads", null)), now)
+
+    fun addStepRead(r: StepRead, now: Instant = Instant.now()): List<StepRead> = synchronized(lock) {
+        OutOfBed.keepReads(stepReads(now) + r, now).also { prefs.edit().putString("step_reads", OutOfBed.encodeReads(it)).commit() }
+    }
+
+    /** Out of bed of the last alarm mornings ([OutOfBed]), newest first. */
+    fun outOfBed(): List<OutOfBedDay> = OutOfBed.decode(prefs.getString("out_of_bed", null))
+
+    fun addOutOfBed(d: OutOfBedDay) = synchronized(lock) {
+        prefs.edit().putString("out_of_bed", OutOfBed.encode(OutOfBed.add(outOfBed(), d))).commit()
     }
 
     private companion object { val lock = Any() }

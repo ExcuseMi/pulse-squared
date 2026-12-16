@@ -35,10 +35,10 @@ class LastSeenStore(private val store: WatchStore) {
 
     fun last(watch: String): LastSeenPoint? = points(watch).maxByOrNull { it.atMs }
 
-    /** Adds [p]; the oldest beyond [KEEP] go. */
+    /** Adds [p], in place of a point of the same moment (its position came); the oldest beyond [KEEP] go. */
     fun add(watch: String, p: LastSeenPoint) {
         if (watch.isBlank()) return
-        val kept = (points(watch) + p).sortedBy { it.atMs }.takeLast(KEEP)
+        val kept = (points(watch).filter { it.atMs != p.atMs } + p).sortedBy { it.atMs }.takeLast(KEEP)
         store.put(watch, KEY, gson.toJson(kept))
     }
 
@@ -48,13 +48,15 @@ class LastSeenStore(private val store: WatchStore) {
     }
 }
 
-/** A position of the phone: where, and how sure (metres). */
-data class PhoneFix(val lat: Double, val lon: Double, val accuracyM: Float?)
+/** A position of the phone: where, how sure (metres), and when it was taken (epoch ms; null: not known). */
+data class PhoneFix(val lat: Double, val lon: Double, val accuracyM: Float?, val timeMs: Long? = null)
 
 /**
  * Stores a [LastSeenPoint] when a watch's link drops or it connects: the time always, the phone's position only when
  * the location permission is given ([granted]) and a fix comes ([locate]), the place name when [placeOf] finds one.
- * [onStored] tells the app (an event). Android-free.
+ * The time is stored at once, before the fix (which can take seconds): a screen that reads it as the link ends shows
+ * the link's end, not the connect before it. A drop after a drop (a kept session whose link dropped, then closes) is
+ * not stored again: the first drop's time stays. [onWritten] after each write; [onStored] tells the app (an event). Android-free.
  */
 class LastSeenRecorder(
     private val store: LastSeenStore,
@@ -63,15 +65,25 @@ class LastSeenRecorder(
     private val placeOf: suspend (Double, Double) -> String?,
     private val clock: () -> Long = System::currentTimeMillis,
     private val onStored: (String, LastSeenPoint) -> Unit = { _, _ -> },
+    private val onWritten: () -> Unit = {},
 ) {
     suspend fun record(watch: String, dropped: Boolean): LastSeenPoint? {
         if (watch.isBlank()) return null
         val at = clock()
+        synchronized(lock) {
+            if (dropped && store.last(watch)?.dropped == true) return null
+            store.add(watch, LastSeenPoint(at, dropped = dropped))
+        }
+        onWritten()
         val fix = if (runCatching { granted() }.getOrDefault(false)) runCatching { locate() }.getOrNull() else null
         val place = fix?.let { f -> runCatching { placeOf(f.lat, f.lon) }.getOrNull() }
         val p = LastSeenPoint(at, fix?.lat, fix?.lon, fix?.accuracyM, place, dropped)
-        store.add(watch, p)
+        if (p.lat != null || p.place != null) { store.add(watch, p); onWritten() }
         onStored(watch, p)
         return p
+    }
+
+    private companion object {
+        val lock = Any()
     }
 }

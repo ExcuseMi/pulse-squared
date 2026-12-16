@@ -67,9 +67,11 @@ android {
         }
     }
 
-    // Two channels. beta: the testing build testers and the developer use (own update server, log upload, remote
+    // Three channels. beta: the testing build testers and the developer use (own update server, log upload, remote
     // help); Android's plugin refuses flavor names that start with "test", so the flavor is "beta" and its folders are
     // app/src/testing/ and app/src/testTesting/ (sourceSets below). github: the public build from GitHub releases.
+    // foss: the same app without Google Play services and without the built-in updater, for IzzyOnDroid and Obtainium;
+    // same id and key as github, so a person can move between the two without reinstalling.
     // Each has a Flavor object in its folder; everything testing-only lives under app/src/testing/.
     flavorDimensions += "channel"
     productFlavors {
@@ -96,10 +98,15 @@ android {
             dimension "channel"
             // The built-in updater reads the repository's latest GitHub release (GitHubReleaseSource): no channel field.
         }
+        foss {
+            dimension "channel"
+            // No updater, no Play services: src/updater and src/gms are not in it (sourceSets below).
+        }
     }
     // src/updater: the built-in updater, shared by both builds; its tests in src/testUpdater. Each build names its
     // source (update/UpdateSources.kt) and declares the updater's permissions, receiver and provider in its own manifest.
     // src/gms: the phone's sensing by Google Play services (GmsSensing), shared by both builds; its tests in src/testGms.
+    // The foss build has neither: its own folder holds its sensing (Android's LocationManager) and About's store note.
     sourceSets {
         beta {
             java.srcDirs = ['src/testing/java', 'src/updater/java', 'src/gms/java']
@@ -110,11 +117,18 @@ android {
             java.srcDirs = ['src/github/java', 'src/updater/java', 'src/gms/java']
             res.srcDirs = ['src/github/res', 'src/updater/res']
         }
+        foss {
+            java.srcDirs = ['src/foss/java']
+            res.srcDirs = ['src/foss/res']
+        }
         testBeta {
             java.srcDirs = ['src/testTesting/java', 'src/testUpdater/java', 'src/testGms/java']
         }
         testGithub {
             java.srcDirs = ['src/testGithub/java', 'src/testUpdater/java', 'src/testGms/java']
+        }
+        testFoss {
+            java.srcDirs = ['src/testFoss/java']
         }
     }
 
@@ -139,7 +153,7 @@ android {
         }
         release {
             // The release key when its keystore is there (CI). Without it only the testing build falls back to the
-            // test key (so a local release build installs); github stops (the check below this block).
+            // test key (so a local release build installs); github and foss stop (the check below this block).
             if (signingConfigs.release.storeFile != null) signingConfig signingConfigs.release
             // The CI test APK. -PnoMinify: the full-size fallback (no R8), same key.
             if (!project.hasProperty('noMinify')) {
@@ -186,12 +200,12 @@ android {
     }
 }
 
-// A github release build needs the release key: without it it stops here instead of making an APK signed with the test
-// key (or an unsigned one by surprise). -Ppulsesquared.unsignedRelease=true lets a github release build go on unsigned.
+// A github or foss release build needs the release key: without it it stops here instead of making an APK signed with
+// the test key (or an unsigned one by surprise). -Ppulsesquared.unsignedRelease=true lets it go on unsigned.
 def releaseKeyThere = android.signingConfigs.release.storeFile != null
 def unsignedReleaseAsked = providers.gradleProperty('pulsesquared.unsignedRelease').getOrElse('false').toBoolean()
 tasks.configureEach { t ->
-    if (!releaseKeyThere && !unsignedReleaseAsked && t.name ==~ /preGithubReleaseBuild/) {
+    if (!releaseKeyThere && !unsignedReleaseAsked && t.name ==~ /pre(Github|Foss)ReleaseBuild/) {
         def message = "No release key for ${t.name}: set KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD " +
             "(or put release.keystore in app/), or pass -Ppulsesquared.unsignedRelease=true for an unsigned APK. " +
             "Only the beta build signs a release with the test key."
@@ -262,7 +276,7 @@ dependencies {
     implementation(libs.androidx.material.icons.core)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.core.splashscreen)
-    // Google Play services (proprietary): the builds with src/gms (both).
+    // Google Play services (proprietary): the builds with src/gms (beta and github, never foss).
     betaImplementation(libs.play.services.location)
     githubImplementation(libs.play.services.location)
     implementation(libs.androidx.car.app)
@@ -271,4 +285,53 @@ dependencies {
 // Allow references to generated code
 kapt {
     correctErrorTypes = true
+}
+
+// The foss APK holds no Google Play services or Firebase class and does not ask to install packages (no updater).
+// Checked after every foss APK build (checkFossDebug, checkFossRelease); checkFossApk -PfossCheckApk=<apk> checks any
+// APK (a github APK fails it).
+abstract class CheckFossApk extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getApks()
+
+    static List<String> problems(File apk) {
+        def problems = []
+        def bad = ['Lcom/google/android/gms/', 'Lcom/google/firebase/', 'Lcom/google/android/play/']
+        def install = 'android.permission.REQUEST_INSTALL_PACKAGES'
+        // Byte for byte: ISO-8859-1 keeps every byte as one char.
+        def text = { byte[] b -> new String(b, 'ISO-8859-1') }
+        new java.util.zip.ZipFile(apk).withCloseable { zip ->
+            zip.entries().each { e ->
+                if (e.name ==~ /classes\d*\.dex/) {
+                    def dex = text(zip.getInputStream(e).bytes)
+                    bad.each { b -> if (dex.contains(b)) problems << "${e.name} holds ${b.substring(1).replace('/', '.')} classes".toString() }
+                }
+                if (e.name == 'AndroidManifest.xml') {
+                    def m = text(zip.getInputStream(e).bytes)
+                    if (m.contains(text(install.getBytes('UTF-16LE'))) || m.contains(install)) problems << "the manifest asks for REQUEST_INSTALL_PACKAGES"
+                }
+            }
+        }
+        problems.unique()
+    }
+
+    @TaskAction void check() {
+        def found = apks.files.findAll { it.isFile() && it.name.endsWith('.apk') }
+        if (!found) throw new GradleException("No APK to check in ${apks.files}")
+        found.each { apk ->
+            def p = problems(apk)
+            if (p) throw new GradleException("Not a foss APK (${apk.name}): " + p.join('; '))
+            logger.lifecycle("foss check: ${apk.name} holds no Play services or Firebase classes and no install permission")
+        }
+    }
+}
+tasks.register('checkFossApk', CheckFossApk) {
+    def given = providers.gradleProperty('fossCheckApk')
+    apks.from(given.map { file(it) }.orElse(layout.buildDirectory.file('outputs/apk/foss/release/app-foss-release.apk')))
+}
+['Debug', 'Release'].each { type ->
+    def check = tasks.register("checkFoss${type}", CheckFossApk) {
+        dependsOn("packageFoss${type}")
+        apks.from(layout.buildDirectory.dir("outputs/apk/foss/${type.toLowerCase()}").map { it.asFileTree.matching { include '*.apk' } })
+    }
+    tasks.matching { it.name == "assembleFoss${type}" }.configureEach { finalizedBy(check) }
 }

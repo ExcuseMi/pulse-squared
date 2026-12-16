@@ -14,6 +14,9 @@
     <string name="sleep_picked_night">%1$s, gekozen uit de geschiedenis</string>
     <string name="sleep_back_to_last">Terug naar afgelopen nacht</string>
     <string name="sleep_last_night">Afgelopen nacht</string>
+    <string name="sleep_night_on_watch">Staat nog op het horloge</string>
+    <string name="sleep_night_open_on_watch">Open Nightly Recharge op het horloge om de nacht te sturen.</string>
+    <string name="sleep_night_not_received">Niet ontvangen van het horloge</string>
     <string name="sleep_heart_rate">Hartslag</string>
     <string name="sleep_heart_average">Gemiddelde hartslag</string>
     <string name="sleep_breathing_average">Gemiddelde ademhaling</string>
@@ -81,4 +84,16 @@
     <string name="sleep_usual_score_lower">score %1$d lager</string>
     <string name="sleep_usual_mixed_more">Meer slaap dan normaal (%1$s), maar score %2$d lager</string>
     <string name="sleep_usual_mixed_less">Minder slaap dan normaal (%1$s), maar score %2$d hoger</string>
+    <!-- Out of bed after the alarm -->
+    <string name="sleep_out_of_bed_line">Uit bed %1$s, %2$d min na de wekker</string>
+    <plurals name="sleep_out_of_bed_snoozes">
+        <item quantity="one">(%1$d keer gesnoozed)</item>
+        <item quantity="other">(%1$d keer gesnoozed)</item>
+    </plurals>
+    <string name="sleep_out_of_bed_not_seen">Uit bed: geen echt rondlopen gezien in de %1$d uur na de wekker</string>
+    <string name="sleep_out_of_bed_trend">Uit bed na de wekker</string>
+    <plurals name="sleep_out_of_bed_trend_note">
+        <item quantity="one">Minuten van de wekker tot rondlopen, de laatste %1$d wekkerochtend</item>
+        <item quantity="other">Minuten van de wekker tot rondlopen, de laatste %1$d wekkerochtenden</item>
+    </plurals>
 </resources>

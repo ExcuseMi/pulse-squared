@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -100,6 +101,13 @@ object WhileRunner {
         scope.launch {
             WhenFacts.changes.collect { e -> if (e.kind == EventKind.CONDITION_CHANGED) runCatching { check(c) } }
         }
+        // Each health read, once it is in the history: "only when worn" follows the read that shows the watch worn (the
+        // check at the link ran before the read's heart rate and steps were stored).
+        scope.launch {
+            io.github.excusemi.pulsesquared.ui.health.H5600Session.storedCount.drop(1).collect {
+                runCatching { io.github.excusemi.pulsesquared.history.HistoryStore.settled(); check(c) }
+            }
+        }
     }
 
     /** The routines of [watch] changed (the person, a template): kept already; the job, the facts and a check follow. */
@@ -134,12 +142,8 @@ object WhileRunner {
         runCatching {
             val watch = (address?.let(WatchIds::of) ?: ScreenWatch.key()).ifBlank { return@runCatching }
             val st = store(c)
-            // The quiet night: no routine looks or writes until the night is read; they check once when it is over.
-            if (io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(watch)) {
-                once("$watch/paused", io.github.excusemi.pulsesquared.utils.NightGuard.nightNow(watch).orEmpty(), "While routines: paused for the night until the night is read [$watch]")
-                return@runCatching
-            }
-            said.remove("$watch/paused")
+            // Routines run at night too ("while asleep" ones included): only the sleep-hours settings wait until the
+            // night is read (the catalog holds them, [io.github.excusemi.pulsesquared.catalog.CatalogStore.writeAllForApp]).
             if (SmartAlarmRunner.live.isNullOrBlank()) {
                 st.all(watch).filter { it.on }.forEach { r -> once("$watch/${r.id}/guard", "NO_WATCH", "${label(r, watch)}: ${WhileGuard.NO_WATCH.log}") }
                 return@runCatching
@@ -220,33 +224,35 @@ object WhileRunner {
         val d = if (handKept.isEmpty()) decided else decided.copy(writes = decided.writes - handKept.toSet())
         if (handKept.isNotEmpty()) once("$watch/${r.id}/handkeep", "${d.key}:$handKept", "$label: ${handKept.joinToString { SettingValue.logName(it) }} kept by hand until tomorrow, not written")
         if (d.caseChanged) AppLog.log(LogSource.App, "$label: " + WhileResolver.logText(r, pick))
+        // A newer case already applies and the watch has its value: an older waiting change of another value (an earlier
+        // case's, held for the quiet night) would undo it when it goes out later, so it is dropped.
+        val queued = runCatching { catalog.queue.of(watch) }.getOrDefault(emptyMap()).mapValues { SettingValue.encode(it.value.value) }
+        WhileResolver.staleWaiting(d, held, queued).takeIf { it.isNotEmpty() }?.let { stale ->
+            stale.forEach { catalog.queue.clearFor(watch, it) }
+            AppLog.log(LogSource.App, "$label: waiting change dropped, a newer case already applies: " +
+                stale.joinToString { "${SettingValue.logName(it)} ${queued[it]} not sent (watch: ${held[it]})" })
+        }
         if (d.left.isNotEmpty() && d.writes.isEmpty() && d.caseChanged && pick.otherwise)
             AppLog.log(LogSource.App, "$label: otherwise left as it is (${d.left.joinToString { SettingValue.logName(it) }}), no case holds, nothing written")
         if (d.held.isNotEmpty()) once("$watch/${r.id}/hand", "${d.key}:${d.held}", "$label: ${d.held.joinToString { SettingValue.logName(it) }} changed by hand, kept until the case changes")
-        // Not set now: failed, refused for now (the night, the pin, the slot's owner) or waiting for the watch. None
-        // counts as set, so the next check tries again; each is said once per case.
+        // Not set now: failed, refused for now (the pin, the slot's owner) or waiting for the watch (also a sleep-hours
+        // setting held until the night is read). None counts as set, so the next check tries again; each is said once per case.
         val failed = LinkedHashSet<String>()
         val notNow = LinkedHashMap<String, String>()
         val waiting = LinkedHashSet<String>()
-        val nightNow = LinkedHashSet<String>()
         val toWrite = ArrayList<Pair<io.github.excusemi.pulsesquared.catalog.CatalogSetting, Any>>()
         d.writes.forEach { (id, raw) ->
             val s = SettingsCatalog.find(id)
             val v = s?.let { SettingValue.decode(it, raw) }
             if (s == null || v == null) { failed += id; return@forEach }
-            // The night guard holds: not written, never kept for later; said once per setting and night
-            // ([io.github.excusemi.pulsesquared.catalog.NightRefusals]). The check after the quiet night tries again.
-            runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(id), watch) }.getOrNull()?.let {
-                io.github.excusemi.pulsesquared.catalog.NightRefusals.refused(watch, id, it)
-                nightNow += id
-                return@forEach
-            }
             refusedNow(id, watch)?.let { notNow[id] = it; return@forEach }
             toWrite += s to v
         }
-        // As the app itself, by the routine: Activity names it, the night guard and the queue apply. Settings of one
-        // packet (auto light and light duration in 0x13) go out as one write.
-        if (toWrite.isNotEmpty()) catalog.writeAllForApp(toWrite, Actor.routine(r.name), "$label: ${WhileResolver.why(pick)}").forEach { (id, out) ->
+        // As the app itself, by the routine: Activity names it, the queue applies. Settings of one packet (auto light
+        // and light duration in 0x13) go out as one write. In the quiet night the sleep-hours settings (0x13, the heart
+        // rate measurement) are held until the night is read and sent once after it; the others are written ("night
+        // write allowed").
+        if (toWrite.isNotEmpty()) catalog.writeAllForApp(toWrite, Actor.routine(r.name), "$label: ${WhileResolver.why(pick)}", holdAtNight = true).forEach { (id, out) ->
             when (out) {
                 WriteOutcome.Done -> Unit
                 WriteOutcome.Waiting -> waiting += id
@@ -257,7 +263,7 @@ object WhileRunner {
         if (notNow.isNotEmpty()) once("$watch/${r.id}/notnow", "${d.key}:${notNow.keys}",
             "$label: " + notNow.entries.joinToString("; ") { (k, why) -> "${SettingValue.logName(k)} not written now, $why" })
         if (waiting.isNotEmpty()) once("$watch/${r.id}/waiting", "${d.key}:$waiting", "$label: ${waiting.joinToString { SettingValue.logName(it) }} waits for the watch")
-        val notDone = failed + notNow.keys + waiting + nightNow
+        val notDone = failed + notNow.keys + waiting
         val done = d.writes.filterKeys { it !in notDone }
         val line = nowLine(c, r, pick)
         if (done.isNotEmpty()) {
@@ -313,7 +319,8 @@ object WhileRunner {
             while (true) {
                 val now = java.time.LocalDateTime.now()
                 val next = runCatching {
-                    watches(c).flatMap { w -> store(c).all(w).filter { it.on } }.mapNotNull { WhileResolver.nextEdge(it, now) }.minOrNull()
+                    val spans = runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull()
+                    watches(c).flatMap { w -> store(c).all(w).filter { it.on } }.mapNotNull { WhileResolver.nextEdge(it, now, spans) }.minOrNull()
                 }.getOrNull()
                 val ms = next?.let { java.time.Duration.between(now, it).toMillis() } ?: WhileWorker.EVERY_MS
                 delay(ms.coerceIn(30_000L, WhileWorker.EVERY_MS))

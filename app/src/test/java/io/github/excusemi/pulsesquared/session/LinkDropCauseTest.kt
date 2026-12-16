@@ -10,7 +10,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Only real link losses count toward "Connection problems": not an update or restart, Bluetooth off or a let-go. */
+/** Only real link losses count in the "Link dropped" log line: not an update or restart, Bluetooth off or a let-go. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LinkDropCauseTest {
     private val start = 1_000_000L

@@ -26,7 +26,7 @@ class GlanceTest {
     }
 
     @Test fun ntfyWithoutTitleShowsTheTopicAsAName() {
-        assertEquals(Shown("Server alerts", "Backup failed on nas: disk full", "Backup failed on nas: disk full"),
+        assertEquals(Shown("Server alerts", "Backup failed on nas: disk full", ""),
             of(Kind.NTFY, "server-alerts", "", "Backup failed on nas: disk full"))
     }
 
@@ -34,7 +34,24 @@ class GlanceTest {
         val s = of(Kind.NTFY, "home-lab", "Backup failed", "Backup failed: nas disk full at 03:10")
         assertEquals("Backup failed", s.line1)
         assertEquals("nas disk full at 03:10", s.line2)
-        assertEquals("Backup failed: nas disk full at 03:10", s.text)
+        // The two lines already say it all: no text that repeats them.
+        assertEquals("", s.text)
+    }
+
+    @Test fun aTextThatRepeatsTheSecondLineIsSentOnce() {
+        // A plugin whose title is its own name: the name on the first line, the message once.
+        assertEquals(Shown("Forecast", "Hail at 16:40", ""), of(Kind.PLUGIN, "Forecast", "Forecast", "Hail at 16:40"))
+        // A phone app with the same title and text.
+        val out = Glance.phone(phone(NotificationType.GENERIC, "Forecast", "Hail at 16:40", "Hail at 16:40"), null, own)
+        assertEquals("Forecast", out.app)
+        assertEquals("Hail at 16:40", out.title)
+        assertEquals("", out.text)
+        // A text that starts with the whole second line keeps only what follows it.
+        assertEquals("", Glance.once("Hail at 16:40", "Forecast", "Hail at 16:40", whole = true))
+        assertEquals("until 17:00", Glance.once("Hail at 16:40: until 17:00", "Forecast", "Hail at 16:40", whole = true))
+        // A second line cut on the watch's size: the text stays whole.
+        assertEquals("Hail at 16:40: until 17:00", Glance.once("Hail at 16:40: until 17:00", "Forecast", "Hail at 16:40", whole = false))
+        assertEquals("Wind from the west", Glance.once("Wind from the west", "Forecast", "Hail at 16:40", whole = true))
     }
 
     @Test fun ntfyBodyStartingWithTheTopicLosesIt() {
@@ -53,7 +70,7 @@ class GlanceTest {
         val out = Glance.phone(n, Who("Mom", false, null, "Mom\nDinner at 7?", named = true), own)
         assertEquals("Mom", out.app)
         assertEquals("Dinner at 7?", out.title)
-        assertEquals("Dinner at 7?", out.text)
+        assertEquals("", out.text)
         assertEquals("key-1", out.key)
     }
 
@@ -62,7 +79,7 @@ class GlanceTest {
         val out = Glance.phone(n, Who("Mom", true, "Family", "", named = true), own)
         assertEquals("Family", out.app)
         assertEquals("Mom: Dinner at 7?", out.title)
-        assertEquals("Mom: Dinner at 7?", out.text)
+        assertEquals("", out.text)
     }
 
     @Test fun whatsAppGroupWhoseTextAlreadyNamesTheSender() {
@@ -100,29 +117,31 @@ class GlanceTest {
     }
 
     @Test fun rainStartsOnTheFirstLine() {
-        assertEquals(Shown("Rain from 14:15", "Weather", "Rain from 14:15"), of(Kind.WEATHER, "Weather", "Weather", "Rain from 14:15"))
+        assertEquals(Shown("Rain from 14:15", "Weather", ""), of(Kind.WEATHER, "Weather", "Weather", "Rain from 14:15"))
         val nl = of(Kind.WEATHER, "Weer", "Weer", "Regen vanaf 14:15 tot 15:30")
         assertEquals("Regen vanaf", nl.line1)
         assertEquals("14:15 tot 15:30", nl.line2)
+        // The two lines say it all: the text is not sent a second time.
+        assertEquals("", nl.text)
     }
 
     @Test fun pollenKeepsItsOwnTitle() {
-        assertEquals(Shown("Pollen", "High birch pollen today", "High birch pollen today"), of(Kind.WEATHER, "Weather", "Pollen", "High birch pollen today"))
+        assertEquals(Shown("Pollen", "High birch pollen today", ""), of(Kind.WEATHER, "Weather", "Pollen", "High birch pollen today"))
     }
 
     @Test fun homeAssistantTitleElseItsName() {
-        assertEquals(Shown("Laundry", "Washing machine done", "Washing machine done"), of(Kind.PLUGIN, "Home Assistant", "Laundry", "Washing machine done"))
-        assertEquals(Shown("Home Assistant", "Washing machine done", "Washing machine done"), of(Kind.PLUGIN, "Home Assistant", "", "Washing machine done"))
+        assertEquals(Shown("Laundry", "Washing machine done", ""), of(Kind.PLUGIN, "Home Assistant", "Laundry", "Washing machine done"))
+        assertEquals(Shown("Home Assistant", "Washing machine done", ""), of(Kind.PLUGIN, "Home Assistant", "", "Washing machine done"))
         assertEquals("Washing machine done", of(Kind.PLUGIN, "Home Assistant", "Home Assistant", "Washing machine done").line2)
     }
 
     @Test fun duplicateTitleAndTextSaidOnce() {
-        assertEquals(Shown("Front door open", "Home Assistant", "Front door open"), of(Kind.PLUGIN, "Home Assistant", "Front door open", "Front door open"))
+        assertEquals(Shown("Front door open", "Home Assistant", ""), of(Kind.PLUGIN, "Home Assistant", "Front door open", "Front door open"))
     }
 
     @Test fun healthTitleFirstNotTheAppName() {
         val s = of(Kind.HEALTH, "Pulse Squared", "Resting HR high", "62 bpm, 8 above your usual")
-        assertEquals(Shown("Resting HR high", "62 bpm, 8 above your usual", "62 bpm, 8 above your usual"), s)
+        assertEquals(Shown("Resting HR high", "62 bpm, 8 above your usual", ""), s)
     }
 
     @Test fun whitespaceNewlinesAndBoilerplate() {

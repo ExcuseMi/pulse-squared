@@ -6,12 +6,10 @@ import com.google.gson.JsonObject
 import io.github.excusemi.pulsesquared.plugin.api.CalendarEvent
 
 /**
- * A JS plugin's conditions and calendars (plugin interface 0.4.19): `conditions.set(id, value, {validMinutes})` for an
- * id of `provides.conditions`, `calendars.publish(id, name, events)` for an id of `provides.calendars`. Pure: the
- * checks; the runner hands what passes to the host ([JsSourceCalls]).
+ * A JS plugin's calendars (plugin interface 0.4.19): `calendars.publish(id, name, events)` for an id of
+ * `provides.calendars`. Pure: the checks; the runner hands what passes to the host ([JsSourceCalls]).
  */
 object JsProvides {
-    const val SET = "conditions.set"
     const val PUBLISH = "calendars.publish"
     const val ID_MAX = 200
     const val TEXT_MAX = 500
@@ -19,33 +17,10 @@ object JsProvides {
     /** The most minutes before an event a reminder may be (four weeks). */
     const val REMINDER_MAX = 40_320
 
-    /** A checked `conditions.set`: the fact's id, its value (null unknown) and how long it holds (null: as declared). */
-    data class SetCall(val id: String, val value: Boolean?, val validForMs: Long?)
-
     /** A checked `calendars.publish`. */
     data class PublishCall(val id: String, val name: String, val events: List<CalendarEvent>)
 
     private fun obj(argsJson: String): JsonObject = runCatching { Gson().fromJson(argsJson, JsonObject::class.java) }.getOrNull() ?: JsonObject()
-
-    /** `conditions.set` of [m]: refused for an undeclared id, a value that is not true, false or null, or a bad time. */
-    fun set(m: Manifest, argsJson: String): SetCall {
-        val a = obj(argsJson)
-        val id = a.get("id")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
-        if (m.conditions.isEmpty()) throw JsRefused("$SET: condition $id is not declared (manifest.yaml provides.conditions)")
-        val spec = m.conditions.firstOrNull { it.id == id } ?: throw JsRefused("$SET: id is one of ${m.conditions.joinToString { it.id }}")
-        val v = a.get("value")
-        val value = when {
-            v == null || v.isJsonNull -> null
-            v.isJsonPrimitive && v.asJsonPrimitive.isBoolean -> v.asBoolean
-            else -> throw JsRefused("$SET(id, value): value is true, false or null (not known)")
-        }
-        val minutes = a.get("validMinutes")?.takeIf { !it.isJsonNull }?.let { n ->
-            val d = runCatching { n.asDouble }.getOrNull()
-            if (d == null || d.isNaN() || d <= 0 || d > ManifestCondition.MAX_VALID_MINUTES) throw JsRefused("$SET: validMinutes from 1 to ${ManifestCondition.MAX_VALID_MINUTES}")
-            d
-        }
-        return SetCall(spec.id, value, minutes?.let { (it * 60_000).toLong() } ?: spec.validMinutes?.let { it * 60_000L })
-    }
 
     /** `calendars.publish` of [m]: refused for an undeclared id or a bad event (named by its place in the list). */
     fun publish(m: Manifest, argsJson: String): PublishCall {

@@ -106,11 +106,16 @@ class CatalogStore @Inject constructor(
      * ([io.github.excusemi.pulsesquared.utils.NightGuard]): a request with that reason as its result. Every other
      * guarded setting is refused there too, without a request: not kept, never written later ([NightRefusals]).
      */
-    suspend fun writeForApp(setting: CatalogSetting, value: Any, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String): WriteOutcome {
+    suspend fun writeForApp(setting: CatalogSetting, value: Any, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String, holdAtNight: Boolean = false): WriteOutcome {
         val key = (setting.source as? Source.Coded)?.key ?: setting.id
         // The watch, taken before the wait: a write that waits on a plugin's is never sent to a watch focused meanwhile.
         val address = targetAddress()
         val watch = watchKeyOf(address)
+        if (holdAtNight) {
+            nightHold(watch, listOf(setting to value))?.let { return it }
+            // Written now: a value held for the night before is over (it would go out after the night read otherwise).
+            return writeForApp(setting, value, actor, reason).also { if (it == WriteOutcome.Done) queue.clearFor(watch, setting.id) }
+        }
         if (setting.id != io.github.excusemi.pulsesquared.utils.NightGuard.SETTING) {
             io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(setting.id), watch)?.let { why ->
                 NightRefusals.refused(watch, setting.id, why)
@@ -137,14 +142,36 @@ class CatalogStore @Inject constructor(
      * write of it (0x13 carries auto light, light duration and more and is written whole by each), every other one on
      * its own. The night guard refuses the shared packet as a whole. The outcome by setting id.
      */
-    suspend fun writeAllForApp(values: List<Pair<CatalogSetting, Any>>, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String): Map<String, WriteOutcome> {
+    suspend fun writeAllForApp(values: List<Pair<CatalogSetting, Any>>, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String, holdAtNight: Boolean = false): Map<String, WriteOutcome> {
         val out = LinkedHashMap<String, WriteOutcome>()
         val codeOf = values.associate { (s, _) -> s.id to (s.source as? Source.Coded)?.let { WatchSettingRegistry.find(it.key) }?.code }
         val groups = values.filter { codeOf[it.first.id] != null }.groupBy { codeOf.getValue(it.first.id) }.filterValues { it.size > 1 }
         val together = groups.values.flatten().map { it.first.id }.toSet()
-        for ((s, v) in values) if (s.id !in together) out[s.id] = writeForApp(s, v, actor, reason)
-        for (group in groups.values) out += writeTogetherForApp(group, actor, reason)
+        for ((s, v) in values) if (s.id !in together) out[s.id] = writeForApp(s, v, actor, reason, holdAtNight)
+        for (group in groups.values) {
+            val watch = watchKeyOf(targetAddress())
+            val held = if (holdAtNight) nightHold(watch, group) else null
+            out += held?.let { h -> group.associate { it.first.id to h } } ?: writeTogetherForApp(group, actor, reason).also { r ->
+                if (holdAtNight) r.filterValues { it == WriteOutcome.Done }.keys.forEach { queue.clearFor(watch, it) }
+            }
+        }
         return values.associate { (s, _) -> s.id to out.getValue(s.id) }
+    }
+
+    /**
+     * A routine's write of [values] to [watch] while the quiet night holds them (the sleep-hours packet 0x13, the heart
+     * rate measurement: a write there can cost the night's sleep record): kept and sent once after the night is read
+     * ([SettingQueue.holdUntilNightRead]), [WriteOutcome.Waiting]. Null: written now (by day, or settings outside the
+     * sleep hours, whose night write is allowed and logged).
+     */
+    private fun nightHold(watch: String, values: List<Pair<CatalogSetting, Any>>): WriteOutcome? {
+        val guarded = values.filter { it.first.id in io.github.excusemi.pulsesquared.utils.NightGuard.guarded }
+        if (guarded.isEmpty() || watch.isBlank()) return null
+        io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(guarded.map { it.first.id }, watch) ?: return null
+        // A setting the queue cannot keep (a phone one): refused as before, never written later.
+        if (guarded.any { (s, _) -> !SettingQueue.queues(s) }) return null
+        guarded.forEach { (s, v) -> queue.holdUntilNightRead(s, v, watch) }
+        return WriteOutcome.Waiting
     }
 
     private suspend fun writeTogetherForApp(values: List<Pair<CatalogSetting, Any>>, actor: io.github.excusemi.pulsesquared.events.Actor, reason: String): Map<String, WriteOutcome> {

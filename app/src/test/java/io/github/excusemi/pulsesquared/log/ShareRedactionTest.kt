@@ -18,6 +18,16 @@ class ShareRedactionTest {
         assertTrue(shared[1].endsWith("watch xx:xx:xx:xx:EE:FF"))
     }
 
+    /** An IP address is masked; a longer dotted path (a screen node of Remote help) and a version are not. */
+    @Test fun onlyFourOctetsInRangeAreAnIpAddress() {
+        fun up(l: String) = UploadRedaction.text(l)
+        assertEquals("Home Assistant at [ip]:8123", up("Home Assistant at 192.168.1.20:8123"))
+        assertEquals("ping [ip].", up("ping 10.0.0.1."))
+        assertEquals("Remote help: tap: tap 0.0.1.4.0.0.2.1.4 #add_place [Button]", up("Remote help: tap: tap 0.0.1.4.0.0.2.1.4 #add_place [Button]"))
+        assertEquals("type into 0.1.2.3.1 [TextField]", up("type into 0.1.2.3.1 [TextField]"))
+        assertEquals("version 300.1.2.999", up("version 300.1.2.999"))
+    }
+
     /** Calendar names and e-mail addresses stay on the phone. */
     @Test fun calendarNamesAndEmailAddressesAreMasked() {
         fun up(l: String) = UploadRedaction.text(l)

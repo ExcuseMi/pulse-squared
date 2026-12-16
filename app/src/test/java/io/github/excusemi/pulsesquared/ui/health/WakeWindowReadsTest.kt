@@ -48,7 +48,7 @@ class WakeWindowReadsTest {
         now += 30 * 60_000L
         WakeWindowReads.active = false
         assertEquals("the window's start is the night's reference", start, opened.last())
-        assertEquals("Wake-up: the window is over, the watch is read every 4 min until the night is read (at most 2 h)", lines.last())
+        assertEquals("Wake-up: the wake-up is over, the watch is read every 4 min until the night is read (at most 2 h)", lines.last())
         now += 20 * 60_000L
         assertEquals(WakeWindowReads.MS, interval())
         read = true

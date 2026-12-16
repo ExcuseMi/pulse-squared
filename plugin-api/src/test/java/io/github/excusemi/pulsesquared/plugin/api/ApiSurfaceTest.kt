@@ -12,11 +12,19 @@ import kotlin.coroutines.startCoroutine
 class ApiSurfaceTest {
     private fun names(c: Class<*>) = c.declaredMethods.map { it.name }.filter { !it.contains('$') }.toSortedSet()
 
+    // 0.5.0: routines. Not additive: watch.notify left the JS API, so a 0.4 plugin is refused.
+    @Test fun routinesAreTheFirstBreakingChange() {
+        org.junit.Assert.assertFalse(PluginApi.compatible("0.4.28"))
+        org.junit.Assert.assertTrue(PluginApi.compatible("0.5.0"))
+        val old = object : PluginHost by NotHost {}
+        org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (old.routineCall("facts.set", "{}") as PluginResult.Failed).reason)
+    }
+
     @Test fun theHostHasExactlyTheseCalls() {
         assertEquals(
             sortedSetOf(
                 "activityLogAllowed", "addFood", "command", "context", "contextAt", "declareConditions", "declareNeeds", "declareSources", "declareTriggers", "events", "fireTrigger", "getApiVersion", "getAppVersion", "getContext", "history",
-                "locale", "measurementCatalog", "message", "missingPermissions", "notificationReceived", "notify", "publishCalendar", "removeCalendar", "removeFood", "requestPermissions",
+                "locale", "measurementCatalog", "message", "missingPermissions", "notificationReceived", "notify", "publishCalendar", "removeCalendar", "removeFood", "requestPermissions", "routineCall",
                 "setCondition", "setContent", "settingCatalog", "sourceSettings", "sourceSkipped", "status", "storage", "subscribe", "t", "updateFood", "userPlugin", "valueCatalog", "workoutRoute",
             ),
             names(PluginHost::class.java),
@@ -25,7 +33,6 @@ class ApiSurfaceTest {
 
     // 0.4.18: sources. Additive: every new host call has a default, and a plugin of 0.4.17 still runs on this host.
     @Test fun sourcesAreAdditive() {
-        org.junit.Assert.assertTrue(PluginApi.compatible("0.4.17"))
         org.junit.Assert.assertEquals(FailReason.entries.last(), FailReason.DECLINED)
         val old = object : PluginHost by NotHost {}
         org.junit.Assert.assertNull(old.sourceSettings("x", WatchId("w")))
@@ -37,8 +44,6 @@ class ApiSurfaceTest {
 
     // 0.4.19: conditions and calendars. Additive: an older plugin (0.4.17, 0.4.18) runs, the new calls have defaults.
     @Test fun conditionsAndCalendarsAreAdditive() {
-        org.junit.Assert.assertTrue(PluginApi.compatible("0.4.17"))
-        org.junit.Assert.assertTrue(PluginApi.compatible("0.4.18"))
         val old = object : PluginHost by NotHost {}
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (old.setCondition("x", true) as PluginResult.Failed).reason)
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (old.publishCalendar("x", "X", emptyList()) as PluginResult.Failed).reason)
@@ -52,7 +57,6 @@ class ApiSurfaceTest {
 
     // 0.4.20: actions. Additive: older plugins (0.4.17 to 0.4.19) run; a plugin without actions has none and says NOT_SUPPORTED.
     @Test fun actionsAreAdditive() {
-        for (v in listOf("0.4.17", "0.4.18", "0.4.19")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         val old = object : WatchPlugin by NoPlugin {}
         org.junit.Assert.assertEquals(emptyList<ActionSpec>(), old.actions)
         var r: Result<PluginResult<String>>? = null
@@ -67,7 +71,6 @@ class ApiSurfaceTest {
 
     // 0.4.21: triggers. Additive: older plugins (0.4.17 to 0.4.20) run; an older host says NOT_SUPPORTED, a plugin has none.
     @Test fun triggersAreAdditive() {
-        for (v in listOf("0.4.17", "0.4.18", "0.4.19", "0.4.20")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         val old = object : PluginHost by NotHost {}
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (old.fireTrigger("x") as PluginResult.Failed).reason)
         old.declareTriggers(listOf(TriggerSpec("x", "X")))
@@ -146,7 +149,6 @@ class ApiSurfaceTest {
 
     // 0.4.22: watch content. Additive: plugins of 0.4.17 to 0.4.21 run, the new call and member have defaults.
     @Test fun contentIsAdditive() {
-        for (v in listOf("0.4.17", "0.4.18", "0.4.19", "0.4.20", "0.4.21")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         val old = object : PluginHost by NotHost {}
         val r = kotlinx.coroutines.runBlocking { old.setContent(ContentSlots.FACE, WatchId("w"), "tide") }
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (r as PluginResult.Failed).reason)
@@ -158,7 +160,6 @@ class ApiSurfaceTest {
 
     // 0.4.24: workout routes. Additive: plugins of 0.4.17 to 0.4.23 run, an older host says NOT_SUPPORTED, "everything" never has routes.
     @Test fun routesAreAdditiveAndNamedOnTheirOwn() {
-        for (v in listOf("0.4.17", "0.4.20", "0.4.23")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         val old = object : PluginHost by NotHost {}
         val r = kotlinx.coroutines.runBlocking { old.workoutRoute(WatchId("w"), java.time.Instant.EPOCH, java.time.Instant.EPOCH) }
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (r as PluginResult.Failed).reason)
@@ -168,7 +169,6 @@ class ApiSurfaceTest {
 
     // 0.4.26: live workout positions and the workout card. Additive: plugins of 0.4.17 to 0.4.25 run; the location is named on its own.
     @Test fun workoutLocationAndCardAreAdditive() {
-        for (v in listOf("0.4.17", "0.4.24", "0.4.25")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         org.junit.Assert.assertFalse(DataUse.WORKOUT_LOCATION in DataUse.ALL)
         org.junit.Assert.assertFalse(DataUse.WORKOUT_LOCATION in DataUse.WATCH)
         val ui = object : PluginUi { @androidx.compose.runtime.Composable override fun SettingsScreen(onBack: () -> Unit) {} }
@@ -178,7 +178,6 @@ class ApiSurfaceTest {
 
     // 0.4.27: food entries, field blocks, hourly energy. Additive: plugins of 0.4.17 to 0.4.26 run; food is named on its own; an older host says NOT_SUPPORTED.
     @Test fun foodAndFieldsAreAdditive() {
-        for (v in listOf("0.4.17", "0.4.25", "0.4.26")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         org.junit.Assert.assertFalse(DataUse.FOOD in DataUse.ALL)
         org.junit.Assert.assertFalse(DataUse.FOOD in DataUse.WATCH)
         org.junit.Assert.assertFalse(Control.FOOD in Control.ALL)
@@ -189,6 +188,12 @@ class ApiSurfaceTest {
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (r as PluginResult.Failed).reason)
         org.junit.Assert.assertNull(HourRecord(java.time.LocalDateTime.MIN).kcal)
         org.junit.Assert.assertNull(DayRecord(java.time.LocalDate.MIN).eatenKcal)
+    }
+
+    // 0.4.28: the health values of today named. Additive: plugins of 0.4.17 to 0.4.27 run.
+    @Test fun healthOfTodayIsAdditive() {
+        org.junit.Assert.assertTrue("health.kcal_today" in ContextNames.HEALTH_TODAY)
+        org.junit.Assert.assertFalse(ContextNames.HEALTH_RECORDED_AT in ContextNames.HEALTH_TODAY)
     }
 
     @Test fun thePluginTellsAboutItself() {

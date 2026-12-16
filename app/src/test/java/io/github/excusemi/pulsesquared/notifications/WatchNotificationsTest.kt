@@ -3,6 +3,9 @@ package io.github.excusemi.pulsesquared.notifications
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.avmedia.gshockapi.AppNotification
 import org.avmedia.gshockapi.NotificationType
@@ -93,15 +96,98 @@ class WatchNotificationsTest {
         assertEquals(NotificationType.CALENDAR, sent[1].type)
         assertEquals(firstIds, sent.map { it.id })
         assertEquals("Notifications after the new link: 2 current, 2 of 2 sent (skipped: none); alert: none: the newest is not new since the watch's last update", lines.last())
-        assertTrue(lines.contains("Notification list resync after the new link: 2 items still current on the phone sent again under their own ids (all silent; the watch's list is empty after a link drop)"))
+        assertTrue(lines.contains("Notification list resync after the new link: 2 items still current on the phone sent again under their own ids, each deleted under its id first so a list the watch kept holds it once (all silent)"))
+        // Each deleted under its own id before it went out again: a list the watch kept over the drop holds it once.
+        assertEquals(firstIds, deleted)
         // A second start command on that link: nothing more.
         sent.clear()
+        deleted.clear()
         w.start()
         assertTrue(sent.isEmpty())
+        assertTrue(deleted.isEmpty())
         // A second link-up: the same ids again.
         w.linkEnded()
         w.start()
         assertEquals(firstIds, sent.map { it.id })
+        assertEquals(firstIds, deleted)
+    }
+
+    @Test
+    fun oneWhoseMomentPassedIsNotSentAgain(): Unit = runBlocking {
+        val w = watch()
+        // A message about 09:40 (its end as a plugin message's deadline comes, with the send's coroutine), and one with no end.
+        kotlinx.coroutines.withContext(NotificationUntil(at(9, 40))) { w.send(n("hail soon")) }
+        w.send(n("note"))
+        val ids = sent.map { it.id }
+        w.linkEnded()
+        sent.clear()
+        // A new link before its moment: both go out again.
+        clock = at(9, 30)
+        w.start()
+        assertEquals(listOf("hail soon", "note"), sent.map { it.title })
+        // After its moment, on the same link: deleted on the watch and off the kept list.
+        sent.clear()
+        deleted.clear()
+        clock = at(9, 41)
+        w.start()
+        assertEquals(listOf(ids[0]), deleted)
+        assertTrue(lines.contains("Notifications: 1 kept one whose moment passed (a rain time, an event's start, 12 h without one) not sent again, 1 deleted on the watch"))
+        // A new link after it: only the one with no end goes out again.
+        w.linkEnded()
+        w.start()
+        assertEquals(listOf("note"), sent.map { it.title })
+    }
+
+    @Test
+    fun anOwnMessageWithNoEndExpiresAfter12Hours(): Unit = runBlocking {
+        val w = watch()
+        clock = at(8)
+        w.send(n("rain at 14:00"))
+        clock = at(10)
+        w.send(n("pollen high"))
+        w.linkEnded()
+        sent.clear()
+        // 12 h after the first: it is over and not sent again; the later one still is.
+        clock = at(20, 1)
+        w.start()
+        assertEquals(listOf("pollen high"), sent.map { it.title })
+        assertTrue(lines.contains("Notifications: 1 kept one whose moment passed (a rain time, an event's start, 12 h without one) not sent again"))
+        assertEquals(listOf("pollen high"), WatchNotificationList(mem).load().map { it.title })
+    }
+
+    @Test
+    fun aPhoneNotificationDoesNotExpireByAge(): Unit = runBlocking {
+        val w = watch()
+        clock = at(7)
+        phone = listOf(p("chat", at(7)))
+        w.linkEnded()
+        w.start()
+        w.linkEnded()
+        sent.clear()
+        clock = at(20)
+        w.start()
+        assertEquals(listOf("chat"), sent.map { it.title })
+    }
+
+    @Test
+    fun theSameOwnMessageIsSentAgainOnceTheNewest(): Unit = runBlocking {
+        val w = watch()
+        clock = at(13, 55)
+        w.send(n("rain at 14:00"))
+        clock = at(13, 57)
+        w.send(n("rain at 14:00"))
+        clock = at(14, 0)
+        w.send(n("rain at 14:00"))
+        w.send(n("pollen high"))
+        val newest = sent[2].id
+        w.linkEnded()
+        sent.clear()
+        clock = at(16)
+        w.start()
+        assertEquals(listOf("rain at 14:00", "pollen high"), sent.map { it.title })
+        assertEquals(newest, sent[0].id)
+        // The older copies are off the kept list.
+        assertEquals(2, WatchNotificationList(mem).load().size)
     }
 
     @Test
@@ -319,6 +405,210 @@ class WatchNotificationsTest {
         val plan = ResendPlan.plan(emptyList(), listOf(p("new", at(12))), at(12), zone, 0L, true)
         assertEquals("none: the watch's last update time is not known yet", plan.alertWhy)
         assertFalse(plan.send.single().alert)
+    }
+
+    /**
+     * 14:00 the phone is in use: a chat message posted on a link that is up is left out (Not while I use the phone).
+     * 14:10 the link drops after a LifeLog read and is back 4 s later: the message goes to the list silently, it did
+     * not arrive while the link was down. Same for one dropped by a pause.
+     */
+    @Test
+    fun oneLeftOutWhenItWasPostedOnALinkThatWasUpNeverAlertsLater(): Unit = runBlocking {
+        val w = watch()
+        WatchNotificationList(mem).setLastUpdate(at(13))
+        clock = at(14)
+        val chat = p("chat", at(14), i = 7)
+        w.leftOutOnPost(chat.key)
+        clock = at(14, 10)
+        w.linkEnded()
+        phone = listOf(chat)
+        w.start()
+        assertEquals(listOf("chat" to false), sent.map { it.title to it.alert })
+        assertTrue(lines.last(), lines.last().endsWith("alert: none: the newest was left out when it was posted, the link was up then"))
+        // A pause until the end of the night: dropped then, silent on the first link after it.
+        NotificationPause.clock = { at(23) }
+        NotificationPause.pause(at(23, 59))
+        try {
+            assertEquals(NotificationSender.Outcome.EMPTY, w.send(n("night", NotificationType.MESSAGE, key = "0|com.chat|8|null|10")))
+        } finally { NotificationPause.reset() }
+        w.linkEnded()
+        phone = listOf(chat, p("night", at(23), i = 8))
+        sent.clear()
+        clock = at(23, 59)
+        w.start()
+        assertEquals(listOf("chat" to false, "night" to false), sent.map { it.title to it.alert })
+        // Removed on the phone: forgotten; a later post of the same key that is sent is new again.
+        w.removed("0|com.chat|8|null|10")
+        assertFalse("0|com.chat|8|null|10" in WatchNotificationList(mem).leftOut())
+    }
+
+    /** A status bar notification posted 23:50 stays on the watch past midnight: not sent again under a new id. */
+    @Test
+    fun afterMidnightOneStillOnTheWatchIsNotSentAgainOnALinkThatLasts(): Unit = runBlocking {
+        val w = watch()
+        val key = "0|com.chat|9|null|10"
+        clock = at(23, 50, day = 1)
+        w.send(n("late", NotificationType.MESSAGE, key = key))
+        val id = sent.single().id
+        phone = listOf(PhoneNow(key, n("late", NotificationType.MESSAGE), at(23, 50, day = 1)))
+        sent.clear()
+        for ((h, m) in listOf(0 to 10, 0 to 26, 0 to 42, 0 to 58)) {
+            clock = at(h, m, day = 2)
+            w.start()
+        }
+        assertTrue(sent.map { it.title to it.id }.toString(), sent.isEmpty())
+        // The next link (still in the status bar, posted yesterday): sent again silently under the same id.
+        w.linkEnded()
+        clock = at(7, day = 2)
+        w.start()
+        assertEquals(listOf(id to false), sent.map { it.id to it.alert })
+    }
+
+    /**
+     * Five to send after a new link, the newest arrived while the link was down; the link drops after the second. The
+     * next link still alerts for it: the watch's last update is not moved by a run broken half way.
+     */
+    /**
+     * The link ends while the third of five waits on its write: the run stops there, says once it was cancelled with
+     * the two sent, never reports them as sent, and the watch's last update stays.
+     */
+    @Test
+    fun aResyncStopsWhenItsLinkEnds(): Unit = runBlocking {
+        WatchNotificationList(mem).setLastUpdate(at(1))
+        phone = (0 until 5).map { p("old$it", at(0, 10 + it), i = it) }
+        val third = CompletableDeferred<Unit>()
+        var count = 0
+        val w = WatchNotifications(
+            WatchNotificationList(mem),
+            sendRaw = { sent += it; if (++count == 3) { third.complete(Unit); awaitCancellation() }; NotificationSender.Outcome.SENT },
+            deleteRaw = { NotificationSender.Outcome.SENT }, connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone },
+            gapMs = 0, phoneNow = { phone }, ready = { ready },
+        )
+        clock = at(2, 10)
+        w.linkEnded()
+        val run = launch { w.start() }
+        third.await()
+        connected = false
+        w.linkEnded()
+        run.join()
+        assertEquals(3, sent.size)
+        assertEquals("Notifications after the new link: cancelled because the link ended, 2 of 5 sent before it", lines.last())
+        assertEquals(1, lines.count { it.startsWith("Notifications after the new link") })
+        assertEquals(at(1), WatchNotificationList(mem).lastUpdate())
+    }
+
+    /**
+     * One sent again under its own id goes as one unit, its delete and then it: no separate delete that could stay on
+     * the watch alone when the watch pauses notifications right after it.
+     */
+    @Test
+    fun anItemSentAgainIsItsDeleteAndItAsOneUnit(): Unit = runBlocking {
+        val units = mutableListOf<String>()
+        val w = WatchNotifications(
+            WatchNotificationList(mem), sendRaw = { sent += it; NotificationSender.Outcome.SENT }, deleteRaw = { deleted += it; NotificationSender.Outcome.SENT },
+            connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
+            phoneNow = { phone }, ready = { ready },
+            replaceRaw = { units += "delete ${it.id}, add ${it.id}"; NotificationSender.Outcome.SENT },
+        )
+        w.send(n("first"))
+        w.send(n("second"))
+        val ids = sent.map { it.id }
+        sent.clear()
+        w.linkEnded()
+        w.start()
+        assertEquals(ids.map { "delete $it, add $it" }, units)
+        assertTrue(sent.isEmpty())
+        assertTrue(deleted.isEmpty())
+        assertTrue(lines.last(), lines.last().startsWith("Notifications after the new link: 2 current, 2 of 2 sent"))
+    }
+
+    /**
+     * The watch pauses notifications after a resync's delete and never says start again; the link ends. The held unit
+     * is cancelled with the run (nothing of it goes out later), and the next link's resync sends its delete and then
+     * it, once, with nothing of the old run ahead of it.
+     */
+    @Test
+    fun aUnitHeldWhenTheLinkEndsIsDroppedAndTheNextLinkSendsItInOrder(): Unit = runBlocking {
+        val wire = mutableListOf<String>()
+        var paused = true
+        var dropped = 0
+        val waiting = CompletableDeferred<Unit>()
+        val w = WatchNotifications(
+            WatchNotificationList(mem), sendRaw = { sent += it; wire += "add ${it.id}"; NotificationSender.Outcome.SENT },
+            deleteRaw = { NotificationSender.Outcome.SENT },
+            connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
+            phoneNow = { phone }, ready = { ready },
+            replaceRaw = {
+                if (paused) {
+                    waiting.complete(Unit)
+                    try { awaitCancellation() } finally { dropped++ }
+                }
+                wire += "delete ${it.id}"; wire += "add ${it.id}"; NotificationSender.Outcome.SENT
+            },
+        )
+        w.send(n("reminder"))
+        val id = sent.single().id
+        wire.clear()
+        w.linkEnded()
+        val run = launch { w.start() }
+        waiting.await()
+        connected = false
+        w.linkEnded()
+        run.join()
+        assertEquals(1, dropped)
+        assertEquals("Notifications after the new link: cancelled because the link ended, 0 of 1 sent before it", lines.last())
+        // The next link: the watch allows notifications again.
+        paused = false
+        connected = true
+        w.start()
+        assertEquals(listOf("delete $id", "add $id"), wire)
+        assertTrue(lines.last(), lines.last().startsWith("Notifications after the new link: 1 current, 1 of 1 sent"))
+    }
+
+    /** Two start commands at once on one watch: one resync, each item once. */
+    @Test
+    fun twoStartsAtOnceRunOneResync(): Unit = runBlocking {
+        val units = mutableListOf<Int>()
+        val gate = CompletableDeferred<Unit>()
+        val w = WatchNotifications(
+            WatchNotificationList(mem), sendRaw = { sent += it; NotificationSender.Outcome.SENT }, deleteRaw = { NotificationSender.Outcome.SENT },
+            connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
+            phoneNow = { phone }, ready = { ready },
+            replaceRaw = { gate.await(); units += it.id; NotificationSender.Outcome.SENT },
+        )
+        w.send(n("only"))
+        val id = sent.single().id
+        w.linkEnded()
+        val a = launch { w.start() }
+        val b = launch { w.start() }
+        kotlinx.coroutines.yield()
+        gate.complete(Unit)
+        a.join(); b.join()
+        assertEquals(listOf(id), units)
+        assertEquals(1, lines.count { it.startsWith("Notification list resync after the new link") })
+    }
+
+    @Test
+    fun aRunBrokenHalfWayKeepsTheAlertForTheNextLink(): Unit = runBlocking {
+        WatchNotificationList(mem).setLastUpdate(at(1))
+        val w = watch()
+        phone = (0 until 4).map { p("old$it", at(0, 10 + it), i = it) } + p("new", at(2, 5), i = 9)
+        var count = 0
+        val broken = WatchNotifications(
+            WatchNotificationList(mem), sendRaw = { sent += it; if (++count > 2) NotificationSender.Outcome.WRITE_FAILED else NotificationSender.Outcome.SENT },
+            deleteRaw = { NotificationSender.Outcome.SENT }, connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone },
+            gapMs = 0, phoneNow = { phone }, ready = { ready },
+        )
+        clock = at(2, 10)
+        broken.linkEnded()
+        broken.start()
+        assertTrue(lines.last(), lines.last().startsWith("Notifications after the new link: 5 current, 2 of 5 sent"))
+        w.linkEnded()
+        sent.clear()
+        clock = at(2, 11)
+        w.start()
+        assertEquals("new" to true, sent.last().let { it.title to it.alert })
+        assertTrue(lines.last(), lines.last().endsWith("alert: the newest, it arrived while the link was down"))
     }
 
     @Test

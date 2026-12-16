@@ -35,12 +35,6 @@ class ProviderRegistry {
 
     fun provider(id: ProviderId): Provider? = _all.value.firstOrNull { it.id == id }
 
-    /** The source [key] names exactly; null for an unknown one. */
-    fun source(key: String): SourceRef? {
-        val p = provider(SourceKeys.provider(key)) ?: return null
-        return p.source(SourceKeys.source(key))?.let { SourceRef(p, it) }
-    }
-
     /** Every condition (fact) of every provider that is on, in the registry's order. */
     fun conditions(): List<ConditionRef> = _all.value.filter { it.state == ProviderState.ON }.flatMap { p -> p.conditions.map { ConditionRef(p, it) } }
 
@@ -56,7 +50,7 @@ class ProviderRegistry {
     /** Every action of every provider that is on, in the registry's order. */
     fun actions(): List<ActionRef> = _all.value.filter { it.state == ProviderState.ON }.flatMap { p -> p.actions.map { ActionRef(p, it) } }
 
-    /** The action [key] names, its provider on or off (a binding shows "Plugin off"); null for an unknown one. */
+    /** The action [key] names, its provider on or off ; null for an unknown one. */
     fun action(key: String): ActionRef? {
         val p = provider(SourceKeys.provider(key)) ?: return null
         return p.actions.firstOrNull { it.id == SourceKeys.source(key) }?.let { ActionRef(p, it) }
@@ -65,14 +59,11 @@ class ProviderRegistry {
     /** Every trigger of every provider that is on, in the registry's order. */
     fun triggers(): List<TriggerRef> = _all.value.filter { it.state == ProviderState.ON }.flatMap { p -> p.triggers.map { TriggerRef(p, it) } }
 
-    /** The trigger [key] names, its provider on or off (a binding shows "Plugin off"); null for an unknown one. */
+    /** The trigger [key] names, its provider on or off ; null for an unknown one. */
     fun trigger(key: String): TriggerRef? {
         val p = provider(SourceKeys.provider(key)) ?: return null
         return p.triggers.firstOrNull { it.id == SourceKeys.source(key) }?.let { TriggerRef(p, it) }
     }
-
-    /** Every source of every provider. */
-    fun sources(): List<SourceRef> = _all.value.flatMap { p -> p.sources.map { SourceRef(p, it) } }
 
     private fun order(id: ProviderId) = when (id) {
         ProviderId.PHONE -> 0

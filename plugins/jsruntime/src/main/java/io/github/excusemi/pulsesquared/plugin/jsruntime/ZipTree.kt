@@ -11,8 +11,10 @@ import java.util.zip.ZipInputStream
  */
 object ZipTree {
     const val MAX_ENTRIES = 400
-    const val MAX_TOTAL = 2 * 1024 * 1024
-    const val MAX_ENTRY = 512 * 1024
+    /** Bytes in all (and a repository's zip at most, [Channels.MAX_ZIP]): room for several plugins of [PluginTree.MAX_PLUGIN_BYTES]. */
+    const val MAX_TOTAL = 8 * 1024 * 1024
+    /** One file at most: over a plugin's own limit ([PluginTree.MAX_PLUGIN_BYTES]), so a plugin too big is named as such by its scan. */
+    const val MAX_ENTRY = 1024 * 1024
 
     sealed interface Result {
         data class Ok(val tree: Map<String, ByteArray>) : Result

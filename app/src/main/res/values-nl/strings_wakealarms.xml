@@ -3,14 +3,15 @@
     <string name="wakealarm_title">Je wekkers</string>
     <string name="wakealarm_add">Wekker toevoegen</string>
     <string name="wakealarm_none">Nog geen wekkers. Voeg er een toe en het horloge wekt je.</string>
-    <string name="wakealarm_not_written">De alarmen van het horloge zijn niet bijgewerkt. Wachten op het horloge.</string>
+    <string name="wakealarm_not_written">De wekkers van het horloge zijn niet bijgewerkt. Wachten op het horloge.</string>
     <string name="wakealarm_appt_short">Afspraak</string>
     <string name="wakealarm_next">Volgende: %1$s</string>
     <string name="wakealarm_next_none">Geen wekker in de komende twee weken</string>
     <string name="wakealarm_level_watch">Alleen horloge</string>
     <string name="wakealarm_level_phone">Horloge, dan telefoon</string>
     <string name="wakealarm_level_watch_sub">Stil voor anderen: het horloge wekt je en trilt</string>
-    <string name="wakealarm_level_phone_sub">5 min na de tijd nog in slaap: de telefoon gaat luid af</string>
+    <string name="wakealarm_level_phone_sub">%1$d min na de tijd nog in slaap: de telefoon gaat luid af</string>
+    <string name="wakealarm_level_phone_never_sub">De telefoon gaat niet luid af: Telefoon gaat af na staat op Nooit</string>
     <plurals name="wakealarm_before_appt">
         <item quantity="one">%1$d min voor 1e afspraak</item>
         <item quantity="other">%1$d min voor 1e afspraak</item>

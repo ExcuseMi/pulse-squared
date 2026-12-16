@@ -106,8 +106,10 @@ class S10LegacyAndOneWatchTest {
         assertTrue(first.filter { it.kind in work }.all { it.watch == null || it.watch == "H1" })
         // Only the one let-go the day asks for.
         assertEquals(listOf("H1"), first.filter { it.kind == Kind.LET_GO }.map { it.watch })
-        // The App log's lines (App and Watch) are the same both days.
+        // The App log's lines (App and Watch) are the same both days. "Quiet night: on" is said once when the night
+        // begins (by the wall clock), so a run at night has it on the first day only: left out of the comparison.
         fun appLog(trace: List<TwoWatches.Effect>) = trace.filter { it.kind == Kind.LOG && (it.what.startsWith("App: ") || it.what.startsWith("Watch: ")) }
+            .filterNot { it.what.startsWith("App: Quiet night:") }
             .map { normal(it).what.lines().first() }.sorted()
         assertEquals(appLog(first), appLog(second))
     }

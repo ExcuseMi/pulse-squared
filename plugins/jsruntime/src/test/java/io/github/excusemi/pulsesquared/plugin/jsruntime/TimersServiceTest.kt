@@ -9,7 +9,6 @@ import io.github.excusemi.pulsesquared.plugin.api.PairedWatch
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -33,12 +32,12 @@ class TimersServiceTest {
         version: 0.1.0
         spi: ${PluginApi.VERSION}
         permissions:
-          actions: [watch.notify]
+          actions: [watch.setSetting:note]
           timers: $timers
         """.trimIndent(),
     ) as ManifestResult.Ok).manifest
 
-    private fun runner(code: String, approved: Set<String> = setOf("timers", "watch.notify"), m: Manifest = manifest()) =
+    private fun runner(code: String, approved: Set<String> = setOf("timers", "watch.setSetting:note"), m: Manifest = manifest()) =
         UserPluginRunner(m, code, approved, QuickJsEngine())
 
     @Test fun theScheduleOfEveryAndAt() {
@@ -54,10 +53,21 @@ class TimersServiceTest {
         assertEquals(JsTimers.Verdict.RUN, JsTimers.verdict(every, ms("2026-11-26T06:00"), ms("2026-11-26T09:00"), zone))
     }
 
+    @Test fun everyRunsAtTheWakeUpItsIntervalAfterThePreviousOne() {
+        // Last run stamped 2 s after a wake-up; the next wake-up comes 15 minutes after that one: due, not 15 min later.
+        val every = JsTimers.parse("1", "every", "15")
+        val wake = ms("2026-11-26T10:00")
+        assertEquals(JsTimers.Verdict.RUN, JsTimers.verdict(every, wake + 2_000, wake + 15 * 60_000L, zone))
+        assertEquals(JsTimers.Verdict.WAIT, JsTimers.verdict(every, wake + 2_000, wake + 10 * 60_000L, zone))
+        // A daily one keeps its time.
+        val at = JsTimers.parse("2", "at", "07:30")
+        assertEquals(JsTimers.Verdict.WAIT, JsTimers.verdict(at, ms("2026-11-26T06:00"), ms("2026-11-26T07:29") + 30_000, zone))
+    }
+
     @Test fun withoutThePermissionTheTopLevelFailsWithTheReason() = runBlocking {
         val code = "every(15, () => log('tick'));"
         assertEquals("not in manifest.yaml: timers", runner(code, m = manifest(timers = false)).start()?.message)
-        assertEquals("not approved: timers", runner(code, approved = setOf("watch.notify")).start()?.message)
+        assertEquals("not approved: timers", runner(code, approved = setOf("watch.setSetting:note")).start()?.message)
         assertEquals(null, runner(code).start())
     }
 
@@ -79,14 +89,14 @@ class TimersServiceTest {
         assertTrue(r.timers.isEmpty())
     }
 
-    private fun stored(code: String, approved: Set<String> = setOf("timers", "watch.notify")) = StoredPlugin(
+    private fun stored(code: String, approved: Set<String> = setOf("timers", "watch.setSetting:note")) = StoredPlugin(
         "ticker", PluginFiles(mapOf(Manifest.FILE to """
             id: ticker
             name: Ticker
             version: 0.1.0
             spi: ${PluginApi.VERSION}
             permissions:
-              actions: [watch.notify]
+              actions: [watch.setSetting:note]
               timers: true
         """.trimIndent(), "index.js" to code)), on = true, approved = approved,
     )
@@ -94,7 +104,7 @@ class TimersServiceTest {
     @Test fun aTimerRunsAtTheWakeUpAfterItsIntervalOnceAndKeepsItsPaceAcrossARestart() = runBlocking {
         var now = ms("2026-11-26T10:00")
         val host = FakeHost().also { it.localeNow = it.localeNow.copy(timeZone = zone.id) }
-        UserPluginStore(host.storage()).save(stored("every(15, () => { log('tick'); watch.notify('Ticker', 'tick', { reason: 'timer' }); });"))
+        UserPluginStore(host.storage()).save(stored("every(15, () => { log('tick'); watch.setSetting('note', 'tick', { reason: 'timer' }); });"))
         val rt = JsRuntimePlugin(QuickJsEngine()) { now }
         rt.activate(host)
         // A plugin with a timer asks the app for background wake-ups.
@@ -111,7 +121,7 @@ class TimersServiceTest {
         assertTrue(runs.single().lines.toString(), "log: tick" in runs.single().lines)
         // Its action is about the watch connected now.
         assertEquals(w, host.writes.single().watch)
-        assertEquals("tick", (host.writes.single().what as WatchNotification).text)
+        assertEquals("tick", host.writes.single().note)
         rt.deactivate()
 
         // After a restart 5 minutes later it keeps its pace: not at once, at 15 minutes after its last run.
@@ -129,7 +139,7 @@ class TimersServiceTest {
     @Test fun aTimerWithNoWatchConnectedSendsNothing() = runBlocking {
         var now = ms("2026-11-26T10:00")
         val host = FakeHost()
-        UserPluginStore(host.storage()).save(stored("every(15, () => watch.notify('Ticker', 'tick', { reason: 'timer' }));"))
+        UserPluginStore(host.storage()).save(stored("every(15, () => watch.setSetting('note', 'tick', { reason: 'timer' }));"))
         val rt = JsRuntimePlugin(QuickJsEngine()) { now }
         rt.activate(host)
         now += 15 * 60_000L
@@ -169,14 +179,14 @@ class TimersServiceTest {
 
     @Test fun afterIsRefusedAtTheTopLevelWithoutThePermissionWithBadInputAndAFifthWaiting() = runBlocking {
         assertEquals("after(): only inside a handler or timer, not at the top level", runner("after(1000, () => {});").start()?.message)
-        fun tries(code: String, approved: Set<String> = setOf("timers", "watch.notify"), m: Manifest = manifest()): List<String> = runBlocking {
+        fun tries(code: String, approved: Set<String> = setOf("timers", "watch.setSetting:note"), m: Manifest = manifest()): List<String> = runBlocking {
             val r = runner("on('LOCALE_CHANGED', () => { $code });", approved, m)
             assertEquals(null, r.start())
             r.handle("LOCALE_CHANGED", "{\"kind\":\"LOCALE_CHANGED\"}")!!.let { out -> out.logs + out.delays.map { it.describe() } }.also { r.close() }
         }
         val one = "try { after(1000, () => {}); log('set'); } catch (e) { log(e.message); }"
         assertEquals(listOf("not in manifest.yaml: timers"), tries(one, m = manifest(timers = false)))
-        assertEquals(listOf("not approved: timers"), tries(one, approved = setOf("watch.notify")))
+        assertEquals(listOf("not approved: timers"), tries(one, approved = setOf("watch.setSetting:note")))
         val bad = listOf("999", "900001", "1500.5", "'soon'").map { "try { after($it, () => {}); } catch (e) { log(e.message); }" }
         assertEquals(List(4) { "after(ms): whole milliseconds from 1000 to 900000" }, tries(bad.joinToString(" ")))
         assertEquals(listOf("after(ms, fn): a delay and a function"), tries("try { after(1000, 'later'); } catch (e) { log(e.message); }"))
@@ -196,16 +206,16 @@ class TimersServiceTest {
             spi: ${PluginApi.VERSION}
             permissions:
               events: [WATCH_BUTTON_PRESSED]
-              actions: [watch.notify]
+              actions: [watch.setSetting:note]
               timers: true
-        """.trimIndent(), "index.js" to code)), on = true, approved = setOf("timers", "watch.notify", "event:WATCH_BUTTON_PRESSED"),
+        """.trimIndent(), "index.js" to code)), on = true, approved = setOf("timers", "watch.setSetting:note", "event:WATCH_BUTTON_PRESSED"),
     )
 
     private fun until(what: () -> Boolean) { val end = System.currentTimeMillis() + 5_000; while (!what() && System.currentTimeMillis() < end) Thread.sleep(10) }
 
     @Test fun afterRunsOnceAsACallOfItsOwnAboutTheWatchOfTheCallThatSetIt() = runBlocking {
         val host = FakeHost()
-        UserPluginStore(host.storage()).save(pressPlugin("on('WATCH_BUTTON_PRESSED', () => { const n = 2; after(5000, () => watch.notify('Ticker', 'later ' + n, { reason: 'after' })); });"))
+        UserPluginStore(host.storage()).save(pressPlugin("on('WATCH_BUTTON_PRESSED', () => { const n = 2; after(5000, () => watch.setSetting('note', 'later ' + n, { reason: 'after' })); });"))
         val rt = JsRuntimePlugin(QuickJsEngine()) { 1L }
         val gate = CompletableDeferred<Unit>()
         val asked = java.util.concurrent.CopyOnWriteArrayList<Long>()
@@ -222,7 +232,7 @@ class TimersServiceTest {
         until { host.writes.isNotEmpty() }
         val write = host.writes.single()
         assertEquals(w, write.watch)
-        assertEquals("later 2", (write.what as WatchNotification).text)
+        assertEquals("later 2", write.note)
         // Caused by the press, as the code after an await.
         assertEquals("e1", write.context?.causedBy)
         until { rt.views["ticker"]!!.runs.size == 2 }
@@ -232,7 +242,7 @@ class TimersServiceTest {
 
     @Test fun aDelayIsLostWhenThePluginStops() = runBlocking {
         val host = FakeHost()
-        UserPluginStore(host.storage()).save(pressPlugin("on('WATCH_BUTTON_PRESSED', () => after(1000, () => watch.notify('Ticker', 'later', { reason: 'after' })));"))
+        UserPluginStore(host.storage()).save(pressPlugin("on('WATCH_BUTTON_PRESSED', () => after(1000, () => watch.setSetting('note', 'later', { reason: 'after' })));"))
         val rt = JsRuntimePlugin(QuickJsEngine()) { 1L }
         val gate = CompletableDeferred<Unit>()
         val asked = java.util.concurrent.CopyOnWriteArrayList<Long>()

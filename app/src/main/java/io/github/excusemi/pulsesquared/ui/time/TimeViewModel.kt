@@ -101,6 +101,10 @@ class TimeViewModel @Inject constructor(
                 _state.update { it.copy(isSendingTime = true) }
                 viewModelScope.launch {
                     runCatching {
+                        // The person's own ask: it goes in the quiet night too (one "allowed" line then), as every time path asks.
+                        io.github.excusemi.pulsesquared.time.NightTime.allows(io.github.excusemi.pulsesquared.time.NightTime.Cause.PERSON_ASKED,
+                            runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() }.getOrDefault(""),
+                            io.github.excusemi.pulsesquared.time.TimeReasons.TIME_PAGE)
                         watchTimeUpdater.updateTime(io.github.excusemi.pulsesquared.time.TimeReasons.TIME_PAGE)
                         readState() // wait for the read-back, so the button stays disabled until it's done
                     }.onFailure { e ->

@@ -36,6 +36,29 @@ object EventText {
     const val MODEL = "model"
     const val VARIANT = "variant"
     const val WHAT = "what"
+    /** A [WHAT] that reads in the shown language: its string resource's key and arguments (JSON), [what]. */
+    const val WHAT_KEY = "what_key"
+    const val WHAT_ARGS = "what_args"
+    /** An argument of [WHAT_ARGS] that is itself a string resource: "@string/bind_act_buzz". */
+    const val REF = "@string/"
+
+    /**
+     * A command's [WHAT] fields: [english] (the App log, the plugins) and the resource [key] with [args], so Recent
+     * says it in the language it is shown in, not the one it was stored in. An arg [REF]+key is that resource's text.
+     */
+    fun what(english: String, key: String, args: List<Any>): Map<String, EventField> = mapOf(
+        WHAT to EventField(english),
+        WHAT_KEY to EventField(key),
+        WHAT_ARGS to EventField(com.google.gson.Gson().toJson(args)),
+    )
+
+    /** A command's [WHAT] in [w]'s language: through its key when it has one, else as stored. */
+    fun whatWords(f: Map<String, EventField>, w: Words): String {
+        val english = text(f[WHAT])
+        val key = f[WHAT_KEY]?.value as? String ?: return english
+        val args = runCatching { com.google.gson.Gson().fromJson(text(f[WHAT_ARGS]), List::class.java) }.getOrNull() ?: return english
+        return w.stored(key, args, english)
+    }
     const val STEPS_TODAY = "steps_today"
     const val STEPS_ADDED = "steps_added"
     const val NIGHT_MINUTES = "night_minutes"
@@ -90,7 +113,7 @@ object EventText {
             EventKind.WATCH_SETTING_CHANGE_DONE, EventKind.WATCH_SETTING_CHANGE_FAILED ->
                 RecentWords.settingsLine(f - RecentWords.DELIVERED, o, delivered, w)
             EventKind.WATCH_NOTIFICATION_DONE, EventKind.WATCH_NOTIFICATION_FAILED -> RecentWords.jobLine(w.t("recent_what_notification", "notification"), o, delivered, w)
-            EventKind.WATCH_COMMAND_DONE, EventKind.WATCH_COMMAND_FAILED -> RecentWords.jobLine(text(f[WHAT]), o, delivered, w)
+            EventKind.WATCH_COMMAND_DONE, EventKind.WATCH_COMMAND_FAILED -> RecentWords.jobLine(whatWords(f, w), o, delivered, w)
             EventKind.PLUGIN_ERROR_RECEIVED, EventKind.PLUGIN_STATUS_CHANGED ->
                 if (f[HOST_FAILED]?.value == true) w.t("recent_plugin_failed", "Something went wrong in this plugin") else text(f[MESSAGE])
             EventKind.APP_ERROR_RECEIVED -> if (e.actor.name == "App") text(f[MESSAGE]) else "${e.actor.name}: ${text(f[MESSAGE])}"

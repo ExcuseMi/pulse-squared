@@ -149,18 +149,8 @@ object LcdScreens {
     const val GRAPH_NOW = 67
     private const val PER_HOUR = 6
 
-    /** The 3586's six battery levels (the guide's charge table): HIGH, 4 to 1 bars, LOW. */
-    fun batteryLevel(percent: Int?): Int {
-        val p = percent ?: 100
-        return when {
-            p >= 90 -> 0
-            p >= 70 -> 1
-            p >= 50 -> 2
-            p >= 35 -> 3
-            p >= 25 -> 4
-            else -> 5
-        }
-    }
+    /** The 3586's six battery levels (the guide's charge table): HIGH, 4 to 1 bars, LOW (CHG shows as LOW), by the watch's own step. */
+    fun batteryLevel(percent: Int?): Int = (io.github.excusemi.pulsesquared.battery.BatteryScale.HIGH - io.github.excusemi.pulsesquared.battery.BatteryScale.step(percent ?: 100)).coerceIn(0, 5)
 
     /** A sun time as the top row writes it: "5:28" (12 hour, with the P mark after noon) or "20:30". */
     fun sunText(t: LocalTime, twelveHour: Boolean): Pair<String, Boolean> {

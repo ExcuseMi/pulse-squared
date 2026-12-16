@@ -211,7 +211,7 @@ private fun SettingRowBody(s: CatalogSetting, ui: CategoryUi, onChange: (String,
     if (s.id in SettingsCatalog.OWN_PAGE) {
         val link = LocalSettingLinks.current[s.id]
         io.github.excusemi.pulsesquared.ui.design.SwListRow(t.title(s), Modifier.testTag("setting:" + t.title(s)), subtitle = link?.line?.invoke(value) ?: subtitle,
-            onClick = link?.open ?: {})
+            opens = true, onClick = link?.open ?: {})
         return
     }
     // A setting a ready-made routine can set: the routine button on its row.

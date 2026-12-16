@@ -4,6 +4,7 @@ import androidx.room.Room
 import io.github.excusemi.pulsesquared.history.DayRow
 import io.github.excusemi.pulsesquared.history.HistoryBatch
 import io.github.excusemi.pulsesquared.history.HistoryDb
+import io.github.excusemi.pulsesquared.history.HistorySnapshot
 import io.github.excusemi.pulsesquared.history.HourRow
 import io.github.excusemi.pulsesquared.history.HrSlotRow
 import io.github.excusemi.pulsesquared.history.NightRow
@@ -113,18 +114,32 @@ class AppDataTransferTest {
         assertTrue(fresh.get("plugin.jsruntime.hello.files")!!.contains("log('hi')"))
         assertEquals("""{"count":"3"}""", fresh.get("plugin.jsruntime.hello.store"))
         assertNull(fresh.get("history.db@$w1"))
-        // A JS plugin comes back off and not approved; this phone's own state is not taken.
+        // A JS plugin comes back off and not approved; the backup's switch and approvals are kept aside for the
+        // runtime, which takes them only for the official repository's code.
         assertNull(fresh.get("plugin.jsruntime.hello.on"))
         assertNull(fresh.get("plugin.jsruntime.hello.approved"))
+        assertEquals("yes", fresh.get("plugin.jsruntime.hello.restored_on"))
+        assertEquals("net", fresh.get("plugin.jsruntime.hello.restored_approved"))
         assertNull(fresh.get("update_status"))
+    }
+
+    @Test fun aHistoryFileNameIsNoSecretToEnterAgain() {
+        val kv = Mem(linkedMapOf("history.db@$w2" to "health_history-0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.db", "units_miles" to "false"))
+        val content = AppDataTransfer.collect(kv, { db().dao() }, "0.1.99", 1L)
+        assertEquals(emptyList<String>(), content.manifest.leftOut)
+        assertFalse(content.settings.keys.any { it.startsWith("history.db@") })
+        assertEquals(listOf(w2), content.history.keys.toList())
+        assertEquals(ExportRules.Verdict.LEFT_OUT, ExportRules.verdict("history.db@$w2", "health_history-$w2.db"))
     }
 
     @Test fun theJsPluginStoresComeAlongAsTheirFilesAndOnlyThose() {
         val big = "{\"days\":\"" + "x".repeat(3 * 1024 * 1024) + "\"}"
         val content = AppDataTransfer.collect(phone(), { db().dao() }, "0.1.99", 1L)
-            .copy(pluginStores = mapOf("kcal.json" to big, "kcal@gshock-aabb.json" to "{}", "../evil.json" to "{}"))
+            .copy(pluginStores = mapOf("kcal.json" to big, "kcal@gshock-aabb.json" to "{}", "kcal.shared.json" to "{\"n\":\"1\"}",
+                "../evil.json" to "{}", "kcal.other.json" to "{}", "kcal.shared@x.json" to "{}"))
         val back = readOk(ByteArrayOutputStream().also { AppDataArchive.write(it, content) }.toByteArray()).pluginStores
-        assertEquals(setOf("kcal.json", "kcal@gshock-aabb.json"), back.keys)
+        assertEquals(setOf("kcal.json", "kcal@gshock-aabb.json", "kcal.shared.json"), back.keys)
+        assertEquals("{\"n\":\"1\"}", back["kcal.shared.json"])
         assertEquals(big, back["kcal.json"])
     }
 
@@ -161,6 +176,7 @@ class AppDataTransferTest {
         AppDataTransfer.apply(crafted, emptyMap(), here) { error("no history") }
         assertEquals(jwt, here.get("plugin.home_assistant_mqtt.ha.token"))
         assertNull(here.get("plugin.jsruntime.x.approved"))
+        assertEquals("net", here.get("plugin.jsruntime.x.restored_approved"))
         assertEquals("true", here.get("units_miles"))
     }
 
@@ -172,6 +188,110 @@ class AppDataTransferTest {
         AppDataTransfer.apply(content, mapOf(w1 to ImportMode.MERGE, w2 to ImportMode.REPLACE), Mem()) { if (it == w1) merged.dao() else replaced.dao() }
         assertEquals(listOf("2026-01-01", "2026-11-20", "2026-11-21"), merged.dao().allDays().map { it.date })
         assertEquals(emptyList<String>(), replaced.dao().allDays().map { it.date })
+    }
+
+    /**
+     * The phone has the watch linked again (a new install: a new random address, so a new id) and then restores the
+     * backup made with the watch at its old address: one watch, with the backup's history and values on the live link.
+     */
+    @Test fun aRestoreOntoThePhoneWithTheSameWatchLinkedGivesOneWatchWithItsHistory() {
+        val old = "AA:BB:CC:DD:06:3D"
+        val oldId = "gshock-aabbcc010203"      // decided at an earlier pairing, kept when it was paired again
+        val oldOwn = "gshock-aabbccdd063d"     // what the old address wrote under its own id before that
+        val live = "11:22:33:44:EA:86"
+        val liveId = "gshock-11223344ea86"
+        val here = Mem(linkedMapOf(
+            "DeviceAddresses" to live, "LastDeviceAddress" to live, "DeviceName_$live" to "CASIO GBX-H5600",
+            "watch.id.11223344EA86" to liveId, "battery@$liveId" to "83",
+        ))
+        val file = mapOf(
+            "DeviceAddresses" to old, "LastDeviceAddress" to old, "DeviceName_$old" to "CASIO GBX-H5600",
+            "WatchAlias_$old" to "Desk", "KeepConnected_$old" to "true",
+            "watch.id.AABBCCDD063D" to oldId, "watch.id.AABBCC010203" to oldId, "watch.removed.AABBCC010203" to "1\tCASIO GBX-H5600",
+            "battery@$oldId" to "80", "night_read@$oldId" to "x", "$oldId/wake_up.on" to "true", "lastTimeSync_$oldId" to "5",
+            "per_watch_owner" to oldId, "units_miles" to "false",
+        )
+        val content = AppDataContent(
+            ArchiveManifest(AppDataArchive.FORMAT, "0.1.99", 1L, emptyList(), file.size, 0, emptyList()), file,
+            mapOf(
+                oldId to HistorySnapshot(days = listOf(DayRow("2026-11-20", steps = 6420), DayRow("2026-11-21", steps = 7000))),
+                oldOwn to HistorySnapshot(days = listOf(DayRow("2026-11-19", steps = 12))),
+                old to HistorySnapshot(days = listOf(DayRow("2026-11-18", steps = 5))),
+            ),
+        )
+        val liveDb = db().also { it.dao().putDay(DayRow("2026-12-10", steps = 300)) }
+        val asked = HashSet<String>()
+
+        val joined = AppDataTransfer.apply(content, emptyMap(), here) { asked += it; liveDb.dao() }
+
+        // Every history of the file went to the live watch, its own day kept.
+        assertEquals(setOf(liveId), asked)
+        assertEquals(listOf("2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-12-10"), liveDb.dao().allDays().map { it.date })
+        assertEquals(setOf(oldId, oldOwn, old), joined.keys)
+        // One watch in the list, the live one; the old address names no watch.
+        assertEquals(live, here.get("DeviceAddresses"))
+        assertEquals("11:22:33:44:EA:86", here.get("LastDeviceAddress"))
+        assertEquals(liveId, here.get("watch.id.11223344EA86"))
+        assertNull(here.get("watch.id.AABBCCDD063D"))
+        assertTrue(here.keys().none { "watch.removed." in it })
+        // The values of the watch and of its address are the live watch's now.
+        assertEquals("Desk", here.get("WatchAlias_$live"))
+        assertEquals("true", here.get("KeepConnected_$live"))
+        assertEquals("x", here.get("night_read@$liveId"))
+        assertEquals("true", here.get("$liveId/wake_up.on"))
+        assertEquals("5", here.get("lastTimeSync_$liveId"))
+        assertEquals(liveId, here.get("per_watch_owner"))
+        assertEquals("false", here.get("units_miles"))
+        assertTrue(here.keys().toString(), here.keys().none { oldId in it || oldOwn in it || "AABBCCDD063D" in it || old in it })
+    }
+
+    /**
+     * Restore before linking: a fresh phone restores the backup, then pairs the watch under its new address. The
+     * backup's watch is marked restored (not linked here), the pairing joins it without asking, and the new address
+     * takes its id: one watch, with the backup's history.
+     */
+    @Test fun aRestoreBeforeTheFirstPairingGivesOneWatchWithItsHistory() {
+        val old = "AA:BB:CC:DD:06:3D"
+        val oldId = "gshock-aabbccdd063d"
+        val new = "11:22:33:44:EA:86"
+        val file = mapOf("DeviceAddresses" to old, "DeviceName_$old" to "CASIO GBX-H5600", "watch.id.AABBCCDD063D" to oldId, "WatchAlias_$old" to "Desk")
+        val content = AppDataContent(ArchiveManifest(AppDataArchive.FORMAT, "0.1.99", 1L, emptyList(), file.size, 0, emptyList()), file,
+            mapOf(oldId to HistorySnapshot(days = listOf(DayRow("2026-11-28", steps = 6420), DayRow("2026-12-10", steps = 7000)))))
+        val fresh = Mem()
+        val dbs = HashMap<String, HistoryDb>()
+        val historyOf = { id: String -> dbs.getOrPut(id) { db() }.dao() }
+
+        assertTrue(AppDataTransfer.apply(content, emptyMap(), fresh, now = 5L, historyOf = historyOf).isEmpty())
+        assertTrue(io.github.excusemi.pulsesquared.watch.RestoredWatches.isRestored(fresh, old))
+        assertFalse(io.github.excusemi.pulsesquared.backup.ExportRules.split(fresh.map).first.keys.any { it.startsWith("watch.restored.") })
+
+        // The first pairing: the restored card is the one candidate; it has no link on this phone, so it is joined.
+        val cards = listOf(io.github.excusemi.pulsesquared.ui.devices.DeviceItem("Desk", old, isLastUsed = false, modelName = "CASIO GBX-H5600", watchKey = oldId))
+        val candidates = io.github.excusemi.pulsesquared.ui.devices.DevicesModel.rePairCandidates(new, "CASIO GBX-H5600", cards)
+        val joined = io.github.excusemi.pulsesquared.ui.devices.DevicesModel.restoredMatch(candidates, associated = listOf(new)) {
+            io.github.excusemi.pulsesquared.watch.RestoredWatches.isRestored(fresh, it)
+        }
+        assertEquals(old, joined?.address)
+        val identity = io.github.excusemi.pulsesquared.watch.WatchIdentity(fresh)
+        assertEquals(oldId, identity.sameWatch(new, old).id)
+        assertEquals(oldId, identity.of(new))
+        // The history the live watch reads from is the backup's; no second history was made.
+        assertEquals(listOf("2026-11-28", "2026-12-10"), historyOf(identity.of(new)).allDays().map { it.date })
+        assertEquals(setOf(oldId), dbs.keys)
+    }
+
+    @Test fun aRestoreOntoALinkedWatchMarksNothing() {
+        val here = Mem(linkedMapOf("DeviceAddresses" to "11:22:33:44:EA:86", "DeviceName_11:22:33:44:EA:86" to "CASIO GBX-H5600"))
+        val file = mapOf("DeviceAddresses" to "AA:BB:CC:DD:06:3D", "DeviceName_AA:BB:CC:DD:06:3D" to "CASIO GBX-H5600")
+        AppDataTransfer.apply(AppDataContent(ArchiveManifest(AppDataArchive.FORMAT, "0.1.99", 1L, emptyList(), 2, 0, emptyList()), file, emptyMap()), emptyMap(), here) { error("no history") }
+        assertTrue(here.keys().none { it.startsWith("watch.restored.") })
+    }
+
+    @Test fun aRestoreWithAnotherModelLinkedKeepsItsOwnWatch() {
+        val here = Mem(linkedMapOf("DeviceAddresses" to "11:22:33:44:55:66", "DeviceName_11:22:33:44:55:66" to "CASIO DW-H5600"))
+        val file = mapOf("DeviceAddresses" to "AA:BB:CC:DD:EE:FF", "DeviceName_AA:BB:CC:DD:EE:FF" to "CASIO GBX-H5600")
+        val r = AppDataTransfer.rehome(file, setOf(w1), here.map)
+        assertTrue(r.ids.isEmpty() && r.addresses.isEmpty())
     }
 
     @Test fun aNewerFormatIsRefused() {
@@ -194,6 +314,44 @@ class AppDataTransferTest {
         assertFalse(ExportRules.isSecret("plugin.x.host", "https://example.com/"))
         assertFalse(ExportRules.isSecret("plugin.x.host", "broker.local"))
         assertFalse(ExportRules.isSecret("watch.id.AABBCCDDEEFF", w1))
+    }
+
+    /** Settings whose values hold long ids, names or hashes: none of them a secret, each exported whole. */
+    @Test fun structuredValuesWithIdsTopicsAndHashesAreExported() {
+        val uuid = "3f2b8c1e-9a4d-4e6b-8f21-7c5d0a9e1b34"
+        val sha = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        val values = mapOf(
+            "ntfy.subscriptions" to """[{"id":"n1","topic":"ps-garage-k3J9xQ2mZ7vT4bW8nR1yL6pH5sD0aF","server":"https://ntfy.sh","name":"Garage"}]""",
+            "ntfy.subscriptions@2" to """[{"id":"$uuid","topic":"alerts","server":"https://ntfy.example.org"}]""",
+            "plugin.jsruntime.hello.declined" to sha,
+            "plugin.home_assistant_mqtt.dashboard.hash.gshock-aabbccdd063d" to sha,
+            "routines" to """[{"id":"b3","when":{"waypoint":"$uuid"}}]""",
+        )
+        for ((k, v) in values) assertEquals(k, ExportRules.Verdict.EXPORT, ExportRules.verdict(k, v))
+    }
+
+    /** A secret stays out however it is wrapped: in a structured value, under a public-looking name, in a URL. */
+    @Test fun secretsInsideStructuredValuesStillStayOut() {
+        val values = mapOf(
+            "routines" to """[{"id":"b3","url":"https://trmnl.com/api/custom_plugins/3f2b8c1e-9a4d-4e6b-8f21-7c5d0a9e1b34"}]""",
+            "routines@2" to """[{"id":"b3","url":"http://ha.local:8123/api/webhook/k3J9xQ2mZ7vT4bW8nR1yL6pH5sD0aFgh"}]""",
+            "routines@3" to """[{"id":"b3","header":"Bearer abcdefgh12345678"}]""",
+            "plugin.x.cfg" to """{"note":"k3J9xQ2mZ7vT4bW8nR1yL6pH5sD0aFgh"}""",
+            "plugin.x.cfg@2" to "k3J9xQ2mZ7vT4bW8nR1yL6pH5sD0aFgh",
+            // A plugin's UUID can be its key: alone or in its own structured value it stays out.
+            "plugin.x.device" to "3f2b8c1e-9a4d-4e6b-8f21-7c5d0a9e1b34",
+            "plugin.x.cfg@3" to """{"device":"3f2b8c1e-9a4d-4e6b-8f21-7c5d0a9e1b34"}""",
+            // A hash-like value under a key that does not say hash is a token like any other.
+            "plugin.x.key2" to "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "plugin.x.hash" to "not-hex-k3J9xQ2mZ7vT4bW8nR1yL6pH5sD0aFgh",
+            "plugin.jsruntime.calendar.link.l1.secret_url" to "https://calendar.example.com/private/abc123/basic.ics",
+        )
+        for ((k, v) in values) assertEquals(k, ExportRules.Verdict.SECRET, ExportRules.verdict(k, v))
+    }
+
+    /** This phone's own moments and ids never travel: they also go when Android's restore cleans up. */
+    @Test fun thePhoneOnlyKeysOfTheRestoreCleanupStayOutOfTheExport() {
+        for (k in RestoreCleanup.PHONE_KEYS) assertEquals(k, ExportRules.Verdict.LEFT_OUT, ExportRules.verdict(k, "1"))
     }
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->

@@ -16,15 +16,6 @@ enum class MediaKey(val code: Int, val logName: String) {
     PLAY_PAUSE(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "play/pause"),
     NEXT(KeyEvent.KEYCODE_MEDIA_NEXT, "next track"),
     PREVIOUS(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "previous track");
-
-    companion object {
-        fun of(step: ButtonStep): MediaKey? = when (step) {
-            ButtonStep.PlayPause -> PLAY_PAUSE
-            ButtonStep.NextTrack -> NEXT
-            ButtonStep.PreviousTrack -> PREVIOUS
-            else -> null
-        }
-    }
 }
 
 /** What the phone's media is doing at a press: [playing] sound now; [sessions] media apps with a session (null: unknown). */
@@ -58,7 +49,7 @@ object MediaKeys {
         }
         AppLog.log(LogSource.App, "Watch button: ${key.logName} not sent: $why")
         runCatching {
-            io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.buzzResult(c, target, false,
+            io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
                 c.getString(R.string.media_buzz_failed), c.getString(titleOf(key)))
         }
         error(why)

@@ -5,6 +5,9 @@ import android.content.Context
 import android.os.UserManager
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import timber.log.Timber
 
 /** The minimal copy of the next planned wake-up that a phone still locked after a restart can read. Nothing secret. */
@@ -22,6 +25,7 @@ object LockedWakeUp {
     private const val PREFS = "wake_up_boot"
     private const val KEY = "next"
     private const val KEY_LINES = "log_lines"
+    private const val KEY_RANG = "rang"
     /** A copy whose time passed by more than this at the restart is not rung any more. */
     val LATE: Duration = Duration.ofMinutes(30)
 
@@ -68,11 +72,15 @@ object LockedWakeUp {
         lines
     }.getOrDefault(emptyList())
 
+    /** Pure: [at] in phone time with its weekday ("Sat 10:00"), for the log lines written before the first unlock. */
+    fun phoneTime(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+        DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH).format(at.atZone(zone))
+
     /** LOCKED_BOOT_COMPLETED: the alarm clock of the kept copy, when it is still ahead (or only just passed). */
     fun rearm(context: Context, now: Instant = Instant.now()): BootCopy? {
         val copy = load(context) ?: return null
         if (copy.at < now - LATE) {
-            note(context, "Wake-up: restart while locked, the kept alarm at ${copy.at} passed, not set")
+            note(context, "Wake-up: restart while locked, the kept alarm at ${phoneTime(copy.at)} passed, not set")
             return null
         }
         val at = maxOf(copy.at, now.plusSeconds(5))
@@ -80,7 +88,7 @@ object LockedWakeUp {
         return runCatching {
             manager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), WakeUpRuntime.show(context)),
                 WakeUpRuntime.broadcast(context, WakeUpRuntime.CODE_FIRE, WakeUpRuntime.ACTION_FIRE, copy.at, copy.phone))
-            note(context, "Wake-up: restart while locked, the alarm at ${copy.at} set from the kept copy")
+            note(context, "Wake-up: restart while locked, the alarm at ${phoneTime(copy.at)} set from the kept copy")
             copy
         }.onFailure { Timber.w(it, "Wake-up: locked alarm not set") }.getOrNull()
     }
@@ -96,7 +104,12 @@ object LockedWakeUp {
         }
         val copy = load(context)?.takeIf { it.at.toEpochMilli() == alarm }
         // Before the unlock the app cannot reach the watch: a watch-only alarm rings on the phone too.
-        note(context, "Wake-up: the alarm at ${Instant.ofEpochMilli(alarm)} rings while the phone is locked" + if (copy != null && !copy.phone) " (watch-only, no watch reachable)" else "")
-        return LockedWakeUpService.start(context, Instant.ofEpochMilli(alarm), copy?.sound)
+        note(context, "Wake-up: the alarm at ${phoneTime(Instant.ofEpochMilli(alarm))} rings while the phone is locked" + if (copy != null && !copy.phone) " (watch-only, no watch reachable)" else "")
+        val started = LockedWakeUpService.start(context, Instant.ofEpochMilli(alarm), copy?.sound)
+        if (started) runCatching { prefs(context).edit().putLong(KEY_RANG, alarm).apply() }
+        return started
     }
+
+    /** The last alarm that rang while the phone was locked: no full alarm fired for it, yet it was not missed. */
+    fun rang(context: Context): Instant? = runCatching { prefs(context).getLong(KEY_RANG, 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli) }.getOrNull()
 }

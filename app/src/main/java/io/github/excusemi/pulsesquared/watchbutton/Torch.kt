@@ -57,7 +57,7 @@ object Torch {
         }
         AppLog.log(LogSource.App, "Watch button: flashlight not switched: $why")
         runCatching {
-            io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.buzzResult(c, target, false,
+            io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
                 c.getString(R.string.torch_buzz_failed), c.getString(R.string.torch_action))
         }
         error(why)

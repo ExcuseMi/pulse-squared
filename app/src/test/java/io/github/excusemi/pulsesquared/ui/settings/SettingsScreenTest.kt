@@ -45,11 +45,13 @@ class SettingsScreenTest {
         assertEquals("no switch on Settings", 0, rule.onAllNodes(isToggleable()).fetchSemanticsNodes().size)
     }
 
-    /** Calendars moved to Routines > Notifications; Days off keeps the weekend and the holiday. */
+    /** Calendars are found in App settings too (Places and links), besides Routines > Notifications. */
     @Test
-    fun calendarsAreNotInAppSettings() {
-        rule.setContent { PulseSquaredTheme { SettingsContent(SettingsUi(), links = SettingsLinks(calendars = {})) } }
-        rule.onNodeWithTag("settings-calendars").assertDoesNotExist()
+    fun calendarsAreInAppSettings() {
+        var opened = 0
+        rule.setContent { PulseSquaredTheme { SettingsContent(SettingsUi(), links = SettingsLinks(calendars = { opened++ })) } }
+        rule.onNodeWithTag("settings-calendars").performScrollTo().performClick()
+        assertEquals(1, opened)
     }
 
     /** Activity is the first row of App settings (the top bar has no icon for it). */

@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" align="right" alt="Pulse Squared icon">
+
 # Pulse Squared
 
 Android app for G-Shock H5600 watches: health data, workouts, sleep, routines and watch settings.
@@ -41,13 +43,21 @@ Android app for G-Shock H5600 watches: health data, workouts, sleep, routines an
 More: [features](docs/FEATURES.md), [screens](docs/gallery/README.md).
 
 ## Install
-1. Download the APK from [Releases](https://github.com/ExcuseMi/pulse-squared/releases). The `.sha256` file next to
-   each APK holds its checksum.
-2. Open it and allow installing from this source when Android asks. Needs Android 8 or newer.
-3. Open the app, tap Add a watch and follow the steps to put the watch in pairing mode.
+Step by step, with what to do when Android blocks the install: [install guide](docs/INSTALL.md)
+([Nederlands](docs/INSTALL.nl.md)). Needs Android 8 or newer.
 
-Updates: the app checks GitHub releases and downloads a new version by itself. A small dot on the settings button
-then says it is ready; App settings > About shows what is new, and one tap on Install installs it.
+- Recommended: [Obtainium](https://obtainium.imranr.dev/); the guide has a one-tap link. It installs and updates.
+- Or download the APK from [Releases](https://github.com/ExcuseMi/pulse-squared/releases) and open it from the Files
+  app, not from the browser.
+
+Each release has two APKs with the same key, so you can switch without reinstalling:
+- `pulse-squared-<version>.apk`: with the built-in updater (checks GitHub releases, installs on one tap in
+  App settings > About) and Google Play services.
+- `pulse-squared-<version>-foss.apk`: free software only. No built-in updater, so update it with Obtainium. Phone
+  location comes from Android itself; driving is Android Auto only and sleep detection is not in it.
+
+Signing certificate SHA-256: `eec0c753e1e40a4ed27792936e7056b065db3d8d4c5948c6eed0c4ce9c9cc353`
+([how to check](docs/INSTALL.md#check-that-the-apk-is-genuine)).
 
 ## Privacy
 No analytics, no crash reporting, no account. Health data stays on the phone. The public build contacts:
@@ -55,7 +65,7 @@ No analytics, no crash reporting, no account. Health data stays on the phone. Th
 - Open-Meteo: tide, surf and wind, with your location, only when those are on.
 - OpenStreetMap: map tiles for workout routes.
 - Time servers (time.cloudflare.com, time.google.com, pool.ntp.org): the watch's time.
-- Google Play services: location and activity for phone events.
+- Google Play services: location and activity for phone events (not in the foss APK).
 - Only what you set up yourself: Home Assistant, MQTT, ntfy, Telegram, TRMNL, email, plugins.
 
 Permissions:
@@ -69,7 +79,7 @@ Permissions:
 - Camera: only for Watch button > Take a photo.
 - Alarms, exact alarms and full screen: the wake-up alarm and reminders.
 - Health Connect: only when you turn on that plugin.
-- Install packages: the built-in updater.
+- Install packages: the built-in updater (not in the foss APK).
 
 More: [Data and privacy](docs/FEATURES.md#data-and-privacy).
 
@@ -81,12 +91,16 @@ Not affiliated with Casio. G-Shock and Casio are trademarks of Casio Computer Co
 watches the app works with.
 
 ## Building
-JDK 21, Android SDK 37. Flavor `github` is the public build (updates from GitHub releases, no support tools). `beta`
+JDK 21, Android SDK 37. Flavor `github` is the public build (updates from GitHub releases, no support tools); `foss`
+is the same without Google Play services and without the updater (`app/src/foss/`; every foss APK build checks that
+it holds no Play services or Firebase classes and no install permission). `beta`
 (`app/src/testing/`) is the developer's own test build (log upload, signed remote help, off by default); it is never
 in the releases.
 
 - Clone: `git clone --recurse-submodules https://github.com/ExcuseMi/pulse-squared.git`
 - Debug APK: `./gradlew assembleGithubDebug`
 - Tests: `./gradlew :app:testGithubDebugUnitTest`
-- Release: set `versionCode`/`versionName` in `app/build.gradle`, then `tools/release/publish-github.sh`.
+- Foss APK: `./gradlew assembleFossDebug`; tests: `./gradlew :app:testFossDebugUnitTest`
+- Release: set `versionCode`/`versionName` in `app/build.gradle`, build `assembleGithubRelease assembleFossRelease`,
+  then `tools/release/publish-github.sh` with both APKs.
   `app/test-debug.keystore` (password `android`) is a public throwaway key for debug builds only.

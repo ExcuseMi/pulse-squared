@@ -4,7 +4,6 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.events.Actor
-import io.github.excusemi.pulsesquared.events.EventField
 import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.events.Outcome
@@ -64,7 +63,7 @@ class FixedPortsWriter @Inject constructor(
      * Writes every pick (the app slot only when it holds another port) and shows [active]. The person asked for it,
      * so own points are replaced. Returns the line the screen shows.
      */
-    suspend fun apply(picks: List<TideStation?>, active: Int, setting: TideSettingCodec.Setting?): String = logged(context.getString(R.string.tide_fixed_what), byUser = true) {
+    suspend fun apply(picks: List<TideStation?>, active: Int, setting: TideSettingCodec.Setting?): String = logged(io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_fixed_what), byUser = true) {
         store.setActive(watch, active)
         val lines = mutableListOf<String>()
         var ok = true
@@ -89,7 +88,7 @@ class FixedPortsWriter @Inject constructor(
     }
 
     /** Shows fixed port [slot] on the watch. */
-    suspend fun select(slot: Int): String = logged(context.getString(R.string.tide_fixed_show_what, slot), byUser = true) {
+    suspend fun select(slot: Int): String = logged(io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_fixed_show_what, slot), byUser = true) {
         store.setActive(watch, slot)
         val r = access.updateTide(TideSettingCodec.UNIT, TideSettingCodec.SOURCE_BYTES) { TideSettingCodec.withSource(it, FixedPorts.source(slot)) }
         if (r is SettingWriteResult.Failed) false to r.shown(context) else true to context.getString(R.string.tide_fixed_shown, slot)
@@ -104,7 +103,7 @@ class FixedPortsWriter @Inject constructor(
      */
     suspend fun refreshIfDue(stations: List<TideStation>): String? {
         if (!refreshDue(stations) || access.isBusy) return null
-        return writePoints(picks(stations), context.getString(R.string.tide_fixed_refresh_what), R.string.tide_fixed_refreshed, R.string.tide_fixed_refresh_skipped)
+        return writePoints(picks(stations), io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_fixed_refresh_what), R.string.tide_fixed_refreshed, R.string.tide_fixed_refresh_skipped)
     }
 
     /** Automatic: the nearest station and the next three nearest ([FixedPorts.autoPicks]) from [here]. */
@@ -122,11 +121,11 @@ class FixedPortsWriter @Inject constructor(
         if (!autoPointsDue(here, stations, setting) || access.isBusy) return null
         val picks = autoPicks(here, stations)
         Timber.i("Tide automatic ports: ${picks.mapIndexed { i, s -> "${i + 1} ${s?.name ?: "-"}" }.joinToString()}")
-        return writePoints(picks, context.getString(R.string.tide_auto_points_what), R.string.tide_auto_points_done, R.string.tide_auto_points_skipped)
+        return writePoints(picks, io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_auto_points_what), R.string.tide_auto_points_done, R.string.tide_auto_points_skipped)
     }
 
     /** Own points 1 to 3 from ports 2 to 4 of [picks]: each read fresh first, one that holds the person's place is skipped. */
-    private suspend fun writePoints(picks: List<TideStation?>, what: String, done: Int, skippedText: Int): String {
+    private suspend fun writePoints(picks: List<TideStation?>, what: Map<String, io.github.excusemi.pulsesquared.events.EventField>, done: Int, skippedText: Int): String {
         val writes = FixedPorts.plan(picks, zone(), now()).filterIsInstance<SlotWrite.UserPoint>()
         val written = written()
         return logged(what, byUser = false) {
@@ -140,7 +139,8 @@ class FixedPortsWriter @Inject constructor(
                 val r = io.github.excusemi.pulsesquared.providers.builtin.content.LiveContent.write(
                     io.github.excusemi.pulsesquared.providers.core.ContentRequest(
                         watch, io.github.excusemi.pulsesquared.providers.core.ContentSlot(io.github.excusemi.pulsesquared.providers.core.SlotKind.TIDE_PORT, w.n + 1),
-                        io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.TIDE, "Tide", w.station.name, what),
+                        io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.TIDE, "Tide", w.station.name,
+                        EventText.whatWords(what, io.github.excusemi.pulsesquared.ui.recent.ResWords(context)), EventText.whatWords(what, io.github.excusemi.pulsesquared.log.Words.English)),
                 ) { if (writePoint(w)) io.github.excusemi.pulsesquared.catalog.WriteOutcome.Done else io.github.excusemi.pulsesquared.catalog.WriteOutcome.Failed(io.github.excusemi.pulsesquared.providers.core.ContentWriter.NOT_WRITTEN) }
                 if (r is io.github.excusemi.pulsesquared.providers.core.ContentResult.Skipped) { skipped += w.n + 1; continue }
                 if (r.end != io.github.excusemi.pulsesquared.providers.core.ContentEnd.WRITTEN) ok = false
@@ -175,16 +175,16 @@ class FixedPortsWriter @Inject constructor(
     }
 
     /** Runs [block] as a request and its result in the events (Recent shows them). */
-    private suspend fun logged(what: String, byUser: Boolean, block: suspend () -> Pair<Boolean, String>): String {
+    private suspend fun logged(what: Map<String, io.github.excusemi.pulsesquared.events.EventField>, byUser: Boolean, block: suspend () -> Pair<Boolean, String>): String {
         val request = runCatching {
-            Events.request(EventKind.WATCH_COMMAND_REQUESTED, if (byUser) Actor.user() else Actor.app("Tide"), mapOf(EventText.WHAT to EventField(what)),
+            Events.request(EventKind.WATCH_COMMAND_REQUESTED, if (byUser) Actor.user() else Actor.app("Tide"), what,
                 reason = if (byUser) io.github.excusemi.pulsesquared.events.UserRequests.REASON else null)
         }.getOrNull()
         val (ok, line) = try {
             block()
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            false to context.getString(R.string.tide_msg_failed, what, t.message ?: t.javaClass.simpleName)
+            false to context.getString(R.string.tide_msg_failed, EventText.whatWords(what, io.github.excusemi.pulsesquared.ui.recent.ResWords(context)), t.message ?: t.javaClass.simpleName)
         }
         request?.let { runCatching { Events.result(it, if (ok) Outcome(OutcomeStatus.OK) else Outcome(OutcomeStatus.FAILED, why = line)) } }
         return line

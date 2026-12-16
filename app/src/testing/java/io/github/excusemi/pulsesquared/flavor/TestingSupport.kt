@@ -28,6 +28,9 @@ object TestingSupport : SupportTools {
         RemoteHelp.start(app)
     }
 
+    // The app's own log for the upload: numbered lines in files, so none is lost when logcat wraps before an upload.
+    override fun logTree(app: Application): timber.log.Timber.Tree = LogUpload.logTree(app)
+
     override fun onWatchReady(context: Context) = RemoteHelp.ask(context)
 
     // Remote help's wake topic runs on the same terms as the ntfy subscriptions (and its servers follow them).

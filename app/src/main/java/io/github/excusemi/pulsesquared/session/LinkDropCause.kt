@@ -1,7 +1,7 @@
 package io.github.excusemi.pulsesquared.session
 
 /**
- * Whether a link drop counts toward "Connection problems" ([LinkDrops]): only a real link loss while this process
+ * Whether a link drop is a real link loss, for the "Link dropped" log line: only a link loss while this process
  * holds the link and Bluetooth is on. Not counted, with why: a link this process never had up (a callback of the
  * process before an app update or restart), a drop in the first [SETTLE_MS] of the process (the old process's link
  * closing after an update or restart), Bluetooth off or turning off, and a disconnect the person or the app asked for

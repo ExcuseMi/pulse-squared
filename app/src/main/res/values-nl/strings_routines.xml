@@ -8,7 +8,7 @@
     <string name="rt_notifications">Meldingen</string>
     <string name="rt_my_routines">Mijn routines</string>
     <string name="rt_routines_none">Als dit gebeurt, doe dat</string>
-    <string name="rt_paused_night">Gepauzeerd voor de nacht tot de nacht is gelezen</string>
+    <string name="rt_paused_night">\'s Nachts wachten licht, signaal en hartslag tot de nacht is gelezen</string>
     <string name="rt_places">Plaatsen en telefoon</string>
     <string name="rt_connections">Koppelingen</string>
     <string name="rt_connections_note">Waar de app mee praat. Elke koppeling staat uit tot je haar aanzet.</string>
@@ -26,36 +26,19 @@
     <string name="rt_none_yet">Nog geen</string>
     <string name="rt_slot_tide">Getijdenhavens</string>
     <string name="rt_slot_cities">Wereldsteden</string>
-    <string name="rt_slot_alarms">Alarmen</string>
+    <string name="rt_slot_alarms">Wekkers</string>
     <string name="rt_slot_reminders">Herinneringen</string>
     <string name="rt_slot_face_mid">wijzerplaat</string>
     <string name="rt_slot_custom_item_mid">onderdeel van de Custom-wijzerplaat</string>
     <string name="rt_slot_tide_mid">getijdenhavens</string>
     <string name="rt_slot_cities_mid">wereldsteden</string>
-    <string name="rt_slot_alarms_mid">alarmen</string>
+    <string name="rt_slot_alarms_mid">wekkers</string>
     <string name="rt_slot_reminders_mid">herinneringen</string>
 
-    <string name="rt_phone_apps">Apps op de telefoon</string>
-    <plurals name="rt_apps_on">
-        <item quantity="one">Aan, %d app</item>
-        <item quantity="other">Aan, %d apps</item>
-    </plurals>
-    <string name="rt_health_alerts">Gezondheidsmeldingen</string>
-    <string name="rt_mail">E-mail</string>
-    <string name="rt_from_plugins">Van plug-ins</string>
-    <string name="rt_from_routines">Van je routines</string>
-    <string name="rt_add">Toevoegen</string>
-    <string name="rt_add_mail">E-mailaccount toevoegen</string>
-    <string name="rt_add_ntfy">Pushberichten toevoegen</string>
-    <string name="rt_applies_to">Geldt voor</string>
-    <string name="rt_all_watches">Alle horloges</string>
-    <string name="rt_only_this_watch">Alleen dit horloge</string>
 
     <string name="rt_watch_settings">Horloge-instellingen</string>
     <string name="rt_watch_settings_sub">Licht, tijd</string>
     <string name="rt_watch_settings_sub_face">Licht, wijzerplaat, tijd</string>
-    <string name="rt_watch_settings_sub_button">Licht, tijd, knop</string>
-    <string name="rt_watch_settings_sub_all">Licht, wijzerplaat, tijd, knop</string>
     <string name="rt_more_watch">Tijd en knop</string>
 
     <string name="rt_zones_sub">Je zones en hoogste hartslag</string>
@@ -73,13 +56,5 @@
     <string name="rt_export_history_json">Geschiedenis (JSON)</string>
     <string name="rt_export_workouts_csv">Trainingen (CSV)</string>
     <string name="rt_export_workouts_json">Trainingen (JSON)</string>
-    <string name="nr_ready">Kant-en-klaar</string>
-    <string name="nr_what">Zelf maken: wat?</string>
-    <string name="nr_other_setting">Een andere horloge-instelling</string>
-    <string name="nr_action">Iets laten doen</string>
-    <string name="nr_action_sub">Een bericht, trillen, iets op de telefoon of in huis</string>
-    <string name="nr_when">Wanneer?</string>
-    <string name="nr_g_while">Zolang</string>
-    <string name="nr_g_moment">Op het moment dat</string>
     <string name="nr_next">Verder</string>
 </resources>

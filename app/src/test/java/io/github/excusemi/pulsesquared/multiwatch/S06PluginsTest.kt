@@ -86,7 +86,6 @@ class S06PluginsTest {
 
     private fun hub(): PluginHub = mockk<PluginHub>(relaxed = true).also { h ->
         every { h.scheduler } returns CommandScheduler(scope, connected = { true }, transferRunning = { false })
-        io.github.excusemi.pulsesquared.plugins.TestSources().install(h)
         every { h.runtime } returns PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { _, _ -> })
         every { h.capsOf(any()) } returns emptySet()
         coEvery { h.showNotification(any(), any()) } returns CommandScheduler.DONE
@@ -115,7 +114,9 @@ class S06PluginsTest {
         val host = AppPluginHost(hub, P())
         assertEquals(PluginResult.Ok(Delivered.NOW), host.notify(h1, note))
         assertEquals(FailReason.INVALID, (host.notify(h2, note) as PluginResult.Failed).reason)
-        coVerify(exactly = 1) { hub.showNotification(any(), any()) }
+        // A notify is the plugin's routine trigger: it writes nothing itself.
+        coVerify(exactly = 0) { hub.showNotification(any(), any()) }
+        coVerify(exactly = 1) { hub.messageTrigger(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test fun p4_theRuntimeHearsBsEventsAndABuiltInPluginOnlyWhereItIsOn() {

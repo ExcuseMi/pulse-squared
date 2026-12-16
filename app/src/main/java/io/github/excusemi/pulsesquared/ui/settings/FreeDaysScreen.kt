@@ -65,7 +65,7 @@ fun freeDaysLine(weekend: WeekendWindow, is24h: Boolean, holiday: Holiday?, toda
 @Composable
 fun FreeDaysRow(weekend: WeekendWindow, is24h: Boolean, holiday: Holiday?, today: LocalDate, onClick: () -> Unit) {
     SwListRow(stringResource(R.string.freedays_title), subtitle = freeDaysLine(weekend, is24h, holiday, today),
-        icon = Icons.Filled.BeachAccess, onClick = onClick, modifier = Modifier.testTag("free-days"))
+        icon = Icons.Filled.BeachAccess, opens = true, onClick = onClick, modifier = Modifier.testTag("free-days"))
 }
 
 /** What the live rows read: the weekend of the connected (or last) watch and the phone's holiday. */
@@ -96,21 +96,20 @@ fun FreeDaysLink(onClick: () -> Unit) {
     FreeDaysRow(now.weekend, now.is24h, now.holiday, now.today, onClick)
 }
 
-/** What "Weekends and holidays" shows. [workApps]: how many apps are work apps. [alarms]: how many wake-up alarms follow free days. */
+/** What "Weekends and holidays" shows. [alarms]: how many wake-up alarms follow free days. */
 data class FreeDaysUi(
     val weekend: WeekendWindow = WeekendWindow(),
     val is24h: Boolean = true,
     val holiday: Holiday? = null,
     val today: LocalDate = LocalDate.now(),
-    val workApps: Int = 0,
     val alarms: Int = 0,
 )
 
-class FreeDaysLinks(val workApps: () -> Unit = {}, val workCalendars: () -> Unit = {}, val smartAlarm: () -> Unit = {})
+class FreeDaysLinks(val routines: () -> Unit = {}, val smartAlarm: () -> Unit = {})
 
 /**
  * Weekends and holidays in one place: the weekend (of the watch), the holiday (of the phone), and what follows them:
- * work apps, work calendars and the smart alarm, each a link to where it is set.
+ * work calendars and the smart alarm, each a link to where it is set.
  */
 @Composable
 fun FreeDaysScreen(onBack: () -> Unit, links: FreeDaysLinks = FreeDaysLinks()) {
@@ -123,9 +122,8 @@ fun FreeDaysScreen(onBack: () -> Unit, links: FreeDaysLinks = FreeDaysLinks()) {
     val today = LocalDate.now()
     val holiday = remember(changed) { AppStores.holiday(context).current(today) }
     val alarms = remember(changed, weekend) { runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.alarms(context).size }.getOrDefault(0) }
-    val workApps = remember { runCatching { settings.work(watch).size }.getOrDefault(0) }
     FreeDaysContent(
-        FreeDaysUi(weekend, io.github.excusemi.pulsesquared.utils.AppClock.hour24(context), holiday, today, workApps, alarms),
+        FreeDaysUi(weekend, io.github.excusemi.pulsesquared.utils.AppClock.hour24(context), holiday, today, alarms),
         onBack = onBack,
         // Off the main thread: the store waits for its disk write, the planning reads the calendars.
         onWeekend = { w ->
@@ -133,7 +131,7 @@ fun FreeDaysScreen(onBack: () -> Unit, links: FreeDaysLinks = FreeDaysLinks()) {
             io.github.excusemi.pulsesquared.utils.StoreWrites.launch("weekend") {
                 settings.setWeekend(watch, w)
                 weekend = settings.weekend(watch)
-                io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.replan(context.applicationContext)
+                io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.replan(context.applicationContext, why = "the weekend changed")
             }
         },
         links = links,
@@ -158,18 +156,13 @@ fun FreeDaysContent(
         SectionLabel(stringResource(R.string.freedays_follows))
         GroupCard(rows = buildList {
             add {
-                SwListRow(stringResource(R.string.freedays_work_apps),
-                    subtitle = if (ui.workApps == 0) stringResource(R.string.freedays_work_apps_none) else pluralStringResource(R.plurals.freedays_work_apps_n, ui.workApps, ui.workApps),
-                    icon = Icons.Filled.Notifications, onClick = links.workApps, modifier = Modifier.testTag("free-work-apps"))
-            }
-            add {
-                SwListRow(stringResource(R.string.freedays_work_calendars), subtitle = stringResource(R.string.freedays_work_calendars_sub),
-                    icon = Icons.Filled.CalendarMonth, onClick = links.workCalendars, modifier = Modifier.testTag("free-work-calendars"))
+                SwListRow(stringResource(R.string.rt_tab), subtitle = stringResource(R.string.freedays_routines_sub), subtitleLines = 3,
+                    icon = Icons.Filled.CalendarMonth, opens = true, onClick = links.routines, modifier = Modifier.testTag("free-routines"))
             }
             add {
                 SwListRow(stringResource(R.string.wakealarm_title),
                     subtitle = if (ui.alarms == 0) stringResource(R.string.freedays_smart_sub) else pluralStringResource(R.plurals.freedays_alarms_n, ui.alarms, ui.alarms),
-                    icon = Icons.Filled.Alarm, onClick = links.smartAlarm, modifier = Modifier.testTag("free-smart-alarm"))
+                    icon = Icons.Filled.Alarm, opens = true, onClick = links.smartAlarm, modifier = Modifier.testTag("free-smart-alarm"))
             }
         })
     }

@@ -4,6 +4,23 @@ A module of this repository (`plugin-api/`).
 Until 1.0 a new patch only adds and a new minor may break; a host runs a plugin of its own minor whose patch is not
 newer than its own. What may be added: README "What may change in a compatible release". See `PluginApi.compatible`.
 
+## 0.5.0
+- Routines: a plugin declares what routines can use and the app runs them. `PluginHost.routineCall(name, json)` carries
+  the JS calls `moments.publish`, `triggers.fire` / `update` / `end`, `facts.set` (bool, number, text, enum, time),
+  `options.set` and `routines.uses`; manifest `provides` has `facts`, `conditions`, `moments`, `triggers`, `actions`
+  and `suggestions` (PluginDocs, folder AGENTS.md).
+- Removed from JS plugins: `watch.notify`, `watch.rhythm`, `sources.*`, `conditions.set` and `provides.sources`. A
+  message to the watch is a routine's step now.
+- Breaking (`spi: 0.5.0`): plugins of 0.4 are refused.
+
+## 0.4.28
+- `ContextNames.HEALTH_RECORDED_AT` (`health.recorded_at`, when the last health log read was recorded) and
+  `ContextNames.HEALTH_TODAY`, the `health.*` values that count today: of a read of an earlier day the host gives none
+  of them (after midnight, until the first read of today).
+- JS plugins: the events `PLUGIN_STARTED` and `SETTINGS_CHANGED`, the global `plugin` (`id`, `version`, `watch`),
+  `storage.shared` (one store for all instances of a plugin) and `context()` without yesterday's today values.
+- Additive (`spi: 0.4.28`); plugins of 0.4.17 to 0.4.27 keep running.
+
 ## 0.4.27
 - Food entries, the app's data: `PluginHost.addFood(entry, watch)` gives the entry's id, `updateFood(id, entry)` and
   `removeFood(id)` change only this plugin's own (`FoodEntry`: time, kcal, name, amount, unit, protein, carbs, fat).

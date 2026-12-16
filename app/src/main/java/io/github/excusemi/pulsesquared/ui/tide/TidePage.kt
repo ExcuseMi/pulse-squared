@@ -191,7 +191,7 @@ fun TidePageContent(ui: TidePageUi, nowMs: Long, on: TidePageActions, actions: @
             },
             @Composable {
                 SwListRow(stringResource(R.string.tide_on_watch_title), subtitle = stringResource(R.string.tide_on_watch_sub), icon = Icons.Filled.Waves,
-                    iconTint = Sw.colors.tide, onClick = on.openWatchTide)
+                    iconTint = Sw.colors.tide, opens = true, onClick = on.openWatchTide)
             },
         ), note = ui.watchMessage)
     }

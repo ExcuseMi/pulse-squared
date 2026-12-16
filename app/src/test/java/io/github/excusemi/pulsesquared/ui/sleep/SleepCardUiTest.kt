@@ -56,7 +56,7 @@ class SleepCardUiTest {
     }
     @Test fun anOlderNightIsSaidSoAndNamedByItsDate() {
         val n = NightRow("2026-11-26", score = 63, fellAsleep = "2026-11-26T04:31:00", wokeUp = "2026-11-26T08:15:00", totalMin = 251)
-        rule.setContent { PulseSquaredTheme(darkTheme = false) { SleepContent(listOf(n), LocalDate.of(2026, 11, 29)) } }
+        rule.setContent { PulseSquaredTheme(darkTheme = false) { SleepContent(listOf(n), LocalDate.of(2026, 11, 29), now = LocalDate.of(2026, 11, 29).atTime(20, 0)) } }
         rule.onNodeWithText("No night from the watch since Wed, Nov 25").assertExists()
         assertEquals("not as last night", 0, rule.onAllNodesWithText("LAST NIGHT").fetchSemanticsNodes().size)
         rule.onNodeWithTag("sleep-advice").assertDoesNotExist()
@@ -88,7 +88,7 @@ class SleepCardUiTest {
     @Test fun withoutLastNightTheWayBackIsToTheNewest() {
         val fri = NightRow("2026-11-28", fellAsleep = "2026-11-28T02:47:00", wokeUp = "2026-11-28T07:12:00", totalMin = 251)
         val wed = NightRow("2026-11-26", fellAsleep = "2026-11-26T04:31:00", wokeUp = "2026-11-26T08:15:00", totalMin = 300)
-        rule.setContent { PulseSquaredTheme(darkTheme = false) { SleepContent(listOf(fri, wed), LocalDate.of(2026, 11, 29)) } }
+        rule.setContent { PulseSquaredTheme(darkTheme = false) { SleepContent(listOf(fri, wed), LocalDate.of(2026, 11, 29), now = LocalDate.of(2026, 11, 29).atTime(20, 0)) } }
         rule.onNodeWithText("No night from the watch since Fri, Nov 27").assertExists()
         rule.onNodeWithTag("compare-2026-11-26").performScrollTo().performClick()
         rule.onNodeWithText("Close").assertExists()

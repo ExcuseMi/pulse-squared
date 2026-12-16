@@ -184,9 +184,18 @@ object WebSend {
         return when {
             t.isEmpty() -> HttpRequest(POST, u, body = text, contentType = "text/plain; charset=utf-8")
             // A JSON body gets the text as a JSON string's inside.
-            t.startsWith("{") || t.startsWith("[") -> HttpRequest(POST, u, body = t.replace(TEXT, HttpResults.json(text).removeSurrounding("\"")))
+            isJson(t) -> HttpRequest(POST, u, body = t.replace(TEXT, HttpResults.json(text).removeSurrounding("\"")))
             else -> HttpRequest(POST, u, body = t.replace(TEXT, text), contentType = "text/plain; charset=utf-8")
         }
+    }
+
+    /**
+     * Whether body template [t] is JSON: an object or array once `{text}` is a letter. "{text}" or "{text} (from my
+     * watch)" starts with a brace but is plain text.
+     */
+    fun isJson(t: String): Boolean {
+        if (!t.startsWith("{") && !t.startsWith("[")) return false
+        return runCatching { JsonParser.parseString(t.replace(TEXT, "x")).let { it.isJsonObject || it.isJsonArray } }.getOrDefault(false)
     }
 
     /** The host alone, for the log: a web link's path and query may hold a key. */

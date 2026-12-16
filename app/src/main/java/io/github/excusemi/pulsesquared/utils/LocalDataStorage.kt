@@ -191,37 +191,27 @@ object LocalDataStorage {
         putAndWait(context, "lastTimeSync", record.encode())
     }
 
-    fun getDeviceAddresses(context: Context): List<String> {
-        val addresses = get(context, "DeviceAddresses", "") ?: ""
-        return if (addresses.isEmpty()) emptyList() else addresses.split(",").distinct()
-    }
+    /** The watch list, each address once however it was written ([io.github.excusemi.pulsesquared.watch.DeviceAddressList]). */
+    fun getDeviceAddresses(context: Context): List<String> =
+        io.github.excusemi.pulsesquared.watch.DeviceAddressList.parse(get(context, io.github.excusemi.pulsesquared.watch.DeviceAddressList.KEY, ""))
 
-    // The read-modify-write happens inside a single edit {}, which DataStore runs atomically.
+    // The read-modify-write happens inside a single edit {}, which DataStore runs atomically. Another spelling of an
+    // address already listed ("aa:bb:..." for "AA:BB:...") is the same watch: never a second entry.
     suspend fun addDeviceAddress(context: Context, address: String) {
-        val key = stringPreferencesKey("DeviceAddresses")
+        val key = stringPreferencesKey(io.github.excusemi.pulsesquared.watch.DeviceAddressList.KEY)
         cache = context.dataStore.edit { preferences ->
-            val addresses = preferences[key]
-                ?.takeIf { it.isNotEmpty() }
-                ?.split(",")
-                ?.toMutableList() ?: mutableListOf()
-            if (address !in addresses) {
-                addresses.add(address)
-                preferences[key] = addresses.joinToString(",")
-            }
+            io.github.excusemi.pulsesquared.watch.DeviceAddressList.add(preferences[key], address)?.let { preferences[key] = it }
         }
     }
 
+    /** Removes [address] from the watch list in every spelling, with its name. */
     suspend fun removeDeviceAddress(context: Context, address: String) {
-        val addressesKey = stringPreferencesKey("DeviceAddresses")
+        val addressesKey = stringPreferencesKey(io.github.excusemi.pulsesquared.watch.DeviceAddressList.KEY)
         cache = context.dataStore.edit { preferences ->
-            val addresses = preferences[addressesKey]
-                ?.takeIf { it.isNotEmpty() }
-                ?.split(",")
-                ?.toMutableList() ?: mutableListOf()
-            if (addresses.remove(address)) {
-                preferences[addressesKey] = addresses.joinToString(",")
-                preferences.remove(stringPreferencesKey("DeviceName_$address"))
-            }
+            val next = io.github.excusemi.pulsesquared.watch.DeviceAddressList.remove(preferences[addressesKey], address) ?: return@edit
+            preferences[addressesKey] = next
+            preferences.remove(stringPreferencesKey("DeviceName_$address"))
+            preferences.remove(stringPreferencesKey("DeviceName_${address.trim().uppercase()}"))
         }
     }
 

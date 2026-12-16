@@ -36,6 +36,39 @@ class InstallStatusTest {
         assertFalse(InstallStatus.line(PackageInstaller.STATUS_FAILURE, "0.1.50", "x".repeat(500)).contains("x".repeat(121)))
     }
 
+    /** A verification failure may still install: no failure line and no installer, the next start logs the outcome once. */
+    @Test fun aVerificationFailureWaitsForTheNextStart() {
+        val msg = "INSTALL_FAILED_VERIFICATION_FAILURE: Install not allowed for file:///data/app/vmdl1.tmp"
+        assertEquals(InstallStatus.Next.VERIFYING, InstallStatus.next(PackageInstaller.STATUS_FAILURE_ABORTED, msg))
+        assertEquals(InstallStatus.Next.VERIFYING, InstallStatus.next(PackageInstaller.STATUS_FAILURE, msg))
+        assertEquals(InstallStatus.Next.ONE_TAP, InstallStatus.next(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED"))
+        assertEquals(InstallStatus.Next.DONE, InstallStatus.next(PackageInstaller.STATUS_SUCCESS, msg))
+        val line = InstallStatus.line(PackageInstaller.STATUS_FAILURE_ABORTED, "0.1.50", msg)
+        assertFalse(line, "not installed" in line || "cancelled" in line)
+        assertEquals("Update 0.1.50 installed (after Android's verification answered INSTALL_FAILED_VERIFICATION_FAILURE)", InstallStatus.outcome(50, "0.1.50", 50))
+        assertTrue(InstallStatus.outcome(50, "0.1.50", 49).startsWith("Update 0.1.50 not installed: Android's verification refused it"))
+        val updater = File("src/updater/java/io/github/excusemi/pulsesquared/update/Updater.kt").readText()
+        val start = updater.substringAfter("fun start(").substringBefore("removeInstalled()")
+        assertTrue("the outcome is checked at the start", "verified(context)" in start)
+        val verified = updater.substringAfter("private fun verified(").substringBefore("\n    }")
+        assertTrue("logged once", verified.indexOf("delete(context, KEY_VERIFYING)") in 0 until verified.indexOf("AppLog.log"))
+    }
+
+    /** A session refused because another install of the same update was pending is no conflict and no failure. */
+    @Test fun aDuplicatePendingInstallIsNoFailure() {
+        val msg = "INSTALL_FAILED_DUPLICATE_PACKAGE: Scanning Failed.: Duplicate package io.example.app in pending install"
+        for (s in listOf(PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE)) {
+            assertEquals(InstallStatus.Next.DUPLICATE, InstallStatus.next(s, msg))
+            val line = InstallStatus.line(s, "0.1.50", msg)
+            assertEquals("Update 0.1.50: a second install of it was dropped, as another install of the same update was already pending; that one goes on", line)
+        }
+        assertEquals(InstallStatus.Next.DUPLICATE, InstallStatus.next(PackageInstaller.STATUS_FAILURE_CONFLICT, "Duplicate package io.example.app in pending install"))
+        assertEquals("a real conflict stays one", InstallStatus.Next.ONE_TAP,
+            InstallStatus.next(PackageInstaller.STATUS_FAILURE_CONFLICT, "INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match"))
+        assertTrue(InstallStatus.line(PackageInstaller.STATUS_FAILURE_CONFLICT, "0.1.50", "INSTALL_FAILED_UPDATE_INCOMPATIBLE").contains("another signing key"))
+        assertEquals(InstallStatus.Next.DONE, InstallStatus.next(PackageInstaller.STATUS_SUCCESS, msg))
+    }
+
     /** After an update nothing waits for the app to be opened: each part that plans alarms hears MY_PACKAGE_REPLACED. */
     @Test fun theManifestBringsEverythingBackAfterAnUpdate() {
         val manifest = File("src/main/AndroidManifest.xml").readText()

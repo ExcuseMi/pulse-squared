@@ -22,7 +22,6 @@
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, your device does not support Bluetooth. Exiting…</string>
     <string name="permission_required_to_turn_on_bluetooth">Permission required to turn on Bluetooth.</string>
     <string name="you_have_no_permissions_to_turn_on_bluetooth_please_turn_it_on_manually">You have no permissions to turn on Bluetooth. Please turn it on manually.</string>
-    <string name="permissions_are_permanently_denied_please_enable_them_in_the_app_settings">Permissions are permanently denied. Please enable them in the app settings.</string>
     <string name="you_have_not_given_permission_to_to_run_action">You have not given permission to run action %1$s.</string>
     <string name="pairing_failed_generic">Pairing failed: %1$s. Please try again.</string>
     <string name="pairing_activity_finishing">Cannot start pairing: Activity is closing. Please try again.</string>
@@ -315,6 +314,23 @@
     <string name="data_section">Your data</string>
     <string name="data_export">Back up</string>
     <string name="data_export_line">History, settings, your plugins; no passwords</string>
+    <string name="data_full_export">Full backup, with passwords</string>
+    <string name="data_full_export_line">Also passwords, tokens, calendar links and plugins on; locked with a password</string>
+    <string name="data_full_title">Full backup</string>
+    <string name="data_full_warning">This file holds your passwords, tokens, calendar links and webhook addresses. Anyone with the file and its password can read them. Keep both safe.</string>
+    <string name="data_full_what">A restore brings everything back, plugins on and approved, so nothing needs entering again. Without the password the file cannot be opened, also not by you.</string>
+    <string name="data_full_password">Password for the file</string>
+    <string name="data_full_password_again">Password again</string>
+    <string name="data_full_password_short">At least 8 characters</string>
+    <string name="data_full_password_differ">The two passwords are not the same</string>
+    <string name="data_full_go">Choose where to save</string>
+    <string name="data_full_exported">Full backup saved. It holds your passwords: keep the file and its password safe.</string>
+    <string name="data_full_unlock_title">Full backup</string>
+    <string name="data_full_unlock_note">This backup is locked. Enter the password it was saved with.</string>
+    <string name="data_full_open">Open</string>
+    <string name="data_full_wrong">Wrong password</string>
+    <string name="data_full_import_settings">%1$s and %2$s.</string>
+    <string name="data_full_import_note">Full backup: passwords, tokens, calendar links and plugins (on and approved) come back too.</string>
     <string name="data_import">Restore</string>
     <string name="data_import_line">From a file made with \"Back up\"</string>
     <string name="data_exported">Backed up. Passwords, tokens and webhook addresses are not in the file.</string>
@@ -427,4 +443,7 @@
     <string name="plugin_scan_allow">Allow the camera</string>
     <string name="plugin_scan_denied">The camera is not allowed. Allow it in the phone\'s settings to scan.</string>
     <string name="plugin_row_menu">More for %1$s</string>
+    <string name="location_off_title">Location is off</string>
+    <string name="location_off_text">Android needs Location turned on to find the watch over Bluetooth. This app does not use your location. Android asks for it.</string>
+    <string name="location_off_open">Open settings</string>
 </resources>

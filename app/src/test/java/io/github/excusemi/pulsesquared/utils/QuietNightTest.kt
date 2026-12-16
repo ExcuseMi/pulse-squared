@@ -46,7 +46,7 @@ class QuietNightTest {
         assertNull(NightGuard.holdsNow("w"))
         at(23, 30, day = 3)
         assertTrue(QuietNight.check("w", null).entered)
-        assertEquals("Quiet night: on from 23:00 (watch: night window), routines paused, no automatic setting writes until the night is read (not changed during the night window 23:00 to 07:00, held until 09:00: it can cost the night's sleep record) [w]", lines.last())
+        assertEquals("Quiet night: on from 23:00 (watch: night window), sleep-hours settings (0x13, heart rate measurement) held until the night is read (not changed during the night window 23:00 to 07:00, held until 09:00: it can cost the night's sleep record) [w]", lines.last())
         at(3, 0)
         assertFalse("said once", QuietNight.check("w", null).entered)
         // Read at 07:20: off.
@@ -54,7 +54,7 @@ class QuietNightTest {
         val read = NightGuard.NightRead(LocalDateTime.of(2026, 12, 4, 7, 20), LocalDateTime.of(2026, 12, 4, 6, 55))
         NightGuard.nightReadAt = { read }
         assertTrue(QuietNight.check("w", read).left)
-        assertEquals("Quiet night: off at 07:22 (watch: night read at 07:20, the night window over at 07:00), routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 07:22 (watch: night read at 07:20, the night window over at 07:00), held settings go out [w]", lines.last())
     }
 
     @Test fun offTwoHoursAfterTheWindowWhenTheNightIsNotRead() {
@@ -62,7 +62,7 @@ class QuietNightTest {
         QuietNight.check("w", null)
         at(9, 1)
         assertTrue(QuietNight.check("w", null).left)
-        assertEquals("Quiet night: off at 09:01 (watch: 2 h after the night window), the night was not read, routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 09:01 (watch: 2 h after the night window), the night was not read, held settings go out [w]", lines.last())
     }
 
     @Test fun upFromThePhonesSleepStopElseTheWindowsEnd() {
@@ -121,7 +121,7 @@ class QuietNightTest {
         assertFalse(QuietNight.check("w", stale).left)
         at(9, 1)
         assertTrue(QuietNight.check("w", stale).left)
-        assertEquals("Quiet night: off at 09:01 (watch: 2 h after the night window), the night was not read, routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 09:01 (watch: 2 h after the night window), the night was not read, held settings go out [w]", lines.last())
     }
 
     private var asleep: LocalDateTime? = null
@@ -139,7 +139,7 @@ class QuietNightTest {
         at(21, 45, day = 3)
         assertNotNull(NightGuard.holdsNow("w"))
         assertTrue(QuietNight.check("w", null).entered)
-        assertTrue(lines.last(), lines.last().startsWith("Quiet night: on from 21:40 (phone: asleep), routines paused"))
+        assertTrue(lines.last(), lines.last().startsWith("Quiet night: on from 21:40 (phone: asleep), sleep-hours settings"))
         // The window comes: the same quiet night, said once.
         at(23, 30, day = 3)
         assertFalse(QuietNight.check("w", null).entered)
@@ -176,7 +176,7 @@ class QuietNightTest {
         at(6, 50)
         assertNull(NightGuard.holdsNow("w"))
         assertTrue(QuietNight.check("w", read).left)
-        assertEquals("Quiet night: off at 06:50 (watch: night read at 05:56, phone: awake since 06:20), routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 06:50 (watch: night read at 05:56, phone: awake since 06:20), held settings go out [w]", lines.last())
     }
 
     @Test fun aNightReadWithoutThePhonesWakeUpEndsItAtTheWindowsEnd() {
@@ -199,7 +199,7 @@ class QuietNightTest {
         assertNotNull("07:00 is still the window", NightGuard.holdsNow("w"))
         at(7, 1)
         assertTrue(QuietNight.check("w", read).left)
-        assertEquals("Quiet night: off at 07:01 (watch: night read at 05:56, the night window over at 07:00), routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 07:01 (watch: night read at 05:56, the night window over at 07:00), held settings go out [w]", lines.last())
     }
 
     /** The phone's asleep at 20:24 in the evening, awake at 20:41: no night window in it, so none is "over". */
@@ -208,12 +208,25 @@ class QuietNightTest {
         asleep = LocalDateTime.of(2026, 12, 3, 20, 24)
         at(20, 30, day = 3)
         assertTrue(QuietNight.check("w", null).entered)
-        assertTrue(lines.last(), lines.last().contains("(not changed during the night window 23:00 to 07:00, held until 09:00: "))
+        // Before the window the asleep holds it, not the window.
+        assertTrue(lines.last(), lines.last().contains("(not changed: asleep before the night window 23:00 to 07:00, so held until the night is read, at the latest 09:00: "))
+        assertEquals("the screens still find the window in it", listOf(NightGuard.Span(23 * 60, 7 * 60)), NightGuard.parse(NightGuard.holdsNow("w")!!)?.second)
         asleep = null
         woke = ms(20, 41, 3)
         at(20, 41, day = 3)
         assertTrue(QuietNight.check("w", null).left)
-        assertEquals("Quiet night: off at 20:41 (phone: awake at 20:41, outside the night window 23:00 to 07:00), routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 20:41 (phone: awake at 20:41, outside the night window 23:00 to 07:00), held settings go out [w]", lines.last())
+    }
+
+    /** Asleep at 21:30 before the window 23:00 to 07:00: the asleep holds until the window starts, then the window does. */
+    @Test fun anEveningAsleepSaysTheWindowOnlyOnceItStarted() {
+        phone()
+        asleep = LocalDateTime.of(2026, 12, 3, 21, 30)
+        at(21, 40, day = 3)
+        assertEquals("not changed: asleep before the night window 23:00 to 07:00, so held until the night is read, at the latest 09:00: it can cost the night's sleep record",
+            NightGuard.holdsNow("w"))
+        at(23, 5, day = 3)
+        assertEquals("not changed during the night window 23:00 to 07:00, held until 09:00: it can cost the night's sleep record", NightGuard.holdsNow("w"))
     }
 
     /** An afternoon nap (16:14, the window 22:00 to 09:00): asleep, but no quiet night, routines go on. */
@@ -266,7 +279,7 @@ class QuietNightTest {
         at(7, 2)
         assertNull(NightGuard.holdsNow("w"))
         assertTrue(QuietNight.check("w", null).left)
-        assertEquals("Quiet night: off at 07:02 (phone: awake at 06:10, the night window over at 07:00), the night was not read, routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 07:02 (phone: awake at 06:10, the night window over at 07:00), the night was not read, held settings go out [w]", lines.last())
     }
 
     @Test fun thePhoneStillAsleepHoldsAtMostTwoHoursAfterTheWindow() {
@@ -302,7 +315,7 @@ class QuietNightTest {
         NightGuard.nightReadAt = { read }
         at(9, 36, day = 5)
         assertTrue(QuietNight.check("w", read).left)
-        assertEquals("Quiet night: off at 09:36 (watch: night read at 09:36, the night window over at 09:30), routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 09:36 (watch: night read at 09:36, the night window over at 09:30), held settings go out [w]", lines.last())
         // 10:24 the phone says asleep (lying still) and no longer knows the wake-up.
         asleep = LocalDateTime.of(2026, 12, 5, 10, 24)
         woke = null
@@ -331,7 +344,7 @@ class QuietNightTest {
         woke = ms(9, 35, 5)
         at(9, 36, day = 5)
         assertTrue(QuietNight.check("w", null).left)
-        assertEquals("Quiet night: off at 09:36 (phone: awake at 09:35, the night window over at 09:30), the night was not read, routines resume [w]", lines.last())
+        assertEquals("Quiet night: off at 09:36 (phone: awake at 09:35, the night window over at 09:30), the night was not read, held settings go out [w]", lines.last())
         // The app starts again at 10:33; the phone says asleep since 10:24 and knows no wake-up.
         val store = NightGuard.overStore
         NightGuard.reset()
@@ -383,6 +396,53 @@ class QuietNightTest {
         assertEquals("Quiet night: the morning read, 90 min after waking at 08:30 [w]", lines.last())
         at(10, 10)
         assertFalse(QuietNight.check("w", null).morningRead)
+    }
+
+    /**
+     * Window 22:00 to 09:00, up at 07:20 by the phone, the night read at 07:50: one morning read (08:50). Before, after
+     * the window the wake-up became the window's end (07:20 is more than 90 min before it) and a second read ran at 10:32.
+     */
+    @Test fun oneMorningReadPerNightAlsoWhenTheWakeUpBecomesTheWindowsEnd() {
+        nightFrom2200()
+        asleep = LocalDateTime.of(2026, 12, 3, 23, 0)
+        at(23, 5, day = 3)
+        assertTrue(QuietNight.check("w", null).entered)
+        asleep = null
+        woke = ms(7, 20, 4)
+        val read = NightGuard.NightRead(LocalDateTime.of(2026, 12, 4, 7, 50), LocalDateTime.of(2026, 12, 4, 7, 15))
+        var t = LocalDateTime.of(2026, 12, 4, 7, 0)
+        val reads = ArrayList<LocalDateTime>()
+        while (!t.isAfter(LocalDateTime.of(2026, 12, 4, 12, 0))) {
+            at(t.hour, t.minute, day = t.dayOfMonth)
+            val r = read.takeIf { !t.isBefore(it.at) }
+            NightGuard.nightReadAt = { r }
+            if (QuietNight.check("w", r).morningRead) reads += t
+            t = t.plusMinutes(2)
+        }
+        assertEquals(listOf(LocalDateTime.of(2026, 12, 4, 8, 50)), reads)
+    }
+
+    /**
+     * A window from 00:30, the phone asleep from 23:40, awake 01:00, asleep again 01:10: the quiet night the phone
+     * started is the same night once the window's start takes over, "on" once.
+     */
+    @Test fun aNightThePhoneStartedBeforeAWindowAfterMidnightIsOnOnce() {
+        phone()
+        NightGuard.known = { mapOf("night_start" to "00:30", "night_end" to "09:00") }
+        asleep = LocalDateTime.of(2026, 12, 8, 23, 40)
+        at(23, 45, day = 8)
+        assertTrue(QuietNight.check("w", null).entered)
+        at(0, 35, day = 9)
+        QuietNight.check("w", null)
+        asleep = null
+        woke = ms(1, 0, 9)
+        at(1, 2, day = 9)
+        QuietNight.check("w", null)
+        asleep = LocalDateTime.of(2026, 12, 9, 1, 10)
+        at(1, 12, day = 9)
+        QuietNight.check("w", null)
+        assertEquals(lines.toString(), 1, lines.count { it.startsWith("Quiet night: on") })
+        assertTrue(lines.none { it.startsWith("Quiet night: off") })
     }
 
     /** Up at 07:30, the night read at 07:45: the quiet night ends at 08:00, the morning read at 09:00; a nap after it reads nothing. */

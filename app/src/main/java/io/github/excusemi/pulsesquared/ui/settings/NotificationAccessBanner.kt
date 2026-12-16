@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.excusemi.pulsesquared.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.excusemi.pulsesquared.notifications.NotificationAccess
@@ -37,8 +38,38 @@ fun NotificationAccessBanner(modifier: Modifier = Modifier) {
     }
     val open = rememberNotificationAccessOpener()
     val warning = remember(resumed) { NotificationAccess.warning(context) } ?: return
-    NotificationAccessBannerContent(warning, open, modifier)
+    val steps = remember(resumed) { io.github.excusemi.pulsesquared.notifications.RestrictedAccess.showSteps(context) }
+    if (steps) RestrictedAccessCard(modifier) else NotificationAccessBannerContent(warning, open, modifier)
 }
+
+/**
+ * Android greys out notification access for an app installed from a browser: the steps to allow restricted settings
+ * first, with App info and then notification access. Logs once that it showed.
+ */
+@Composable
+fun RestrictedAccessCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { io.github.excusemi.pulsesquared.notifications.RestrictedAccess.logShown() }
+    RestrictedAccessCardContent(
+        onAppInfo = { io.github.excusemi.pulsesquared.ui.design.RestrictedSettings.openAppInfo(context) },
+        onAccess = { NotificationAccess.openSettings(context) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun RestrictedAccessCardContent(onAppInfo: () -> Unit, onAccess: () -> Unit, modifier: Modifier = Modifier) {
+    AppCard(modifier.fillMaxWidth().testTag(RESTRICTED_ACCESS_TAG)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Text(stringResource(R.string.restricted_access_steps), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            io.github.excusemi.pulsesquared.ui.design.SwButton(stringResource(R.string.restricted_open), onAppInfo, Modifier.fillMaxWidth(),
+                io.github.excusemi.pulsesquared.ui.design.ButtonKind.FILLED)
+            AppButton(stringResource(R.string.restricted_access_button), onAccess, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+const val RESTRICTED_ACCESS_TAG = "restricted-access"
 
 /**
  * Opens Android's notification access for this app. Back without it while the app's restricted settings may be

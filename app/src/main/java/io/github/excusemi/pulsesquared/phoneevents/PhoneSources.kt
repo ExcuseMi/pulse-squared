@@ -63,15 +63,33 @@ class PhoneSourceSettings(private val store: KeyValueStore, private val caps: Se
         return state(s)
     }
 
-    /** At start and when the app comes back: a source that is on but lost a permission is turned off with the reason. */
-    fun check(sdk: Int, granted: (String) -> Boolean): Set<PhoneSource> =
-        PhoneSource.entries.filter { state(it).on }.filter { turnOn(it, sdk, granted).on }.toSet()
+    /**
+     * At start and when the app comes back: a source that is on but lost a permission is turned off with the reason,
+     * and one the app turned off for a permission ([offForPermission]) is on again once that permission is back (the
+     * person never turned it off). [log] gets one line for each change.
+     */
+    fun check(sdk: Int, granted: (String) -> Boolean, log: (String) -> Unit = {}): Set<PhoneSource> =
+        PhoneSource.entries.filter { state(it).on || offForPermission(it) }.filter { s ->
+            val before = state(s)
+            val after = turnOn(s, sdk, granted)
+            if (before.on && !after.on) log("Phone events: ${s.title} turned off: ${after.offReason?.removePrefix("Off: ")}")
+            if (!before.on && after.on) log("Phone events: ${s.title} on again: its permission is back (it was off: ${before.offReason?.removePrefix("Off: ")})")
+            after.on
+        }.toSet()
+
+    /** Whether the app turned [s] off because a permission was missing ([PhoneSource.deniedReason]), not the person. */
+    fun offForPermission(s: PhoneSource): Boolean {
+        val reason = state(s).takeIf { !it.on }?.offReason ?: return false
+        return reason != PhoneSource.NOT_IN_BUILD && PERMISSIONS.any { s.deniedReason(it) == reason }
+    }
 
     private fun key(s: PhoneSource) = "phone_events.${s.name.lowercase()}"
 
     private companion object {
         const val ON = "on"
         const val OFF = "off:"
+        /** Each permission a source asks for, and "" for the reason of any other ([PhoneSource.deniedReason]). */
+        val PERMISSIONS = listOf("android.permission.ACTIVITY_RECOGNITION", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION", "")
     }
 }
 
@@ -80,7 +98,7 @@ data class Place(val id: String, val name: String, val lat: Double, val lon: Dou
 
 /**
  * Home (one, set once) and the person's areas, in [file]: on the phone in its no-backup folder, so the coordinates never
- * go to a cloud backup.
+ * go to a cloud backup. Export data carries them into the file the person saves ([io.github.excusemi.pulsesquared.backup.AppDataFiles]).
  */
 class PhonePlaces(private val file: java.io.File) {
     private val gson = com.google.gson.Gson()
@@ -97,11 +115,15 @@ class PhonePlaces(private val file: java.io.File) {
     fun setHome(lat: Double, lon: Double, radiusM: Int = DEFAULT_RADIUS) =
         save(listOf(Place(HOME_ID, "Home", lat, lon, radiusM.coerceIn(MIN_RADIUS, MAX_RADIUS))) + areas())
 
-    /** Adds an area; its id is new. The name is trimmed; a blank name is refused (false). */
+    /**
+     * Adds an area; its id is new. The name is trimmed; a blank name is refused (false); one another area has gets a
+     * number ([uniqueName]).
+     */
     fun addArea(name: String, lat: Double, lon: Double, radiusM: Int, id: String = "area:" + java.util.UUID.randomUUID()): Boolean {
         val n = name.trim().take(MAX_NAME)
         if (n.isEmpty()) return false
-        save(all() + Place(id, n, lat, lon, radiusM.coerceIn(MIN_RADIUS, MAX_RADIUS)))
+        val now = all()
+        save(now + Place(id, uniqueName(n, now.filter { it.id != HOME_ID && it.id != id }), lat, lon, radiusM.coerceIn(MIN_RADIUS, MAX_RADIUS)))
         return true
     }
 
@@ -114,7 +136,9 @@ class PhonePlaces(private val file: java.io.File) {
     fun update(place: Place): Boolean {
         val now = all()
         if (now.none { it.id == place.id } || place.name.isBlank()) return false
-        val fitted = PlaceEdit.fit(place)
+        val fitted = PlaceEdit.fit(place).let { p ->
+            if (p.id == HOME_ID) p else p.copy(name = uniqueName(p.name.trim().take(MAX_NAME), now.filter { it.id != HOME_ID && it.id != p.id }))
+        }
         save(now.map { if (it.id == place.id) fitted else it })
         return true
     }
@@ -126,10 +150,12 @@ class PhonePlaces(private val file: java.io.File) {
 
     @Synchronized
     private fun save(places: List<Place>) {
+        val before = all()
         file.parentFile?.mkdirs()
         val tmp = java.io.File(file.path + ".tmp")
         tmp.writeText(gson.toJson(places))
         if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+        runCatching { onEdited(before, places) }
     }
 
     companion object {
@@ -141,6 +167,25 @@ class PhonePlaces(private val file: java.io.File) {
         const val MAX_NAME = 40
 
         fun of(context: android.content.Context) = PhonePlaces(java.io.File(context.noBackupFilesDir, "phone_places.json"))
+
+        /** After each save: the places before and after ([PhoneFacts.placesEdited]: a place left by its removal or rename). */
+        @Volatile var onEdited: (before: List<Place>, after: List<Place>) -> Unit = PhoneFacts::placesEdited
+
+        /**
+         * [name], or with a number when one of [others] has it (case ignored, as the routines match an area): areas are
+         * told apart by name in the events, the rules and the routines, so two of one name would be one.
+         */
+        fun uniqueName(name: String, others: List<Place>): String {
+            val taken = others.map { it.name.trim().lowercase() }.toSet()
+            if (name.lowercase() !in taken) return name
+            var i = 2
+            while (true) {
+                val suffix = " $i"
+                val n = name.take(MAX_NAME - suffix.length).trimEnd() + suffix
+                if (n.lowercase() !in taken) return n
+                i++
+            }
+        }
     }
 }
 

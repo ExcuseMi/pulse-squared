@@ -8,7 +8,6 @@ import io.github.excusemi.pulsesquared.plugin.api.EventRecord
 import io.github.excusemi.pulsesquared.plugin.api.PairedWatch
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,7 +36,7 @@ class SettingFieldsTest {
     """.trimIndent()
 
     private val pack = "id: mine\nname: Mine\nversion: 1.0.0\nvariables:\n  - key: city\n    type: text\n    default: Oakvale\n  - key: unused\n    type: boolean\n"
-    private val code = "on('WATCH_BUTTON_PRESSED', () => { const s = settings; watch.notify('T', [s.greeting, s.goal, s.loud, s.mode, s.city, s.unused].join(' '), { reason: 'test' }); });\n"
+    private val code = "on('WATCH_BUTTON_PRESSED', () => { const s = settings; watch.setSetting('note', [s.greeting, s.goal, s.loud, s.mode, s.city, s.unused].join(' '), { reason: 'test' }); });\n"
 
     @Test fun theFieldsParseTyped() {
         val m = (ManifestParser.parse(PluginLibraryTest.manifest("note", extra = "\n" + settings)) as ManifestResult.Ok).manifest
@@ -122,13 +121,13 @@ class SettingFieldsTest {
             "p/note/manifest.yaml" to PluginLibraryTest.manifest("note", extra = "\n" + settings),
             "p/note/index.js" to code,
             "p/other/manifest.yaml" to PluginLibraryTest.manifest("other", extra = "\nuses: [city]\n"),
-            "p/other/index.js" to "on('WATCH_BUTTON_PRESSED', () => { watch.notify('T', 'other ' + settings.city, { reason: 'test' }); });\n",
+            "p/other/index.js" to "on('WATCH_BUTTON_PRESSED', () => { watch.setSetting('note', 'other ' + settings.city, { reason: 'test' }); });\n",
         ).mapValues { it.value.toByteArray() }
         val store = UserPluginStore(host.storage())
-        PluginTree.scan(tree).plugins.forEach { store.save(StoredPlugin(it.id, it.files, on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify"))) }
+        PluginTree.scan(tree).plugins.forEach { store.save(StoredPlugin(it.id, it.files, on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.setSetting:note"))) }
         val rt = JsRuntimePlugin(QuickJsEngine()) { 1L }
         rt.activate(host)
-        fun texts() = host.writes.map { (it.what as WatchNotification).text }.sorted().also { host.writes.clear() }
+        fun texts() = host.writes.map { it.note }.sorted().also { host.writes.clear() }
 
         rt.onEvent(press())
         // Defaults; a pack variable it does not list under uses stays out of reach (the empty last word).
@@ -158,9 +157,9 @@ class SettingFieldsTest {
         val host = FakeHost()
         host.contextNow = EventContext.of(listOf(PairedWatch(a, "Watch A", emptySet(), connected = true), PairedWatch(b, "Watch B", emptySet(), connected = false)))
         val extra = "\nsettings:\n  - key: goal\n    type: number\n    per_watch: true\n    default: 8000\n  - key: token\n    type: secret\n    per_watch: true\n  - key: name\n    type: text\n    default: me\n"
-        val code = "on('WATCH_BUTTON_PRESSED', (e) => { const s = settings; log(JSON.stringify(s.goal) + ' ' + s.token[e.watch] + ' ' + s.name); watch.notify('T', String(s.goal[e.watch] ?? 'none'), { reason: 'test' }); });\n"
+        val code = "on('WATCH_BUTTON_PRESSED', (e) => { const s = settings; log(JSON.stringify(s.goal) + ' ' + s.token[e.watch] + ' ' + s.name); watch.setSetting('note', String(s.goal[e.watch] ?? 'none'), { reason: 'test' }); });\n"
         val files = PluginFiles(mapOf(Manifest.FILE to PluginLibraryTest.manifest("note", extra = extra), "index.js" to code))
-        UserPluginStore(host.storage()).save(StoredPlugin("note", files, on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify")))
+        UserPluginStore(host.storage()).save(StoredPlugin("note", files, on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.setSetting:note")))
         val rt = JsRuntimePlugin(QuickJsEngine()) { 1L }
         rt.activate(host)
         // The page has a field per paired watch, named after it.
@@ -168,7 +167,7 @@ class SettingFieldsTest {
         var n = 0
         fun press(w: WatchId) = WatchEvent.Logged(EventRecord("e${++n}", EventKind.WATCH_BUTTON_PRESSED, EventActor(ActorType.WATCH, w.key, "Watch"), 1_000L, "UTC", w, null, null, 0, null, null, emptyMap(), null, null, null, null, null, null))
         rt.onEvent(press(a))
-        assertEquals("none", (host.writes.single().what as WatchNotification).text)
+        assertEquals("none", host.writes.single().note)
         assertEquals(listOf("log: {} undefined me"), rt.views["note"]!!.runs.first().lines.filter { it.startsWith("log: ") })
         host.writes.clear()
 
@@ -181,7 +180,7 @@ class SettingFieldsTest {
         rt.setSetting("note", "goal", "7000", pack = false, watch = "gshock-cccccccccccc")
         rt.onEvent(press(a))
         rt.onEvent(press(b))
-        assertEquals(listOf("12000", "6000"), host.writes.map { (it.what as WatchNotification).text })
+        assertEquals(listOf("12000", "6000"), host.writes.map { it.note })
         // The secret is masked in the run's log line.
         assertEquals(listOf("log: {\"${a.key}\":12000,\"${b.key}\":6000} ${Secrets.MARK} me"), rt.views["note"]!!.runs[1].lines.filter { it.startsWith("log: ") })
         assertEquals(mapOf(a.key to 12000, b.key to 6000), rt.views["note"]!!.values["goal"])

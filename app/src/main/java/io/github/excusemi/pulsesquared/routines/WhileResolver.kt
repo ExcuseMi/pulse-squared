@@ -88,6 +88,14 @@ object WhileResolver {
         return WhileState(d.pick.index, written, at, line, d.key, said)
     }
 
+    /**
+     * The waiting changes ([waiting]: encoded value by id) that [d]'s case makes stale: the watch holds the case's value
+     * already ([held]) while an older change of another value waits (an earlier case's, held for the quiet night). Left
+     * in the queue it would go out later and undo the case that holds now. A value not read ([held] null) says nothing.
+     */
+    fun staleWaiting(d: WhileDecision, held: Map<String, String?>, waiting: Map<String, String>): Set<String> =
+        d.target.filter { (k, v) -> held[k]?.equals(v, ignoreCase = true) == true && waiting[k]?.equals(v, ignoreCase = true) == false }.keys
+
     /** "case 2 (auto_light on, light_duration long) holds: dark (case 1 (...) not: asleep)", as the value rules say it with "case". */
     fun logText(r: WhileRoutine, p: Pick<Map<String, String>>): String =
         ValueRulesEval.logText(p, { v -> SettingValue.group(r.sets.associateWith { v[it] ?: SettingValue.LEAVE }) }, r.cases)
@@ -100,7 +108,8 @@ object WhileResolver {
         ValueRulesEval.describe(cases) { v -> SettingValue.group(sets.associateWith { v[it] ?: SettingValue.LEAVE }) }
 
     /** The next clock edge of a case's conditions (a time window, midnight for days); the sun is checked by the job. */
-    fun nextEdge(r: WhileRoutine, now: java.time.LocalDateTime) = ValueRulesEval.nextEdge(r.cases, now)
+    fun nextEdge(r: WhileRoutine, now: java.time.LocalDateTime, nightSpans: List<io.github.excusemi.pulsesquared.utils.NightGuard.Span>? = null) =
+        ValueRulesEval.nextEdge(r.cases, now, nightSpans)
 
     /** "auto_light on, light_duration long": the values of [case] (-1: Otherwise). */
     fun describeValues(r: WhileRoutine, case: Int): String = SettingValue.group(r.values(case))

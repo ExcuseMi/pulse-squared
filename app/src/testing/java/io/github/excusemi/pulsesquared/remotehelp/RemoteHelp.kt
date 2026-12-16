@@ -195,6 +195,8 @@ object RemoteHelp {
                 appendOutbox(context, o.toString())
             }
         }
+        // A restored upload server is taken only now: the answer that says so went to the server the command came from.
+        RemoteSecrets.answered()
         return ran
     }
 

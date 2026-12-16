@@ -156,7 +156,7 @@ class HeartRateRecentTest {
     @Test fun importReadsTheWindow() {
         fun cond(extra: String): Condition {
             val body = """"watch_settings":[{"name":"Face","settings":["watch_face"],"cases":[{"only_when":[{"type":"heart_rate_high","high":130$extra}],"values":{"watch_face":"custom"}}]}]"""
-            val plan = (SetupFormat.read("""{"pulse_squared_import":1,$body}""", SetupState(watch = "w1")) as SetupRead.Ok).plan
+            val plan = (SetupFormat.read("""{"pulse_squared_import":2,$body}""", SetupState(watch = "w1")) as SetupRead.Ok).plan
             return (plan.changes.single() as SetupChange.WatchSettings).routine.cases.rules.single().rule.conditions.single()
         }
         assertEquals(Condition.HeartRateHigh(130, 115, recentMin = 10), cond(""","recent_min":10"""))

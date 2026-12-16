@@ -1,20 +1,15 @@
 package io.github.excusemi.pulsesquared.setupimport
 
-import io.github.excusemi.pulsesquared.conditions.Rule
 import io.github.excusemi.pulsesquared.phoneevents.Place
-import io.github.excusemi.pulsesquared.providers.core.Binding
 import io.github.excusemi.pulsesquared.routines.WhileRoutine
-import io.github.excusemi.pulsesquared.watchbutton.ButtonPlan
-import io.github.excusemi.pulsesquared.watchbutton.ButtonStep
 
 /** The parts of an import file. */
-enum class PartKind { FILE, PLACE, ROUTINE, WATCH_SETTINGS, WATCH_BUTTON, ALERT_PATTERNS }
+enum class PartKind { FILE, PLACE, WATCH_SETTINGS, ALERT_PATTERNS, ROUTINE }
 
 /** Why a part of a file is left out; [Skipped.detail] says which field or value. */
 enum class SkipWhy {
     UNKNOWN_PART, NOT_AN_OBJECT, NO_NAME, BAD_VALUE, MISSING, DUPLICATE,
-    UNKNOWN_TRIGGER, UNKNOWN_PLACE, UNKNOWN_CONDITION, CONDITION_NOT_HERE,
-    UNKNOWN_STEP, NO_STEPS, NOTHING_ON_WATCH,
+    UNKNOWN_PLACE, UNKNOWN_CONDITION, CONDITION_NOT_HERE,
     UNKNOWN_SETTING, SETTING_TAKEN, NO_WATCH,
 }
 
@@ -26,25 +21,15 @@ enum class RejectWhy { NOT_JSON, NOT_OURS, NEWER, TOO_BIG }
 
 /**
  * One change an import makes, shown as one line with a tick. [isNew]: made, else it changes what is there.
- * [needsLogin]: a step that needs a login or a token the file never holds. [needs]: the changes it cannot do without
- * (a new place its routine uses).
+ * [needs]: the changes it cannot do without (a new place its routine uses).
  */
 sealed interface SetupChange {
     val id: Int
     val isNew: Boolean
-    val needsLogin: Boolean get() = false
     val needs: Set<Int> get() = emptySet()
 
     /** Home ([Place.id] "home") or an area. */
     data class PlaceChange(override val id: Int, val place: Place, override val isNew: Boolean) : SetupChange
-
-    /** A routine (trigger, Only when, steps): always new. [binding] gets its id when applied. */
-    data class Routine(
-        override val id: Int, val name: String?, val binding: Binding, val rule: Rule?,
-        override val needsLogin: Boolean, override val needs: Set<Int>,
-    ) : SetupChange {
-        override val isNew get() = true
-    }
 
     /** A routine that keeps watch settings a certain way; [replaces]: the id of the one it changes. */
     data class WatchSettings(
@@ -53,12 +38,16 @@ sealed interface SetupChange {
         override val isNew get() = replaces == null
     }
 
-    /** The watch button's list: [steps] in place of the list ([replace]) or after it, each with its own Only when. */
-    data class WatchButton(
-        override val id: Int, val steps: List<ButtonStep>, val rules: Map<ButtonStep, Rule>, val replace: Boolean,
-        override val needsLogin: Boolean, override val needs: Set<Int>,
+    /**
+     * A routine ([io.github.excusemi.pulsesquared.routine.model.Routine]); [replaces]: the id of the one it takes the
+     * place of (same id, else the one unique same name), null: a new one. [needs]: new places its references name.
+     * [unmatched]: references that match nothing here (by id, nor by one label); the person picks them on the routine.
+     */
+    data class RoutineChange(
+        override val id: Int, val routine: io.github.excusemi.pulsesquared.routine.model.Routine, val replaces: String?, override val needs: Set<Int>,
+        val unmatched: List<io.github.excusemi.pulsesquared.routine.model.Ref> = emptyList(),
     ) : SetupChange {
-        override val isNew get() = false
+        override val isNew get() = replaces == null
     }
 
     /** The alert patterns: [dnd] each named pattern's pattern during Do Not Disturb, [vibrateOnly] the switch (null: left). */
@@ -91,16 +80,18 @@ sealed interface SetupRead {
     data class Rejected(val why: RejectWhy, val detail: String = "") : SetupRead
 }
 
-/**
- * What an import is checked against: the places, the watch's routines and button list ([watch] null: no watch yet),
- * and whether a way to send is set up ([ready] by its id; null: no such way).
- */
+/** What an import is checked against: the places and the watch's watch settings routines ([watch] null: no watch yet). */
 data class SetupState(
     val places: List<Place> = emptyList(),
     val watch: String? = null,
     val watchRoutines: List<WhileRoutine> = emptyList(),
-    val button: ButtonPlan = ButtonPlan(),
-    val ways: Map<String, Boolean> = emptyMap(),
-    val homeAssistantReady: Boolean = false,
+    /** The routines there are (matched by id, then by a unique name). */
+    val routines: List<io.github.excusemi.pulsesquared.routine.model.Routine> = emptyList(),
+    /**
+     * The calendars, apps, topics and options there are (null: not checked, as in tests that do not need them);
+     * places are matched against [places] and the file's.
+     */
+    val refs: io.github.excusemi.pulsesquared.routine.model.RefResolver? = null,
     val newPlaceId: () -> String = { "area:" + java.util.UUID.randomUUID() },
+    val newRoutineId: () -> String = { io.github.excusemi.pulsesquared.routine.model.RoutineIds.routine() },
 )

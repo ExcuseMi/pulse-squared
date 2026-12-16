@@ -55,6 +55,7 @@
     <string name="bind_f_method">Method</string>
     <string name="bind_f_body">Body</string>
     <string name="bind_f_body_about">Optional; {text} is the message. Empty: the text alone</string>
+    <string name="msg_fail_no_text">Not sent: the text needs the location, which is not known now</string>
     <string name="msg_fail_permission">Not sent: sending SMS is not allowed</string>
     <string name="msg_sms_why_title">Send SMS from this phone?</string>
     <string name="msg_sms_why">The app sends an SMS only when a step you made says so, such as a press of the watch button, and only to the numbers in that step. Your plan\'s SMS costs apply.</string>
@@ -75,25 +76,13 @@
     <string name="msg_find_chat_pick">Which chat?</string>
     <string name="msg_ph_title">Filled in when sending</string>
     <string name="msg_ph_near">Near</string>
-    <string name="msg_ph_distance">Distance to Home</string>
-    <string name="msg_ph_eta">Arrival time</string>
+    <string name="msg_ph_distance">Distance to</string>
     <string name="msg_ph_home">home</string>
+    <string name="msg_location_age">(position of %1$d min ago)</string>
     <string name="msg_preview">Preview: %1$s</string>
     <string name="msg_preview_note">With where the phone is now. A part in brackets is not known now; if it is still not known when sending, it is left out</string>
-    <string name="msg_preview_by">Preview (%1$s): %2$s</string>
-    <string name="msg_travel">Travel by</string>
-    <string name="msg_travel_sub">For the arrival time</string>
-    <string name="msg_travel_auto">Automatic</string>
-    <string name="msg_travel_car">Car</string>
-    <string name="msg_travel_bike">Bike</string>
-    <string name="msg_travel_walk">On foot</string>
-    <string name="msg_travel_auto_line">The way you came today</string>
-    <string name="msg_travel_by_car">by car</string>
-    <string name="msg_travel_by_bike">by bike</string>
-    <string name="msg_travel_by_walk">on foot</string>
     <string name="msg_preview_mark_near">[area]</string>
     <string name="msg_preview_mark_distance">[distance]</string>
-    <string name="msg_preview_mark_eta">[time]</string>
     <!-- App settings > Connections > Messages. -->
     <string name="msg_page">Messages</string>
     <string name="msg_set">Set</string>
@@ -115,11 +104,6 @@
     <string name="msg_page_row_none">SMS, Telegram, Nextcloud Talk: none set up yet</string>
     <string name="msg_page_row_set">Set up: %1$s</string>
     <!-- The ready-made idea On my way home. -->
-    <string name="sg_on_my_way">On my way home</string>
-    <string name="sg_on_my_way_line">A press of the watch button sends that you are on your way, with the area you are in and how far from Home</string>
-    <string name="sg_on_my_way_text">On my way home, {near}, about {distance} away.</string>
-    <string name="sg_on_my_way_pick">Send with</string>
-    <string name="sg_on_my_way_pick_note">Change the text and more later on the watch button\'s page</string>
     <string name="msg_talk_pick_sub">Tap to pick one of your conversations</string>
     <string name="msg_talk_pick_title">Which conversation?</string>
     <string name="msg_talk_pick_none">No conversations yet: start one in Nextcloud Talk, then try again</string>

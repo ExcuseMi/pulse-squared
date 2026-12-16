@@ -32,15 +32,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.excusemi.pulsesquared.R
-import io.github.excusemi.pulsesquared.conditions.WhenChoice
-import io.github.excusemi.pulsesquared.conditions.WhenSection
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
-import io.github.excusemi.pulsesquared.providers.core.SourceSetup
-import io.github.excusemi.pulsesquared.providers.core.SourceSpec
-import io.github.excusemi.pulsesquared.providers.core.SourceStore
-import io.github.excusemi.pulsesquared.providers.ui.GenericSourceViewModel
-import io.github.excusemi.pulsesquared.providers.ui.SourcePage
-import io.github.excusemi.pulsesquared.providers.ui.SourcePageUi
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.ChoiceDialog
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
@@ -257,7 +249,7 @@ fun EmailAccountContent(
         if (!ui.isNew) {
             GroupCard(Modifier.padding(top = 8.dp), title = stringResource(R.string.email_rules), note = stringResource(R.string.email_rules_note),
                 rows = a.rules.map<EmailRule, @Composable () -> Unit> { r ->
-                    { SwListRow(EmailSupplier.ruleName(androidx.compose.ui.platform.LocalContext.current.resources, r), Modifier.testTag(EMAIL_RULE_TAG + r.id), onClick = { onOpenRule(r.id) }) }
+                    { SwListRow(EmailSupplier.ruleName(androidx.compose.ui.platform.LocalContext.current.resources, r), Modifier.testTag(EMAIL_RULE_TAG + r.id), opens = true, onClick = { onOpenRule(r.id) }) }
                 } + addRuleRows(a, ui.folders) { r -> onChange(a.copy(rules = a.rules + r), "source added (${EmailLog.ruleWord(r.kind)})") })
             GroupCard(Modifier.padding(top = 8.dp), rows = listOf { SwListRow(stringResource(R.string.email_remove), Modifier.testTag(EMAIL_REMOVE_TAG), onClick = { confirm = true }) })
         }
@@ -349,44 +341,33 @@ fun EmailSourceScreen(
     key: String,
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
-    viewModel: GenericSourceViewModel = hiltViewModel(key = "source-$key"),
     emailModel: EmailSourceViewModel = hiltViewModel(key = "email-$key"),
 ) {
-    LaunchedEffect(key) { viewModel.open(key); emailModel.open(EmailSupplier.accountOf(key)) }
-    val ui by viewModel.ui.collectAsState()
+    LaunchedEffect(key) { emailModel.open(EmailSupplier.accountOf(key)) }
     val account by emailModel.account.collectAsState()
     val folders by emailModel.folders.collectAsState()
     val loading by emailModel.loading.collectAsState()
-    val ref = ui.ref
-    val page = ui.page
     val a = account
     val rule = a?.rule(EmailSupplier.ruleOf(key))
-    if (ref == null || page == null || a == null || rule == null) { SwScreen("", onBack = onBack) {}; return }
-    EmailSourceContent(page, ref.spec, a, rule, folders, loading, viewModel::setup, viewModel::shared, emailModel::update, emailModel::loadFolders,
-        { emailModel.removeRule(rule.id, onBack) }, { onOpen(emailAccountKey(a.id)) }, onBack) { note ->
-        WhenSection(ref.whenRef.feature, ref.whenRef.scope, ref.spec.name, note, watch = if (page.shared) SourceStore.ALL else null,
-            fallback = WhenChoice(on = true, preset = SourceSetup.defaultWhen(ref.spec)))
-    }
+    if (a == null || rule == null) { SwScreen("", onBack = onBack) {}; return }
+    EmailSourceContent(a, rule, folders, loading, emailModel::update, emailModel::loadFolders,
+        { emailModel.removeRule(rule.id, onBack) }, { onOpen(emailAccountKey(a.id)) }, onBack)
 }
 
 @Composable
 fun EmailSourceContent(
-    page: SourcePageUi,
-    spec: SourceSpec,
     account: EmailAccount,
     rule: EmailRule,
     folders: List<ImapFolder>? = null,
     loadingFolders: Boolean = false,
-    onSetup: (SourceSetup) -> Unit = {},
-    onShared: (Boolean) -> Unit = {},
     onRule: (EmailRule, String) -> Unit = { _, _ -> },
     onLoadFolders: () -> Unit = {},
     onRemove: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     onBack: () -> Unit = {},
-    whenCard: @Composable (String) -> Unit = {},
 ) {
     var confirm by remember { mutableStateOf(false) }
+    val name = EmailSupplier.ruleName(androidx.compose.ui.platform.LocalContext.current.resources, rule)
     val rows = mutableListOf<@Composable () -> Unit>()
     when (rule.kind) {
         RuleKind.SENDERS -> rows += {
@@ -406,11 +387,13 @@ fun EmailSourceContent(
         }
         RuleKind.INBOX -> Unit
     }
-    rows += { SwListRow(stringResource(R.string.email_account), Modifier.testTag(EMAIL_ACCOUNT_TAG), subtitle = listOf(account.shown, account.host).distinct().joinToString(", "), onClick = onOpenAccount) }
-    SourcePage(page, onBack, onSetup, onShared, onAbout = spec.description, whenCard = whenCard, providerRows = rows,
-        providerNote = stringResource(R.string.email_rules_note), providerLink = stringResource(R.string.email_rule_remove) to { confirm = true })
+    rows += { SwListRow(stringResource(R.string.email_account), Modifier.testTag(EMAIL_ACCOUNT_TAG), subtitle = listOf(account.shown, account.host).distinct().joinToString(", "), opens = true, onClick = onOpenAccount) }
+    SwScreen(name, onBack = onBack) {
+        GroupCard(note = stringResource(R.string.email_rules_note), rows = rows)
+        GroupCard(Modifier.padding(top = 8.dp), rows = listOf { SwListRow(stringResource(R.string.email_rule_remove), onClick = { confirm = true }) })
+    }
     if (confirm) SwDialog(stringResource(R.string.email_rule_remove), { confirm = false }, stringResource(R.string.email_remove_ok), { confirm = false; onRemove() },
-        dismiss = stringResource(R.string.cancel), destructive = true) { Text(spec.name) }
+        dismiss = stringResource(R.string.cancel), destructive = true) { Text(name) }
 }
 
 const val MAX_TEXT = 1_000

@@ -104,4 +104,16 @@ class ContextServiceTest {
         val (others, _) = run(plugin("BATTERY_AND_TEMPERATURE", setOf("read:BATTERY_AND_TEMPERATURE")))
         assertTrue(others.single(), !others.single().contains("latitude"))
     }
+
+    @Test fun aPluginReadingOnlyHeartRateHasTheHealthReadTimeRead() = runBlocking {
+        // health.recorded_at is of STEPS in the catalog: asked for any health kind, so yesterday's values of today are left out.
+        val host = FakeHost()
+        host.catalogNow = catalog + ValueInfo("health.recorded_at", "read at", DataUse.STEPS, ValueType.LOCAL_DATE_TIME, null)
+        UserPluginStore(host.storage()).save(plugin("HEART_RATE", setOf("read:HEART_RATE")))
+        val rt = JsRuntimePlugin(QuickJsEngine()) { 5_000L }
+        rt.activate(host)
+        assertEquals(setOf("health.hr_rest", "health.recorded_at"), host.needs.last().values)
+        assertTrue(host.needs.last().healthReads)
+        rt.deactivate()
+    }
 }

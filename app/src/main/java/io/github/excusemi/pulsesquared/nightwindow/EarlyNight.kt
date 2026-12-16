@@ -9,15 +9,18 @@ import java.time.LocalDateTime
  * The night starts earlier when the phone says asleep in the evening before the watch's night window: the watch only
  * looks for sleep inside its window, so its start moves to now in one write (night start and end share 0x13) and the
  * evening part of the night is in its record. Only in the evening: the asleep began at most [EVENING_MIN] before the
- * window's start, so an afternoon nap never moves it. The watch keeps a window of at most [MAX_LEN] (it moves the end
- * by itself otherwise), so the end comes earlier when needed. Once the night is over and its hours have passed, the
- * window the person set comes back ([restoreDue]). Pure.
+ * window's start, so an afternoon nap never moves it, and asleep for [MIN_ASLEEP] at least, so a doze never does. The
+ * watch keeps a window of at most [MAX_LEN] (it moves the end by itself otherwise), so the end comes earlier when
+ * needed. Once the night is over and its hours have passed, or when the phone is awake again before the set window's
+ * start, the window the person set comes back ([restoreDue]). Pure.
  */
 object EarlyNight {
     const val EVENING_MIN = NightGuard.EVENING_MIN
     const val MAX_LEN = 12 * 60
     /** The new start is now, rounded down to this many minutes. */
     const val STEP = 5
+    /** How long the phone says asleep before the window moves: a doze on the couch moves nothing. */
+    const val MIN_ASLEEP = 30L
     private const val DAY = 24 * 60
 
     /** The window moved from [fromStart] to [fromEnd] to [start] to [end], minutes of the day. */
@@ -48,7 +51,10 @@ object EarlyNight {
         val minute = now.hour * 60 + now.minute
         val before = (start - minute + DAY) % DAY
         if (before == 0 || before > EVENING_MIN) return null
-        if (Duration.between(asleep, now).toMinutes() + before > EVENING_MIN) return null
+        val slept = Duration.between(asleep, now).toMinutes()
+        // A doze on the couch moves nothing: only an asleep that lasts.
+        if (slept < MIN_ASLEEP) return null
+        if (slept + before > EVENING_MIN) return null
         val newStart = minute - minute % STEP
         val len = (end - newStart + DAY) % DAY
         val newEnd = if (len > MAX_LEN) (newStart + MAX_LEN) % DAY else end
@@ -62,12 +68,21 @@ object EarlyNight {
      * Whether the window the person set comes back at [now]: not while the quiet night holds ([quiet]) or inside the
      * night as the guard counts it (the set window and [NightGuard.AFTER_MIN] after it), so the restore never starts a
      * quiet night again; then written back when the watch still holds the moved window ([start] to [end] as read last),
-     * else dropped (the person or the automatic night window set other hours meanwhile).
+     * else dropped (the person or the automatic night window set other hours meanwhile). [awake]: the phone says awake
+     * now; in the evening the move added ([evening]) that writes the set hours back at once, the quiet night or not.
      */
-    fun restoreDue(now: LocalDateTime, move: Move, quiet: Boolean, start: Int?, end: Int?): Restore {
+    fun restoreDue(now: LocalDateTime, move: Move, quiet: Boolean, start: Int?, end: Int?, awake: Boolean = false): Restore {
+        // Awake again in the evening, before the set window's start: the evening asleep is over, the set hours come back now.
+        if (awake && evening(now, move)) return if (start == move.start && end == move.end) Restore.WRITE else Restore.DROP
         if (quiet) return Restore.WAIT
         val guard = NightGuard.guardSpans(listOf(NightGuard.Span(move.fromStart, move.fromEnd)))
         if (NightGuard.inside(guard, now.hour * 60 + now.minute)) return Restore.WAIT
         return if (start == move.start && end == move.end) Restore.WRITE else Restore.DROP
+    }
+
+    /** [now] is in the part of the evening the [move] added: from its start until the set window's start. */
+    fun evening(now: LocalDateTime, move: Move): Boolean {
+        if (move.start == move.fromStart) return false
+        return NightGuard.inside(listOf(NightGuard.Span(move.start, (move.fromStart - 1 + DAY) % DAY)), now.hour * 60 + now.minute)
     }
 }

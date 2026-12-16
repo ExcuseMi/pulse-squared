@@ -9,8 +9,6 @@
         <item quantity="other">Vandaag %1$d keer onderbroken, langste %2$s</item>
     </plurals>
     <!-- Under "Disconnected 3 times today" on the card: the connection notification, one tap. -->
-    <string name="link_tip">App laten draaien om verbonden te blijven?</string>
-    <string name="link_tip_turn_on">Aanzetten</string>
     <string name="link_duration_min">%1$d min</string>
     <string name="link_duration_h">%1$d u</string>
     <string name="link_duration_h_min">%1$d u %2$d min</string>
@@ -22,10 +20,15 @@
     <string name="link_check_text_watch">Je wekker om %1$s bereikt het horloge misschien niet.</string>
     <string name="link_check_reconnect">Opnieuw verbinden</string>
     <string name="link_check_battery_title">Horlogebatterij bijna leeg</string>
-    <string name="link_check_battery_text">Het horloge staat op %1$d%%. Is hij leeg, dan gaat je wekker om %2$s af op de telefoon.</string>
+    <string name="link_check_battery_text">De horlogebatterij staat op %1$s. Is hij leeg, dan gaat je wekker om %2$s af op de telefoon.</string>
     <string name="link_check_unwritten_title">Wekker niet op het horloge</string>
     <string name="link_check_unwritten_text_phone">Het horloge heeft je wekker om %1$s niet overgenomen. De telefoon laat hem afgaan.</string>
     <string name="link_check_unwritten_text_watch">Het horloge heeft je wekker om %1$s niet overgenomen. Hij gaat misschien niet af op het horloge.</string>
     <string name="link_check_silence_title">Wekker niet te horen</string>
     <string name="link_check_silence_text">Telefoon op totale stilte en het horloge is niet verbonden: je wekker om %1$s is niet te horen.</string>
+    <string name="connect_from_watch_channel">Verbinden vanaf het horloge</string>
+    <string name="connect_from_watch_title">Verbind één keer vanaf het horloge</string>
+    <string name="connect_from_watch_text">Houd de knop linksonder 2 s ingedrukt, kies CONNECT met linksonder en druk op linksboven. Na een nieuwe koppeling wacht het horloge hier één keer op; daarna verbindt het vanzelf.</string>
+    <string name="connect_from_watch_still">Lukt het nog steeds niet?</string>
+    <string name="connect_from_watch_fallback">Vergeet elke CASIO-vermelding in de Bluetooth-instellingen van Android, verwijder het horloge in de app, wis de koppeling op het horloge (PAIRING, dan UNPAIRING), koppel opnieuw in de app en kies Hetzelfde horloge. Valt die eerste verbinding weg, verbind dan nog één keer vanaf het horloge.</string>
 </resources>

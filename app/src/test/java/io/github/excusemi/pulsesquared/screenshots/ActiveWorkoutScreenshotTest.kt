@@ -15,10 +15,7 @@ import org.junit.Test
 /** The live page full screen (running, paused), and Workouts with the live card of a run on the phone's GPS (the sketch stands in for the map), and the card waiting for GPS. */
 class ActiveWorkoutScreenshotTest : ScreenshotTest() {
     private val start = WorkoutTestData.START
-    private val points = List(80) { i ->
-        val a = i / 240.0 * 2 * Math.PI
-        RoutePoint(47.05 + 0.006 * kotlin.math.sin(a) + 0.001 * kotlin.math.sin(5 * a), -30.02 + 0.011 * kotlin.math.cos(a))
-    }
+    private val points = DemoMonth.livePoints(2148)
     private val now = start + 754_000L
     private val running = LiveWorkout.Session("w1", start, meters = 2148, stretches = listOf(points), current = points.last(),
         recent = List(30) { now - 29_000L + it * 1_000L to 2.9 })

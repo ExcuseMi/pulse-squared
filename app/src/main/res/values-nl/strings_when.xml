@@ -44,6 +44,7 @@
     <string name="when_v_home">Thuis</string>
     <string name="when_v_no_place">Op geen van je plekken</string>
     <string name="when_v_a_place">een plaats</string>
+    <string name="when_area_missing">een ontbrekend gebied</string>
     <string name="when_v_no_places">Stel thuis of een gebied in onder Telefoongebeurtenissen</string>
 
     <string name="when_g_time">Tijd en dagen</string>
@@ -71,8 +72,8 @@
     <string name="when_c_not_at_home">je niet thuis bent</string>
     <string name="when_c_away">je niet op je plekken bent</string>
     <string name="when_c_not_away">je op een van je plekken bent</string>
-    <string name="when_c_dark">het nacht is</string>
-    <string name="when_c_not_dark">het dag is</string>
+    <string name="when_c_dark">het donker is</string>
+    <string name="when_c_not_dark">het licht is</string>
     <string name="when_c_dnd">Niet storen aan staat</string>
     <string name="when_c_not_dnd">Niet storen niet aan staat</string>
 
@@ -92,10 +93,6 @@
     <string name="when_src_dnd">Niet storen</string>
     <string name="when_conflict">%1$s wordt door zijn regel (Automatisch) in de app ingesteld: deze plug-in kan het niet wijzigen zolang de regel aan staat.</string>
 
-    <string name="when_gate_title">Alleen als</string>
-    <string name="when_gate_open">Gaat nu naar het horloge</string>
-    <string name="when_gate_closed">Wacht nu</string>
-    <string name="when_gate_note">Als niet aan de voorwaarden is voldaan, wacht het tot de uiterste tijd.</string>
     <string name="when_p_not_asleep_driving">Wakker en niet aan het rijden</string>
     <string name="when_p_home_awake">Thuis en wakker</string>
     <string name="when_p_not_home">Niet thuis</string>
@@ -112,10 +109,6 @@
     <string name="when_replace">Vervangen</string>
     <string name="when_replace_line">Je voorwaarden worden “%1$s”.</string>
     <string name="when_now_line">Nu: %1$s</string>
-    <string name="when_w_goes">gaat uit</string>
-    <string name="when_w_waits">wacht</string>
-    <string name="when_w_runs">loopt</string>
-    <string name="when_w_skipped">overgeslagen</string>
     <string name="when_w_on">aan</string>
     <string name="when_w_off">uit</string>
     <string name="when_w_unknown">%1$s onbekend</string>
@@ -148,13 +141,11 @@
     <string name="when_f_rain">Regen binnen %1$s</string>
     <string name="when_f_cold">Kouder dan %1$s</string>
     <string name="when_f_gone">Voorwaarde niet meer beschikbaar: kies een nieuwe</string>
-    <string name="when_f_gone_short">Voorwaarde niet meer beschikbaar</string>
     <string name="when_f_pollen">Veel pollen: %1$s</string>
     <string name="when_f_calendar">In een afspraak van %1$s</string>
     <string name="when_g_common">Veelgebruikt</string>
     <string name="when_always_line">Haalt alle voorwaarden weg</string>
     <string name="when_and">en %1$s</string>
-    <string name="when_not_short">Niet</string>
     <string name="when_c_fact">%1$s zo is</string>
     <string name="when_c_not_phrase">niet %1$s</string>
     <string name="when_s_fact">Als %1$s zo is</string>

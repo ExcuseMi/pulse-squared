@@ -89,7 +89,5 @@ object CalendarFacts {
                 runCatching { refresh(context, store) }
             }
         }
-        // The calendar's triggers (an event starts or ends) look at the same calendars, on their own timer.
-        if (store === FactStore.app) runCatching { CalendarTriggers.refresh(context) }
     }
 }

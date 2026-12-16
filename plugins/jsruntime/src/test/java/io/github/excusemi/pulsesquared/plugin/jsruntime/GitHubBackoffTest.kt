@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.plugin.jsruntime
 
+import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.PluginStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -40,6 +41,10 @@ class GitHubBackoffTest {
         // Not due at the start: only the calls of the test ask GitHub.
         host.storage().put(JsRuntimePlugin.GITHUB_CHECK_KEY, now.toString())
         host.storage().put(PluginCatalog.CHECKED_KEY, now.toString())
+        // Looked with this app's interface: without it the look counts as one of an older app, due at once.
+        host.storage().put(PluginCatalog.SPI_KEY, PluginApi.VERSION)
+        // And by this app version: another one makes a look due at once too.
+        host.storage().put(PluginCatalog.APP_KEY, host.appVersion)
         val rt = JsRuntimePlugin(QuickJsEngine()) { now }
         rt.githubFetch = gh
         rt.activate(host)
@@ -75,13 +80,16 @@ class GitHubBackoffTest {
         val gh = Answer(429)
         val (rt, _) = runtime(gh)
         rt.checkGitHub()
+        // The refs list, then the API.
+        assertEquals(2, gh.asked)
         now += JsRuntimePlugin.GITHUB_EVERY_MS + 1
         rt.sync()
-        assertEquals(1, gh.asked)
+        assertEquals(2, gh.asked)
         now += 3_600_000L
         rt.sync()
-        assertEquals(2, gh.asked)
+        assertEquals(4, gh.asked)
         assertEquals(1, githubLines().size)
+        assertEquals(2, lines.count { "GitHub limit reached until" in it })
         assertEquals("GitHub weigert voorlopig (te veel verzoeken). Over een uur opnieuw", rt.folderView.githubStates[repo.repo])
     }
 

@@ -40,14 +40,17 @@ import java.time.ZoneId
 
 /**
  * The official JS TRMNL plugin (plugins-js/trmnl) sends the same request bodies as the Kotlin plugin's [Sender] for the
- * same state, the send time "t" left out. The state is relative to today: JS Date is the real clock.
+ * same state, the send time "t" left out. The Kotlin plugin runs at a fixed [now]; the JS plugin reads today's whole day.
  */
 class TrmnlParityTest {
     private val url = "https://trmnl.com/api/custom_plugins/00000000-0000-0000-0000-000000000000"
     private val urlA = "https://trmnl.com/api/custom_plugins/aaaaaaaa-0000-0000-0000-000000000000"
     private val urlB = "https://usetrmnl.com/api/custom_plugins/bbbbbbbb-0000-0000-0000-000000000000"
     private val urls = listOf(url, urlA, urlB)
-    private val now = LocalDateTime.now()
+    // A fixed time of day: the day's hours and heart rate do not depend on when the test runs (at 00:43 the day held one
+    // hour, too small to shrink). The date stays today's: the JS plugin asks for "today" by its own Date, the real clock.
+    private val now: LocalDateTime = LocalDate.now().atTime(23, 30)
+    private val nowMillis = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val today: LocalDate = now.toLocalDate()
     private val gbx = WatchId("gshock-aabbccddeeff")
     private val dw = WatchId("gshock-112233445566")
@@ -88,7 +91,7 @@ class TrmnlParityTest {
 
     /** A day so far: every hour's steps, a heart rate sample every 2 minutes, every value the plugin reads. */
     private fun fullDay(w: WatchId) {
-        hours[w] = (0..now.hour).map { HourRecord(today.atTime(it, 0), steps = 10_000 + it * 137, heartRate = 70 + it) }
+        hours[w] = (0..23).map { HourRecord(today.atTime(it, 0), steps = 10_000 + it * 137, heartRate = 70 + it) }
         val samples = ArrayList<HeartRateSample>()
         var t = today.atStartOfDay()
         var i = 0
@@ -113,7 +116,7 @@ class TrmnlParityTest {
     private val kPosts = mutableListOf<Pair<String, String>>()
     private val kAnswers = ArrayDeque<HttpResult>()
     private val kLogs = mutableListOf<String>()
-    private val sender = Sender(kHost, WebhookTransport { u, body -> kPosts += u to body; kAnswers.removeFirstOrNull() ?: HttpResult(200) }, System::currentTimeMillis, ZoneId.systemDefault()) { kLogs += it }
+    private val sender = Sender(kHost, WebhookTransport { u, body -> kPosts += u to body; kAnswers.removeFirstOrNull() ?: HttpResult(200) }, { nowMillis }, ZoneId.systemDefault()) { kLogs += it }
 
     // The JS plugin through the runtime, a recording transport.
     private val jHost = FakeHost()

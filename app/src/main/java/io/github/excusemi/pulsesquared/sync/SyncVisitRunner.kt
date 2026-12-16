@@ -151,7 +151,7 @@ class SyncVisitRunner(
                 if (!io.github.excusemi.pulsesquared.watchvalues.WatchCaps.has(org.avmedia.gshockapi.driver.Keys.LIFELOG)) return@onWatch "none (the watch keeps no health data)"
                 val data = repository.getStepCount()
                 withContext(Dispatchers.IO) {
-                    HistoryStore.record(context, HistoryStore.mergeDay(context, data, key), key)
+                    HistoryStore.record(context, data, key)
                 }
                 AppStores.watchStore(context).put(key, KEY_LAST_SYNC, System.currentTimeMillis().toString())
                 "${data.currentDaySteps ?: "no"} steps today, stored under its own key"

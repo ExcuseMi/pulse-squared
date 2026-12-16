@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
  * named after it, with each setting as a row of its own (its title and line, its switch or value) under it.
  */
 class PluginWatchSettingsScreenshotTest : ScreenshotTest() {
-    private val manifest = "id: stress\nname: Stress\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\nbeta: true\npermissions:\n  actions: [watch.notify]\n"
+    private val manifest = "id: stress\nname: Stress\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\nbeta: true\npermissions:\n  actions: [phone.notify]\n"
     private val m = (ManifestParser.parse(manifest) as ManifestResult.Ok).manifest
     private val own = listOf(
         SettingField("energy", SettingField.Type.BOOLEAN, "energy_setting", true, description = "energy_setting_description"),
@@ -51,7 +51,7 @@ class PluginWatchSettingsScreenshotTest : ScreenshotTest() {
     private val b = "gshock-bbbbbbbbbbbb"
 
     private fun view(watches: List<Pair<String, String>>, dutch: Boolean = false, settings: PluginSettings = PluginSettings(own, null, null, emptyList()).forInstances()) = JsPluginView(
-        StoredPlugin("stress", PluginFiles(mapOf("manifest.yaml" to manifest, "index.js" to "")), on = true, approved = setOf("watch.notify")),
+        StoredPlugin("stress", PluginFiles(mapOf("manifest.yaml" to manifest, "index.js" to "")), on = true, approved = setOf("phone.notify")),
         m, status = "On", stats = "3 runs today",
         settings = settings,
         values = mapOf(

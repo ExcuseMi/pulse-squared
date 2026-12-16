@@ -40,7 +40,7 @@ object SearchSynonyms {
         listOf("light", "backlight", "illumination", "licht", "verlichting", "lamp"),
         listOf("notification", "notifications", "alert", "alerts", "melding", "meldingen", "notificatie"),
         listOf("alarm", "alarms", "wake", "wake-up", "wekker", "wekkers", "wekken"),
-        listOf("calendar", "calendars", "agenda", "agenda's", "kalender", "event", "events", "afspraak", "afspraken"),
+        listOf("calendar", "calendars", "agenda", "agenda's", "kalender", "event", "events", "afspraak", "afspraken", "ics", "webcal", "ical"),
         listOf("bins", "bin", "trash", "garbage", "waste", "afval", "vuilnis", "container", "kliko"),
         listOf("rain", "weather", "regen", "weer", "forecast", "voorspelling"),
         listOf("battery", "batterij", "accu", "power", "charge", "laden"),

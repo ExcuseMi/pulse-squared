@@ -12,7 +12,7 @@ import org.junit.Test
 
 /** The import link: made and read back, as Python's zlib makes it, raw deflate, plain base64, and what is refused. */
 class SetupLinkTest {
-    private val json = """{"pulse_squared_import":1,"title":"Ünïcode ✓","routines":[]}"""
+    private val json = """{"pulse_squared_import":2,"title":"Ünïcode ✓","routines":[]}"""
 
     private fun b64(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 

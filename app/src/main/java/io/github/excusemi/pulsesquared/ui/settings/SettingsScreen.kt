@@ -56,6 +56,8 @@ data class SettingsLinks(
     /** Activity: what happened on the watch, newest first (from the top bar before). */
     val activity: () -> Unit = {},
     val troubleshooting: () -> Unit = {},
+    /** Permissions: what Android allows the app. */
+    val permissions: () -> Unit = {},
     val freeDays: () -> Unit = {},
     /** Null: no Calendars row (the page is the JS runtime's). */
     val calendars: (() -> Unit)? = null,
@@ -88,12 +90,14 @@ fun SettingsScreen(
     val receivers = remember(states) { vm.healthReceivers() }
     var language by remember { mutableStateOf(AppLanguage.current(context)) }
     val plugins = io.github.excusemi.pulsesquared.plugins.ui.routinesPluginCounts(vm)
+    val permissions = rememberPermissions()
     val placesOn by androidx.compose.runtime.produceState(0) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.ui.routines.RoutinesCounts.phoneEventsOn(context) }
     }
     SettingsContent(
         SettingsUi(minutes, receivers, miles, null, language, clock, temperature,
-            UsesUi(placesOn, plugins.connectionsOn, plugins.pluginsOn, plugins.pluginsTotal, plugins.waiting)),
+            UsesUi(placesOn, plugins.connectionsOn, plugins.pluginsOn, plugins.pluginsTotal, plugins.waiting),
+            permissionsAttention = permissions?.let(io.github.excusemi.pulsesquared.permissions.AppPermissions::attention) ?: 0),
         onBack = onBack, links = links,
         onLanguage = {
             language = it
@@ -119,6 +123,8 @@ data class SettingsUi(
     val clock: AppClock.Choice = AppClock.Choice.AUTO,
     val temperature: io.github.excusemi.pulsesquared.utils.AppTemperature.Choice = io.github.excusemi.pulsesquared.utils.AppTemperature.Choice.AUTO,
     val uses: UsesUi = UsesUi(),
+    /** Permissions missing while something that is on needs them: the count mark on the Permissions row. */
+    val permissionsAttention: Int = 0,
 )
 
 /** The lines of Places and connections: phone events on, connections on, plugins on of all and waiting for the OK. */
@@ -148,10 +154,13 @@ fun SettingsContent(
       // A search field on top: typing shows the results in place of the rows.
       io.github.excusemi.pulsesquared.search.PageSearch {
         // What happened, first: it was an icon of the top bar before.
-        GroupCard(rows = listOf {
-            SwListRow(stringResource(R.string.act_title), subtitle = stringResource(R.string.settings_activity_sub), icon = Icons.Filled.History,
-                onClick = links.activity, modifier = Modifier.testTag(SETTINGS_ACTIVITY_TAG).searchTarget("settings/activity"))
-        })
+        GroupCard(rows = listOf(
+            {
+                SwListRow(stringResource(R.string.act_title), subtitle = stringResource(R.string.settings_activity_sub), icon = Icons.Filled.History,
+                    opens = true, onClick = links.activity, modifier = Modifier.testTag(SETTINGS_ACTIVITY_TAG).searchTarget("settings/activity"))
+            },
+            { PermissionsSettingsRow(ui.permissionsAttention, links.permissions) },
+        ))
         GroupCard(rows = listOf(
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/units")) { UnitsRow(ui.miles, onMiles) } },
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/temperature")) { TemperatureRow(ui.temperature, onTemperature) } },
@@ -172,7 +181,7 @@ fun SettingsContent(
                 val t = io.github.excusemi.pulsesquared.ui.catalog.catalogStrings()
                 val c = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.HEALTH
                 GroupCard(rows = listOf {
-                    SwListRow(t.title(c), subtitle = t.subtitle(c), icon = c.icon.vector(), onClick = open, modifier = Modifier.testTag(SETTINGS_PROFILE_TAG).searchTarget("settings/profile"))
+                    SwListRow(t.title(c), subtitle = t.subtitle(c), icon = c.icon.vector(), opens = true, onClick = open, modifier = Modifier.testTag(SETTINGS_PROFILE_TAG).searchTarget("settings/profile"))
                 })
             }
             insights?.invoke()
@@ -186,13 +195,13 @@ fun SettingsContent(
             {
                 SwListRow(stringResource(R.string.about),
                     subtitle = if (newUpdate) stringResource(R.string.update_new_version) else stringResource(R.string.settings_about_line, BuildConfig.VERSION_NAME),
-                    icon = Icons.Filled.Info, onClick = links.about,
+                    icon = Icons.Filled.Info, opens = true, onClick = links.about,
                     titleMark = if (newUpdate) { { io.github.excusemi.pulsesquared.ui.design.NewDot() } } else null,
                     modifier = Modifier.testTag("settings-about").searchTarget("settings/about"))
             },
             {
                 SwListRow(stringResource(R.string.settings2_troubleshooting), subtitle = stringResource(R.string.settings_troubleshooting_sub), icon = Icons.AutoMirrored.Filled.HelpOutline,
-                    onClick = links.troubleshooting, modifier = Modifier.testTag("settings-troubleshooting").searchTarget("settings/troubleshooting"))
+                    opens = true, onClick = links.troubleshooting, modifier = Modifier.testTag("settings-troubleshooting").searchTarget("settings/troubleshooting"))
             },
         ))
       }
@@ -210,13 +219,13 @@ const val SETTINGS_PLUGINS_TAG = "settings-plugins"
 @Composable
 private fun UsesRows(u: UsesUi, links: SettingsLinks) {
     val onLine = @Composable { n: Int -> if (n == 0) stringResource(R.string.rt_all_off) else androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, n, n) }
-    GroupCard(rows = listOf(
+    GroupCard(rows = listOf<@Composable () -> Unit>(
         {
-            SwListRow(stringResource(R.string.rt_places), subtitle = onLine(u.placesOn), icon = Icons.Filled.PhoneAndroid, onClick = links.phoneEvents,
+            SwListRow(stringResource(R.string.rt_places), subtitle = onLine(u.placesOn), icon = Icons.Filled.PhoneAndroid, opens = true, onClick = links.phoneEvents,
                 modifier = Modifier.testTag(SETTINGS_PLACES_TAG).searchTarget("settings/places"))
         },
         {
-            SwListRow(stringResource(R.string.rt_connections), subtitle = onLine(u.connectionsOn), icon = Icons.Filled.Hub, onClick = links.connections,
+            SwListRow(stringResource(R.string.rt_connections), subtitle = onLine(u.connectionsOn), icon = Icons.Filled.Hub, opens = true, onClick = links.connections,
                 modifier = Modifier.testTag(SETTINGS_CONNECTIONS_TAG).searchTarget("settings/connections"))
         },
         {
@@ -226,20 +235,22 @@ private fun UsesRows(u: UsesUi, links: SettingsLinks) {
                 u.pluginsOn == 0 -> stringResource(R.string.rt_nothing_on)
                 else -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, u.pluginsOn, u.pluginsOn)
             }
-            SwListRow(stringResource(R.string.rt_plugins), subtitle = line, icon = Icons.Filled.Extension, onClick = links.myPlugins,
+            SwListRow(stringResource(R.string.rt_plugins), subtitle = line, icon = Icons.Filled.Extension, opens = true, onClick = links.myPlugins,
                 modifier = Modifier.testTag(SETTINGS_PLUGINS_TAG).searchTarget("settings/plugins"))
         },
-    ))
+    ) + listOfNotNull<@Composable () -> Unit>(links.calendars?.let { open -> @Composable { CalendarsRow(open) } }))
 }
 
-/** The link to Calendars: which calendars plugins and alarms may read and which are work. */
+/** The link to Calendars: the phone calendars shared and the calendar links, where a link is added or changed. */
 @Composable
 fun CalendarsRow(onClick: () -> Unit) {
     SwListRow(
-        stringResource(R.string.misc_calendars), subtitle = stringResource(R.string.settings_calendars_sub),
-        icon = Icons.Filled.CalendarMonth, onClick = onClick, modifier = Modifier.testTag("settings-calendars"),
+        stringResource(R.string.settings_calendars), subtitle = stringResource(R.string.settings_calendars_sub),
+        icon = Icons.Filled.CalendarMonth, opens = true, onClick = onClick, modifier = Modifier.testTag(SETTINGS_CALENDARS_TAG).searchTarget("settings/calendars"),
     )
 }
+
+const val SETTINGS_CALENDARS_TAG = "settings-calendars"
 
 /** Distances in km or miles, in the app and on the watch: a choice that shows its values (a switch is only for on and off). */
 @Composable
@@ -281,14 +292,6 @@ fun LanguageRow(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
         RowText(stringResource(R.string.language), stringResource(R.string.language_note)),
         options.map { stringResource(it.nameRes) }, options.indexOf(language),
     ) { onLanguage(options[it]) }
-}
-
-/** Which phone notifications go to the watch: opened from Device. */
-@Composable
-fun PhoneNotificationsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenApp: (String) -> Unit = {}) {
-    SwScreen(stringResource(R.string.phone_notifications), onBack = onBack) {
-        PhoneNotificationsCard(onOpenFreeDays, onOpenApp)
-    }
 }
 
 @Preview(showBackground = true)

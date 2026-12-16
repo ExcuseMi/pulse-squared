@@ -221,7 +221,7 @@ class MainRoutesTest {
         assertEquals("Profile and goals keeps its page", Screens.Category.route("health"), io.github.excusemi.pulsesquared.ui.catalog.CategoryPages.routeOf("health"))
         assertTrue(Screens.Tide in MainRoutes.subPages)
         assertTrue(Screens.Routines in MainRoutes.tabRoots)
-        for (s in listOf(Screens.WatchSettings, Screens.Sources, Screens.OnTheWatch)) {
+        for (s in listOf(Screens.WatchSettings, Screens.OnTheWatch)) {
             assertTrue("$s opens inside a tab", s in MainRoutes.subPages)
         }
         for (s in listOf(Screens.Integrations, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.Connections)) assertTrue("$s is an app page", s in MainRoutes.appPages)

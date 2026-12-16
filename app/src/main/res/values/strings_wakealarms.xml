@@ -10,7 +10,8 @@
     <string name="wakealarm_level_watch">Watch only</string>
     <string name="wakealarm_level_phone">Watch, then phone</string>
     <string name="wakealarm_level_watch_sub">Silent for others: the watch wakes you, then buzzes</string>
-    <string name="wakealarm_level_phone_sub">Still asleep 5 min after the time: the phone rings loud</string>
+    <string name="wakealarm_level_phone_sub">Still asleep %1$d min after the time: the phone rings loud</string>
+    <string name="wakealarm_level_phone_never_sub">The phone does not ring loud: Phone rings after is Never</string>
     <plurals name="wakealarm_before_appt">
         <item quantity="one">%1$d min before 1st appointment</item>
         <item quantity="other">%1$d min before 1st appointment</item>

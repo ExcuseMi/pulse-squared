@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.plugin.jsruntime
 
+import io.github.excusemi.pulsesquared.plugin.api.HeartRateSample
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -74,7 +75,7 @@ class JsEngineTest {
             c.load("on('A', e => { log('x'); while (true) {} })", "index.js")
             try { c.dispatch("""{"kind":"A"}"""); fail("no time limit") } catch (e: JsError) {
                 assertEquals(JsFailure.TIME_LIMIT, e.failure)
-                assertTrue(e.message, e.message!!.contains("longer than 200 ms ("))
+                assertTrue(e.message, e.message!!.contains("more than 200 ms of CPU ("))
             }
         }
     }
@@ -108,8 +109,8 @@ class JsEngineTest {
             override fun log(text: String) { seen += text }
         }
         QuickJsEngine().create(JsLimits(), r).use { c ->
-            c.load("try { watch.notify('a', 'b') } catch (e) { log(String(e.message)) }", "index.js")
-            assertTrue(r.seen.single(), r.seen.single().contains("not approved: watch.notify"))
+            c.load("try { phone.notify('a', 'b') } catch (e) { log(String(e.message)) }", "index.js")
+            assertTrue(r.seen.single(), r.seen.single().contains("not approved: phone.notify"))
         }
     }
 
@@ -120,5 +121,85 @@ class JsEngineTest {
                 assertTrue(e.message, e.message!!.isNotBlank())
             }
         }
+    }
+
+    /** A bridge that answers `history()` later: its tickets in order. */
+    private class HistoryHost : JsBridge {
+        val tickets = mutableListOf<String>()
+        val logs = mutableListOf<String>()
+        override fun listen(kind: String) {}
+        override fun act(name: String, argsJson: String) {}
+        override fun log(text: String) { logs += text }
+        override fun request(name: String, argsJson: String): String = "r${tickets.size}".also { tickets += it }
+        override fun service(name: String, argsJson: String): String = "{}"
+    }
+
+    @Test fun aHistoryAnswerWithTheMostRecordsCompletesUnderTheDefaultLimits() = runBlocking {
+        // A week of made-up heart rate samples, 2 minutes apart, cut at the most one answer holds.
+        val start = java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
+        val samples = (0 until JsHistory.MAX_RECORDS).map { HeartRateSample(start.plusMinutes(2L * it), 55 + it % 50) }
+        val h = HistoryHost()
+        QuickJsEngine().create(JsLimits(), h).use { c ->
+            // Per sample what a scoring plugin does: parse its time, group by day, sort, a running sum.
+            c.load(
+                """
+                on('A', async () => {
+                  const rs = await history('heart_rate', { from: '2026-01-01', to: '2026-01-07' });
+                  const byDay = {};
+                  for (const s of rs) {
+                    const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(s.time);
+                    const min = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000;
+                    (byDay[s.time.slice(0, 10)] = byDay[s.time.slice(0, 10)] || []).push({ m: min, bpm: s.bpm });
+                  }
+                  let n = 0, sum = 0;
+                  for (const d of Object.keys(byDay)) for (const s of byDay[d].sort((a, b) => a.m - b.m)) { n++; sum += s.bpm; }
+                  log(n + ' samples, ' + Object.keys(byDay).length + ' days, mean ' + Math.round(sum / n));
+                });
+                """.trimIndent(),
+                "index.js",
+            )
+            c.dispatch("""{"kind":"A"}""")
+            val t0 = System.nanoTime()
+            assertEquals(1, c.resume(h.tickets.single(), true, JsHistory.payload(samples)))
+            println("JSBENCH history answer of ${samples.size} records: ${(System.nanoTime() - t0) / 1_000_000} ms")
+            assertEquals(listOf("${JsHistory.MAX_RECORDS} samples, 7 days, mean ${samples.map { it.bpm }.average().let { Math.round(it) }}"), h.logs)
+        }
+    }
+
+    @Test fun anEndlessLoopIsStoppedByItsCpuTime() = runBlocking {
+        QuickJsEngine().create(JsLimits(), Recorder()).use { c ->
+            c.load("on('A', async () => { await Promise.resolve(); while (true) {} })", "index.js")
+            val t0 = System.nanoTime()
+            try { c.dispatch("""{"kind":"A"}"""); fail("no time limit") } catch (e: JsError) {
+                assertEquals(JsFailure.TIME_LIMIT, e.failure)
+                assertTrue(e.message, e.message!!.contains("more than 200 ms of CPU (") && e.message!!.contains("ms CPU in JS"))
+            }
+            assertTrue("stopped in time", (System.nanoTime() - t0) / 1_000_000 < 1_500)
+        }
+    }
+
+    @Test fun theClockStopsAnEndlessLoopTheCpuBudgetHasNotCaughtYet() = runBlocking {
+        QuickJsEngine().create(JsLimits(callMillis = 60_000, jsWallMillis = 300), Recorder()).use { c ->
+            c.load("on('A', e => { while (true) {} }); on('B', e => log('b'))", "index.js")
+            val t0 = System.nanoTime()
+            try { c.dispatch("""{"kind":"A"}"""); fail("no time limit") } catch (e: JsError) {
+                assertEquals(JsFailure.TIME_LIMIT, e.failure)
+                assertTrue(e.message, e.message!!.contains("ran longer than 300 ms ("))
+            }
+            assertTrue("stopped in time", (System.nanoTime() - t0) / 1_000_000 < 1_500)
+        }
+    }
+
+    @Test fun threadCpuTimeLeavesOutTimeOffTheCpu() {
+        val tid = ThreadCpu.currentTid() ?: return // no /proc here: the limits fall back to the clock
+        val c0 = ThreadCpu.nanos(tid)!!
+        Thread.sleep(300)
+        val slept = ThreadCpu.nanos(tid)!! - c0
+        val t0 = System.nanoTime()
+        var x = 0L
+        while (System.nanoTime() - t0 < 300_000_000L) x += x xor System.nanoTime()
+        val busy = ThreadCpu.nanos(tid)!! - c0 - slept
+        assertTrue("asleep $slept ns", slept < 100_000_000L)
+        assertTrue("busy $busy ns ($x)", busy > 150_000_000L)
     }
 }

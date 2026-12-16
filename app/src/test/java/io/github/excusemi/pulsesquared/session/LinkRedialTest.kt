@@ -4,6 +4,7 @@ import io.github.excusemi.pulsesquared.session.LinkRedial.Step
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.launch
 import org.junit.Test
 
 /**
@@ -123,5 +124,26 @@ class LinkRedialTest {
         assertTrue(coordinator.substringAfter("private fun onLinkDropped").substringBefore("fun onRedialAlarm").contains("running"))
         val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains(".pairing.RedialAlarmReceiver"))
+        // The wait drops a poke left over from the try before it (anAlarmPokeLeftFromTheTryDoesNotSkipTheNextGap).
+        assertTrue(coordinator.contains("LinkRedial.waitGap(poke, wait)"))
+    }
+
+    /**
+     * A redial: "not connected in 30 s, next try in 2 min", 6 ms later try 2. The alarm of the gap
+     * that ended went off during the try; its poke was still in the channel and ended the next wait at once.
+     */
+    @Test
+    fun anAlarmPokeLeftFromTheTryDoesNotSkipTheNextGap() = kotlinx.coroutines.test.runTest {
+        val poke = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        // During the try: the alarm of the gap just ended.
+        poke.trySend(Unit)
+        val start = testScheduler.currentTime
+        assertFalse(LinkRedial.waitGap(poke, 2 * 60_000L))
+        assertEquals("the whole gap", 2 * 60_000L, testScheduler.currentTime - start)
+        // A poke during the wait (this gap's alarm, the person's ask) still ends it.
+        val at = testScheduler.currentTime
+        launch { kotlinx.coroutines.delay(30_000L); poke.trySend(Unit) }
+        assertTrue(LinkRedial.waitGap(poke, 5 * 60_000L))
+        assertEquals(30_000L, testScheduler.currentTime - at)
     }
 }

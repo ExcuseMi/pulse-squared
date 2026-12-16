@@ -54,7 +54,7 @@ class JsTextsTest {
 
     @Test fun aLocaleEventReachesAListeningPluginWithoutAPermission() = runBlocking {
         val host = FakeHost()
-        val p = StoredPlugin("texts", files("on('LOCALE_CHANGED', e => log(e.locale.languageTags[0] + ' ' + locale.languageTags[0]))"), on = true, approved = emptySet())
+        val p = StoredPlugin("texts", files("on('LOCALE_CHANGED', e => log(e.locale.languageTags[0] + ' ' + locale.languageTags[0]))"), on = true, approved = setOf("event:WATCH_BUTTON_PRESSED"))
         UserPluginStore(host.storage()).save(p)
         val rt = JsRuntimePlugin(QuickJsEngine()) { 1L }
         rt.activate(host)

@@ -14,6 +14,9 @@
     <string name="sleep_picked_night">%1$s, picked from history</string>
     <string name="sleep_back_to_last">Back to last night</string>
     <string name="sleep_last_night">Last night</string>
+    <string name="sleep_night_on_watch">Still on the watch</string>
+    <string name="sleep_night_open_on_watch">Open Nightly Recharge on the watch to send it.</string>
+    <string name="sleep_night_not_received">Not received from the watch</string>
     <string name="sleep_heart_rate">Heart rate</string>
     <string name="sleep_heart_average">Average heart rate</string>
     <string name="sleep_breathing_average">Average breathing</string>
@@ -82,4 +85,17 @@
     <string name="sleep_usual_score_lower">score %1$d lower</string>
     <string name="sleep_usual_mixed_more">More sleep than usual (%1$s), but score %2$d lower</string>
     <string name="sleep_usual_mixed_less">Less sleep than usual (%1$s), but score %2$d higher</string>
+    <!-- Out of bed after the alarm: "Out of bed 08:55, 55 min after the alarm" -->
+    <string name="sleep_out_of_bed_line">Out of bed %1$s, %2$d min after the alarm</string>
+    <!-- After sleep_out_of_bed_line -->
+    <plurals name="sleep_out_of_bed_snoozes">
+        <item quantity="one">(%1$d snooze)</item>
+        <item quantity="other">(%1$d snoozes)</item>
+    </plurals>
+    <string name="sleep_out_of_bed_not_seen">Out of bed: no steady walking seen in the %1$d h after the alarm</string>
+    <string name="sleep_out_of_bed_trend">Out of bed after the alarm</string>
+    <plurals name="sleep_out_of_bed_trend_note">
+        <item quantity="one">Minutes from the alarm to walking about, the last %1$d alarm morning</item>
+        <item quantity="other">Minutes from the alarm to walking about, the last %1$d alarm mornings</item>
+    </plurals>
 </resources>

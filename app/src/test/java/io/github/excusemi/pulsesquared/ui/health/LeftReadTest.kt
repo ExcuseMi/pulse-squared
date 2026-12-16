@@ -32,3 +32,28 @@ class LeftReadTest {
         assertEquals(false to 2, left(tries = 3))
     }
 }
+
+/**
+ * Two LifeLog reads 66 s apart on one link: the read left for the next link waited behind the screen's read of that same
+ * link and then read again. A read stored on this link less than [BackgroundHealthSync.RECENT_ON_LINK_MS] ago is that read.
+ */
+class ReadOnThisLinkTest {
+    private val up = 1_000_000L
+
+    @Test fun aReadOfThisLinkMinutesAgoIsTheLeftRead() {
+        assertTrue(BackgroundHealthSync.readOnLink(storedAtMs = up + 30_000, linkUpMs = up, now = up + 96_000))
+        // Before this link, or long ago, or no link: it reads.
+        assertFalse(BackgroundHealthSync.readOnLink(storedAtMs = up - 1, linkUpMs = up, now = up + 96_000))
+        assertFalse(BackgroundHealthSync.readOnLink(storedAtMs = up + 30_000, linkUpMs = up, now = up + 30_000 + BackgroundHealthSync.RECENT_ON_LINK_MS))
+        assertFalse(BackgroundHealthSync.readOnLink(storedAtMs = up + 30_000, linkUpMs = null, now = up + 96_000))
+        assertFalse(BackgroundHealthSync.readOnLink(storedAtMs = null, linkUpMs = up, now = up + 96_000))
+    }
+
+    @Test fun aLeftReadDoneByAnotherReadMeanwhileReadsNoMore() = runBlocking {
+        var attempts = 0
+        var done = false
+        val ran = BackgroundHealthSync.leftRead({ attempts++; done = true; Outcome.BUSY }, {}, 10, readAlready = { done })
+        assertTrue(ran)
+        assertEquals(1, attempts)
+    }
+}

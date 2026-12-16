@@ -94,9 +94,12 @@ class MainEventHandler(
         val state = session.state.first { it.phase !is SessionPhase.Connecting }
         val address = addressOf(session, state)
         if (visiting(address)) return
-        if (state.phase is SessionPhase.Ready) NotificationMonitorService.forwarder(context).newSession(address)
         if (state.phase is SessionPhase.Ready && supportsNotifications(address)) {
-            NotificationMonitorService.startService(context)
+            if (!NotificationMonitorService.startService(context)) {
+                val watch = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+                val on = watch.isNotBlank() && runCatching { io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.forwarding(io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context).all.value, watch).isNotEmpty() }.getOrDefault(false)
+                NotificationMonitorService.accessMissingLine(watch, on, granted = false)?.let { AppLog.log(LogSource.App, it) }
+            }
         }
     }
 
@@ -143,14 +146,22 @@ class MainEventHandler(
         // The map's key is the watch (the reported address may still be blank): never taken for an always-connected one.
         if (state.phase !is SessionPhase.Ready || visiting(address)) return
         val name = state.watch.name.ifBlank { address }
+        val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+        var dropped = false
         try {
             session.state.takeWhile { it.phase !is SessionPhase.Closed }.map { it.link == LinkState.UP }.distinctUntilChanged().collect { up ->
                 if (up) {
                     io.github.excusemi.pulsesquared.watch.PerWatch.linkUp(address)
                     AppLog.log(LogSource.App, "Watch features: $name ($address) link up: wake-up alarms, waiting changes, auto light and automatic face run on it")
+                    // Back on a kept session (its first link up is recorded with the session's ready).
+                    if (dropped) LastSeenAndroid.record(context, key, dropped = false)
                     afterConnectOn(address)
                 } else {
                     io.github.excusemi.pulsesquared.watch.PerWatch.linkDown(address)
+                    // A kept session outlives its link: last seen is the drop, not the session's end.
+                    dropped = true
+                    AppLog.log(LogSource.App, "Last seen: $name ($address) link dropped on its kept session: its time stored now")
+                    LastSeenAndroid.record(context, key, dropped = true)
                 }
             }
         } finally {
@@ -172,11 +183,16 @@ class MainEventHandler(
             }
         }
         scope.launch(Dispatchers.IO) { delay(6_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.conditions.WhenRunner.connected(context) } }
+        // The phone's clock was set while this watch was away (or its sync then failed): the time now.
+        scope.launch(Dispatchers.IO) { delay(5_000); runCatching { io.github.excusemi.pulsesquared.time.PhoneClock.sendIfPending(context, address) } }
         // Vibrate only during Do Not Disturb: the watch as the phone's Do Not Disturb wants it now.
         scope.launch(Dispatchers.IO) { delay(7_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.notifications.DndVibrate.connected(context) } }
         scope.launch(Dispatchers.IO) { delay(8_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.routines.WhileRunner.check(context) } }
-        // A calendar reminder that waited for the watch goes out now.
-        scope.launch(Dispatchers.IO) { delay(9_000); io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRemindersRunner.poke(context, "watch connected"); io.github.excusemi.pulsesquared.providers.builtin.BuiltinSources.poke(context, "watch connected") }
+        // The calendars again (the routines' feed and facts); the routines' queued messages go out on the link's own event.
+        scope.launch(Dispatchers.IO) {
+            delay(9_000)
+            io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.poke(context)
+        }
         scope.launch(Dispatchers.IO) { delay(10_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.connected(context) } }
     }
 
@@ -198,7 +214,8 @@ class MainEventHandler(
         // background (a background read, a reconnect after sleep) ends in the App log only. The cause is that watch's own.
         val cause = errorCause(session)
         val label = io.github.excusemi.pulsesquared.session.WatchLabel.of(addressOf(session, session.state.value).ifBlank { null }) ?: "a watch"
-        AppLog.failure(LogSource.App, "Session closed with an error ($label, started by ${cause.name.lowercase()})")
+        val why = io.github.excusemi.pulsesquared.session.closeWhy(closed.reason, closed.cause)
+        AppLog.failure(LogSource.App, "Session closed with an error ($label, started by ${cause.name.lowercase()}): $why")
         if (!io.github.excusemi.pulsesquared.session.errorShowsSnackbar(cause)) return
         AppSnackbar(message)
     }
@@ -210,8 +227,8 @@ class MainEventHandler(
     private fun handleAppNotification() = sendToWatches()
 
     /**
-     * Several watches: the notification goes to every connected always-connected watch whose "Send phone notifications
-     * here" is on, each on its own link with its own list. One line says which watches it went to.
+     * Several watches: the notification goes to the connected always-connected watches its routine forwards it to,
+     * each on its own link with its own list. One line says which watches it went to.
      */
     private fun sendToWatches() {
         // The watches that took it ([io.github.excusemi.pulsesquared.services.RoutedNotification], each by its own setting).
@@ -221,7 +238,6 @@ class MainEventHandler(
         val targets = io.github.excusemi.pulsesquared.notifications.WatchNotifications.targets(
             routed?.to?.map { it.uppercase() }?.filter { it in sessionManager.activeAddresses() } ?: sessionManager.activeAddresses(),
             alwaysConnected = { !io.github.excusemi.pulsesquared.session.WatchRoles.isSync(it) },
-            switchOn = { io.github.excusemi.pulsesquared.notifications.NotifyHere.on(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(it)) },
             shows = { repository.supportsAppNotifications(it) },
         )
         AppLog.log(LogSource.App, "Phone notification from ${n.app}: to ${targets.joinToString().ifEmpty { "no watch" }}")
@@ -254,12 +270,12 @@ class MainEventHandler(
             }
 
             AlertDialog.Builder(activity)
-                .setTitle("Location Services Required")
-                .setMessage("Android requires Location Services to be enabled for Bluetooth scanning. This app does not use your location — it is an Android system requirement.")
-                .setPositiveButton("Open Settings") { _, _ ->
+                .setTitle(R.string.location_off_title)
+                .setMessage(R.string.location_off_text)
+                .setPositiveButton(R.string.location_off_open) { _, _ ->
                     activity.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .setCancelable(false)
                 .show()
         }

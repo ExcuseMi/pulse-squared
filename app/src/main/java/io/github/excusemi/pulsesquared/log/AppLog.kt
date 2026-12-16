@@ -56,7 +56,7 @@ data class LogLine(val time: String, val source: LogSource?, val text: String)
 /**
  * The app's log lines: everything goes through Timber with the source as tag ("Watch", "Home Assistant", a plugin's
  * id, ...), to logcat (a debug build plants Timber's DebugTree, a release [InfoLogTree]). The App log screen and Share
- * read the app's own logcat ([Logcat]). A line that repeats is written once, then "repeated N times" ([RepeatFilter]).
+ * read the app's own log store when the build keeps one, else its own logcat ([Logcat]). A line that repeats is written once, then "repeated N times" ([RepeatFilter]).
  * Callers never pass secrets: a line holds names, hosts and short reasons only.
  */
 object AppLog {
@@ -67,6 +67,9 @@ object AppLog {
     /** The last lines in memory, as logcat would show them: the screen's fallback when logcat gives nothing. */
     private val recent = ArrayDeque<String>()
     private const val KEEP_RECENT = 300
+
+    /** Called after each line ([StartupLine] keeps the time of the last one: the process's last sign of life). */
+    @Volatile var onLine: (() -> Unit)? = null
 
     /** Lines before this time are hidden on the screen (Clear); 0 = none. */
     @Volatile var clearedAt: Long = 0
@@ -92,11 +95,18 @@ object AppLog {
     }
 
     private fun write(tag: String, text: String, warn: Boolean) {
-        for (line in repeats.filter(tag, text)) {
-            if (warn) Timber.tag(tag).w(line) else Timber.tag(tag).i(line)
-            remember(tag, if (warn) 'W' else 'I', line)
+        val lines = repeats.filter(tag, text)
+        lines.forEachIndexed { i, (lineTag, line) ->
+            // A repeats' count comes first, at info under the repeated line's source; the new line keeps its level.
+            val w = warn && i == lines.lastIndex
+            if (w) Timber.tag(lineTag).w(line) else Timber.tag(lineTag).i(line)
+            remember(lineTag, if (w) 'W' else 'I', line)
         }
+        if (lines.isNotEmpty()) onLine?.let { runCatching { it() } }
     }
+
+    /** A fresh process holds no repeats yet (tests that start the app again in one JVM). */
+    internal fun resetRepeats() = repeats.reset()
 
     private fun remember(tag: String, level: Char, text: String) = synchronized(recent) {
         recent.addLast(SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(clock())) + "  0  0 $level $tag: $text")
@@ -121,7 +131,8 @@ object AppLog {
 
 /**
  * A line that repeats is let through once; the repeats are counted and said in one line ("repeated N times") when
- * another line comes or after [windowMs]. Android-free.
+ * another line comes or after [windowMs], under the repeated line's tag (the App log screen shows one source at a
+ * time: there the line before is the repeated one). Android-free.
  */
 class RepeatFilter(private val clock: () -> Long = System::currentTimeMillis, private val windowMs: Long = 10 * 60_000L) {
     private var lastTag: String? = null
@@ -129,22 +140,31 @@ class RepeatFilter(private val clock: () -> Long = System::currentTimeMillis, pr
     private var lastAt = 0L
     private var repeats = 0
 
-    /** The lines to write for [text] under [tag] (none while it repeats). */
+    /** The lines to write, each with its tag: [text] under [tag] (none while it repeats), after its repeats' count. */
     @Synchronized
-    fun filter(tag: String, text: String): List<String> {
+    fun filter(tag: String, text: String): List<Pair<String, String>> {
         val now = clock()
         if (tag == lastTag && text == last && now - lastAt < windowMs) {
             repeats++
             return emptyList()
         }
-        val out = ArrayList<String>(2)
-        if (repeats > 0) out += "(the line before repeated $repeats times)"
-        out += text
+        val out = ArrayList<Pair<String, String>>(2)
+        if (repeats > 0) out += (lastTag ?: tag) to "(the line before repeated $repeats times)"
+        out += tag to text
         lastTag = tag
         last = text
         lastAt = now
         repeats = 0
         return out
+    }
+
+    /** Forgets the last line and its repeats (nothing is said for them). */
+    @Synchronized
+    fun reset() {
+        lastTag = null
+        last = null
+        lastAt = 0L
+        repeats = 0
     }
 }
 

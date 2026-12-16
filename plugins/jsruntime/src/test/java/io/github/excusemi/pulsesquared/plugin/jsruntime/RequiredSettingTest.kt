@@ -48,7 +48,7 @@ class RequiredSettingTest {
     @Test fun cannotBeSwitchedOnUntilFilledAndStopsWhenCleared() = runBlocking {
         val host = FakeHost()
         val files = PluginFiles(mapOf(Manifest.FILE to manifest(), "index.js" to PluginLibraryTest.code()))
-        UserPluginStore(host.storage()).save(StoredPlugin("req", files, on = false, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify"), source = PluginSource.folder("req")))
+        UserPluginStore(host.storage()).save(StoredPlugin("req", files, on = false, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.setSetting:note"), source = PluginSource.folder("req")))
         val rt = JsRuntimePlugin(QuickJsEngine()) { System.currentTimeMillis() }
         rt.activate(host)
         assertEquals("token", rt.views["req"]?.missing?.key)

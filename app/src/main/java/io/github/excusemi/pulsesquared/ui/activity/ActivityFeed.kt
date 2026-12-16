@@ -4,8 +4,6 @@ import io.github.excusemi.pulsesquared.events.ActorType
 import io.github.excusemi.pulsesquared.events.Event
 import io.github.excusemi.pulsesquared.events.EventFamily
 import io.github.excusemi.pulsesquared.events.EventKind
-import io.github.excusemi.pulsesquared.providers.core.BindingRun
-import io.github.excusemi.pulsesquared.providers.core.Outcome
 
 /**
  * The Activity page's filter chips, in order: few, so the page stays simple. What the app changes by itself counts as
@@ -24,23 +22,19 @@ enum class ActivityKind(val key: String) {
 }
 
 /**
- * What Activity shows: one kind (null: all but the App log), or one item ([item]: "src:<source key>",
- * "bind:<routine id>", "plugin:<plugin id>"), which wins over the kind. A page's "Last:" line opens Activity with its item.
+ * What Activity shows: one kind (null: all but the App log), or one item ([item]: "plugin:<plugin id>"), which wins
+ * over the kind. A page's "Last:" line opens Activity with its item.
  */
 data class ActivityFilter(val kind: ActivityKind? = null, val item: String? = null) {
     fun keeps(e: ActivityEntry): Boolean = item?.let { e.item == it } ?: (if (kind == null) e.kind != ActivityKind.APP_LOG else e.kind == kind)
 
     companion object {
-        fun source(key: String) = ActivityFilter(ActivityKind.NOTIFICATIONS, sourceItem(key))
-        fun routine(id: String) = ActivityFilter(ActivityKind.ROUTINES, routineItem(id))
         fun plugin(id: String) = ActivityFilter(null, pluginItem(id))
-        fun sourceItem(key: String) = "src:$key"
-        fun routineItem(id: String) = "bind:$id"
         fun pluginItem(id: String) = "plugin:$id"
     }
 }
 
-/** One thing that happened: an event, a notification's way (a source's outcome), or a routine's run. */
+/** One thing that happened: an event. */
 sealed class ActivityEntry {
     abstract val at: Long
     /** Its chip; null: only All shows it (the phone's own facts, the app's settings). */
@@ -53,20 +47,15 @@ sealed class ActivityEntry {
         override val at get() = event.createdAt
     }
 
-    /** What one source did with a message on this watch. */
-    data class Delivery(val source: String, val name: String, val outcome: Outcome) : ActivityEntry() {
-        override val at get() = outcome.at
-        override val kind get() = ActivityKind.NOTIFICATIONS
-        override val item get() = ActivityFilter.sourceItem(source)
-        override val itemName get() = name
+    /** A routine ran: [title] the routine's name or sentence, [line] how it ended; a tap opens the why page of [run]. */
+    data class RoutineRan(val run: String, val routine: String, override val at: Long, val title: String, val line: String) : ActivityEntry() {
+        override val kind get() = ActivityKind.ROUTINES
+        override val item get() = routineItem(routine)
+        override val itemName get() = title
     }
 
-    /** A routine's run ([io.github.excusemi.pulsesquared.providers.core.Binding.BUTTON] for the watch button). */
-    data class Ran(val routine: String, val name: String, val run: BindingRun) : ActivityEntry() {
-        override val at get() = run.at
-        override val kind get() = ActivityKind.ROUTINES
-        override val item get() = ActivityFilter.routineItem(routine)
-        override val itemName get() = name
+    companion object {
+        fun routineItem(id: String) = "routine:$id"
     }
 }
 
@@ -99,9 +88,9 @@ object ActivityFeed {
         return ActivityEntry.Happened(e, kindOf(e), plugin?.let { ActivityFilter.pluginItem(it.id) }, plugin?.name)
     }
 
-    /** The whole list: [events] (of the watch, with words), [deliveries] and [runs], newest first. */
-    fun build(events: List<Event>, deliveries: List<ActivityEntry.Delivery> = emptyList(), runs: List<ActivityEntry.Ran> = emptyList()): List<ActivityEntry> =
-        (events.map(::entry) + deliveries + runs).sortedByDescending { it.at }
+    /** The whole list: [events] (of the watch, with words) and the routines' [runs], newest first. */
+    fun build(events: List<Event>, runs: List<ActivityEntry.RoutineRan> = emptyList()): List<ActivityEntry> =
+        (events.map(::entry) + runs).sortedByDescending { it.at }
 
     /** The newest entry [filter] keeps; null: none yet (the "Last:" line). */
     fun last(all: List<ActivityEntry>, filter: ActivityFilter): ActivityEntry? = all.filter(filter::keeps).maxByOrNull { it.at }

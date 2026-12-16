@@ -49,10 +49,13 @@ object RemoteUi {
     /** The main screens' navigation while they show (set by [io.github.excusemi.pulsesquared.MainTabsHost]). */
     @Volatile var tabNav: WeakReference<TabNav>? = null
 
-    private const val NOT_OPEN = "the app is not open on the phone"
+    private const val NOT_OPEN = "the app is not on screen on the phone; open it on the phone first"
     private const val SHOT_MAX = 400 * 1024
 
+    @Volatile private var app: Application? = null
+
     fun install(app: Application) {
+        this.app = app
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) { resumed = WeakReference(activity) }
             override fun onActivityPaused(activity: Activity) { if (resumed?.get() === activity) resumed = null }
@@ -111,21 +114,24 @@ object RemoteUi {
         val target = c.args.str("target") ?: return@guarded failed("needs target (an id, a test tag or a text)")
         val text = c.args.str("text")
         if (c.kind == "type" && text == null) return@guarded failed("needs text")
-        val (what, ok) = onMain { a -> act(a, c.kind, target, text) }
-        if (!ok) failed(what) else answer(what)
+        val (what, ok, logged) = onMain { a -> act(a, c.kind, target, text) }
+        if (!ok) failed(what) else answer(what, logged)
     }
 
-    /** Finds [target] among the nodes that can take [kind] and acts on it (main thread): what was done, or why not. */
-    internal fun act(a: Activity, kind: String, target: String, text: String? = null): Pair<String, Boolean> {
+    /**
+     * Finds [target] among the nodes that can take [kind] and acts on it (main thread): what was done, or why not, and
+     * the App log's words for it ([UiNode.logShort]).
+     */
+    internal fun act(a: Activity, kind: String, target: String, text: String? = null): Triple<String, Boolean, String> {
         val (what, can) = when (kind) {
             "tap" -> "tap" to { n: UiNode -> n.clickable && !n.disabled }
             "long_tap" -> "long tap" to { n: UiNode -> n.longClickable && !n.disabled }
             "type" -> "type into" to { n: UiNode -> n.editable && !n.disabled }
-            else -> return "unknown kind" to false
+            else -> return Triple("unknown kind", false, "unknown kind")
         }
         val (screen, handles) = read(a)
         val m = UiTarget.find(screen.nodes, target, what, can)
-        if (m !is UiMatch.Found) return (m.failure(target) ?: "") to false
+        if (m !is UiMatch.Found) return (m.failure(target) ?: "").let { Triple(it, false, it) }
         val c = handles.getValue(m.node.id).config
         val done = when (kind) {
             "tap" -> c.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
@@ -136,7 +142,8 @@ object RemoteUi {
             }
         }
         val line = what + " " + m.node.short()
-        return if (done == false) "$line: the app did not take it" to false else line to true
+        val logged = what + " " + m.node.logShort()
+        return if (done == false) Triple("$line: the app did not take it", false, "$logged: the app did not take it") else Triple(line, true, logged)
     }
 
     /** Runs [block] (an answer of its own, or null) and answers with the screen once it settled. */
@@ -145,11 +152,14 @@ object RemoteUi {
         if (why != null) failed(why) else answer(what)
     }
 
-    /** The screen after an action: once two reads 150 ms apart are equal (after at least 300 ms, at most about 3 s). */
-    private suspend fun answer(done: String): RemoteRun.Done {
-        val screen = settled() ?: return RemoteRun.Done(true, JsonObject().apply { addProperty("done", done); addProperty("screen", "the app is not open on the phone now") }, done)
+    /**
+     * The screen after an action: once two reads 150 ms apart are equal (after at least 300 ms, at most about 3 s).
+     * [logged]: the App log's words for [done].
+     */
+    private suspend fun answer(done: String, logged: String = done): RemoteRun.Done {
+        val screen = settled() ?: return RemoteRun.Done(true, JsonObject().apply { addProperty("done", done); addProperty("screen", "the app is not on screen on the phone now") }, logged)
         val out = JsonObject().apply { addProperty("done", done); add("screen", screen.json()) }
-        return RemoteRun.Done(true, out, done + ", now " + where(screen))
+        return RemoteRun.Done(true, out, logged + ", now " + where(screen))
     }
 
     private suspend fun settled(): UiScreen? {
@@ -287,7 +297,7 @@ object RemoteUi {
             }
             when (step) {
                 is Step.Fail -> return@guarded failed(step.why)
-                is Step.Done -> return@guarded answer("scrolled to ${step.node.short()}")
+                is Step.Done -> return@guarded answer("scrolled to ${step.node.short()}", "scrolled to ${step.node.logShort()}")
                 is Step.Moved -> {
                     delay(350)
                     val moved = onMain { read(it).first.signature() } != step.before
@@ -342,9 +352,39 @@ object RemoteUi {
         }
     }
 
+    /**
+     * The app on screen for "open": when it is not, its launcher activity is started (the task comes to the front) and
+     * [waitMs] waited for it. Android lets a background app start an activity only under its exemptions (the app has a
+     * companion watch associated); when it is still not on screen, why. Null: on screen.
+     */
+    internal suspend fun front(start: () -> Boolean, shown: () -> Boolean, waitMs: Long = 3_000): String? {
+        if (shown()) return null
+        if (!start()) return "the app is not on screen and could not be started; open it on the phone first"
+        var waited = 0L
+        while (waited < waitMs) {
+            if (shown()) return null
+            delay(100)
+            waited += 100
+        }
+        return if (shown()) null else "the app is not on screen and Android kept it in the background; open it on the phone first"
+    }
+
+    /** Starts the app's launcher activity: its task comes to the front. False when it could not be asked. */
+    private fun bringToFront(app: Application): Boolean {
+        val i = app.packageManager.getLaunchIntentForPackage(app.packageName)
+            ?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT) ?: return false
+        return runCatching { app.startActivity(i) }.isSuccess
+    }
+
+    private fun onScreen(): Boolean = resumed?.get()?.let { !it.isFinishing && !it.isDestroyed } == true
+
     private suspend fun open(c: RemoteCommand): RemoteRun.Done {
         val route = c.args.str("route")?.trim() ?: return failed("needs route; known: " + knownRoutes().joinToString(", "))
         val known = routeOf(route) ?: return failed("unknown route \"$route\"; known: " + knownRoutes().joinToString(", "))
+        val a = app ?: return failed(NOT_OPEN)
+        front(start = { bringToFront(a) }, shown = ::onScreen)?.let { return failed(it) }
+        // A main screen that just came up names its navigation a moment after it resumed.
+        repeat(20) { if (tabNav?.get() == null) delay(100) }
         return after("opened $route") { _ ->
             val nav = tabNav?.get() ?: return@after "the main screens are not open, so no page can be opened"
             if (MainRoutes.tabRoots.any { it.route == known }) nav.select(route) else nav.open(route)

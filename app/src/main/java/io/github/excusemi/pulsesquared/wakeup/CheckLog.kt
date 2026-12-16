@@ -20,6 +20,13 @@ object CheckLog {
         else -> "stopped"
     }
 
+    /** How a ringing or buzzing alarm was stopped, for the awake check's first line. */
+    private fun stopWay(event: WakeEvent) = when (event) {
+        is WakeEvent.TurnOff -> "held on the alarm screen, without the proof"
+        is WakeEvent.Proof -> "the proof done"
+        else -> stoppedBy(event)
+    }
+
     fun line(old: WakeState, new: WakeState, event: WakeEvent, at: Instant, clock: (Instant) -> String): String? {
         val o = old as? WakeState.AwakeCheck
         val n = new as? WakeState.AwakeCheck
@@ -27,8 +34,11 @@ object CheckLog {
         val a = WakeUpMachine.ANSWER.toMinutes()
         val what = (event as? WakeEvent.Sign)?.what?.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
         return when {
-            n != null && o == null && !old.inAwakeHour ->
+            n != null && o == null && !old.inAwakeHour -> if (old is WakeState.Early)
                 "Wake-up: awake check until ${clock(n.until)}: no sign of being up for $q min asks \"Are you awake?\", no answer in $a min rings again"
+                // The stop itself (held, the watch button, the proof) is no awake sign: the check asks after the quiet stretch.
+                else "Wake-up: stopped at ${clock(at)} (${stopWay(event)}), the stop does not end the awake check: until ${clock(n.until)} " +
+                    "no sign of being up for $q min asks \"Are you awake?\" (at ${clock(n.lastSign + WakeUpMachine.QUIET)}), no answer in $a min rings again"
             n != null && o == null -> "Wake-up: stopped again, the awake check goes on until ${clock(n.until)}"
             o != null && n != null && o.asked == null && n.asked != null ->
                 "Wake-up: awake check, no sign for $q min: asks \"Are you awake?\" on the phone and the watch ($a min to answer)"
@@ -42,10 +52,16 @@ object CheckLog {
                     (if (new is WakeState.Buzzing) "the watch buzzes" else "the phone rings") + "), the check goes on until ${clock(o.until)}"
             o != null && n == null -> when {
                 event is WakeEvent.TurnOff -> "Wake-up: awake check ended, turned off" + if (event.remote) " by remote help" else ""
-                event == WakeEvent.NoMoreAsks -> "Wake-up: awake check ended: don't ask again this morning"
+                // The tap ended it, not the hour: when after the question, and what the morning keeps (the tap is no proof).
+                event == WakeEvent.NoMoreAsks -> "Wake-up: awake check ended: don't ask again this morning" +
+                    o.asked?.let { " (${Duration.between(it, at).seconds} s after \"Are you awake?\" at ${clock(it)})" }.orEmpty() +
+                    "; no proof of being up, the morning keeps " + (o.firstSign?.let { "the first sign at ${clock(it)}" } ?: "no up time")
                 event == WakeEvent.Answer -> "Wake-up: awake check ended: answered \"I'm awake\" on the phone"
                 event is WakeEvent.Sign -> "Wake-up: awake check ended: " + (if (o.asked != null) "answered by " else "") + "a sign of being up$what"
-                new is WakeState.Idle -> "Wake-up: awake check ended at ${clock(at)}, up since ${clock(o.firstSign ?: o.stopped)}"
+                new is WakeState.Idle -> "Wake-up: awake check ended at ${clock(at)}, up since ${clock(o.firstSign ?: o.stopped)}" +
+                    // Quiet long enough to ask, but a question then could not have had its whole answer time.
+                    (o.lastSign + WakeUpMachine.QUIET).takeIf { o.asked == null && at >= it && it + WakeUpMachine.ANSWER > o.until }
+                        ?.let { "; no question at ${clock(it)}: under $a min left to answer before the hour's end" }.orEmpty()
                 else -> "Wake-up: awake check ended, the next alarm starts"
             }
             old is WakeState.Ringing && old.stillInBed && new is WakeState.Checking && event is WakeEvent.TurnOff ->

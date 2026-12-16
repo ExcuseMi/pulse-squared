@@ -48,7 +48,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
-import io.github.excusemi.pulsesquared.providers.core.ActionStep
 import io.github.excusemi.pulsesquared.providers.core.FieldSpec
 import io.github.excusemi.pulsesquared.providers.ui.FieldRows
 import io.github.excusemi.pulsesquared.theme.Sw
@@ -99,6 +98,7 @@ fun sendText(o: SendOutcome): String = when (val r = o.result) {
         SendFailure.SERVER -> stringResource(R.string.msg_fail_server, r.detail.ifBlank { "?" })
         SendFailure.SETUP -> stringResource(R.string.msg_fail_setup)
         SendFailure.PERMISSION -> stringResource(R.string.msg_fail_permission)
+        SendFailure.NO_TEXT -> stringResource(R.string.msg_fail_no_text)
     }
 }
 
@@ -123,10 +123,10 @@ private fun toWords(kind: ChannelKind): Pair<Int, Int> = when (kind) {
  * body, the location switch, whether the watch is told when sent or not, each with its pattern while on ([FieldRows]),
  * then "Send a test" with its result.
  */
-fun messageStepRows(fields: List<FieldSpec>, step: ActionStep, onChange: (ActionStep) -> Unit): List<@Composable () -> Unit> {
+fun messageStepRows(fields: List<FieldSpec>, params: Map<String, String>, onChange: (Map<String, String>) -> Unit): List<@Composable () -> Unit> {
     val channelField = fields.firstOrNull { it.id == MessageStep.CHANNEL }
-    val set: (String, String) -> Unit = { id, v -> onChange(step.copy(params = step.params + (id to v))) }
-    val chosenId = step.params[MessageStep.CHANNEL] ?: channelField?.default
+    val set: (String, String) -> Unit = { id, v -> onChange(params + (id to v)) }
+    val chosenId = params[MessageStep.CHANNEL] ?: channelField?.default
     val f = fields.associateBy { it.id }
     val rows = mutableListOf<@Composable () -> Unit>()
     // A "permission given" tick: the SMS rows read the permission again after the request.
@@ -134,52 +134,52 @@ fun messageStepRows(fields: List<FieldSpec>, step: ActionStep, onChange: (Action
     if (channelField == null || channelField.choices.isEmpty()) rows += {
         val open = LocalOpenSource.current
         SwListRow(stringResource(R.string.msg_no_channel), Modifier.testTag(MSG_NO_CHANNEL_TAG), subtitle = stringResource(R.string.msg_no_channel_sub),
-            icon = Icons.Filled.Add, iconTint = Sw.colors.signal, onClick = { open(io.github.excusemi.pulsesquared.providers.builtin.email.EMAIL_ADD_KEY) })
-    } else rows += { ChannelRow(channelField, chosenId, granted) { onChange(step.copy(params = step.params + (MessageStep.CHANNEL to it) - MessageStep.TO_NAME)) } }
+            icon = Icons.Filled.Add, iconTint = Sw.colors.signal, opens = true, onClick = { open(io.github.excusemi.pulsesquared.providers.builtin.email.EMAIL_ADD_KEY) })
+    } else rows += { ChannelRow(channelField, chosenId, granted) { onChange(params + (MessageStep.CHANNEL to it) - MessageStep.TO_NAME) } }
     rows += { SetupRow(chosenId, granted) }
     f[MessageStep.TO]?.let { to ->
         rows += {
             val ch = LocalMessageChannel.current(chosenId)
             val kind = kindOf(chosenId, ch)
             val (name, about) = toWords(kind)
-            val v = step.params[to.id].orEmpty()
+            val v = params[to.id].orEmpty()
             val bad = kind.recipients(v).any { !kind.valid(it) }
-            if (kind == ChannelKind.NCTALK) TalkConversationRows(ch, v, step.params[MessageStep.TO_NAME]) { token, label ->
-                onChange(step.copy(params = step.params + (to.id to token) - MessageStep.TO_NAME + (label?.let { mapOf(MessageStep.TO_NAME to it) } ?: emptyMap())))
+            if (kind == ChannelKind.NCTALK) TalkConversationRows(ch, v, params[MessageStep.TO_NAME]) { token, label ->
+                onChange(params + (to.id to token) - MessageStep.TO_NAME + (label?.let { mapOf(MessageStep.TO_NAME to it) } ?: emptyMap()))
             } else SettingTextRow(RowText(stringResource(name), stringResource(about),
                 error = when { v.isBlank() -> stringResource(R.string.required_field); bad -> stringResource(R.string.msg_to_not_valid); else -> null }),
                 v, { set(to.id, it.trim()) }, maxLength = if (kind == ChannelKind.WEB) 500 else 200)
         }
-        rows += { RecipientHelpers(chosenId, step.params[to.id].orEmpty()) { set(to.id, it) } }
+        rows += { RecipientHelpers(chosenId, params[to.id].orEmpty()) { set(to.id, it) } }
     }
     f[MessageStep.SUBJECT]?.let { s ->
         rows += {
             val kind = kindOf(chosenId, LocalMessageChannel.current(chosenId))
             if (kind.subject) SettingTextRow(RowText(stringResource(if (kind == ChannelKind.EMAIL) R.string.bind_f_subject else R.string.msg_f_title)),
-                step.params[s.id].orEmpty(), { set(s.id, it.trim()) }, maxLength = 120)
+                params[s.id].orEmpty(), { set(s.id, it.trim()) }, maxLength = 120)
         }
     }
     f[MessageStep.TEXT]?.let { t ->
-        val travel = Travel.of(step.params[MessageStep.TRAVEL])
-        rows += { MessageTextRow(t.name, step.params[t.id].orEmpty(), travel) { set(t.id, it) } }
-        // How the way home goes, for {eta}: only while the text has it.
-        if (MessagePlaceholders.token(MessagePlaceholders.ETA) in step.params[t.id].orEmpty()) rows += { TravelRow(travel) { set(MessageStep.TRAVEL, it.id) } }
+        val zone = params[MessageStep.ZONE]
+        rows += { MessageTextRow(t.name, params[t.id].orEmpty(), zone) { set(t.id, it) } }
+        // The place {distance} is to: only while the text has it.
+        if (MessagePlaceholders.token(MessagePlaceholders.DISTANCE) in params[t.id].orEmpty()) rows += { ZoneRow(zone) { set(MessageStep.ZONE, it) } }
     }
     listOfNotNull(f[MessageStep.METHOD], f[MessageStep.BODY]).let { web ->
-        val webRows = FieldRows(web.filter { it.id == MessageStep.METHOD }, step.params, set)
+        val webRows = FieldRows(web.filter { it.id == MessageStep.METHOD }, params, set)
         rows += {
             if (kindOf(chosenId, LocalMessageChannel.current(chosenId)) == ChannelKind.WEB) {
                 Column {
                     webRows.forEach { it() }
                     web.firstOrNull { it.id == MessageStep.BODY }?.let { b ->
-                        SettingTextRow(RowText(b.name, b.description), step.params[b.id].orEmpty(), { set(b.id, it) }, maxLength = 1000)
+                        SettingTextRow(RowText(b.name, b.description), params[b.id].orEmpty(), { set(b.id, it) }, maxLength = 1000)
                     }
                 }
             }
         }
     }
     // Each result's choice: None, or how the watch alerts (older steps' switches read as None when off).
-    rows += FieldRows(fields.filter { it.id !in STEP_OWN }, MessageStep.shown(step.params)) { id, v -> onChange(step.copy(params = MessageStep.choose(step.params, id, v))) }
+    rows += FieldRows(fields.filter { it.id !in STEP_OWN }, MessageStep.shown(params)) { id, v -> onChange(MessageStep.choose(params, id, v)) }
     rows += {
         val context = LocalContext.current
         val custom = LocalSendTest.current
@@ -189,8 +189,8 @@ fun messageStepRows(fields: List<FieldSpec>, step: ActionStep, onChange: (Action
         var busy by remember { mutableStateOf(false) }
         var result by remember { mutableStateOf<SendOutcome?>(null) }
         val chosen = channelField?.choices?.any { it.first == chosenId } == true
-        val ready = chosen && (ch?.ready ?: true) && kind.recipients(step.params[MessageStep.TO]).isNotEmpty()
-        val values = (channelField?.default?.let { mapOf(MessageStep.CHANNEL to it) } ?: emptyMap()) + step.params
+        val ready = chosen && (ch?.ready ?: true) && kind.recipients(params[MessageStep.TO]).isNotEmpty()
+        val values = (channelField?.default?.let { mapOf(MessageStep.CHANNEL to it) } ?: emptyMap()) + params
         SwListRow(stringResource(R.string.msg_test), Modifier.testTag(MSG_TEST_TAG),
             subtitle = when {
                 busy -> stringResource(R.string.msg_test_busy)
@@ -205,7 +205,7 @@ fun messageStepRows(fields: List<FieldSpec>, step: ActionStep, onChange: (Action
                 scope.launch {
                     result = try {
                         custom?.invoke(values)
-                            ?: io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.messageSend(context, null).run(values, "test", feedback = false)
+                            ?: io.github.excusemi.pulsesquared.routine.live.AppActions.messageSend(context, null).run(values, "test", feedback = false)
                     } finally { busy = false }
                 }
             }))
@@ -274,7 +274,8 @@ private fun SetupRow(chosen: String?, granted: androidx.compose.runtime.MutableI
         ChannelKind.HA -> stringResource(R.string.msg_setup_ha) to stringResource(R.string.msg_setup_ha_sub)
         else -> stringResource(R.string.msg_setup_messages, ch.label) to stringResource(R.string.msg_setup_messages_sub)
     }
-    SwListRow(title, Modifier.testTag(MSG_NO_CHANNEL_TAG), subtitle = sub, icon = Icons.Filled.Add, iconTint = Sw.colors.signal, onClick = {
+    SwListRow(title, Modifier.testTag(MSG_NO_CHANNEL_TAG), subtitle = sub, icon = Icons.Filled.Add, iconTint = Sw.colors.signal,
+        opens = ch.setup != null && ch.kind != ChannelKind.SMS, onClick = {
         when (val s = ch.setup) {
             null -> Unit
             is ChannelSetup.Source -> openSource(s.key)
@@ -423,51 +424,45 @@ fun MessagePickDialog(title: String, items: List<Pair<String, String>>, onDismis
     }
 }
 
-/** The preview's values where the phone is now ([MessagesRunner.placeholderValues]); null until read, or without a location. */
-val LocalPreviewValues = staticCompositionLocalOf<(suspend (Travel) -> Map<String, String>?)?> { null }
+/** The preview's values where the phone is now, to the step's place id (null: Home) ([MessagesRunner.placeholderValues]); null until read, or without a location. */
+val LocalPreviewValues = staticCompositionLocalOf<(suspend (String?) -> Map<String, String>?)?> { null }
 
-const val MSG_TRAVEL_TAG = "msg-travel"
+/** The places to pick for {distance}; tests give their own. */
+val LocalZonePlaces = staticCompositionLocalOf<(suspend (android.content.Context) -> List<io.github.excusemi.pulsesquared.phoneevents.Place>)?> { null }
 
-/** "Travel by": Automatic (what the phone saw today), car, bike or on foot. */
+const val MSG_ZONE_TAG = "msg-zone"
+
+/** "Distance to": Home or one of the areas, by id; none kept (or one since removed) reads as Home. */
 @Composable
-private fun TravelRow(travel: Travel, onPick: (Travel) -> Unit) {
-    val all = Travel.entries
-    Column(Modifier.testTag(MSG_TRAVEL_TAG)) {
-        io.github.excusemi.pulsesquared.ui.design.SettingChoiceRow(RowText(stringResource(R.string.msg_travel),
-            if (travel == Travel.AUTO) stringResource(R.string.msg_travel_auto_line) else stringResource(R.string.msg_travel_sub)),
-            all.map { stringResource(travelWord(it)) }, all.indexOf(travel)) { onPick(all[it]) }
+private fun ZoneRow(zone: String?, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    val read = LocalZonePlaces.current
+    val places by androidx.compose.runtime.produceState<List<io.github.excusemi.pulsesquared.phoneevents.Place>>(emptyList()) {
+        value = runCatching { read?.invoke(context) ?: withContext(Dispatchers.IO) { io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.of(context).all() } }
+            .getOrDefault(emptyList())
     }
-}
-
-private fun travelWord(t: Travel): Int = when (t) {
-    Travel.AUTO -> R.string.msg_travel_auto
-    Travel.CAR -> R.string.msg_travel_car
-    Travel.BIKE -> R.string.msg_travel_bike
-    Travel.WALK -> R.string.msg_travel_walk
-}
-
-/** "by car": the way the preview's arrival time took; null for none known. */
-@Composable
-private fun travelBy(id: String?): String? = when (id) {
-    Travel.CAR.id -> stringResource(R.string.msg_travel_by_car)
-    Travel.BIKE.id -> stringResource(R.string.msg_travel_by_bike)
-    Travel.WALK.id -> stringResource(R.string.msg_travel_by_walk)
-    else -> null
+    val home = io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.HOME_ID
+    // Home is a choice even before it is set: the step then says no distance until it is.
+    val ids = listOf(home) + places.map { it.id }.filter { it != home }
+    val homeName = stringResource(R.string.phoneev_place_home)
+    val names = ids.map { id -> if (id == home) homeName else places.first { it.id == id }.name }
+    Column(Modifier.testTag(MSG_ZONE_TAG)) {
+        io.github.excusemi.pulsesquared.ui.design.SettingChoiceRow(RowText(stringResource(R.string.msg_ph_distance)),
+            names, ids.indexOf(zone).takeIf { it >= 0 } ?: 0) { onPick(ids[it]) }
+    }
 }
 
 /** The preview's values: the real ones where known (the last location), "[area]" style marks for the rest. */
 @Composable
-private fun previewValues(travel: Travel): Map<String, String> {
+private fun previewValues(zone: String?): Map<String, String> {
     val context = LocalContext.current
     val read = LocalPreviewValues.current
-    val real by androidx.compose.runtime.produceState<Map<String, String>?>(null, travel) {
-        value = runCatching { if (read != null) read(travel) else withContext(Dispatchers.IO) { MessagesRunner.placeholderValues(context, MessagesRunner.PREVIEW_MS, staleOk = true, travel = travel) } }.getOrNull()
+    val real by androidx.compose.runtime.produceState<Map<String, String>?>(null, zone) {
+        value = runCatching { if (read != null) read(zone) else withContext(Dispatchers.IO) { MessagesRunner.placeholderValues(context, MessagesRunner.PREVIEW_MS, staleOk = true, zoneId = zone) } }.getOrNull()
     }
     val marks = mapOf(MessagePlaceholders.NEAR to stringResource(R.string.msg_preview_mark_near),
-        MessagePlaceholders.DISTANCE to stringResource(R.string.msg_preview_mark_distance), MessagePlaceholders.ETA to stringResource(R.string.msg_preview_mark_eta))
-    // The way the arrival time takes: as read, else as set (Automatic unknown says none).
-    val mode = real?.get(MessagePlaceholders.TRAVEL) ?: travel.takeIf { it != Travel.AUTO }?.id
-    return MessagePlaceholders.preview(real, marks) + (mode?.let { mapOf(MessagePlaceholders.TRAVEL to it) } ?: emptyMap())
+        MessagePlaceholders.DISTANCE to stringResource(R.string.msg_preview_mark_distance))
+    return MessagePlaceholders.preview(real, marks)
 }
 
 /**
@@ -476,7 +471,7 @@ private fun previewValues(travel: Travel): Map<String, String> {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MessageTextRow(name: String, value: String, travel: Travel, onChange: (String) -> Unit) {
+private fun MessageTextRow(name: String, value: String, zone: String?, onChange: (String) -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val save by rememberUpdatedState(onChange)
     val saved by rememberUpdatedState(value)
@@ -505,11 +500,8 @@ private fun MessageTextRow(name: String, value: String, travel: Travel, onChange
             }
         }
         if (MessagePlaceholders.uses(field.text)) {
-            val values = previewValues(travel)
-            val preview = MessagePlaceholders.fill(field.text.trim(), values)
-            // With {eta}: the way it took ("Preview (by car): ...").
-            val by = travelBy(values[MessagePlaceholders.TRAVEL]).takeIf { MessagePlaceholders.token(MessagePlaceholders.ETA) in field.text }
-            Text(if (by != null) stringResource(R.string.msg_preview_by, by, preview) else stringResource(R.string.msg_preview, preview), style = MaterialTheme.typography.bodyMedium,
+            val preview = MessagePlaceholders.fill(field.text.trim(), previewValues(zone))
+            Text(stringResource(R.string.msg_preview, preview), style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 6.dp).testTag(MSG_PREVIEW_TAG))
             Text(stringResource(R.string.msg_preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp))
@@ -519,6 +511,5 @@ private fun MessageTextRow(name: String, value: String, travel: Travel, onChange
 
 private fun chipWord(name: String): Int = when (name) {
     MessagePlaceholders.NEAR -> R.string.msg_ph_near
-    MessagePlaceholders.DISTANCE -> R.string.msg_ph_distance
-    else -> R.string.msg_ph_eta
+    else -> R.string.distance
 }

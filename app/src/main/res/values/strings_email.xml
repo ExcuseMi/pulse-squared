@@ -2,8 +2,6 @@
 <resources>
     <!-- Email (providers/builtin/email): IMAP accounts, read-only; each rule a source. -->
     <string name="email_name">Email</string>
-    <string name="email_add">Add account</string>
-    <string name="email_add_sub">Gmail, Outlook, iCloud or any IMAP server</string>
     <string name="email_add_title">Add mail account</string>
     <string name="email_service">Service</string>
     <string name="email_service_other">Other (IMAP)</string>
@@ -33,7 +31,7 @@
     <string name="email_instant">Instant while connected</string>
     <string name="email_instant_sub">New mail in the Inbox at once while the app holds the watch link; else every 15 minutes</string>
     <string name="email_rules">What to notify</string>
-    <string name="email_rules_note">Each rule is a notification of its own, with its own conditions and where it shows. Only new, unread mail of the last day.</string>
+    <string name="email_rules_note">Mail that matches a rule is a routine trigger: a routine on Email decides what reaches the watch. Only new, unread mail of the last day.</string>
     <string name="email_add_senders">Add important senders</string>
     <string name="email_add_folder">Add folder or label</string>
     <string name="email_add_subject">Add subject words</string>

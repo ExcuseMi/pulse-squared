@@ -181,7 +181,7 @@ fun ActivitiesContent(
         }
         onSettings?.let { open ->
             GroupCard(rows = listOf {
-                SwListRow(io.github.excusemi.pulsesquared.ui.catalog.catalogStrings().title(io.github.excusemi.pulsesquared.catalog.SettingsCatalog.ACTIVITY), icon = Icons.Filled.Settings, onClick = open, modifier = Modifier.testTag(WORKOUTS_SETTINGS_TAG))
+                SwListRow(io.github.excusemi.pulsesquared.ui.catalog.catalogStrings().title(io.github.excusemi.pulsesquared.catalog.SettingsCatalog.ACTIVITY), icon = Icons.Filled.Settings, opens = true, onClick = open, modifier = Modifier.testTag(WORKOUTS_SETTINGS_TAG))
             })
         }
     }
@@ -253,7 +253,7 @@ private fun WorkoutMonthRow(ui: WorkoutsUi, events: WorkoutEvents, miles: Boolea
         SwListRow(if (month.current) stringResource(R.string.activities_month) else month.name(locale, ui.nowMs, ui.zone),
             subtitle = pluralStringResource(R.plurals.activities_workouts_count, month.count, month.count) +
                 (month.km.takeIf { it > 0.0 }?.let { ", " + io.github.excusemi.pulsesquared.utils.Distance.whole(it, miles) } ?: ""),
-            icon = Icons.Filled.CalendarMonth, onClick = { events.onPage(WorkoutsPage.OVERVIEW) },
+            icon = Icons.Filled.CalendarMonth, opens = true, onClick = { events.onPage(WorkoutsPage.OVERVIEW) },
             modifier = Modifier.testTag(WORKOUTS_MONTH_TAG))
     })
 }
@@ -265,7 +265,7 @@ private fun WorkoutsEarlier(ui: WorkoutsUi, events: WorkoutEvents, miles: Boolea
     if (earlier.isNotEmpty()) GroupCard(title = stringResource(R.string.activities_earlier), note = effortNote(marks.by).takeIf { earlier.any { marks.share(it) != null } },
         rows = earlier.map { w -> @Composable { WorkoutListRow(w, ui, events, miles, marks) } } + if (rest.size > WORKOUTS_ON_TAB) listOf<@Composable () -> Unit> {
             SwListRow(stringResource(R.string.activities_all), subtitle = pluralStringResource(R.plurals.activities_workouts_count, ui.workouts.size, ui.workouts.size),
-                onClick = { events.onPage(WorkoutsPage.ALL) }, modifier = Modifier.testTag(WORKOUTS_ALL_TAG))
+                opens = true, onClick = { events.onPage(WorkoutsPage.ALL) }, modifier = Modifier.testTag(WORKOUTS_ALL_TAG))
         } else emptyList())
 }
 

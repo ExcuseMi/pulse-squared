@@ -11,19 +11,49 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * The limits of one JS plugin's context: each call (loading the code, one event) and the memory of the whole context.
- * [callMillis] counts the JS engine's own time only: the app's side of host calls (conditions, actions, logs) is not the
- * plugin's. [wallMillis] caps the whole call, host calls included.
+ * [callMillis] counts the CPU time of the thread that runs the JS engine, the app's side of host calls (conditions,
+ * actions, logs) left out: a busy or throttled phone that runs the thread less does not use up the plugin's time.
+ * [jsWallMillis] caps that same JS time by the clock (a loop the phone barely runs, or a phone whose CPU time cannot be
+ * read). [wallMillis] caps the whole call, host calls included.
  */
 data class JsLimits(
     val callMillis: Long = 200,
     val memoryBytes: Long = 8L * 1024 * 1024,
     val stackBytes: Long = 256L * 1024,
     val wallMillis: Long = 5_000,
+    val jsWallMillis: Long = 1_000,
 )
+
+/** The CPU time of one thread of this process, read from /proc (Linux and Android); null where it cannot be read. */
+internal object ThreadCpu {
+    /** The kernel id of the calling thread, or null. */
+    fun currentTid(): Int? =
+        runCatching { File("/proc/thread-self").canonicalFile.name.toInt() }.getOrNull()?.takeIf { it > 0 }
+            ?: runCatching { android.os.Process.myTid() }.getOrNull()?.takeIf { it > 0 }
+
+    /** Nanoseconds thread [tid] has run on a CPU so far: schedstat to the nanosecond, else stat in clock ticks. */
+    fun nanos(tid: Int): Long? {
+        runCatching { File("/proc/self/task/$tid/schedstat").readText().trim().substringBefore(' ').toLong() }.getOrNull()?.let { return it }
+        return runCatching {
+            // After the name in parentheses, field 3 (state) comes first: utime (14) and stime (15) are the 12th and 13th.
+            val f = File("/proc/self/task/$tid/stat").readText().substringAfterLast(") ").split(' ')
+            (f[11].toLong() + f[12].toLong()) * TICK_NANOS
+        }.getOrNull()
+    }
+
+    /** One clock tick of /proc (USER_HZ, 100 on Linux and Android). */
+    private const val TICK_NANOS = 10_000_000L
+}
 
 /** What a JS plugin's code reaches of the host: nothing else (no files; the network only through [request]). */
 interface JsBridge {
@@ -131,16 +161,21 @@ internal val PRELUDE = """
     timers[sw.timer(kind, String(value))] = fn;
   };
   const svc = (name, args) => JSON.parse(sw.service(name, JSON.stringify(args)));
-  globalThis.storage = Object.freeze({
-    get: function (key) { return svc('storage.get', { key: String(key) }).value; },
+  const store = (p) => Object.freeze({
+    get: function (key) { return svc(p + 'get', { key: String(key) }).value; },
     set: function (key, value) {
       const v = JSON.stringify(value);
       if (v === undefined) throw new TypeError('storage.set(key, value): a value JSON can hold');
-      svc('storage.set', { key: String(key), value: v });
+      svc(p + 'set', { key: String(key), value: v });
     },
-    remove: function (key) { svc('storage.remove', { key: String(key) }); },
-    keys: function () { return svc('storage.keys', {}).keys; },
+    remove: function (key) { svc(p + 'remove', { key: String(key) }); },
+    keys: function () { return svc(p + 'keys', {}).keys; },
   });
+  globalThis.storage = Object.freeze(Object.assign({}, store('storage.'), { shared: store('storage.shared.') }));
+  // Configurable, and a set replaces it: code of before 0.4.28 with its own top level "plugin" keeps working.
+  Object.defineProperty(globalThis, 'plugin', { configurable: true,
+    get: function () { const p = svc('plugin', {}); if (p.watch) Object.freeze(p.watch); return Object.freeze(p); },
+    set: function (v) { Object.defineProperty(globalThis, 'plugin', { value: v, writable: true, configurable: true, enumerable: true }); } });
   globalThis.every = function (minutes, fn) { timer('every', minutes, fn); };
   globalThis.at = function (time, fn) { timer('at', time, fn); };
   globalThis.after = function (ms, fn) {
@@ -275,33 +310,7 @@ internal val PRELUDE = """
     sw.listen(kind);
   };
   globalThis.watch = Object.freeze({
-    notify: function (title, message, options) {
-      const o = (options && typeof options === 'object') ? options : {};
-      sw.act('watch.notify', JSON.stringify({ title: String(title), message: String(message), reason: opt(options),
-        kind: o.kind === undefined ? undefined : String(o.kind), app: o.app === undefined ? undefined : String(o.app),
-        source: o.source === undefined ? undefined : String(o.source), key: o.key === undefined ? undefined : String(o.key),
-        deadline: (o.deadline === undefined || o.deadline === null) ? undefined : Number(o.deadline instanceof Date ? o.deadline.getTime() : o.deadline) }));
-    },
     setSetting: function (id, value, options) { sw.act('watch.setSetting', JSON.stringify({ id: String(id), value: value, reason: opt(options) })); },
-    rhythm: function (beats, options) {
-      if (!Array.isArray(beats)) throw new TypeError('watch.rhythm(beats): a list of gaps in milliseconds or {gap, buzz}');
-      sw.act('watch.rhythm', JSON.stringify({ beats: beats, title: (options && options.title !== undefined) ? String(options.title) : undefined, reason: opt(options),
-        source: (options && options.source !== undefined) ? String(options.source) : undefined }));
-    },
-  });
-  globalThis.sources = Object.freeze({
-    skipped: function (source, reason) { svc('sources.skipped', { source: String(source), reason: String(reason) }); },
-    setup: function (source, watch) {
-      const v = svc('sources.setup', { source: String(source), watch: (watch === undefined || watch === null) ? undefined : String(watch) }).value;
-      return v === undefined || v === null ? null : Object.freeze(v);
-    },
-  });
-  globalThis.conditions = Object.freeze({
-    set: function (id, value, options) {
-      const o = (options && typeof options === 'object') ? options : {};
-      svc('conditions.set', { id: String(id), value: value === undefined ? null : value,
-        validMinutes: (o.validMinutes === undefined || o.validMinutes === null) ? undefined : Number(o.validMinutes) });
-    },
   });
   globalThis.content = Object.freeze({
     set: function (slot, value, options) {
@@ -310,12 +319,38 @@ internal val PRELUDE = """
         watch: (o.watch === undefined || o.watch === null) ? undefined : String(o.watch) });
     },
   });
-  globalThis.triggers = Object.freeze({
-    fire: function (id, fields, options) {
-      const o = (options && typeof options === 'object') ? options : {};
-      svc('triggers.fire', { id: String(id), fields: (fields === undefined || fields === null) ? undefined : fields,
-        watch: (o.watch === undefined || o.watch === null) ? undefined : String(o.watch) });
+  const ms = function (v) { return (v === undefined || v === null) ? undefined : Number(v instanceof Date ? v.getTime() : v); };
+  const occ = function (f) {
+    const o = (f && typeof f === 'object') ? f : {};
+    return { key: o.key === undefined ? undefined : String(o.key), at: ms(o.at), end: ms(o.end), until: ms(o.until),
+      attrs: o.attrs, values: o.values, watch: (o.watch === undefined || o.watch === null) ? undefined : String(o.watch) };
+  };
+  globalThis.moments = Object.freeze({
+    publish: function (trigger, list) {
+      if (!Array.isArray(list)) throw new TypeError('moments.publish(trigger, list): a list of {key, at}');
+      svc('moments.publish', { trigger: String(trigger), list: list.map(occ) });
     },
+  });
+  globalThis.triggers = Object.freeze({
+    fire: function (trigger, f) { svc('triggers.fire', Object.assign(occ(f), { trigger: String(trigger) })); },
+    update: function (trigger, f) { svc('triggers.update', Object.assign(occ(f), { trigger: String(trigger) })); },
+    end: function (trigger, key) { svc('triggers.end', { trigger: String(trigger), key: String(key) }); },
+  });
+  globalThis.facts = Object.freeze({
+    set: function (id, value, options) {
+      const o = (options && typeof options === 'object') ? options : {};
+      svc('facts.set', { id: String(id), value: value === undefined ? null : (value instanceof Date ? value.getTime() : value),
+        validMinutes: (o.validMinutes === undefined || o.validMinutes === null) ? undefined : Number(o.validMinutes) });
+    },
+  });
+  globalThis.options = Object.freeze({
+    set: function (trigger, param, list) {
+      if (!Array.isArray(list)) throw new TypeError('options.set(trigger, param, list): a list of {id, label}');
+      svc('options.set', { trigger: String(trigger), param: String(param), list: list });
+    },
+  });
+  globalThis.routines = Object.freeze({
+    uses: function (trigger) { return Object.freeze((svc('routines.uses', { trigger: String(trigger) }).value || []).map(Object.freeze)); },
   });
   const actionFns = {};
   globalThis.actions = Object.freeze({
@@ -427,37 +462,84 @@ private class QuickJsContext(private val js: QuickJs, private val limits: JsLimi
         host("__sw_after") { args -> bridge.after(args.getOrNull(0) as? String ?: "") }
     }
 
-    // The clock of the current call: when it began, the host time so far, and when the running host call began (0: none).
+    /**
+     * The context's own thread: every call runs on it from start to end, so its CPU time is the plugin's ([ThreadCpu]).
+     * It ends when idle for a while and starts again with the next call.
+     */
+    private val executor = ThreadPoolExecutor(1, 1, IDLE_SECONDS, TimeUnit.SECONDS, LinkedBlockingQueue()) { r ->
+        Thread(r, "js-plugin").apply { isDaemon = true; jsThread = this }
+    }.apply { allowCoreThreadTimeOut(true) }
+    private val jsDispatcher = executor.asCoroutineDispatcher()
+    @Volatile private var jsThread: Thread? = null
+    // The kernel id of the thread (0: not known) and the thread it belongs to.
+    @Volatile private var tid = 0
+    private var tidOf: Thread? = null
+
+    // The clock of the current call: when it began, the host time so far, and when the running host call began (0: none);
+    // the same for the thread's CPU time (-1: not read).
     private val clock = Any()
     private var callStart = 0L
     private var hostNanos = 0L
     private var hostSince = 0L
-    @Volatile private var overBudget = false
+    private var cpuStart = -1L
+    private var hostCpu = 0L
+    private var hostCpuSince = -1L
+    @Volatile private var over: Over? = null
+
+    private enum class Over { CPU, JS_WALL }
+
+    /** The CPU time of the call's thread so far, or null. */
+    private fun cpuNow(): Long? = tid.takeIf { it > 0 }?.let { ThreadCpu.nanos(it) }
 
     /** A host function whose time is the app's, not the plugin's. */
     private fun <R> host(name: String, body: (Array<Any?>) -> R) {
         js.function(name) { args ->
-            synchronized(clock) { hostSince = System.nanoTime() }
+            val cpu0 = cpuNow()
+            synchronized(clock) { hostSince = System.nanoTime(); hostCpuSince = cpu0 ?: -1L }
             try { body(args) } finally {
-                synchronized(clock) { if (hostSince != 0L) hostNanos += System.nanoTime() - hostSince; hostSince = 0L }
+                val cpu1 = cpuNow()
+                synchronized(clock) {
+                    if (hostSince != 0L) hostNanos += System.nanoTime() - hostSince
+                    hostSince = 0L
+                    if (hostCpuSince >= 0 && cpu1 != null) hostCpu += cpu1 - hostCpuSince
+                    hostCpuSince = -1L
+                }
             }
         }
     }
 
-    /** Nanoseconds of the current call spent in the JS engine itself, and in host calls. */
-    private fun split(): Pair<Long, Long> = synchronized(clock) {
-        val now = System.nanoTime()
-        val host = hostNanos + if (hostSince != 0L) now - hostSince else 0L
-        (now - callStart - host) to host
+    /** The current call so far: CPU time in the JS engine (null: not readable), its time by the clock, host calls' time. */
+    private class Spent(val jsCpu: Long?, val jsWall: Long, val host: Long) {
+        override fun toString() =
+            (jsCpu?.let { "${it / 1_000_000} ms CPU in JS, " } ?: "") + "${jsWall / 1_000_000} ms in JS by the clock, ${host / 1_000_000} ms in app calls"
     }
 
-    /** Interrupts the call once its JS time passes [JsLimits.callMillis]; sleeps while host calls run. */
+    private fun spent(): Spent {
+        val cpu = cpuNow()
+        return synchronized(clock) {
+            val now = System.nanoTime()
+            val host = hostNanos + if (hostSince != 0L) now - hostSince else 0L
+            // While a host call runs the JS time stands still at its start.
+            val upTo = if (hostCpuSince >= 0) hostCpuSince else cpu
+            val jsCpu = if (upTo == null || cpuStart < 0) null else (upTo - cpuStart - hostCpu).coerceAtLeast(0)
+            Spent(jsCpu, now - callStart - host, host)
+        }
+    }
+
+    /**
+     * Interrupts the call once its JS time passes [JsLimits.callMillis] of CPU or [JsLimits.jsWallMillis] by the clock;
+     * sleeps while host calls run. The clock never runs slower than the CPU time, so sleeping what is left of either is safe.
+     */
     private suspend fun watch() {
-        val budget = limits.callMillis * 1_000_000
+        val cpuBudget = limits.callMillis * 1_000_000
+        val wallBudget = limits.jsWallMillis * 1_000_000
         while (true) {
-            val left = budget - split().first
-            if (left <= 0) { overBudget = true; runCatching { js.interruptEvaluation() }; return }
-            delay((left / 1_000_000).coerceAtLeast(1))
+            val s = spent()
+            val cpuLeft = s.jsCpu?.let { cpuBudget - it } ?: Long.MAX_VALUE
+            val wallLeft = wallBudget - s.jsWall
+            val reason = if (cpuLeft <= 0) Over.CPU else if (wallLeft <= 0) Over.JS_WALL else null
+            if (reason != null) { over = reason; runCatching { js.interruptEvaluation() }; return }
+            delay((minOf(cpuLeft, wallLeft) / 1_000_000).coerceAtLeast(1))
         }
     }
 
@@ -471,37 +553,35 @@ private class QuickJsContext(private val js: QuickJs, private val limits: JsLimi
         }
     }
 
-    override suspend fun dispatch(eventJson: String): Int = guarded {
-        // The event goes in as a JSON string literal: the plugin's code never sees host objects.
-        (js.evaluate<Any?>("__dispatch(${com.google.gson.Gson().toJson(eventJson)})", "event.js") as? Number)?.toInt() ?: 0
-    }
+    // The arguments go in as JSON string literals (the plugin's code never sees host objects), made before the call so
+    // that writing them out is not the plugin's time.
+    override suspend fun dispatch(eventJson: String): Int = call("__dispatch(${gson.toJson(eventJson)})", "event.js")
 
-    override suspend fun resume(ticket: String, ok: Boolean, payload: String): Int = guarded {
-        val g = com.google.gson.Gson()
-        (js.evaluate<Any?>("__resume(${g.toJson(ticket)}, $ok, ${g.toJson(payload)})", "resume.js") as? Number)?.toInt() ?: 0
-    }
+    override suspend fun resume(ticket: String, ok: Boolean, payload: String): Int =
+        call("__resume(${gson.toJson(ticket)}, $ok, ${gson.toJson(payload)})", "resume.js")
 
-    override suspend fun mqtt(id: String, topic: String, payload: String): Int = guarded {
-        val g = com.google.gson.Gson()
-        (js.evaluate<Any?>("__mqtt(${g.toJson(id)}, ${g.toJson(topic)}, ${g.toJson(payload)})", "mqtt.js") as? Number)?.toInt() ?: 0
-    }
+    override suspend fun mqtt(id: String, topic: String, payload: String): Int =
+        call("__mqtt(${gson.toJson(id)}, ${gson.toJson(topic)}, ${gson.toJson(payload)})", "mqtt.js")
 
-    override suspend fun bluetooth(updateJson: String): Int = guarded {
-        (js.evaluate<Any?>("__bluetooth(${com.google.gson.Gson().toJson(updateJson)})", "bluetooth.js") as? Number)?.toInt() ?: 0
-    }
+    override suspend fun bluetooth(updateJson: String): Int = call("__bluetooth(${gson.toJson(updateJson)})", "bluetooth.js")
 
-    override suspend fun action(id: String, ticket: String, paramsJson: String, ctxJson: String): Int = guarded {
-        val g = com.google.gson.Gson()
-        (js.evaluate<Any?>("__action(${g.toJson(id)}, ${g.toJson(ticket)}, ${g.toJson(paramsJson)}, ${g.toJson(ctxJson)})", "action.js") as? Number)?.toInt() ?: 0
-    }
+    override suspend fun action(id: String, ticket: String, paramsJson: String, ctxJson: String): Int =
+        call("__action(${gson.toJson(id)}, ${gson.toJson(ticket)}, ${gson.toJson(paramsJson)}, ${gson.toJson(ctxJson)})", "action.js")
 
-    override suspend fun fire(id: String): Int = guarded {
-        (js.evaluate<Any?>("__fire(${com.google.gson.Gson().toJson(id)})", "timer.js") as? Number)?.toInt() ?: 0
-    }
+    override suspend fun fire(id: String): Int = call("__fire(${gson.toJson(id)})", "timer.js")
 
-    private suspend fun <T> guarded(block: suspend () -> T): T = try {
-        synchronized(clock) { callStart = System.nanoTime(); hostNanos = 0L; hostSince = 0L }
-        overBudget = false
+    private suspend fun call(script: String, file: String): Int = guarded { (js.evaluate<Any?>(script, file) as? Number)?.toInt() ?: 0 }
+
+    /** Runs [block] on the context's thread (already there: at once) under the limits. */
+    private suspend fun <T> guarded(block: suspend () -> T): T =
+        if (Thread.currentThread() === jsThread) limited(block) else withContext(jsDispatcher) { limited(block) }
+
+    private suspend fun <T> limited(block: suspend () -> T): T = try {
+        val t = Thread.currentThread()
+        if (t !== tidOf) { tid = ThreadCpu.currentTid() ?: 0; tidOf = t }
+        val cpu = cpuNow()
+        synchronized(clock) { callStart = System.nanoTime(); hostNanos = 0L; hostSince = 0L; cpuStart = cpu ?: -1L; hostCpu = 0L; hostCpuSince = -1L }
+        over = null
         coroutineScope {
             val watcher = launch(Dispatchers.Default) { watch() }
             try { block() } finally { watcher.cancel() }
@@ -509,10 +589,12 @@ private class QuickJsContext(private val js: QuickJs, private val limits: JsLimi
     } catch (e: CancellationException) {
         throw e
     } catch (e: QuickJsInterruptedException) {
-        val (jsNanos, hostNanos) = split()
-        val spent = "${jsNanos / 1_000_000} ms in JS, ${hostNanos / 1_000_000} ms in app calls"
-        if (overBudget) throw JsError(JsFailure.TIME_LIMIT, "stopped: ran longer than ${limits.callMillis} ms ($spent)")
-        throw JsError(JsFailure.TIME_LIMIT, "stopped: the call took longer than ${limits.wallMillis} ms in all ($spent)")
+        val s = spent()
+        when (over) {
+            Over.CPU -> throw JsError(JsFailure.TIME_LIMIT, "stopped: used more than ${limits.callMillis} ms of CPU ($s)")
+            Over.JS_WALL -> throw JsError(JsFailure.TIME_LIMIT, "stopped: ran longer than ${limits.jsWallMillis} ms ($s)")
+            null -> throw JsError(JsFailure.TIME_LIMIT, "stopped: the call took longer than ${limits.wallMillis} ms in all ($s)")
+        }
     } catch (e: Throwable) {
         val text = e.message ?: e.javaClass.simpleName
         // QuickJS throws "out of memory", or null when it cannot even make that error.
@@ -520,9 +602,14 @@ private class QuickJsContext(private val js: QuickJs, private val limits: JsLimi
         throw JsError(JsFailure.ERROR, text.lines().take(3).joinToString(" ").removePrefix("Error: ").take(300))
     }
 
-    override fun close() = js.close()
+    override fun close() {
+        try { js.close() } finally { executor.shutdown() }
+    }
 
     companion object {
         const val MAX_LOG = 500
+        /** Seconds the context's thread stays without a call before it ends. */
+        const val IDLE_SECONDS = 60L
+        private val gson = com.google.gson.Gson()
     }
 }

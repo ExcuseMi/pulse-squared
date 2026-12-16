@@ -11,7 +11,6 @@ import io.github.excusemi.pulsesquared.providers.core.ProviderId
 import io.github.excusemi.pulsesquared.providers.core.ProviderSupplier
 import io.github.excusemi.pulsesquared.providers.core.Role
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
-import io.github.excusemi.pulsesquared.providers.core.SourceSpec
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 
 /**
@@ -63,7 +62,7 @@ class EmailStore(private val kv: KeyValueStore, private val secrets: KeyValueSto
     }
 }
 
-/** Email as a provider (app:email): one source per rule of each account, and one fact per account with senders. */
+/** Email as a provider (app:email): its mail a routine trigger, and one fact per account with senders. */
 class EmailSupplier(private val res: () -> Resources?, private val accounts: () -> List<EmailAccount>) : ProviderSupplier {
     override fun providers(): List<Provider> = listOf(provider(res(), accounts()))
 
@@ -93,21 +92,11 @@ class EmailSupplier(private val res: () -> Resources?, private val accounts: () 
                 else res?.getString(R.string.email_rule_subject_named, r.values.joinToString(", ")) ?: "Subject contains: ${r.values.joinToString(", ")}"
         }
 
-        fun spec(res: Resources?, a: EmailAccount, r: EmailRule, several: Boolean) = SourceSpec(
-            id = sourceId(a.id, r.id),
-            name = if (several) "${a.shown}: ${ruleName(res, r)}" else ruleName(res, r),
-            description = listOf(a.shown, a.host.trim()).filter { it.isNotEmpty() }.distinct().joinToString(", "),
-            kind = NotificationKind.EMAIL,
-            // The Inbox rule is there from the start and stays off until turned on; a rule the person adds is on.
-            defaultOn = r.kind != RuleKind.INBOX,
-        )
-
         fun condition(res: Resources?, a: EmailAccount) =
             ConditionSpec(factId(a.id), s(res, R.string.email_fact_unread, "Unread mail from important senders"), validMinutes = FACT_MINUTES, group = a.shown)
 
         fun provider(res: Resources?, accounts: List<EmailAccount>) = Provider(
             ID, s(res, R.string.email_name, "Email"), setOf(Role.SOURCE, Role.CONDITION),
-            accounts.flatMap { a -> a.rules.map { spec(res, a, it, accounts.size > 1) } },
             logLabel = LOG_LABEL,
             conditions = accounts.filter { a -> a.rules.any { it.kind == RuleKind.SENDERS } }.map { condition(res, it) },
         )

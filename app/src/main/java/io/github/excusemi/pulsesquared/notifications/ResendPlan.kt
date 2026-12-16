@@ -15,7 +15,8 @@ data class PhoneNow(
 /**
  * What goes to an H5600-family watch after a new link, as its own app does: the current notifications that pass the
  * app's filter, at most the newest [WatchNotificationRules.MAX], oldest first, all silent except the single newest
- * one when it arrived while the link was down (posted after the watch's last update) and the link is fully set up.
+ * one when it arrived while the link was down (posted after the watch's last update, and not one the app left out when
+ * it was posted on a link that was up) and the link is fully set up.
  * Not sent: foreground services, ongoing ones, group summaries, calls, and ones removed on the phone. No night
  * exception. Android-free.
  */
@@ -61,9 +62,13 @@ object ResendPlan {
 
     /**
      * [kept]: the kept list; [phone]: the status bar now (null: not readable, only the kept list counts);
-     * [lastUpdate]: when the watch last got a notification (0: not known, nothing alerts); [ready]: the link is fully set up.
+     * [lastUpdate]: when the watch last got a notification (0: not known, nothing alerts); [ready]: the link is fully set up;
+     * [leftOut]: status bar keys the app chose not to send when they were posted on a link that was up (never alert).
      */
-    fun plan(kept: List<KeptNotification>, phone: List<PhoneNow>?, now: Long, zone: ZoneId, lastUpdate: Long, ready: Boolean): Plan {
+    fun plan(
+        kept: List<KeptNotification>, phone: List<PhoneNow>?, now: Long, zone: ZoneId, lastUpdate: Long, ready: Boolean,
+        leftOut: Set<String> = emptySet(),
+    ): Plan {
         val skipped = LinkedHashMap<String, Int>()
         fun skip(why: String) { skipped[why] = (skipped[why] ?: 0) + 1 }
         val phoneKeys = phone?.map { it.key }?.toSet()
@@ -92,6 +97,7 @@ object ResendPlan {
             last == null -> "none: nothing current"
             last.key in onWatch -> "none: the newest is already on the watch"
             !last.fromPhone -> "none: the newest is not new since the watch's last update"
+            last.key in leftOut -> "none: the newest was left out when it was posted, the link was up then"
             lastUpdate <= 0L -> "none: the watch's last update time is not known yet"
             last.time <= lastUpdate -> "none: the newest is older than the watch's last update"
             !ready -> "none: the link is not fully set up"
@@ -111,8 +117,12 @@ object ResendPlan {
         val n = p.send.size
         val buzz = if (p.send.any { it.alert }) "the newest alerts" else "all silent"
         return "Notification list resync after the new link: $n item${if (n == 1) "" else "s"} still current on the phone sent again " +
-            "under their own ids ($buzz; the watch's list is empty after a link drop)"
+            "under their own ids, each deleted under its id first so a list the watch kept holds it once ($buzz)"
     }
+
+    /** The line of a run that its link's end cancelled: [sent] went out before it, none is said as sent. */
+    fun cancelledLine(p: Plan, sent: Int): String =
+        "Notifications after the new link: cancelled because the link ended, $sent of ${p.send.size} sent before it"
 
     /** The decision as one App log line. */
     fun line(p: Plan, sent: Int): String {

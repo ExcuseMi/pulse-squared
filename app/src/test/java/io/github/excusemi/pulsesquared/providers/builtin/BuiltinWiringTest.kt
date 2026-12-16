@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.github.excusemi.pulsesquared.backup.ExportRules
 import io.github.excusemi.pulsesquared.battery.WatchBattery
-import io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderWorker
 import io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner
 import io.github.excusemi.pulsesquared.providers.builtin.health.HealthSignalKind
 import io.github.excusemi.pulsesquared.providers.builtin.health.HealthSupplier
@@ -16,8 +15,6 @@ import io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyState
 import io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyStop
 import io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfySubscription
 import io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyTransport
-import io.github.excusemi.pulsesquared.providers.core.SourceSetup
-import io.github.excusemi.pulsesquared.providers.core.SourceStore
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.WatchIds
@@ -75,10 +72,8 @@ class BuiltinWiringTest {
 
     @Test fun thePollIsSetWhileASubscriptionExists() {
         assertFalse(NtfyRunner.pollWanted(context))
-        assertFalse(ReminderWorker.wanted(calendarOn = false, ntfyPoll = false))
         NtfyRunner.add(context, listOf(owner))
         assertTrue(NtfyRunner.pollWanted(context))
-        assertTrue(ReminderWorker.wanted(calendarOn = false, ntfyPoll = true))
         NtfyRunner.remove(context, "s1")
         assertFalse(NtfyRunner.pollWanted(context))
     }
@@ -130,31 +125,10 @@ class BuiltinWiringTest {
         assertEquals("https://ntfy.example.org", NtfyRequest.server("ntfy.example.org/"))
     }
 
-    @Test fun theBatteryNotificationStepsAsideForTheHealthSource() {
+    @Test fun theRedLineSendsNoNotificationOfItsOwn() {
         val nm = context.getSystemService(NotificationManager::class.java)
-        val store = SourceStore(AppStores.watchStore(context))
-        val key = HealthSupplier.key(HealthSignalKind.BATTERY_LOW)
-        // Source on: no notification of its own.
         val a = "AA:BB:CC:DD:EE:31"
-        store.save(key, WatchIds.of(a), SourceSetup(on = true))
-        assertTrue(HealthRunner.batterySourceOn(store, WatchIds.of(a), shows = false))
         listOf(40, 14).forEach { WatchBattery.record(context, a, it, "CASIO DW-B5600") }
         assertEquals(0, shadowOf(nm).allNotifications.size)
-        // Turned off: the old notification again.
-        store.save(key, WatchIds.of(a), SourceSetup(on = false))
-        listOf(60, 40, 13).forEach { WatchBattery.record(context, a, it, "CASIO DW-B5600") }
-        assertEquals(1, shadowOf(nm).allNotifications.size)
-    }
-
-    @Test fun theOldBatteryNotificationStaysUntilTheSourceIsTurnedOn() {
-        val store = SourceStore(io.github.excusemi.pulsesquared.watch.WatchStore(object : io.github.excusemi.pulsesquared.watch.KeyValueStore {
-            val m = HashMap<String, String>()
-            override fun get(key: String) = m[key]
-            override fun put(key: String, value: String) { m[key] = value }
-            override fun delete(key: String) { m.remove(key) }
-        }))
-        assertFalse(HealthRunner.batterySourceOn(store, "W-none", shows = false))
-        // Health signals start off: also a watch that shows notifications keeps the old one until the person turns it on.
-        assertFalse(HealthRunner.batterySourceOn(store, "W-shows", shows = true))
     }
 }

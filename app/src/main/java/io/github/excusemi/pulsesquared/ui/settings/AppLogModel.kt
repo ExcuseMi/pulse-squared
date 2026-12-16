@@ -8,14 +8,14 @@ import io.github.excusemi.pulsesquared.log.LogSource
 data class ShownLine(val id: Int, val line: LogLine, val rawFrame: Boolean)
 
 /**
- * The App log screen's data: the app's logcat is read and parsed once per [load] (off the main thread), newest first; filters
+ * The App log screen's data: the app's own lines ([ownLines]) are read and parsed once per [load] (off the main thread), newest first; filters
  * and pages work on the parsed lines only. Raw `rx/tx +Ns` frame lines of the watch are most of the volume and are
  * hidden unless asked for.
  */
 class AppLogModel(private val read: () -> List<String> = ::ownLines) {
     @Volatile private var parsed: List<ShownLine> = emptyList()
 
-    /** Our own logcat lines (or, when logcat gives nothing, the last lines in memory): only our sources, after Clear. */
+    /** Our own lines ([ownLines]): only our sources, after Clear. */
     fun load() {
         val raw = read()
         val out = ArrayList<ShownLine>(raw.size)
@@ -43,10 +43,21 @@ class AppLogModel(private val read: () -> List<String> = ::ownLines) {
     companion object {
         const val PAGE = 500
 
-        /** Logcat's lines (or the last lines in memory) with the kept crash reports ([io.github.excusemi.pulsesquared.log.CrashLog]), by time. */
-        fun ownLines(): List<String> = io.github.excusemi.pulsesquared.log.CrashLog.merge(
-            io.github.excusemi.pulsesquared.log.Logcat.read().ifEmpty { AppLog.recentLines() }, io.github.excusemi.pulsesquared.log.CrashLog.lines(),
-        )
+        /**
+         * The app's lines with the kept crash reports ([io.github.excusemi.pulsesquared.log.CrashLog]), by time: from the
+         * app's own log ([io.github.excusemi.pulsesquared.log.LogStore]) when the build keeps one, which never rolls past a
+         * line as logcat's shared buffer does; else logcat (or the last lines in memory). A crash line the store already
+         * has is not added twice.
+         */
+        fun ownLines(
+            store: io.github.excusemi.pulsesquared.log.NumberedLog? = io.github.excusemi.pulsesquared.log.LogStore.current,
+            logcat: () -> List<String> = { io.github.excusemi.pulsesquared.log.Logcat.read() },
+            crashes: () -> List<String> = { io.github.excusemi.pulsesquared.log.CrashLog.lines() },
+        ): List<String> {
+            val lines = store?.since(0)?.map { it.text } ?: logcat().ifEmpty { AppLog.recentLines() }
+            val kept = crashes().let { c -> if (store == null || c.isEmpty()) c else lines.toHashSet().let { have -> c.filter { it !in have } } }
+            return io.github.excusemi.pulsesquared.log.CrashLog.merge(lines, kept)
+        }
         private val RAW = Regex("""^(rx|tx) \+\d+s\b.*""")
         fun isRawFrame(l: LogLine): Boolean = l.source == LogSource.Watch && RAW.matches(l.text)
     }

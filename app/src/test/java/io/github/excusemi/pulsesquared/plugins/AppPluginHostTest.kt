@@ -63,7 +63,6 @@ class AppPluginHostTest {
 
     private fun hub(connected: Boolean = true): PluginHub = mockk<PluginHub>(relaxed = true).also { h ->
         every { h.scheduler } returns CommandScheduler(scope, connected = { connected }, transferRunning = { false })
-        io.github.excusemi.pulsesquared.plugins.TestSources().install(h)
         every { h.runtime } returns PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { _, _ -> })
         every { h.capsOf(any()) } returns emptySet()
         every { h.connectedWatch() } returns if (connected) w else null
@@ -84,7 +83,9 @@ class AppPluginHostTest {
         val r = host.notify(w, note) as PluginResult.Failed
         assertEquals(FailReason.STOPPED, r.reason)
         assertEquals(FailReason.STOPPED, (host.command(w, WatchCommand.RefreshValues) as PluginResult.Failed).reason)
-        coVerify(exactly = 1) { h.showNotification(any(), any()) }
+        // A notify is the plugin's routine trigger: it writes nothing itself.
+        coVerify(exactly = 0) { h.showNotification(any(), any()) }
+        coVerify(exactly = 1) { h.messageTrigger(any(), any(), any(), any(), any(), any()) }
         assertEquals("reads give nothing", io.github.excusemi.pulsesquared.plugin.api.EventContext.EMPTY, host.context())
         host.storage().put("token", "t")
         assertEquals("its storage still works (its screen may run while it is off)", "t", host.storage().get("token"))

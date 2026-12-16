@@ -1,42 +1,33 @@
 package io.github.excusemi.pulsesquared.providers.builtin.health
 
 import android.content.Context
-import android.content.res.Resources
 import com.google.gson.Gson
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.battery.BatteryTexts
 import io.github.excusemi.pulsesquared.battery.WatchBattery
 import io.github.excusemi.pulsesquared.history.HistoryDb
 import io.github.excusemi.pulsesquared.history.LastReadStore
-import io.github.excusemi.pulsesquared.providers.builtin.BuiltinMessage
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** The words of a signal. */
+/** The values a signal's trigger carries, `{name}` placeholders in a routine's steps: numbers and clock times only. */
 interface HealthWords {
-    fun title(sig: HealthSignal): String
-    fun text(sig: HealthSignal): String
+    fun fields(sig: HealthSignal): Map<String, String>
 }
 
-/** [HealthWords] from the app's strings (strings_health_signals.xml, English and Dutch), the battery's from BatteryTexts. */
-class ResHealthWords(private val res: Resources) : HealthWords {
-    private fun n(v: Int): String = NumberFormat.getIntegerInstance(res.configuration.locales[0]).format(v)
-
-    override fun title(sig: HealthSignal): String = when (sig) {
-        is HealthSignal.RhrHigh -> res.getString(R.string.healthsig_rhr_title)
-        is HealthSignal.Still -> res.getString(R.string.healthsig_still_title)
-        is HealthSignal.StepGoal -> res.getString(R.string.healthsig_goal_title)
-        is HealthSignal.BatteryLow -> BatteryTexts.lowTitle(res, sig.now)
-    }
-
-    override fun text(sig: HealthSignal): String = when (sig) {
-        is HealthSignal.RhrHigh -> res.getString(R.string.healthsig_rhr_text, sig.bpm, sig.baseline)
-        is HealthSignal.Still -> res.getString(R.string.healthsig_still_text)
-        is HealthSignal.StepGoal -> res.getString(R.string.healthsig_goal_text, n(sig.steps), n(sig.goal))
-        is HealthSignal.BatteryLow -> BatteryTexts.lowNote(res, sig.now)
+/**
+ * [HealthWords] as raw values: whole numbers without grouping and times in epoch ms. The routine formats them by
+ * their declared type (a NUMBER in the app's number format, a TIME as a clock time); a value formatted here ("9.000"
+ * in Dutch) read back as the number 9.
+ */
+object RawHealthWords : HealthWords {
+    override fun fields(sig: HealthSignal): Map<String, String> = when (sig) {
+        is HealthSignal.RhrHigh -> mapOf(HealthTriggers.BPM to "${sig.bpm}", HealthTriggers.USUAL to "${sig.baseline}")
+        is HealthSignal.Still -> mapOf(HealthTriggers.FROM to "${sig.fromMs}", HealthTriggers.TO to "${sig.toMs}", HealthTriggers.STEPS to "${sig.steps}")
+        is HealthSignal.StepGoal -> mapOf(HealthTriggers.STEPS to "${sig.steps}", HealthTriggers.GOAL to "${sig.goal}")
+        is HealthSignal.BatteryLow -> mapOf(HealthTriggers.PERCENT to "${sig.now.percent}")
     }
 }
 
@@ -46,6 +37,10 @@ class RoomHealthDataSource(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** Asleep now on [watch], as the app's "When" facts know it; null: not known. */
     private val asleep: (String) -> Boolean? = { null },
+    /** When the person was last up on [watch] (epoch ms, the end of the last night or nap); null: not known. */
+    private val upSince: (String) -> Long? = { null },
+    /** Why the night of [watch] is not over yet; null: it is, or not known. */
+    private val nightHeld: (String) -> String? = { null },
 ) : HealthDataSource {
     override fun snapshot(watch: String, nowMs: Long): HealthSnapshot? = runCatching {
         val app = context.applicationContext
@@ -68,6 +63,8 @@ class RoomHealthDataSource(
             stepGoal = LastReadStore.stepGoal(app, watch),
             battery = WatchBattery.byWatch.value[watch],
             asleep = runCatching { asleep(watch) }.getOrNull(),
+            upSinceMs = runCatching { upSince(watch) }.getOrNull()?.takeIf { it <= nowMs },
+            nightHeld = runCatching { nightHeld(watch) }.getOrNull(),
         )
     }.getOrNull()
 
@@ -76,11 +73,11 @@ class RoomHealthDataSource(
 }
 
 /**
- * The health provider: four sources (`app:health/rhr_high`, `still`, `step_goal`, `battery_low`), checked per watch.
- * The state is kept per watch in [kv]; the decisions go to the App log, each line once until it changes.
+ * The health signals: four triggers (`app:health/rhr_high`, `still`, `step_goal`, `battery_low`), checked per watch.
+ * They send nothing themselves: a routine on one does ([fire] fires the trigger for the watch with its values). The
+ * state is kept per watch in [kv]; the decisions go to the App log, each line once until it changes.
  *
- * [HealthRunner] runs [check] after each LifeLog read and battery reading of a watch and submits through the pipeline
- * ([deliver]); while `battery_low` is on, WatchBattery's own low notification steps aside for it (not told twice).
+ * [HealthRunner] runs [check] after each LifeLog read and battery reading of a watch.
  */
 class HealthProvider(
     private val source: HealthDataSource,
@@ -89,7 +86,7 @@ class HealthProvider(
     private val log: (String) -> Unit,
     /** A watch's id as the App log names it (its name). */
     private val watchName: (String) -> String = { it },
-    private val deliver: (sourceId: String, BuiltinMessage) -> Unit,
+    private val fire: (triggerId: String, watch: String, fields: Map<String, String>) -> Unit,
 ) {
     private val gson = Gson()
     private val lastLine = mutableMapOf<String, String>()
@@ -102,18 +99,11 @@ class HealthProvider(
         val name = runCatching { watchName(watch) }.getOrDefault(watch)
         for (d in r.decisions) {
             val line = HealthLog.line(name, d)
-            // A signal that fires gets its one line from the pipeline (sent, held or not sent, with this why in it).
-            if (!d.sent && lastLine["$watch/${d.kind.id}"] != line) log(line)
+            if (lastLine["$watch/${d.kind.id}"] != line) log(line)
             lastLine["$watch/${d.kind.id}"] = line
         }
-        r.signals.forEach { sig ->
-            val why = r.decisions.firstOrNull { it.kind == sig.kind && it.sent }?.why
-            val m = message(watch, sig)
-            deliver(sourceId(sig.kind), if (why.isNullOrBlank()) m else m.copy(reason = "${m.reason}: $why"))
-        }
+        r.signals.forEach { sig -> fire(sig.kind.id, watch, words.fields(sig)) }
     }
-
-    fun message(watch: String, sig: HealthSignal): BuiltinMessage = Companion.message(watch, sig, words)
 
     private fun state(watch: String): HealthState =
         runCatching { gson.fromJson(kv.get(KEY + watch), HealthState::class.java) }.getOrNull() ?: HealthState()
@@ -122,11 +112,6 @@ class HealthProvider(
         const val PROVIDER_ID = "app:health"
         const val KEY = "health.signals.state."
 
-        fun sourceId(kind: HealthSignalKind): String = "$PROVIDER_ID/${kind.id}"
-
-        fun message(watch: String, sig: HealthSignal, words: HealthWords): BuiltinMessage = BuiltinMessage(
-            title = words.title(sig), text = words.text(sig), key = sig.key, kind = "health.${sig.kind.id}", app = "Pulse Squared",
-            reason = HealthLog.name(sig.kind), watch = watch,
-        )
+        fun triggerKey(kind: HealthSignalKind): String = "$PROVIDER_ID/${kind.id}"
     }
 }

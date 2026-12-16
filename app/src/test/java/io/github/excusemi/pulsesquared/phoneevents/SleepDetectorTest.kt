@@ -20,7 +20,7 @@ class SleepDetectorTest {
         if (k == EventKind.SLEEP_STOPPED) lastStop = 5_000L
     }
 
-    private fun read(confidence: Int, hr: HeartRateNow? = null) = d.onReading(PhoneSignals.sleepReading(confidence, 0), hr)
+    private fun read(confidence: Int, hr: HeartRateNow? = null, atMs: Long = 0) = d.onReading(PhoneSignals.sleepReading(confidence, atMs), hr)
     private fun kinds() = got.map { it.first }
 
     @Test fun twoAsleepReadingsInARowStartSleepFromThePhoneAlone() {
@@ -63,10 +63,54 @@ class SleepDetectorTest {
         assertEquals("Awake (from: Android sleep detection, watch heart rate awake (95 bpm, resting 60, more than 20 over it) with confidence 60)",
             got[0].second[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value)
         asleep = true
-        read(20)
+        read(20, atMs = 0)
+        assertEquals("one awake reading alone is no awake", 1, got.size)
+        read(20, atMs = 10 * 60_000L)
         assertEquals(listOf(EventKind.SLEEP_STOPPED, EventKind.SLEEP_STOPPED), kinds())
-        assertEquals("Awake (from: Android sleep detection, confidence 20 (awake at 30 or less), no recent watch heart rate)",
+        assertEquals("Awake (from: Android sleep detection, confidence 20 (awake at 30 or less), 2 readings in a row over 10 min, no recent watch heart rate)",
             got[1].second[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value)
+    }
+
+    /** A made-up morning: asleep since 01:30, one awake reading at 07:10 with steps flat, then readings later. */
+    @Test fun outsideAWakeUpAwakeNeedsTwoAwakeReadingsInARowOverSomeMinutes() {
+        val lines = ArrayList<String>()
+        val events = ArrayList<EventKind>()
+        var sleeping = true
+        val m = 60_000L
+        val det = SleepDetector(asleepNow = { sleeping }, lastStopMs = { null }, log = { lines += it }) { k, _ -> events += k; sleeping = k == EventKind.SLEEP_STARTED }
+        det.onReading(SleepReading(20, 100 * m), HeartRateNow(64, restingBpm = 58))
+        assertTrue("one reading at confidence 20 keeps asleep", events.isEmpty())
+        assertEquals(listOf("Sleep: one awake reading (confidence 20), still asleep: awake needs 2 in a row over 5 min, steps, a watch button or the phone in use"), lines)
+        // A doubtful reading in between starts the count again.
+        det.onReading(SleepReading(50, 110 * m), null)
+        det.onReading(SleepReading(25, 120 * m), null)
+        det.onReading(SleepReading(28, 122 * m), null)
+        assertTrue("two readings 2 min apart are not over some minutes", events.isEmpty())
+        det.onReading(SleepReading(15, 130 * m), null)
+        assertEquals(listOf(EventKind.SLEEP_STOPPED), events)
+    }
+
+    /** The same morning while the wake-up's awake check runs: no reading says awake, only its proof or a sign of being up. */
+    @Test fun whileTheWakeUpRunsNoReadingSaysAwake() {
+        val lines = ArrayList<String>()
+        val events = ArrayList<EventKind>()
+        var hold: String? = "the wake-up alarm's awake check runs"
+        val m = 60_000L
+        val det = SleepDetector(asleepNow = { true }, lastStopMs = { null }, log = { lines += it }, wakeUpHold = { hold },
+            wakeUpGoesOn = { hold?.let { "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use" } }) { k, _ -> events += k }
+        det.onReading(SleepReading(20, 100 * m), HeartRateNow(64, restingBpm = 58))
+        det.onReading(SleepReading(10, 110 * m), HeartRateNow(95, restingBpm = 58))
+        det.onReading(SleepReading(5, 120 * m), null)
+        assertTrue("held: the wake-up decides", events.isEmpty())
+        assertEquals(listOf("Sleep: awake reading (confidence 20) left out, still asleep: the wake-up alarm's awake check runs; " +
+            "awake comes from its proof, an answer, steps, a watch button or the phone in use; the watch's night read or the Sleep API's night segment " +
+            "end asleep but not the wake-up alarm's check"), lines)
+        // The wake-up over: the readings count again, from a new run.
+        hold = null
+        det.onReading(SleepReading(20, 130 * m), null)
+        assertTrue(events.isEmpty())
+        det.onReading(SleepReading(20, 140 * m), null)
+        assertEquals(listOf(EventKind.SLEEP_STOPPED), events)
     }
 
     @Test fun theNightsSegmentStopsSleepWithItsTimes() {
@@ -79,6 +123,24 @@ class SleepDetectorTest {
         assertEquals(10 * h, f[PhoneEventKinds.ASLEEP_FROM]?.value)
         assertEquals(17 * h + 5 * 60_000, f[PhoneEventKinds.ASLEEP_UNTIL]?.value)
         assertEquals(425L, f[PhoneEventKinds.MINUTES]?.value)
+    }
+
+    /** The night's segment ends asleep while the awake check runs: the record closes, its line says the check goes on. */
+    @Test fun theNightsSegmentDuringTheAwakeCheckSaysTheCheckGoesOn() {
+        val h = 3_600_000L
+        val goesOn = "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use"
+        val logs = ArrayList<String>()
+        val det = SleepDetector(asleepNow = { true }, lastStopMs = { null }, wakeUpHold = { "the wake-up alarm's awake check runs" },
+            wakeUpGoesOn = { goesOn }) { _, f -> logs += f[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String }
+        det.onSegment(PhoneSignals.sleepSegment(3 * h, 10 * h + 10 * 60_000, true), nowMs = 11 * h)
+        assertEquals(1, logs.size)
+        assertTrue(logs[0], logs[0].startsWith("Awake, slept 7 h 10 (from: Android sleep segment, asleep "))
+        assertTrue(logs[0], logs[0].endsWith("); $goesOn"))
+        // Without a running wake-up the line is as before.
+        logs.clear()
+        SleepDetector(asleepNow = { true }, lastStopMs = { null }) { _, f -> logs += f[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String }
+            .onSegment(PhoneSignals.sleepSegment(3 * h, 10 * h, true), nowMs = 11 * h)
+        assertTrue(logs[0], logs[0].endsWith(")"))
     }
 
     @Test fun aSegmentAlreadyStoppedNotANightOrNotYetOverGivesNothing() {

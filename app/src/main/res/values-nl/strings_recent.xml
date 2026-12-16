@@ -9,6 +9,8 @@
     <string name="phone_ev_awake_button">Wakker (horlogeknop)</string>
     <string name="phone_ev_awake_phone">Wakker (telefoon in gebruik)</string>
     <string name="phone_ev_awake_steps">Wakker (stappen op het horloge)</string>
+    <string name="phone_ev_awake_wake_up">Wakker (wekker)</string>
+    <string name="phone_ev_awake_night_read">Wakker (nacht gelezen van het horloge)</string>
     <string name="phone_ev_awake_slept">Wakker, %1$d u %2$s geslapen</string>
     <string name="phone_ev_battery">Batterij telefoon %1$d%%</string>
     <string name="phone_ev_bicycle">op de fiets</string>
@@ -122,4 +124,38 @@
     <string name="recent_plugin_failed">Er ging iets mis in deze plug-in</string>
     <!-- A watch face with what it shows: "Custom (Heart rate)". -->
     <string name="recent_face_with_items">%1$s (%2$s)</string>
+    <!-- Why a routine step or a setting write did not go through (StepReasons). -->
+    <string name="recent_why_no_watch">geen horloge</string>
+    <string name="recent_why_no_such_action">deze actie bestaat niet</string>
+    <string name="recent_why_action_gone">deze actie is er niet meer</string>
+    <string name="recent_why_not_written_to_watch">niet naar het horloge geschreven</string>
+    <string name="recent_why_not_written">niet geschreven</string>
+    <string name="recent_why_no_setting_picked">geen instelling gekozen</string>
+    <string name="recent_why_no_setting_named">geen instelling genoemd</string>
+    <string name="recent_why_no_such_setting">deze instelling bestaat niet</string>
+    <string name="recent_why_face_pinned">de wijzerplaat is vastgezet</string>
+    <string name="recent_why_write_failed">het schrijven is mislukt</string>
+    <string name="recent_why_whole_number">een heel getal is nodig</string>
+    <string name="recent_why_true_or_false">aan of uit is nodig</string>
+    <string name="recent_why_time_needed">een tijd als 07:30 is nodig</string>
+    <string name="recent_why_date_needed">een datum als 1990-04-21 is nodig</string>
+    <string name="recent_why_not_rung">de telefoon kon niet overgaan</string>
+    <string name="recent_why_not_sent">het bericht is niet verstuurd</string>
+    <string name="recent_why_off">%1$s staat uit</string>
+    <string name="recent_why_no_result">geen resultaat binnen %1$s s</string>
+    <string name="recent_why_chain">een keten van meer dan %1$s reacties</string>
+    <string name="recent_why_not_on_watch">%1$s zit niet op dit horloge</string>
+    <string name="recent_why_no_value">geen waarde gekozen voor %1$s</string>
+    <string name="recent_why_kept_by">%1$s wordt steeds gezet door \"%2$s\", dus dit zou niet blijven</string>
+    <string name="recent_why_not_a_value">geen waarde van %1$s</string>
+    <string name="recent_why_allowed_values">toegestane waarden: %1$s</string>
+    <string name="recent_why_allowed_range">toegestaan bereik: %1$s tot %2$s</string>
+    <string name="recent_why_not_a_time_zone">geen tijdzone: %1$s</string>
+    <string name="recent_why_unknown_setting">onbekende instelling %1$s</string>
+    <string name="recent_why_no_value_given">geen waarde</string>
+    <string name="recent_why_on_or_off">aan of uit</string>
+    <string name="recent_why_a_whole_number">een heel getal</string>
+    <string name="recent_why_a_time">een tijd als UU:MM</string>
+    <string name="recent_why_one_of">een van %1$s</string>
+    <string name="recent_why_range">%1$s tot %2$s</string>
 </resources>

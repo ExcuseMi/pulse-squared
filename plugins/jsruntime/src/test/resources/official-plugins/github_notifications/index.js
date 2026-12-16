@@ -1,4 +1,6 @@
-// GitHub notifications on the watch. Read only: GET /notifications, never a PATCH or PUT (nothing is marked read).
+// GitHub notifications as triggers for routines (plugin interface 0.5.0): each kind is an event trigger and the
+// person's routines on it decide what reaches the watch; the plugin sends nothing by itself.
+// Read only: GET /notifications, never a PATCH or PUT (nothing is marked read).
 // Polls every 15 minutes (the app's shortest timer) and when the watch connects (the app's start, a reconnect),
 // never sooner than GitHub's X-Poll-Interval, with If-Modified-Since so an unchanged list is a free 304.
 // Storage: "seen" {thread id: updated_at}, "mode" (what the first, silent run recorded), "lastModified", "next".
@@ -9,8 +11,9 @@ const TEXT_MAX = 60;
 const SEEN_MAX = 200;
 const MIN_POLL_S = 60;
 const REVIEWS = ["review_requested", "mention", "team_mention", "assign"];
-// Sources in manifest order; the person switches each one on or off in the app.
-const SOURCES = ["reviews", "updates", "ci"];
+// Triggers in manifest order: each reason lands in one of them.
+const TRIGGERS = ["reviews", "updates", "ci"];
+const KINDS = ["review_requested", "mention", "assign", "team_mention", "author", "comment", "ci_activity", "state_change", "security_alert"];
 
 function get(key, fallback) { const v = storage.get(key); return v === undefined ? fallback : v; }
 
@@ -33,14 +36,9 @@ function number(n) {
   return m ? m[1] : null;
 }
 
-function sourceOf(n) {
+function triggerOf(n) {
   const r = String(n.reason || "");
   return REVIEWS.includes(r) ? "reviews" : r === "ci_activity" ? "ci" : "updates";
-}
-
-// Our own filter skipped some of this source's items: tell the app once per check, no titles.
-function reportSkipped(source, reason) {
-  if (typeof sources !== "undefined" && sources.skipped) sources.skipped(source, reason);
 }
 
 function skipped(n, skip) {
@@ -58,11 +56,20 @@ function titleOf(n) {
   return cut(repo, Math.max(1, TITLE_MAX - tail.length)) + tail;
 }
 
-function textOf(n) {
+// The reason as a word in the person's language: "Review", "Mention", "CI".
+function kindOf(n) {
   const r = String(n.reason || "");
-  const key = ["review_requested", "mention", "assign", "team_mention", "author", "comment", "ci_activity", "state_change", "security_alert"].includes(r) ? r : "other";
-  const subject = String((n.subject && n.subject.title) || "");
-  return cut(t("word_" + key) + ": " + subject, TEXT_MAX);
+  return t("word_" + (KINDS.includes(r) ? r : "other"));
+}
+
+function subjectOf(n) { return String((n.subject && n.subject.title) || "").trim().replace(/\s+/g, " "); }
+
+function textOf(n) { return cut(kindOf(n) + ": " + subjectOf(n), TEXT_MAX); }
+
+// The values of one fire: title and text fit the watch; repo, kind and subject are whole.
+function valuesOf(n) {
+  const repo = n.repository || {};
+  return { title: titleOf(n), text: textOf(n), repo: String(repo.full_name || repo.name || ""), kind: kindOf(n), subject: subjectOf(n) };
 }
 
 async function poll(why) {
@@ -121,22 +128,26 @@ async function poll(why) {
   const send = fresh.filter((n) => !skipped(n, skip))
     .sort((a, b) => (a.updated_at > b.updated_at ? 1 : a.updated_at < b.updated_at ? -1 : 0));
   const skippedIn = {};
-  for (const n of fresh) if (skipped(n, skip)) skippedIn[sourceOf(n)] = true;
+  for (const n of fresh) if (skipped(n, skip)) skippedIn[triggerOf(n)] = (skippedIn[triggerOf(n)] || 0) + 1;
   log("checked (" + why + "): " + list.length + " unread, " + fresh.length + " updated, " + send.length + " to send");
-  // At most MAX_SENT per source, the newest, plus a "+N more" line in that source.
-  for (const source of SOURCES) {
-    if (skippedIn[source]) reportSkipped(source, "skipped repo");
-    const items = send.filter((n) => sourceOf(n) === source);
+  // At most MAX_SENT fires per trigger, the newest, plus a "+N more" fire of that trigger.
+  for (const trigger of TRIGGERS) {
+    // Counts only, no titles or repos.
+    if (skippedIn[trigger]) log(trigger + ": " + skippedIn[trigger] + " in skipped repos");
+    const items = send.filter((n) => triggerOf(n) === trigger);
     const shown = items.slice(-MAX_SENT);
-    for (const n of shown) {
-      watch.notify(titleOf(n), textOf(n), { source, key: n.id + "@" + n.updated_at, kind: "message", app: t("app"), reason: "GitHub " + String(n.reason || "notification").replace(/_/g, " ") });
-    }
+    for (const n of shown) fire(trigger, { key: n.id + "@" + n.updated_at, values: valuesOf(n) });
     const more = items.length - shown.length;
     if (more > 0) {
       const last = shown[shown.length - 1];
-      watch.notify(t("app"), t("more", { count: more }), { source, key: "more:" + source + "@" + last.id + "@" + last.updated_at, kind: "message", app: t("app"), reason: "more GitHub notifications" });
+      fire(trigger, { key: "more:" + trigger + "@" + last.id + "@" + last.updated_at, values: { title: t("app"), text: t("more", { count: more }), kind: t("app"), subject: t("more", { count: more }) } });
     }
   }
+}
+
+// One fire; a refused one is logged and the others still go.
+function fire(trigger, f) {
+  try { triggers.fire(trigger, f); } catch (e) { log(trigger + ": fire refused: " + e.message); }
 }
 
 every(15, () => poll("timer"));

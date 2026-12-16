@@ -75,9 +75,9 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
         val charging = io.github.excusemi.pulsesquared.battery.WatchCharging.of(name, family)
         val rs = past.filter { it.atMs > now - 30 * day }
         val last = rs.last()
-        // As the app: only a watch that light alone charges has no days left ([io.github.excusemi.pulsesquared.battery.WatchBattery]).
-        val life = if (charging?.charging == io.github.excusemi.pulsesquared.battery.Charging.SOLAR) null else BatteryEstimate.life(rs, now)
-        return BatteryPageUi(BatteryNow("w", last.percent, last.atMs, life, family, charging), rs, now,
+        // As the app: a watch that light keeps charged has no days left ([io.github.excusemi.pulsesquared.battery.WatchBattery]).
+        val life = if (charging?.charging?.solar == true) null else BatteryEstimate.life(rs, now)
+        return BatteryPageUi(BatteryNow("w", last.percent, last.atMs, life, family, charging, steps = io.github.excusemi.pulsesquared.battery.BatteryScale.isH5600(name)), rs, now,
             days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(past, ZoneOffset.UTC).days)
     }
 
@@ -88,7 +88,7 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
         r(d, (if (h % 2 == 0) 92 else 86) - dull + ((h / 20) % 3))
     })
 
-    /** A DW-H5600 (solar and cable, 7 steps): down a step every day or two, a charge by cable about every ten days. */
+    /** A DW-H5600 (solar and cable, 7 steps): down a step every day or two, back to HIGH about every ten days. */
     private val solarUsbH5600 = watchPage("CASIO DW-H5600", io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17), run {
         val rs = mutableListOf<BatteryReading>()
         var p = 100
@@ -109,7 +109,7 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
     @Test fun solarDark() = snap("battery_page_solar_gmw", true, content = page(solarGmw))
     @Test fun solarUsbLight() = snap("battery_page_solar_usb_h5600", false, content = page(solarUsbH5600))
     @Test fun solarUsbDark() = snap("battery_page_solar_usb_h5600", true, content = page(solarUsbH5600))
-    /** Solar and cable with days left (NL): no "kept charged by light" beside them, a note that matches. */
+    /** Solar and cable (NL): the watch's own scale, no days left. */
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun solarUsbDutch() = snap("battery_page_solar_usb_h5600_nl", false, content = page(solarUsbH5600))
     /** A drain watch with no drain measured yet (NL): no empty Drain section under the days left. */
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun normalDutch() = snap("battery_page_normal_nl", false, content = page(normal))

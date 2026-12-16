@@ -52,6 +52,19 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
         fun round(n: Int): Round = Round((1 + n / 2).coerceAtMost(4), (20_000L - n * 3_000L).coerceAtLeast(5_000L))
 
         /**
+         * The one App line at the start of a wake-up buzz ([what]: the wake-up or "Still in bed?") from round [from]:
+         * its first rounds and where it ends up, so the repeated sends of the same entry read as one pattern. Pure.
+         */
+        fun patternLine(what: String, from: Int = 0): String {
+            fun r(x: Round) = "${x.buzzes} buzz${if (x.buzzes == 1) "" else "es"} then ${x.pauseMs / 1000} s"
+            val first = (from until from + 3).map { round(it) }
+            val last = round(STRONGEST)
+            val rising = from < STRONGEST
+            return "Buzz pattern $what: " + (if (rising) "rising, rounds " + first.joinToString(", ") { r(it) } + ", up to ${r(last)}" else "strongest, ${r(last)}") +
+                " (buzzes of a round %.1f s apart), the same watch entry sent again for each buzz until stopped".format(java.util.Locale.ROOT, GAP_MS / 1000.0)
+        }
+
+        /**
          * The buzz on each connected always-connected watch with its wake-up buzz on. One wake-up is ONE entry on each
          * watch: every buzz sends the same notification id again (the watch buzzes on each update, checked on a
          * GBX-H5600 with Remote help's buzz test), and the entry is deleted when the buzzing ends. Before, every buzz was
@@ -87,6 +100,22 @@ object WakeSigns {
     const val HEART_RISE = 12
 
     fun heartRose(base: Int, now: Int): Boolean = base > 0 && now - base >= HEART_RISE
+
+    /**
+     * The sign of a SLEEP_STOPPED in the early window, by its [basis]: what ended the phone's asleep ([AwakeSign], the
+     * Sleep API's night segment or its readings).
+     */
+    fun awakeWhat(basis: String?): String = "awake: " + (
+        io.github.excusemi.pulsesquared.phoneevents.AwakeSign.entries.firstOrNull { it.basis == basis }?.text
+            ?: when (basis) {
+                io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_SEGMENT -> "the Sleep API's night segment"
+                io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_PHONE,
+                io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_HEART_RATE -> "the phone's sleep detection"
+                else -> "the phone's sleep state"
+            })
+
+    /** The sign of being up already as for skipping the alarm ([AlarmSkip.up]): awake since [woke]. */
+    fun upWhat(woke: String): String = "up already: awake since $woke, the night over or active since"
 
     /**
      * One LifeLog read in the early window: what it showed and what the app does. The app sees no sleep stages before

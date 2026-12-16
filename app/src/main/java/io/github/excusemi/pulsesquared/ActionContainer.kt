@@ -30,6 +30,7 @@ import io.github.excusemi.pulsesquared.session.SessionManager
 import io.github.excusemi.pulsesquared.session.SessionPhase
 import io.github.excusemi.pulsesquared.ui.actions.PhoneFinder
 import io.github.excusemi.pulsesquared.ui.actions.WatchTimeUpdater
+import io.github.excusemi.pulsesquared.time.NightTime
 import io.github.excusemi.pulsesquared.ui.common.AppSnackbar
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import io.github.excusemi.pulsesquared.ui.common.IWatchFeatureManager
@@ -71,7 +72,6 @@ constructor(
     private val alarmNameStorage: AlarmNameStorage,
     private val sessionManager: SessionManager,
     private val pluginHub: io.github.excusemi.pulsesquared.plugins.PluginHub,
-    private val watchButton: io.github.excusemi.pulsesquared.watchbutton.WatchButton,
     private val watchAlarms: io.github.excusemi.pulsesquared.ui.alarms.WatchAlarms,
 ) {
     /** Manually-created scope, since this class has no ViewModel/Activity lifecycle to tie one to. Lives as long as the process. */
@@ -237,13 +237,17 @@ constructor(
          * the phone's zone or its offset changed ([io.github.excusemi.pulsesquared.time.ConnectionTime]).
          */
         override fun shouldRun(runEnvironment: RunEnvironment): Boolean {
-            val reason = when (runEnvironment) {
-                RunEnvironment.ACTION_BUTTON_PRESSED -> "the person asked (the action button)".takeIf { enabled }
-                RunEnvironment.VOICE_COMMAND -> "the person asked (a voice command)".takeIf { enabled }
-                RunEnvironment.AUTO_TIME_ADJUSTMENT -> "the watch asked (its automatic time adjustment)"
-                else -> null
-            } ?: return false
-            why[actingWatch().orEmpty()] = reason
+            val (cause, reason) = when (runEnvironment) {
+                RunEnvironment.ACTION_BUTTON_PRESSED -> NightTime.Cause.PERSON_ASKED to "the person asked (the action button)".takeIf { enabled }
+                RunEnvironment.VOICE_COMMAND -> NightTime.Cause.PERSON_ASKED to "the person asked (a voice command)".takeIf { enabled }
+                RunEnvironment.AUTO_TIME_ADJUSTMENT -> NightTime.Cause.WATCH_ASKED to "the watch asked (its automatic time adjustment)"
+                else -> null to null
+            }
+            if (cause == null || reason == null) return false
+            val key = actingWatch().orEmpty()
+            // The quiet night's rule, as every time path asks it.
+            if (!NightTime.allows(cause, runCatching { if (':' in key) io.github.excusemi.pulsesquared.watch.WatchIds.of(key) else key }.getOrDefault(key), reason)) return false
+            why[key] = reason
             return true
         }
 
@@ -264,28 +268,24 @@ constructor(
     }
 
     /**
-     * The button press: a watch with the phone-finder button runs its list ([io.github.excusemi.pulsesquared.watchbutton.WatchButton],
-     * the Watch button page); any other watch gives it to the plugins that asked for it, each plugin's switch decides.
+     * The button press: the routines' trigger (app:watch/button) and the plugins that asked for it, each plugin's
+     * switch decides.
      */
     inner class PluginButtonAction(override var title: String, override var enabled: Boolean) :
         Action(title, enabled) {
 
         // Button press, or the Phone Finder request of always-connected watches (they arrive here too).
-        // Listed (and run) only when a plugin that is on wants the press, so the run screen never names an unused one.
+        // Always run: a routine may be on the press. Named after the plugins that want it, when there are some.
         override fun shouldRun(runEnvironment: RunEnvironment): Boolean = when (runEnvironment) {
-            RunEnvironment.ACTION_BUTTON_PRESSED -> listButton() ||
-                runCatching { pluginHub.buttonPluginNames() }.getOrDefault(emptyList())
-                    .also { names -> if (names.isNotEmpty()) title = names.joinToString() }.isNotEmpty()
+            RunEnvironment.ACTION_BUTTON_PRESSED -> true.also {
+                runCatching { pluginHub.buttonPluginNames() }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { title = it.joinToString() }
+            }
             else -> false
-        }
-
-        private fun listButton(): Boolean = watchFeatureManager.isFeatureSupported("actions.find_phone").also { list ->
-            if (list) runCatching { watchButton.names(actingWatch()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { title = it.joinToString() }
         }
 
         override fun run(context: Context) {
             // The press of the watch whose button asked ([runFor] runs as that watch), whichever is focused.
-            if (watchFeatureManager.isFeatureSupported("actions.find_phone")) watchButton.press(actingWatch()) else pluginHub.buttonPressed(actingWatch())
+            pluginHub.buttonPressed(actingWatch())
         }
     }
 

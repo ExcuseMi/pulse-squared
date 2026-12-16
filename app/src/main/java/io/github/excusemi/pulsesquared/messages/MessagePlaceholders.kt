@@ -1,80 +1,40 @@
 package io.github.excusemi.pulsesquared.messages
 
 import io.github.excusemi.pulsesquared.phoneevents.Place
-import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
  * Where the phone is, for a message's placeholders: the general area ([near]: one of the person's places, else the town
- * or district), the straight distance to Home in km, and whether the phone says it is driving. Null parts are unknown.
+ * or district) and the straight distance in km to the step's place (Home unless the step picks another). Null parts are unknown.
  */
-data class Whereabouts(val near: String? = null, val distanceKm: Double? = null, val driving: Boolean = false, val travel: Travel? = null) {
-    /** How the way home goes for {eta}: [travel] when known, else by car while driving, else on foot. */
-    val mode: Travel get() = travel?.takeIf { it != Travel.AUTO } ?: if (driving) Travel.CAR else Travel.WALK
-}
-
-/** How the person travels for {eta} (the step's "Travel by"): [AUTO] picks from the phone's events. [id]: as kept in the step. */
-enum class Travel(val id: String, val kmh: Double, val roadFactor: Double) {
-    AUTO("auto", 0.0, 1.0), CAR("car", 50.0, 1.3), BIKE("bike", 15.0, 1.3), WALK("walk", 5.0, 1.0);
-
-    companion object {
-        fun of(id: String?): Travel = entries.firstOrNull { it.id == id } ?: AUTO
-
-        /**
-         * [choice] as set, or for Automatic: by car while driving now; else the way the person came today (the newest of
-         * a drive and a bike ride in [events], newest first, from [dayStartMs] on); else on foot.
-         */
-        fun resolve(choice: Travel, drivingNow: Boolean, events: List<io.github.excusemi.pulsesquared.events.Event>, dayStartMs: Long): Travel {
-            if (choice != AUTO) return choice
-            if (drivingNow) return CAR
-            return cameBy(events, dayStartMs) ?: WALK
-        }
-
-        /** The newest way of moving of the phone today: a drive (or in a vehicle) is the car, a bike ride the bike; null: neither. */
-        fun cameBy(events: List<io.github.excusemi.pulsesquared.events.Event>, dayStartMs: Long): Travel? {
-            for (e in events) {
-                if (e.createdAt < dayStartMs) break
-                if (e.actor.type != io.github.excusemi.pulsesquared.events.ActorType.PHONE) continue
-                when (e.kind) {
-                    io.github.excusemi.pulsesquared.events.EventKind.DRIVING_STARTED, io.github.excusemi.pulsesquared.events.EventKind.DRIVING_STOPPED -> return CAR
-                    io.github.excusemi.pulsesquared.events.EventKind.PHONE_ACTIVITY_CHANGED -> when (e.fields[io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.ACTIVITY]?.value) {
-                        "IN_VEHICLE" -> return CAR
-                        "ON_BICYCLE" -> return BIKE
-                    }
-                    else -> Unit
-                }
-            }
-            return null
-        }
-    }
-}
+data class Whereabouts(val near: String? = null, val distanceKm: Double? = null)
 
 /** A town and district from the Geocoder (never the street or the number). */
 data class AreaName(val locality: String? = null, val subLocality: String? = null)
 
 /**
- * The placeholders of a message's text: {near}, {distance} and {eta}, filled when it is sent. One that cannot be filled
+ * The placeholders of a message's text: {near} and {distance}, filled when it is sent. One that cannot be filled
  * takes its clause with it ("On my way home, {near}, about {distance} away." without a location is "On my way home."),
- * so the sentence stays readable. Pure.
+ * so the sentence stays readable. Any other "{word}" is a placeholder the app does not know: it is never known, so its
+ * clause goes too. Pure.
  */
 object MessagePlaceholders {
     const val NEAR = "near"
     const val DISTANCE = "distance"
-    const val ETA = "eta"
-    val NAMES = listOf(NEAR, DISTANCE, ETA)
-
-    /** Rough speeds for the arrival time ([Travel] has the bike's): driving when the phone says so, else walking. */
-    const val DRIVING_KMH = 50.0
-    const val WALKING_KMH = 5.0
-
-    /** The way home in [values] ([Travel.id]), for the preview's line; not a placeholder. */
-    const val TRAVEL = "travel"
+    val NAMES = listOf(NEAR, DISTANCE)
 
     fun token(name: String) = "{$name}"
 
-    /** Whether [text] holds one of the placeholders. */
-    fun uses(text: String?): Boolean = text != null && NAMES.any { token(it) in text }
+    /** A placeholder's shape: a lower-case word in braces. */
+    private val TOKEN = Regex("""\{([a-z][a-z_]*)\}""")
+
+    /** The placeholders in [text] ("{eta}" too, which the app no longer knows), but none of [keep]. */
+    fun tokens(text: String?, keep: Set<String> = emptySet()): Set<String> =
+        if (text == null) emptySet() else TOKEN.findAll(text).map { it.groupValues[1] }.filterTo(LinkedHashSet()) { it !in keep }
+
+    /** Whether [text] holds a placeholder, known or not ([keep]: names that are not placeholders there, such as a web body's "text"). */
+    fun uses(text: String?, keep: Set<String> = emptySet()): Boolean = tokens(text, keep).isNotEmpty()
 
     /**
      * The general area of [lat],[lon]: the smallest of the person's places it is inside (Home as [homeName]), else the
@@ -86,34 +46,30 @@ object MessagePlaceholders {
         return area?.locality?.trim()?.takeIf { it.isNotEmpty() } ?: area?.subLocality?.trim()?.takeIf { it.isNotEmpty() }
     }
 
-    /** "3.2 km", "800 m", "12 km"; in miles "2.0 mi", "0.3 mi". */
+    /**
+     * "3.2 km", "800 m", "40 m", "12 km"; in miles "2.0 mi", "0.3 mi". Rounded first, so 0.96 km is "1.0 km" (not
+     * "1000 m") and 9.96 km "10 km" (not "10.0 km"); under 100 m by 10 m.
+     */
     fun distanceText(km: Double, miles: Boolean, locale: Locale = Locale.getDefault()): String = if (miles) {
         val mi = km / io.github.excusemi.pulsesquared.utils.Distance.KM_PER_MILE
-        if (mi < 10) String.format(locale, "%.1f mi", mi) else "${mi.roundToInt()} mi"
+        if (mi < 9.95) String.format(locale, "%.1f mi", (Math.round(mi * 10) / 10.0).coerceAtLeast(0.1)) else "${mi.roundToInt()} mi"
     } else when {
-        km < 1 -> "${((km * 1000) / 100).roundToInt().coerceAtLeast(1) * 100} m"
-        km < 10 -> String.format(locale, "%.1f km", km)
+        km < 0.095 -> "${(km * 100).roundToInt().coerceAtLeast(1) * 10} m"
+        km < 0.95 -> "${(km * 10).roundToInt() * 100} m"
+        km < 9.95 -> String.format(locale, "%.1f km", Math.round(km * 10) / 10.0)
         else -> "${km.roundToInt()} km"
     }
 
-    /** The arrival time: [now] plus the distance at a rough speed, rounded up to the minute, in the phone's clock style. */
-    fun eta(now: LocalTime, km: Double, driving: Boolean, hour24: Boolean, locale: Locale = Locale.getDefault()): String =
-        eta(now, km, if (driving) Travel.CAR else Travel.WALK, hour24, locale)
-
-    /** As above by [mode]: by road (the straight distance times its [Travel.roadFactor]) at its speed. */
-    fun eta(now: LocalTime, km: Double, mode: Travel, hour24: Boolean, locale: Locale = Locale.getDefault()): String {
-        val m = if (mode == Travel.AUTO) Travel.WALK else mode
-        val minutes = kotlin.math.ceil(km * m.roadFactor / m.kmh * 60).toLong()
-        val t = now.plusMinutes(minutes)
-        return io.github.excusemi.pulsesquared.i18n.ClockText.time(t.hour, t.minute, hour24, locale)
-    }
+    /** In whole km or miles, at least 1: for a coarse position. */
+    fun wholeDistanceText(km: Double, miles: Boolean): String =
+        if (miles) "${(km / io.github.excusemi.pulsesquared.utils.Distance.KM_PER_MILE).roundToInt().coerceAtLeast(1)} mi"
+        else "${km.roundToInt().coerceAtLeast(1)} km"
 
     /** The values for [w] (null: no location); an unknown one is empty. */
-    fun values(w: Whereabouts?, now: LocalTime, miles: Boolean, hour24: Boolean, locale: Locale = Locale.getDefault()): Map<String, String> = mapOf(
+    fun values(w: Whereabouts?, miles: Boolean, locale: Locale = Locale.getDefault()): Map<String, String> = mapOf(
         NEAR to w?.near.orEmpty(),
         DISTANCE to (w?.distanceKm?.let { distanceText(it, miles, locale) } ?: ""),
-        ETA to (w?.distanceKm?.let { eta(now, it, w.mode, hour24, locale) } ?: ""),
-    ) + (w?.let { mapOf(TRAVEL to it.mode.id) } ?: emptyMap())
+    )
 
     /** The preview's values: each [real] one that is known, else its [marks] ("[area]"), so a made-up value never looks real. */
     fun preview(real: Map<String, String>?, marks: Map<String, String>): Map<String, String> =
@@ -121,21 +77,26 @@ object MessagePlaceholders {
 
     /**
      * [text] with its placeholders filled from [values]. A clause (up to a comma, semicolon or a sentence's end) whose
-     * placeholder is empty is left out; when it ended the sentence, the clause before it ends it instead.
+     * placeholder is empty (or not one the app knows) is left out; when it ended the sentence, the clause before it ends
+     * it instead. [keep]: names left as they are (a web body's "{text}").
      */
-    fun fill(text: String, values: Map<String, String>): String {
-        if (!uses(text)) return text
+    fun fill(text: String, values: Map<String, String>, keep: Set<String> = emptySet()): String {
+        if (!uses(text, keep)) return text
         val clauses = split(text)
         val kept = ArrayList<Pair<String, String>>()
-        for ((body, end) in clauses) {
-            val empty = NAMES.any { token(it) in body && values[it].isNullOrEmpty() }
+        var firstDropped = false
+        for ((i, clause) in clauses.withIndex()) {
+            val (body, end) = clause
+            val empty = tokens(body, keep).any { values[it].isNullOrEmpty() }
             if (!empty) { kept += body to end; continue }
+            if (i == 0) firstDropped = true
             // A stronger end (a sentence's) moves to the clause before.
             if (kept.isNotEmpty() && rank(end) > rank(kept.last().second)) kept[kept.size - 1] = kept.last().first to end
         }
         val joined = kept.joinToString("") { (b, e) -> b + e }
-        val filled = NAMES.fold(joined) { t, n -> t.replace(token(n), values[n].orEmpty()) }
-        return filled.trimStart().replace(Regex(" {2,}"), " ")
+        val filled = NAMES.fold(joined) { t, n -> t.replace(token(n), values[n].orEmpty()) }.trimStart().replace(Regex(" {2,}"), " ")
+        // The first clause went: the one now first starts the sentence.
+        return if (firstDropped && text.firstOrNull { !it.isWhitespace() }?.let { it.isUpperCase() || it == '{' } == true) filled.replaceFirstChar { it.uppercaseChar() } else filled
     }
 
     /** Clauses with their end (",", ". ", "!\n", or "" at the end). A "." inside a word or number does not end one. */

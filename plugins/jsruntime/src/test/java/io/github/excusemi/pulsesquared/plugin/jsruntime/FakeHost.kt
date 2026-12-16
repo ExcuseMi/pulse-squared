@@ -33,6 +33,9 @@ class MemStorage : PluginStorage {
 /** One write a JS plugin asked for: as whom ([by], null = the runtime itself), what and why. */
 data class Write(val by: UserPlugin?, val watch: WatchId, val what: Any, val context: RequestContext?)
 
+/** What a test plugin said with `watch.setSetting('note', text)` (the observable effect tests use since watch.notify is gone). */
+val Write.note: String get() = (what as WatchCommand.ChangeSettings).values["note"].toString()
+
 /** A host that records writes (with the user plugin they were asked for) and subscriptions; no watch, no Android. */
 class FakeHost(private val by: UserPlugin? = null, private val root: FakeHost? = null) : PluginHost {
     override val context: Context get() = error("no Android context in JVM tests")
@@ -77,6 +80,18 @@ class FakeHost(private val by: UserPlugin? = null, private val root: FakeHost? =
     /** `publishCalendar` calls: id, name, events. */
     val calendarsPublished: MutableList<Triple<String, String, List<io.github.excusemi.pulsesquared.plugin.api.CalendarEvent>>> get() = root?.calendarsPublished ?: ownCalendars
     private val ownCalendars = mutableListOf<Triple<String, String, List<io.github.excusemi.pulsesquared.plugin.api.CalendarEvent>>>()
+    /** `routineCall`s: the call's name and its checked arguments. */
+    private val ownRoutineCalls = mutableListOf<Pair<String, String>>()
+    val routineCalls: MutableList<Pair<String, String>> get() = root?.routineCalls ?: ownRoutineCalls
+    /** What `routines.uses` gives. */
+    var usesNow = "[{\"minutes\":\"10\"}]"
+    /** Called on each `routineCall`, while the call is made. */
+    var onRoutineCall: ((name: String) -> Unit)? = null
+    override fun routineCall(name: String, json: String): PluginResult<String> {
+        (root?.onRoutineCall ?: onRoutineCall)?.invoke(name)
+        routineCalls += name to json
+        return PluginResult.Ok(if (name == "routines.uses") root?.usesNow ?: usesNow else "{}")
+    }
     override fun setCondition(id: String, value: Boolean?, validForMs: Long?): PluginResult<Unit> { conditions += Triple(id, value, validForMs); return PluginResult.Ok(Unit) }
     /** `setContent` calls: slot, watch key, value. */
     val contents: MutableList<Triple<String, String, String>> get() = root?.contents ?: ownContents

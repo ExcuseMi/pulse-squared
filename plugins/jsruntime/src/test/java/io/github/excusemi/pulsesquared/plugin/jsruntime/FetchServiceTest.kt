@@ -7,7 +7,6 @@ import io.github.excusemi.pulsesquared.plugin.api.EventRecord
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,13 +38,13 @@ class FetchServiceTest {
                     spi: ${PluginApi.VERSION}
                     permissions:
                       events: [WATCH_BUTTON_PRESSED]
-                      actions: [watch.notify]
+                      actions: [watch.setSetting:note]
                       fetch: [$hosts]
                 """.trimIndent() + extra,
                 "index.js" to code,
             ),
         ),
-        on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify", "fetch:api.example.com"),
+        on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.setSetting:note", "fetch:api.example.com"),
     )
 
     private fun runtime(transport: HttpsTransport, p: StoredPlugin): Pair<JsRuntimePlugin, FakeHost> {
@@ -71,14 +70,14 @@ class FetchServiceTest {
             on('WATCH_BUTTON_PRESSED', async () => {
               const r = await fetch('https://api.example.com/now?city=oakvale', { headers: { Accept: 'application/json' } });
               const j = await r.json();
-              watch.notify('Weather', 'temp ' + j.temp + ' ' + r.status + ' ' + r.ok, { reason: 'fetched' });
+              watch.setSetting('note', 'temp ' + j.temp + ' ' + r.status + ' ' + r.ok, { reason: 'fetched' });
             });
         """.trimIndent()
         val (rt, host) = runtime(ok, plugin(code))
         rt.activate(host)
         rt.onEvent(press)
         val all = lines(rt) { host.writes.isNotEmpty() }
-        assertEquals("temp 21 200 true", (host.writes.single().what as WatchNotification).text)
+        assertEquals("temp 21 200 true", host.writes.single().note)
         assertEquals(w, host.writes.single().watch)
         assertEquals("e1", host.writes.single().context?.causedBy)
         assertEquals("application/json", ok.sent.single().headers["Accept"])

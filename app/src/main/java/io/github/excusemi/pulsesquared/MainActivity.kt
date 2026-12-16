@@ -53,6 +53,12 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(io.github.excusemi.pulsesquared.i18n.AppLanguage.wrap(newBase))
     }
 
+    override fun onStart() {
+        super.onStart()
+        // A new release shows soon after the app comes to the front, not only at the next periodic check.
+        io.github.excusemi.pulsesquared.flavor.Flavor.updates.onForeground(applicationContext)
+    }
+
     override fun onResume() {
         super.onResume()
         // A permission granted or revoked in the system settings shows when the app is back in front.
@@ -64,6 +70,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
+        io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
         takeImport(intent)
     }
 
@@ -82,6 +89,7 @@ class MainActivity : ComponentActivity() {
         setupGlobalExceptionHandler()
         enableEdgeToEdge()
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
+        io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
         // Once per intent: not again when the activity is made anew over the same one.
         if (savedInstanceState == null) takeImport(intent)
 

@@ -105,11 +105,12 @@ sealed class Condition {
         }
     }
 
-    /** Within [minutes] after waking up today; 0: any time after waking up today. */
+    /** Within [minutes] after waking up ([Wake.of]); 0: any time after waking up. Never while asleep. */
     data class AfterWaking(val minutes: Int = 60, override val mode: Mode = Mode.ONLY_WHEN) : Condition() {
         override val kind get() = ConditionKind.AFTER_WAKING
         override fun holds(s: ConditionsSnapshot): Boolean? {
             val w = s.wake ?: return null
+            if (s.asleep == true) return false
             val at = w.at ?: return false
             val now = s.nowMs ?: s.time.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             return now >= at && (minutes <= 0 || now - at < minutes * 60_000L)
@@ -283,8 +284,17 @@ object When {
         return groups.first()
     }
 
+    /**
+     * [rule] as an "Only when" gate (a routine's run, a button step, phone apps to the watch): whether the watch is worn
+     * plays no part, so an unworn watch (asleep with the sensor on workouts only) never opens a rule that says no.
+     */
+    fun gate(rule: Rule, s: ConditionsSnapshot): Evaluation = evaluate(rule, s.copy(worn = null))
+
     /** One group of conditions (AND): off when one is not met, unknown when one is not known, else on. */
-    fun group(conditions: List<Condition>, s: ConditionsSnapshot): Evaluation {
+    fun group(conditions: List<Condition>, s0: ConditionsSnapshot): Evaluation {
+        // "After waking up" with "Last night's record read": counted from a read that came after waking ([Wake.withNight]).
+        val s = if (conditions.any { it is Condition.NightRead && it.mode == Mode.ONLY_WHEN } && conditions.any { it is Condition.AfterWaking })
+            s0.copy(wake = Wake.withNight(s0.wake, s0.nightInMs)) else s0
         val results = conditions.map { it to it.met(s) }
         val failed = results.filter { it.second == false }.map { it.first }
         if (failed.isNotEmpty()) return Evaluation(false, Reason(ReasonKind.NOT_MET, failed))

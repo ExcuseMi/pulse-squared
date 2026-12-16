@@ -10,7 +10,6 @@
     <string name="wr_hand_off">Turn the routine off</string>
     <string name="wr_recent_set">%1$s set %2$s</string>
     <string name="wr_kind_while">While something is so</string>
-    <string name="wr_change">Change</string>
     <string name="wr_case_more">%1$s and %2$d more</string>
     <string name="wr_leave">Leave as it is</string>
     <string name="wr_leave_row">Leave %1$s as it is</string>
@@ -41,15 +40,9 @@
     <string name="wr_word_light">Light</string>
     <string name="wr_on">on</string>
     <string name="wr_off">off</string>
-    <string name="wr_stays">Stays this way until you or another routine changes it.</string>
-    <string name="wr_stays_mark">%1$s (stays)</string>
-    <string name="wr_opposite">Add the routine that sets it otherwise</string>
-    <string name="wr_action_clash">%1$s sets %2$s all the time, so this would not stay. Add a case there instead.</string>
     <string name="wr_let_routine">Let a routine set this</string>
     <string name="wr_name">Name</string>
-    <string name="wr_no_settings">No settings picked yet</string>
     <string name="wr_pick_value">Pick a value</string>
-    <string name="wr_off_line">Off: %1$s</string>
     <string name="wr_face_name">Watch face</string>
     <string name="wr_word_face">Face</string>
     <string name="wr_no_condition">No condition yet</string>

@@ -122,6 +122,9 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
         SyncVisits.resetForTest()
         SyncVisits.kept = stored
         clock.install()
+        // A fresh app holds no repeats of the App log yet: lines folded in an earlier test (its plugins' start lines)
+        // would be counted on this one's first line.
+        io.github.excusemi.pulsesquared.log.AppLog.resetRepeats()
         // The app's view of the library's links (its start does Watches.install(api)).
         Watches.links = { a -> watchApi(a) }
         Watches.open = { keyed.toList() }

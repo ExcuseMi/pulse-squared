@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The foss build's own entries: no updater (updates come from the store), no Google Play services. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Which build this is: tools/release/publish-github.sh attaches only an APK that says foss here as the foss APK. -->
+        <meta-data android:name="io.github.excusemi.pulsesquared.CHANNEL" android:value="foss" />
+    </application>
+
+</manifest>

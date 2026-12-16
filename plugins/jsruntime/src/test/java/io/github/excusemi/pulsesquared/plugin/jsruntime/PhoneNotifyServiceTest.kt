@@ -58,7 +58,7 @@ class PhoneNotifyServiceTest {
     }
 
     @Test fun withoutThePermissionItIsRefused() {
-        val (phone, lines) = run(send, actions = "[watch.notify]", approved = setOf("watch.notify"))
+        val (phone, lines) = run(send, actions = "[watch.setSetting:note]", approved = setOf("watch.setSetting:note"))
         assertEquals(emptyList<List<String>>(), phone.shown)
         assertTrue(lines.toString(), "log: not in manifest.yaml: phone.notify" in lines)
         val (phone2, lines2) = run(send, approved = emptySet())

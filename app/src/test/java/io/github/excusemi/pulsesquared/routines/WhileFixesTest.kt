@@ -112,4 +112,18 @@ class WhileFixesTest {
         override fun delete(key: String) { m.remove(key) }
         override fun keys(): Set<String> = m.keys
     }
+
+    /** The asleep case's values held for the quiet night must not go out once the dark case holds and the watch has its values. */
+    @Test fun aCaseTheWatchHoldsAlreadyDropsAnOlderWaitingChange() {
+        val pick = WhileResolver.pick(light, snap(asleep = false, dark = true))
+        val held = mapOf("auto_light" to "on", "light_duration" to "long")
+        val d = WhileResolver.decide(light, pick, held, WhileState())
+        assertTrue("nothing to write", d.writes.isEmpty())
+        assertEquals(setOf("auto_light", "light_duration"),
+            WhileResolver.staleWaiting(d, held, mapOf("auto_light" to "off", "light_duration" to "short", "custom_slot" to "steps")))
+        assertEquals("a waiting change of the same value stays", emptySet<String>(),
+            WhileResolver.staleWaiting(d, held, mapOf("auto_light" to "on")))
+        assertEquals("not read: nothing is known, it stays", emptySet<String>(),
+            WhileResolver.staleWaiting(d, mapOf("auto_light" to null), mapOf("auto_light" to "off")))
+    }
 }

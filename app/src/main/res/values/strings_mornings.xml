@@ -89,4 +89,14 @@
     <string name="mornings_step_no_watch">No watch connected to buzz: its own alarms rang</string>
     <string name="mornings_step_no_tone">No tone could play: vibration only</string>
     <string name="mornings_step_phone_silent">The phone was on Do Not Disturb, total silence: no sound, only the watch buzzed</string>
+    <string name="mornings_not_fired">Not rung: the alarm never went off</string>
+    <string name="mornings_step_not_fired">The alarm never went off (the phone was off or the app was stopped): not rung</string>
+    <string name="wake_tally_title">Wake-up alarms, last 30 days</string>
+    <plurals name="wake_tally_count">
+        <item quantity="one">%1$d alarm: %2$d rang, %3$d missed</item>
+        <item quantity="other">%1$d alarms: %2$d rang, %3$d missed</item>
+    </plurals>
+    <string name="wake_tally_none">No wake-up alarm in the last 30 days</string>
+    <string name="wake_tally_late">Missed: the alarm came too late</string>
+    <string name="wake_tally_not_fired">Missed: the alarm never went off</string>
 </resources>

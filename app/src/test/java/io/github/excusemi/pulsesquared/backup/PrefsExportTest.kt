@@ -21,6 +21,10 @@ import org.robolectric.RobolectricTestRunner
 /** Export data carries the settings kept in their own preference files (wake-up alarms, zones, insights, ...); import puts them back and plans. */
 @RunWith(RobolectricTestRunner::class)
 class PrefsExportTest {
+    /** The settings store outlives a test in this process: a watch an earlier test left (its history file) is not exported here on the main thread. */
+    @org.junit.Before fun emptyStore() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        .let { io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(it) }.let { s -> s.putAll(s.keys().associateWith { null }) }
+
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
@@ -46,12 +50,11 @@ class PrefsExportTest {
         prefs("wake_up").edit().putInt("steps", 50).commit()
         prefs("heart_zones").edit().putString("method", "OWN").putInt("own_max", 187).commit()
         prefs("insights").edit().putBoolean("readiness", true).commit()
-        prefs("watch_button_hold").edit().putString("held", "x").commit()
         val file = File(context.cacheDir, "export.zip")
         val manifest = AppDataFiles.export(context, Uri.fromFile(file))
         assertNotNull(manifest)
 
-        listOf("wake_up", "heart_zones", "insights", "watch_button_hold").forEach { prefs(it).edit().clear().commit() }
+        listOf("wake_up", "heart_zones", "insights").forEach { prefs(it).edit().clear().commit() }
         context.getSystemService(AlarmManager::class.java).let { m ->
             m.cancel(io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.broadcast(context, io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.CODE_FIRE,
                 io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.ACTION_FIRE, null))
@@ -66,7 +69,6 @@ class PrefsExportTest {
         assertEquals("OWN", prefs("heart_zones").getString("method", null))
         assertEquals(187, prefs("heart_zones").getInt("own_max", 0))
         assertTrue(prefs("insights").getBoolean("readiness", false))
-        assertEquals("x", prefs("watch_button_hold").getString("held", null))
         // Planned on import.
         assertNotNull(context.getSystemService(AlarmManager::class.java).nextAlarmClock)
     }

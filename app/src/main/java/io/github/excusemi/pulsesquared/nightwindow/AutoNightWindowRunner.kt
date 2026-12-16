@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.nightwindow
 
+import io.github.excusemi.pulsesquared.log.StepReasons
 import android.content.Context
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 import io.github.excusemi.pulsesquared.catalog.WriteOutcome
@@ -67,7 +68,7 @@ object AutoNightWindowRunner {
         val done = ArrayList<String>()
         val failed = ArrayList<String>()
         val outs = io.write(changes)
-        for ((id, v) in changes) when (val out = outs[id] ?: WriteOutcome.Failed("not written")) {
+        for ((id, v) in changes) when (val out = outs[id] ?: WriteOutcome.Failed(StepReasons.NOT_WRITTEN)) {
             WriteOutcome.Done, WriteOutcome.Waiting -> done += "$id $v"
             is WriteOutcome.Failed -> failed += "$id $v (${out.reason})"
         }
@@ -99,7 +100,7 @@ object AutoNightWindowRunner {
                     override suspend fun read() = catalog.read(settings)
                     override suspend fun write(values: Map<String, String>): Map<String, WriteOutcome> {
                         val known = values.mapNotNull { (id, v) -> SettingsCatalog.find(id)?.let { it to (v as Any) } }
-                        return values.keys.associateWith { WriteOutcome.Failed("unknown setting $it") } + catalog.writeAllForApp(known, ACTOR, REASON)
+                        return values.keys.associateWith { WriteOutcome.Failed(StepReasons.unknownSetting(it)) } + catalog.writeAllForApp(known, ACTOR, REASON)
                     }
                 }, NightGuard.holdsNow(key))
             }

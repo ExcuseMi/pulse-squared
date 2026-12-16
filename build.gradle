@@ -7,3 +7,6 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.roborazzi) apply false
 }
+
+// A hung test fails the run with its task's name instead of holding the machine's one build slot.
+subprojects { tasks.withType(Test).configureEach { timeout.set(java.time.Duration.ofMinutes(60)) } }

@@ -18,6 +18,8 @@ enum class SendFailure(val log: String) {
     SETUP("not set up"),
     /** Android's permission for it is not given (sending SMS). */
     PERMISSION("permission missing"),
+    /** The text was only placeholders that are not known now (no location): nothing left to send. */
+    NO_TEXT("nothing to send"),
 }
 
 /** How a send went: [Sent] when the server took it (SMTP "250"), else why not. [detail]: never a password or the text. */

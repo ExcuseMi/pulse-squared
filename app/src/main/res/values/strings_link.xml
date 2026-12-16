@@ -10,8 +10,6 @@
         <item quantity="other">Disconnected %1$d times today, longest %2$s</item>
     </plurals>
     <!-- Under "Disconnected 3 times today" on the card: the connection notification, one tap. -->
-    <string name="link_tip">Keep the app running to stay connected?</string>
-    <string name="link_tip_turn_on">Turn on</string>
     <string name="link_duration_min">%1$d min</string>
     <string name="link_duration_h">%1$d h</string>
     <string name="link_duration_h_min">%1$d h %2$d min</string>
@@ -24,10 +22,15 @@
     <string name="link_check_text_watch">Your alarm at %1$s may not reach the watch.</string>
     <string name="link_check_reconnect">Reconnect</string>
     <string name="link_check_battery_title">Watch battery low</string>
-    <string name="link_check_battery_text">The watch is at %1$d%%. If it runs out, your alarm at %2$s rings on the phone.</string>
+    <string name="link_check_battery_text">The watch battery shows %1$s. If it runs out, your alarm at %2$s rings on the phone.</string>
     <string name="link_check_unwritten_title">Wake-up alarm not on the watch</string>
     <string name="link_check_unwritten_text_phone">The watch did not take your alarm at %1$s. The phone rings it.</string>
     <string name="link_check_unwritten_text_watch">The watch did not take your alarm at %1$s. It may not ring on the watch.</string>
     <string name="link_check_silence_title">Alarm won\'t be heard</string>
     <string name="link_check_silence_text">Phone on total silence and the watch isn\'t connected: your alarm at %1$s won\'t be heard.</string>
+    <string name="connect_from_watch_channel">Connect from the watch</string>
+    <string name="connect_from_watch_title">Connect once from the watch</string>
+    <string name="connect_from_watch_text">Hold the lower-left button for 2 s, choose CONNECT with the lower-left button and press the upper-left button. After a new pairing the watch waits for this one time; after that it reconnects by itself.</string>
+    <string name="connect_from_watch_still">Still not connecting?</string>
+    <string name="connect_from_watch_fallback">Forget every CASIO entry in Android\'s Bluetooth settings, remove the watch in the app, clear the pairing on the watch (PAIRING, then UNPAIRING), pair again in the app and choose Same watch. When that first connection drops, connect once from the watch again.</string>
 </resources>

@@ -102,7 +102,7 @@ class ConnectionCausePerWatchTest {
         assertEquals(ConnectionKind.USER, PluginHub.kindOf(currentConnectionCause(watch = a)))
         assertEquals(ConnectionKind.WATCH, PluginHub.kindOf(currentConnectionCause(watch = b)))
         // A plugin turned on later hears each connected watch's own kind, not the last one that connected.
-        val hub = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHub.kt").readText()
+        val hub = File("src/main/java/io/github/excusemi/pulsesquared/plugins/").listFiles { f -> f.name.startsWith("PluginHub") }!!.joinToString("\n") { it.readText() }
         assertFalse("one kind for every watch is gone", "lastKind" in hub)
         assertTrue(hub, "WatchEvent.Connected(w, kinds[address.uppercase()] ?: ConnectionKind.USER)" in hub)
     }

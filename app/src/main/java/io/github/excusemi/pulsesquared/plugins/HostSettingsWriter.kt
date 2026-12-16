@@ -41,7 +41,7 @@ class HostSettingsWriter(
             var wrote = false
             for ((key, value) in values) {
                 val setting = WatchSettingRegistry.find(key) ?: continue
-                val result = runCatching { write(setting, value) }.getOrElse { SettingWriteResult.Failed("the write failed") }
+                val result = runCatching { write(setting, value) }.getOrElse { SettingWriteResult.Failed(io.github.excusemi.pulsesquared.log.StepReasons.WRITE_FAILED) }
                 when (result) {
                     SettingWriteResult.Done, SettingWriteResult.Written, SettingWriteResult.Unconfirmed, SettingWriteResult.Unchanged -> {
                         log(who, "set $key to $value")

@@ -60,7 +60,22 @@ object FirstRun {
 
     fun shows(context: Context) = shows(LocalDataStorage.get(context, KEY_PENDING), LocalDataStorage.get(context, KEY_DONE))
 
+    /** After a restore: the card is done when the restore brings a set-up app ([setUpBy]). True when this ended it. */
+    fun restored(context: Context, settings: Map<String, String>, history: Set<String>): Boolean {
+        if (!setUpBy(settings, history) || LocalDataStorage.get(context, KEY_DONE) != null) return false
+        finish(context)
+        return true
+    }
+
     fun finish(context: Context) = LocalDataStorage.put(context, KEY_DONE, "true")
+
+    /**
+     * Whether a restore brings a set-up app: a watch in its settings (the watch list, a watch id) or a watch's history.
+     * Then the start is done: the card never shows for it, before or after the watch is paired here. Pure.
+     */
+    fun setUpBy(settings: Map<String, String>, history: Set<String>): Boolean =
+        history.isNotEmpty() || settings["DeviceAddresses"].orEmpty().isNotBlank() ||
+            settings.keys.any { it.startsWith(io.github.excusemi.pulsesquared.watch.WatchIdentity.KEY) }
 
     /** The Health Connect step: null (not shown) without Health Connect on the phone, else done when its plugin is on. Pure. */
     fun healthConnectStep(available: Boolean, on: Boolean): Boolean? = if (available) on else null
@@ -112,8 +127,8 @@ fun FirstRunContent(
         Text(stringResource(R.string.firstrun_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GroupCard(rows = listOf<@Composable () -> Unit>(
             { Step(stringResource(R.string.firstrun_pair), stringResource(if (connected) R.string.firstrun_pair_done else R.string.firstrun_pair_away), Icons.Filled.CheckCircle, true, null, "first-run-pair") },
-            { Step(stringResource(R.string.firstrun_profile), stringResource(R.string.firstrun_profile_sub), Icons.Filled.Person, profileDone, onProfile, "first-run-profile") },
-            { Step(stringResource(R.string.firstrun_apps), stringResource(R.string.firstrun_apps_sub), Icons.Filled.Notifications, appsDone, onApps, "first-run-apps") },
+            { Step(stringResource(R.string.firstrun_profile), stringResource(R.string.firstrun_profile_sub), Icons.Filled.Person, profileDone, onProfile, "first-run-profile", opens = true) },
+            { Step(stringResource(R.string.firstrun_apps), stringResource(R.string.firstrun_apps_sub), Icons.Filled.Notifications, appsDone, onApps, "first-run-apps", opens = true) },
         ) + listOfNotNull(healthConnectDone?.let { done -> @Composable {
             Step(stringResource(R.string.firstrun_hc), stringResource(if (done) R.string.firstrun_hc_done else R.string.firstrun_hc_sub), Icons.Filled.MonitorHeart, done,
                 onHealthConnect.takeIf { !done }, "first-run-health-connect")
@@ -127,7 +142,7 @@ fun FirstRunContent(
 }
 
 @Composable
-private fun Step(title: String, line: String, icon: androidx.compose.ui.graphics.vector.ImageVector, done: Boolean, onClick: (() -> Unit)?, tag: String) {
+private fun Step(title: String, line: String, icon: androidx.compose.ui.graphics.vector.ImageVector, done: Boolean, onClick: (() -> Unit)?, tag: String, opens: Boolean = false) {
     SwListRow(title, subtitle = line, icon = if (done) Icons.Filled.CheckCircle else icon, iconTint = if (done) Sw.colors.steps else MaterialTheme.colorScheme.onSurface,
-        onClick = onClick, modifier = Modifier.testTag(tag))
+        onClick = onClick, opens = opens, modifier = Modifier.testTag(tag))
 }

@@ -4,35 +4,24 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
-/** The reads of a watch's battery as the app records them: the notification once per discharge, on its own channel. */
+/** The reads of a watch's battery as the app records them: the red line is a routine trigger, the soon-empty notice the app's own. */
 @RunWith(RobolectricTestRunner::class)
 class WatchBatteryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val nm = context.getSystemService(NotificationManager::class.java)
     private fun posted() = shadowOf(nm).allNotifications.size
 
-    @Test fun theLowBatteryNotificationFiresOncePerDischarge() {
+    @Test fun theRedLinePostsNothingOfItsOwn() {
         val address = "AA:BB:CC:DD:EE:01"
-        listOf(40, 30, 20).forEach { WatchBattery.record(context, address, it, "CASIO DW-B5600") }
-        assertEquals("nothing above the red line", 0, posted())
-        WatchBattery.record(context, address, 14, "CASIO DW-B5600")
-        assertEquals(1, posted())
-        assertNotNull("its own channel, which the person can mute", nm.getNotificationChannel(WatchBattery.CHANNEL_ID))
-        // Swiped away: a read after it must not post it again (the same id would only replace it).
-        nm.cancelAll()
-        listOf(12, 15, 10, 8).forEach { WatchBattery.record(context, address, it, "CASIO DW-B5600") }
-        assertEquals("one per discharge, not one per read", 0, posted())
-        listOf(100, 60, 15).forEach { WatchBattery.record(context, address, it, "CASIO DW-B5600") }
-        assertEquals("charged, then low again: a new discharge tells again", 1, posted())
-        val text = shadowOf(shadowOf(nm).allNotifications.single()).contentTitle.toString()
-        assertTrue(text, text.startsWith("Charge your watch: 15%"))
+        listOf(40, 30, 20, 14, 12, 8).forEach { WatchBattery.record(context, address, it, "CASIO DW-B5600") }
+        // The red line is the routine trigger Watch battery low: a routine on it tells it.
+        assertEquals(0, posted())
     }
 
     @Test fun theTextsSayHowLongItLasts() {
@@ -44,6 +33,36 @@ class WatchBatteryTest {
         assertEquals("83%", BatteryTexts.line(res, BatteryNow("w", 83, 0)))
         assertEquals("Charge your watch: 12%, about 1 day left", BatteryTexts.lowTitle(res, BatteryNow("w", 12, 0, BatteryLife.Days(1))))
         assertEquals("Charge your watch: 12%", BatteryTexts.lowTitle(res, BatteryNow("w", 12, 0, BatteryLife.Charging)))
+    }
+
+    @Test fun theH5600IsShownOnItsOwnScale() {
+        val res = context.resources
+        assertEquals(listOf("High", "4 bars", "3 bars", "2 bars", "1 bar", "Low", "Charging"),
+            listOf(100, 83, 67, 50, 33, 17, 0).map { BatteryTexts.level(res, BatteryNow("w", it, 0, steps = true)) })
+        assertEquals("83%", BatteryTexts.level(res, BatteryNow("w", 83, 0)))
+        assertTrue(BatteryScale.isH5600("CASIO GBX-H5600"))
+        assertTrue(BatteryScale.isH5600("DW-H5600"))
+        assertEquals(false, BatteryScale.isH5600("CASIO DW-B5600"))
+        assertEquals(listOf(6, 5, 4, 3, 2, 1, 0), listOf(100, 83, 67, 50, 33, 17, 0).map(BatteryScale::step))
+    }
+
+    @Test fun aSolarAndCableWatchIsAlmostEmptyAtOneBar() {
+        val address = "AA:BB:CC:DD:EE:06"
+        WatchBattery.setSoonNotification(context, true)
+        WatchBattery.record(context, address, 67, "CASIO GBX-H5600")
+        WatchBattery.record(context, address, 50, "CASIO GBX-H5600")
+        assertEquals(0, posted())
+        assertEquals("no days left", null, WatchBattery.now.value?.life)
+        WatchBattery.record(context, address, 33, "CASIO GBX-H5600")
+        assertEquals("1 bar: almost empty", 1, posted())
+        assertEquals("Charge your watch: 1 bar", shadowOf(shadowOf(nm).allNotifications.single()).contentTitle.toString())
+        nm.cancelAll()
+        WatchBattery.record(context, address, 33, "CASIO GBX-H5600")
+        assertEquals("once per charge", 0, posted())
+        WatchBattery.record(context, address, 100, "CASIO GBX-H5600")
+        WatchBattery.record(context, address, 33, "CASIO GBX-H5600")
+        assertEquals("charged, then 1 bar again", 1, posted())
+        nm.cancelAll()
     }
 
     /** Readings in the stored history of [address], [hoursAgo] before now. */
@@ -88,19 +107,17 @@ class WatchBatteryTest {
         }
     }
 
-    @Test fun aSolarWatchIsPutInTheLightAndItsLowMarkIsRed() {
+    @Test fun aSolarWatchsLowMarkIsRed() {
         // The GBX-H5600 charges by cable and light: its own LOW mark (17) is red, and it is charged.
         WatchBattery.record(context, "AA:BB:CC:DD:EE:02", 33, "CASIO GBX-H5600")
         WatchBattery.record(context, "AA:BB:CC:DD:EE:02", 17, "CASIO GBX-H5600")
         assertEquals(BatteryLevel.CRITICAL, WatchBattery.now.value?.level)
-        val text = shadowOf(shadowOf(nm).allNotifications.single()).contentTitle.toString()
-        assertTrue(text, text.startsWith("Charge your watch: 17%"))
+        assertEquals(true, WatchBattery.now.value?.steps)
         nm.cancelAll()
         // The GMW-B5000 charges from light only.
         WatchBattery.record(context, "AA:BB:CC:DD:EE:05", 33, "CASIO GMW-B5000")
         WatchBattery.record(context, "AA:BB:CC:DD:EE:05", 14, "CASIO GMW-B5000")
-        val light = shadowOf(shadowOf(nm).allNotifications.single()).contentTitle.toString()
-        assertTrue(light, light.startsWith("Put your watch in the light: 14%"))
+        assertEquals("the red line is a routine trigger, no notice of its own", 0, posted())
         assertEquals("no days left for a watch light keeps charged", null, WatchBattery.now.value?.life)
         assertEquals("LEVEL", WatchBattery.viewState(context, io.github.excusemi.pulsesquared.watch.WatchIds.of("AA:BB:CC:DD:EE:05"))["view"])
     }

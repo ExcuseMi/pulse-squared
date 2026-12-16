@@ -116,6 +116,32 @@ class GitHubReleaseSourceTest {
         assertNull(GitHubReleaseSource.pickApk(two))
     }
 
+    /**
+     * A release holds the github APK and the foss APK (`pulse-squared-<v>-foss.apk`, no updater): the updater takes the
+     * github one whatever the order, and a release with only the foss APK is refused, never installed over the github build.
+     */
+    @Test fun theFossApkIsNeverPicked() {
+        val foss = apkAsset("pulse-squared-0.1.380-foss.apk")
+        val fossSha = shaAsset("pulse-squared-0.1.380-foss.apk.sha256")
+        for (order in listOf(listOf(foss, fossSha, apkAsset(), shaAsset()), listOf(apkAsset(), shaAsset(), foss, fossSha))) {
+            val r = GitHubReleaseSource.parse(release(assets = order.joinToString(",")))!!
+            assertEquals("pulse-squared-0.1.380.apk", GitHubReleaseSource.pickApk(r)!!.name)
+        }
+        val onlyFoss = GitHubReleaseSource.parse(release(assets = listOf(foss, fossSha).joinToString(",")))!!
+        assertNull(GitHubReleaseSource.pickApk(onlyFoss))
+        val r = check(379, fetch(release(assets = listOf(foss, fossSha).joinToString(",")))).run(GitHubReleaseSource())
+        assertTrue(r.toString(), r is CheckResult.Refused)
+        assertEquals(0, downloads)
+        // Another name next to the foss APK: the other one is the release's only updater APK.
+        val renamed = GitHubReleaseSource.parse(release(assets = listOf(foss, apkAsset("app-github-release.apk")).joinToString(",")))!!
+        assertEquals("app-github-release.apk", GitHubReleaseSource.pickApk(renamed)!!.name)
+        // The checksum in the release text: the foss line, first or not, never stands in for the github APK's.
+        val other = "0".repeat(64)
+        val body = "SHA-256 (pulse-squared-0.1.380-foss.apk): $other\nSHA-256 (pulse-squared-0.1.380.apk): $apkSha"
+        assertEquals(apkSha, GitHubReleaseSource.fromBody(body, "pulse-squared-0.1.380.apk"))
+        assertNull(GitHubReleaseSource.fromBody("SHA-256 (pulse-squared-0.1.380-foss.apk): $other", "pulse-squared-0.1.380.apk"))
+    }
+
     @Test fun theChecksumMayBeInTheReleaseText() {
         val notes = "Workouts to Strava\\r\\n\\r\\nSHA-256 (pulse-squared-0.1.380.apk): $apkSha"
         val r = check(379, fetch(release(body = notes, assets = apkAsset()), shaFile = null)).run(GitHubReleaseSource())

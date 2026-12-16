@@ -37,7 +37,7 @@ class R06VisitActionsAfterAFailedReadTest {
         coEvery { storage.load() } answers { if (fail) throw IllegalStateException("no answer") }
         val container = ActionContainer(
             w.repository, context, storage, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), w.sessions, w.hub, mockk(relaxed = true), mockk(relaxed = true),
+            mockk(relaxed = true), w.sessions, w.hub, mockk(relaxed = true),
         )
         // Its first visit: the read of the actions fails.
         w.connect(G1.address)

@@ -5,10 +5,6 @@ import io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot
 import io.github.excusemi.pulsesquared.conditions.Rule
 import io.github.excusemi.pulsesquared.conditions.ValueRule
 import io.github.excusemi.pulsesquared.conditions.ValueRules
-import io.github.excusemi.pulsesquared.providers.core.Binding
-import io.github.excusemi.pulsesquared.providers.core.BindingStore
-import io.github.excusemi.pulsesquared.providers.core.Trigger
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,12 +31,6 @@ class RoutineSwitchTest {
         val text = WhileStore.encode(listOf(light)).replace(",\"on\":true", "")
         assertFalse(text.contains("\"on\""))
         assertTrue(WhileStore.decode(text).single().on)
-    }
-
-    @Test fun anEventRoutineKeptWithoutItsSwitchIsOn() {
-        val b = Binding("b1", Trigger(TriggerKind.WATCH_CONNECTED), on = true)
-        val text = BindingStore.encode(listOf(b)).replace(",\"on\":true", "")
-        assertTrue(BindingStore.decode(text).single().on)
     }
 
     @Test fun anOffRoutineOwnsNoSetting() {

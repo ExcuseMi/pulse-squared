@@ -44,22 +44,33 @@ object PhoneEventsRuntime {
     /** The app, once [apply] ran: the places the driving detector's hold looks up. */
     @Volatile private var app: Context? = null
     val driving = DrivingDetector(
-        scope, log = { AppLog.log(LogSource.App, it) },
+        scope,
+        log = { AppLog.log(LogSource.App, it) },
         placeId = { name -> app?.let { PhonePlaces.of(it).areas().firstOrNull { p -> p.name == name }?.id } },
         placeKept = { id -> app?.let { settings(it).state(PhoneSource.HOME).on && PhonePlaces.of(it).all().any { p -> p.id == id } } ?: true },
         wake = ::driveStopAlarm,
-    ).also { d -> PhoneFacts.onPlace = { p, h, i -> d.onPlace(p, h, i) } }
+        homeOn = { app?.let { settings(it).state(PhoneSource.HOME).on } ?: true },
+        insideAreas = { app?.let { PhonePlaces.of(it).areas().filter { p -> PhoneFacts.inside(home = false, area = p.name) == true }.map { p -> p.id } }.orEmpty() },
+    ).also { d ->
+        PhoneFacts.onPlace = { p, h, i -> d.onPlace(p, h, i) }
+    }
     val sleep: SleepDetector = SleepDetector(
         log = { AppLog.log(LogSource.App, it) },
         lastActiveMs = { awake.lastActiveMs },
         inUseNow = AwakeWatch::inUseNow,
         bedtime = { io.github.excusemi.pulsesquared.utils.NightGuard.current() },
+        // While the wake-up alarm runs its proof says awake, not a reading ([io.github.excusemi.pulsesquared.wakeup.WakeSleep]).
+        wakeUpHold = { app?.let { io.github.excusemi.pulsesquared.wakeup.WakeSleep.holds(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).wake().state) } },
+        wakeUpGoesOn = { app?.let { io.github.excusemi.pulsesquared.wakeup.WakeSleep.goesOn(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).wake().state) } },
+        lastRead = { awake.lastRead?.let { r -> WatchRead(r.atMs, r.steps, heartRateAt(r.atMs)) } },
     )
+    /** The watch's heart rate in the minutes before [ms]; null without the app or slots. */
+    private fun heartRateAt(ms: Long): HeartRateNow? = app?.let { heartRateNow(it, io.github.excusemi.pulsesquared.utils.NightGuard.local(ms)) }
     /** What the person does ends asleep ([AwakeSigns]), whatever said asleep. */
     val awake: AwakeSigns = AwakeSigns(log = { AppLog.log(LogSource.App, it) }, onActive = { sleep.onActive() }, outsideBedtime = { ms ->
         val t = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
         !SleepDetector.bedtimeHours(runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrDefault(listOf(io.github.excusemi.pulsesquared.utils.NightGuard.DEFAULT)), t.hour * 60 + t.minute)
-    })
+    }, heartAt = ::heartRateAt, lastAsleepReadingMs = { sleep.lastAsleepMs })
 
     private var dndReceiver: BroadcastReceiver? = null
     private var batteryReceiver: BroadcastReceiver? = null
@@ -82,8 +93,10 @@ object PhoneEventsRuntime {
         }.onFailure { AppLog.log(LogSource.App, "Phone events: the drive stop alarm could not be set: ${it.message}") }
     }
 
-    /** This build's sensing ([io.github.excusemi.pulsesquared.flavor.Flavor.sensing]). */
-    private val sensing: PhoneSensing get() = io.github.excusemi.pulsesquared.flavor.Flavor.sensing
+    /** This build's sensing ([io.github.excusemi.pulsesquared.flavor.Flavor.sensing]); a test sets its own ([sensingForTest]). */
+    private val sensing: PhoneSensing get() = sensingForTest ?: io.github.excusemi.pulsesquared.flavor.Flavor.sensing
+
+    @Volatile internal var sensingForTest: PhoneSensing? = null
 
     fun settings(context: Context) = PhoneSourceSettings(AppStores.LocalKeyValueStore(context.applicationContext), SensingSupport.caps)
 
@@ -94,7 +107,7 @@ object PhoneEventsRuntime {
     fun apply(context: Context) {
         val app = context.applicationContext
         this.app = app
-        val on = runCatching { settings(app).check(Build.VERSION.SDK_INT, granted(app)) }.getOrElse { emptySet() }
+        val on = runCatching { settings(app).check(Build.VERSION.SDK_INT, granted(app)) { AppLog.log(LogSource.App, it) } }.getOrElse { emptySet() }
         for (s in PhoneSource.entries) runCatching { if (s in on) start(app, s) else stop(app, s) }
             .onFailure { AppLog.log(LogSource.App, "Phone events: ${s.title} could not start: ${it.message}") }
     }
@@ -129,6 +142,7 @@ object PhoneEventsRuntime {
             }
             PhoneSource.HOME -> {
                 fenced = null
+                locationReceiver?.let { runCatching { app.unregisterReceiver(it) } }.also { locationReceiver = null }
                 if (Sensing.PLACES in sensing.supported) sensing.stopPlaces(app) { placePending(app, it) }
             }
         }
@@ -187,13 +201,26 @@ object PhoneEventsRuntime {
         sensed.filterIsInstance<Sensed.SleepNight>().map { it.segment }.sortedBy { it.endMs }.forEach { sleep.onSegment(it, System.currentTimeMillis()) }
     }
 
-    /** The current watch's heart rate slots of the last minutes (today and yesterday, for just after midnight) and its resting rate. */
+    /**
+     * The current watch's heart rate slots of the last minutes (today and yesterday, for just after midnight), its
+     * resting rate and the median heart rate of its night records of the last [NIGHTS] days.
+     */
     private fun heartRateNow(app: Context, now: LocalDateTime = LocalDateTime.now()): HeartRateNow? = runCatching {
         val dao = HistoryDb.get(app).dao()
         val days = listOf(now.toLocalDate().minusDays(1), now.toLocalDate())
         val slots = days.flatMap { d -> dao.hrSlotsOf(d.toString()).filter { io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.reliability) }.map { d.atStartOfDay().plusMinutes(it.minute.toLong()) to it.bpm } }
-        SleepDetector.recent(slots, now)?.let { bpm -> HeartRateNow(bpm, days.reversed().firstNotNullOfOrNull { dao.day(it.toString())?.hrRest }) }
+        val span = SleepDetector.inSpan(slots, now)
+        SleepDetector.median(span)?.let { bpm ->
+            val nights = (0L until NIGHTS).mapNotNull { dao.night(now.toLocalDate().minusDays(it).toString())?.hr }
+            HeartRateNow(bpm, days.reversed().firstNotNullOfOrNull { dao.day(it.toString())?.hrRest }, SleepDetector.median(nights), span.size)
+        }
     }.getOrNull()
+
+    /** The watch's heart rate now ([heartRateNow]); null without slots of the last minutes. For the early night's proof. */
+    fun heartNow(context: Context): HeartRateNow? = heartRateNow(context.applicationContext)
+
+    /** The nights whose usual heart rate counts. */
+    private const val NIGHTS = 7L
 
     /** The places watched in this process; null: none yet (a new process asks for them again). */
     private var fenced: List<Place>? = null
@@ -202,14 +229,42 @@ object PhoneEventsRuntime {
      * Watches the places when they changed (or in a new process), then checks the position once: a place added while
      * standing in it is entered now, not at the next crossing of its edge.
      */
+    @Synchronized
     private fun startGeofences(app: Context) {
         if (Sensing.PLACES !in sensing.supported) return
+        if (locationReceiver == null) runCatching {
+            // Location turned back on: places Android dropped while it was off are watched again.
+            locationReceiver = register(app, IntentFilter(android.location.LocationManager.PROVIDERS_CHANGED_ACTION)) { onLocationChanged(app) }
+        }
         val places = PhonePlaces.of(app).all()
         if (places == fenced) return
         fenced = places
         sensing.watchPlaces(app, places, { placePending(app, it) },
-            onRefused = { fenced = null; AppLog.log(LogSource.App, "Phone events: geofences refused: $it") },
+            onRefused = { synchronized(this) { fenced = null }; AppLog.log(LogSource.App, "Phone events: geofences refused: $it") },
             done = { if (places.isNotEmpty()) checkPosition(app, places) })
+    }
+
+    /** Listens for location turned on again while Home and areas are on ([startGeofences]). */
+    private var locationReceiver: BroadcastReceiver? = null
+
+    @Synchronized
+    private fun onLocationChanged(app: Context) {
+        if (fenced != null || !settings(app).state(PhoneSource.HOME).on) return
+        val on = runCatching { app.getSystemService(android.location.LocationManager::class.java)?.isLocationEnabled }.getOrNull()
+        if (on == false) return
+        AppLog.log(LogSource.App, "Phone events: location is on again, Home and areas watched again")
+        startGeofences(app)
+    }
+
+    /**
+     * Android dropped the watched places ([why]: location turned off, Play services restarted): they are asked for again
+     * now, and when that is refused (location still off) once location is back or at the next [apply].
+     */
+    @Synchronized
+    private fun lostGeofences(app: Context, why: String) {
+        fenced = null
+        AppLog.log(LogSource.App, "Phone events: geofence error $why: Home and areas watched again")
+        runCatching { startGeofences(app) }.onFailure { AppLog.log(LogSource.App, "Phone events: Home and areas could not be watched again: ${it.message}") }
     }
 
     /** One current position against [places]: entered where it is inside, left where it is clearly outside one it was in. */
@@ -253,6 +308,8 @@ object PhoneEventsRuntime {
     /** A sleep intent for [PhoneEventsReceiver]: read on a worker (the heart rate is in the database), [done] after. */
     internal fun onSleepIntent(app: Context, i: Intent, done: () -> Unit) {
         if (!settings(app).state(PhoneSource.SLEEP).on) return done()
+        // The wake-up's state is read through it ([sleep]), also when the receiver started the process.
+        if (this.app == null) this.app = app.applicationContext
         scope.launch(Dispatchers.IO) {
             try { onSleep(app, i) } catch (e: Exception) { AppLog.log(LogSource.App, "Phone events: sleep: ${e.message}") } finally { done() }
         }
@@ -277,7 +334,7 @@ object PhoneEventsRuntime {
                     when (it) {
                         is Sensed.PlaceCrossed -> PhoneSignals.crossing(it.id, it.entered, places::name, PhoneFacts::inside) { line -> AppLog.log(LogSource.App, line) }
                             ?.let { (k, fields) -> PhoneFacts.post(k, fields) }
-                        is Sensed.Problem -> AppLog.log(LogSource.App, "Phone events: geofence error ${it.message}")
+                        is Sensed.Problem -> lostGeofences(app, it.message)
                         else -> Unit
                     }
                 }

@@ -18,6 +18,7 @@ import io.github.excusemi.pulsesquared.plugin.api.PluginStatus
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchPlugin
 import io.github.excusemi.pulsesquared.plugins.AppPluginHost
+import io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider
 import io.mockk.mockk
 import java.util.Locale
 import java.util.concurrent.Executor

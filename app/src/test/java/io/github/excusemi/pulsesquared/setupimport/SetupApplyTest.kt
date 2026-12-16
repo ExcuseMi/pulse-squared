@@ -1,23 +1,11 @@
 package io.github.excusemi.pulsesquared.setupimport
 
 import io.github.excusemi.pulsesquared.conditions.Condition
-import io.github.excusemi.pulsesquared.conditions.WhenFeature
-import io.github.excusemi.pulsesquared.conditions.WhenStore
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
-import io.github.excusemi.pulsesquared.providers.core.ActionStep
-import io.github.excusemi.pulsesquared.providers.core.Binding
-import io.github.excusemi.pulsesquared.providers.core.BindingStore
-import io.github.excusemi.pulsesquared.providers.core.SourceStore
-import io.github.excusemi.pulsesquared.providers.core.Trigger
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 import io.github.excusemi.pulsesquared.routines.WhileStore
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import io.github.excusemi.pulsesquared.watch.WatchStore
-import io.github.excusemi.pulsesquared.watchbutton.ButtonPlan
-import io.github.excusemi.pulsesquared.watchbutton.ButtonStep
-import io.github.excusemi.pulsesquared.watchbutton.ButtonStepRules
-import io.github.excusemi.pulsesquared.watchbutton.WatchButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** Applying an import onto the app's own stores: routines, their rules, places, settings routines, the button; undo; all or nothing. */
+/** Applying an import onto the app's own stores: places, settings routines, alert patterns; undo; all or nothing. */
 class SetupApplyTest {
     class Mem : KeyValueStore {
         val m = HashMap<String, String>()
@@ -43,18 +31,15 @@ class SetupApplyTest {
 
     private fun state() = SetupImportTestState.of(store, places, "W1", newId = { "area:new${++ids}" })
 
-    private val file = """{"pulse_squared_import":1,
+    private val file = """{"pulse_squared_import":2,
         "places":[{"name":"Gym","lat":50.1,"lon":4.2}],
-        "routines":[{"name":"Gym time","on":true,"trigger":{"type":"area_entered","place":"Gym"},"only_when":[{"type":"in_place","place":"Gym","not":true}],
-          "steps":[{"type":"watch_message","title":"Gym","text":"Go"}]},
-          {"trigger":{"type":"woke_up"},"steps":[{"type":"buzz_watch","pattern":"urgent"}]}],
-        "watch_settings":[{"name":"Watch light","on":true,"settings":["auto_light"],"cases":[{"only_when":[{"type":"dark"}],"values":{"auto_light":"on"}}],"otherwise":{"auto_light":"off"}}],
-        "watch_button":{"mode":"add","steps":[{"type":"buzz_watch","only_when":[{"type":"asleep","not":true}]}]}}"""
+        "watch_settings":[{"name":"Watch light","on":true,"settings":["auto_light"],"cases":[{"only_when":[{"type":"dark"},{"type":"in_place","place":"Gym","not":true}],"values":{"auto_light":"on"}}],"otherwise":{"auto_light":"off"}}],
+        "alert_patterns":{"during_dnd":{"normal":"list"}}}"""
 
     private fun plan(text: String = file) = (SetupFormat.read(text, state()) as SetupRead.Ok).plan
 
     @Test fun theAlertPatternsChoicesForDoNotDisturbGoInAndAreUndone() {
-        val p = plan("""{"pulse_squared_import":1,"alert_patterns":{"during_dnd":{"Important":"list"},"vibrate_only_during_dnd":true}}""")
+        val p = plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":{"Important":"list"},"vibrate_only_during_dnd":true}}""")
         assertEquals(listOf(SetupChange.AlertPatterns(1, mapOf("important" to "list"), true)), p.changes)
         val u = SetupApply(kv, places).apply(p, p.all())
         val b = io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv)
@@ -64,12 +49,23 @@ class SetupApplyTest {
         assertTrue(b.dndChoices().isEmpty())
         assertFalse(b.vibrateOnlyInDnd())
         // An own pattern or another key: the part is left out whole.
-        assertEquals(SkipWhy.BAD_VALUE, plan("""{"pulse_squared_import":1,"alert_patterns":{"during_dnd":{"normal":"own:x"}}}""").skipped.single().why)
-        assertEquals(SkipWhy.UNKNOWN_PART, plan("""{"pulse_squared_import":1,"alert_patterns":{"gap":"slow"}}""").skipped.single().why)
+        assertEquals(SkipWhy.BAD_VALUE, plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":{"normal":"own:x"}}}""").skipped.single().why)
+        assertEquals(SkipWhy.UNKNOWN_PART, plan("""{"pulse_squared_import":2,"alert_patterns":{"gap":"slow"}}""").skipped.single().why)
+    }
+
+    /** A routine from a file without a summary gets its sentence (or its readable name) as one; a file's own stays. */
+    @Test fun anImportedRoutineKeepsASummaryForWhileItsPluginIsGone() {
+        val routines = io.github.excusemi.pulsesquared.routine.store.RoutineStore(kotlin.io.path.createTempFile("routines", ".json").toFile().also { it.delete() })
+        val call = io.github.excusemi.pulsesquared.routine.model.Call("js:tides/high_water")
+        val bare = io.github.excusemi.pulsesquared.routine.model.Routine("rtide", trigger = call)
+        val own = bare.copy(id = "rown", summary = "When the tide is high")
+        val p = SetupPlan(null, null, listOf(SetupChange.RoutineChange(1, bare, null, emptySet()), SetupChange.RoutineChange(2, own, null, emptySet())), emptyList())
+        SetupApply(kv, places, routines) { r -> "Tides: " + r.trigger.id }.apply(p, p.all())
+        assertEquals("Tides: high_water", routines.get("rtide")!!.summary)
+        assertEquals("When the tide is high", routines.get("rown")!!.summary)
     }
 
     @Test fun everyPartLandsWhereThePagesKeepIt() {
-        BindingStore(store).put(Binding("b1", Trigger(TriggerKind.HOME_LEFT), listOf(ActionStep("app:automations/buzz_watch"))))
         val p = plan()
         assertEquals(emptyList<Skipped>(), p.skipped)
         val u = SetupApply(kv, places).apply(p, p.all())
@@ -77,34 +73,18 @@ class SetupApplyTest {
 
         assertEquals(listOf("Gym"), places.areas().map { it.name })
         val gym = places.areas().single()
-        val bindings = BindingStore(store).all()
-        assertEquals(listOf("b1", "b2", "b3"), bindings.map { it.id })
-        assertEquals(listOf("b2", "b3"), u.routines)
-        val b2 = bindings[1]
-        assertEquals(Trigger(TriggerKind.AREA_ENTERED, "Gym"), b2.trigger)
-        assertEquals(SourceStore.ALL, b2.watch)
-        assertTrue(b2.on)
-        assertFalse(bindings[2].on)
-        val rule = WhenStore(store).saved(SourceStore.ALL, WhenFeature.BINDING, Binding.scopeOf("b2"))!!
-        assertTrue(rule.on)
-        assertEquals(listOf(Condition.InArea(gym.id, io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN)), rule.custom.conditions)
-        assertNull(WhenStore(store).saved(SourceStore.ALL, WhenFeature.BINDING, Binding.scopeOf("b3")))
 
         val light = WhileStore(store).all("W1").single()
         assertEquals("w1", light.id)
         assertEquals("Watch light", light.name)
         assertTrue(light.on)
+        assertEquals(Condition.InArea(gym.id, io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN), light.cases.rules.single().rule.conditions.last())
 
-        val button = ButtonPlan.decode(store.get("W1", WatchButton.KEY)?.value)
-        assertEquals(ButtonStep.Ring, button.steps[0])
-        val buzz = button.steps[1] as ButtonStep.Action
-        assertEquals("app:automations/buzz_watch", buzz.step.action)
-        assertTrue(WhenStore(store).saved("W1", WhenFeature.BUTTON_STEP, ButtonStepRules.scopeOf(buzz))!!.custom.conditions.single() is Condition.Asleep)
+        assertEquals(mapOf("normal" to "list"), io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv).dndChoices())
     }
 
     @Test fun undoPutsEverythingBack() {
         places.setHome(50.0, 4.0)
-        BindingStore(store).put(Binding("b1", Trigger(TriggerKind.HOME_LEFT), listOf(ActionStep("app:automations/buzz_watch"))))
         val before = HashMap(kv.m)
         val placesBefore = places.all()
         val apply = SetupApply(kv, places)
@@ -117,19 +97,18 @@ class SetupApplyTest {
 
     @Test fun onlyTheTickedChangesGoIn() {
         val p = plan()
-        val routineOnly = p.changes.filterIsInstance<SetupChange.Routine>().last().id
-        SetupApply(kv, places).apply(p, setOf(routineOnly))
-        assertEquals(1, BindingStore(store).all().size)
+        val patternsOnly = p.changes.filterIsInstance<SetupChange.AlertPatterns>().single().id
+        SetupApply(kv, places).apply(p, setOf(patternsOnly))
+        assertEquals(mapOf("normal" to "list"), io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv).dndChoices())
         assertEquals(emptyList<Place>(), places.all())
         assertTrue(WhileStore(store).all("W1").isEmpty())
-        assertNull(store.get("W1", WatchButton.KEY))
     }
 
     @Test fun aFailureHalfWayChangesNothing() {
         val before = HashMap(kv.m)
         val p = plan()
-        // The button's store write fails after the places, routines and settings went in.
-        kv.failOn = WatchButton.KEY
+        // The alert patterns' store write fails after the places and the settings routine went in.
+        kv.failOn = io.github.excusemi.pulsesquared.notifications.BuzzPatterns.DND_KEY
         try {
             SetupApply(kv, places).apply(p, p.all())
             fail("no failure")
@@ -143,19 +122,37 @@ class SetupApplyTest {
     @Test fun aSettingsRoutineChangedKeepsItsId() {
         WhileStore(store).put("W1", io.github.excusemi.pulsesquared.routines.WhileRoutine("light", "Old light", listOf("auto_light"),
             io.github.excusemi.pulsesquared.conditions.ValueRules(emptyList(), mapOf("auto_light" to "off"))))
-        val p = plan(""" {"pulse_squared_import":1,"watch_settings":[{"name":"Watch light","settings":["auto_light"],"cases":[{"only_when":[{"type":"dark"}],"values":{"auto_light":"on"}}]}]}""")
+        val p = plan(""" {"pulse_squared_import":2,"watch_settings":[{"name":"Watch light","settings":["auto_light"],"cases":[{"only_when":[{"type":"dark"}],"values":{"auto_light":"on"}}]}]}""")
         SetupApply(kv, places).apply(p, p.all())
         val r = WhileStore(store).all("W1").single()
         assertEquals("light", r.id)
         assertEquals("Watch light", r.name)
         assertFalse(r.on)
     }
+
+    @Test fun aWatchSoundRoutineBecomesTheAppsSoundRoutine() {
+        val p = plan(""" {"pulse_squared_import":2,"watch_settings":[{"name":"Watch sound","on":true,"settings":["notification_sound_mode","notification_vibration_mode"],
+            "cases":[{"only_when":[{"type":"dnd"}],"values":{"notification_sound_mode":"off","notification_vibration_mode":"on"}}],
+            "otherwise":{"notification_sound_mode":"custom_per_event","notification_vibration_mode":"custom_per_event"}}]}""")
+        assertEquals(emptyList<Skipped>(), p.skipped)
+        SetupApply(kv, places).apply(p, p.all())
+        val all = WhileStore(store).all("W1")
+        val r = io.github.excusemi.pulsesquared.routines.SubjectRoutines.owner(all, io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject.SOUND)!!
+        assertEquals(io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject.SOUND.id, r.id)
+        assertEquals(listOf(Condition.Dnd()), r.cases.rules.single().rule.conditions)
+        assertEquals(mapOf("notification_sound_mode" to "off", "notification_vibration_mode" to "on"), r.cases.rules.single().value)
+        assertEquals(mapOf("notification_sound_mode" to "custom_per_event", "notification_vibration_mode" to "custom_per_event"), r.cases.otherwise)
+        // Imported again: the same routine changed, not a second one.
+        val again = plan(""" {"pulse_squared_import":2,"watch_settings":[{"name":"Watch sound","settings":["notification_sound_mode","notification_vibration_mode"],
+            "cases":[{"only_when":[{"type":"asleep"}],"values":{"notification_sound_mode":"off","notification_vibration_mode":"off"}}]}]}""")
+        SetupApply(kv, places).apply(again, again.all())
+        assertEquals(listOf("sound"), WhileStore(store).all("W1").map { it.id })
+    }
 }
 
 /** The state an import is read against, from the test's stores. */
 object SetupImportTestState {
-    fun of(store: WatchStore, places: PhonePlaces, watch: String?, newId: () -> String, ready: Map<String, Boolean> = emptyMap(), ha: Boolean = false) = SetupState(
-        places = places.all(), watch = watch, watchRoutines = watch?.let { WhileStore(store).all(it) }.orEmpty(),
-        button = ButtonPlan.decode(watch?.let { store.get(it, WatchButton.KEY)?.value }), ways = ready, homeAssistantReady = ha, newPlaceId = newId,
+    fun of(store: WatchStore, places: PhonePlaces, watch: String?, newId: () -> String) = SetupState(
+        places = places.all(), watch = watch, watchRoutines = watch?.let { WhileStore(store).all(it) }.orEmpty(), newPlaceId = newId,
     )
 }

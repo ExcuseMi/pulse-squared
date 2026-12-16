@@ -43,7 +43,7 @@ object WaypointsAndroid {
             locate = { LastSeenAndroid.fix(c, staleOk = false) },
             places = { PhonePlaces.of(c).all() },
             street = { lat, lon -> LastSeenAndroid.street(c, lat, lon) },
-            buzz = { ok -> io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.buzzResult(c, target, ok, title(ok), c.getString(R.string.wp_action)) },
+            buzz = { ok -> io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, ok, title(ok), c.getString(R.string.wp_action)) },
             log = { AppLog.log(LogSource.App, it) },
         ).save()
     }

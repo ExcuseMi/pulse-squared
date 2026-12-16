@@ -34,6 +34,7 @@ import io.github.excusemi.pulsesquared.battery.BatteryView
 import io.github.excusemi.pulsesquared.battery.Charging
 import io.github.excusemi.pulsesquared.battery.ChargingInfo
 import io.github.excusemi.pulsesquared.battery.SolarBattery
+import io.github.excusemi.pulsesquared.battery.BatteryScale
 import io.github.excusemi.pulsesquared.battery.SolarStatus
 import io.github.excusemi.pulsesquared.battery.BatteryDirection
 import io.github.excusemi.pulsesquared.battery.BatteryDrainChart
@@ -92,7 +93,6 @@ data class BatteryPageUi(
 
 const val BATTERY_STATUS_TAG = "battery-status"
 const val BATTERY_LEVEL_CHART_TAG = "battery-level-chart"
-const val BATTERY_CABLE_TAG = "battery-cable"
 
 /** "Kept charged by light", "Lower than usual: give it some light", ...; a watch with a cable may be charged too. */
 fun solarStatusText(res: android.content.res.Resources, status: SolarStatus, cable: Boolean): String = res.getString(when (status) {
@@ -109,7 +109,7 @@ const val BATTERY_DRAIN_TREND_TAG = "battery-drain-trend"
 
 /** "about 6%" or "under 1%": never finer than whole points, the levels some watches report are coarse. */
 fun drainText(res: android.content.res.Resources, perDay: Double): String =
-    BatteryTrend.whole(perDay).let { if (it < 1) res.getString(R.string.battery_drain_under_one) else res.getString(R.string.battery_drain_about, it) }
+    BatteryTrend.whole(perDay).let { if (it < 1) res.getString(R.string.battery_drain_under_one, *emptyArray<Any>()) else res.getString(R.string.battery_drain_about, it) }
 
 /** "About 6% per day, up from about 4% last month"; null without enough measured. */
 fun drainTrendText(res: android.content.res.Resources, t: BatteryTrend?): String? {
@@ -180,23 +180,21 @@ fun BatteryContent(
         GroupCard(rows = listOf { CardBlock {
             val now = ui.now
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val color = now?.let { batteryColor(it.level) } ?: MaterialTheme.colorScheme.onSurface
+                // The H5600 family: a larger glyph is the level (no words), the status line the only text.
+                val glyphOnly = now?.steps == true
                 if (now != null) {
-                    BatteryGlyph(now.percent, color, width = 40.dp)
-                    Spacer(Modifier.width(14.dp))
+                    BatteryGlyph(now, if (glyphOnly) Modifier.testTag("battery-level") else Modifier, width = 40.dp,
+                        description = if (glyphOnly) batterySpoken(now.percent, true) else null)
+                    Spacer(Modifier.width(if (glyphOnly) 16.dp else 14.dp))
                 }
                 Column {
-                    Text(now?.let { io.github.excusemi.pulsesquared.battery.BatteryTexts.percent(androidx.compose.ui.platform.LocalContext.current.resources, it) } ?: "--", style = SwType.big, color = color, modifier = Modifier.testTag("battery-level"))
+                    // The level in ink, its colour on the glyph only.
+                    if (!glyphOnly) Text(now?.let { BatteryTexts.level(res, it) } ?: "--", style = SwType.big, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("battery-level"))
                     if (ui.view == BatteryView.LEVEL) {
-                        // Solar and cable (the GBX-H5600): it still needs its cable, so its days left show too.
-                        val left = if (cable) BatteryTexts.left(res, now?.life) else null
-                        // Days left and "Kept charged by light" say opposite things: with days left only a warning shows.
-                        solarStatus?.takeIf { left == null || it != SolarStatus.STEADY }?.let {
+                        // Light keeps it up (solar, or solar and cable): how the level stands, never days left.
+                        solarStatus?.let {
                             Text(solarStatusText(res, it, cable), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(BATTERY_STATUS_TAG))
-                        }
-                        left?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.testTag("battery-life"))
                         }
                     } else (BatteryTexts.left(res, now?.life) ?: BatteryTexts.life(res, now?.life))?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.testTag("battery-life"))
@@ -347,26 +345,29 @@ private fun temperatureTitle(chart: TemperatureChart, zone: ZoneId, locale: java
     return stringResource(R.string.battery_temperature_since, text)
 }
 
-/** "Notify when almost empty": a watch with an estimate of its days left (not one that light alone keeps charged). */
+/** "Notify when almost empty": by the days left, or by the level for a solar and cable watch (1 bar or Low). */
 @Composable
 private fun SoonSwitch(ui: BatteryPageUi, onNotify: (Boolean) -> Unit) {
     SectionLabel(stringResource(R.string.battery_notification))
+    val sub = if (ui.chargingNow?.charging == Charging.SOLAR_USB) R.string.battery_soon_sub_level else R.string.battery_soon_sub
     GroupCard(rows = listOf {
-        SettingSwitchRow(RowText(stringResource(R.string.battery_soon_title), stringResource(R.string.battery_soon_sub)), ui.notify, onNotify)
+        SettingSwitchRow(RowText(stringResource(R.string.battery_soon_title), stringResource(sub)), ui.notify, onNotify)
     })
 }
 
 /**
- * The level over time of a watch that light keeps charged: a line of each day's level over 30, 90 or 365 days, the
- * days charged by cable as rings (solar and cable), and why there is no drain.
+ * The level over time of a watch that light keeps charged: a line of each day's level over 30, 90 or 365 days (on the
+ * watch's own scale for the H5600 family: Low, 1 to 4, High), and why there is no drain.
  */
 @Composable
 private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color) {
     val locale = LocalConfiguration.current.locales[0]
     val today = Instant.ofEpochMilli(ui.nowMs).atZone(zone).toLocalDate()
     val cable = ui.chargingNow?.charging == Charging.SOLAR_USB
+    val steps = ui.now?.steps == true
+    val res = LocalContext.current.resources
     var n by rememberSaveable { mutableIntStateOf(DRAIN_RANGES.first()) }
-    val chart = remember(ui.days, today, n, locale, cable) { BatteryLevelChart.of(ui.days, today, n, locale, cable) }
+    val chart = remember(ui.days, today, n, locale, steps) { BatteryLevelChart.of(ui.days, today, n, locale, steps) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DRAIN_RANGES.forEach { d -> SwChip(androidx.compose.ui.res.pluralStringResource(R.plurals.battery_range_days, d, d), n == d) { n = d } }
     }
@@ -374,41 +375,26 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color) {
         Column(Modifier.testTag(BATTERY_EMPTY_TAG)) { EmptyLine(stringResource(R.string.battery_no_readings)) }
     } else {
         val line = MaterialTheme.colorScheme.primary
-        val ring = MaterialTheme.colorScheme.onSurface
         val zoom = io.github.excusemi.pulsesquared.ui.health.history.rememberChartZoom(n)
         val from = today.minusDays(n - 1L)
         HistoryChart(
             listOf(ChartSeries(chart.level, line)),
             ChartKind.LINES,
-            ChartAxes("%", chart.labels),
+            // The H5600's steps: a line at each, named as the watch names it (Low, 1 to 4, High); CHG is never kept.
+            if (steps) ChartAxes("", chart.labels, yFormat = { v, _ -> BatteryScale.axis(res, Math.round(v)) }, yStep = 1f) else ChartAxes("%", chart.labels),
             modifier = Modifier.testTag(BATTERY_LEVEL_CHART_TAG),
             grid = MaterialTheme.colorScheme.outlineVariant,
             gapColor = Color.Transparent,
             dots = false,
-            marks = chart.cable.map { (i, v) -> ChartMark(i, v, "", ring) },
             height = 180.dp,
-            range = 0f to 100f,
+            range = if (steps) BatteryScale.LOW.toFloat() to BatteryScale.HIGH.toFloat() else 0f to 100f,
             zoom = zoom,
             time = io.github.excusemi.pulsesquared.ui.health.history.ChartTime(zone, locale, io.github.excusemi.pulsesquared.i18n.hour24()) { i ->
                 from.plusDays(i.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
             },
         )
-        if (cable) {
-            val legend = listOf(stringResource(R.string.battery_legend_level) to line, stringResource(R.string.battery_legend_cable) to ring)
-            ChartLegend(legend, Modifier.testTag(BATTERY_CABLE_TAG))
-            val last = SolarBattery.cableCharges(ui.days).lastOrNull()
-            val text = last?.let { stringResource(R.string.battery_cable_last, it.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.DAY_MONTH)).trimEnd('.')) }
-                ?: stringResource(R.string.battery_cable_none)
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
     }
-    // A cable watch with days left at the top: the note does not say there are none.
-    val note = when {
-        !cable -> R.string.battery_solar_note
-        BatteryTexts.left(LocalContext.current.resources, ui.now?.life) != null -> R.string.battery_solar_note_cable_left
-        else -> R.string.battery_solar_note_cable
-    }
-    Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = muted)
+    Text(stringResource(if (cable) R.string.battery_solar_note_cable else R.string.battery_solar_note), style = MaterialTheme.typography.bodySmall, color = muted)
 }
 
 /** The drain per day: the trend in words, the bars of the chosen range with the average across them, and what they leave out. */

@@ -6,6 +6,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +57,10 @@ private sealed interface DataStep {
     data object Busy : DataStep
     data class Preview(val content: AppDataContent) : DataStep
     data class Message(val text: String) : DataStep
+    /** The full backup's warning and password, before the file is picked. */
+    data object FullAsk : DataStep
+    /** A full backup picked for a restore: its password first; [wrong] after a password that did not open it. */
+    class Unlock(val locked: ArchiveRead.Locked, val wrong: Boolean = false) : DataStep
 }
 
 /**
@@ -68,6 +77,9 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
     val newer = stringResource(R.string.data_import_newer)
     val notOurs = stringResource(R.string.data_import_not_ours)
     val imported = stringResource(R.string.data_imported)
+    val fullExported = stringResource(R.string.data_full_exported)
+    // The password of the full backup between its dialog and the file picked; cleared once written.
+    var fullPassword by remember { mutableStateOf<CharArray?>(null) }
 
     fun run(block: suspend () -> DataStep) {
         step = DataStep.Busy
@@ -84,14 +96,22 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AppDataArchive.MIME)) { uri ->
         if (uri != null) run { AppDataFiles.export(context, uri); DataStep.Message(exported) }
     }
+    val createFull = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(io.github.excusemi.pulsesquared.backup.FullBackup.MIME)) { uri ->
+        val password = fullPassword
+        fullPassword = null
+        if (uri != null && password != null) run {
+            try { AppDataFiles.export(context, uri, password) } finally { password.fill(' ') }
+            DataStep.Message(fullExported)
+        } else password?.fill(' ')
+    }
+    fun readStep(r: ArchiveRead): DataStep = when (r) {
+        is ArchiveRead.Ok -> DataStep.Preview(r.content)
+        is ArchiveRead.Newer -> DataStep.Message(newer.format(r.format))
+        ArchiveRead.NotOurs, ArchiveRead.WrongPassword -> DataStep.Message(notOurs)
+        is ArchiveRead.Locked -> DataStep.Unlock(r)
+    }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) run {
-            when (val r = AppDataFiles.read(context, uri)) {
-                is ArchiveRead.Ok -> DataStep.Preview(r.content)
-                is ArchiveRead.Newer -> DataStep.Message(newer.format(r.format))
-                ArchiveRead.NotOurs -> DataStep.Message(notOurs)
-            }
-        }
+        if (uri != null) run { readStep(AppDataFiles.read(context, uri)) }
     }
 
     val busy = step == DataStep.Busy
@@ -113,6 +133,7 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
         healthConnect = healthConnect,
         onExport = { if (!busy) create.launch(AppDataArchive.fileName(LocalDate.now().toString())) },
         onImport = { if (!busy) open.launch(arrayOf(AppDataArchive.MIME, "application/octet-stream")) },
+        onFullExport = { if (!busy) step = DataStep.FullAsk },
         onExportHistory = share(noHistory) { io.github.excusemi.pulsesquared.ui.health.history.HistoryShare.share(context, it) },
         onExportWorkouts = share(noWorkouts) { io.github.excusemi.pulsesquared.ui.health.history.WorkoutShare.share(context, it) },
         onSetupImport = { askingSetup = true },
@@ -140,11 +161,73 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
         is DataStep.Preview -> ImportPreviewDialog(s.content, onCancel = { step = DataStep.Idle }) { modes ->
             run { AppDataFiles.import(context, s.content, modes); DataStep.Message(imported) }
         }
+        DataStep.FullAsk -> FullBackupDialog(onCancel = { step = DataStep.Idle }) { password ->
+            fullPassword = password
+            step = DataStep.Idle
+            createFull.launch(io.github.excusemi.pulsesquared.backup.FullBackup.fileName(LocalDate.now().toString()))
+        }
+        is DataStep.Unlock -> UnlockDialog(s.wrong, onCancel = { step = DataStep.Idle }) { password ->
+            run {
+                val r = try { AppDataFiles.unlock(s.locked, password) } finally { password.fill(' ') }
+                if (r == ArchiveRead.WrongPassword) DataStep.Unlock(s.locked, wrong = true) else readStep(r)
+            }
+        }
         is DataStep.Message -> SwDialog(null, onDismiss = { step = DataStep.Idle }, confirm = stringResource(R.string.ok), onConfirm = { step = DataStep.Idle }) {
             Text(s.text, style = MaterialTheme.typography.bodyMedium)
         }
         else -> Unit
     }
+}
+
+/**
+ * Restore from a backup as Settings > Your data > Restore does it (pick the file, its preview, Import), from another
+ * page: returns what starts it; its dialogs show where this is called. [onImported] after an import.
+ */
+@Composable
+fun rememberRestoreFromBackup(onImported: () -> Unit = {}): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var step by remember { mutableStateOf<DataStep>(DataStep.Idle) }
+    val failed = stringResource(R.string.data_failed)
+    val newer = stringResource(R.string.data_import_newer)
+    val notOurs = stringResource(R.string.data_import_not_ours)
+    val imported = stringResource(R.string.data_imported)
+    fun run(block: suspend () -> DataStep) {
+        step = DataStep.Busy
+        scope.launch {
+            step = try {
+                withContext(Dispatchers.IO) { block() }
+            } catch (t: Throwable) {
+                Timber.w(t, "Restore of the app data failed")
+                DataStep.Message(failed.format(t.javaClass.simpleName))
+            }
+        }
+    }
+    fun readStep(r: ArchiveRead): DataStep = when (r) {
+        is ArchiveRead.Ok -> DataStep.Preview(r.content)
+        is ArchiveRead.Newer -> DataStep.Message(newer.format(r.format))
+        ArchiveRead.NotOurs, ArchiveRead.WrongPassword -> DataStep.Message(notOurs)
+        is ArchiveRead.Locked -> DataStep.Unlock(r)
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) run { readStep(AppDataFiles.read(context, uri)) }
+    }
+    when (val s = step) {
+        is DataStep.Preview -> ImportPreviewDialog(s.content, onCancel = { step = DataStep.Idle }) { modes ->
+            run { AppDataFiles.import(context, s.content, modes); onImported(); DataStep.Message(imported) }
+        }
+        is DataStep.Unlock -> UnlockDialog(s.wrong, onCancel = { step = DataStep.Idle }) { password ->
+            run {
+                val r = try { AppDataFiles.unlock(s.locked, password) } finally { password.fill(' ') }
+                if (r == ArchiveRead.WrongPassword) DataStep.Unlock(s.locked, wrong = true) else readStep(r)
+            }
+        }
+        is DataStep.Message -> SwDialog(null, onDismiss = { step = DataStep.Idle }, confirm = stringResource(R.string.ok), onConfirm = { step = DataStep.Idle }) {
+            Text(s.text, style = MaterialTheme.typography.bodyMedium)
+        }
+        else -> Unit
+    }
+    return { if (step != DataStep.Busy) open.launch(arrayOf(AppDataArchive.MIME, "application/octet-stream")) }
 }
 
 /** The rows of Your data: Health Connect, Back up, Restore, then the exports of the history and the workouts (null: not shown). */
@@ -154,6 +237,7 @@ internal fun DataTransferRows(
     onExportHistory: ((json: Boolean) -> Unit)? = null, onExportWorkouts: ((json: Boolean) -> Unit)? = null,
     onSetupImport: (() -> Unit)? = null, onCopyDocLink: (() -> Unit)? = null,
     healthConnect: (@Composable () -> Unit)? = null,
+    onFullExport: (() -> Unit)? = null,
 ) {
     // One Export row: it asks what (history or workouts) and how (CSV or JSON).
     var asking by remember { mutableStateOf(false) }
@@ -166,6 +250,10 @@ internal fun DataTransferRows(
     GroupCard(title = stringResource(R.string.data_section), rows = listOfNotNull<@Composable () -> Unit>(
         healthConnect,
         { SwListRow(stringResource(R.string.data_export), subtitle = stringResource(R.string.data_export_line), icon = androidx.compose.material.icons.Icons.Filled.Backup, onClick = onExport, modifier = Modifier.searchTarget("settings/backup")) },
+        onFullExport?.let { go -> {
+            SwListRow(stringResource(R.string.data_full_export), subtitle = stringResource(R.string.data_full_export_line), icon = androidx.compose.material.icons.Icons.Filled.Lock,
+                onClick = go, modifier = Modifier.testTag(FULL_BACKUP_ROW_TAG).searchTarget("settings/full-backup"))
+        } },
         { SwListRow(stringResource(R.string.data_import), subtitle = stringResource(R.string.data_import_line), icon = androidx.compose.material.icons.Icons.Filled.Restore, onClick = onImport, modifier = Modifier.searchTarget("settings/restore")) },
         onSetupImport?.let { go -> {
             SwListRow(stringResource(R.string.si_row), subtitle = stringResource(R.string.si_row_line), icon = androidx.compose.material.icons.Icons.Filled.PlaylistAdd,
@@ -183,6 +271,83 @@ internal fun DataTransferRows(
 
 const val EXPORT_ROW_TAG = "export-data"
 const val SETUP_IMPORT_ROW_TAG = "setup-import"
+const val FULL_BACKUP_ROW_TAG = "full-backup"
+
+/**
+ * Full backup: what the file holds (passwords and links, so a restore needs nothing entered again) and a password
+ * typed twice that seals it. The password goes to [onGo] once both are the same and long enough.
+ */
+@Composable
+internal fun FullBackupDialog(onCancel: () -> Unit, onGo: (CharArray) -> Unit) {
+    var first by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    SwDialog(
+        title = stringResource(R.string.data_full_title), onDismiss = onCancel,
+        confirm = stringResource(R.string.data_full_go), onConfirm = { onGo(first.toCharArray()) }, confirmEnabled = fullPasswordOk(first, again),
+        dismiss = stringResource(R.string.cancel),
+    ) { FullBackupForm(first, { first = it }, again, { again = it }) }
+}
+
+/** The full backup's password may seal the file: long enough and typed the same twice. Pure. */
+internal fun fullPasswordOk(first: String, again: String): Boolean =
+    first.length >= io.github.excusemi.pulsesquared.backup.FullBackup.MIN_PASSWORD && again == first
+
+/** The full backup dialog's body: the warning, what a restore brings back, the password twice. */
+@Composable
+internal fun FullBackupForm(first: String, onFirst: (String) -> Unit, again: String, onAgain: (String) -> Unit) {
+    val short = first.length < io.github.excusemi.pulsesquared.backup.FullBackup.MIN_PASSWORD
+    Column(Modifier.verticalScroll(rememberScrollState()).testTag("full-backup-dialog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WarningLine(stringResource(R.string.data_full_warning))
+        Text(stringResource(R.string.data_full_what), style = MaterialTheme.typography.bodySmall)
+        PasswordField(first, onFirst, stringResource(R.string.data_full_password), "full-password",
+            stringResource(R.string.data_full_password_short).takeIf { short && first.isNotEmpty() })
+        PasswordField(again, onAgain, stringResource(R.string.data_full_password_again), "full-password-again",
+            stringResource(R.string.data_full_password_differ).takeIf { again.isNotEmpty() && again != first })
+    }
+}
+
+/** A full backup picked for a restore: its password; [wrong] after one that did not open it. */
+@Composable
+internal fun UnlockDialog(wrong: Boolean, onCancel: () -> Unit, onOpen: (CharArray) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    SwDialog(
+        title = stringResource(R.string.data_full_unlock_title), onDismiss = onCancel,
+        confirm = stringResource(R.string.data_full_open), onConfirm = { onOpen(password.toCharArray()) }, confirmEnabled = password.isNotEmpty(),
+        dismiss = stringResource(R.string.cancel),
+    ) { UnlockForm(password, { password = it }, wrong) }
+}
+
+/** The restore's password dialog body; [wrong] says the last one did not open the file. */
+@Composable
+internal fun UnlockForm(password: String, onChange: (String) -> Unit, wrong: Boolean) {
+    Column(Modifier.testTag("full-unlock-dialog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.data_full_unlock_note), style = MaterialTheme.typography.bodyMedium)
+        PasswordField(password, onChange, stringResource(R.string.data_full_password), "full-unlock-password",
+            stringResource(R.string.data_full_wrong).takeIf { wrong })
+    }
+}
+
+/** A warning in words: the mark in the error colour, the text in ink. */
+@Composable
+private fun WarningLine(text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Warning, contentDescription = null,
+            tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 2.dp).size(18.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** A password field; [problem] under it in ink with a warning mark. */
+@Composable
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, tag: String, problem: String?) {
+    androidx.compose.material3.OutlinedTextField(
+        value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag(tag),
+        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+        // The problem in ink with a warning mark; the field itself keeps its colours (text carries no colour).
+        supportingText = problem?.let { { WarningLine(it) } },
+    )
+}
 
 /** What a picked file holds, from which app version and date; per watch merge or replace; then Import. */
 @Composable
@@ -214,8 +379,9 @@ internal fun ImportPreviewDialog(content: AppDataContent, onCancel: () -> Unit, 
                     SwChip(stringResource(R.string.data_replace), modes[w.id] == ImportMode.REPLACE) { modes = modes + (w.id to ImportMode.REPLACE) }
                 }
             }
-            Text(stringResource(R.string.data_import_settings, pluralStringResource(R.plurals.data_import_settings_count, m.settings, m.settings),
+            Text(stringResource(if (content.full) R.string.data_full_import_settings else R.string.data_import_settings, pluralStringResource(R.plurals.data_import_settings_count, m.settings, m.settings),
                 pluralStringResource(R.plurals.data_import_js_plugins, m.jsPlugins, m.jsPlugins)), style = MaterialTheme.typography.bodySmall)
+            if (content.full) Text(stringResource(R.string.data_full_import_note), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("full-import-note"))
             if (m.food > 0) Text(pluralStringResource(R.plurals.data_import_food, m.food, m.food), style = MaterialTheme.typography.bodySmall)
             if (m.leftOut.isNotEmpty()) {
                 val names = androidx.compose.runtime.remember { io.github.excusemi.pulsesquared.plugins.PluginNames.all() }

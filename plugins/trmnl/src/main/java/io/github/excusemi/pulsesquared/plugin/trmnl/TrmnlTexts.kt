@@ -43,13 +43,13 @@ internal object TrmnlTexts {
         "status.sent" to "Laatst gestuurd {time}",
         "status.nothing" to "Aan, nog niets gestuurd",
         "plugin.summary" to "Toont de stappen, hartslag en batterij van het horloge op een TRMNL.",
-        "plugin.description" to "Stuurt de stappen, hartslag, batterij en meer van elk horloge naar een eigen plugin op TRMNL, zodat een TRMNL-scherm van e-paper het horloge toont zonder Home Assistant. Het stuurt alleen wat veranderde en blijft onder de limieten die TRMNL voor binnenkomende gegevens stelt.",
-        "plugin.setup_needs" to "Een eigen plugin op TRMNL (Private Plugin, strategie Webhook) en het adres waar die gegevens ontvangt (Webhook URL)",
+        "plugin.description" to "Stuurt de stappen, hartslag, batterij en meer van elk horloge naar een eigen plug-in op TRMNL, zodat een TRMNL-scherm van e-paper het horloge toont zonder Home Assistant. Het stuurt alleen wat veranderde en blijft onder de limieten die TRMNL voor binnenkomende gegevens stelt.",
+        "plugin.setup_needs" to "Een eigen plug-in op TRMNL (Private Plugin, strategie Webhook) en het adres waar die gegevens ontvangt (Webhook URL)",
         "fail.rate_limited" to "te veel verzoeken",
         "fail.refused" to "geweigerd",
         "fail.unavailable" to "niet bereikbaar",
-        "plugin.sends_to.0" to "je eigen plugin op TRMNL (Private Plugin)",
-        "plugin.stores.0" to "de adressen van je TRMNL-plugin (Webhook URL) en wat het laatst gestuurd werd",
+        "plugin.sends_to.0" to "je eigen plug-in op TRMNL (Private Plugin)",
+        "plugin.stores.0" to "de adressen van je TRMNL-plug-in (Webhook URL) en wat het laatst gestuurd werd",
     )
     val TABLE = mapOf("en" to EN, "nl" to NL)
 

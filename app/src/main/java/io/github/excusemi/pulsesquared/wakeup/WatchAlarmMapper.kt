@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.wakeup
 
+import io.github.excusemi.pulsesquared.smartalarm.Mode
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -54,10 +55,133 @@ object WatchAlarmMapper {
 
     /**
      * Whether a read of the watch's wake-up alarms is held for the quiet night ([quiet]), also at a new link: there is
-     * something to read ([reads]), what the app last saw or wrote is already the plan and no write failed. Pure.
+     * something to read ([reads]), what the app last saw or wrote is already the plan and no write failed. [left]: a
+     * backup may be left behind under an earlier id of the watch ([leftBehind]); that one would ring at a time the
+     * plan no longer wants, so the read goes ahead even in the quiet night (the one exception: a wrong alarm is worse
+     * than a read at night). [due]: the hourly check is due ([checkDue]), read also in the quiet night. Pure.
      */
-    fun quietHold(reads: Boolean, quiet: Boolean, want: WatchWant, smart: Held<SmartValue>, backup: Held<SlotValue>, failed: Boolean): Boolean =
-        reads && quiet && !failed && unchanged(want, smart, backup)
+    fun quietHold(reads: Boolean, quiet: Boolean, want: WatchWant, smart: Held<SmartValue>, backup: Held<SlotValue>, failed: Boolean, left: Boolean = false, due: Boolean = false): Boolean =
+        reads && quiet && !failed && !left && !due && unchanged(want, smart, backup)
+
+    /** How often the watch's wake-up alarms are read and compared with the plan, also in the quiet night. */
+    val CHECK_EVERY: Duration = Duration.ofHours(1)
+
+    /**
+     * Whether the hourly check is due: the watch's wake-up alarms were last read at [checkedAt] (null: never, or not
+     * known), at least [CHECK_EVERY] before [now] (a clock set back counts as due). What the app knows may be stale (a
+     * write under another id, an edit it missed), so in the quiet night too an hourly read compares the watch with the
+     * plan: a wrong alarm is worse than a read at night. Pure.
+     */
+    fun checkDue(checkedAt: Instant?, now: Instant): Boolean =
+        checkedAt == null || now.isBefore(checkedAt) || Duration.between(checkedAt, now) >= CHECK_EVERY
+
+    /** How long a full check covers the checks a plan made again asks for, while the plan's alarms stay the same. */
+    val PLAN_CHECK_QUIET: Duration = Duration.ofMinutes(2)
+
+    /**
+     * Whether a check asked for by a plan made again is left out: a full check ([lastAt], for [lastWant]) went through
+     * less than [PLAN_CHECK_QUIET] before [now] and the plan wants the same smart alarm and backup. Not after a failed
+     * write or with backups left to clear. A clock set back does not skip. Pure.
+     */
+    fun planCheckCovered(lastAt: Instant?, lastWant: WatchWant?, now: Instant, want: WatchWant, failed: Boolean, left: Boolean): Boolean =
+        !failed && !left && lastAt != null && lastWant != null && !now.isBefore(lastAt) &&
+            Duration.between(lastAt, now) < PLAN_CHECK_QUIET && lastWant.smart == want.smart && lastWant.backup == want.backup
+
+    /**
+     * The check that covers later plans made again ([planCheckCovered]) once a check for [want] ended at [at]: that
+     * check when it [wentThrough], else none (a failed read or write never counts as checked). Pure.
+     */
+    fun lastCheckAfter(wentThrough: Boolean, at: Instant, want: WatchWant): Pair<Instant, WatchWant>? =
+        if (wentThrough) at to want else null
+
+    /**
+     * The App line after "Wake-up alarms of <watch>: " of a check that broke off: not [read] (the read failed) or not
+     * written, [why] it ran, and [cause] (blank: "the watch did not answer"). Pure.
+     */
+    fun brokenCheckLine(read: Boolean, why: String, cause: String): String {
+        val c = cause.trim().trimEnd('.').ifBlank { "the watch did not answer" }
+        val shown = if (c.length > 1 && c[1].isLowerCase()) c.replaceFirstChar { it.lowercaseChar() } else c
+        return (if (read) "not read" else "not written") + " ($why): $shown, checked again at the next link or the hourly check"
+    }
+
+    /** The cause of a check that broke off after the smart alarm's read got no answer in time. */
+    const val NO_ANSWER_IN_TIME = "the watch did not answer in time"
+
+    /** The cause of a check that broke off when the link to the watch it ran on went down. */
+    const val LINK_LOST = "the link to the watch was lost"
+
+    /**
+     * What ended a check that broke off, for [brokenCheckLine]: a smart alarm read that got [noAnswer] in time came first;
+     * else the link that went down while it ran ([linkLost]: the link dropped, or no watch was left to call); else the
+     * [error] itself. Pure.
+     */
+    fun brokenCause(noAnswer: Boolean, linkLost: Boolean, error: String): String = when {
+        noAnswer -> NO_ANSWER_IN_TIME
+        linkLost -> LINK_LOST
+        else -> error
+    }
+
+    /**
+     * Whether a check that broke off was still reading: its read of the alarms failed ([readFailed]), or it had not
+     * started writing the watch yet ([writing] false). Else it broke off writing. Pure.
+     */
+    fun brokeOffReading(readFailed: Boolean, writing: Boolean): Boolean = readFailed || !writing
+
+    /** "HH:MM", or "off". */
+    fun shown(on: Boolean, minutes: Int): String = if (on) "%02d:%02d".format(minutes / 60, minutes % 60) else "off"
+
+    /** One difference of a check: [what] ("smart alarm", "alarm 4") on the watch and in the plan. */
+    fun difference(what: String, watch: String, plan: String): String = "$what: watch $watch, plan $plan"
+
+    /** The check's App line after "Wake-up alarms of <watch>: ": as planned, or what differed and whether the write went through (checked, read back). */
+    fun checkLine(differences: List<String>, written: Boolean): String = when {
+        differences.isEmpty() && written -> "checked, as planned"
+        differences.isEmpty() -> "not checked in full (the watch did not answer), tried again"
+        written -> "differed: ${differences.joinToString("; ")}; written and read back"
+        else -> "differed: ${differences.joinToString("; ")}; not written yet"
+    }
+
+    /**
+     * The alarm the backup takes when it has none yet ([want] on): one that already rings at [want] (a backup the app
+     * wrote under an earlier id of this watch, after a reinstall or a new pairing) rather than a second copy that would
+     * keep ringing at that time every day, else the last one that is off; null when none. Pure.
+     */
+    fun claim(slots: List<SlotValue>, want: SlotValue?): Int? {
+        if (want?.on != true) return null
+        return slots.indices.firstOrNull { slots[it].on && slots[it].same(want) } ?: slots.indices.lastOrNull { !slots[it].on }
+    }
+
+    /**
+     * Backups left behind: of [left] (an alarm index and what the wake-up alarms last wrote there under another id of
+     * this watch), the alarms other than [slot] that still ring at exactly that time. One the person changed since is
+     * theirs and stays. Pure.
+     */
+    fun leftBehind(slots: List<SlotValue>, slot: Int?, left: List<Pair<Int, SlotValue>>): Set<Int> =
+        left.filter { (i, v) -> i != slot && v.on && i in slots.indices && slots[i].on && slots[i].same(v) }.mapTo(sortedSetOf()) { it.first }
+
+    /**
+     * The times of day (minutes) the wake-up alarms' backups ring at: [BACKUP] after each time of [alarms] (work days,
+     * free days, holidays, also of alarms that are off now) and of the wake-ups [occ] (one-offs, appointments). Pure.
+     */
+    fun backupMinutes(alarms: List<WakeAlarm>, occ: List<WakeOccurrence>): Set<Int> {
+        val wakes = alarms.flatMap { a ->
+            listOfNotNull(a.time.hour * 60 + a.time.minute, a.free.minutes.takeIf { a.free.mode == Mode.OTHER },
+                a.holiday?.takeIf { it.mode == Mode.OTHER }?.minutes)
+        } + occ.map { it.at.hour * 60 + it.at.minute }
+        return wakes.mapTo(sortedSetOf()) { (it + BACKUP.toMinutes().toInt()) % (24 * 60) }
+    }
+
+    /**
+     * Backups left on the watch with no record of them (a reinstall, imported data, an id that changed): the alarms
+     * other than [slot] that are on, have no name ([names]; the backup is written without one), ring at a backup time
+     * of the wake-up alarms ([backupMinutes]), the person did not set to that time in the app ([own]: alarm index to
+     * the minutes set there) and no watch content owner was picked for ([chosen]). Pure.
+     */
+    fun strays(slots: List<SlotValue>, names: List<String?>, slot: Int?, backupMinutes: Set<Int>, own: Map<Int, Int> = emptyMap(), chosen: Set<Int> = emptySet()): Set<Int> =
+        slots.indices.filterTo(sortedSetOf()) { i ->
+            val v = slots[i]
+            i != slot && v.on && names.getOrNull(i).isNullOrBlank() && v.minutes in backupMinutes && own[i] != v.minutes && i !in chosen
+        }
 
     /**
      * Whether the watch's smart alarm went off by ringing, not by the person: it was [known] on, is [held] off now, and
@@ -96,10 +220,14 @@ data class SyncStep<T>(val write: T?, val state: Held<T>, val edited: Boolean = 
  * plan changes, and reported once. A write that failed may have arrived later: the watch holding it is not an edit.
  */
 object WatchSync {
-    fun <T> step(want: T, held: T, s: Held<T>, same: (T, T) -> Boolean): SyncStep<T> {
+    /**
+     * [edits]: whether a difference may be the person's edit. In the quiet night it may not: the person sleeps, so a
+     * watch that differs from what the app knew means the app's knowledge was stale, and the plan is written.
+     */
+    fun <T> step(want: T, held: T, s: Held<T>, same: (T, T) -> Boolean, edits: Boolean = true): SyncStep<T> {
         val known = s.known
         val tried = s.attempted
-        val edit = known != null && !same(held, known) && !same(held, want) && (tried == null || !same(held, tried))
+        val edit = edits && known != null && !same(held, known) && !same(held, want) && (tried == null || !same(held, tried))
         if (edit) return SyncStep(null, Held(held, want), edited = true)
         val r = s.respect
         if (r != null && same(want, r)) return SyncStep(null, Held(held, r))

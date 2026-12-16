@@ -9,7 +9,6 @@ import io.github.excusemi.pulsesquared.plugin.api.PairedWatch
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,10 +23,10 @@ class PhoneEventActionTest {
     private val plugin = StoredPlugin(
         "home",
         PluginFiles(mapOf(
-            Manifest.FILE to "id: home\nname: Home\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [HOME_ENTERED]\n  actions: [watch.notify]\n",
-            "index.js" to "on('HOME_ENTERED', () => watch.notify('Thuis', 'Welkom'));",
+            Manifest.FILE to "id: home\nname: Home\nversion: 0.1.0\nspi: ${PluginApi.VERSION}\npermissions:\n  events: [HOME_ENTERED]\n  actions: [watch.setSetting:note]\n",
+            "index.js" to "on('HOME_ENTERED', () => watch.setSetting('note', 'Welkom'));",
         )),
-        on = true, approved = setOf("event:HOME_ENTERED", "watch.notify"),
+        on = true, approved = setOf("event:HOME_ENTERED", "watch.setSetting:note"),
     )
 
     private fun run(connected: Boolean): Pair<FakeHost, List<String>> = runBlocking {
@@ -43,7 +42,7 @@ class PhoneEventActionTest {
     @Test fun theNotificationGoesToTheConnectedWatch() {
         val (host, _) = run(connected = true)
         assertEquals(w, host.writes.single().watch)
-        assertEquals("Welkom", (host.writes.single().what as WatchNotification).text)
+        assertEquals("Welkom", host.writes.single().note)
         assertEquals("p1", host.writes.single().context?.causedBy)
     }
 

@@ -9,6 +9,8 @@
     <string name="phone_ev_awake_button">Awake (watch button)</string>
     <string name="phone_ev_awake_phone">Awake (phone in use)</string>
     <string name="phone_ev_awake_steps">Awake (steps on the watch)</string>
+    <string name="phone_ev_awake_wake_up">Awake (wake-up alarm)</string>
+    <string name="phone_ev_awake_night_read">Awake (the watch\'s night read)</string>
     <string name="phone_ev_awake_slept">Awake, slept %1$d h %2$s</string>
     <string name="phone_ev_battery">Phone battery %1$d%%</string>
     <string name="phone_ev_bicycle">on a bicycle</string>
@@ -122,4 +124,38 @@
     <string name="recent_plugin_failed">Something went wrong in this plugin</string>
     <!-- A watch face with what it shows: "Custom (Heart rate)". -->
     <string name="recent_face_with_items">%1$s (%2$s)</string>
+    <!-- Why a routine step or a setting write did not go through (StepReasons). -->
+    <string name="recent_why_no_watch">no watch</string>
+    <string name="recent_why_no_such_action">no such action</string>
+    <string name="recent_why_action_gone">this action is not there any more</string>
+    <string name="recent_why_not_written_to_watch">not written to the watch</string>
+    <string name="recent_why_not_written">not written</string>
+    <string name="recent_why_no_setting_picked">no setting picked</string>
+    <string name="recent_why_no_setting_named">no setting named</string>
+    <string name="recent_why_no_such_setting">no such setting</string>
+    <string name="recent_why_face_pinned">the watch face is pinned</string>
+    <string name="recent_why_write_failed">the write failed</string>
+    <string name="recent_why_whole_number">a whole number is needed</string>
+    <string name="recent_why_true_or_false">true or false is needed</string>
+    <string name="recent_why_time_needed">a time like 07:30 is needed</string>
+    <string name="recent_why_date_needed">a date like 1990-04-21 is needed</string>
+    <string name="recent_why_not_rung">the phone could not ring</string>
+    <string name="recent_why_not_sent">the message was not sent</string>
+    <string name="recent_why_off">%1$s is off</string>
+    <string name="recent_why_no_result">no result in %1$s s</string>
+    <string name="recent_why_chain">a chain of more than %1$s reactions</string>
+    <string name="recent_why_not_on_watch">%1$s is not on this watch</string>
+    <string name="recent_why_no_value">no value picked for %1$s</string>
+    <string name="recent_why_kept_by">%1$s is set by \"%2$s\" all the time, so this would not stay</string>
+    <string name="recent_why_not_a_value">not a value of %1$s</string>
+    <string name="recent_why_allowed_values">allowed values: %1$s</string>
+    <string name="recent_why_allowed_range">allowed range: %1$s to %2$s</string>
+    <string name="recent_why_not_a_time_zone">not a time zone: %1$s</string>
+    <string name="recent_why_unknown_setting">unknown setting %1$s</string>
+    <string name="recent_why_no_value_given">no value</string>
+    <string name="recent_why_on_or_off">on or off</string>
+    <string name="recent_why_a_whole_number">a whole number</string>
+    <string name="recent_why_a_time">a time as HH:MM</string>
+    <string name="recent_why_one_of">one of %1$s</string>
+    <string name="recent_why_range">%1$s to %2$s</string>
 </resources>

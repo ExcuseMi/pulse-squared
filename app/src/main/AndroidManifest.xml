@@ -154,9 +154,6 @@
         <receiver
             android:name=".phoneevents.PhoneEventsReceiver"
             android:exported="false" />
-        <receiver
-            android:name=".services.ConnectionProblemReceiver"
-            android:exported="false" />
 
         <receiver
             android:name=".pairing.BleScanReceiver"
@@ -170,10 +167,15 @@
             android:name=".services.EveningCheckReceiver"
             android:exported="false" />
 
-        <!-- The exact alarm of the next calendar reminder on the watch. -->
+        <!-- The routines' one exact alarm; the clock or the time zone changed: plan again. -->
         <receiver
-            android:name=".providers.builtin.calendar.ReminderAlarmReceiver"
-            android:exported="false" />
+            android:name=".routine.live.RoutineAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- The exact alarm of the plugins, and what plans it again: boot, clock, time zone, the permission, an update.
              Not exported: Android's own broadcasts and the app's alarm still reach it, another app's do not. -->
@@ -249,6 +251,7 @@
             android:permission="${applicationId}.RECEIVE_BOOT_COMPLETED">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

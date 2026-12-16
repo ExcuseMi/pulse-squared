@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
@@ -33,7 +34,7 @@ import io.github.excusemi.pulsesquared.conditions.ReasonKind
 import io.github.excusemi.pulsesquared.conditions.Rule
 import io.github.excusemi.pulsesquared.conditions.STATUS_TAG
 import io.github.excusemi.pulsesquared.conditions.SUMMARY_TAG
-import io.github.excusemi.pulsesquared.conditions.WHEN_TAG
+import io.github.excusemi.pulsesquared.conditions.OTHERWISE_TAG
 import io.github.excusemi.pulsesquared.conditions.WhenChoice
 import io.github.excusemi.pulsesquared.conditions.WhenContent
 import io.github.excusemi.pulsesquared.conditions.WhenEditor
@@ -46,9 +47,6 @@ import io.github.excusemi.pulsesquared.phoneevents.PhoneSource
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.providers.builtin.health.HealthSupplier
 import io.github.excusemi.pulsesquared.conditions.WEATHER_PLUGIN
-import io.github.excusemi.pulsesquared.providers.core.SourceSetup
-import io.github.excusemi.pulsesquared.providers.ui.SourcePage
-import io.github.excusemi.pulsesquared.providers.ui.SourcePageUi
 import io.github.excusemi.pulsesquared.ui.design.SwScreen
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
@@ -85,21 +83,17 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
 
     private val snapshot = ConditionsSnapshot(LocalDateTime.of(2026, 4, 14, 13, 40), asleep = false, driving = false, areas = emptySet(), dnd = false, worn = true)
 
-    private val none = WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = WhenPresets.ALWAYS), connected = true, snapshot = snapshot,
+    private val none = WhenUi(WhenFeature.STEP_REMINDER, WhenChoice(on = true, preset = WhenPresets.ALWAYS), connected = true, snapshot = snapshot,
         now = Evaluation(true, Reason(ReasonKind.NO_CONDITIONS)))
-    private val one = WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = "awake"), connected = true, snapshot = snapshot,
+    private val one = WhenUi(WhenFeature.HOURLY_SIGNAL, WhenChoice(on = true, preset = "not_asleep"), connected = true, snapshot = snapshot,
         now = Evaluation(true, Reason(ReasonKind.MET, listOf(Condition.Asleep(Mode.NOT_WHEN)))))
     private val threeRule = Rule(listOf(Condition.InArea(PhonePlaces.HOME_ID), Condition.Asleep(Mode.NOT_WHEN), Condition.Fact(rain30, Mode.NOT_WHEN)))
-    private fun three() = WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = null, custom = threeRule), connected = true, places = places,
+    private fun three() = WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null, custom = threeRule), connected = true, places = places,
         facts = facts(), snapshot = snapshot, now = Evaluation(false, Reason(ReasonKind.NOT_MET, listOf(threeRule.conditions[0], threeRule.conditions[2]))))
-    private fun pickerUi() = WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = "awake"), connected = true, places = places, facts = facts(),
+    private fun pickerUi() = WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true), connected = true, places = places, facts = facts(),
         sourcesOff = listOf(PhoneSource.DRIVING))
 
-    private fun sourcePage(ui: () -> WhenUi) = @Composable {
-        val spec = HealthSupplier.specs(res).first { it.id == "still" }
-        SourcePage(SourcePageUi(spec.name, SourceSetup.defaults(spec, true).copy(on = true)), onAbout = spec.description,
-            whenCard = { note -> WhenContent(ui(), gateNote = note) })
-    }
+    private fun card(ui: () -> WhenUi) = @Composable { WhenContent(ui()) }
     private fun editor(ui: () -> WhenUi) = @Composable { SwScreen(str(R.string.when_only), onBack = {}) { WhenEditor(ui()) } }
     private val sheet = @Composable { ConditionSheet(three(), threeRule.conditions[2]) }
     private val hrSheet = @Composable {
@@ -108,11 +102,10 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
     private val picker = @Composable { ConditionPicker(pickerUi(), Rule(listOf(Condition.Asleep(Mode.NOT_WHEN)))) }
     private val search = @Composable { ConditionPicker(pickerUi(), Rule(emptyList()), initialQuery = str(R.string.when_e_rain).substringBefore(' ').lowercase()) }
 
-    private val toWhen = { composeRule.onNodeWithTag(WHEN_TAG).performScrollTo(); Unit }
 
-    @Test fun pageLight() = snap("when_v2_source_page", false, before = toWhen, content = sourcePage { three() })
-    @Test fun pageDark() = snap("when_v2_source_page", true, before = toWhen, content = sourcePage { three() })
-    @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("when_v2_source_page_nl", false, before = toWhen, content = sourcePage { three() })
+    @Test fun pageLight() = snap("when_v2_source_page", false, content = card { three() })
+    @Test fun pageDark() = snap("when_v2_source_page", true, content = card { three() })
+    @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("when_v2_source_page_nl", false, content = card { three() })
     @Test fun noneLight() = snap("when_v2_editor_none", false, content = editor { none })
     @Test fun noneDark() = snap("when_v2_editor_none", true, content = editor { none })
     @Test @Config(qualifiers = "+nl") fun noneDutch() = snap("when_v2_editor_none_nl", false, content = editor { none })
@@ -134,12 +127,14 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
     @Test fun searchDark() = snap("when_v2_search", true, content = search)
     @Test @Config(qualifiers = "+nl") fun searchDutch() = snap("when_v2_search_nl", false, content = search)
 
-    @Test fun thePageShowsOneRowAndALineOnlyWhileItHoldsBack() {
+    @Test fun thePageShowsOneRowAndNoLine() {
         composeRule.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WhenContent(three()) } }
         composeRule.onNodeWithTag(SUMMARY_TAG).assertExists()
         composeRule.onNodeWithTag(ROW_TAG + 0).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.rules_only_when, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_more, str(R.string.when_c_at_home) + ", " + str(R.string.when_c_not_asleep), 1)))).assertExists()
-        composeRule.onNodeWithTag(STATUS_TAG).assertExists()
+        // How it is now shows on the Otherwise row; the line of why is the editor's.
+        composeRule.onNodeWithTag(OTHERWISE_TAG).assertExists()
+        composeRule.onNodeWithTag(STATUS_TAG).assertDoesNotExist()
     }
 
     @Test fun nothingHeldBackNoLine() {
@@ -157,7 +152,7 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_s_not_asleep)))).assertExists()
         composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(
             str(R.string.when_s_not_fact, str(R.string.when_f_rain, str(R.string.when_v_minutes, 30)).replaceFirstChar { it.lowercase() })))).assertExists()
-        composeRule.onNodeWithText(str(R.string.when_now_line, str(R.string.when_now_why, str(R.string.when_w_waits), str(R.string.when_c_not_at_home)))).assertExists()
+        composeRule.onNodeWithText(str(R.string.when_now_line, str(R.string.when_now_why, str(R.string.when_w_off), str(R.string.when_c_not_at_home)))).assertExists()
         composeRule.onNodeWithTag(EDITOR_TAG).assertExists()
     }
 
@@ -174,7 +169,7 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
 
     @Test fun editingInTheSheetMakesItCustom() {
         var got: WhenChoice? = null
-        val ui = one.copy(choice = WhenChoice(on = true, preset = "not_asleep_driving"))
+        val ui = none.copy(choice = WhenChoice(on = true, preset = null, custom = Rule(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.Driving(Mode.NOT_WHEN)))))
         // A condition without a value opens its sheet too: "is" or "is not" picked there.
         composeRule.setContent { WhenEditor(ui, onChange = { got = it }) }
         composeRule.onNodeWithTag(ROW_TAG + "1").performClick()
@@ -183,19 +178,17 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
         assertEquals(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.Driving(Mode.ONLY_WHEN)), got!!.custom.conditions)
     }
 
-    @Test fun thePickerOffersTheCommonOnesFirst() {
-        var preset: String? = null
+    @Test fun thePickerFoldsALongGroup() {
         var got: Condition? = null
-        composeRule.setContent { ConditionPicker(pickerUi(), Rule(emptyList()), onPreset = { preset = it }) { got = it } }
-        composeRule.onNodeWithTag(PICK_TAG + "preset:home_awake").performClick()
-        assertEquals("home_awake", preset)
+        composeRule.setContent { ConditionPicker(pickerUi(), Rule(emptyList())) { got = it } }
         // Weather has five entries: closed, with its count.
         composeRule.onNodeWithTag(PICK_TAG + "family:RAIN").assertDoesNotExist()
-        composeRule.onNodeWithText(str(R.string.when_show_count, 5)).performScrollTo().performClick()
+        // Weather and one more group have five entries each: open them.
+        while (composeRule.onAllNodesWithText(str(R.string.when_show_count, 5)).fetchSemanticsNodes().isNotEmpty())
+            composeRule.onAllNodesWithText(str(R.string.when_show_count, 5))[0].performScrollTo().performClick()
         composeRule.onNodeWithTag(PICK_TAG + "family:RAIN").performScrollTo().performClick()
         assertEquals(Condition.Fact("$WEATHER_PLUGIN/rain_within_15"), got)
         composeRule.onNodeWithTag(GROUP_TAG + "other:Home Assistant").assertExists()
-        composeRule.onNodeWithTag(NEED_TAG + "DRIVING").assertExists()
     }
 
     @Test fun searchShowsEveryMatchOpen() {

@@ -16,10 +16,12 @@ import kotlinx.coroutines.withContext
 object SelfUpdates : AppUpdates {
     override fun start(context: Context) = Updater.start(context)
 
+    override fun onForeground(context: Context) = Updater.onForeground(context)
+
     override fun onUpdated(context: Context) = SelfInstaller.cancelNotification(context)
 
     @Composable
-    override fun AboutGroup() = UpdateGroup()
+    override fun aboutRows(): List<@Composable () -> Unit> = aboutUpdateRows()
 
     @Composable
     override fun devicesUpdate(): DevicesUpdate {

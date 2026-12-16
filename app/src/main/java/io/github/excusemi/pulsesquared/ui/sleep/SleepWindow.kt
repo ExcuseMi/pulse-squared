@@ -38,7 +38,7 @@ const val SLEEP_TIMES_LINK_TAG = "sleep-times-link"
 fun SleepTimesLink(onOpen: () -> Unit) {
     GroupCard(title = stringResource(R.string.sleep_times_group), rows = listOf {
         io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.sleep_times_link), Modifier.testTag(SLEEP_TIMES_LINK_TAG),
-            subtitle = stringResource(R.string.sleep_times_link_sub), icon = androidx.compose.material.icons.Icons.Filled.Bedtime, onClick = onOpen)
+            subtitle = stringResource(R.string.sleep_times_link_sub), icon = androidx.compose.material.icons.Icons.Filled.Bedtime, opens = true, onClick = onOpen)
     })
 }
 

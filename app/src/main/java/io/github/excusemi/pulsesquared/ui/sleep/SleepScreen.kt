@@ -83,7 +83,11 @@ fun SleepScreen(actions: @Composable RowScope.() -> Unit, onOpenDetail: (io.gith
         if (autoWatch.isNotBlank()) auto = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AutoWindowUi(autoStore.on(autoWatch), autoStore.plan(autoWatch)) }
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    SleepContent(ui.nights, ui.today, actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded,
+    // Out of bed after each alarm morning ([io.github.excusemi.pulsesquared.wakeup.OutOfBed]), read again with the nights.
+    val outOfBed by androidx.compose.runtime.produceState(emptyList<io.github.excusemi.pulsesquared.wakeup.OutOfBedDay>(), ui.nights) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpStore(context).outOfBed() }.getOrDefault(emptyList()) }
+    }
+    SleepContent(ui.nights, ui.today, actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded, outOfBed = outOfBed,
         sleepWindow = {
             SleepWindowCard(window, auto, onAuto = { on ->
                 auto = auto?.copy(on = on)
@@ -120,13 +124,18 @@ fun SleepContent(
     onOpenDetail: ((io.github.excusemi.pulsesquared.ui.detail.Measure) -> Unit)? = null,
     /** In the evening: sleep left if going to bed now, at the top; null outside the window. */
     bedNow: io.github.excusemi.pulsesquared.sleepleft.SleepLeftNow? = null,
+    /** Out of bed after the alarm mornings, newest first: a row on the night's card and the trend. */
+    outOfBed: List<io.github.excusemi.pulsesquared.wakeup.OutOfBedDay> = emptyList(),
+    /** Now: before 04:00 last night is still the one before; in the morning a night not in yet is on the watch. */
+    now: java.time.LocalDateTime = java.time.LocalDateTime.now(),
     onOpenSetting: (String) -> Unit = {},
 ) {
     var range by remember { mutableStateOf(HistoryRange.WEEK) }
     var opened by remember { mutableStateOf<String?>(null) }
     val sorted = NightEvening.newestFirst(nights)
     // The watch sent no night ending today: said above the card, which then names the older night by its date.
-    val since = NightEvening.noNightSince(nights, today)
+    val since = NightEvening.noNightSince(nights, TodayModel.nightDay(today, now))
+    val onWatch = TodayModel.lastNightState(sorted.firstOrNull(), today, now) == io.github.excusemi.pulsesquared.ui.today.LastNightState.ON_WATCH
     val shown = sorted.firstOrNull { it.date == opened } ?: sorted.firstOrNull()
     // A night picked in the history or the compare card shows at the top: the page goes back up to it.
     val scroll = androidx.compose.foundation.rememberScrollState()
@@ -147,7 +156,11 @@ fun SleepContent(
             return@SwScreen
         }
         if (since != null) SwCard(Modifier.testTag("sleep-no-night-since")) {
-            EmptyLine(stringResource(R.string.sleep_no_night_since, since.format(DateText.pattern(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], DateText.WEEKDAY_DAY_MONTH))))
+            // In the morning last night is most likely still on the watch: said as last night, with what to do.
+            if (onWatch) {
+                SectionLabel(stringResource(R.string.sleep_last_night), dot = Sw.colors.sleep)
+                LastNightNotIn(onWatch = true)
+            } else EmptyLine(stringResource(R.string.sleep_no_night_since, since.format(DateText.pattern(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], DateText.WEEKDAY_DAY_MONTH))))
             Text(stringResource(R.string.sleep_older_nights_below), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // An older night (and its recovery and advice) only shows at the top when picked in the history below:
@@ -157,7 +170,8 @@ fun SleepContent(
             val isLast = !picked && since == null
             NightCard(shown, isLast = isLast, heartRate = heartRate,
                 picked = if (picked) Picked(backToLast = since == null) { opened = null } else null, sent = sentToHealthConnect,
-                vsUsual = if (isLast) remember(nights, shown) { io.github.excusemi.pulsesquared.history.SleepVsUsual.of(nights, shown) } else null)
+                vsUsual = if (isLast) remember(nights, shown) { io.github.excusemi.pulsesquared.history.SleepVsUsual.of(nights, shown) } else null,
+                outOfBed = outOfBedOn(outOfBed, shown.date))
             RecoveryCard(shown, isLast = shown == sorted.first() && runCatching { java.time.LocalDate.parse(shown.date) }.getOrNull() == today, readiness = readiness(shown.date))
         }
         SectionLabel(stringResource(R.string.sleep_history), action = { Row { HistoryRange.entries.forEach { r -> LabelAction(r.text(), { range = r }, r == range) } } })
@@ -169,6 +183,8 @@ fun SleepContent(
         // The sleep score and the night values (heart rate, breathing, nervous system) per night.
         SleepScoreTrendCard(nights, today, range.days, onOpenDetail?.let { { it(io.github.excusemi.pulsesquared.ui.detail.Measure.SLEEP_SCORE) } })
         NightValuesTrendCard(nights, today, range.days, onOpen = onOpenDetail)
+        // Minutes from the alarm to out of bed over the last alarm mornings (not the range: mornings, not days).
+        OutOfBedTrendCard(outOfBed)
         // The averages of the period (time asleep, score) and the usual times.
         io.github.excusemi.pulsesquared.ui.stats.SleepRhythmCard(nights, today, range.days)
         sleepWindow()
@@ -178,12 +194,23 @@ fun SleepContent(
 /** The rows of the nights card for a month before "Show all". */
 private const val MONTH_ROWS = 10
 
+/**
+ * Last night is not in yet: where it is (still on the watch, or not received) in ink, and on the watch the one thing
+ * to do, in full. Today's sleep card and the Sleep page say it alike.
+ */
+@Composable
+internal fun LastNightNotIn(onWatch: Boolean) {
+    Text(stringResource(if (onWatch) R.string.sleep_night_on_watch else R.string.sleep_night_not_received), style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("last-night-not-in"))
+    if (onWatch) Text(stringResource(R.string.sleep_night_open_on_watch), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** A night picked in the history: [backToLast] names the way back "last night" (else "newest night"), [onBack] goes there. */
 private class Picked(val backToLast: Boolean, val onBack: () -> Unit)
 
 @Composable
 private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow) -> List<HrSlotRow>, picked: Picked? = null, sent: suspend (NightRow) -> Boolean = { false },
-    vsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null) {
+    vsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null, outOfBed: io.github.excusemi.pulsesquared.wakeup.OutOfBedDay? = null) {
     val c = Sw.colors.sleep
     SwCard {
         if (picked != null) SectionLabel(stringResource(R.string.sleep_picked_night, dayName(n)), Modifier.testTag("sleep-picked"),
@@ -213,6 +240,8 @@ private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow
         // From falling asleep to waking up, as the watch gives them, and how long that is.
         if (n.fellAsleep != null) Text(nightSpan(n.fellAsleep, n.wokeUp), style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("sleep-span"))
+        // That morning's alarm: when you were out of bed.
+        outOfBed?.let { OutOfBedLine(it) }
         val hypno = HypnogramModel.of(n)
         val slots by androidx.compose.runtime.produceState(emptyList<HrSlotRow>(), n) { value = heartRate(n) }
         val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots) } }

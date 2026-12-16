@@ -226,10 +226,13 @@ class SettingValues(private val storage: PluginStorage) {
 data class PluginSettings(val own: List<SettingField>, val packId: String?, val packName: String?, val variables: List<SettingField>) {
     val isEmpty: Boolean get() = own.isEmpty() && variables.isEmpty()
 
-    /** The values of its secret fields that are set: masked in every log line and run record ([Secrets]). */
-    fun secrets(store: SettingValues, id: String): List<String> {
+    /**
+     * The values of its secret fields that are set: masked in every log line and run record ([Secrets]). [owner]: the
+     * first watch, whose instance reads a value of before ([SettingValues.perWatch]): masked too.
+     */
+    fun secrets(store: SettingValues, id: String, owner: String? = null): List<String> {
         val keys = (own + variables).filter { it.type == SettingField.Type.SECRET }.map { it.key }.toSet()
-        return values(store, id).filterKeys { it in keys }.values.flatMap { v -> if (v is Map<*, *>) v.values else listOf(v) }
+        return values(store, id, owner).filterKeys { it in keys }.values.flatMap { v -> if (v is Map<*, *>) v.values else listOf(v) }
             .mapNotNull { (it as? String)?.takeIf { s -> s.isNotEmpty() } }
     }
 

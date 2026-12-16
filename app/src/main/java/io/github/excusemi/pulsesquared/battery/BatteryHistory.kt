@@ -155,7 +155,7 @@ object LowBatteryAlert {
 
 /**
  * The "almost empty" notification, once per charge: the first estimate under [UNDER_DAYS] days tells, later ones do
- * not, until the watch was charged ([BatteryLife.Charging]).
+ * not, until the watch was charged ([BatteryLife.Charging]). A solar and cable watch goes by its level ([byLevel]).
  */
 object SoonEmptyAlert {
     const val UNDER_DAYS = 2
@@ -164,5 +164,18 @@ object SoonEmptyAlert {
         life is BatteryLife.Charging -> LowBatteryAlert.Step(false, false)
         life is BatteryLife.Days && life.n < UNDER_DAYS -> LowBatteryAlert.Step(!alerted, true)
         else -> LowBatteryAlert.Step(false, alerted)
+    }
+
+    /** At or under this a solar and cable watch is almost empty: 1 bar on the H5600 scale ([BatteryScale]). */
+    const val LEVEL_AT = 33
+
+    /**
+     * A solar and cable watch (no days left): the first reading at [LEVEL_AT] or under tells, later ones do not, until
+     * the level is back above it.
+     */
+    fun byLevel(alerted: Boolean, percent: Int): LowBatteryAlert.Step = when {
+        percent !in 1..100 -> LowBatteryAlert.Step(false, alerted)
+        percent <= LEVEL_AT -> LowBatteryAlert.Step(!alerted, true)
+        else -> LowBatteryAlert.Step(false, false)
     }
 }

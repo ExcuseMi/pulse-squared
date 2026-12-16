@@ -40,7 +40,7 @@
     <string name="mornings_capped">om %1$s gestopt na 10 min zonder antwoord</string>
     <string name="mornings_up">op om %1$s</string>
     <string name="mornings_no_sign">geen teken van opstaan</string>
-    <string name="mornings_not_written">de alarmen van het horloge zijn niet geschreven</string>
+    <string name="mornings_not_written">de wekkers van het horloge zijn niet geschreven</string>
     <string name="mornings_no_watch">geen horloge verbonden</string>
     <string name="mornings_no_tone">er kon geen geluid spelen</string>
     <string name="mornings_phone_silent">de telefoon stond op Niet storen, totale stilte</string>
@@ -82,8 +82,18 @@
     <string name="mornings_step_skipped_holiday">Niet gegaan: vakantie</string>
     <string name="mornings_step_missed">De wekker kwam te laat (de telefoon stond uit): niet gegaan</string>
     <string name="mornings_step_left_over">De app werd gestopt terwijl de wekker ging: later op rust gezet</string>
-    <string name="mornings_step_not_written">De alarmen van het horloge voor deze ochtend konden niet geschreven worden</string>
-    <string name="mornings_step_no_watch">Geen horloge verbonden om te trillen: zijn eigen alarmen gingen</string>
+    <string name="mornings_step_not_written">De wekkers van het horloge voor deze ochtend konden niet geschreven worden</string>
+    <string name="mornings_step_no_watch">Geen horloge verbonden om te trillen: zijn eigen wekkers gingen</string>
     <string name="mornings_step_no_tone">Er kon geen geluid spelen: alleen trillen</string>
     <string name="mornings_step_phone_silent">De telefoon stond op Niet storen, totale stilte: geen geluid, alleen het horloge trilde</string>
+    <string name="mornings_not_fired">Niet gegaan: de wekker is nooit afgegaan</string>
+    <string name="mornings_step_not_fired">De wekker is nooit afgegaan (de telefoon stond uit of de app was gestopt): niet gegaan</string>
+    <string name="wake_tally_title">Wekkers, laatste 30 dagen</string>
+    <plurals name="wake_tally_count">
+        <item quantity="one">%1$d wekker: %2$d gegaan, %3$d gemist</item>
+        <item quantity="other">%1$d wekkers: %2$d gegaan, %3$d gemist</item>
+    </plurals>
+    <string name="wake_tally_none">Geen wekker in de laatste 30 dagen</string>
+    <string name="wake_tally_late">Gemist: de wekker kwam te laat</string>
+    <string name="wake_tally_not_fired">Gemist: de wekker is nooit afgegaan</string>
 </resources>

@@ -66,22 +66,15 @@ class DevicesScreenshotTest : ScreenshotTest() {
     @Test fun helpDark() = snap("devices_pairing_help", true) { Help("CASIO GBX-H5600") }
     @Test fun helpUnknownLight() = snap("devices_pairing_help_unknown", false) { Help("") }
     @Test fun helpUnknownDark() = snap("devices_pairing_help_unknown", true) { Help("") }
-    // The connection notification is under a kept watch's menu, not on the page; the card's tip only after many drops today.
+    // The connection notification is under a kept watch's menu, not on the page.
     @Composable private fun WithConnection() = Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         DeviceOptions(gbx, onKeepConnected = {}, onRename = {}, onRemove = {}, connection = {
             io.github.excusemi.pulsesquared.ui.settings.ConnectionNotificationContent(false, false, io.github.excusemi.pulsesquared.R.string.conn_reason_off, {}, {})
         })
-        io.github.excusemi.pulsesquared.ui.device.LinkTipContent(4, Modifier.padding(16.dp)) {}
     }
     @Test fun connectionLight() = snap("devices_connection", false) { WithConnection() }
     @Test fun connectionDark() = snap("devices_connection", true) { WithConnection() }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun connectionNl() = snap("devices_connection_nl", false) { WithConnection() }
-
-    @Test fun theTipShowsOnlyAfterManyDropsWithTheNotificationOff() {
-        org.junit.Assert.assertFalse(io.github.excusemi.pulsesquared.ui.device.LinkTips.show(2, notificationOn = false))
-        org.junit.Assert.assertTrue(io.github.excusemi.pulsesquared.ui.device.LinkTips.show(3, notificationOn = false))
-        org.junit.Assert.assertFalse(io.github.excusemi.pulsesquared.ui.device.LinkTips.show(5, notificationOn = true))
-    }
 
     /** The Watches page has no Connection section; a watch that connects only when asked has no connection rows in its menu. */
     @Test fun noConnectionSectionOnThePageAndOnlyForKeptWatches() {

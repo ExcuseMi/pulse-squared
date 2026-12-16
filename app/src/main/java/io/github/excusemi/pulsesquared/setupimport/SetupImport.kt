@@ -5,13 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
-import io.github.excusemi.pulsesquared.messages.ChannelKind
-import io.github.excusemi.pulsesquared.messages.MessageChannels
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.routines.WhileStore
 import io.github.excusemi.pulsesquared.watch.AppStores
-import io.github.excusemi.pulsesquared.watchbutton.ButtonPlan
-import io.github.excusemi.pulsesquared.watchbutton.WatchButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -75,28 +71,43 @@ object SetupImport {
         return SetupFormat.read(json, state(context))
     }
 
-    fun state(context: Context): SetupState {
+    /** The app as it is now, the watch parts for [watch] (default: the watch the screens show). */
+    fun state(context: Context, watch: String? = shownWatch()): SetupState {
         val c = context.applicationContext
         val store = AppStores.watchStore(c)
-        val watch = runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.key() }.getOrDefault("").ifBlank { null }
-        val ways = runCatching { MessageChannels.all().associate { it.id to it.ready } }.getOrDefault(emptyMap())
         return SetupState(
             places = PhonePlaces.of(c).all(),
             watch = watch,
             watchRoutines = watch?.let { WhileStore(store).all(it) }.orEmpty(),
-            button = ButtonPlan.decode(watch?.let { runCatching { store.get(it, WatchButton.KEY)?.value }.getOrNull() }),
-            ways = ways,
-            homeAssistantReady = ways[ChannelKind.HA.id] == true,
+            routines = io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(c).all.value,
+            refs = io.github.excusemi.pulsesquared.routine.live.AppRefs(c),
         )
     }
 
-    private fun applier(c: Context) = SetupApply(AppStores.LocalKeyValueStore(c), PhonePlaces.of(c))
+    fun shownWatch(): String? = runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.key() }.getOrDefault("").ifBlank { null }
 
-    fun apply(context: Context, plan: SetupPlan, selected: Set<Int>): SetupUndo {
+    private val _applied = MutableStateFlow<SetupUndo?>(null)
+
+    /** An import applied without the preview (Remote help): the app offers its Undo when it shows. */
+    val applied: StateFlow<SetupUndo?> = _applied
+
+    fun appliedElsewhere(u: SetupUndo) { _applied.value = u }
+
+    fun appliedOffered() { _applied.value = null }
+
+    private fun applier(c: Context) = SetupApply(AppStores.LocalKeyValueStore(c), PhonePlaces.of(c), io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(c)) { r ->
+        runCatching {
+            val env = io.github.excusemi.pulsesquared.ui.routine.RoutineData.env(c)
+            val say = io.github.excusemi.pulsesquared.ui.routine.RoutineSay(io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c), io.github.excusemi.pulsesquared.utils.AppClock.hour24(c), env.patterns)
+            say.trigger(r, env.catalog) ?: say.missing(r.trigger.key, env.providerName)
+        }.getOrNull()
+    }
+
+    /** [log] false: the caller writes the App log line. */
+    fun apply(context: Context, plan: SetupPlan, selected: Set<Int>, log: Boolean = true): SetupUndo {
         val c = context.applicationContext
         val u = applier(c).apply(plan, selected)
-        AppLog.log(LogSource.App, "Import: ${u.done.size} of ${plan.changes.size} changes applied (" + words(u.done) + "), ${plan.skipped.size} parts left out" +
-            (if (u.done.any { it.needsLogin }) ", some steps need a login" else ""))
+        if (log) AppLog.log(LogSource.App, "Import: ${u.done.size} of ${plan.changes.size} changes applied (" + words(u.done) + "), ${plan.skipped.size} parts left out")
         settled(c, u)
         return u
     }
@@ -108,23 +119,20 @@ object SetupImport {
         settled(c, u)
     }
 
-    /** "2 places, 1 routine (b4), 1 watch settings routine, the watch button": never a message's text or a place's name. */
+    /** "2 places, 1 watch settings routine, the alert patterns": never a place's name. */
     private fun words(done: List<SetupChange>): String = listOfNotNull(
         done.count { it is SetupChange.PlaceChange }.takeIf { it > 0 }?.let { "$it places" },
-        done.count { it is SetupChange.Routine }.takeIf { it > 0 }?.let { "$it routines" },
         done.count { it is SetupChange.WatchSettings }.takeIf { it > 0 }?.let { "$it watch settings routines" },
-        "the watch button".takeIf { done.any { it is SetupChange.WatchButton } },
+        done.count { it is SetupChange.RoutineChange }.takeIf { it > 0 }?.let { "$it routines" },
         "the alert patterns".takeIf { done.any { it is SetupChange.AlertPatterns } },
     ).joinToString(", ").ifEmpty { "nothing" }
 
     /** What follows a change made on the pages: the geofences, the facts in use, the routines' checks. */
     private fun settled(c: Context, u: SetupUndo) {
         if (u.done.any { it is SetupChange.PlaceChange }) runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.apply(c) }
-        if (u.done.any { it is SetupChange.Routine }) runCatching {
-            io.github.excusemi.pulsesquared.providers.core.ProviderRegistry.app.refresh()
-        }
         runCatching { io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c) }
         if (u.done.any { it is SetupChange.AlertPatterns }) io.github.excusemi.pulsesquared.notifications.DndVibrate.changed(c)
+        if (u.done.any { it is SetupChange.RoutineChange }) runCatching { io.github.excusemi.pulsesquared.routine.live.LiveRoutines.replan("import") }
         val watch = u.watch
         if (watch != null && u.done.any { it is SetupChange.WatchSettings }) runCatching {
             io.github.excusemi.pulsesquared.routines.WhileRunner.changed(c, watch, "Import: watch settings routines changed")

@@ -94,7 +94,22 @@ object Glance {
             i.kind !in NAMED_SOURCE || sourceName.isEmpty() -> textFirst(body, sourceName)
             else -> sourceName to body
         }
-        return Shown(cut(line1, LINE_BYTES), cut(line2, LINE_BYTES), detail.ifEmpty { title })
+        val l1 = cut(line1, LINE_BYTES)
+        val l2 = cut(line2, LINE_BYTES)
+        return Shown(l1, l2, once(detail.ifEmpty { title }, l1, l2, whole = l2 == line2))
+    }
+
+    /**
+     * The detail view shows the two lines above the text: a text that only repeats one or both is left out, one that starts
+     * with the whole second line keeps what follows it ([whole]: the second line was not cut).
+     */
+    internal fun once(text: String, line1: String, line2: String, whole: Boolean): String {
+        val t = norm(text)
+        if (t.isEmpty() || t == norm(line1) || t == norm(line2) || t == norm("$line1 $line2")) return ""
+        if (whole && line2.isNotEmpty() && text.startsWith(line2, ignoreCase = true)) {
+            return text.substring(line2.length).replace(SEPARATOR, "").trim()
+        }
+        return text
     }
 
     /** [n] as the watch shows it best; the key, id and alert stay. */

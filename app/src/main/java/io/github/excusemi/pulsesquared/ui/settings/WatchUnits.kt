@@ -66,14 +66,34 @@ object WatchUnits {
         if (SmartAlarmRunner.live == null) return
         val setting = SettingsCatalog.find(KEY) ?: return
         val catalog = EntryPointAccessors.fromApplication(context, SmartAlarmRunner.WatchEntry::class.java).catalog()
-        // A watch without the setting reads none: nothing to write.
-        val held = catalog.read(listOf(setting))[KEY] as? String ?: return
         val value = valueOf(miles)
-        if (held == value) return
-        val out = catalog.writeForApp(setting, value, Actor.app("Units"), REASON)
-        // Refused inside the night window: the night guard said it once; a later follow writes it.
-        if (out is WriteOutcome.Failed && io.github.excusemi.pulsesquared.utils.NightGuard.parse(out.reason) != null) return
-        val done = out == WriteOutcome.Done || out == WriteOutcome.Waiting
-        AppLog.log(LogSource.App, if (done) "Units: the watch's length unit set to $value" else "Units: the watch's length unit was not changed, the write failed")
+        val out = writeTo(miles, catalog.read(listOf(setting))[KEY] as? String,
+            holdForNight = { v -> catalog.queue.holdForNight(setting, v) },
+            writeNow = { v -> catalog.writeForApp(setting, v, Actor.app("Units"), REASON) })
+        when (out) {
+            null, Result.SAME -> Unit
+            // The queue said it ("held for the quiet night ... written after the night is read").
+            Result.HELD -> AppLog.log(LogSource.App, "Units: the watch's length unit set to $value after the night is read")
+            Result.WRITTEN -> AppLog.log(LogSource.App, "Units: the watch's length unit set to $value")
+            Result.FAILED -> AppLog.log(LogSource.App, "Units: the watch's length unit was not changed, the write failed")
+        }
+    }
+
+    enum class Result { SAME, HELD, WRITTEN, FAILED }
+
+    /**
+     * The person's Units change to the watch that holds [onWatchNow] (null: it has no length unit, nothing to do). In
+     * the quiet night the length unit (0x13) is not written: [holdForNight] keeps it as the person's waiting change,
+     * written once the night is read (its reason; null by day). Else [writeNow]. Pure but for the two.
+     */
+    suspend fun writeTo(miles: Boolean, onWatchNow: String?, holdForNight: (String) -> String?, writeNow: suspend (String) -> WriteOutcome): Result? {
+        onWatchNow ?: return null
+        val value = valueOf(miles)
+        if (onWatchNow == value) return Result.SAME
+        if (holdForNight(value) != null) return Result.HELD
+        return when (writeNow(value)) {
+            WriteOutcome.Done, WriteOutcome.Waiting -> Result.WRITTEN
+            is WriteOutcome.Failed -> Result.FAILED
+        }
     }
 }

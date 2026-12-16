@@ -149,8 +149,8 @@ class SleepScreenshotTest : ScreenshotTest() {
         beatBaselineMs = 1046, hrv = 41, hrvBaseline = 38, breathingBaseline = 14.8f, sleepFeedback = 2, tipSleep = 2, tipExercise = 46, tipVitality = 28)
     private val toRecovery = { composeRule.onNodeWithTag("sleep-recovery").performScrollTo(); composeRule.waitForIdle(); Unit }
 
-    @Test fun recoveryLight() = snap("sleep_recovery", false, before = toRecovery) { SleepContent(week(recovered), LocalDate.parse(sample.date)) }
-    @Test fun recoveryDark() = snap("sleep_recovery", true, before = toRecovery) { SleepContent(week(recovered), LocalDate.parse(sample.date)) }
+    @Test fun recoveryLight() = snap("sleep_recovery", false, before = toRecovery) { SleepContent(DemoMonth.nights.take(7), DemoMonth.TODAY) }
+    @Test fun recoveryDark() = snap("sleep_recovery", true, before = toRecovery) { SleepContent(DemoMonth.nights.take(7), DemoMonth.TODAY) }
     @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun recoveryDutchNarrow() =
         snap("sleep_recovery_nl_360", false, before = toRecovery) { SleepContent(week(recovered), LocalDate.parse(sample.date)) }
     @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun recoveryDutchNarrowDark() =

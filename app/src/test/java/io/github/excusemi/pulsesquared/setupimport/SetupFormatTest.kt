@@ -5,10 +5,8 @@ import io.github.excusemi.pulsesquared.conditions.Mode
 import io.github.excusemi.pulsesquared.conditions.ValueRule
 import io.github.excusemi.pulsesquared.conditions.ValueRules
 import io.github.excusemi.pulsesquared.phoneevents.Place
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 import io.github.excusemi.pulsesquared.routines.SettingValue
 import io.github.excusemi.pulsesquared.routines.WhileRoutine
-import io.github.excusemi.pulsesquared.watchbutton.ButtonStep
 import java.time.DayOfWeek
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,10 +18,10 @@ import org.junit.Test
 class SetupFormatTest {
     private var ids = 0
     private val work = Place("area:work", "Work", 51.0, 4.0, 200)
-    private val state = SetupState(places = listOf(work), watch = "W1", ways = mapOf("telegram" to true, "sms" to false), newPlaceId = { "area:new${++ids}" })
+    private val state = SetupState(places = listOf(work), watch = "W1", newPlaceId = { "area:new${++ids}" })
 
     private fun plan(body: String, s: SetupState = state): SetupPlan =
-        (SetupFormat.read("""{"pulse_squared_import":1,$body}""", s) as SetupRead.Ok).plan
+        (SetupFormat.read("""{"pulse_squared_import":2,$body}""", s) as SetupRead.Ok).plan
 
     private fun only(p: SetupPlan): Skipped { assertEquals(p.skipped.toString(), 1, p.skipped.size); return p.skipped.single() }
 
@@ -31,82 +29,22 @@ class SetupFormatTest {
         assertEquals(RejectWhy.NOT_JSON, (SetupFormat.read("not json", state) as SetupRead.Rejected).why)
         assertEquals(RejectWhy.NOT_JSON, (SetupFormat.read("[1,2]", state) as SetupRead.Rejected).why)
         assertEquals(RejectWhy.NOT_OURS, (SetupFormat.read("""{"routines":[]}""", state) as SetupRead.Rejected).why)
-        assertEquals(RejectWhy.NEWER, (SetupFormat.read("""{"pulse_squared_import":2}""", state) as SetupRead.Rejected).why)
+        assertEquals(RejectWhy.NEWER, (SetupFormat.read("""{"pulse_squared_import":3}""", state) as SetupRead.Rejected).why)
+        assertEquals("version 1 is not read", RejectWhy.NOT_OURS, (SetupFormat.read("""{"pulse_squared_import":1}""", state) as SetupRead.Rejected).why)
         assertEquals(RejectWhy.TOO_BIG, (SetupFormat.read("{" + " ".repeat(SetupFormat.MAX_CHARS) + "}", state) as SetupRead.Rejected).why)
     }
 
-    @Test fun aRoutineReadsIntoABinding() {
-        val p = plan("""
-            "routines":[{"name":"Arrived safely","on":true,"trigger":{"type":"area_entered","place":"work"},
-              "only_when":[{"type":"days","days":["mon","Tuesday"]},{"type":"time","from":"7:00","to":"10:30"}],
-              "or_when":[[{"type":"asleep","not":true}]],
-              "steps":[{"type":"send_message","way":"telegram","to":"123456","text":"Here","stop_on_fail":true},{"type":"buzz_watch"}]}]""")
-        assertEquals(emptyList<Skipped>(), p.skipped)
-        val r = p.changes.single() as SetupChange.Routine
-        assertEquals("Arrived safely", r.name)
-        assertEquals(TriggerKind.AREA_ENTERED, r.binding.trigger.kind)
-        assertEquals("Work", r.binding.trigger.param)
-        assertTrue(r.binding.on)
-        assertFalse(r.needsLogin)
-        assertEquals(listOf(Condition.Days(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY)), Condition.TimeWindow(420, 630)), r.rule!!.conditions)
-        assertEquals(listOf(listOf(Condition.Asleep(Mode.NOT_WHEN))), r.rule!!.or)
-        val send = r.binding.actions[0]
-        assertEquals("app:automations/send_message", send.action)
-        assertEquals("telegram", send.params["channel"])
-        assertEquals("false", send.params["tell_sent"])
-        assertEquals("true", send.params["tell_failed"])
-        assertEquals(io.github.excusemi.pulsesquared.providers.core.OnFail.STOP, send.onFail)
-        assertEquals("important", r.binding.actions[1].params["pattern"])
-    }
-
-    @Test fun onlyInTheListIsAPatternValue() {
-        val r = plan(""""routines":[{"trigger":{"type":"home_left"},"steps":[{"type":"buzz_watch","pattern":"list"}]}]""").changes.single() as SetupChange.Routine
-        assertEquals("list", r.binding.actions.single().params["pattern"])
-    }
-
-    @Test fun newThingsStartOffAndAStepWithoutItsLoginIsFlagged() {
-        val p = plan(""""routines":[
-            {"trigger":{"type":"home_left"},"steps":[{"type":"send_message","way":"sms","to":"+32 470 12 34 56","text":"Out"}]},
-            {"trigger":{"type":"fell_asleep"},"steps":[{"type":"home_assistant_scene","entity":"night"}]}]""")
-        val (sms, ha) = p.changes.map { it as SetupChange.Routine }
-        assertFalse(sms.binding.on)
-        assertTrue(sms.needsLogin)
-        assertTrue(ha.needsLogin)
-        assertEquals("plugin:home_assistant_mqtt/scene_on", ha.binding.actions.single().action)
-        assertEquals("scene.night", ha.binding.actions.single().params["entity"])
-        assertFalse((plan(""""routines":[{"trigger":{"type":"fell_asleep"},"steps":[{"type":"home_assistant_script","entity":"script.off"}]}]""",
-            state.copy(homeAssistantReady = true)).changes.single()).needsLogin)
-    }
-
-    @Test fun eachBadPartIsLeftOutWholeWithItsReason() {
-        fun why(routine: String) = only(plan(""""routines":[$routine]""")).let { it.why to it.detail }
-        assertEquals(SkipWhy.UNKNOWN_TRIGGER to "lights_on", why("""{"trigger":{"type":"lights_on"},"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.UNKNOWN_TRIGGER to "watch_button", why("""{"trigger":{"type":"watch_button"},"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.UNKNOWN_STEP to "dim", why("""{"trigger":{"type":"home_left"},"steps":[{"type":"dim"}]}"""))
-        assertEquals(SkipWhy.UNKNOWN_PLACE to "Gym", why("""{"trigger":{"type":"area_left","place":"Gym"},"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.CONDITION_NOT_HERE to "dark", why("""{"trigger":{"type":"home_left"},"only_when":[{"type":"dark"}],"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.UNKNOWN_CONDITION to "raining", why("""{"trigger":{"type":"home_left"},"only_when":[{"type":"raining"}],"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.NOTHING_ON_WATCH to "", why("""{"trigger":{"type":"home_left"},"steps":[{"type":"ring_phone"}]}"""))
-        assertEquals(SkipWhy.NO_STEPS to "", why("""{"trigger":{"type":"home_left"},"steps":[]}"""))
-        assertEquals(SkipWhy.BAD_VALUE to "time.from", why("""{"trigger":{"type":"home_left"},"only_when":[{"type":"time","from":"25:00","to":"07:00"}],"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.BAD_VALUE to "send_message.to", why("""{"trigger":{"type":"home_left"},"steps":[{"type":"send_message","way":"email","to":"nobody","text":"x"}]}"""))
-        assertEquals(SkipWhy.UNKNOWN_SETTING to "height", why("""{"trigger":{"type":"home_left"},"steps":[{"type":"set_watch_settings","settings":{"height":180}}]}"""))
-        assertEquals(SkipWhy.BAD_VALUE to "auto_light: bright", why("""{"trigger":{"type":"home_left"},"steps":[{"type":"set_watch_settings","settings":{"auto_light":"bright"}}]}"""))
-        assertEquals(SkipWhy.BAD_VALUE to "on", why("""{"on":"yes","trigger":{"type":"home_left"},"steps":[{"type":"buzz_watch"}]}"""))
-        assertEquals(SkipWhy.NOT_AN_OBJECT to "", why("42"))
-    }
-
-    @Test fun goodPartsGoInBesideBadOnesAndUnknownPartsAreNamed() {
-        val p = plan(""""widgets":[], "routines":[{"trigger":{"type":"lights_on"},"steps":[]},{"name":"Ok","trigger":{"type":"woke_up"},"steps":[{"type":"buzz_watch"}]}]""")
-        assertEquals(listOf("Ok"), p.changes.map { (it as SetupChange.Routine).name })
-        assertEquals(listOf(PartKind.FILE to SkipWhy.UNKNOWN_PART, PartKind.ROUTINE to SkipWhy.UNKNOWN_TRIGGER), p.skipped.map { it.kind to it.why })
-        assertEquals(1, p.skipped[1].index)
+    @Test fun unknownPartsAreNamedAndGoodPartsStillGoIn() {
+        val p = plan(""""widgets":[], "watch_settings":[{"name":"Light","settings":["auto_light"],
+            "cases":[{"only_when":[{"type":"dark"}],"values":{"auto_light":"on"}}]}]""")
+        assertEquals(listOf("Light"), p.changes.map { (it as SetupChange.WatchSettings).routine.name })
+        assertEquals(listOf(PartKind.FILE to SkipWhy.UNKNOWN_PART), p.skipped.map { it.kind to it.why })
     }
 
     @Test fun placesAreNewOrChangedAndARoutineNeedsItsNewPlace() {
         val p = plan(""""places":[{"name":"Gym","lat":50.1,"lon":4.2},{"name":"work","lat":51.5,"lon":4.0,"radius_m":300},{"home":true,"lat":50,"lon":4},
             {"name":"Same","lat":1,"lon":2,"radius_m":99999}],
-            "routines":[{"trigger":{"type":"area_entered","place":"GYM"},"only_when":[{"type":"in_place","place":"Work"}],"steps":[{"type":"buzz_watch"}]}]""")
+            "watch_settings":[{"name":"Gym light","settings":["auto_light"],"cases":[{"only_when":[{"type":"in_place","place":"GYM"}],"values":{"auto_light":"off"}}]}]""")
         val (gym, workChange, home) = p.changes.take(3).map { it as SetupChange.PlaceChange }
         assertTrue(gym.isNew)
         assertEquals("area:new1", gym.place.id)
@@ -116,10 +54,9 @@ class SetupFormatTest {
         assertEquals(300, workChange.place.radiusM)
         assertEquals("home", home.place.id)
         assertEquals(SkipWhy.BAD_VALUE to "radius_m", only(p).let { it.why to it.detail })
-        val r = p.changes[3] as SetupChange.Routine
-        assertEquals("Gym", r.binding.trigger.param)
+        val r = p.changes[3] as SetupChange.WatchSettings
         assertEquals(setOf(gym.id), r.needs)
-        assertEquals(Condition.InArea("area:work"), r.rule!!.conditions.single())
+        assertEquals(Condition.InArea(gym.place.id), r.routine.cases.rules.single().rule.conditions.single())
         // Unticking the place unticks its routine; ticking the routine ticks its place.
         val all = p.all()
         val without = p.toggle(all, gym.id, false)
@@ -167,26 +104,39 @@ class SetupFormatTest {
         assertTrue(plan(""""watch_settings":[{"name":"Face","settings":["watch_face"],"cases":[{"only_when":[{"type":"heart_rate_high","high":130}],"values":{"watch_face":"custom"}}]}]""").skipped.isEmpty())
     }
 
-    @Test fun theWatchButtonListWithAStepRule() {
-        val p = plan(""""watch_button":{"steps":[{"type":"ring_phone"},{"type":"send_message","way":"sms","to":"0470123456","text":"On my way, {distance} away.",
-            "only_when":[{"type":"away"}]}]}""")
-        val b = p.changes.single() as SetupChange.WatchButton
-        assertTrue(b.replace)
-        assertEquals(ButtonStep.Ring, b.steps[0])
-        assertTrue(b.needsLogin)
-        assertEquals(listOf(Condition.Away()), b.rules[b.steps[1]]!!.conditions)
-        assertNull(b.rules[b.steps[0]])
-        assertEquals(SkipWhy.NO_WATCH, only(plan(""""watch_button":{"steps":[]}""", state.copy(watch = null))).why)
-        assertEquals(SkipWhy.BAD_VALUE, only(plan(""""watch_button":{"mode":"merge","steps":[]}""")).why)
+    @Test fun routinesAreMatchedByIdThenByNameAndTheirPlacesByLabel() {
+        val there = io.github.excusemi.pulsesquared.routine.model.Routine("rain", name = "Rain", trigger = io.github.excusemi.pulsesquared.routine.model.Call("js:weather/precipitation"))
+        val named = there.copy(id = "rx1", name = "Battery")
+        val s = state.copy(routines = listOf(there, named), newRoutineId = { "rnew" })
+        val p = plan("""
+            "places": [{"name": "Gym", "lat": 51.0, "lon": 4.0}],
+            "routines": [
+              {"id": "rain", "on": true, "trigger": {"key": "js:weather/precipitation", "args": {"before": ["15"]}}},
+              {"name": "battery", "trigger": {"key": "app:health/battery_low"}, "steps": [{"key": "app:watch/message", "args": {"title": "Low"}}]},
+              {"name": "Gym", "trigger": {"key": "app:places/arrived", "args": {"places": [{"kind": "place", "id": "x", "label": "gym"}, {"kind": "place", "id": "y", "label": "Work"}]}}},
+              {"name": "Bad", "trigger": {"args": {}}}
+            ]""", s)
+        val r = p.changes.filterIsInstance<SetupChange.RoutineChange>()
+        assertEquals(listOf("rain" to "rain", "rx1" to "rx1", "rnew" to null), r.map { it.routine.id to it.replaces })
+        assertTrue(r[0].routine.on)
+        assertEquals(listOf("s1"), r[1].routine.steps.map { it.id })
+        val refs = (r[2].routine.trigger.args["places"] as io.github.excusemi.pulsesquared.routine.model.Arg.Refs).v
+        assertEquals(listOf("area:new1", work.id), refs.map { it.id })
+        assertEquals("the new place goes in with it", setOf(p.changes.first { it is SetupChange.PlaceChange }.id), r[2].needs)
+        assertEquals(SkipWhy.MISSING, p.skipped.single().why)
     }
-
-    @Test fun aRoutineStepTakesNoOnlyWhen() {
-        assertEquals(SkipWhy.CONDITION_NOT_HERE, only(plan(""""routines":[{"trigger":{"type":"home_left"},"steps":[{"type":"buzz_watch","only_when":[{"type":"away"}]}]}]""")).why)
-    }
-
-    @Test fun aSecretInAFileIsNeverKept() {
-        val r = plan(""""routines":[{"trigger":{"type":"home_left"},"steps":[{"type":"send_message","way":"telegram","to":"1","text":"x","token":"123:ABC","password":"p"}]}]""")
-            .changes.single() as SetupChange.Routine
-        assertFalse(r.binding.actions.single().params.values.any { "ABC" in it || it == "p" })
+    @Test fun referencesThatMatchNothingAreListedForTheRoutine() {
+        fun m(kind: String, id: String, label: String) = io.github.excusemi.pulsesquared.routine.model.Ref(kind, id, label)
+        val refs = io.github.excusemi.pulsesquared.routine.model.RefResolver.of(m("calendar", "cal:9", "Family"), m("app", "org.example.chat", "Chat"))
+        val p = plan("""
+            "routines": [{"name": "Events", "trigger": {"key": "app:calendar/event", "args": {
+              "calendars": [{"kind": "calendar", "id": "cal:old", "label": "family"}, {"kind": "calendar", "id": "cal:2", "label": "Job"}],
+              "apps": [{"kind": "app", "id": "org.example.chat", "label": "x"}],
+              "places": [{"kind": "place", "id": "p", "label": "work"}, {"kind": "place", "id": "q", "label": "Gym"}]}}}]""", state.copy(refs = refs))
+        val r = p.changes.filterIsInstance<SetupChange.RoutineChange>().single()
+        assertEquals(listOf("Job", "Gym"), r.unmatched.map { it.label })
+        val cals = (r.routine.trigger.args["calendars"] as io.github.excusemi.pulsesquared.routine.model.Arg.Refs).v
+        assertEquals("matched by its one label; the one that matches nothing stays as it is", listOf("cal:9", "cal:2"), cals.map { it.id })
+        assertEquals("matched by id, its label refreshed", "Chat", (r.routine.trigger.args["apps"] as io.github.excusemi.pulsesquared.routine.model.Arg.Refs).v.single().label)
     }
 }

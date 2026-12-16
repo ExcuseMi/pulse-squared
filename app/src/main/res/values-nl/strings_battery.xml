@@ -17,10 +17,12 @@
         <item quantity="one">nog ongeveer %1$d dag</item>
         <item quantity="other">nog ongeveer %1$d dagen</item>
     </plurals>
-    <string name="battery_charge">Laad je horloge op: %1$d%%</string>
-    <string name="battery_charge_left">Laad je horloge op: %1$d%%, %2$s</string>
-    <string name="battery_light">Leg je horloge in het licht: %1$d%%</string>
-    <string name="battery_light_left">Leg je horloge in het licht: %1$d%%, %2$s</string>
+    <string name="battery_charge">Laad je horloge op: %1$s</string>
+    <string name="battery_charge_now">Laad je horloge op</string>
+    <string name="battery_light_now">Leg je horloge in het licht</string>
+    <string name="battery_charge_left">Laad je horloge op: %1$s, %2$s</string>
+    <string name="battery_light">Leg je horloge in het licht: %1$s</string>
+    <string name="battery_light_left">Leg je horloge in het licht: %1$s, %2$s</string>
     <string name="battery_light_note">Het laadt op met licht: een paar uur bij een raam of buiten.</string>
     <string name="battery_charge_note">Laad het snel op: het horloge meet niets meer als de batterij leeg is.</string>
     <string name="channel_watch_battery">Horlogebatterij</string>
@@ -64,12 +66,8 @@
     <string name="battery_solar_down_cable">Lager dan gewoonlijk: geef het wat licht of laad het op</string>
     <string name="battery_solar_low">Laag: geef het wat licht</string>
     <string name="battery_solar_low_cable">Laag: laad het op of geef het wat licht</string>
-    <string name="battery_legend_cable">Opgeladen met kabel</string>
-    <string name="battery_cable_last">Laatst opgeladen met kabel op %1$s</string>
-    <string name="battery_cable_none">Nog geen opladen met kabel gezien.</string>
     <string name="battery_solar_note">Licht houdt dit horloge opgeladen, dus het niveau volgt het licht, niet het gebruik. Er is geen verbruik of aantal dagen.</string>
     <string name="battery_solar_note_cable">Licht vult dit horloge bij tussen het opladen door, dus het niveau volgt het licht net zo goed als het gebruik. Er is geen verbruik of aantal dagen.</string>
-    <string name="battery_solar_note_cable_left">Licht vult dit horloge bij tussen het opladen door, dus het niveau volgt het licht net zo goed als het gebruik. Het aantal dagen is een ruwe schatting; er is geen verbruik per dag.</string>
     <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
     <string name="battery_temperature_title">Temperatuur van het horloge</string>
     <plurals name="battery_temperature_last_hours">
@@ -91,4 +89,12 @@
     <string name="battery_temperature_high">Hoogste</string>
     <string name="battery_temperature_none">Nog te weinig metingen. De grafiek vult zich naarmate het horloge synchroniseert.</string>
     <string name="battery_temperature_note">Van de eigen sensor van het horloge, opgewarmd door je pols: niet de lucht om je heen. In hele graden.</string>
+    <string name="battery_step_high">Hoog</string>
+    <plurals name="battery_step_bars">
+        <item quantity="one">%1$d streepje</item>
+        <item quantity="other">%1$d streepjes</item>
+    </plurals>
+    <string name="battery_step_low">Laag</string>
+    <string name="battery_step_charging">Laadt op</string>
+    <string name="battery_soon_sub_level">Eén keer per lading, als het horloge 1 streepje of Laag toont</string>
 </resources>

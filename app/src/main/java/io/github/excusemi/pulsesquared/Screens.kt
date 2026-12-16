@@ -13,12 +13,6 @@ sealed class Screens(val route: String) {
      */
     data object Routines : Screens("Routines")
     data object Device : Screens("Device")
-    /** Every ready-made routine not made yet, from the Routines tab's "More ideas". */
-    data object NewRoutine : Screens("NewRoutine")
-    /** "New routine" for one setting's routine ([io.github.excusemi.pulsesquared.ui.routines.RoutineSubject] by name). */
-    data object NewRoutineFor : Screens("NewRoutineFor/{id}") {
-        fun route(subject: String) = "NewRoutineFor/" + android.net.Uri.encode(subject)
-    }
     /** Watch settings: light, face, time, button and sound in one page, from the Watch tab. */
     data object WatchSettings : Screens("WatchSettings")
     /** Watch functions: which functions the watch shows with its mode button and their order, from Watch settings. */
@@ -57,17 +51,14 @@ sealed class Screens(val route: String) {
     data object WatchAlarms : Screens("WatchAlarms")
     /** The watch's countdown timer: its start time and quick start times, from the Watch tab. */
     data object WatchTimer : Screens("WatchTimer")
-    data object PhoneNotifications : Screens("PhoneNotifications")
-    /** One chosen phone app's page (which of its notifications go), by its package name. */
-    data object PhoneNotificationApp : Screens("PhoneNotificationApp/{id}") {
-        fun route(packageName: String) = "PhoneNotificationApp/" + android.net.Uri.encode(packageName)
-    }
     /** The watch's own tide settings, from the Tide page. */
     data object TideOnWatch : Screens("TideOnWatch")
     data object AppLog : Screens("AppLog")
     data object About : Screens("About")
     /** App log, sending logs, remote help and the update channel, from App settings. */
     data object Troubleshooting : Screens("Troubleshooting")
+    /** What Android allows the app, with Allow for each, from App settings and Today's notice. */
+    data object Permissions : Screens("Permissions")
     /** Add plugin and Sources: an alias of the Plugins page ([Integrations]) now. */
     data object BuildYourOwn : Screens("BuildYourOwn")
     data object PhoneEvents : Screens("PhoneEvents")
@@ -80,16 +71,20 @@ sealed class Screens(val route: String) {
     data object LiveWorkout : Screens("LiveWorkout")
     /** Heart rate zones, from Workouts on the watch. */
     data object HeartZones : Screens("HeartZones")
-    /** What the watch's phone-finder button does, from the Watch tab. */
-    data object WatchButton : Screens("WatchButton")
-    /** One binding's page, by its id. */
-    data object Binding : Screens("Binding/{id}") {
-        fun route(id: String) = "Binding/" + android.net.Uri.encode(id)
-    }
     /** One While routine's page (watch settings kept a certain way), by its id, for the watch shown. */
     data object WhileRoutine : Screens("WhileRoutine/{id}") {
         fun route(id: String) = "WhileRoutine/" + android.net.Uri.encode(id)
     }
+    /** One routine's page (When this happens, do that), by its id. */
+    data object Routine : Screens("Routine/{id}") {
+        fun route(id: String) = "Routine/" + android.net.Uri.encode(id)
+    }
+    /** Why a routine ran as it did (a message on the watch), by the run's id. */
+    data object RoutineRun : Screens("RoutineRun/{id}") {
+        fun route(id: String) = "RoutineRun/" + android.net.Uri.encode(id)
+    }
+    /** Sent to the watch: the routines' messages, each with why, from Routines. */
+    data object RoutinesSent : Screens("RoutinesSent")
     /** On the watch: what fills each content slot (face, tide ports, world cities, alarms), from Routines. */
     data object OnTheWatch : Screens("OnTheWatch")
     /** The step reminder's rules (rules, then Otherwise: the value set by hand), from On the watch, Active now and Profile and goals. */
@@ -97,9 +92,7 @@ sealed class Screens(val route: String) {
     data object Slot : Screens("Slot/{id}") {
         fun route(id: String) = "Slot/" + android.net.Uri.encode(id)
     }
-    /** Notifications: what may reach the watch (phone apps, calendars, health alerts, plugins), from Routines. */
-    data object Sources : Screens("Sources")
-    /** One source's page, by its key ("app:calendar/link:fam"). */
+    /** The setup page of an ntfy subscription or an email account or rule, by its key ("app:ntfy/<id>"). */
     data object Source : Screens("Source/{key}") {
         fun route(key: String) = "Source/" + android.net.Uri.encode(key)
     }

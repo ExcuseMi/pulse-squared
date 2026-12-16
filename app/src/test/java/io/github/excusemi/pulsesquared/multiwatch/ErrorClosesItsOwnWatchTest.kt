@@ -61,6 +61,6 @@ class ErrorClosesItsOwnWatchTest {
         val bridge = File("src/main/java/io/github/excusemi/pulsesquared/session/SessionEventBridge.kt").readText()
         assertTrue("sessionManager.onError(errorMsg, ProgressEvents.getAddress(\"Error\"))" in bridge)
         val alarms = File("src/main/java/io/github/excusemi/pulsesquared/ui/alarms/AlarmViewModel.kt").readText()
-        assertTrue("sessionManager.onError(address = watch)" in alarms)
+        assertTrue("sessionManager.onError(address = watch, error = it)" in alarms)
     }
 }

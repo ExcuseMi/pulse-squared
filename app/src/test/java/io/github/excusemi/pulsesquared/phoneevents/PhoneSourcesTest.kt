@@ -55,6 +55,33 @@ class PhoneSourcesTest {
         assertEquals(SourceState(false, "Off: Android's precise location permission was not given"), s.state(PhoneSource.HOME))
     }
 
+    /** "Allow all the time" taken away and given again: Home and areas comes back by itself, with a line each way. */
+    @Test fun turnedOffForAPermissionComesBackWhenItIsGivenAgain() {
+        val lines = mutableListOf<String>()
+        assertTrue(s.turnOn(PhoneSource.HOME, 34, all).on)
+        val noBackground: (String) -> Boolean = { it != "android.permission.ACCESS_BACKGROUND_LOCATION" }
+        assertEquals(emptySet<PhoneSource>(), s.check(34, noBackground) { lines += it })
+        assertTrue(s.offForPermission(PhoneSource.HOME))
+        assertEquals(setOf(PhoneSource.HOME), s.check(34, all) { lines += it })
+        assertTrue(s.state(PhoneSource.HOME).on)
+        assertEquals(listOf(
+            "Phone events: At home and areas turned off: location needs \"Allow all the time\" in Android's settings",
+            "Phone events: At home and areas on again: its permission is back (it was off: location needs \"Allow all the time\" in Android's settings)",
+        ), lines)
+        // Still missing: it stays off, and no line repeats.
+        s.check(34, noBackground) { lines += it }
+        s.check(34, noBackground) { lines += it }
+        assertEquals(3, lines.size)
+    }
+
+    @Test fun turnedOffByThePersonStaysOffWhenThePermissionIsThere() {
+        s.turnOn(PhoneSource.HOME, 34, all)
+        s.setOff(PhoneSource.HOME)
+        assertFalse(s.offForPermission(PhoneSource.HOME))
+        assertEquals(emptySet<PhoneSource>(), s.check(34, all))
+        assertFalse(s.state(PhoneSource.HOME).on)
+    }
+
     @Test fun turnedOffByThePersonHasNoReason() {
         s.turnOn(PhoneSource.DND, 34, all)
         s.setOff(PhoneSource.DND)

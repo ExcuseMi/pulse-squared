@@ -19,10 +19,6 @@ import io.github.excusemi.pulsesquared.plugin.jsruntime.PluginCatalog
 import io.github.excusemi.pulsesquared.plugins.ui.AvailableList
 import io.github.excusemi.pulsesquared.plugins.ui.PLUGINS_AVAILABLE_TAG
 import io.github.excusemi.pulsesquared.plugins.ui.PluginsContent
-import io.github.excusemi.pulsesquared.providers.ui.SourcesContent
-import io.github.excusemi.pulsesquared.providers.ui.SourcesUi
-import io.github.excusemi.pulsesquared.providers.ui.TriggerPickUi
-import io.github.excusemi.pulsesquared.providers.ui.TriggerPickerList
 import io.github.excusemi.pulsesquared.screenshots.ScreenshotTest
 import io.github.excusemi.pulsesquared.search.PluginsSearch
 import io.github.excusemi.pulsesquared.search.SearchAvailable
@@ -60,12 +56,17 @@ class DiscoverScreenshotTest : ScreenshotTest() {
                 permissions:
                   fetch: [api.example.com]
                 provides:
+                  facts:
+                    - {id: visitor, type: bool}
                   triggers:
                     - id: rang
                       name: rang_name
+                      sentence: rang_name
                   conditions:
                     - id: visitor
+                      fact: visitor
                       name: visitor_name
+                      sentence: visitor_name
                 settings:
                   - key: token
                     type: secret
@@ -107,12 +108,12 @@ class DiscoverScreenshotTest : ScreenshotTest() {
     @Test fun theCatalogFiltersByRoleAndWhatIsInstalled() {
         val all = Discover.available(flow.value, "en")
         assertEquals(listOf("doorbell", "github_notifications"), all.map { it.id })
-        assertEquals(listOf("github_notifications"), Discover.available(flow.value, "en", DiscoverRole.SOURCES).map { it.id })
-        assertEquals(listOf("doorbell"), Discover.available(flow.value, "en", DiscoverRole.TRIGGERS).map { it.id })
+        assertEquals("no plugin has sources any more", emptyList<String>(), Discover.available(flow.value, "en", DiscoverRole.SOURCES).map { it.id })
+        assertEquals(listOf("doorbell", "github_notifications"), Discover.available(flow.value, "en", DiscoverRole.TRIGGERS).map { it.id })
         assertEquals(listOf("doorbell"), Discover.available(flow.value, "en", DiscoverRole.CONDITIONS).map { it.id })
         assertEquals(listOf("doorbell"), Discover.available(flow.value.copy(installed = setOf("github_notifications")), "en").map { it.id })
-        val items = Discover.pickItems(Discover.available(flow.value, "nl", DiscoverRole.TRIGGERS), DiscoverRole.TRIGGERS, "Plug-in", { null })
-        assertEquals(listOf("De deurbel ging"), items.map { it.title })
+        val items = Discover.pickItems(Discover.available(flow.value, "nl", DiscoverRole.CONDITIONS), DiscoverRole.CONDITIONS, "Plug-in", { null })
+        assertEquals(listOf("Er staat iemand aan de deur"), items.map { it.title })
         assertEquals("Deurbel", items.single().groupName)
         assertEquals("doorbell", Discover.pluginOf(items.single().id))
         assertEquals(null, Discover.pluginOf("arrive"))
@@ -136,11 +137,7 @@ class DiscoverScreenshotTest : ScreenshotTest() {
     }
     private val pluginsChecking = @Composable { PluginsContent(emptyList(), host = "jsruntime", available = AvailableList(emptyList(), checking = true)) }
     private val pluginsOfflineEmpty = @Composable { PluginsContent(emptyList(), host = "jsruntime", available = AvailableList(emptyList(), unreachable = true)) }
-    private val notifications = @Composable {
-        SourcesContent(SourcesUi(), toGet = Discover.available(flow.value, language, DiscoverRole.SOURCES), getter = rememberGetter())
-    }
-    private val triggers = @Composable { TriggerPickerList(TriggerPickUi(), null, {}) }
-    private val conditions = @Composable { ConditionPicker(WhenUi(WhenFeature.SOURCE, WhenChoice(on = true, preset = null), connected = true), Rule(emptyList()), initialQuery = "") }
+    private val conditions = @Composable { ConditionPicker(WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null), connected = true), Rule(emptyList()), initialQuery = "") }
     private val search = @Composable {
         val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val available = Discover.available(flow.value, language).map { SearchAvailable(it.id, it.name, it.line, it.sources + it.conditions + it.triggers) }
@@ -148,7 +145,6 @@ class DiscoverScreenshotTest : ScreenshotTest() {
     }
 
     private fun toAvailable() { composeRule.onNodeWithTag(PLUGINS_AVAILABLE_TAG).performScrollTo() }
-    private fun toPluginGroups() { composeRule.onAllNodesWithTag("trigger-group:get:doorbell").fetchSemanticsNodes().let { if (it.isNotEmpty()) composeRule.onNodeWithTag("trigger-group:get:doorbell").performScrollTo() } }
     private fun toConditionGroup() { composeRule.onNodeWithTag("when-group:get:doorbell").performScrollTo() }
     private fun toAdd() { composeRule.onNodeWithTag("catalog:github_notifications").performScrollTo() }
 
@@ -158,12 +154,6 @@ class DiscoverScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun pluginsCheckingDutch() = snap("discover_plugins_checking_nl", false, ::toAvailable, content = pluginsChecking)
     @Test fun pluginsOfflineLight() = snap("discover_plugins_offline", false, ::toAvailable, content = pluginsOffline)
     @Test fun pluginsOfflineEmptyLight() = snap("discover_plugins_offline_empty", false, ::toAvailable, content = pluginsOfflineEmpty)
-    @Test fun notificationsLight() = snap("discover_notifications", false, ::toAdd, content = notifications)
-    @Test fun notificationsDark() = snap("discover_notifications", true, ::toAdd, content = notifications)
-    @Test @Config(qualifiers = "+nl") fun notificationsDutch() = snap("discover_notifications_nl", false, ::toAdd, content = notifications)
-    @Test fun triggersLight() = snap("discover_triggers", false, ::toPluginGroups, content = triggers)
-    @Test fun triggersDark() = snap("discover_triggers", true, ::toPluginGroups, content = triggers)
-    @Test @Config(qualifiers = "+nl") fun triggersDutch() = snap("discover_triggers_nl", false, ::toPluginGroups, content = triggers)
     @Test fun conditionsLight() = snap("discover_conditions", false, ::toConditionGroup, content = conditions)
     @Test fun conditionsDark() = snap("discover_conditions", true, ::toConditionGroup, content = conditions)
     @Test @Config(qualifiers = "+nl") fun conditionsDutch() = snap("discover_conditions_nl", false, ::toConditionGroup, content = conditions)
@@ -171,29 +161,6 @@ class DiscoverScreenshotTest : ScreenshotTest() {
     @Test fun searchDark() = snap("discover_search", true, content = search)
     @Test @Config(qualifiers = "+nl") fun searchDutch() = snap("discover_search_nl", false, content = search)
 
-    /** Get in a picker installs (in the runtime) and continues to the plugin's page; it is not listed any more. */
-    @Test fun getInAPickerInstallsAndOpensItsPage() {
-        val opened = mutableListOf<String>()
-        composeRule.setContent { CompositionLocalProvider(LocalOpenPluginPage provides { opened += it }) { triggers() } }
-        composeRule.onNodeWithTag("trigger-group:get:doorbell").performScrollTo()
-        composeRule.onNodeWithTag(GET_TAG + "doorbell").performClick()
-        composeRule.waitForIdle()
-        assertEquals(listOf("doorbell"), got)
-        assertEquals(listOf("doorbell"), opened)
-        assertEquals(0, composeRule.onAllNodesWithTag("trigger-group:get:doorbell").fetchSemanticsNodes().size)
-    }
-
-    /** On the Notifications page: GitHub notifications under Add, a tap on the row gets it too. */
-    @Test fun getOnNotificationsOpensItsPage() {
-        val opened = mutableListOf<String>()
-        composeRule.setContent { CompositionLocalProvider(LocalOpenPluginPage provides { opened += it }) { notifications() } }
-        composeRule.onNodeWithTag("catalog:github_notifications").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        assertEquals(listOf("github_notifications"), opened)
-        assertTrue(composeRule.onAllNodesWithTag("catalog:doorbell").fetchSemanticsNodes().isEmpty())
-    }
-
-    /** A list asks for a fresh look when it opens, and again once the plugins' runtime runs if it did not yet. */
     @Test fun aListLooksAgainWhenItOpensAndWhenTheRuntimeStarts() {
         var asked = 0
         CatalogLink.refresh = { asked++ }

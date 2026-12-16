@@ -26,7 +26,7 @@ data class Manifest(
     val author: String = "",
     /** The event kinds it may receive ([EventKind] names). */
     val events: List<String> = emptyList(),
-    /** The actions it may call: `watch.notify`, `watch.setSetting:<setting key>`, `phone.notify`. */
+    /** The actions it may call: `watch.setSetting:<setting key>`, `phone.notify`. */
     val actions: List<String> = emptyList(),
     /** Its texts per BCP 47 language tag, for `t()` (`strings/<tag>.json` files add to them, [JsTexts.table]). */
     val strings: Map<String, Map<String, String>> = emptyMap(),
@@ -56,16 +56,10 @@ data class Manifest(
     val ui: List<String> = emptyList(),
     /** Whether it scans for nearby Bluetooth devices (`permissions.bluetooth: true`, [JsBluetooth]). */
     val bluetooth: Boolean = false,
-    /** Its notification sources (`provides.sources`, plugin interface 0.4.18): each set up by the person on its own. */
-    val sources: List<ManifestSource> = emptyList(),
-    /** Its facts for "When" rules (`provides.conditions`, plugin interface 0.4.19), set with `conditions.set`. */
-    val conditions: List<ManifestCondition> = emptyList(),
     /** Its calendars (`provides.calendars`, plugin interface 0.4.19), published with `calendars.publish`. */
     val calendars: List<ManifestCalendar> = emptyList(),
-    /** Its actions for the person's bindings (`provides.actions`, plugin interface 0.4.20), run by `actions.on` handlers. */
-    val providedActions: List<ManifestAction> = emptyList(),
-    /** Its triggers for the person's bindings (`provides.triggers`, plugin interface 0.4.21), fired with `triggers.fire`. */
-    val providedTriggers: List<ManifestTrigger> = emptyList(),
+    /** What it declares for routines (`provides.facts`, `conditions`, `moments`, `triggers`, `actions`, `suggestions`, plugin interface 0.5.0). */
+    val routines: ManifestRoutines = ManifestRoutines(),
     /** What it can put on the watch (`provides.content`, plugin interface 0.4.22), written with `content.set`. */
     val content: List<ManifestContent> = emptyList(),
     /** The stored records it may read as files (`permissions.files`: workouts, [JsWorkoutFile]); needs the same kind under [history]. */
@@ -78,7 +72,7 @@ data class Manifest(
     val beta: Boolean = false,
 ) {
     /** Every permission the person approves, in the order shown: events first, then actions, then the services. */
-    val permissions: List<String> get() = events.filter { it !in JsTexts.LOCALE_KINDS && it != JsCalendar.SOON }.map { EVENT_PREFIX + it } + actions +
+    val permissions: List<String> get() = events.filter { it !in JsTexts.LOCALE_KINDS && it !in JsLifecycle.KINDS && it != JsCalendar.SOON }.map { EVENT_PREFIX + it } + actions +
         fetch.map { JsFetch.PREFIX + it } + history.map { JsHistory.PREFIX + it } + mqtt.map { JsMqtt.PREFIX + it } + reads.map { JsState.PREFIX + it } + listOfNotNull(JsTimers.PERMISSION.takeIf { timers }, JsStorage.PERMISSION.takeIf { storage }) +
         emits.map { JsMessages.EMIT_PREFIX + it } + listens.map { JsMessages.LISTEN_PREFIX + it } +
         listOfNotNull(JsUi.PERMISSION_TODAY.takeIf { JsUi.TODAY in ui }) + listOfNotNull(JsBluetooth.PERMISSION.takeIf { bluetooth }) +
@@ -93,75 +87,6 @@ data class Manifest(
         /** A plugin's or a pack's own id; `__` is kept for the pack's id before a plugin's ([PluginTree.fullId]). */
         val ID = Regex("[a-z0-9_]{1,40}")
         fun validId(id: String): Boolean = ID.matches(id) && "__" !in id
-    }
-}
-
-/**
- * One notification source of a JS plugin (`provides.sources`): [name] and [description] may be keys of its strings.
- * [kind] a key of [JsApi.NOTIFY_KINDS]; [whenPreset] the rule of a source never set up ([WHEN_PRESETS]); [wait] its
- * wait limit in minutes ([WAITS], -1 until its deadline); [fields] its own settings (text, number, boolean, choice).
- */
-data class ManifestSource(
-    val id: String,
-    val name: String,
-    val description: String = "",
-    val urgent: Boolean = false,
-    val kind: String? = null,
-    val whenPreset: String? = null,
-    val wait: Int? = null,
-    val fields: List<SettingField> = emptyList(),
-) {
-    companion object {
-        val FIELDS = setOf("id", "name", "description", "urgent", "kind", "when", "wait", "fields")
-        val WHEN_PRESETS = listOf("always", "not_asleep_driving")
-        val WAITS = listOf(0, 15, 30, 60, -1)
-        val FIELD_TYPES = setOf(SettingField.Type.TEXT, SettingField.Type.NUMBER, SettingField.Type.BOOLEAN, SettingField.Type.CHOICE)
-        /** The plugin interface that has `provides.sources`. */
-        const val SINCE = "0.4.18"
-        const val MAX = 20
-    }
-}
-
-/**
- * One fact of a JS plugin for "When" rules (`provides.conditions`): [name] and [description] may be keys of its
- * strings; [validMinutes] how long a value holds when `conditions.set` gives none (null: until the next one).
- */
-data class ManifestCondition(val id: String, val name: String, val description: String = "", val validMinutes: Int? = null) {
-    companion object {
-        val FIELDS = setOf("id", "name", "description", "validMinutes")
-        /** The plugin interface that has `provides.conditions` and `provides.calendars`. */
-        const val SINCE = "0.4.19"
-        const val MAX = 40
-        /** A week. */
-        const val MAX_VALID_MINUTES = 7 * 24 * 60
-    }
-}
-
-/**
- * One action of a JS plugin for the person's bindings (`provides.actions`): [name] and [description] may be keys of its
- * strings; [fields] what the person fills in (text, number, boolean, choice), given to its `actions.on` handler.
- */
-data class ManifestAction(val id: String, val name: String, val description: String = "", val fields: List<SettingField> = emptyList()) {
-    companion object {
-        val FIELDS = setOf("id", "name", "description", "fields")
-        /** The plugin interface that has `provides.actions`. */
-        const val SINCE = "0.4.20"
-        const val MAX = 20
-    }
-}
-
-/**
- * One trigger of a JS plugin for the person's bindings (`provides.triggers`): [name] and [description] may be keys of
- * its strings; [fields] the names of the values `triggers.fire` may carry, `{name}` placeholders in the actions' texts.
- */
-data class ManifestTrigger(val id: String, val name: String, val description: String = "", val fields: List<String> = emptyList()) {
-    companion object {
-        val FIELDS = setOf("id", "name", "description", "fields")
-        /** The plugin interface that has `provides.triggers`. */
-        const val SINCE = "0.4.21"
-        const val MAX = io.github.excusemi.pulsesquared.plugin.api.TriggerSpec.MAX
-        const val MAX_FIELDS = io.github.excusemi.pulsesquared.plugin.api.TriggerSpec.MAX_FIELDS
-        val FIELD = io.github.excusemi.pulsesquared.plugin.api.TriggerSpec.FIELD
     }
 }
 
@@ -191,6 +116,9 @@ data class ManifestError(val file: String, val line: Int?, val field: String?, v
     override fun toString(): String = file + (line?.let { ":$it" } ?: "") + (field?.let { " $it" } ?: "") + ": " + message
 }
 
+/** A manifest's name, version and plugin interface as written ([ManifestParser.header]); each null when missing. */
+data class ManifestHeader(val name: String?, val version: String?, val spi: String?)
+
 sealed interface ManifestResult {
     data class Ok(val manifest: Manifest) : ManifestResult
     data class Invalid(val errors: List<ManifestError>) : ManifestResult
@@ -203,9 +131,9 @@ sealed interface ManifestResult {
 object ManifestParser {
     val FIELDS = setOf("id", "name", "version", "spi", "main", "description", "author", "permissions", "strings", "settings", "uses", "calendarLeadMinutes", "provides", "beta")
     /** The roles under `provides` this app knows (more come with later plugin interfaces). */
-    val PROVIDES_FIELDS = setOf("sources", "conditions", "calendars", "actions", "triggers", "content")
+    val PROVIDES_FIELDS = setOf("calendars", "content") + ManifestRoutines.ROLES
     val PERMISSION_FIELDS = setOf("events", "actions", "fetch", "timers", "storage", "history", "mqtt", "reads", "emits", "listens", "ui", "bluetooth", "files", "signin", "food")
-    private val ACTION = Regex("""watch\.notify|watch\.setSetting:[a-z0-9_.]+|phone\.notify""")
+    private val ACTION = Regex("""watch\.setSetting:[a-z0-9_.]+|phone\.notify""")
 
     fun parse(text: String, file: String = Manifest.FILE): ManifestResult {
         val errors = mutableListOf<ManifestError>()
@@ -258,10 +186,10 @@ object ManifestParser {
             else {
                 val p = entries(perms)
                 p.forEach { (k, v) -> if (k !in PERMISSION_FIELDS) err(v.first, "permissions.$k", "unknown field (known: ${PERMISSION_FIELDS.joinToString()})") }
-                val kinds = EventKind.entries.map { it.name }.toSet() + JsTexts.LOCALE_KINDS + JsCalendar.SOON + JsWorkout.KINDS
+                val kinds = EventKind.entries.map { it.name }.toSet() + JsTexts.LOCALE_KINDS + JsLifecycle.KINDS + JsCalendar.SOON + JsWorkout.KINDS
                 events = list(p, "events", "permissions.events").mapNotNull { (k, n) -> k.takeIf { it in kinds } ?: run { err(n, "permissions.events", "unknown event kind $k"); null } }
                 actions = list(p, "actions", "permissions.actions").mapNotNull { (a, n) ->
-                    a.takeIf { ACTION.matches(it) } ?: run { err(n, "permissions.actions", "unknown action $a (watch.notify, watch.setSetting:<setting>, phone.notify)"); null }
+                    a.takeIf { ACTION.matches(it) } ?: run { err(n, "permissions.actions", "unknown action $a (watch.setSetting:<setting>, phone.notify)"); null }
                 }
                 fetch = list(p, "fetch", "permissions.fetch").mapNotNull { (h, n) ->
                     h.takeIf { JsFetch.validHost(it) } ?: run { err(n, "permissions.fetch", "a host name in lower case (api.example.com), no scheme, path, port or IP address: $h"); null }
@@ -324,11 +252,12 @@ object ManifestParser {
             if (leads.isEmpty()) err(map["permissions"]?.second, "calendarLeadMinutes", "${JsCalendar.SOON} needs calendarLeadMinutes: [10] (minutes before the event)")
         }
 
-        val sources = sources(map["provides"]?.second, file, errors, spi, actions)
-        val conditions = conditions(map["provides"]?.second, file, errors, spi)
+        map["provides"]?.second?.let { n ->
+            if (n !is MappingNode) err(n, "provides", "a mapping with facts, conditions, moments, triggers, actions, suggestions, calendars or content")
+            else entries(n).forEach { (k, v) -> if (k !in PROVIDES_FIELDS) err(v.first, "provides.$k", "unknown field (known: ${PROVIDES_FIELDS.joinToString()})") }
+        }
+        val routines = ManifestRoutines.parse(map["provides"]?.second, file, errors)
         val calendars = calendars(map["provides"]?.second, file, errors, spi)
-        val providedActions = providedActions(map["provides"]?.second, file, errors, spi)
-        val providedTriggers = providedTriggers(map["provides"]?.second, file, errors, spi)
         val content = content(map["provides"]?.second, file, errors, spi)
         val beta = map["beta"]?.second?.let { n ->
             when ((n as? ScalarNode)?.value?.trim()) { "true" -> true; "false" -> false; else -> { err(n, "beta", "true or false"); false } }
@@ -336,65 +265,7 @@ object ManifestParser {
         } ?: false
 
         if (errors.isNotEmpty() || id == null || name == null || version == null || spi == null) return ManifestResult.Invalid(errors)
-        return ManifestResult.Ok(Manifest(id, name, version, spi, main ?: Manifest.DEFAULT_MAIN, text("description", false).orEmpty(), text("author", false).orEmpty(), events, actions, strings, settings, uses, fetch, timers, storage, history, mqtt, reads, emits, listens, leads, ui, bluetooth, sources, conditions, calendars, providedActions, providedTriggers, content, files, signin, food, beta))
-    }
-
-    /** `provides.sources` ([ManifestSource]); every error names the file, line and field. */
-    private fun sources(node: Node?, file: String, errors: MutableList<ManifestError>, spi: String?, actions: List<String>): List<ManifestSource> {
-        if (node == null) return emptyList()
-        fun err(n: Node?, f: String, message: String) { errors += ManifestError(file, n?.startMark?.line?.plus(1), f, message) }
-        if (node !is MappingNode) { err(node, "provides", "a mapping with sources, conditions or calendars"); return emptyList() }
-        val p = entries(node)
-        p.forEach { (k, v) -> if (k !in PROVIDES_FIELDS) err(v.first, "provides.$k", "unknown field (known: ${PROVIDES_FIELDS.joinToString()})") }
-        val list = p["sources"]?.second ?: return emptyList()
-        if (spi != null && !PluginApi.atLeast(spi, ManifestSource.SINCE)) err(node, "provides", "needs spi: ${ManifestSource.SINCE} or newer")
-        if (list !is SequenceNode) { err(list, "provides.sources", "a list of sources (- id: ..., name: ...)"); return emptyList() }
-        if (list.value.size > ManifestSource.MAX) err(list, "provides.sources", "at most ${ManifestSource.MAX} sources")
-        if (list.value.isNotEmpty() && JsApi.NOTIFY !in actions) err(list, "provides.sources", "a source sends with watch.notify: add it under permissions.actions")
-        val out = mutableListOf<ManifestSource>()
-        list.value.forEachIndexed { i, item ->
-            val at = "provides.sources[$i]"
-            if (item !is MappingNode) { err(item, at, "a mapping with id and name"); return@forEachIndexed }
-            val m = entries(item)
-            m.forEach { (k, v) -> if (k !in ManifestSource.FIELDS) err(v.first, "$at.$k", "unknown field (known: ${ManifestSource.FIELDS.sorted().joinToString()})") }
-            fun scalar(k: String): ScalarNode? = m[k]?.second?.let { it as? ScalarNode ?: run { err(it, "$at.$k", "a single value"); null } }
-            val id = scalar("id")?.value?.trim()
-            if (id == null) { err(item, "$at.id", "missing"); return@forEachIndexed }
-            if (!Manifest.validId(id)) { err(m["id"]?.second, "$at.id", "lower case letters, digits and _ (at most 40)"); return@forEachIndexed }
-            if (id == "default") err(m["id"]?.second, "$at.id", "default is the source of a plugin that declares none: give another id")
-            if (out.any { it.id == id }) err(m["id"]?.second, "$at.id", "$id twice")
-            val name = scalar("name")?.value?.trim()?.ifEmpty { null }
-            if (name == null) err(m["name"]?.second ?: item, "$at.name", "missing (a text, or a key of its strings)")
-            val urgent = scalar("urgent")?.let { n -> when (n.value.trim()) { "true" -> true; "false" -> false; else -> { err(n, "$at.urgent", "true or false"); false } } } ?: false
-            val kind = scalar("kind")?.value?.trim()?.also { if (it !in JsApi.NOTIFY_KINDS) err(m["kind"]?.second, "$at.kind", "one of ${JsApi.NOTIFY_KINDS.keys.joinToString()}") }
-            val whenPreset = scalar("when")?.value?.trim()?.also { if (it !in ManifestSource.WHEN_PRESETS) err(m["when"]?.second, "$at.when", "one of ${ManifestSource.WHEN_PRESETS.joinToString()}") }
-            val wait = scalar("wait")?.let { n -> n.value.trim().toIntOrNull()?.takeIf { it in ManifestSource.WAITS } ?: run { err(n, "$at.wait", "minutes: ${ManifestSource.WAITS.joinToString()} (-1: until its deadline)"); null } }
-            val fields = SettingFieldsParser.parse(m["fields"]?.second, file, "$at.fields", errors)
-            fields.filter { it.type !in ManifestSource.FIELD_TYPES }.forEach { f ->
-                err(m["fields"]?.second, "$at.fields", "${f.key}: a source field is ${ManifestSource.FIELD_TYPES.joinToString { it.name.lowercase() }}")
-            }
-            out += ManifestSource(id, name ?: id, scalar("description")?.value?.trim().orEmpty(), urgent, kind, whenPreset, wait, fields)
-        }
-        return out
-    }
-
-    /** `provides.conditions` ([ManifestCondition]); every error names the file, line and field. */
-    private fun conditions(node: Node?, file: String, errors: MutableList<ManifestError>, spi: String?): List<ManifestCondition> {
-        val list = roleList(node, "conditions", file, errors, spi, ManifestCondition.MAX) ?: return emptyList()
-        fun err(n: Node?, f: String, message: String) { errors += ManifestError(file, n?.startMark?.line?.plus(1), f, message) }
-        val out = mutableListOf<ManifestCondition>()
-        list.value.forEachIndexed { i, item ->
-            val at = "provides.conditions[$i]"
-            val m = roleItem(item, at, ManifestCondition.FIELDS, file, errors) ?: return@forEachIndexed
-            fun scalar(k: String): ScalarNode? = m[k]?.second?.let { it as? ScalarNode ?: run { err(it, "$at.$k", "a single value"); null } }
-            val id = roleId(m, item, at, out.map { it.id }, file, errors) ?: return@forEachIndexed
-            val name = scalar("name")?.value?.trim()?.ifEmpty { null }
-            if (name == null) err(m["name"]?.second ?: item, "$at.name", "missing (a text, or a key of its strings)")
-            val valid = scalar("validMinutes")?.let { n -> n.value.trim().toIntOrNull()?.takeIf { it in 1..ManifestCondition.MAX_VALID_MINUTES }
-                ?: run { err(n, "$at.validMinutes", "whole minutes from 1 to ${ManifestCondition.MAX_VALID_MINUTES}"); null } }
-            out += ManifestCondition(id, name ?: id, scalar("description")?.value?.trim().orEmpty(), valid)
-        }
-        return out
+        return ManifestResult.Ok(Manifest(id, name, version, spi, main ?: Manifest.DEFAULT_MAIN, text("description", false).orEmpty(), text("author", false).orEmpty(), events, actions, strings, settings, uses, fetch, timers, storage, history, mqtt, reads, emits, listens, leads, ui, bluetooth, calendars, routines, content, files, signin, food, beta))
     }
 
     /** `provides.calendars` ([ManifestCalendar]); every error names the file, line and field. */
@@ -409,52 +280,6 @@ object ManifestParser {
             val name = (m["name"]?.second as? ScalarNode)?.value?.trim()?.ifEmpty { null }
             if (name == null) err(m["name"]?.second ?: item, "$at.name", "missing (a text, or a key of its strings)")
             out += ManifestCalendar(id, name ?: id)
-        }
-        return out
-    }
-
-    /** `provides.actions` ([ManifestAction]); every error names the file, line and field. */
-    private fun providedActions(node: Node?, file: String, errors: MutableList<ManifestError>, spi: String?): List<ManifestAction> {
-        val list = roleList(node, "actions", file, errors, spi, ManifestAction.MAX, ManifestAction.SINCE) ?: return emptyList()
-        fun err(n: Node?, f: String, message: String) { errors += ManifestError(file, n?.startMark?.line?.plus(1), f, message) }
-        val out = mutableListOf<ManifestAction>()
-        list.value.forEachIndexed { i, item ->
-            val at = "provides.actions[$i]"
-            val m = roleItem(item, at, ManifestAction.FIELDS, file, errors) ?: return@forEachIndexed
-            val id = roleId(m, item, at, out.map { it.id }, file, errors) ?: return@forEachIndexed
-            fun scalar(k: String): ScalarNode? = m[k]?.second?.let { it as? ScalarNode ?: run { err(it, "$at.$k", "a single value"); null } }
-            val name = scalar("name")?.value?.trim()?.ifEmpty { null }
-            if (name == null) err(m["name"]?.second ?: item, "$at.name", "missing (a text, or a key of its strings)")
-            val fields = SettingFieldsParser.parse(m["fields"]?.second, file, "$at.fields", errors)
-            fields.filter { it.type !in ManifestSource.FIELD_TYPES }.forEach { f ->
-                err(m["fields"]?.second, "$at.fields", "${f.key}: an action field is ${ManifestSource.FIELD_TYPES.joinToString { it.name.lowercase() }}")
-            }
-            out += ManifestAction(id, name ?: id, scalar("description")?.value?.trim().orEmpty(), fields)
-        }
-        return out
-    }
-
-    /** `provides.triggers` ([ManifestTrigger]); every error names the file, line and field. */
-    private fun providedTriggers(node: Node?, file: String, errors: MutableList<ManifestError>, spi: String?): List<ManifestTrigger> {
-        val list = roleList(node, "triggers", file, errors, spi, ManifestTrigger.MAX, ManifestTrigger.SINCE) ?: return emptyList()
-        fun err(n: Node?, f: String, message: String) { errors += ManifestError(file, n?.startMark?.line?.plus(1), f, message) }
-        val out = mutableListOf<ManifestTrigger>()
-        list.value.forEachIndexed { i, item ->
-            val at = "provides.triggers[$i]"
-            val m = roleItem(item, at, ManifestTrigger.FIELDS, file, errors) ?: return@forEachIndexed
-            val id = roleId(m, item, at, out.map { it.id }, file, errors) ?: return@forEachIndexed
-            fun scalar(k: String): ScalarNode? = m[k]?.second?.let { it as? ScalarNode ?: run { err(it, "$at.$k", "a single value"); null } }
-            val name = scalar("name")?.value?.trim()?.ifEmpty { null }
-            if (name == null) err(m["name"]?.second ?: item, "$at.name", "missing (a text, or a key of its strings)")
-            val fields = m["fields"]?.second?.let { n ->
-                if (n !is SequenceNode) { err(n, "$at.fields", "a list of names ([title, location])"); return@let emptyList() }
-                if (n.value.size > ManifestTrigger.MAX_FIELDS) err(n, "$at.fields", "at most ${ManifestTrigger.MAX_FIELDS}")
-                n.value.mapNotNull { f ->
-                    val v = (f as? ScalarNode)?.value?.trim()
-                    if (v == null || !ManifestTrigger.FIELD.matches(v)) { err(f, "$at.fields", "a field name is lower case letters, digits and _ (at most 40)"); null } else v
-                }.also { names -> names.groupBy { it }.filter { it.value.size > 1 }.keys.forEach { d -> err(n, "$at.fields", "$d twice") } }
-            }.orEmpty()
-            out += ManifestTrigger(id, name ?: id, scalar("description")?.value?.trim().orEmpty(), fields)
         }
         return out
     }
@@ -483,7 +308,7 @@ object ManifestParser {
     private val CONTENT_KINDS = io.github.excusemi.pulsesquared.plugin.api.ContentSlots.KINDS.filter { it in io.github.excusemi.pulsesquared.plugin.api.ContentSlots.FOR_PLUGINS }
 
     /** The list under `provides.<role>` of interface [since] (0.4.19 by default); null when absent or not a list (an error then). */
-    private fun roleList(node: Node?, role: String, file: String, errors: MutableList<ManifestError>, spi: String?, max: Int, since: String = ManifestCondition.SINCE): SequenceNode? {
+    private fun roleList(node: Node?, role: String, file: String, errors: MutableList<ManifestError>, spi: String?, max: Int, since: String = "0.4.19"): SequenceNode? {
         if (node !is MappingNode) return null
         val list = entries(node)[role]?.second ?: return null
         fun err(n: Node?, f: String, message: String) { errors += ManifestError(file, n?.startMark?.line?.plus(1), f, message) }
@@ -507,6 +332,18 @@ object ManifestParser {
         if (!Manifest.validId(id)) { err(m["id"]?.second, "$at.id", "lower case letters, digits and _ (at most 40)"); return null }
         if (id in taken) err(m["id"]?.second, "$at.id", "$id twice")
         return id
+    }
+
+    /**
+     * The name, version and plugin interface of a manifest read leniently: also one this app refuses (built for another
+     * interface, a field it no longer knows), so the page and the log can still name it and say why it does not run.
+     * Null when it is no YAML mapping.
+     */
+    fun header(text: String): ManifestHeader? {
+        val root = mapping(text, Manifest.FILE).first ?: return null
+        val map = entries(root)
+        fun scalar(key: String) = (map[key]?.second as? ScalarNode)?.value?.trim()?.ifEmpty { null }
+        return ManifestHeader(scalar("name"), scalar("version"), scalar("spi"))
     }
 
     /** [text] as a YAML mapping, else null and the error (file and line). */

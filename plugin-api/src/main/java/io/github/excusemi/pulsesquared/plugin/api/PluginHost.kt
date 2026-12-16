@@ -103,6 +103,16 @@ interface PluginHost {
      * plugin is off its facts are unknown. An undeclared id: `Failed(NOT_DECLARED)`; a bad time: `Failed(INVALID)`.
      * Since 0.4.19; an older host gives NOT_SUPPORTED.
      */
+    /**
+     * A call for routines of a JS plugin (plugin interface 0.5.0): [name] one of `moments.publish`, `triggers.fire`,
+     * `triggers.update`, `triggers.end`, `facts.set`, `options.set`, `routines.uses`; [json] its arguments, checked
+     * against the plugin's manifest by the runtime. `Ok` carries the answer as JSON (`routines.uses`: a list of the
+     * args of the routines that are on with the trigger), `Failed` why the app refused. An older host gives
+     * NOT_SUPPORTED.
+     */
+    fun routineCall(name: String, json: String): PluginResult<String> =
+        PluginResult.Failed(FailReason.NOT_SUPPORTED, "this app has no routines for plugins")
+
     fun setCondition(id: String, value: Boolean?, validForMs: Long? = null): PluginResult<Unit> =
         PluginResult.Failed(FailReason.NOT_SUPPORTED, "this app has no conditions for plugins")
 

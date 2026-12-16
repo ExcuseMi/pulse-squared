@@ -28,7 +28,7 @@ class HealthOpenReadTest {
     }
 
     @Test fun theScreenHasNoUpdateButtonAndOpensThroughTheGate() {
-        val screen = File("src/main/java/io/github/excusemi/pulsesquared/ui/today/TodayScreen.kt").readText()
+        val screen = listOf("TodayScreen.kt", "TodayCards.kt").joinToString("\n") { File("src/main/java/io/github/excusemi/pulsesquared/ui/today/$it").readText() }
         assertFalse("update_latest" in screen)
         assertTrue("HealthAction.ScreenOpened" in screen)
         val vm = File("src/main/java/io/github/excusemi/pulsesquared/ui/health/HealthViewModel.kt").readText()

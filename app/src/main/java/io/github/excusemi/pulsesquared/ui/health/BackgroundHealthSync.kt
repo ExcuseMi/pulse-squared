@@ -99,14 +99,22 @@ class BackgroundHealthSync @Inject constructor(
         val key = keyOf(watch)
         if (!nextLink.remove(key)) return false
         scope.launch {
-            val ran = leftRead({ runCatching { run(watch, now = true) }.getOrNull() }, { delay(ASKED_RETRY_MS) })
+            val ran = leftRead({ runCatching { run(watch, now = true) }.getOrNull() }, { delay(ASKED_RETRY_MS) }, readAlready = { readOnThisLink(watch, key) })
             if (!ran) nextLink += key
         }
         return true
     }
 
-    /** Watches (by key) whose last read was left for their next link ([StepCounterData.atNextLink]). */
-    private val nextLink: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** A LifeLog of [key] stored on [watch]'s current link minutes ago (by any read): said once, the left read is that one. */
+    private fun readOnThisLink(watch: String, key: String): Boolean {
+        val at = H5600Session.storedAtOf(key)
+        val now = System.currentTimeMillis()
+        if (!readOnLink(at, io.github.excusemi.pulsesquared.session.LinkKeeper.upSince(watch), now)) return false
+        val ago = (now - (at ?: now)) / 1000
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.Health, "Health read left for this link: not read again, ${nameOf(watch) ?: key} was read on it $ago s ago")
+        return true
+    }
+
 
     /**
      * The read of [watch] when one is due, started here and not in the caller: a caller that stops waiting
@@ -281,6 +289,18 @@ class BackgroundHealthSync @Inject constructor(
     }
 
     companion object {
+        /**
+         * Watches (by key) whose last read was left for their next link ([StepCounterData.atNextLink]): any caller's
+         * read marks it ([leftForNextLink]), not only this one's.
+         */
+        private val nextLink: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** The LifeLog read of [key] was left for the next link (a busy watch, a dropped link): that link reads at once. */
+        fun leftForNextLink(key: String) { if (key.isNotBlank()) nextLink += key }
+
+        /** Whether a read of [key] waits for its next link. */
+        fun waitsForNextLink(key: String): Boolean = key in nextLink
+
         const val KEY_OK = "health_bg_last_ok_ms"
         const val KEY_FAIL = "health_bg_last_fail_ms"
         const val KEY_LINE = "health_bg_last_line"
@@ -291,16 +311,27 @@ class BackgroundHealthSync @Inject constructor(
         private const val CONDITION_MS = 5_000L
 
         /** Why a read that stopped early is a partial sync (the App log line). */
+        /** A LifeLog read stored on the current link this recently stands for a read left for that link. */
+        const val RECENT_ON_LINK_MS = 5 * 60_000L
+
+        /** Whether a LifeLog read stored at [storedAtMs] was on the link up since [linkUpMs] and less than [withinMs] before [now]. */
+        fun readOnLink(storedAtMs: Long?, linkUpMs: Long?, now: Long, withinMs: Long = RECENT_ON_LINK_MS): Boolean =
+            storedAtMs != null && linkUpMs != null && storedAtMs >= linkUpMs && now - storedAtMs < withinMs
+
         const val PARTIAL = "stalled: only the blocks the watch confirmed are kept, the rest stays on the watch" // matched, not shown: the App log line's words
 
         /**
          * A read left for the next link: [attempt] (null without a link) is tried again after [wait] while the watch is
-         * busy, at most [tries] times. True when a read ran (whatever its outcome); false when it never got the watch.
+         * busy, at most [tries] times. True when a read ran (whatever its outcome), or [readAlready] says another read of
+         * this link did it; false when it never got the watch.
          */
         suspend fun leftRead(
             attempt: suspend () -> HealthReadScheduler.Outcome?, wait: suspend () -> Unit, tries: Int = ASKED_TRIES,
+            readAlready: () -> Boolean = { false },
         ): Boolean {
             for (i in 1..tries) {
+                // Another read of this link (the screen's) stored the LifeLog meanwhile: that was the read left for it.
+                if (readAlready()) return true
                 val out = attempt() ?: return false
                 if (out != HealthReadScheduler.Outcome.BUSY) return true
                 if (i < tries) wait()

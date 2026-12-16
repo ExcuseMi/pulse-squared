@@ -157,13 +157,14 @@ class TodayCompactTest {
     }
 
     @Test
-    fun anOlderNightIsNamedByItsDateNotLastNight() {
+    fun anOlderNightIsNotShownAsLastNightWhichIsNotReceived() {
         val older = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-22", score = 52, totalMin = 224, fellAsleep = "2026-11-21T23:30")
         rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 20, 0)) } }
-        rule.onNodeWithText("score 52 of 100 · last night not received from the watch").assertExists()
-        rule.onNodeWithText("Last night", ignoreCase = true).assertDoesNotExist()
-        rule.onNodeWithText("Night of Sat, Nov 21", ignoreCase = true).assertExists()
+        rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
+        rule.onNodeWithText("Not received from the watch").assertExists()
+        rule.onNodeWithText("score 52", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Night of", substring = true, ignoreCase = true).assertDoesNotExist()
     }
 
     @Test
@@ -171,8 +172,10 @@ class TodayCompactTest {
         val older = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-22", score = 52, totalMin = 224, fellAsleep = "2026-11-21T23:30")
         rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 7, 45)) } }
-        rule.onNodeWithText("last night is still on the watch: open Nightly Recharge there to send it").assertExists()
-        rule.onNodeWithText("last night not received from the watch", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
+        rule.onNodeWithText("Still on the watch").assertExists()
+        rule.onNodeWithText("Open Nightly Recharge on the watch to send it.").assertExists()
+        rule.onNodeWithText("Not received from the watch").assertDoesNotExist()
     }
 
     @Test

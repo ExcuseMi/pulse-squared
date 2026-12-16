@@ -72,25 +72,78 @@ object AutoLightRunner {
     /** The app's sleep state: asleep only with Sleep on under Phone events; kept across a restart ([io.github.excusemi.pulsesquared.phoneevents.SleepKeep]). */
     fun asleep(context: Context): Boolean = sleepOn(context) && io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow() == true
 
-    /** The trusted heart rate values and the hours' steps of yesterday and today; null for a watch without them. Off the main thread. */
-    private fun history(context: Context, capabilities: Set<String>): Pair<List<Pair<Long, Int>>, List<Pair<Long, Int>>>? {
+    /**
+     * The trusted heart rate values, the hours' steps and the times of every heart rate sample (low reliability too) of
+     * yesterday and today; null for a watch without them. Off the main thread.
+     */
+    private fun history(context: Context, capabilities: Set<String>): Triple<List<Pair<Long, Int>>, List<Pair<Long, Int>>, List<Long>>? {
         if (Capabilities.CODED_SETTINGS !in capabilities) return null
         return runCatching {
             val zone = ZoneId.systemDefault()
             val dao = HistoryDb.get(context).dao()
             val today = LocalDate.now(zone)
             val days = listOf(today.minusDays(1), today)
-            val hr = days.flatMap { d -> dao.hrSlotsOf(d.toString()).filter { io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.reliability) }.map { d.atStartOfDay(zone).plusMinutes(it.minute.toLong()).toInstant().toEpochMilli() to it.bpm } }
+            val slots = days.flatMap { d -> dao.hrSlotsOf(d.toString()).filter { it.bpm > 0 }.map { Triple(d.atStartOfDay(zone).plusMinutes(it.minute.toLong()).toInstant().toEpochMilli(), it.bpm, it.reliability) } }
+            val hr = slots.filter { io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.third) }.map { it.first to it.second }
             val steps = days.flatMap { d -> dao.hoursOf(d.toString()).map { d.atStartOfDay(zone).plusHours(it.hour.toLong()).toInstant().toEpochMilli() to (it.steps ?: 0) } }
-            hr to steps
+            Triple(hr, steps, slots.map { it.first })
         }.getOrNull()
     }
 
-    /** Worn now, from the history ([AutoLightPlan.worn]); null without it. */
-    fun worn(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Boolean? =
-        history(context, capabilities)?.let { (hr, steps) -> AutoLightPlan.worn(now, hr, steps) }
+    /**
+     * Worn now: the shared judgement ([Worn]) kept from the health reads, as the face reads it. Before the first read
+     * kept, the face's kept times, else the history ([AutoLightPlan.worn]). Null for a watch without the history.
+     */
+    fun worn(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Boolean? {
+        if (Capabilities.CODED_SETTINGS !in capabilities) return null
+        wornMarks(context)?.let { return Worn.worn(it, now) }
+        return history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.worn(now, hr, steps, anyHr) }
+    }
+
+    private const val WORN_KEY = "worn.marks"
+    private val gson = com.google.gson.Gson()
+    private val wornLock = Any()
+
+    /** The kept worn marks: from the health reads, else seeded from the face's kept times; null when neither has any. */
+    fun wornMarks(context: Context): WornMarks? {
+        val kv = AppStores.LocalKeyValueStore(context.applicationContext)
+        kv.get(WORN_KEY)?.let { j -> runCatching { gson.fromJson(j, WornMarks::class.java) }.getOrNull()?.let { return it } }
+        val face = runCatching { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.store(context).state }.getOrNull() ?: return null
+        if (face.wornAt == 0L && face.offAt == 0L) return null
+        return WornMarks(face.wornAt, face.offAt, face.steps, face.hr, "kept by the face")
+    }
+
+    /**
+     * A health read at [now] with [steps] and [hr]: the shared worn marks after it, kept. A change of worn is logged
+     * once, with its reason.
+     */
+    fun wornRead(context: Context, capabilities: Set<String>, now: Long, steps: Long?, hr: Long?): WornMarks? {
+        if (Capabilities.CODED_SETTINGS !in capabilities) return null
+        val off = offWrist(context, capabilities, now) == true
+        val hrAt = lastHeartRate(context, capabilities, now)
+        return keepWorn(context, now) { Worn.read(it, now, steps, hr, off, hrAt) }
+    }
+
+    /** A trusted heart rate at [hrAt] seen outside a health read (asleep or awake): worn then. */
+    fun wornHeartRate(context: Context, hrAt: Long, now: Long = System.currentTimeMillis()) {
+        if (hrAt > 0) keepWorn(context, now) { Worn.heartRate(it, hrAt) }
+    }
+
+    private fun keepWorn(context: Context, now: Long, change: (WornMarks) -> WornMarks): WornMarks = synchronized(wornLock) {
+        val before = wornMarks(context) ?: WornMarks()
+        val after = change(before)
+        if (after != before) AppStores.LocalKeyValueStore(context.applicationContext).put(WORN_KEY, gson.toJson(after))
+        val was = Worn.worn(before, now)
+        val isWorn = Worn.worn(after, now)
+        if (was != isWorn) AppLog.log(LogSource.App, "Worn: $was to $isWorn (${Worn.describe(after, now)})")
+        after
+    }
+
+    /** The newest trusted heart rate of the last 2 hours, from the history ([AutoLightPlan.lastHeartRate]); 0 without one. */
+    fun lastHeartRate(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Long =
+        history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.lastHeartRate(now, hr, steps, anyHr) } ?: 0L
 
     /** Taken off now, from the history ([AutoLightPlan.offWrist]); null without it. */
     fun offWrist(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Boolean? =
-        history(context, capabilities)?.let { (hr, steps) -> AutoLightPlan.offWrist(now, hr, steps) }
+        history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.offWrist(now, hr, steps, anyHr) }
 }

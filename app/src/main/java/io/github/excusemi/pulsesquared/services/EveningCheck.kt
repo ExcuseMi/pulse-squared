@@ -38,7 +38,8 @@ import timber.log.Timber
  * last until the alarm ([EveningCheckPlan.batteryShort]) gets its own notification that night: if it runs out, the
  * alarm rings on the phone. The phone at Do Not Disturb total silence with no watch to take the wake-up
  * ([EveningCheckPlan.tellsSilence]) gets one more: the alarm will not be heard. Wake-up alarms the watch did not take
- * (its last write failed, [EveningCheckPlan.tellsUnwritten]) are told 30 min before the alarm, at any hour.
+ * (its last write failed, [EveningCheckPlan.tellsUnwritten]) are told 30 min before the alarm, at any hour. Once the
+ * phone says asleep or a quiet night is on, the evening notices are posted silently ([EveningCheckPlan.silentWhy]).
  */
 object EveningCheck {
     const val CHANNEL_ID = "watch_link_check"
@@ -140,10 +141,7 @@ object EveningCheck {
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, context.getString(R.string.link_check_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(R.string.link_check_channel_desc)
         })
-        val open = PendingIntent.getActivity(
-            context, 0x4E_06, context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val open = io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.pending(context, 0x4E_06)
         val text = context.getString(if (phone) R.string.link_check_unwritten_text_phone else R.string.link_check_unwritten_text_watch, clock)
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_watch_later_black_24dp)
@@ -221,14 +219,15 @@ object EveningCheck {
     private fun lowWatch(context: Context, now: ZonedDateTime): Pair<String, io.github.excusemi.pulsesquared.battery.BatteryNow>? =
         KeepConnected.kept.value.filter { KeepConnected.holds(it) && onFor(context, it) }.firstNotNullOfOrNull { a ->
             val battery = io.github.excusemi.pulsesquared.battery.WatchBattery.nowOf(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a))
-            battery?.takeIf { EveningCheckPlan.batteryShort(now, it.level, it.life, Instant.ofEpochMilli(it.atMs)) }?.let { a to it }
+            battery?.takeIf { EveningCheckPlan.batteryShort(now, it.level, it.life, Instant.ofEpochMilli(it.atMs), it.almostEmpty) }?.let { a to it }
         }
 
     private fun tellBattery(context: Context, next: WakeOccurrence, low: Pair<String, io.github.excusemi.pulsesquared.battery.BatteryNow>) {
         val (watch, battery) = low
+        val quiet = silentWhy()
         val clock = WakeUpRuntime.clock(context, next.instant)
         val left = (battery.life as? io.github.excusemi.pulsesquared.battery.BatteryLife.Days)?.let { ", about ${it.n} day left" }.orEmpty()
-        AppLog.log(LogSource.App, "Evening check: the watch $watch battery is at ${battery.percent} %$left, it may not last until the alarm at $clock (then the phone rings): told")
+        AppLog.log(LogSource.App, "Evening check: the watch $watch battery is at ${battery.percent} %$left, it may not last until the alarm at $clock (then the phone rings): ${EveningCheckPlan.told(quiet)}")
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, context.getString(R.string.link_check_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(R.string.link_check_channel_desc)
@@ -237,10 +236,11 @@ object EveningCheck {
             context, 0x4E_04, context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = context.getString(R.string.link_check_battery_text, battery.percent, clock)
+        val text = context.getString(R.string.link_check_battery_text, io.github.excusemi.pulsesquared.battery.BatteryTexts.level(context.resources, battery), clock)
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_watch_later_black_24dp)
             .setContentTitle(context.getString(R.string.link_check_battery_title))
+            .setSilent(quiet != null)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
@@ -251,20 +251,19 @@ object EveningCheck {
     }
 
     private fun tellSilence(context: Context, next: WakeOccurrence) {
+        val quiet = silentWhy()
         val clock = WakeUpRuntime.clock(context, next.instant)
-        AppLog.log(LogSource.App, "Evening check: the phone is on Do Not Disturb (total silence) and no watch is connected, the alarm at $clock will not be heard: told")
+        AppLog.log(LogSource.App, "Evening check: the phone is on Do Not Disturb (total silence) and no watch is connected, the alarm at $clock will not be heard: ${EveningCheckPlan.told(quiet)}")
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, context.getString(R.string.link_check_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(R.string.link_check_channel_desc)
         })
-        val open = PendingIntent.getActivity(
-            context, 0x4E_05, context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val open = io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.pending(context, 0x4E_05)
         val text = context.getString(R.string.link_check_silence_text, clock)
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_watch_later_black_24dp)
             .setContentTitle(context.getString(R.string.link_check_silence_title))
+            .setSilent(quiet != null)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
@@ -272,6 +271,19 @@ object EveningCheck {
             .setTimeoutAfter((next.instant.toEpochMilli() - System.currentTimeMillis()).coerceAtLeast(60_000L))
             .build()
         runCatching { nm.notify(SILENCE_ID, n) }
+    }
+
+    /**
+     * Why the evening check's notices are posted silently now ([EveningCheckPlan.silentWhy]): the phone says asleep, or a
+     * quiet night is on for a kept watch; null: they sound.
+     */
+    private fun silentWhy(): String? {
+        val asleep = runCatching { io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow() == true }.getOrDefault(false)
+        val quiet = runCatching {
+            io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(null) ||
+                KeepConnected.kept.value.any { io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(io.github.excusemi.pulsesquared.watch.WatchIds.of(it)) }
+        }.getOrDefault(false)
+        return EveningCheckPlan.silentWhy(asleep, quiet)
     }
 
     /** The id of its per-watch switch. */
@@ -283,7 +295,8 @@ object EveningCheck {
         val clock = WakeUpRuntime.clock(context, next.instant)
         val phone = next.level == WakeLevel.WATCH_THEN_PHONE
         toldWatch = watch
-        AppLog.log(LogSource.App, "Evening check: the watch ${watch?.let { "$it " }.orEmpty()}is not connected, alarm at $clock (${if (phone) "rings on the phone" else "watch only"}): told")
+        val quiet = silentWhy()
+        AppLog.log(LogSource.App, "Evening check: the watch ${watch?.let { "$it " }.orEmpty()}is not connected, alarm at $clock (${if (phone) "rings on the phone" else "watch only"}): ${EveningCheckPlan.told(quiet)}")
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CHANNEL_ID, context.getString(R.string.link_check_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = context.getString(R.string.link_check_channel_desc)
@@ -296,6 +309,7 @@ object EveningCheck {
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_watch_later_black_24dp)
             .setContentTitle(context.getString(R.string.link_check_title))
+            .setSilent(quiet != null)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)

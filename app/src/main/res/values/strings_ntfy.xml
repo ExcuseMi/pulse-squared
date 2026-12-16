@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- ntfy (providers/builtin/ntfy): subscriptions as sources. -->
-    <string name="ntfy_group">Push messages</string>
     <string name="ntfy_add">Add subscription</string>
-    <string name="ntfy_add_sub">Topics on ntfy.sh or your own ntfy server</string>
-    <string name="ntfy_urgent">Urgent messages (priority 5) always go out</string>
-    <string name="ntfy_urgent_sub">At once, whatever the conditions and the wait</string>
     <string name="ntfy_server">Server</string>
     <string name="ntfy_server_invalid">An address such as https://ntfy.sh</string>
     <string name="ntfy_signin">Sign-in</string>
@@ -30,7 +26,6 @@
     <string name="ntfy_instant">Instant while connected</string>
     <string name="ntfy_instant_sub">Listens all the time while the app holds the watch link; else every 15 minutes</string>
     <string name="ntfy_save">Add</string>
-    <string name="ntfy_sub_group">Subscription</string>
     <string name="ntfy_secrets_note">Tokens and passwords stay on this phone: not in backups, exports or logs.</string>
     <string name="ntfy_remove">Remove subscription</string>
     <string name="ntfy_remove_q">Remove this subscription? Its sign-in is deleted from this phone.</string>

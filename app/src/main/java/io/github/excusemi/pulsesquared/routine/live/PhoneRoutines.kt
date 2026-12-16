@@ -1,0 +1,93 @@
+package io.github.excusemi.pulsesquared.routine.live
+
+import io.github.excusemi.pulsesquared.notifications.AppFilter
+import io.github.excusemi.pulsesquared.notifications.AppFilterPolicy
+import io.github.excusemi.pulsesquared.notifications.Who
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
+import io.github.excusemi.pulsesquared.routine.engine.Fire
+import io.github.excusemi.pulsesquared.routine.model.Arg
+import io.github.excusemi.pulsesquared.routine.model.Routine
+
+/**
+ * Phone notifications as the trigger "Notification from [apps]" (a MIRROR: posted, updated, removed). Each app chip
+ * carries its own filter (people, groups, words: [AppFilter] as JSON in the chip's `filter` option). The mirror
+ * layer (WatchNotifications, its kept list, ResendPlan) stays as it is; the forward step hands the notification to it
+ * under its status bar key. Pure.
+ */
+object PhoneRoutines {
+    /** The chip option holding the app's filter. */
+    const val FILTER = "filter"
+
+    /** A posted notification as a fire: its key the status bar key, tagged with its app; who and what in its values (phone only). */
+    fun fire(sbnKey: String, at: Long, pkg: String, appName: String, title: String, text: String, who: Who, causedBy: String? = null, channel: String? = null): Fire = Fire(
+        key = sbnKey, at = at, attrs = mapOf(B.APPS to listOf(pkg)),
+        values = buildMap {
+            put("app", appName); put("title", title); put("text", text); put(PKG, pkg)
+            who.sender?.let { put(SENDER, it) }
+            if (who.group) put(GROUP, "1")
+            who.conversation?.let { put(CONVERSATION, it) }
+            if (who.named) put(NAMED, "1")
+            put(WORDS, who.text)
+            channel?.let { put(CHANNEL, it) }
+        },
+        causedBy = causedBy,
+    )
+
+    /** Whether [r]'s chip of the notification's app lets it through its people, groups and words. */
+    fun accepts(r: Routine, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean {
+        val pkg = attrs[B.APPS]?.firstOrNull() ?: return true
+        val chip = (r.trigger.arg(B.APPS) as? Arg.Refs)?.v?.firstOrNull { it.id == pkg } ?: return false
+        val filter = filterOf(chip)
+        if (values[CHANNEL]?.let { it in filter.off } == true) return false
+        val who = Who(values[SENDER], values[GROUP] == "1", values[CONVERSATION], values[WORDS].orEmpty(), values[NAMED] == "1")
+        return AppFilterPolicy.skipReason(filter, who) == null
+    }
+
+    /** The routines that are on and forward phone notifications to [watch] (a key): the trigger and a forward step. */
+    fun forwarding(routines: List<Routine>, watch: String): List<Routine> = routines.filter { r ->
+        r.on && r.trigger.key == B.NOTIFICATION && r.isFor(watch) && r.steps.any { it.call.key == B.FORWARD }
+    }
+
+    /** The apps a routine that is on forwards from, on any watch. */
+    fun chosenApps(routines: List<Routine>): Set<String> = routines.filter { r ->
+        r.on && r.trigger.key == B.NOTIFICATION && r.steps.any { it.call.key == B.FORWARD }
+    }.flatMapTo(HashSet()) { r -> (r.trigger.arg(B.APPS) as? Arg.Refs)?.v.orEmpty().map { it.id } }
+
+    /**
+     * The new link's resend as the routines decide (their conditions aside): why [pkg]'s notification with [who] stays
+     * off [watch] (null: a routine forwards it), and whether every routine that forwards it does so silently
+     * ([silent] of a pattern id).
+     */
+    fun resend(routines: List<Routine>, watch: String, pkg: String, who: Who, channel: String? = null, silent: (String) -> Boolean): Pair<String?, Boolean> {
+        val f = fire("", 0, pkg, "", "", "", who, channel = channel)
+        val taking = forwarding(routines, watch).filter { r ->
+            (r.trigger.arg(B.APPS) as? Arg.Refs)?.v.orEmpty().any { it.id == pkg } && accepts(r, f.attrs, f.values)
+        }
+        if (taking.isEmpty()) return NO_ROUTINE to false
+        val patterns = taking.flatMap { r -> r.steps.filter { it.call.key == B.FORWARD }.map { s -> (s.call.arg(B.PATTERN) as? Arg.Scalar)?.v ?: "normal" } }
+        return null to patterns.all(silent)
+    }
+
+    /** Why a notification stays off a watch on its new link: no routine forwards it there. */
+    const val NO_ROUTINE = "no routine forwards it"
+
+    /** The filter an app chip carries (none: everything of the app). */
+    fun filterOf(chip: io.github.excusemi.pulsesquared.routine.model.Ref): AppFilter = chip.opts[FILTER]?.let(AppFilter::decode) ?: AppFilter()
+
+    /** [chip] with [f] as its filter; an empty one is no option at all. Only people, groups, words and types are kept. */
+    fun withFilter(chip: io.github.excusemi.pulsesquared.routine.model.Ref, f: AppFilter): io.github.excusemi.pulsesquared.routine.model.Ref {
+        val kept = AppFilter(people = f.people, groupMode = f.groupMode, groups = f.groups, only = f.only, never = f.never, off = f.off)
+        return chip.copy(opts = if (!kept.filters && kept.off.isEmpty()) chip.opts - FILTER else chip.opts + (FILTER to kept.encode()))
+    }
+
+    private const val PKG = "package"
+    private const val CHANNEL = "channel"
+    private const val SENDER = "sender"
+    private const val GROUP = "group"
+    private const val CONVERSATION = "conversation"
+    private const val NAMED = "named"
+    private const val WORDS = "words"
+
+    /** The package of a fire's values. */
+    fun pkg(values: Map<String, String>): String? = values[PKG]
+}

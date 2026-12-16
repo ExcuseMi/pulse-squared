@@ -105,8 +105,8 @@ class RemoteGate(
         /** The phone's clock may be this far behind the PC's. */
         const val SKEW_S = 15 * 60L
         val ID = Regex("^[a-z0-9][a-z0-9-]{3,63}$")
-        val KINDS = setOf("state", "set_setting", "wake_alarms", "one_off", "resync_watch_alarms", "send_logs", "replan", "plugin_on", "stop_alarm", "buzz", "probe", "calendar_setup", "raw_read", "raw_write",
-            "session_start", "session_stop", "update_channel", RemoteLogTail.KIND) + UI_KINDS_LIST
+        val KINDS = setOf("state", "set_setting", "wake_alarms", "one_off", "resync_watch_alarms", "send_logs", "replan", "plugin_on", "stop_alarm", "buzz", "probe", "raw_read", "raw_write",
+            "stride_reset", "session_start", "session_stop", "update_channel", RemoteLogTail.KIND, RemoteSecrets.KIND_SET, RemoteSecrets.KIND_LIST, RemoteSetup.KIND, RemoteCleanup.KIND) + UI_KINDS_LIST
 
         private val UI_KINDS_LIST get() = listOf("screen", "tap", "long_tap", "scroll", "type", "back", "open", "screenshot")
 

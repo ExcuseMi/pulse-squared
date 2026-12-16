@@ -1,6 +1,8 @@
 package io.github.excusemi.pulsesquared.screenshots
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.google.gson.GsonBuilder
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.jsruntime.JsPluginPreview
@@ -91,6 +93,17 @@ class PluginPageOrderScreenshotTest : ScreenshotTest() {
         assertTrue(top("Aan") < top("Ochtendcheck om"))
         assertTrue(top("Hoe vroeg voor regen") < top("Verwachting van 14:05"))
         assertTrue(top("Veel pollen (elke soort)") < top("Weergegevens van Open-Meteo.com"))
+    }
+
+    /** After a restore: off and not approved, it says it waits for approval (no error), and the switch asks for it. */
+    @Test fun weatherRestoredDutch() {
+        dutch()
+        val waits = "Uit: wacht opnieuw op je toestemming, zet hem aan om toe te staan"
+        val restored = weather.copy(stored = weather.stored.copy(on = false, approved = emptySet()), status = waits, note = waits, offLine = waits)
+        snap("plugin_page_weather_restored_nl", dark = false) { JsPluginPreview(restored) }
+        composeRule.onNodeWithText(waits).assertExists()
+        composeRule.onNodeWithTag("js-switch").performClick()
+        composeRule.onNodeWithText("Toestaan en aanzetten").assertExists()
     }
 
     @Test fun stressDutch() {

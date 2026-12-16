@@ -14,14 +14,12 @@
     </plurals>
     <string name="device_not_connected">Not connected</string>
     <string name="device_waiting">Waiting for the watch</string>
-    <string name="device_battery_line">battery</string>
     <string name="device_switch_watch">Watches</string>
     <string name="device_time">Time</string>
     <string name="device_time_note">The watch follows the phone\'s time.</string>
     <string name="device_time_note_internet">The watch follows internet time, and the phone\'s time when there is none.</string>
     <string name="device_sending">Sending...</string>
     <string name="device_send_time">Send time now</string>
-    <string name="device_phone_notifications_sub">Which phone apps send their notifications to the watch</string>
     <string name="device_about_watch">About this watch</string>
     <string name="device_manual_module">Manual (module %1$s)</string>
     <string name="device_firmware">Firmware %1$s</string>
@@ -31,11 +29,6 @@
     <string name="device_connection_timeout">Connection time-out %1$d min</string>
     <string name="device_opens_in_browser">Opens in the browser</string>
     <string name="device_not_now">Not now</string>
-    <string name="device_turn_on">Turn on</string>
-    <plurals name="device_link_drops">
-        <item quantity="one">The connection dropped %1$d time. Turn on the connection notification to keep it stable?</item>
-        <item quantity="other">The connection dropped %1$d times. Turn on the connection notification to keep it stable?</item>
-    </plurals>
     <string name="device_keep_connected">Keep connected in background</string>
     <string name="device_keep_connected_note">Reconnects by itself, also after a restart.</string>
     <string name="device_rename">Rename</string>
@@ -54,7 +47,17 @@
     <string name="device_new_watch">New watch</string>
     <string name="device_repair_which_title">Which watch is this?</string>
     <string name="device_repair_which_text">A watch paired again gets a new address. Pick the watch it was to keep its history.</string>
-    <string name="device_repair_removed_on">%1$s, removed %2$s</string>
+    <string name="device_repair_removed">Removed %1$s</string>
+    <string name="device_repair_last_seen">Last connected %1$s</string>
+    <string name="device_repair_never_seen">Last connection not known</string>
+    <string name="device_repair_history">History %1$s: %2$s</string>
+    <string name="device_repair_no_history">No history</string>
+    <string name="device_repair_battery">Battery %1$d%% at its last connection</string>
+    <string name="device_repair_from_backup">From a backup</string>
+    <string name="device_repair_likely">Most likely this watch</string>
+    <string name="device_restore_first">Restore from a backup</string>
+    <string name="device_restore_first_sub">Do this before adding your watch: its history and settings come back with it</string>
+    <string name="device_restored_note">Restored from your backup. Add your watch: it continues this watch\'s history.</string>
     <string name="device_devices">Watches</string>
     <string name="device_add_your_watch">Add your watch</string>
     <string name="device_another_watch">Another watch</string>
@@ -83,7 +86,7 @@
     <string name="device_open_manual">Open the manual</string>
     <string name="device_pairing_how">How to put the watch in pairing mode</string>
     <string name="device_pairing_how_sub">The steps for your model</string>
-    <string name="device_pairing_then">With the watch in pairing mode, add it here.</string>
+    <string name="device_pairing_then">With the watch in pairing mode, add it here. The watch drops its first connection once; if it doesn\'t come back, connect once from the watch (the app shows how).</string>
     <string name="device_pairing_need_module">Enter the 4-digit module number from the back of the watch: you get the steps for your model and its Casio manual.</string>
     <string name="device_pairing_manual">Need the Casio manual? Enter the 4-digit module number from the back of the watch.</string>
     <string name="device_time_line">%1$s, last set %2$s</string>
@@ -100,10 +103,35 @@
     <string name="device_parts_and">%1$s and %2$s</string>
     <string name="device_removed_group">Removed watches</string>
     <string name="device_removed_note">Their data stays on this phone until you delete it. A watch paired again has it back.</string>
-    <string name="device_removed_on">Removed %1$s</string>
-    <string name="device_removed_last_seen">Last seen %1$s</string>
-    <string name="device_removed_earlier">Removed earlier</string>
     <string name="device_removed_unnamed">Watch %1$s</string>
+    <string name="device_removed_last_connected">Last connected %1$s</string>
+    <string name="device_removed_last_connected_unknown">Last connection unknown</string>
+    <string name="device_removed_model_line">%1$s · %2$s</string>
+    <plurals name="device_kept_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="device_kept_range">%1$s (%2$s - %3$s)</string>
+    <string name="device_kept_one_day">%1$s (%2$s)</string>
+    <plurals name="device_kept_nights">
+        <item quantity="one">%1$d night</item>
+        <item quantity="other">%1$d nights</item>
+    </plurals>
+    <plurals name="device_kept_workouts">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <plurals name="device_kept_hr_days">
+        <item quantity="one">%1$d day with heart rate</item>
+        <item quantity="other">%1$d days with heart rate</item>
+    </plurals>
+    <plurals name="device_kept_values">
+        <item quantity="one">%1$d saved setting or value</item>
+        <item quantity="other">%1$d saved settings and values</item>
+    </plurals>
+    <string name="device_kept_no_health">No health data</string>
+    <string name="device_kept_nothing">No data besides its name</string>
+    <string name="device_delete_history_counted">health history: %1$s</string>
     <string name="device_delete_data">Delete data</string>
     <string name="device_delete_data_title">Delete the data of %1$s?</string>
     <string name="device_delete_what">This goes:</string>

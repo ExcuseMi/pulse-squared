@@ -20,6 +20,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,7 +86,8 @@ class WorkoutLocationEventsTest {
         val old = P("old", PluginAccess(reads = setOf(DataUse.WORKOUT_LOCATION)), apiVersion = "0.4.25")
         val rt = PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { _, _ -> })
         rt.register(listOf(granted, other, old))
-        listOf("granted", "other", "old").forEach { assertTrue(rt.activate(it)) }
+        listOf("granted", "other").forEach { assertTrue(rt.activate(it)) }
+        assertFalse("an older interface does not load", rt.activate("old"))
         val e = WatchEvent.WorkoutStarted(WatchId("w"), Instant.EPOCH)
         assertEquals(listOf("granted"), rt.dispatchAndWait(e, 5_000))
         assertEquals(listOf<WatchEvent>(e), granted.seen.toList())

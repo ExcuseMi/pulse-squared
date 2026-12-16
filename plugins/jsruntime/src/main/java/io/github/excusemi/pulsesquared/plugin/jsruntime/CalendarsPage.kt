@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
@@ -45,7 +49,11 @@ import java.util.Locale
 data class PhoneCalendarRow(val id: String, val name: String, val account: String, val shared: Boolean, val work: Boolean = false)
 
 /** An ICS link on the Calendars page: when it was last fetched and, when the last fetch failed, why ([error] is a code, [calendarErrorWords]). */
-data class CalendarLinkRow(val id: String, val name: String, val fetchedAt: Long?, val error: String?, val work: Boolean = false)
+data class CalendarLinkRow(
+    val id: String, val name: String, val fetchedAt: Long?, val error: String?, val work: Boolean = false,
+    /** False after a restore of a normal backup (it leaves addresses out): the row offers Enter address. */
+    val hasAddress: Boolean = true,
+)
 
 /**
  * A calendar a plugin published ([JsRuntimePlugin.pluginCalendars]): [plugin] its plugin's name, [events] how many,
@@ -82,6 +90,9 @@ internal fun calendarErrorWords(code: String): String = when {
  */
 @Composable
 internal fun CalendarsPage(view: CalendarView, actions: PageActions, onBack: () -> Unit) {
+    // One form open at a time: the new link's, or one link's in its own row.
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<String?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { actions.refreshCalendars(false) }
     LaunchedEffect(Unit) { actions.refreshCalendars(false) }
     // Back from the system setting: the row goes away when exact alarms are allowed now.
@@ -95,6 +106,20 @@ internal fun CalendarsPage(view: CalendarView, actions: PageActions, onBack: () 
         if (view.exactAlarmsMissing) PageGroup(null, rows = listOf {
             TapRow(stringResource(R.string.jsruntime_cal_exact), icon = Icons.Filled.Warning, onClick = actions::openExactAlarmSettings, modifier = Modifier.testTag("cal-exact"))
         })
+        // The links first, with Add on top: what the person comes here for is in view without scrolling.
+        PageGroup(stringResource(R.string.jsruntime_cal_links), note = stringResource(R.string.jsruntime_cal_links_note), rows = buildList {
+            if (adding) add { LinkForm(null, "", hasAddress = false, onSave = { n, u -> actions.addCalendarLink(n, u) }, onDone = { adding = false }) }
+            else add { TapRow(stringResource(R.string.jsruntime_cal_add_open), subtitle = stringResource(R.string.jsruntime_cal_add_open_sub), icon = Icons.Filled.Add, onClick = { adding = true; editing = null }, modifier = Modifier.testTag("cal-add-open")) }
+            view.links.forEach { l ->
+                add {
+                    if (editing == l.id) LinkForm(l, l.name, l.hasAddress, onSave = { n, u -> actions.editCalendarLink(l.id, n, u) }, onDone = { editing = null })
+                    else LinkRow(l, { actions.setCalendarWork("link:" + l.id, it) }, onEdit = { editing = l.id; adding = false }) { actions.removeCalendarLink(l.id) }
+                }
+            }
+            if (view.links.isEmpty() && !adding) add { PageBlock { Text(stringResource(R.string.jsruntime_cal_links_none), style = MaterialTheme.typography.bodySmall) } }
+            if (view.links.isNotEmpty()) add { TapRow(stringResource(R.string.jsruntime_cal_refresh), icon = Icons.Filled.Refresh, onClick = { actions.refreshCalendars(true) }, modifier = Modifier.testTag("cal-refresh")) }
+        })
+
         PageGroup(stringResource(R.string.jsruntime_cal_phone), note = stringResource(R.string.jsruntime_cal_phone_note), rows = buildList {
             when {
                 !view.permission -> add {
@@ -116,15 +141,9 @@ internal fun CalendarsPage(view: CalendarView, actions: PageActions, onBack: () 
             }
         })
 
-        PageGroup(stringResource(R.string.jsruntime_cal_links), note = stringResource(R.string.jsruntime_cal_links_note), rows = buildList {
-            view.links.forEach { l -> add { LinkRow(l, { actions.setCalendarWork("link:" + l.id, it) }) { actions.removeCalendarLink(l.id) } } }
-            if (view.links.isEmpty()) add { PageBlock { Text(stringResource(R.string.jsruntime_cal_links_none), style = MaterialTheme.typography.bodySmall) } }
-            if (view.links.isNotEmpty()) add { TapRow(stringResource(R.string.jsruntime_cal_refresh), icon = Icons.Filled.Refresh, onClick = { actions.refreshCalendars(true) }, modifier = Modifier.testTag("cal-refresh")) }
-        })
         if (view.plugins.isNotEmpty()) PageGroup(stringResource(R.string.jsruntime_cal_plugins), note = stringResource(R.string.jsruntime_cal_plugins_note), rows = view.plugins.map { c ->
             { PluginCalendarItem(c) }
         })
-        AddLink(actions)
     }
 }
 
@@ -186,14 +205,17 @@ private fun WorkChip(id: String, work: Boolean, onChange: (Boolean) -> Unit) {
     )
 }
 
+/** A link: tap it (or the pencil) to change its name or address; one without an address says so and offers Enter address. */
 @Composable
-private fun LinkRow(l: CalendarLinkRow, onWork: (Boolean) -> Unit, onRemove: () -> Unit) {
-    PageBlock(Modifier.testTag("cal-link:" + l.id), vertical = PageSpace.row) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PageSpace.row)) {
+private fun LinkRow(l: CalendarLinkRow, onWork: (Boolean) -> Unit, onEdit: () -> Unit, onRemove: () -> Unit) {
+    Column(Modifier.testTag("cal-link:" + l.id)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = PageSpace.inner, vertical = PageSpace.row),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PageSpace.row)) {
             Column(Modifier.weight(1f)) {
                 Text(l.name, style = MaterialTheme.typography.bodyLarge)
                 val at = l.fetchedAt?.let { whenWords(it) }
                 when {
+                    !l.hasAddress -> ProblemText(stringResource(R.string.jsruntime_cal_no_address))
                     l.error != null -> {
                         ProblemText(stringResource(R.string.jsruntime_cal_error, calendarErrorWords(l.error)))
                         if (at != null) Text(stringResource(R.string.jsruntime_cal_last_ok, at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -203,36 +225,43 @@ private fun LinkRow(l: CalendarLinkRow, onWork: (Boolean) -> Unit, onRemove: () 
                 }
             }
             WorkChip("link:" + l.id, l.work, onWork)
+            if (l.hasAddress) IconButton(onClick = onEdit, modifier = Modifier.testTag("cal-edit:" + l.id)) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.jsruntime_cal_edit, l.name)) }
             IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.jsruntime_cal_remove, l.name)) }
         }
+        if (!l.hasAddress) TapRow(stringResource(R.string.jsruntime_cal_enter_address), icon = Icons.Filled.Edit, onClick = onEdit, modifier = Modifier.testTag("cal-enter-address:" + l.id))
     }
 }
 
-/** Add calendar link: a name and an https or webcal address (webcal is fetched over https). */
+/**
+ * A link's name and address: a new one ([link] null), or [link] changed in place (same id: its reminders and Work mark
+ * stay). An address already there is not shown (it may hold a token); left empty, it stays. [onSave] gives the reason
+ * when refused; saved, the link is fetched at once and [onDone] closes the form.
+ */
 @Composable
-private fun AddLink(actions: PageActions) {
-    var name by remember { mutableStateOf("") }
+private fun LinkForm(link: CalendarLinkRow?, initialName: String, hasAddress: Boolean, onSave: (String, String) -> String?, onDone: () -> Unit) {
+    var name by remember { mutableStateOf(initialName) }
     var url by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    PageGroup(stringResource(R.string.jsruntime_cal_add), note = stringResource(R.string.jsruntime_cal_add_note), rows = listOf(
-        {
-            PageBlock {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.jsruntime_cal_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("cal-name"))
-                OutlinedTextField(
-                    url, { url = it; error = null }, label = { Text(stringResource(R.string.jsruntime_cal_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("cal-url"),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-                error?.let { ProblemText(it) }
-            }
-        },
-        {
-            TapRow(stringResource(R.string.jsruntime_cal_add_button), icon = Icons.Filled.Check, modifier = Modifier.testTag("cal-add"), onClick = {
-                error = actions.addCalendarLink(name, url)
-                // Added: the fields are empty again and the keyboard goes, so the new link shows.
-                if (error == null) { name = ""; url = ""; focus.clearFocus(); keyboard?.hide() }
-            }.takeIf { url.isNotBlank() })
-        },
-    ))
+    val canSave = url.isNotBlank() || (link != null && hasAddress)
+    PageBlock(Modifier.testTag(if (link == null) "cal-add-form" else "cal-edit-form:" + link.id)) {
+        Text(stringResource(if (link == null) R.string.jsruntime_cal_add else R.string.jsruntime_cal_edit_title), style = MaterialTheme.typography.titleSmall)
+        if (link == null || !hasAddress) Text(stringResource(R.string.jsruntime_cal_add_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.jsruntime_cal_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("cal-name"))
+        OutlinedTextField(
+            url, { url = it; error = null }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("cal-url"),
+            label = { Text(stringResource(if (link != null && hasAddress) R.string.jsruntime_cal_url_keep else R.string.jsruntime_cal_url)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        )
+        error?.let { ProblemText(it) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { focus.clearFocus(); keyboard?.hide(); onDone() }, modifier = Modifier.testTag("cal-cancel")) { Text(stringResource(R.string.jsruntime_cancel)) }
+            TextButton(enabled = canSave, modifier = Modifier.testTag("cal-add"), onClick = {
+                error = onSave(name, url)
+                // Saved: the keyboard goes and the form closes, so the link and its fetch show.
+                if (error == null) { focus.clearFocus(); keyboard?.hide(); onDone() }
+            }) { Text(stringResource(if (link == null) R.string.jsruntime_cal_add_button else R.string.jsruntime_save)) }
+        }
+    }
 }

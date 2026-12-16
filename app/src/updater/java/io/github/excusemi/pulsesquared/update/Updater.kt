@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,7 +26,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The built-in updater: checks the build's source ([UpdateSources]: the testing build's update.json channel, the github
- * build's latest release) at the start and once a day, downloads a newer build, verifies it and shows "Update ready".
+ * build's latest release) at the start, every 6 hours and when the app comes to the front, downloads a newer build, verifies it and shows "Update ready".
  * Nothing installs by itself: the person's tap on Install update installs it ([SelfInstaller], else the system
  * installer). Android itself refuses an APK signed with another key, so only builds signed with the release key
  * install over this one.
@@ -38,7 +39,14 @@ object Updater {
     private const val KEY_READY_NOTES = "update_ready_notes"
     /** The newest versionCode whose update row the person has seen: no dot for it ([UpdateHint]). */
     private const val KEY_SEEN = "update_seen_code"
-    private const val DAILY = "app-update-daily"
+    /** "versionCode:name": an install Android's verification answered failed for, checked at the next start. */
+    private const val KEY_VERIFYING = "update_verifying"
+    /** When the last check finished, in epoch ms: the check when the app comes to the front waits [FRONT_GAP_MS]. */
+    private const val KEY_LAST_CHECK = "update_last_check_ms"
+    // The stored unique name stays: a new name would leave the old job running beside the new one.
+    private const val PERIODIC = "app-update-daily"
+    private const val PERIOD_HOURS = 6L
+    private const val FRONT_GAP_MS = 10 * 60 * 1000L
     private const val NOW = "app-update-now"
     private const val MAX_JSON = 256 * 1024
     private const val MAX_APK = 300L * 1024 * 1024
@@ -100,8 +108,9 @@ object Updater {
 
     private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, ::download)
 
-    /** At the start of the app: removes installed downloads, then the first check and the daily job. */
+    /** At the start of the app: removes installed downloads, then the first check and the periodic job. */
     fun start(context: Context) {
+        runCatching { verified(context) }.onFailure { Timber.w(it, "Update verification outcome not checked") }
         runCatching {
             val c = check(context)
             c.removeInstalled()
@@ -112,12 +121,32 @@ object Updater {
             val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val wm = WorkManager.getInstance(context)
             // UPDATE, not KEEP: the stored job names its worker class, so a renamed worker would never run again.
-            wm.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE,
-                PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.DAYS).setConstraints(network).build())
+            wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<UpdateWorker>(PERIOD_HOURS, TimeUnit.HOURS).setConstraints(network).build())
             wm.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(network).build())
         }.onFailure { Timber.w(it, "Updater start failed") }
     }
+
+    /**
+     * A check when the app comes to the front: the app's process lives on for the watch link, so the start's check
+     * alone can leave a release unseen for hours. Skipped while the last check finished less than 10 min ago; KEEP, so
+     * a check already waiting or running is not started twice.
+     */
+    fun onForeground(context: Context) {
+        runCatching {
+            val last = LocalDataStorage.get(context, KEY_LAST_CHECK, null)?.toLongOrNull()
+            if (!foregroundCheckDue(last, System.currentTimeMillis())) return
+            Timber.i("Update check: the app came to the front")
+            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(network).build())
+        }.onFailure { Timber.w(it, "Update check at the front could not start") }
+    }
+
+    /** Pure: a check is due when none finished yet, or the last finished 10 min or more before [nowMs] (or in the future: a clock set back). */
+    internal fun foregroundCheckDue(lastMs: Long?, nowMs: Long): Boolean =
+        lastMs == null || nowMs - lastMs !in 0 until FRONT_GAP_MS
 
     /** "Check now" in Settings > About. */
     fun checkNow(context: Context) {
@@ -145,6 +174,7 @@ object Updater {
         _status.value = line
         _ready.value = result is CheckResult.Ready
         LocalDataStorage.put(context, KEY_STATUS, line)
+        LocalDataStorage.put(context, KEY_LAST_CHECK, System.currentTimeMillis().toString())
         if (result is CheckResult.Ready) {
             LocalDataStorage.put(context, KEY_READY_NAME, "${result.info.versionCode}:${result.info.versionName}")
             LocalDataStorage.put(context, KEY_READY_NOTES, "${result.info.versionCode}:${UpdateHint.whatsNew(result.info.notes).orEmpty()}")
@@ -157,6 +187,25 @@ object Updater {
     fun setInstallStatus(context: Context, line: String) {
         _status.value = line
         LocalDataStorage.put(context, KEY_STATUS, line)
+    }
+
+    /**
+     * Android's verification answered failed for [version] ([InstallStatus.Next.VERIFYING]): nothing opens, as the install
+     * may still go on; the update row offers the one-tap install, and the next start logs whether it landed.
+     */
+    fun verifying(context: Context, version: String) {
+        val w = waiting(context) ?: return
+        LocalDataStorage.put(context, KEY_VERIFYING, "${w.code}:$version")
+        setInstallStatus(context, context.getString(R.string.update_ready_tap, w.name))
+    }
+
+    /** At the start: the outcome of an install left to Android's verification, logged once. */
+    private fun verified(context: Context) {
+        val kept = LocalDataStorage.get(context, KEY_VERIFYING, null) ?: return
+        LocalDataStorage.delete(context, KEY_VERIFYING)
+        val code = kept.substringBefore(':').toIntOrNull() ?: return
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+            InstallStatus.outcome(code, kept.substringAfter(':'), BuildConfig.VERSION_CODE))
     }
 
     /**
@@ -176,9 +225,37 @@ object Updater {
     fun install(context: Context): Boolean {
         val w = waiting(context) ?: return false
         if (SelfInstaller.openConfirm(context)) return true
-        if (SelfInstaller.install(context, w.file, w.name)) return true
-        return runCatching { context.startActivity(installIntent(context, w.file)) }
-            .onFailure { Timber.w(it, "Installer did not open") }.isSuccess
+        val app = context.applicationContext
+        // Single-flight: a second tap while the links end or the session runs would commit a second session.
+        if (!InstallGate.tryStart()) {
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, InstallGate.ignoredLine(w.name))
+            return true
+        }
+        // The install ends the process: the watch links end first, as an app stop ends them, never mid-link.
+        // Checked first: when Android refuses the install (Install unknown apps off), the links stay up.
+        val allowed = SelfInstaller.canStart(app, w.name)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            io.github.excusemi.pulsesquared.session.LinksBeforeInstall.install(
+                allowed,
+                end = {
+                    runCatching {
+                        val repository = (app as? io.github.excusemi.pulsesquared.GShockApplication)?.repository
+                        io.github.excusemi.pulsesquared.session.LinksBeforeInstall.end(
+                            io.github.excusemi.pulsesquared.watch.PerWatch.live(),
+                            transferRuns = { io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer() },
+                            disconnect = { a -> repository?.disconnect(a) },
+                            log = { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) },
+                        )
+                    }.onFailure { Timber.w(it, "Watch links not ended before the install") }
+                },
+                session = { SelfInstaller.install(app, w.file, w.name) },
+                fallback = {
+                    InstallGate.release()
+                    runCatching { app.startActivity(installIntent(app, w.file)) }.onFailure { Timber.w(it, "Installer did not open") }
+                },
+            )
+        }
+        return true
     }
 
     private fun installIntent(context: Context, file: File): Intent {

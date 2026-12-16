@@ -4,7 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 
 /**
- * A JS plugin's actions (plugin interface 0.4.20): manifest.yaml `provides.actions` and `actions.on(id, async (params,
+ * A JS plugin's actions (plugin interface 0.5.0): manifest.yaml `provides.actions` and `actions.on(id, async (params,
  * ctx) => "result text")`. The app runs one in a person's binding ([JsRuntimePlugin.runAction]); the handler's result,
  * or its error, comes back through `actions.done` with the run's ticket, now or after the code awaited a request.
  * Pure: the checks.
@@ -30,8 +30,9 @@ object JsActions {
     /** `actions.on(id)` of [m]: the id, refused when `provides.actions` does not declare it. */
     fun on(m: Manifest, argsJson: String): String {
         val id = obj(argsJson).get("id")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
-        if (m.providedActions.isEmpty()) throw JsRefused("$ON: action $id is not declared (manifest.yaml provides.actions)")
-        if (m.providedActions.none { it.id == id }) throw JsRefused("$ON: id is one of ${m.providedActions.joinToString { it.id }}")
+        val actions = m.routines.actions
+        if (actions.isEmpty()) throw JsRefused("$ON: action $id is not declared (manifest.yaml provides.actions)")
+        if (actions.none { it.id == id }) throw JsRefused("$ON: id is one of ${actions.joinToString { it.id }}")
         return id
     }
 
@@ -45,12 +46,12 @@ object JsActions {
         )
     }
 
-    /** The params a handler gets: each of the action's fields by its key, typed as the field says (a number, true or false, a text). */
-    fun paramsJson(spec: ManifestAction?, params: Map<String, String>): String = JsonObject().apply {
+    /** The params a handler gets: each of the action's params by its id, typed as the param says (a number, true or false, a text). */
+    fun paramsJson(spec: RoutineAction?, params: Map<String, String>): String = JsonObject().apply {
         for ((k, v) in params) {
-            when (spec?.fields?.firstOrNull { it.key == k }?.type) {
-                SettingField.Type.NUMBER -> v.toDoubleOrNull()?.let { addProperty(k, it) } ?: addProperty(k, v)
-                SettingField.Type.BOOLEAN -> addProperty(k, v == "true")
+            when (spec?.params?.firstOrNull { it.id == k }?.type) {
+                "number", "duration" -> v.toDoubleOrNull()?.let { addProperty(k, it) } ?: addProperty(k, v)
+                "switch" -> addProperty(k, v == "true")
                 else -> addProperty(k, v)
             }
         }

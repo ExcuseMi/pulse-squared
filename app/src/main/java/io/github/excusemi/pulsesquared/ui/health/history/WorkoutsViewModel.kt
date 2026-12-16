@@ -9,10 +9,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.excusemi.pulsesquared.history.HistoryDb
 import io.github.excusemi.pulsesquared.history.UploadSite
 import io.github.excusemi.pulsesquared.history.WorkoutFit
 import io.github.excusemi.pulsesquared.history.WorkoutFormat
@@ -23,11 +23,14 @@ import io.github.excusemi.pulsesquared.history.WorkoutUploads
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WorkoutsViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
-    private val dao = HistoryDb.get(context).dao()
+    /** The key of the watch whose workouts are shown ([ShownHistory]): a watch known later, or another one opened, moves it. */
+    private val key = kotlinx.coroutines.flow.MutableStateFlow(io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context))
+    private val dao get() = ShownHistory.dao(context, key.value)
     private val _ui = MutableStateFlow(WorkoutsUi(loaded = false))
     val ui: StateFlow<WorkoutsUi> = _ui
 
@@ -55,7 +58,7 @@ class WorkoutsViewModel @Inject constructor(
     private fun detailOf(w: WorkoutRow, log: Boolean = false): WorkoutDetail {
         val samples = dao.samplesOf(w.startMs, w.sport)
         val phone = runCatching { dao.routePointsOf(w) }.getOrDefault(emptyList())
-        val watch = io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context)
+        val watch = key.value
         val route = runCatching { WorkoutRoutes.view(watch, w, phone, samples) }.getOrNull()
         if (log) AppLog.log(LogSource.Workouts, "Workout route: ${phone.size} phone positions in its time, route parts: phone=${route?.phoneRoute?.size ?: 0} watch=${route?.watchRoute?.size ?: 0}")
         return WorkoutDetail(w, dao.lapsOf(w.startMs, w.sport), samples, route)
@@ -124,7 +127,13 @@ class WorkoutsViewModel @Inject constructor(
             WorkoutUploadMarks.flow(context).collect { m -> if (m != null) _ui.update { it.copy(saved = m) } }
         }
         viewModelScope.launch(Dispatchers.IO) {
-            dao.watchWorkouts().collect { list ->
+            ShownHistory.keys(context).collect { k ->
+                // Another watch: its own workouts from the start, nothing of the one before (the upload marks stay).
+                if (k != key.value) { _ui.update { WorkoutsUi(loaded = false, saved = it.saved) }; key.value = k }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            key.flatMapLatest { ShownHistory.dao(context, it).watchWorkouts() }.collect { list ->
                 _ui.update { it.copy(workouts = list, loaded = true) }
                 // The newest workout's samples and route for the tab's first card.
                 val newest = list.firstOrNull()

@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A JS plugin's actions (plugin interface 0.4.20): manifest.yaml `provides.actions`, `actions.on(id, handler)` for a
+ * A JS plugin's actions (plugin interface 0.5.0): manifest.yaml `provides.actions`, `actions.on(id, handler)` for a
  * declared id only, the handler's result (returned, resolved after an await, or thrown) as the run's result, the
  * params typed by their fields, and older plugins still loading.
  */
@@ -24,14 +24,9 @@ class ActionsServiceTest {
           actions:
             - id: greet
               name: act_greet
-              description: Says hello
-              fields:
-                - key: who
-                  type: text
-                  label: Who
-                - key: times
-                  type: number
-                  label: Times
+              params:
+                - {id: who, type: text, label: Who}
+                - {id: times, type: number, label: Times}
             - id: fail
               name: Fail
             - id: later
@@ -54,17 +49,11 @@ class ActionsServiceTest {
 
     @Test fun theManifestDeclaresActions() {
         val m = (ManifestParser.parse(manifest) as ManifestResult.Ok).manifest
-        assertEquals(listOf("greet", "fail", "later"), m.providedActions.map { it.id })
-        assertEquals(listOf("who", "times"), m.providedActions[0].fields.map { it.key })
+        assertEquals(listOf("greet", "fail", "later"), m.routines.actions.map { it.id })
+        assertEquals(listOf("who", "times"), m.routines.actions[0].params.map { it.id })
         assertTrue(errors("  actions:\n    - id: A\n      name: A\n").single().startsWith("provides.actions[0].id:"))
         assertTrue(errors("  actions:\n    - id: a\n").single().startsWith("provides.actions[0].name:"))
-        assertTrue(errors("  actions:\n    - id: a\n      name: A\n      fields:\n        - key: s\n          type: secret\n          label: S\n").single().contains("an action field is"))
-    }
-
-    @Test fun anOlderInterfaceCannotDeclareThemButStillLoads() {
-        assertTrue(errors("  actions:\n    - id: a\n      name: A\n", spi = "0.4.19").single().contains("needs spi: 0.4.20"))
-        for (v in listOf("0.4.17", "0.4.18", "0.4.19")) assertTrue(v, ManifestParser.parse("id: x\nname: X\nversion: 1\nspi: $v\n") is ManifestResult.Ok)
-        assertTrue(ManifestParser.parse("id: x\nname: X\nversion: 1\nspi: 0.4.19\nprovides:\n  conditions:\n    - id: a\n      name: A\n") is ManifestResult.Ok)
+        assertTrue(errors("  actions:\n    - id: a\n      name: A\n      params:\n        - {id: s, type: secret, label: S}\n").single().contains("params[0].type"))
     }
 
     @Test fun theHandlersResultIsTheRunsResult() = runBlocking {
@@ -99,7 +88,7 @@ class ActionsServiceTest {
         val rt = started("actions.on('greet', () => 'hi');")
         val p = JsRuntimePlugin.providedSources()?.single { it.id == "lights" }!!
         // FakeHost's locale is nl-BE.
-        assertEquals(listOf("Groeten", "Fail", "Later"), p.actions.map { it.name })
+        assertEquals(listOf("Groeten", "Fail", "Later"), p.routines.actions.map { it.name })
         rt.deactivate()
     }
 }

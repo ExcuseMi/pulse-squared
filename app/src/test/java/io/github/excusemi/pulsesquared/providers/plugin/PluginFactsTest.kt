@@ -4,8 +4,7 @@ import io.github.excusemi.pulsesquared.plugin.api.FailReason
 import io.github.excusemi.pulsesquared.plugin.api.PluginResult
 import io.github.excusemi.pulsesquared.plugin.jsruntime.JsProvided
 import io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestCalendar
-import io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestCondition
-import io.github.excusemi.pulsesquared.plugins.TestSources
+import io.github.excusemi.pulsesquared.plugins.TestMem
 import io.github.excusemi.pulsesquared.providers.core.ConditionSpec
 import io.github.excusemi.pulsesquared.providers.core.FactStore
 import io.github.excusemi.pulsesquared.providers.core.ProviderId
@@ -58,7 +57,7 @@ class PluginFactsTest {
     }
 
     @Test fun aKotlinDeclarationIsCheckedAndKept() {
-        val kv = TestSources.Mem()
+        val kv = TestMem()
         val d = DeclaredConditions(kv)
         assertTrue(d.declare(ha, listOf(PluginConditionSpec("home", "Home"), PluginConditionSpec("Bad Id", "x"), PluginConditionSpec("home", "Twice"))))
         assertEquals(listOf("home"), DeclaredConditions(kv).of(ha)?.map { it.id })
@@ -71,19 +70,22 @@ class PluginFactsTest {
     private var js: List<JsProvided>? = null
     private val calendars = mutableMapOf<ProviderId, List<String>>()
     private val registry = ProviderRegistry().apply {
-        register(PluginProviders({ kotlin }, { js }, DeclaredSources(TestSources.Mem()), DeclaredConditions(TestSources.Mem())) { calendars[it].orEmpty() })
+        register(PluginProviders({ kotlin }, { js }, DeclaredConditions(TestMem())) { calendars[it].orEmpty() })
     }
 
+    private val rota = JsProvided("rota", "Rota", "1", on = true, running = true, routines = io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestRoutines(
+        facts = listOf(io.github.excusemi.pulsesquared.plugin.jsruntime.RoutineFact("on_call", "bool")),
+        conditions = listOf(io.github.excusemi.pulsesquared.plugin.jsruntime.RoutineCondition("on_call", "on_call", null, "On call", "On call", "Not on call", emptyList())),
+    ))
+
     @Test fun conditionsAndCalendarsMakeAProvider() {
-        kotlin = listOf(KotlinPluginInfo("weatherplus", "Weather plus", notifies = false, provides = null, state = ProviderState.ON,
+        kotlin = listOf(KotlinPluginInfo("weatherplus", "Weather plus", notifies = false, state = ProviderState.ON,
             conditions = listOf(PluginConditionSpec("frost", "Frost tonight", validMinutes = 120))))
-        js = listOf(JsProvided("rota", "Rota", "1", on = true, running = true, notifies = false, sources = emptyList(),
-            conditions = listOf(ManifestCondition("on_call", "On call")), calendars = listOf(ManifestCalendar("shifts", "Shifts"))))
+        js = listOf(rota.copy(calendars = listOf(ManifestCalendar("shifts", "Shifts"))))
         calendars[ProviderId.js("rota")] = listOf("js:rota.shifts")
         val list = registry.refresh()
         val w = list.single { it.id == ProviderId.plugin("weatherplus") }
         assertEquals(setOf(Role.CONDITION), w.roles)
-        assertEquals("no notifications: no source", emptyList<Any>(), w.sources)
         assertEquals(listOf("plugin:weatherplus/frost" to 120), registry.conditions().filter { it.provider.id == w.id }.map { it.key to it.spec.validMinutes })
         val r = list.single { it.id == ProviderId.js("rota") }
         assertEquals(setOf(Role.CONDITION, Role.DATA), r.roles)
@@ -93,7 +95,7 @@ class PluginFactsTest {
     }
 
     @Test fun aPluginThatStopsHasItsFactsUnknown() {
-        js = listOf(JsProvided("rota", "Rota", "1", on = true, running = true, notifies = false, sources = emptyList(), conditions = listOf(ManifestCondition("on_call", "On call"))))
+        js = listOf(rota)
         store.put("app:tide/low_within_1h", true, null)
         PluginFacts.set(store, ProviderId.js("rota"), registry.refresh().single().conditions, "on_call", true, null, now)
         assertTrue(PluginFacts.sync(store, registry.refresh()).isEmpty())

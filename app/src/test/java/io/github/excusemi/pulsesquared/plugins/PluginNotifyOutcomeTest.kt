@@ -22,6 +22,14 @@ class PluginNotifyOutcomeTest {
         assertFalse(sent)
     }
 
+    /** The session still Ready but the link already gone: not connected, never "cannot show notifications". */
+    @Test fun aLinkGoneIsNotConnectedNotUnableToShow() = runBlocking {
+        var sent = false
+        val r = PluginHub.deliverNotification(connected = false, shows = false) { sent = true; Outcome.SENT }
+        assertEquals(CommandScheduler.NOT_CONNECTED, r)
+        assertFalse(sent)
+    }
+
     @Test fun aTextThatDidNotReachTheWatchIsNotDone() = runBlocking {
         assertEquals(FailReason.INTERNAL, reason(PluginHub.deliverNotification(shows = true) { Outcome.WRITE_FAILED }))
         assertEquals(FailReason.BUSY, reason(PluginHub.deliverNotification(shows = true) { Outcome.HELD_TOO_LONG }))

@@ -12,7 +12,6 @@ import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.PluginResult
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
-import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 import io.github.excusemi.pulsesquared.plugin.api.WorkoutRecord
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -40,13 +39,13 @@ class HistoryServiceTest {
                     spi: ${PluginApi.VERSION}
                     permissions:
                       events: [WATCH_BUTTON_PRESSED]
-                      actions: [watch.notify]
+                      actions: [watch.setSetting:note]
                       history: [$kinds]
                 """.trimIndent(),
                 "index.js" to code,
             ),
         ),
-        on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.notify") + approved,
+        on = true, approved = setOf("event:WATCH_BUTTON_PRESSED", "watch.setSetting:note") + approved,
     )
 
     private fun runtime(p: StoredPlugin): Pair<JsRuntimePlugin, FakeHost> {
@@ -72,7 +71,7 @@ class HistoryServiceTest {
               const hours = await history('hours', { from: '2026-11-01', to: '2026-11-02' });
               log(JSON.stringify(hours));
               const ws = await history('workouts', { from: '2026-11-01T08:00', to: '2026-11-01T12:00' });
-              watch.notify('Read', ws[0].sportName + ' ' + ws[0].start + ' ' + hours.length);
+              watch.setSetting('note', ws[0].sportName + ' ' + ws[0].start + ' ' + hours.length);
             });
         """.trimIndent()
         val (rt, host) = runtime(plugin(code))
@@ -86,7 +85,7 @@ class HistoryServiceTest {
         rt.onEvent(press)
         val all = lines(rt) { host.writes.isNotEmpty() }
         assertEquals(all.toString(), listOf("""[{"start":"2026-11-01T09:00","steps":120},{"start":"2026-11-01T10:00","heartRate":70}]"""), logs(all))
-        assertEquals("Run 1700000000000 2", (host.writes.single().what as WatchNotification).text)
+        assertEquals("Run 1700000000000 2", host.writes.single().note)
         val (watch, kind, range) = host.historyAsked.first()
         assertEquals(w, watch)
         assertEquals(DataKind.Hours, kind)

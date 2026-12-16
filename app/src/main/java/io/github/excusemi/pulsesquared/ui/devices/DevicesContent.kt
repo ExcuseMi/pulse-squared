@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +76,8 @@ data class DevicesUi(
     val update: io.github.excusemi.pulsesquared.flavor.DevicesUpdate? = null,
     /** Check for updates was tapped on this page: its row shows the result until a build waits. */
     val updateChecked: Boolean = false,
+    /** The cards a restore brought, not linked on this phone yet (addresses, upper case): the first pairing joins them. */
+    val restored: Set<String> = emptySet(),
 )
 
 class DevicesActions(
@@ -91,6 +94,8 @@ class DevicesActions(
     val installUpdate: () -> Unit = {},
     /** The menu's About (versions, updates, licences); null: no such entry. */
     val openAbout: (() -> Unit)? = null,
+    /** Restore from a backup before the first watch is linked; null: not offered. */
+    val restore: (() -> Unit)? = null,
 )
 
 /** The landing page: the known watches as cards, then "Add a watch". No watch yet: the welcome, then the add card. */
@@ -120,9 +125,12 @@ fun DevicesContent(
                 actions = actions,
             )
         }
-        SectionLabel(stringResource(if (noneSupported) R.string.device_add_your_watch else R.string.device_another_watch))
+        // A watch a restore brought is not linked yet: the watch to add is still "your watch".
+        val noneLinked = ui.devices.none { it.supported && it.address.uppercase() !in ui.restored }
+        SectionLabel(stringResource(if (noneLinked) R.string.device_add_your_watch else R.string.device_another_watch))
         AddCard(ui.devices.firstOrNull { it.isLastUsed && it.supported }?.modelName.orEmpty(), actions, ui.refused, newer)
-        RemovedWatchesGroup(ui.removed, ui.homeAssistant, ui.deleting, actions.deleteData)
+        if (noneLinked) RestoreFirst(restoredHere = ui.restored.isNotEmpty(), actions.restore)
+        RemovedWatchesGroup(ui.removed, ui.homeAssistant, ui.deleting, actions.deleteData, nowMs = ui.nowMs)
     }
 }
 
@@ -200,6 +208,26 @@ private fun Welcome() {
     }
 }
 
+/**
+ * Before the first watch is linked: Restore from a backup, so the backup's watch is here first and the pairing joins it
+ * (its history stays one watch). Once restored, a line says the pairing continues that watch instead.
+ */
+@Composable
+private fun RestoreFirst(restoredHere: Boolean, onRestore: (() -> Unit)?) {
+    if (restoredHere) {
+        io.github.excusemi.pulsesquared.ui.design.InfoNote(stringResource(R.string.device_restored_note), Modifier.testTag(RESTORED_NOTE_TAG))
+        return
+    }
+    onRestore ?: return
+    io.github.excusemi.pulsesquared.ui.design.GroupCard(modifier = Modifier.testTag(RESTORE_FIRST_TAG), rows = listOf {
+        io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.device_restore_first), subtitle = stringResource(R.string.device_restore_first_sub),
+            icon = Icons.Filled.Restore, onClick = onRestore)
+    })
+}
+
+const val RESTORE_FIRST_TAG = "restore-first"
+const val RESTORED_NOTE_TAG = "restored-note"
+
 /** The colour of a status: connected in the steps green, waiting in the signal amber, not connected muted. */
 @Composable
 fun statusColor(status: WatchStatus): Color = when (status) {
@@ -259,8 +287,13 @@ private fun DeviceCard(
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Fact(stringResource(R.string.today_battery), summary.battery?.let { "$it%" } ?: "--", Modifier.weight(1f),
-                if ((summary.battery ?: 100) <= 20) Sw.colors.signal else MaterialTheme.colorScheme.onSurface)
+            val h5600 = io.github.excusemi.pulsesquared.battery.BatteryScale.isH5600(device.modelName)
+            val level = summary.battery
+            // The H5600 family: the glyph alone says the level, a screen reader gets the word.
+            if (h5600 && level != null) GlyphFact(stringResource(R.string.today_battery), level, Modifier.weight(1f))
+            else Fact(stringResource(R.string.today_battery), level?.let {
+                io.github.excusemi.pulsesquared.battery.BatteryScale.text(androidx.compose.ui.platform.LocalContext.current.resources, it, false)
+            } ?: "--", Modifier.weight(1f))
             Fact(stringResource(R.string.device_synced), agoText(DevicesModel.ago(summary.lastSyncMs, nowMs)), Modifier.weight(1.3f))
             val locale = LocalConfiguration.current.locales[0]
             // A watch without a step counter has no steps cell (never another watch's steps).
@@ -269,8 +302,6 @@ private fun DeviceCard(
             else Spacer(Modifier.weight(1f))
         }
         if (kept) io.github.excusemi.pulsesquared.ui.device.LinkDayLine(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), nowMs, watch = device.watchKey)
-        // Only when it dropped its link often today: the connection notification, one tap (else it is under the watch's menu).
-        if (kept) io.github.excusemi.pulsesquared.ui.device.LinkTip(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 4.dp), nowMs, watch = device.watchKey)
         if (shown != WatchStatus.CONNECTED) summary.lastSeen?.let { p ->
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp)) { LastSeenRow(p) }
         }
@@ -290,6 +321,15 @@ private fun DeviceCard(
                 SwTextButton(stringResource(R.string.cancel), actions.cancelWaiting)
             }
         }
+    }
+}
+
+@Composable
+private fun GlyphFact(label: String, percent: Int, modifier: Modifier) {
+    Column(modifier) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        io.github.excusemi.pulsesquared.ui.battery.BatteryGlyph(percent, true, Modifier.padding(top = 6.dp).testTag("watch_card_battery"), width = 32.dp,
+            ink = MaterialTheme.colorScheme.onSurfaceVariant, description = io.github.excusemi.pulsesquared.ui.battery.batterySpoken(percent, true))
     }
 }
 

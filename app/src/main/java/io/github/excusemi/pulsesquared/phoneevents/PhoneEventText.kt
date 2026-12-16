@@ -22,6 +22,8 @@ object PhoneEventText {
                 AwakeSigns.BASIS_WATCH_BUTTON -> w.t("phone_ev_awake_button", "Awake (watch button)")
                 AwakeSigns.BASIS_PHONE_USED -> w.t("phone_ev_awake_phone", "Awake (phone in use)")
                 AwakeSigns.BASIS_WATCH_STEPS -> w.t("phone_ev_awake_steps", "Awake (steps on the watch)")
+                AwakeSigns.BASIS_WAKE_UP -> w.t("phone_ev_awake_wake_up", "Awake (wake-up alarm)")
+                AwakeSigns.BASIS_NIGHT_READ -> w.t("phone_ev_awake_night_read", "Awake (the watch's night read)")
                 else -> w.t("phone_ev_awake", "Awake")
             }
             EventKind.HOME_ENTERED -> w.t("phone_ev_arrived_home", "Arrived home")

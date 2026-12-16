@@ -4,7 +4,6 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.excusemi.pulsesquared.plugin.api.FailReason
 import io.github.excusemi.pulsesquared.plugin.api.PluginResult
-import io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestCondition
 import io.github.excusemi.pulsesquared.providers.core.ConditionSpec
 import io.github.excusemi.pulsesquared.providers.core.FactChange
 import io.github.excusemi.pulsesquared.providers.core.FactStore
@@ -27,9 +26,6 @@ object PluginFacts {
         return ConditionSpec(c.id, c.name.ifBlank { c.id }, c.description.ifBlank { null }, c.validMinutes?.takeIf { it in 1..PluginConditionSpec.MAX_VALID_MINUTES })
     }
 
-    /** A JS plugin's condition (manifest.yaml `provides.conditions`). */
-    fun spec(c: ManifestCondition): ConditionSpec = ConditionSpec(c.id, c.name, c.description.ifBlank { null }, c.validMinutes)
-
     /**
      * Sets [provider]'s fact [id] to [value] (null: unknown) for [validForMs] (null: the declared validity, else until
      * the next one), if [declared] has it. NOT_DECLARED for an id it does not; INVALID for a time that is not positive or
@@ -49,11 +45,12 @@ object PluginFacts {
 
     /**
      * The plugins' facts follow the registry: a fact of a plugin provider that is not on, or no longer declares it, is
-     * forgotten (unknown). Built-in facts are left alone.
+     * forgotten (unknown). Built-in facts are left alone. A fact kept from before the app's start that still holds stays
+     * until its plugin speaks again or it runs out: right after the start the plugins are not running yet.
      */
     fun sync(store: FactStore, providers: List<Provider>): List<FactChange> {
         val keep = providers.filter { it.id.kind != ProviderId.APP && it.state == ProviderState.ON }.flatMap { p -> p.conditions.map { it.key(p.id) } }.toSet()
-        return listOf("plugin:", "js:").flatMap { store.removeAll(it, keep) }
+        return listOf("plugin:", "js:").flatMap { store.removeAll(it, keep, keepRestored = true) }
     }
 
     /** A week, as `ConditionSpec.MAX_VALID_MINUTES`. */

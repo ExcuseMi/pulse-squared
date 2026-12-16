@@ -60,7 +60,6 @@ class UserPluginHostTest {
 
     private val hub: PluginHub = mockk<PluginHub>(relaxed = true).also { h ->
         every { h.scheduler } returns CommandScheduler(scope, connected = { true }, transferRunning = { false })
-        io.github.excusemi.pulsesquared.plugins.TestSources().install(h)
         every { h.runtime } returns PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { _, _ -> })
         every { h.capsOf(any()) } returns emptySet()
         every { h.connectedWatch() } returns w
@@ -76,9 +75,11 @@ class UserPluginHostTest {
 
     @Test fun theRequestAndItsResultCarryTheJsPluginAsActorWithItsReason() = runBlocking {
         val host = AppPluginHost(hub, P(runtimeAccess)).userPlugin(script)
-        val r = host.notify(w, note, Delivery.Now, RequestContext(reason = "example", causedBy = null))
-        assertTrue(r.toString(), r is PluginResult.Ok)
-        for (kind in listOf(EventKind.WATCH_NOTIFICATION_REQUESTED, EventKind.WATCH_NOTIFICATION_DONE)) {
+        // A JS plugin's notify is gone: it fires routine triggers of its own.
+        val r = host.notify(w, note, Delivery.Now, RequestContext(reason = "example", causedBy = null)) as PluginResult.Failed
+        assertEquals(FailReason.NOT_DECLARED, r.reason)
+        host.command(w, WatchCommand.ChangeSettings(mapOf("step_goal" to 8000)), Delivery.Now, RequestContext(reason = "example"))
+        for (kind in listOf(EventKind.WATCH_SETTING_CHANGE_REQUESTED, EventKind.WATCH_SETTING_CHANGE_DONE)) {
             val e = Events.query(EventFilter(kinds = setOf(kind))).single()
             assertEquals(ActorType.PLUGIN, e.actor.type)
             assertEquals(PluginKind.USER, e.actor.pluginKind)
@@ -86,9 +87,6 @@ class UserPluginHostTest {
             assertEquals(listOf("jsruntime"), e.actor.via)
             assertEquals("example", e.reason)
         }
-        host.command(w, WatchCommand.ChangeSettings(mapOf("step_goal" to 8000)), Delivery.Now, RequestContext(reason = "goal"))
-        val s = Events.query(EventFilter(kinds = setOf(EventKind.WATCH_SETTING_CHANGE_REQUESTED))).single()
-        assertEquals("button_note" to PluginKind.USER, s.actor.id to s.actor.pluginKind)
     }
 
     @Test fun withoutTheControlAJsPluginCannotWrite() = runBlocking {

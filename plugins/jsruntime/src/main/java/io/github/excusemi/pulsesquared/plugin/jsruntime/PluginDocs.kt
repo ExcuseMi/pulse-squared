@@ -66,7 +66,7 @@ object PluginDocs {
                 "permissions" to linkedMapOf(
                     "type" to "object", "additionalProperties" to false,
                     "properties" to linkedMapOf(
-                        "events" to mapOf("type" to "array", "items" to mapOf("enum" to EventKind.entries.map { it.name } + JsTexts.LOCALE_KINDS.sorted() + JsCalendar.SOON)),
+                        "events" to mapOf("type" to "array", "items" to mapOf("enum" to EventKind.entries.map { it.name } + JsTexts.LOCALE_KINDS.sorted() + JsLifecycle.KINDS.sorted() + JsCalendar.SOON)),
                         "actions" to mapOf("type" to "array", "items" to mapOf("type" to "string", "pattern" to "^(watch\\.notify|watch\\.setSetting:[a-z0-9_.]+|phone\\.notify)$")),
                         "storage" to mapOf("type" to "boolean", "description" to "true to use storage."),
                         "reads" to mapOf("type" to "array", "items" to mapOf("enum" to JsState.USES.map { it.name }), "description" to "The kinds of data context() gives."),
@@ -94,76 +94,46 @@ object PluginDocs {
                 "settings" to fields(perWatch = true) + ("description" to "Its own settings, set on its page; the code reads settings.<key>."),
                 "uses" to mapOf("type" to "array", "items" to mapOf("type" to "string"), "description" to "The variables of its pack.yaml it reads (as settings.<key>)."),
                 "provides" to mapOf(
-                    "type" to "object", "additionalProperties" to false, "description" to "What it provides to the app (plugin interface ${ManifestSource.SINCE}).",
+                    "type" to "object", "additionalProperties" to false, "description" to "What it provides to the app: routines (plugin interface ${ManifestRoutines.SINCE}), calendars and watch content.",
                     "properties" to mapOf(
-                        "sources" to mapOf(
-                            "type" to "array", "maxItems" to ManifestSource.MAX,
-                            "description" to "Its notification sources: the person sets each one up (on, remind on, When, wait, skip words); watch.notify({source}) sends through it. Needs permissions.actions: [watch.notify].",
-                            "items" to mapOf(
-                                "type" to "object", "additionalProperties" to false, "required" to listOf("id", "name"),
-                                "properties" to mapOf(
-                                    "id" to mapOf("type" to "string", "pattern" to ID_PATTERN),
-                                    "name" to mapOf("type" to "string", "description" to "Its name, or a key of strings."),
-                                    "description" to mapOf("type" to "string", "description" to "One line, or a key of strings."),
-                                    "urgent" to mapOf("type" to "boolean", "description" to "true: When Always, no wait, remind on watch and phone (the person may change it)."),
-                                    "kind" to mapOf("enum" to JsApi.NOTIFY_KINDS.keys.toList()),
-                                    "when" to mapOf("enum" to ManifestSource.WHEN_PRESETS, "description" to "The rule of a source never set up (default not_asleep_driving, always when urgent)."),
-                                    "wait" to mapOf("enum" to ManifestSource.WAITS, "description" to "Its wait limit in minutes, -1 until its deadline (default 30, 0 when urgent)."),
-                                    "fields" to fields(perWatch = false) + ("description" to "Its own settings, on its source page (text, number, boolean, choice); read with sources.setup()."),
-                                ),
-                            ),
+                        "facts" to mapOf(
+                            "type" to "array", "maxItems" to ManifestRoutines.MAX,
+                            "description" to "Its typed facts: {id, type (${ManifestRoutines.FACT_TYPES.joinToString()}), unit, options (enum), validMinutes}; set with facts.set(id, value).",
+                            "items" to mapOf("type" to "object", "required" to listOf("id")),
                         ),
                         "conditions" to mapOf(
-                            "type" to "array", "maxItems" to ManifestCondition.MAX,
-                            "description" to "Its facts for When rules (plugin interface ${ManifestCondition.SINCE}): set with conditions.set(id, value); shown under \"From your providers\".",
-                            "items" to mapOf(
-                                "type" to "object", "additionalProperties" to false, "required" to listOf("id", "name"),
-                                "properties" to mapOf(
-                                    "id" to mapOf("type" to "string", "pattern" to ID_PATTERN),
-                                    "name" to mapOf("type" to "string", "description" to "Its name, or a key of strings."),
-                                    "description" to mapOf("type" to "string", "description" to "One line, or a key of strings."),
-                                    "validMinutes" to mapOf("type" to "integer", "minimum" to 1, "maximum" to ManifestCondition.MAX_VALID_MINUTES, "description" to "How long a value holds when conditions.set gives none (default: until the next set)."),
-                                ),
-                            ),
+                            "type" to "array", "maxItems" to ManifestRoutines.MAX,
+                            "description" to "What the person can pick under And if: {id, fact, op (${ManifestRoutines.OPS.joinToString()}; none for a bool fact), name, sentence, notSentence (after Only if), line, notLine (standing alone, as a row says it), params}; texts are keys of strings.",
+                            "items" to mapOf("type" to "object", "required" to listOf("id")),
+                        ),
+                        "moments" to mapOf(
+                            "type" to "array", "maxItems" to ManifestRoutines.MAX,
+                            "description" to "Moment triggers the app schedules: {id, group, name, sentence, lead (a duration param), late, tolerance, otherwise (wait or skip), params, values}; published with moments.publish.",
+                            "items" to mapOf("type" to "object", "required" to listOf("id")),
+                        ),
+                        "triggers" to mapOf(
+                            "type" to "array", "maxItems" to ManifestRoutines.MAX,
+                            "description" to "Event or mirror triggers: {id, group, shape (event or mirror), name, sentence, params, values}; fired with triggers.fire, update and end.",
+                            "items" to mapOf("type" to "object", "required" to listOf("id")),
+                        ),
+                        "actions" to mapOf(
+                            "type" to "array", "maxItems" to ManifestRoutines.MAX,
+                            "description" to "Steps for routines: {id, name, watch, params}; handled with actions.on(id, (params, ctx) => result).",
+                            "items" to mapOf("type" to "object", "required" to listOf("id")),
+                        ),
+                        "suggestions" to mapOf(
+                            "type" to "array", "maxItems" to ManifestRoutines.MAX,
+                            "description" to "Ready-made routines, made off: {id, group, title, about, routine {trigger, conditions, steps}, asks}; a key without a provider is this plugin own.",
+                            "items" to mapOf("type" to "object", "required" to listOf("id")),
                         ),
                         "calendars" to mapOf(
                             "type" to "array", "maxItems" to ManifestCalendar.MAX,
-                            "description" to "Its calendars (plugin interface ${ManifestCondition.SINCE}): published with calendars.publish(id, name, events); listed in Manage calendars, with reminders and When facts like the person's own.",
+                            "description" to "Its calendars (plugin interface 0.4.19): published with calendars.publish(id, name, events); listed in Manage calendars, with reminders and When facts like the person's own.",
                             "items" to mapOf(
                                 "type" to "object", "additionalProperties" to false, "required" to listOf("id", "name"),
                                 "properties" to mapOf(
                                     "id" to mapOf("type" to "string", "pattern" to ID_PATTERN),
                                     "name" to mapOf("type" to "string", "description" to "Its name, or a key of strings."),
-                                ),
-                            ),
-                        ),
-                        "actions" to mapOf(
-                            "type" to "array", "maxItems" to ManifestAction.MAX,
-                            "description" to "Its actions for the person's bindings (plugin interface ${ManifestAction.SINCE}): handled with actions.on(id, async (params, ctx) => \"result\"); the person adds them to a trigger on the Watch tab (Automations).",
-                            "items" to mapOf(
-                                "type" to "object", "additionalProperties" to false, "required" to listOf("id", "name"),
-                                "properties" to mapOf(
-                                    "id" to mapOf("type" to "string", "pattern" to ID_PATTERN),
-                                    "name" to mapOf("type" to "string", "description" to "Its name, or a key of strings."),
-                                    "description" to mapOf("type" to "string", "description" to "One line, or a key of strings."),
-                                    "fields" to fields(perWatch = false) + ("description" to "What the person fills in on the binding page (text, number, boolean, choice); the handler gets them as params."),
-                                ),
-                            ),
-                        ),
-                        "triggers" to mapOf(
-                            "type" to "array", "maxItems" to ManifestTrigger.MAX,
-                            "description" to "Its triggers for the person's bindings (plugin interface ${ManifestTrigger.SINCE}): fired with triggers.fire(id, fields, {watch}); the person picks them as a trigger on the Watch tab (Automations).",
-                            "items" to mapOf(
-                                "type" to "object", "additionalProperties" to false, "required" to listOf("id", "name"),
-                                "properties" to mapOf(
-                                    "id" to mapOf("type" to "string", "pattern" to ID_PATTERN),
-                                    "name" to mapOf("type" to "string", "description" to "Its name, or a key of strings."),
-                                    "description" to mapOf("type" to "string", "description" to "One line, or a key of strings."),
-                                    "fields" to mapOf(
-                                        "type" to "array", "maxItems" to ManifestTrigger.MAX_FIELDS, "uniqueItems" to true,
-                                        "items" to mapOf("type" to "string", "pattern" to "^[a-z0-9_]{1,40}$"),
-                                        "description" to "The names of the values a fire carries: {name} placeholders in the actions' texts.",
-                                    ),
                                 ),
                             ),
                         ),
@@ -248,7 +218,7 @@ in its repository): copy them when they change, do not edit them.
 | description, author | optional |
 | beta | `true`: still being tried out; the app shows a Beta mark by its name (lists, its page, its Today card) and one line on its page that its numbers may change (${Manifest.BETA_SINCE}); leave out when it is not |
 | permissions.events | the event kinds it listens to with `on()` (`EventKind` in `pulsesquared.d.ts`) |
-| permissions.actions | `${JsApi.NOTIFY}`, `${JsApi.SET_SETTING}:<setting key>`, `${JsApi.PHONE_NOTIFY}` (a notification on the phone) |
+| permissions.actions | `${JsApi.SET_SETTING}:<setting key>`, `${JsApi.PHONE_NOTIFY}` (a notification on the phone) |
 | permissions.fetch | the hosts `fetch` may reach, each by name (`api.example.com`; HTTPS, no IP address) |
 | permissions.timers | `true` to use `every`, `at` and `after` |
 | permissions.storage | `true` to use `storage` |
@@ -266,12 +236,15 @@ in its repository): copy them when they change, do not edit them.
 | strings | `{ en: { key: text }, nl: { ... } }` for `t()`; setting labels that are keys, `plugin.name` and `plugin.description` show in the app's language |
 | settings | its own settings, set on its page: a list of `key`, `type` (${SettingField.Type.entries.joinToString { it.name.lowercase() }}), `label`, `default`, `options` (choice), `min` / `max` (number), `description`, `${SettingField.PER_WATCH}` (`true`: one value per paired watch), `${SettingField.SHARED}` (`true`: one value for all instances with several watches at once), `${SettingField.REQUIRED}` (`true`: the plugin cannot be switched on while it is empty, or for a key ending in url or naming a webhook not an http(s) address; cleared while it runs, it stops with that reason) |
 | uses | the keys of its pack's `variables` it reads |
-| provides.sources | its notification sources (plugin interface ${ManifestSource.SINCE}): a list of `id`, `name` and `description` (text or a key of its strings), `urgent` (`true`: When Always, no wait, remind on watch and phone), `kind` (${JsApi.NOTIFY_KINDS.keys.joinToString { "`$it`" }}), `when` (${ManifestSource.WHEN_PRESETS.joinToString { "`$it`" }}: the rule of a source never set up), `wait` (${ManifestSource.WAITS.joinToString { "`$it`" }} minutes; `-1` until its deadline) and `fields` (as `settings`: text, number, boolean, choice); needs `permissions.actions: [watch.notify]` |
-| provides.conditions | its facts for When rules (plugin interface ${ManifestCondition.SINCE}): a list of `id`, `name` and `description` (text or a key of its strings) and `validMinutes` (1 to ${ManifestCondition.MAX_VALID_MINUTES}: how long a value holds when `conditions.set` gives none); set with `conditions.set(id, value)` |
-| provides.calendars | its calendars (plugin interface ${ManifestCondition.SINCE}): a list of `id` and `name`; published with `calendars.publish(id, name, events)`, listed in Manage calendars with reminders and When facts like the person's own |
+| provides.facts | its typed facts (plugin interface ${ManifestRoutines.SINCE}): `id`, `type` (${ManifestRoutines.FACT_TYPES.joinToString { "`$it`" }}), `unit`, `options`, `validMinutes`; set with `facts.set` |
+| provides.conditions | what the person picks under And if: `id`, `fact`, `op` (${ManifestRoutines.OPS.joinToString { "`$it`" }}), `name`, `sentence`, `notSentence` (after Only if), `line`, `notLine` (standing alone, as a row says it; keys of its strings) and `params` |
+| provides.moments | moments the app schedules: `id`, `group` (${ManifestRoutines.GROUPS.joinToString { "`$it`" }}), `name`, `sentence` (`{param}` places), `lead`, `late`, `tolerance`, `otherwise`, `params`, `values` |
+| provides.triggers | event and mirror triggers: `id`, `group`, `shape` (`event`, `mirror`), `name`, `sentence`, `params`, `values` |
+| provides.actions | steps for routines: `id`, `name`, `watch`, `params`; handled with `actions.on` |
+| provides.suggestions | ready-made routines, made off: `id`, `group`, `title`, `about`, `routine` (`trigger`, `conditions`, `steps`, each `{key, args}`), `asks` |
+| params | `id`, `type` (${ManifestRoutines.PARAM_TYPES.sorted().joinToString { "`$it`" }}), `label`, `required`, `default`, `help`; enum `options`, `labels`, `multi`, `dynamic`; duration `picks`, `min`, `max`; number `min`, `max`, `step`, `unit`; text `placeholders`, `lines`; `match` (`attr` the app filters on the fire's tags, `plugin` the plugin reads `routines.uses`) |
+| provides.calendars | its calendars (plugin interface 0.4.19): a list of `id` and `name`; published with `calendars.publish(id, name, events)`, listed in Manage calendars with reminders and When facts like the person's own |
 | provides.content | what it can put on the watch (plugin interface ${ManifestContent.SINCE}): a list of `slots` (`FACE`, `CUSTOM_ITEM`, `WORLD_CITY`) and `name`; written with `content.set(slot, value, {watch})` ("WORLD_CITY:2" takes a time zone id) only once the person picks the plugin for that slot (Watch tab > On the watch) |
-| provides.actions | its actions for the person's bindings (plugin interface ${ManifestAction.SINCE}): a list of `id`, `name` and `description` (text or a key of its strings) and `fields` (as `settings`: text, number, boolean, choice); handled with `actions.on(id, async (params, ctx) => "result")`, added to a trigger on the Watch tab under Automations |
-| provides.triggers | its triggers for the person's bindings (plugin interface ${ManifestTrigger.SINCE}): a list of `id`, `name` and `description` (text or a key of its strings) and `fields` (the names of the values a fire carries, `{name}` placeholders in the actions' texts); fired with `triggers.fire(id, {name: value}, {watch})`, picked as a trigger on the Watch tab under Automations (a binding on it needs an action on the watch) |
 
 `pack.yaml` `variables`: the same fields as `settings`, shared by the pack's plugins that list them under `uses`. The
 code reads both as `settings.<key>` (the default until the person sets one). A boolean is an on/off switch; a choice
@@ -288,7 +261,11 @@ list of them (`calendars`, `[]` while none is picked; decide yourself what empty
 stays when the calendar is renamed: compare it with an event's `calendarId`, or pass the list as
 `calendar.events({calendars: settings.<key>})`.
 
-LOCALE_CHANGED, UNITS_CHANGED and TIMEZONE_CHANGED need no permission.
+LOCALE_CHANGED, UNITS_CHANGED and TIMEZONE_CHANGED need no permission, and neither do the plugin's own events
+(plugin interface ${JsLifecycle.SINCE}): `PLUGIN_STARTED` once per instance each time it starts (turned on, installed or
+updated, the app started, its watches changed; fill its page there instead of waiting for a timer) and
+`SETTINGS_CHANGED` once per instance when the person changes one of its settings (`event.fields.key` the setting's key,
+never its value; a per-watch one has `event.watch` and reaches only that watch's instance).
 
 `CALENDAR_EVENT_SOON` needs `permissions.reads: [CALENDAR]` (that is its permission) and `calendarLeadMinutes: [10]`: the
 app delivers it at each event's start minus each lead, for the events of the next 24 hours of the shared calendars, once
@@ -309,12 +286,9 @@ in) and `away` (in none of them). A fact that is not known (its source is off, o
 
 ## The API
 
-`pulsesquared.d.ts` in this repository: `on(kind, handler)`, `watch.notify(title, message, {reason, kind, app, source, key, deadline})` (`kind`
-${JsApi.NOTIFY_KINDS.keys.joinToString(", ") { "`$it`" }}, default `generic`; `app` the source line, default the plugin's
-name, at most ${JsApi.APP_MAX} characters; `source` one of `provides.sources`, `key` given once per watch within 24 h,
-`deadline` epoch ms), `sources.skipped(source, reason)`, `sources.setup(source, watch?)`, `conditions.set(id, value, {validMinutes})` (a fact of `provides.conditions`), `calendars.publish(id, name, events)` (a calendar of `provides.calendars`), `watch.setSetting(id, value, {reason})`,
+`pulsesquared.d.ts` in this repository: `on(kind, handler)`, `moments.publish(trigger, list)`, `triggers.fire(trigger, {key, attrs, values, until})`, `triggers.update`, `triggers.end(trigger, key)`, `facts.set(id, value, {validMinutes})`, `options.set(trigger, param, list)`, `routines.uses(trigger)` (plugin interface ${ManifestRoutines.SINCE}: a plugin never sends to the watch itself, a routine does), `calendars.publish(id, name, events)` (a calendar of `provides.calendars`), `watch.setSetting(id, value, {reason})`,
 `phone.notify(title, message, {reason})` (a notification on the phone, counted as an action), `log(text)`,
-`t(key, args, count)`, `locale`, `format.*`, `settings`, `ui.show(blocks)` / `ui.clear()` (Blocks, below), and the services below. Each service needs its permission in
+`t(key, args, count)`, `locale`, `format.*`, `settings`, `plugin` (${JsLifecycle.SINCE}: `id`, this plugin's id as the app writes it, `"js:<id>"`, the `plugin` of its food entries; `version`; `watch`, the watch of this instance, `{id, address, name, model}`, or `null` for an instance of no one watch), `ui.show(blocks)` / `ui.clear()` (Blocks, below), and the services below. Each service needs its permission in
 manifest.yaml; the person approves it.
 
 ## Services
@@ -325,8 +299,8 @@ manifest.yaml; the person approves it.
 | `upload(url, {method, headers, fields, file: {name, type, base64, field}})`: a multipart/form-data request, a `Promise` like `fetch`'s | `permissions.fetch: [<host>]` | as `fetch` (the same waiting count and rates); `POST` (default) or `PUT`; the app sets the Content-Type; fields ${JsFetch.MAX_REQUEST_BYTES / 1024} KB, ${Multipart.MAX_FIELDS} at most; the file ${JsFetch.MAX_UPLOAD_BYTES / 1024 / 1024} MB; ${JsFetch.UPLOAD_TIMEOUT_MS / 1000} s |
 | `workoutFile(id, format, {watch})`: a `Promise` of `{name, type, size, base64}`, the app's file of a stored workout (`id` of `history("workouts")`; `fit` (default), `gpx` with a route only, `tcx`) | `permissions.files: [workouts]` and `permissions.history: [workouts]` | ${JsWorkoutFile.MAX_BYTES / 1024 / 1024} MB; ${JsWorkoutFile.MAX_WAITING} waiting, ${JsWorkoutFile.PER_MINUTE} a minute, ${JsWorkoutFile.PER_HOUR} an hour |
 | `signIn({authorizeUrl, redirectUri})`: opens the sign-in page in the browser; a `Promise` of the answer's query values (`code`, `state`, `error`, ...); `signIn.redirectUri` is `${JsSignIn.SCHEME}://${JsSignIn.HOST}/<plugin id>` | `permissions.signin: true`, the page's host under `permissions.fetch` | inside a handler while the app is open (a button on the page); one sign-in at a time in the app, ${JsSignIn.TIMEOUT_MS / 60_000} minutes; ${JsSignIn.PER_MINUTE} a minute, ${JsSignIn.PER_HOUR} an hour; a state is added when the page's address has none, and an answer with another state rejects; exchange the code yourself with `fetch` (the client secret in a `secret` setting) |
-| `storage.get(key)`, `storage.set(key, value)`, `storage.remove(key)`, `storage.keys()`: values JSON can hold, kept across restarts and in Export data | `permissions.storage: true` | ${JsStorage.MAX_BYTES / 1024 / 1024} MB keys and values together, a value (as JSON) ${JsStorage.MAX_VALUE / 1024 / 1024} MB, ${JsStorage.MAX_KEYS} keys, a key 1 to ${JsStorage.MAX_KEY} characters; the changes of a call are written once at its end; a dry run stores nothing; a value read is held in the plugin's memory (8 MB): keep many small keys (one a day) rather than one big value |
-| `context()`: `{watches: [{id, name, model, connected, values, settings}]}`, the app's state now | `permissions.reads: [<kind>]` | values of the approved kinds only; `settings` (the watch settings by key) only with `WATCH_SETTINGS`; name, model and connection for every plugin; never a read of the watch |
+| `storage.get(key)`, `storage.set(key, value)`, `storage.remove(key)`, `storage.keys()`: values JSON can hold, kept across restarts and in Export data; `storage.shared.*` (${JsLifecycle.SINCE}) the same calls on one store of all the plugin's instances | `permissions.storage: true` | each store (its own, the shared one) has its own limits: ${JsStorage.MAX_BYTES / 1024 / 1024} MB keys and values together, a value (as JSON) ${JsStorage.MAX_VALUE / 1024 / 1024} MB, ${JsStorage.MAX_KEYS} keys, a key 1 to ${JsStorage.MAX_KEY} characters; the changes of a call are written once at its end; a dry run stores nothing; a value read is held in the plugin's memory (8 MB): keep many small keys (one a day) rather than one big value |
+| `context()`: `{watches: [{id, name, model, connected, values, settings}]}`, the app's state now | `permissions.reads: [<kind>]` | values of the approved kinds only; `settings` (the watch settings by key) only with `WATCH_SETTINGS`; name, model and connection for every plugin; never a read of the watch; `health.recorded_at` (when the watch's health values were read, watch local time) with any `health.*` value, and the values of today (`health.kcal_today`, `health.steps_today`, ...) only of a read of today (${JsLifecycle.SINCE}): after midnight they are absent until the first read of the day |
 | `history(kind, {from, to, watch})`: a `Promise` of the stored records, oldest first (`from`/`to` `"YYYY-MM-DD"`, `to` included, or `"YYYY-MM-DDTHH:MM"`; the watch of the call unless `watch` names one) | `permissions.history: [<kind>]` | ${JsHistory.MAX_DAYS} days, ${JsHistory.MAX_RECORDS} records; a value the watch did not give is left out (never 0); ${JsHistory.MAX_WAITING} waiting, ${JsHistory.PER_MINUTE} a minute, ${JsHistory.PER_HOUR} an hour (its own limits, apart from `fetch`'s) |
 | `food.add({time, kcal, name, amount, unit, protein, carbs, fat})`: a `Promise` of the new entry's id; `food.update(id, {...})`, `food.remove(id)` (0.4.27) | `permissions.food: write` | inside a handler only; the app's data, not the plugin's: every plugin with `food` under `permissions.history` reads it, Export data, the backup and Health Connect (nutrition, with its plugin on) have it; only your own entries change; `time` in epoch milliseconds (or a `Date`) within a year back and a day ahead, `kcal` 0 to ${io.github.excusemi.pulsesquared.plugin.api.FoodEntry.MAX_KCAL.toInt()}, macros in grams; ${JsFood.MAX_WAITING} waiting, ${JsFood.PER_MINUTE} a minute, ${JsFood.PER_HOUR} an hour |
 | `calendar.events({from, to, calendars})`: a `Promise` of the events overlapping the range, oldest first, and `calendar.list()`: a `Promise` of `{id, name, source, work}` (`phone` or `link`; `work`: the person marked it as a work calendar). An event: `{id, calendar, calendarId, title, start, end, allDay, location, work, reminders}` (epoch milliseconds; an all-day event from local midnight, `end` excluded; `reminders` the phone event's own minutes before, `[]` for an ICS link; a link's to-do (VTODO) comes as an event at its due time, `start` = `end`, unless it is completed) | `permissions.reads: [CALENDAR]` | only the calendars the person shared with plugins (phone calendars switched on, ICS links; App settings > Manage calendars); `from` and `to` epoch milliseconds, a `Date`, `"YYYY-MM-DD"` or `"YYYY-MM-DDTHH:MM"`, at most ${JsCalendar.MAX_DAYS} days, ${JsCalendar.MAX_EVENTS} events; ${JsCalendar.MAX_WAITING} waiting, ${JsCalendar.PER_MINUTE} a minute, ${JsCalendar.PER_HOUR} an hour (its own limits); `calendars` keeps the calendars of those names or ids (or of a `calendars` setting's `{id, name}` items) |
@@ -379,7 +353,9 @@ Show the blocks again from the handler (the value saved, the row gone): the page
 - Burned energy: `history("days")` records have `kcal`, the watch's one energy value of the day (it counts no separate
   resting or active value); `history("hours")` records have `kcal` per hour (absent
   for hours read before the app kept it). Today so far: `context()` values `health.kcal_today` (`permissions.reads: [STEPS]`), new after each read
-  of the watch: listen to `WATCH_VALUES_CHANGED` (or `WATCH_HEALTH_READ_DONE` after a health read).
+  of the watch: listen to `WATCH_VALUES_CHANGED` (or `WATCH_HEALTH_READ_DONE` after a health read). It is today's only:
+  after midnight it is absent until the first read of the day (${JsLifecycle.SINCE}); `health.recorded_at` says when the
+  values were read.
 - With `permissions.reads: [BODY_PROFILE]` each watch of `context()` has `profile`: `heightCm`, `weightKg`, `birthDate`
   (`"YYYY-MM-DD"`) and `sex` (`male`, `female`), as set on the watch: enough for a resting energy estimate
   (Mifflin-St Jeor). A value not read yet is absent.
@@ -401,6 +377,10 @@ Show the blocks again from the handler (the value saved, the row gone): the page
   watch, never to another. A phone event, a calendar reminder and an MQTT message reach every instance (one MQTT
   subscription, shared); an event about a watch only that watch's instance. `history` without `watch` reads the
   instance's watch (outside an instance: the watch the app shows). With one watch at a time: one instance, as above.
+  `plugin.watch` is the instance's watch (`null` with one watch at a time). What must happen once, not once per watch
+  (a daily reminder on the phone), keeps its mark in `storage.shared`, one store for all instances (${JsLifecycle.SINCE}):
+  `if (storage.shared.get("day") === today) return; storage.shared.set("day", today);`. The calls of all instances run
+  one after another, never at once.
 - Put tokens and passwords in a setting of type `secret` and read them from `settings`; never log them.
 - Messages between plugins, a sender and a receiver (each declares its side in `manifest.yaml`):
 
@@ -409,7 +389,7 @@ Show the blocks again from the handler (the value saved, the row gone): the page
 on("WATCH_BUTTON_PRESSED", (e) => emit("stress.detected", { level: 3 }));
 // receiver: permissions.listens: [stress.detected]
 on("plugin:stress.detected", (m) => {
-  watch.notify("Stress", "Level " + m.data.level + " from " + m.from, { reason: "stress message" });
+  log("stress level " + m.data.level + " from " + m.from);
 });
 ```
 
@@ -422,7 +402,7 @@ on("plugin:stress.detected", (m) => {
   (the run says so). Set the face again on a later event rather than once.
 - Give every action a short `reason`: the person sees it in Recent.
 - Texts through `t()`, numbers, dates and units through `format.*`: never by hand.
-- ${JsLimits().callMillis} ms of JS per call (the app's side of its calls not counted; ${JsLimits().wallMillis / 1000} s in all), ${JsLimits().memoryBytes / 1024 / 1024} MB per plugin, ${UserPluginRunner.MAX_ACTIONS_PER_CALL} actions per call, 10 a minute, 60 an hour (`watch.rhythm` apart: ${JsRhythm.BEATS_PER_MINUTE} beats a minute, ${JsRhythm.BEATS_PER_HOUR} an hour). A plugin over its
+- ${JsLimits().callMillis} ms of CPU time in JS per call (the app's side of its calls not counted; ${JsLimits().jsWallMillis / 1000} s of JS by the clock, ${JsLimits().wallMillis / 1000} s in all), ${JsLimits().memoryBytes / 1024 / 1024} MB per plugin, ${UserPluginRunner.MAX_ACTIONS_PER_CALL} actions per call, 10 a minute, 60 an hour. A plugin over its
   time or memory limit is turned off with the reason.
 
 ## How a change reaches the app

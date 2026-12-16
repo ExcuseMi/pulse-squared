@@ -41,7 +41,6 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 import io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider
-import io.github.excusemi.pulsesquared.providers.builtin.automations.BindingWords
 import io.github.excusemi.pulsesquared.setupimport.PartKind
 import io.github.excusemi.pulsesquared.setupimport.RejectWhy
 import io.github.excusemi.pulsesquared.setupimport.SetupChange
@@ -58,14 +57,13 @@ import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.ui.design.SwButton
 import io.github.excusemi.pulsesquared.ui.design.SwDialog
 import io.github.excusemi.pulsesquared.ui.design.SwScreen
-import io.github.excusemi.pulsesquared.watchbutton.ButtonStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One change of the preview: its line ("New routine: Arrived safely"), what it does, whether it starts off, and the login mark. */
-data class SetupRowUi(val id: Int, val title: String, val line: String, val needsLogin: Boolean = false)
+/** One change of the preview: its line ("New routine: Light in the evening"), what it does and whether it starts off. */
+data class SetupRowUi(val id: Int, val title: String, val line: String, val warn: String? = null)
 
 /** A part left out: which, and why. */
 data class SkippedRowUi(val title: String, val why: String)
@@ -91,37 +89,14 @@ object SetupWords {
             }
             SetupRowUi(c.id, title, res.getString(R.string.si_line_place, c.place.radiusM, "%.4f".format(java.util.Locale.ROOT, c.place.lat), "%.4f".format(java.util.Locale.ROOT, c.place.lon)))
         }
-        is SetupChange.Routine -> {
-            val trigger = runCatching { BindingWords.of(res, c.binding.trigger) }.getOrDefault(c.binding.trigger.key)
-            val steps = c.binding.actions.joinToString(", ") { step(res, it) }
-            val line = listOfNotNull("$trigger: $steps", res.getString(R.string.si_only_when).takeIf { c.rule != null }).joinToString(", ") +
-                " · " + res.getString(if (c.binding.on) R.string.si_on else R.string.si_starts_off)
-            SetupRowUi(c.id, res.getString(R.string.si_new_routine, c.name ?: trigger), line, c.needsLogin)
-        }
         is SetupChange.WatchSettings -> {
             val names = c.routine.sets.joinToString(", ") { id -> SettingsCatalog.find(id)?.let(title) ?: id }
             SetupRowUi(c.id, res.getString(if (c.isNew) R.string.si_new_routine else R.string.si_change, c.routine.name),
                 res.getString(R.string.si_line_sets, names) + " · " + res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off))
         }
-        is SetupChange.WatchButton -> {
-            val names = c.steps.joinToString(", ") { s ->
-                when (s) {
-                    is ButtonStep.Action -> step(res, s.step)
-                    ButtonStep.Ring -> res.getString(R.string.bind_act_ring)
-                    ButtonStep.Waypoint -> res.getString(R.string.wp_action)
-                    ButtonStep.PlayPause, ButtonStep.NextTrack, ButtonStep.PreviousTrack ->
-                        res.getString(io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.of(s)!!))
-                    ButtonStep.Flashlight -> res.getString(R.string.torch_action)
-                    ButtonStep.Photo -> res.getString(R.string.photo_action)
-                    else -> s.key
-                }
-            }
-            SetupRowUi(c.id, res.getString(R.string.si_change_button), when {
-                c.steps.isEmpty() -> res.getString(R.string.si_line_button_empty)
-                c.replace -> res.getString(R.string.si_line_button_replace, names)
-                else -> res.getString(R.string.si_line_button_add, names)
-            }, c.needsLogin)
-        }
+        is SetupChange.RoutineChange -> SetupRowUi(c.id, res.getString(if (c.isNew) R.string.si_new_routine else R.string.si_change, c.routine.name ?: c.routine.trigger.key),
+            res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off),
+            c.unmatched.takeIf { it.isNotEmpty() }?.let { u -> res.getString(R.string.si_unmatched, u.joinToString(", ") { it.label.ifBlank { it.id } }) })
         is SetupChange.AlertPatterns -> SetupRowUi(c.id, res.getString(R.string.si_change, res.getString(R.string.bz_title)),
             (if (c.dnd.isEmpty()) "" else res.getString(R.string.bz_dnd) + ": ") + patternsLine(res, c))
     }
@@ -133,26 +108,13 @@ object SetupWords {
             listOfNotNull(c.vibrateOnly?.let { res.getString(R.string.bz_dnd_vibrate) + ": " + res.getString(if (it) R.string.si_on else R.string.si_off) })).joinToString(", ")
     }
 
-    private fun step(res: Resources, a: io.github.excusemi.pulsesquared.providers.core.ActionStep): String = when (a.action) {
-        AutomationsProvider.key(AutomationsProvider.BUZZ) -> res.getString(R.string.bind_act_buzz)
-        AutomationsProvider.key(AutomationsProvider.MESSAGE) -> res.getString(R.string.bind_act_message)
-        AutomationsProvider.key(AutomationsProvider.SETTING) -> res.getString(R.string.bind_act_setting)
-        AutomationsProvider.key(AutomationsProvider.RING) -> res.getString(R.string.bind_act_ring)
-        AutomationsProvider.key(AutomationsProvider.PHONE) -> res.getString(R.string.bind_act_phone)
-        AutomationsProvider.key(AutomationsProvider.SEND) -> res.getString(R.string.bind_act_send)
-        SetupFormat.HA_SCENE_ACTION -> res.getString(R.string.si_ha_scene)
-        SetupFormat.HA_SCRIPT_ACTION -> res.getString(R.string.si_ha_script)
-        else -> a.action
-    }
-
     fun skipped(res: Resources, s: Skipped): SkippedRowUi {
         val part = when (s.kind) {
             PartKind.FILE -> res.getString(R.string.si_part_file, s.detail)
             PartKind.PLACE -> res.getString(R.string.si_part_place, s.index)
-            PartKind.ROUTINE -> res.getString(R.string.si_part_routine, s.index)
             PartKind.WATCH_SETTINGS -> res.getString(R.string.si_part_settings, s.index)
-            PartKind.WATCH_BUTTON -> res.getString(R.string.si_part_button)
             PartKind.ALERT_PATTERNS -> res.getString(R.string.bz_title)
+            PartKind.ROUTINE -> res.getString(R.string.si_part_routine, s.index)
         }
         val title = if (s.name != null && s.kind != PartKind.FILE) res.getString(R.string.si_part_named, part, s.name) else part
         val why = when (s.why) {
@@ -162,13 +124,9 @@ object SetupWords {
             SkipWhy.BAD_VALUE -> res.getString(R.string.si_why_bad_value, s.detail)
             SkipWhy.MISSING -> res.getString(R.string.si_why_missing, s.detail)
             SkipWhy.DUPLICATE -> res.getString(R.string.si_why_duplicate, s.detail)
-            SkipWhy.UNKNOWN_TRIGGER -> res.getString(R.string.si_why_unknown_trigger, s.detail)
             SkipWhy.UNKNOWN_PLACE -> res.getString(R.string.si_why_unknown_place, s.detail)
             SkipWhy.UNKNOWN_CONDITION -> res.getString(R.string.si_why_unknown_condition, s.detail)
             SkipWhy.CONDITION_NOT_HERE -> res.getString(R.string.si_why_condition_not_here, s.detail)
-            SkipWhy.UNKNOWN_STEP -> res.getString(R.string.si_why_unknown_step, s.detail)
-            SkipWhy.NO_STEPS -> res.getString(R.string.si_why_no_steps)
-            SkipWhy.NOTHING_ON_WATCH -> res.getString(R.string.si_why_nothing_on_watch)
             SkipWhy.UNKNOWN_SETTING -> res.getString(R.string.si_why_unknown_setting, s.detail)
             SkipWhy.SETTING_TAKEN -> res.getString(R.string.si_why_setting_taken, s.detail)
             SkipWhy.NO_WATCH -> res.getString(R.string.si_why_no_watch)
@@ -218,12 +176,7 @@ private fun ChangeRow(r: SetupRowUi, checked: Boolean, onChange: (Boolean) -> Un
         Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(r.title, style = MaterialTheme.typography.bodyLarge)
             Text(r.line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (r.needsLogin) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Colour only on the mark: the words stay in ink.
-                Icon(Icons.Filled.Key, contentDescription = null, tint = Sw.colors.signal, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.si_needs_login), style = MaterialTheme.typography.bodySmall)
-            }
+            r.warn?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -274,6 +227,9 @@ fun SetupImportHost() {
             withContext(Dispatchers.IO) { runCatching { SetupImport.undo(context, u) } }
             bar.showSnackbar(context.getString(R.string.si_undone))
         }
+    }
+    LaunchedEffect(Unit) {
+        SetupImport.applied.filterNotNull().collect { u -> SetupImport.appliedOffered(); offerUndo(u) }
     }
     when (val s = step) {
         is HostStep.Preview -> Dialog(onDismissRequest = { step = HostStep.Idle },

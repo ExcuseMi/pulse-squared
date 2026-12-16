@@ -1,7 +1,6 @@
 package io.github.excusemi.pulsesquared.remotehelp
 
 import com.google.gson.JsonParser
-import io.github.excusemi.pulsesquared.logupload.LogCursor
 import io.github.excusemi.pulsesquared.logupload.UploadSettings
 import io.github.excusemi.pulsesquared.logupload.UploadStatus
 import java.time.LocalDateTime
@@ -19,7 +18,7 @@ class RemoteLogTailTest {
         override val address = "https://logs.example.org/x/logs"
         override val token = "s3cr3t-token-value"
         override val deviceId = "abcd1234"
-        override var cursor: LogCursor? = null
+        override var cursor: Long? = null
         override fun saveStatus(status: UploadStatus, atMs: Long) = Unit
     }
 

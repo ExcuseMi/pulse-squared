@@ -11,16 +11,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.excusemi.pulsesquared.history.HistoryDb
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
-    private val dao = HistoryDb.get(context).dao()
+    /** The key of the watch whose history is shown ([ShownHistory]): a watch known later, or another one opened, moves it. */
+    private val key = kotlinx.coroutines.flow.MutableStateFlow(io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context))
+    private val dao get() = ShownHistory.dao(context, key.value)
     private val _ui = MutableStateFlow(HistoryUi(loaded = false))
     val ui: StateFlow<HistoryUi> = _ui
 
@@ -46,13 +50,20 @@ class HistoryViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            dao.watchHoursFrom(LocalDate.now().minusDays(31).toString()).collect { h -> _ui.update { it.copy(recentHours = h) } }
+            ShownHistory.keys(context).collect { k ->
+                // Another watch: its own days from the start, nothing of the one before.
+                if (k != key.value) { _ui.value = HistoryUi(loaded = false); key.value = k }
+            }
+        }
+        val daos = key.map { ShownHistory.dao(context, it) }
+        viewModelScope.launch(Dispatchers.IO) {
+            daos.flatMapLatest { it.watchHoursFrom(LocalDate.now().minusDays(31).toString()) }.collect { h -> _ui.update { it.copy(recentHours = h) } }
         }
         viewModelScope.launch(Dispatchers.IO) {
-            dao.hrDayRanges().collect { r -> _ui.update { it.copy(hrRanges = r.associateBy { d -> d.date }) } }
+            daos.flatMapLatest { it.hrDayRanges() }.collect { r -> _ui.update { it.copy(hrRanges = r.associateBy { d -> d.date }) } }
         }
         viewModelScope.launch(Dispatchers.IO) {
-            combine(dao.watchDays(), dao.watchNights()) { d, n -> d to n }.collect { (d, n) ->
+            daos.flatMapLatest { dao -> combine(dao.watchDays(), dao.watchNights()) { d, n -> d to n } }.collect { (d, n) ->
                 _ui.update { it.copy(days = d, nights = n, today = LocalDate.now(), loaded = true) }
             }
         }

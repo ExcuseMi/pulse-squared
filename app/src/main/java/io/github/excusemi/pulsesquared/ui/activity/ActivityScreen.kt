@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.ui.activity
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,14 +42,6 @@ import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.log.LogLine
-import io.github.excusemi.pulsesquared.providers.builtin.automations.BindingWords
-import io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings
-import io.github.excusemi.pulsesquared.providers.core.Binding
-import io.github.excusemi.pulsesquared.providers.core.BindingRun
-import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
-import io.github.excusemi.pulsesquared.providers.core.RunEnd
-import io.github.excusemi.pulsesquared.providers.core.SourceStore
-import io.github.excusemi.pulsesquared.providers.ui.layerText
 import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.design.EmptyLine
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
@@ -87,7 +80,7 @@ fun LastLine(what: String?, filter: ActivityFilter, modifier: Modifier = Modifie
     val open = LocalOpenActivity.current
     GroupCard(modifier.padding(top = 8.dp), rows = listOf {
         SwListRow(if (what == null) stringResource(R.string.act_last_none) else stringResource(R.string.act_last, what), Modifier.testTag(LAST_LINE_TAG),
-            icon = Icons.Filled.History, onClick = { open(filter) })
+            icon = Icons.Filled.History, opens = true, onClick = { open(filter) })
     })
 }
 
@@ -109,77 +102,29 @@ object ActivityText {
 fun activityTime(at: Long): String =
     ActivityText.time(at, locale = LocalConfiguration.current.locales[0], hour24 = io.github.excusemi.pulsesquared.i18n.hour24())
 
-/** A routine's run in words: "ran", or why it did not, or which step failed. */
-@Composable
-fun runWords(run: BindingRun): String = when (run.end) {
-    RunEnd.RAN -> run.steps.firstOrNull { it.ok == false }?.let { stringResource(R.string.act_run_failed, it.name) } ?: doneWords(run)
-    RunEnd.WHEN -> stringResource(R.string.act_run_skipped)
-    RunEnd.REFUSED -> stringResource(R.string.act_run_refused)
-    RunEnd.TOO_DEEP -> stringResource(R.string.act_run_deep)
-    RunEnd.RATE -> stringResource(R.string.act_run_rate)
-    RunEnd.PAUSED -> stringResource(R.string.rt_paused_night)
-}
-
-/**
- * What a run did, as results: "Buzzed the watch", "Buzzed the watch, Sent a message"; a step of a plugin or a
- * connection by its name ("Done: Turn on a scene"); "Done" for a run without steps.
- */
-@Composable
-fun doneWords(run: BindingRun): String {
-    fun key(id: String) = io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(id)
-    val words = run.steps.filter { it.ok != false }.map { s ->
-        when (s.action) {
-            key(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.BUZZ) -> stringResource(R.string.act_did_buzz)
-            key(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.RING) -> stringResource(R.string.act_did_ring)
-            key(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.MESSAGE) -> stringResource(R.string.act_did_message)
-            key(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.SETTING) -> stringResource(R.string.act_did_setting)
-            key(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.PHONE) -> stringResource(R.string.act_did_phone)
-            key(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.SEND) -> stringResource(R.string.act_did_send)
-            else -> stringResource(R.string.act_did_step, s.name)
-        }
-    }.distinct()
-    return if (words.isEmpty()) stringResource(R.string.act_run_done) else words.joinToString(", ")
-}
-
-/** The source outcomes and routine runs of [watch], read off the main thread; the events come from [Events]. */
-object ActivitySources {
-    fun deliveries(c: Context, watch: String): List<ActivityEntry.Delivery> = runCatching {
-        val store = SourceStore(AppStores.watchStore(c))
-        ProviderRegistry.app.refresh().flatMap { p -> p.sources.map { s -> s.key(p.id) to s.name } }.distinctBy { it.first }
-            .flatMap { (key, name) -> store.state(key, watch).outcomes.map { ActivityEntry.Delivery(key, name, it) } }
-    }.getOrDefault(emptyList())
-
-    fun runs(c: Context, watch: String): List<ActivityEntry.Ran> = runCatching {
-        val store = LiveBindings.store(c)
-        val all = store.all().associateBy { it.id }
-        store.runs().mapNotNull { (key, run) ->
-            when {
-                key.startsWith(Binding.BUTTON + "@") -> if (key == "${Binding.BUTTON}@$watch") ActivityEntry.Ran(Binding.BUTTON, c.getString(R.string.button_title), run) else null
-                // A phone-only routine is no watch's: its runs show on every watch.
-                run.watch.isNotBlank() && run.watch != watch && all[key]?.let { b ->
-                    io.github.excusemi.pulsesquared.providers.core.BindingRules.phoneOnly(b) { ProviderRegistry.app.action(it)?.spec }
-                } != true -> null
-                else -> ActivityEntry.Ran(key, all[key]?.let { BindingWords.of(c.resources, it.trigger) } ?: key, run)
-            }
-        }
-    }.getOrDefault(emptyList())
-}
-
 /** Activity: everything that happened on the watch shown, newest first, with filter chips; [initial] from a "Last:" line. */
 @Composable
-fun ActivityScreen(initial: ActivityFilter, onBack: () -> Unit, onOpenAppLog: () -> Unit) {
+fun ActivityScreen(initial: ActivityFilter, onBack: () -> Unit, onOpenAppLog: () -> Unit, onOpenRun: (String) -> Unit = {}, onOpenRoutine: (String) -> Unit = {}) {
     val context = LocalContext.current
     val watch = remember { io.github.excusemi.pulsesquared.session.ScreenWatch.key() }
     val events by Events.events.collectAsState()
-    val more by produceState(emptyList<ActivityEntry.Delivery>() to emptyList<ActivityEntry.Ran>(), watch) {
-        while (true) {
-            value = withContext(Dispatchers.IO) { ActivitySources.deliveries(context, watch) to ActivitySources.runs(context, watch) }
-            delay(30_000)
-        }
+    // The routines' runs on this watch, read again with each new event.
+    val runs by produceState(emptyList<ActivityEntry.RoutineRan>(), events) {
+        value = withContext(Dispatchers.IO) { io.github.excusemi.pulsesquared.ui.routine.RoutineData.activity(context, watch) }
     }
-    val entries = remember(events, more) { ActivityFeed.build(RecentText.rows(events, watch, limit = 300), more.first, more.second) }
-    ActivityContent(entries, onBack, initial, log = { ActivityLog(onOpenAppLog) })
+    val entries = remember(events, runs) { ActivityFeed.build(RecentText.rows(events, watch, limit = 300), runs) }
+    val names = io.github.excusemi.pulsesquared.ui.routine.rememberRoutineNames()
+    androidx.compose.runtime.CompositionLocalProvider(LocalRoutineLinks provides RoutineLinks(onOpenRoutine, onOpenRun, names)) {
+        ActivityContent(entries, onBack, initial, log = { ActivityLog(onOpenAppLog) })
+    }
 }
+
+/** Where a routine's line goes: its page, or the why page of one run. The screens that show log lines provide it. */
+class RoutineLinks(val routine: (String) -> Unit = {}, val run: (String) -> Unit = {}, val name: (String) -> String? = { null })
+
+val LocalRoutineLinks = staticCompositionLocalOf { RoutineLinks() }
+
+fun activityRunTag(run: String) = "activity-run:$run"
 
 /** The filter chips of this build: the Technical log one only where the build has the support tools. */
 fun activityKinds(): List<ActivityKind> =
@@ -231,9 +176,12 @@ fun kindName(k: ActivityKind): String = stringResource(when (k) {
 @Composable
 private fun EntryRow(e: ActivityEntry) = when (e) {
     is ActivityEntry.Happened -> RecentRow(e.event)
-    is ActivityEntry.Delivery -> ActivityRow(Icons.Filled.Notifications, stringResource(R.string.act_line, e.name, stringResource(layerText(e.outcome.layer))), activityTime(e.at))
-    // What came of it first ("Buzzed the watch"), the routine under it.
-    is ActivityEntry.Ran -> ActivityRow(Icons.Filled.Bolt, runWords(e.run), activityTime(e.at), e.name)
+    is ActivityEntry.RoutineRan -> {
+        val links = LocalRoutineLinks.current
+        Box(Modifier.testTag(activityRunTag(e.run)).clickable { links.run(e.run) }) {
+            ActivityRow(Icons.Filled.Bolt, e.title, activityTime(e.at), e.line)
+        }
+    }
 }
 
 /** One row of what happened: an icon, the words, a quiet line under them, the time. As [RecentRow]. */
@@ -268,7 +216,7 @@ private const val LOG_LINES = 100
 @Composable
 fun ActivityLogContent(lines: List<LogLine>?, onOpenAppLog: () -> Unit) {
     GroupCard(Modifier.testTag(ACTIVITY_LOG_TAG), rows = listOf {
-        SwListRow(stringResource(R.string.settings2_app_log), subtitle = stringResource(R.string.act_log_sub), icon = Icons.Filled.Subject, onClick = onOpenAppLog)
+        SwListRow(stringResource(R.string.settings2_app_log), subtitle = stringResource(R.string.act_log_sub), icon = Icons.Filled.Subject, opens = true, onClick = onOpenAppLog)
     })
     when {
         lines == null -> io.github.excusemi.pulsesquared.ui.design.StoredLoadLine(true)
@@ -277,7 +225,9 @@ fun ActivityLogContent(lines: List<LogLine>?, onOpenAppLog: () -> Unit) {
             @Composable {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 6.dp)) {
                     Text(listOfNotNull(l.time.takeIf { it.isNotEmpty() }, l.source?.label).joinToString("  "), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    io.github.excusemi.pulsesquared.ui.routine.RoutineLogName(l.text)
                     Text(l.text, style = MaterialTheme.typography.bodySmall)
+                    io.github.excusemi.pulsesquared.ui.routine.RoutineLogLinkRow(l.text)
                 }
             }
         })

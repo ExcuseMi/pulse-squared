@@ -86,6 +86,7 @@ class EveningCheckPlanTest {
         assertTrue("about one day left", short(level = BatteryLevel.LOW, life = BatteryLife.Days(1)))
         assertFalse("low but two days left", short(level = BatteryLevel.LOW, life = BatteryLife.Days(2)))
         assertFalse("a solar watch above the red line has no estimate", short(level = BatteryLevel.LOW))
+        assertTrue("solar and cable at 1 bar: by its level", EveningCheckPlan.batteryShort(at(28, 22), BatteryLevel.NORMAL, null, read, almostEmpty = true))
         assertFalse("read two days ago: it may have charged since", short(readAt = at(26, 20).toInstant()))
 
         fun tells(now: ZonedDateTime = at(28, 22), short: Boolean = true, told: java.time.Instant? = null) =
@@ -130,5 +131,28 @@ class EveningCheckPlanTest {
         assertNull("passed", EveningCheckPlan.unwrittenCheck(at(29, 6, 40), alarm, true))
         assertEquals(at(28, 23), EveningCheckPlan.earliest(null, at(29, 6, 30), at(28, 23)))
         assertNull(EveningCheckPlan.earliest(null, null))
+    }
+
+    @Test
+    fun asleepPostsSilently() {
+        // A late sleeper: the evening runs past 01:00, so a drop then is told, but without a sound.
+        val late = at(29, 10)
+        assertTrue(EveningCheckPlan.tells(at(29, 1, 20), late, 30, kept = true, connected = false, toldFor = null))
+        assertEquals("asleep", EveningCheckPlan.silentWhy(asleep = true, quietNight = false))
+        assertEquals("asleep wins over the quiet night", "asleep", EveningCheckPlan.silentWhy(asleep = true, quietNight = true))
+        assertEquals("told, posted silently (asleep)", EveningCheckPlan.told(EveningCheckPlan.silentWhy(asleep = true, quietNight = false)))
+    }
+
+    @Test
+    fun aQuietNightPostsSilently() {
+        assertEquals("quiet night", EveningCheckPlan.silentWhy(asleep = false, quietNight = true))
+        assertEquals("told, posted silently (quiet night)", EveningCheckPlan.told(EveningCheckPlan.silentWhy(asleep = false, quietNight = true)))
+    }
+
+    @Test
+    fun awakeInTheEveningIsAsBefore() {
+        assertTrue(EveningCheckPlan.tells(at(28, 22), alarm, null, kept = true, connected = false, toldFor = null))
+        assertNull(EveningCheckPlan.silentWhy(asleep = false, quietNight = false))
+        assertEquals("told", EveningCheckPlan.told(null))
     }
 }

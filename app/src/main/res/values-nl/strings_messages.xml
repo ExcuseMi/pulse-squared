@@ -54,6 +54,7 @@
     <string name="bind_f_method">Methode</string>
     <string name="bind_f_body">Inhoud</string>
     <string name="bind_f_body_about">Optioneel; {text} is het bericht. Leeg: alleen de tekst</string>
+    <string name="msg_fail_no_text">Niet verstuurd: de tekst heeft de locatie nodig, die nu niet bekend is</string>
     <string name="msg_fail_permission">Niet verstuurd: sms versturen is niet toegestaan</string>
     <string name="msg_sms_why_title">Sms versturen vanaf deze telefoon?</string>
     <string name="msg_sms_why">De app stuurt alleen een sms als een stap die jij maakte dat zegt, zoals een druk op de horlogeknop, en alleen naar de nummers in die stap. De sms-kosten van je abonnement gelden.</string>
@@ -74,25 +75,13 @@
     <string name="msg_find_chat_pick">Welke chat?</string>
     <string name="msg_ph_title">Ingevuld bij het versturen</string>
     <string name="msg_ph_near">In de buurt</string>
-    <string name="msg_ph_distance">Afstand tot thuis</string>
-    <string name="msg_ph_eta">Aankomsttijd</string>
+    <string name="msg_ph_distance">Afstand tot</string>
     <string name="msg_ph_home">thuis</string>
+    <string name="msg_location_age">(positie van %1$d min geleden)</string>
     <string name="msg_preview">Voorbeeld: %1$s</string>
     <string name="msg_preview_note">Met waar de telefoon nu is. Een deel tussen haken is nu niet bekend; als het bij het versturen ook niet bekend is, valt het weg</string>
-    <string name="msg_preview_by">Voorbeeld (%1$s): %2$s</string>
-    <string name="msg_travel">Reis met</string>
-    <string name="msg_travel_sub">Voor de aankomsttijd</string>
-    <string name="msg_travel_auto">Automatisch</string>
-    <string name="msg_travel_car">Auto</string>
-    <string name="msg_travel_bike">Fiets</string>
-    <string name="msg_travel_walk">Te voet</string>
-    <string name="msg_travel_auto_line">Zoals je vandaag kwam</string>
-    <string name="msg_travel_by_car">met de auto</string>
-    <string name="msg_travel_by_bike">met de fiets</string>
-    <string name="msg_travel_by_walk">te voet</string>
     <string name="msg_preview_mark_near">[buurt]</string>
     <string name="msg_preview_mark_distance">[afstand]</string>
-    <string name="msg_preview_mark_eta">[tijd]</string>
     <!-- Routines > Connections > Messages. -->
     <string name="msg_page">Berichten</string>
     <string name="msg_set">Ingesteld</string>
@@ -114,11 +103,6 @@
     <string name="msg_page_row_none">Sms, Telegram, Nextcloud Talk: nog niets ingesteld</string>
     <string name="msg_page_row_set">Ingesteld: %1$s</string>
     <!-- The ready-made idea On my way home. -->
-    <string name="sg_on_my_way">Onderweg naar huis</string>
-    <string name="sg_on_my_way_line">Een druk op de horlogeknop laat weten dat je onderweg bent, met het gebied waar je bent en hoe ver van thuis</string>
-    <string name="sg_on_my_way_text">Onderweg naar huis, {near}, nog ongeveer {distance}.</string>
-    <string name="sg_on_my_way_pick">Versturen met</string>
-    <string name="sg_on_my_way_pick_note">Pas de tekst en meer later aan op de pagina van de horlogeknop</string>
     <string name="msg_talk_pick_sub">Tik om een van je gesprekken te kiezen</string>
     <string name="msg_talk_pick_title">Welk gesprek?</string>
     <string name="msg_talk_pick_none">Nog geen gesprekken: begin er een in Nextcloud Talk en probeer opnieuw</string>

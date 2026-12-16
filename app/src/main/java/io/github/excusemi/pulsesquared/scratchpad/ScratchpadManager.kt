@@ -44,7 +44,7 @@ class ScratchpadManager @Inject constructor(
         val masterBuffer = api.getScratchpadData()
 
         // The watch's scratchpad is either genuinely reset, or still holds data in the
-        // old (pre-0x94) magic-number layout — either way the packed bits no longer
+        // old (pre-0x94) magic-number layout: either way the packed bits no longer
         // match our current layout. Skip decoding entirely: every client already holds
         // its own sensible defaults from construction, so leaving them undecoded is
         // equivalent to resetting all clients to defaults. The user will simply see

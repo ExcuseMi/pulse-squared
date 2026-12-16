@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.providers.builtin.automations
 
 import android.content.Context
 import io.github.excusemi.pulsesquared.catalog.SettingWrites
+import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.events.Actor
 import io.github.excusemi.pulsesquared.log.RecentWords
 import io.github.excusemi.pulsesquared.plugin.api.Delivery
@@ -12,8 +13,8 @@ import io.github.excusemi.pulsesquared.plugins.AppPluginHost
 import io.github.excusemi.pulsesquared.plugins.CommandScheduler
 import io.github.excusemi.pulsesquared.plugins.PluginHub
 import io.github.excusemi.pulsesquared.plugins.WatchFacts
-import io.github.excusemi.pulsesquared.providers.core.RunContext
-import io.github.excusemi.pulsesquared.providers.core.StepResult
+import io.github.excusemi.pulsesquared.routine.live.ActionRun
+import io.github.excusemi.pulsesquared.routine.live.StepResult
 import io.github.excusemi.pulsesquared.watchface.FacePin
 import io.github.excusemi.pulsesquared.watchvalues.SettingsCheck
 import io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry
@@ -27,37 +28,74 @@ import io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry
  */
 object AutomationSetting {
     /** [values]: catalog id to the value as kept ([io.github.excusemi.pulsesquared.routines.SettingValue]), in order. */
-    suspend fun write(c: Context, hub: PluginHub, watchKey: String?, values: Map<String, String>, ctx: RunContext): StepResult {
-        val w = watchKey ?: return StepResult.failed("no watch")
+    suspend fun write(c: Context, hub: PluginHub, watchKey: String?, values: Map<String, String>, ctx: ActionRun): StepResult {
+        val w = watchKey ?: return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.NO_WATCH)
         val watch = WatchId(w)
-        if (values.isEmpty()) return StepResult.failed("no setting picked")
+        if (values.isEmpty()) return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.NO_SETTING_PICKED)
         val catalog = hub.settingCatalog(watch)
         val parsed = LinkedHashMap<String, Any>()
         values.forEach { (key, raw) ->
-            val info = catalog.firstOrNull { it.key == key } ?: return StepResult.failed("$key is not on this watch")
-            if (raw.isBlank()) return StepResult.failed("no value picked for $key")
-            parsed[key] = AutomationsProvider.parse(info, raw).getOrElse { return StepResult.failed(it.message ?: "not a value of ${info.label}") }
+            val info = catalog.firstOrNull { it.key == key } ?: return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.notOnWatch(key))
+            if (raw.isBlank()) return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.noValue(key))
+            parsed[key] = AutomationsProvider.parse(info, raw).getOrElse { return StepResult.failed(it.message ?: io.github.excusemi.pulsesquared.log.StepReasons.notAValue(info.label)) }
         }
         // A While routine keeps one of them all the time: this would not stay, so it is not written.
-        owned(c, w, values.keys)?.let { (key, name) -> return StepResult.failed("$key is set by \"$name\" all the time, so this would not stay") }
+        owned(c, w, values.keys)?.let { (key, name) -> return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.keptBy(key, name)) }
         val checked = when (val chk = WatchSettingRegistry.checkAll(parsed, hub.watchName(watch))) {
             is SettingsCheck.Refused -> return StepResult.failed(chk.message)
             is SettingsCheck.Ok -> chk.values
         }
-        // Inside the night window (the heart rate sensor's setting too): refused, never written later.
-        AppPluginHost.refusedAtRun(checked.keys, w)?.let { return StepResult.failed(it.message) }
-        if (checked.keys.any { it in FacePin.KEYS } && FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return StepResult.failed("the watch face is pinned")
-        val keys = checked.keys.sorted().joinToString("+")
+        // Routines run at night too. In the quiet night the sleep-hours settings (the basic packet 0x13, the heart rate
+        // measurement) are held until the night is read and sent once after it; the others are written now ("night
+        // write allowed"). The other refusals (the heart rate sensor sets it, a "When" rule owns it) come first.
+        val held = NightHold.of(checked, w)
+        if (held.isNotEmpty()) {
+            if (io.github.excusemi.pulsesquared.hrsensor.HrSensor.refusesPlugin(held.keys)) return StepResult.failed(AppPluginHost.HR_SENSOR)
+            io.github.excusemi.pulsesquared.conditions.WhenRunner.refusal(w, held.keys)?.let { return StepResult.failed(it) }
+            NightHold.hold(c, w, held)
+        }
+        val now = checked - held.keys
+        val heldWords = if (held.isEmpty()) "" else io.github.excusemi.pulsesquared.routines.SettingValue.group(values.filterKeys { it in held }) + " held until the night is read"
+        if (now.isEmpty()) return StepResult.done(heldWords)
+        AppPluginHost.refusedAtRun(now.keys, w)?.let { return StepResult.failed(it.message) }
+        if (now.keys.any { it in FacePin.KEYS } && FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.FACE_PINNED)
+        val keys = now.keys.sorted().joinToString("+")
         val r = hub.scheduler.submit(CommandScheduler.HOST, watch, Delivery.NextConnection(key = "automation.setting.$keys"), "settings $keys", timeoutMs = 60_000,
-            request = EventKind.WATCH_SETTING_CHANGE_REQUESTED, fields = RecentWords.settingFields(checked),
-            reason = "Automations: ${ctx.trigger}", causedBy = ctx.causedBy, actor = Actor.app("Automations"),
-            after = { res, req -> if (res is PluginResult.Ok) WatchFacts.settingsWritten(w, checked, req?.id) }) {
-            AppPluginHost.refusedAtRun(checked.keys, w) ?: SettingWrites.during(checked.keys) { hub.writeSettings("Automations", watch, checked) }
+            request = EventKind.WATCH_SETTING_CHANGE_REQUESTED, fields = RecentWords.settingFields(now),
+            reason = "Routine ${ctx.routine}", causedBy = ctx.causedBy, actor = Actor.app("Automations"),
+            after = { res, req -> if (res is PluginResult.Ok) WatchFacts.settingsWritten(w, now, req?.id) }) {
+            // Sent at a next connection that falls in the quiet night: the sleep-hours ones are held then too.
+            val later = NightHold.of(now, w)
+            if (later.isNotEmpty()) NightHold.hold(c, w, later)
+            val rest = now - later.keys
+            if (rest.isEmpty()) PluginResult.Ok(io.github.excusemi.pulsesquared.plugin.api.Delivered.NOW)
+            else AppPluginHost.refusedAtRun(rest.keys, w) ?: SettingWrites.during(rest.keys) { hub.writeSettings("Automations", watch, rest) }
         }
         return when (r) {
-            is PluginResult.Ok -> StepResult.done(io.github.excusemi.pulsesquared.routines.SettingValue.group(values) + " (stays)" +
-                if (r.value == io.github.excusemi.pulsesquared.plugin.api.Delivered.NOW) "" else ", at the next connection")
+            is PluginResult.Ok -> StepResult.done(io.github.excusemi.pulsesquared.routines.SettingValue.group(values.filterKeys { it in now }) + " (stays)" +
+                (if (r.value == io.github.excusemi.pulsesquared.plugin.api.Delivered.NOW) "" else ", at the next connection") +
+                (if (heldWords.isEmpty()) "" else "; $heldWords"))
             is PluginResult.Failed -> StepResult.failed(r.message)
+        }
+    }
+
+    /**
+     * A routine's settings the quiet night holds: the sleep-hours ones ([io.github.excusemi.pulsesquared.utils.NightGuard.guarded])
+     * while the night guard holds them on the watch; they go into the waiting changes and are sent once after the night read.
+     */
+    object NightHold {
+        /** The values of [values] the quiet night holds on [watch] now; none by day. */
+        fun of(values: Map<String, Any>, watch: String): Map<String, Any> {
+            val guarded = values.filterKeys { it in io.github.excusemi.pulsesquared.utils.NightGuard.guarded }
+            if (guarded.isEmpty()) return emptyMap()
+            io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(guarded.keys, watch) ?: return emptyMap()
+            return guarded
+        }
+
+        /** Keeps [values] for [watch] until the night is read ([io.github.excusemi.pulsesquared.catalog.SettingQueue.holdUntilNightRead]). */
+        fun hold(c: Context, watch: String, values: Map<String, Any>) {
+            val queue = runCatching { c.applicationContext.appEntry().catalog().queue }.getOrNull() ?: return
+            values.forEach { (k, v) -> io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find(k)?.let { queue.holdUntilNightRead(it, v, watch) } }
         }
     }
 

@@ -44,7 +44,7 @@ class HealthSignalsTest {
     @Test fun rhrHighAgainstOwnBaseline() {
         val r = HealthSignals.check(snap(days = usual + DayHealth(today, hrRest = 71)), HealthState())
         assertEquals(listOf(HealthSignal.RhrHigh(today, 71, 60)), r.signals)
-        assertEquals("Health signal resting heart rate higher than usual (watch w1): sent, 71 bpm, usual 60 bpm (over 70)", HealthLog.line("w1", r.decisions.single()))
+        assertEquals("Health signal resting heart rate higher than usual (watch w1): fired, 71 bpm, usual 60 bpm (over 70)", HealthLog.line("w1", r.decisions.single()))
         // A little higher is not unusual; too few days gives nothing.
         assertEquals(emptyList<HealthSignal>(), HealthSignals.check(snap(days = usual + DayHealth(today, hrRest = 69)), HealthState()).signals)
         assertEquals(emptyList<HealthSignal>(), HealthSignals.check(snap(days = usual.take(10) + DayHealth(today, hrRest = 90)), HealthState()).signals)
@@ -98,6 +98,27 @@ class HealthSignalsTest {
         assertEquals("asleep", HealthSignals.check(snap(hours = stillHours, hr = wornHr, asleep = true), HealthState()).decisions.single().why)
         assertTrue(HealthSignals.check(snap(hours = stillHours.take(1), hr = wornHr), HealthState()).decisions.isEmpty())
         assertTrue(HealthSignals.check(snap(hours = listOf(HourSteps(at(13), 20), HourSteps(at(14), 400)), hr = wornHr), HealthState()).signals.isEmpty())
+    }
+
+    @Test fun stillNotWhileTheWindowOverlapsTheNight() {
+        // Up at 13:40: the window 13:00 to 15:00 holds 40 min of sleep.
+        val r = HealthSignals.check(snap(hours = stillHours, hr = wornHr).copy(upSinceMs = at(13, 40)), HealthState())
+        assertTrue(r.signals.isEmpty())
+        assertEquals("not yet, up since 13:40", r.decisions.single().why)
+        assertEquals("Health signal no movement for 2 h (watch w1): held back, not yet, up since 13:40", HealthLog.line("w1", r.decisions.single()))
+        // The quiet night on, or the night not read yet: not either.
+        val held = HealthSignals.check(snap(hours = stillHours, hr = wornHr).copy(upSinceMs = at(12, 30), nightHeld = "the quiet night"), HealthState())
+        assertTrue(held.signals.isEmpty())
+        assertEquals("the quiet night", held.decisions.single().why)
+    }
+
+    @Test fun stillAfterTwoFullHoursUp() {
+        // Up at 13:00 sharp, few steps until 15:00: told.
+        val r = HealthSignals.check(snap(hours = stillHours, hr = wornHr).copy(upSinceMs = at(13)), HealthState())
+        assertEquals(listOf(HealthSignalKind.STILL), kinds(r))
+        // Up since the morning: the daytime rule as before.
+        val day = HealthSignals.check(snap(hours = stillHours, hr = wornHr).copy(upSinceMs = at(8, 15)), HealthState())
+        assertEquals(listOf(HealthSignal.Still(at(13), at(15), 35, "2026-12-02T15")), day.signals)
     }
 
     @Test fun stillNotWhenTheWatchRemindedItself() {
@@ -172,23 +193,22 @@ class HealthSignalsTest {
     }
 
     private object Words : HealthWords {
-        override fun title(sig: HealthSignal) = sig.kind.id
-        override fun text(sig: HealthSignal) = "text"
+        override fun fields(sig: HealthSignal) = mapOf("kind" to sig.kind.id)
     }
 
     @Test fun providerKeepsStateAndLogsChangesOnly() {
         var data = snap(hours = stillHours, hr = emptyList())
-        val got = mutableListOf<Pair<String, BuiltinMessage>>()
+        val got = mutableListOf<Triple<String, String, Map<String, String>>>()
         val lines = mutableListOf<String>()
-        val p = HealthProvider({ _, _ -> data }, MapKv(), Words, { lines += it }) { id, m -> got += id to m }
+        val p = HealthProvider({ _, _ -> data }, MapKv(), Words, { lines += it }) { id, w, f -> got += Triple(id, w, f) }
         p.check("w1", now); p.check("w1", now)
         assertEquals(listOf("Health signal no movement for 2 h (watch w1): held back, not worn"), lines)
         data = snap(hours = stillHours, hr = wornHr, days = usual + DayHealth(today, steps = 12_000), goal = 10_000)
         p.check("w1", now); p.check("w1", now)
-        assertEquals(listOf("app:health/still", "app:health/step_goal"), got.map { it.first })
-        val still = got.first().second
-        assertEquals(BuiltinMessage("still", "text", "health:still:2026-12-02T15", "health.still", "Pulse Squared", reason = still.reason, watch = "w1"), still)
-        assertTrue(still.reason, still.reason!!.startsWith("no movement for 2 h: "))
-        assertEquals("a signal that fires has its one line from the pipeline, not a \"sent\" of its own", 1, lines.size)
+        // The signals fire their triggers once (no message of their own), each with its line.
+        assertEquals(listOf("still", "step_goal"), got.map { it.first })
+        assertEquals(mapOf("kind" to "still"), got.first().third)
+        assertEquals("w1", got.first().second)
+        assertTrue(lines.drop(1).all { it.contains(": fired, ") })
     }
 }

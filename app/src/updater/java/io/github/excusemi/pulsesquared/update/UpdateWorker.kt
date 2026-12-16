@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
- * The update check as a job (start of the app, once a day, "Check now"). Never fails: a failure waits for a retry.
+ * The update check as a job (start of the app, every 6 hours, the app at the front, "Check now"). Never fails: a failure waits for a retry.
  * The holidays and the plugin channels run in the app's own daily job (DailyWorker), also in a build without updater.
  */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

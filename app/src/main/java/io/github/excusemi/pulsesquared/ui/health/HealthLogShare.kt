@@ -8,7 +8,7 @@ import io.github.excusemi.pulsesquared.R
 import timber.log.Timber
 import java.io.File
 
-/** Hands the App log (the app's own logcat) to the Android share sheet as a zip with a short header. Nothing is uploaded. */
+/** Hands the App log (the app's own lines, [io.github.excusemi.pulsesquared.ui.settings.AppLogModel.ownLines]) to the Android share sheet as a zip with a short header. Nothing is uploaded. */
 internal object HealthLogShare {
     fun dir(context: Context): File = File(context.filesDir, "health-log")
 

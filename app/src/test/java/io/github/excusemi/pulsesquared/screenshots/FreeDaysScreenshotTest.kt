@@ -16,7 +16,7 @@ class FreeDaysScreenshotTest : ScreenshotTest() {
     private val today = LocalDate.of(2026, 11, 27)
     private val holiday = Holiday(LocalDate.of(2026, 11, 28), LocalDate.of(2026, 11, 30))
 
-    private val page = @Composable { FreeDaysContent(FreeDaysUi(holiday = holiday, today = today, workApps = 2, alarms = 2)) }
+    private val page = @Composable { FreeDaysContent(FreeDaysUi(holiday = holiday, today = today, alarms = 2)) }
     private val plain = @Composable { FreeDaysContent(FreeDaysUi(today = today)) }
     private val settings = @Composable {
         SettingsContent(SettingsUi(pluginSummary = "2 on"), freeDays = { FreeDaysRow(WeekendWindow(), true, holiday, today) {} }, links = io.github.excusemi.pulsesquared.ui.settings.SettingsLinks(calendars = {}))

@@ -197,7 +197,17 @@ class GShockRepository @Inject constructor(
     override suspend fun getStepCount(peek: Boolean): StepCounterData {
         shown()
         val key = if (peek) Keys.LIFELOG_PEEK else Keys.LIFELOG
-        return driverWith(key)?.get(key)?.orThrow() ?: on().getStepCount(peek)
+        val watch = on()
+        val data = driverWith(key)?.get(key)?.orThrow() ?: watch.getStepCount(peek)
+        val address = runCatching { watch.info.address }.getOrNull()?.ifBlank { null } ?: watch.key
+        // Left for the next link (any caller, a tap too): that link reads at once; a busy watch's link is ended now.
+        if (data.atNextLink != null) {
+            io.github.excusemi.pulsesquared.session.BusyRelink.onLeft(
+                address, io.github.excusemi.pulsesquared.watch.WatchIds.of(address), io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address,
+                busy = data.atNextLink == StepCounterData.NEXT_LINK_BUSY,
+            )
+        }
+        return data
     }
 
     /** Today's steps of a watch that counts them without a LifeLog (the ABL family), through its driver; null without one. */
@@ -236,6 +246,9 @@ class GShockRepository @Inject constructor(
 
     /** The delete frame for the notification sent with [id]. */
     suspend fun deleteNotificationNow(id: Int): NotificationSender.Outcome = on().deleteAppNotification(id)
+
+    /** The notification sent again under its own id: its delete frame and then it, as one unit on the link. */
+    suspend fun replaceNotificationNow(notification: AppNotification): NotificationSender.Outcome = on().replaceAppNotification(notification)
 
     /**
      * At the app's start, before any watch connects: the library per link (every watch, one at a time too, on a link

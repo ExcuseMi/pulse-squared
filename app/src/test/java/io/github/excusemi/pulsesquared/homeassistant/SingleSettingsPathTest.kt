@@ -138,7 +138,7 @@ class SingleSettingsPathTest {
     @Test fun theFaceScreenAndHomeAssistantWriteThroughTheSameAccess() {
         // The face is a catalog setting now: the generic settings screen writes it through CatalogStore.
         // Plugins (Home Assistant's command_watch_setting) write through the hub's settings writer.
-        val ha = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHub.kt").readText()
+        val ha = File("src/main/java/io/github/excusemi/pulsesquared/plugins/PluginHubDelivery.kt").readText()
         assertTrue("Home Assistant commands write through access.write", "write = access::write" in ha)
         // access.write is the one coded write of the settings screens and the plugins: the settings seam, whose writes
         // (the driver's set, or the frame path) are access.update.

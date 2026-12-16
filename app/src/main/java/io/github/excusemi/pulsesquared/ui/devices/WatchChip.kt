@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -30,7 +29,6 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.battery.BatteryNow
 import io.github.excusemi.pulsesquared.session.WatchStatus
 import io.github.excusemi.pulsesquared.ui.battery.BatteryGlyph
-import io.github.excusemi.pulsesquared.ui.battery.batteryColor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -61,8 +59,8 @@ object SeenText {
 }
 
 /**
- * The opened watch at the start of the top bar's action row: its battery (a glyph and the percentage, amber when low,
- * red when it must be charged) over its connection (a dot and a short word; "Seen 14:05" when it is away). Without a
+ * The opened watch at the start of the top bar's action row, one row: its battery (a glyph and the percentage, amber when low,
+ * red when it must be charged; the H5600 family the glyph alone), then its connection (a dot and a short word; "Seen 14:05" when it is away). Without a
  * battery reading only the connection shows. A tap does [onClick]: with several watches the watch picker
  * ([WatchPickerSheet]), else the Battery page, or the Device tab without a reading.
  */
@@ -108,16 +106,17 @@ fun WatchChip(
             Others(others)
             return@Row
         }
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val c = batteryColor(battery.level)
-                BatteryGlyph(battery.percent, batteryColor(battery.level, MaterialTheme.colorScheme.onSurfaceVariant), Modifier.testTag("watch_battery"))
-                Spacer(Modifier.width(6.dp))
-                Text("${battery.percent}%", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = c, maxLines = 1,
-                    modifier = Modifier.testTag("watch_battery_text"))
-            }
-            StatusLine(word, color, big = false)
+        // One row: the glyph, then the connection, on the text's centre line.
+        BatteryGlyph(battery, Modifier.testTag("watch_battery"), ink = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The level in ink ("60%"), its colour on the glyph only; the H5600's bars are the glyph alone.
+        if (!battery.steps) {
+            Spacer(Modifier.width(4.dp))
+            Text(io.github.excusemi.pulsesquared.battery.BatteryTexts.level(androidx.compose.ui.platform.LocalContext.current.resources, battery),
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
+                modifier = Modifier.testTag("watch_battery_text"))
         }
+        Spacer(Modifier.width(8.dp))
+        StatusLine(word, color, big = true)
         Others(others)
     }
 }

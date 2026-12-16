@@ -20,4 +20,10 @@ class FullScreenWatchTest {
         assertEquals("Full-screen alarm: not allowed (app start, 1)", FullScreenWatch.line(null, false, "app start", "1", null))
         assertEquals("Full-screen alarm: allowed again (app back, 1)", FullScreenWatch.line(false, true, "app back", "1", null))
     }
+
+    @Test fun ringingWithoutTheFullScreenPermissionSaysSoOnce() {
+        assertEquals("Wake-up: the 07:00 alarm rings on the phone as a notification only, not full screen: Android does not allow " +
+            "this app full-screen alarms (USE_FULL_SCREEN_INTENT not granted, see the Permissions page)", FullScreenWatch.ringingLine(false, "07:00"))
+        assertNull(FullScreenWatch.ringingLine(true, "07:00"))
+    }
 }

@@ -64,4 +64,43 @@ class SleepKeepTest {
         assertEquals(listOf(EventKind.SLEEP_STOPPED), got)
         assertFalse(said.size > 1)
     }
+
+    @Test fun anAsleepThatRunsOutWithNoSleepEventSaysAwakeOnce() {
+        val mem = object : io.github.excusemi.pulsesquared.watch.KeyValueStore {
+            val m = HashMap<String, String>()
+            override fun get(key: String) = m[key]
+            override fun put(key: String, value: String) { m[key] = value }
+            override fun delete(key: String) { m.remove(key) }
+        }
+        val said = ArrayList<String>()
+        val log = SleepKeep.log
+        try {
+            io.github.excusemi.pulsesquared.events.Events.clear()
+            SleepKeep.store = mem
+            SleepKeep.log = { said += it }
+            SleepKeep.now = { 5 * h }
+            SleepKeep.save(true)
+            SleepKeep.now = { 6 * h }
+            assertEquals(true, SleepKeep.asleepNow())
+            // No reading kept it since and the history has no sleep event: asleep ends, and says so once.
+            SleepKeep.now = { 7 * h + 60_000 }
+            assertNull(SleepKeep.asleepNow())
+            assertNull(SleepKeep.asleepNow())
+            assertEquals(said.toString(), listOf("Awake: the kept asleep state ran out (as of ${AwakeSigns.hm(5 * h)}, more than 2 h ago) " +
+                "and no sleep event left in the kept history"), said)
+        } finally {
+            SleepKeep.store = null
+            SleepKeep.log = log
+            SleepKeep.now = System::currentTimeMillis
+        }
+    }
+
+    @Test fun anEndBySleepEventIsNotSaidAgain() {
+        val start = ev(EventKind.SLEEP_STARTED, 2 * h)
+        assertNull(SleepKeep.silentEnd(true, false, ev(EventKind.SLEEP_STOPPED, 8 * h), SleepKeep.Saved(true, 7 * h), 8 * h))
+        assertNull(SleepKeep.silentEnd(false, null, null, null, 8 * h))
+        assertNull(SleepKeep.silentEnd(true, true, start, SleepKeep.Saved(true, 7 * h), 8 * h))
+        assertEquals("Awake: the kept sleep state says awake (as of ${AwakeSigns.hm(7 * h)}) (asleep since ${AwakeSigns.hm(2 * h)})",
+            SleepKeep.silentEnd(true, false, start, SleepKeep.Saved(false, 7 * h), 8 * h))
+    }
 }

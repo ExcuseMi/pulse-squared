@@ -40,13 +40,15 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.SwButton
 import io.github.excusemi.pulsesquared.ui.design.SwFrame
+import java.time.ZonedDateTime
 
-/** The ringing screen: the time, what the proof still needs, and Snooze while there are snoozes left. */
+/** The ringing screen: the clock, the alarm's time, what the proof still needs, and Snooze while there are snoozes left. */
 @Composable
 fun WakeUpAlarmContent(
     state: WakeState.Ringing,
     time: String,
     watchConnected: Boolean = true,
+    now: ZonedDateTime? = null,
     onSum: (Int) -> Unit = {},
     onSnooze: () -> Unit = {},
     onTurnOff: () -> Unit = {},
@@ -58,11 +60,13 @@ fun WakeUpAlarmContent(
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            WakeUpClock(now)
+            Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(if (state.stillInBed) R.string.wakeup_still_in_bed else R.string.wakeup_title),
                 style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(time, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light)
+            Text(time, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (state.stillInBed) {
                 Text(stringResource(R.string.wakeup_still_in_bed_text), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -87,17 +91,18 @@ fun WakeUpAlarmContent(
     }
 }
 
-/** The awake check's question: "Are you awake?" with one button; the alarm starts again at [until] without an answer. */
+/** The awake check's question under the clock: "Are you awake?" with one button; the alarm starts again at [until] without an answer. */
 @Composable
-fun AwakeAskContent(time: String, until: String, onAwake: () -> Unit = {}, onNoMoreAsks: () -> Unit = {}) {
+fun AwakeAskContent(until: String, now: ZonedDateTime? = null, onAwake: () -> Unit = {}, onNoMoreAsks: () -> Unit = {}) {
     SwFrame {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            WakeUpClock(now)
+            Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.wakeup_awake_ask), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(time, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light)
             Text(stringResource(R.string.wakeup_awake_ask_text, until), style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))

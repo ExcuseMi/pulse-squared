@@ -109,7 +109,7 @@ object SurfAlerts {
         val of = io.github.excusemi.pulsesquared.session.WatchLabel.of(watch)?.let { " [$it]" }.orEmpty()
         if (result is PluginResult.Ok) {
             store.setAlert(state.copy(lastDay = alert.day))
-            AppLog.log(LogSource.App, SurfText.logLine(alert, spot.name, clock) + " (pattern ${io.github.excusemi.pulsesquared.providers.core.SourcePipeline.patternLog(pattern.id)})" + of)
+            AppLog.log(LogSource.App, SurfText.logLine(alert, spot.name, clock) + " (pattern ${io.github.excusemi.pulsesquared.notifications.BuzzPattern.logId(pattern.id)})" + of)
         } else {
             AppLog.log(LogSource.App, "Surf alert not sent$of: ${(result as? PluginResult.Failed)?.message}")
         }

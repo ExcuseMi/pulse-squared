@@ -199,8 +199,57 @@ class SettingQueueTest {
         assertEquals(listOf("step_goal" to 9000), written)
     }
 
+    /**
+     * 23:10 the person turns auto light on during a LifeLog read (the watch busy for about 20 s): it goes once the read
+     * is over, as the same tap without a transfer would have; before, it was held until the night was read.
+     */
+    @Test fun thePersonsChangeAtNightKeptForATransferGoesWhenTheWatchIsFree() = runTest {
+        val night: String? = "the night window"
+        val q = SettingQueue(
+            WaitingStore(WatchStore(kv)), read = { list -> list.associate { it.id to onWatch[it.id] } },
+            write = { s, v -> written += s.id to v; WriteOutcome.Done },
+            watch = { watch }, connected = { connected }, busy = { busy }, scope = backgroundScope,
+            log = { logs += it }, refused = { refusals += it }, night = { _, _ -> night },
+        )
+        connected = true
+        busy = true
+        assertEquals(WriteOutcome.Waiting, q.change(light, true, was = false))
+        assertEquals(true, WaitingStore(WatchStore(kv)).load(watch)["auto_light"]?.atNight)
+        busy = false
+        q.send()
+        assertEquals(listOf("auto_light" to true), written)
+        assertTrue(logs.toString(), logs.none { it.startsWith("Settings: held for the quiet night") })
+        // Made while the watch was away: still held for the night's read.
+        connected = false
+        q.change(goal, 9000, was = 8000)
+        connected = true
+        q.send()
+        assertEquals(listOf("auto_light" to true), written)
+        assertEquals(1, logs.count { it.startsWith("Settings: held for the quiet night: step_goal") })
+    }
+
+    /** App settings > Units at night: the watch's length unit (0x13) is held as the person's change, written after the read. */
+    @Test fun theUnitsChangeAtNightWaitsForTheNightReadAndGoesThen() = runTest {
+        var night: String? = "the night window"
+        val unit = SettingsCatalog.find("length_unit")!!
+        val q = SettingQueue(
+            WaitingStore(WatchStore(kv)), read = { list -> list.associate { it.id to onWatch[it.id] } },
+            write = { s, v -> written += s.id to v; WriteOutcome.Done },
+            watch = { watch }, connected = { true }, busy = { false }, scope = backgroundScope,
+            log = { logs += it }, refused = { refusals += it }, night = { _, _ -> night },
+        )
+        val out = io.github.excusemi.pulsesquared.ui.settings.WatchUnits.writeTo(true, onWatchNow = "km",
+            holdForNight = { v -> q.holdForNight(unit, v) }, writeNow = { error("not written at night") })
+        assertEquals(io.github.excusemi.pulsesquared.ui.settings.WatchUnits.Result.HELD, out)
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        night = null
+        q.send()
+        assertEquals(listOf("length_unit" to "miles"), written)
+        assertTrue(logs.toString(), logs.any { it.startsWith("Settings: length_unit written after the night read") })
+    }
+
     @Test fun theStoredFormKeepsTheTypes() {
-        val all = mapOf("a" to Waiting(true, false), "b" to Waiting(9000, 8000), "c" to Waiting("custom"))
+        val all = mapOf("a" to Waiting(true, false), "b" to Waiting(9000, 8000), "c" to Waiting("custom"), "d" to Waiting(1, atNight = true))
         assertEquals(all, WaitingStore.decode(WaitingStore.encode(all)))
     }
 
@@ -217,7 +266,7 @@ class SettingQueueTest {
         NightRefusals.clear()
         NightRefusals.log = { lines += it }
         try {
-            assertTrue(q.keepFor(watch, light, true))
+            assertTrue(q.keepFor(watch, light, true, auto = true))
             q.change(goal, 9000, was = 8000)
             // Kept with whose it is, also across a restart.
             assertEquals(Waiting(true, null, auto = true), WaitingStore(WatchStore(kv)).load(watch)["auto_light"])

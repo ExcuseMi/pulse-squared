@@ -1,7 +1,7 @@
-// pulsesquared.d.ts for JS plugins, plugin interface 0.4.27.
+// pulsesquared.d.ts for JS plugins, plugin interface 0.5.0.
 // Generated from the Kotlin definitions (plugins/jsruntime JsApi.kt, plugin-api ActivityLog.kt): do not edit.
 
-type EventKind = "WATCH_CONNECTION_CHANGED" | "WATCH_VALUES_CHANGED" | "WATCH_SETTING_CHANGED" | "WATCH_BUTTON_PRESSED" | "WATCH_WORKOUT_RECEIVED" | "WATCH_LAST_SEEN_CHANGED" | "WATCH_INFO_CHANGED" | "PHONE_NOTIFICATION_RECEIVED" | "DRIVING_STARTED" | "DRIVING_STOPPED" | "PHONE_ACTIVITY_CHANGED" | "SLEEP_STARTED" | "SLEEP_STOPPED" | "HOME_ENTERED" | "HOME_LEFT" | "AREA_ENTERED" | "AREA_LEFT" | "DND_CHANGED" | "HOLIDAY_STARTED" | "HOLIDAY_ENDED" | "CHARGING_CHANGED" | "PHONE_BATTERY_CHANGED" | "WATCH_READ_REQUESTED" | "WATCH_READ_DONE" | "WATCH_READ_FAILED" | "WATCH_HEALTH_READ_REQUESTED" | "WATCH_HEALTH_READ_DONE" | "WATCH_HEALTH_READ_FAILED" | "WATCH_SETTING_CHANGE_REQUESTED" | "WATCH_SETTING_CHANGE_DONE" | "WATCH_SETTING_CHANGE_FAILED" | "WATCH_NOTIFICATION_REQUESTED" | "WATCH_NOTIFICATION_DONE" | "WATCH_NOTIFICATION_FAILED" | "WATCH_COMMAND_REQUESTED" | "WATCH_COMMAND_DONE" | "WATCH_COMMAND_FAILED" | "PLUGIN_ERROR_RECEIVED" | "PLUGIN_STATUS_CHANGED" | "APP_ERROR_RECEIVED" | "PLUGIN_STATE_CHANGED" | "TIDE_PORT_CHANGED" | "LOCALE_CHANGED" | "UNITS_CHANGED" | "TIMEZONE_CHANGED" | "WATCH_MODEL_CHANGED" | "NOTIFICATION_RECEIVED" | "CONDITION_CHANGED" | "WAKEUP_ALARM_STOPPED" | "AWAKE_CHECK_CONFIRMED" | "AWAKE_CHECK_MISSED" | "TRIGGER_FIRED" | "LOCALE_CHANGED" | "TIMEZONE_CHANGED" | "UNITS_CHANGED" | "CALENDAR_EVENT_SOON" | "WORKOUT_POSITION" | "WORKOUT_STARTED" | "WORKOUT_STOPPED";
+type EventKind = "WATCH_CONNECTION_CHANGED" | "WATCH_VALUES_CHANGED" | "WATCH_SETTING_CHANGED" | "WATCH_BUTTON_PRESSED" | "WATCH_WORKOUT_RECEIVED" | "WATCH_LAST_SEEN_CHANGED" | "WATCH_INFO_CHANGED" | "PHONE_NOTIFICATION_RECEIVED" | "DRIVING_STARTED" | "DRIVING_STOPPED" | "PHONE_ACTIVITY_CHANGED" | "SLEEP_STARTED" | "SLEEP_STOPPED" | "HOME_ENTERED" | "HOME_LEFT" | "AREA_ENTERED" | "AREA_LEFT" | "DND_CHANGED" | "HOLIDAY_STARTED" | "HOLIDAY_ENDED" | "CHARGING_CHANGED" | "PHONE_BATTERY_CHANGED" | "WATCH_READ_REQUESTED" | "WATCH_READ_DONE" | "WATCH_READ_FAILED" | "WATCH_HEALTH_READ_REQUESTED" | "WATCH_HEALTH_READ_DONE" | "WATCH_HEALTH_READ_FAILED" | "WATCH_SETTING_CHANGE_REQUESTED" | "WATCH_SETTING_CHANGE_DONE" | "WATCH_SETTING_CHANGE_FAILED" | "WATCH_NOTIFICATION_REQUESTED" | "WATCH_NOTIFICATION_DONE" | "WATCH_NOTIFICATION_FAILED" | "WATCH_COMMAND_REQUESTED" | "WATCH_COMMAND_DONE" | "WATCH_COMMAND_FAILED" | "PLUGIN_ERROR_RECEIVED" | "PLUGIN_STATUS_CHANGED" | "APP_ERROR_RECEIVED" | "PLUGIN_STATE_CHANGED" | "TIDE_PORT_CHANGED" | "LOCALE_CHANGED" | "UNITS_CHANGED" | "TIMEZONE_CHANGED" | "WATCH_MODEL_CHANGED" | "NOTIFICATION_RECEIVED" | "CONDITION_CHANGED" | "WAKEUP_ALARM_STOPPED" | "AWAKE_CHECK_CONFIRMED" | "AWAKE_CHECK_MISSED" | "TRIGGER_FIRED" | "LOCALE_CHANGED" | "TIMEZONE_CHANGED" | "UNITS_CHANGED" | "PLUGIN_STARTED" | "SETTINGS_CHANGED" | "CALENDAR_EVENT_SOON" | "WORKOUT_POSITION" | "WORKOUT_STARTED" | "WORKOUT_STOPPED";
 type EventFamily = "WATCH" | "PHONE" | "APP";
 type ActorType = "WATCH" | "PHONE" | "USER" | "APP" | "PLUGIN";
 type PluginKind = "OFFICIAL" | "USER";
@@ -16,7 +16,7 @@ interface PulseSquaredEvent {
   readonly family: EventFamily;
   /** Who did or asked it. */
   readonly actor: { type: ActorType; id: string; name: string; kind?: PluginKind };
-  /** Its values by key. On WORKOUT_POSITION (a workout with the phone's GPS; needs the person's yes like every event): latitude, longitude (degrees), accuracy (metres, when known) and paused (true while the watch's workout is paused, at most one every 10 s); time is the position's. WORKOUT_STARTED and WORKOUT_STOPPED have none. */
+  /** Its values by key. On SETTINGS_CHANGED: key, the setting's key. On WORKOUT_POSITION (a workout with the phone's GPS; needs the person's yes like every event): latitude, longitude (degrees), accuracy (metres, when known) and paused (true while the watch's workout is paused, at most one every 10 s); time is the position's. WORKOUT_STARTED and WORKOUT_STOPPED have none. */
   readonly fields: Readonly<Record<string, string | number | boolean>>;
   /** The asker's reason, when given. The app's own short change of a setting (heart rate measurement Always from a wake-up window until you are up, then back) has reason "wake-up" on its WATCH_SETTING_CHANGE_* and WATCH_SETTING_CHANGED: a plugin that follows the setting can leave it be. A change by Remote help (the developer's signed commands, switched on in App settings) has reason "remote help". */
   readonly reason: string | undefined;
@@ -285,7 +285,7 @@ interface OxygenReading {
 }
 
 
-/** Runs handler for each event of kind. Needs that kind under permissions.events in manifest.yaml. */
+/** Runs handler for each event of kind. Needs that kind under permissions.events in manifest.yaml, but the locale events and the plugin's own (plugin interface 0.4.28): PLUGIN_STARTED once per instance each time it starts (turned on, installed or updated, the app started, its watches changed), SETTINGS_CHANGED once per instance when the person changes one of its settings (fields.key the setting's key, never its value; a per-watch setting has watch and reaches only that watch's instance). */
 declare function on<K extends EventKind>(kind: K, handler: (event: PulseSquaredEvent) => void): void;
 
 /** Runs handler for each message another plugin (or this one) sends with emit(name, data), kind "plugin:<name>". Needs the name under permissions.listens in manifest.yaml (approved by the person). Delivered after the sender's call ends, to every running plugin that listens. */
@@ -296,26 +296,32 @@ declare function emit(name: string, data?: any): void;
 
 /** Asks the app for watch actions. They run after the handler returns, through the app's watch queue, as requests with this plugin as actor (PLUGIN, kind USER) and the reason given. */
 declare const watch: {
-  /** Shows a notification on the watch the event is about (the connected one for an event about no watch, such as a phone event; with several watches at once, the watch of this instance): kind how the watch shows it (default "generic"), app its source line (default the plugin's name; at most 20 characters, some watches show about 10). It goes through the person's settings of its source (on, remind on watch or phone, the When rule, the wait limit, skip words): source one of manifest.yaml provides.sources (default: the first declared, or the plugin's own source when it declares none), key makes it one message (given once per watch within 24 h), deadline (epoch ms or a Date) when it is of no use any more. Needs permission watch.notify. */
-  notify(title: string, message: string, options?: ActionOptions & { kind?: "generic" | "calendar" | "email" | "message" | "call"; app?: string; source?: string; key?: string; deadline?: number | Date }): void;
   /** Changes one watch setting by its catalog key. Needs permission watch.setSetting:<id>. */
   setSetting(id: string, value: string | number | boolean, options?: ActionOptions): void;
-  /** Plays beats as notifications: each a gap in ms after the one before (700 to 10000; the first may be 0) or {gap, buzz: true} for the call buzz without a beep. At most 30 beats and 60 s; the timing is rough. Permission watch.notify; at most 90 beats a minute and 1800 an hour (its own limit); a new rhythm stops the one playing. */
-  rhythm(beats: Array<number | { gap: number; buzz?: boolean }>, options?: ActionOptions & { title?: string; source?: string }): void;
 };
 
-/** The plugin's notification sources (manifest.yaml provides.sources, plugin interface 0.4.18). The person sets each one up in the app (Watch > Sources): every watch.notify goes through those settings. */
-declare const sources: {
-  /** This plugin skipped a message of source itself (its own filter: a skipped repo): reason a few words (at most 80 characters), never a title or text. Shown in the source's recent outcomes and the App log; no permission. */
-  skipped(source: string, reason: string): void;
-  /** The person's setup of source on watch (default: the watch of this instance or of the last event); null for an unknown source. wait in minutes, -1 until its deadline; fields the source's own settings by key. */
-  setup(source: string, watch?: string): Readonly<{ on: boolean; remindOn: "watch" | "phone" | "both"; wait: number; fields: Readonly<Record<string, string>>; isDefault: boolean }> | null;
+/** The plugin's facts (manifest.yaml provides.facts, plugin interface 0.5.0): the conditions it declares under provides.conditions compare them (op lt, gt, eq, in; within for a time fact: at most the param's minutes ahead, a passed one counting while the fact holds). A change is an App log line and waiting routines are checked again. */
+declare const facts: {
+  /** Sets this plugin's fact id (one of manifest.yaml provides.facts) to a value of its type (bool true or false, number, text, enum one of its options, time epoch ms or a Date), or null when not known (a condition on it then does not hold a routine back). validMinutes: how long it holds (default the manifest's validMinutes, else until the next set; at most 10080). Kept across a restart of the app. Throws for an undeclared id or a value of another type. */
+  set(id: string, value: boolean | number | string | Date | null, options?: { validMinutes?: number }): void;
 };
 
-/** The plugin's facts for the person's When rules (manifest.yaml provides.conditions, plugin interface 0.4.19). The person picks them in a custom rule under "From your providers", under the plugin's name. A change is an App log line and the rules are checked again; while the plugin is off its facts are unknown. */
-declare const conditions: {
-  /** Sets this plugin's fact id (one of manifest.yaml provides.conditions): true, false, or null when not known (a rule then uses its base value, never "no"). validMinutes: how long it holds (default: the manifest's validMinutes, else until the next set; at most 10080). Throws for an undeclared id or another value. No permission. */
-  set(id: string, value: boolean | null, options?: { validMinutes?: number }): void;
+/** The plugin's moments (manifest.yaml provides.moments, plugin interface 0.5.0): the app schedules each routine on one, takes off its lead and fires it once per occurrence, also when the phone sleeps. The plugin never sends to the watch itself. */
+declare const moments: {
+  /** Replaces the feed of moment trigger (one of manifest.yaml provides.moments) with list, at least 48 h ahead: each {key, at, end?, attrs?, values?}. key is the plugin's own identity of the thing; the same key and instant is the same occurrence (a moment moved within the trigger's tolerance too). attrs tags it for the routine's params ({param: [option ids]}); values are its {placeholders} (time as epoch ms). At most 500. */
+  publish(trigger: string, list: Array<{ key: string; at: number | Date; end?: number | Date; attrs?: Record<string, string[]>; values?: Record<string, string | number> }>): void;
+};
+
+/** The choices of a param that the plugin knows only at run time (a tradition's prayers). A routine keeps the picked ones with their labels. */
+declare const options: {
+  /** The options of dynamic enum param of trigger (dynamic: true), each {id, label} in the app's language; given again after a start or a change. At most 100. */
+  set(trigger: string, param: string, list: Array<{ id: string; label: string }>): void;
+};
+
+/** What the person's routines ask of this plugin's triggers, read when the plugin works out its fires. */
+declare const routines: {
+  /** The args of the routines that are on with trigger: one object per routine, each param by its id (a text, or a list of ids for an enum). For params with match: plugin (a threshold or a check time the plugin works with). */
+  uses(trigger: string): ReadonlyArray<Readonly<Record<string, string | string[]>>>;
 };
 
 /** What the plugin puts on the watch (manifest.yaml provides.content, plugin interface 0.4.22). One owner per slot: the app's own feature unless the person picks the plugin. */
@@ -324,16 +330,20 @@ declare const content: {
   set(slot: string, value: string, options?: { watch?: string }): void;
 };
 
-/** The plugin's actions for the person's bindings (manifest.yaml provides.actions, plugin interface 0.4.20): on the Watch tab under Automations the person picks a trigger (the watch button, arriving home, a fact turning true, ...) and adds actions to it, this plugin's among them. A binding must involve the watch, in its trigger or another action. Each run and its result is an App log line. */
+/** The plugin's steps for routines (manifest.yaml provides.actions, plugin interface 0.5.0). Each run and its result is an App log line. */
 declare const actions: {
-  /** Handles action id (one of manifest.yaml provides.actions) when one of the person's bindings runs it. params: the person's field values by key (a number field as a number, a boolean field as true or false); ctx: { watch, trigger, binding }. Return (or resolve to) a short result text; throw to fail it. The app waits at most 30 s. What the handler does with watch.* or phone.* needs their own permissions. */
+  /** Handles action id (one of manifest.yaml provides.actions) when a routine's step runs it. params: the step's args by param id (a number or duration as a number, a switch as true or false, else a text); ctx: { watch, trigger, binding } (binding the routine's id). Return (or resolve to) a short result text; throw to fail it. The app waits at most 30 s. */
   on(id: string, handler: (params: Record<string, string | number | boolean>, ctx: { watch: string | null; trigger: string; binding: string }) => string | void | Promise<string | void>): void;
 };
 
-/** The plugin's triggers for the person's bindings (manifest.yaml provides.triggers, plugin interface 0.4.21): on the Watch tab under Automations the person picks one as a trigger, under the plugin's name, and adds actions to it. A binding on it needs an action on the watch (a buzz, a message, a setting). Each fire is an App log line and a TRIGGER_FIRED event with the field names, never the values. */
+/** The plugin's triggers (manifest.yaml provides.triggers, plugin interface 0.5.0). Each fire is an App log line with the trigger and the key's routine, never the values. */
 declare const triggers: {
-  /** Fires trigger id (one of manifest.yaml provides.triggers): the person's bindings on it run. fields: values the actions use as {name} placeholders ("{who} is at the door"); with declared fields only those, at most 10, each a text, number or true/false (as text, cut at 500). They are never logged. options.watch: the watch it is about (default this plugin's watch, else the connected one). Throws for an undeclared id or field. Inside a handler or timer only. No permission. */
-  fire(id: string, fields?: Record<string, string | number | boolean> | null, options?: { watch?: string }): void;
+  /** Fires event or mirror trigger (one of manifest.yaml provides.triggers): the routines on it run. key is the thing's own identity (fired once per key); attrs tags it for the routines' params; values are its {placeholders}; until when it is of no use any more; watch the watch it is about. */
+  fire(trigger: string, f: { key: string; attrs?: Record<string, string[]>; values?: Record<string, string | number>; until?: number | Date; watch?: string }): void;
+  /** A mirror trigger's thing with key changed: what the routines put on the watch is changed in place. */
+  update(trigger: string, f: { key: string; attrs?: Record<string, string[]>; values?: Record<string, string | number>; until?: number | Date }): void;
+  /** The thing with key is over (a mirror: gone, its message is taken off the watch). */
+  end(trigger: string, key: string): void;
 };
 
 /** The plugin's calendars (manifest.yaml provides.calendars, plugin interface 0.4.19). An event has the shape calendar.events gives: id (unique in the calendar), title, start and end (epoch milliseconds or a Date; end excluded, an all-day event from local midnight), allDay, location, reminders (minutes before the start) and todo (a to-do due at start; end may be left out). The calendar shows in Manage calendars with the plugin's name and gets reminders on the watch and the "In an event of" fact like the person's own calendars; it is not in calendar.events of plugins. */
@@ -376,7 +386,7 @@ declare const format: {
 /** The values the person set on the plugin's page: its own settings (manifest.yaml settings) and the variables of its pack it uses (manifest.yaml uses, pack.yaml variables), by key; a default until set. Read it in the handler. A setting with per_watch: true is an object by watch id ({ [watchId]: value }); a watch with no value set is left out, so give a fallback (settings.goal[event.watch] ?? 8000). With several watches at once each instance (each watch the plugin is on for) reads its own value of every other setting, but one with shared: true (a URL, a token), one value for all. A setting of type calendar is the calendar the person picked from the shared ones, { id, name } (undefined while none is picked); one of type calendars is a list of them ([] while none is picked). The id stays when the calendar is renamed: compare it with an event's calendarId, or pass the list as calendar.events({ calendars }). A setting with required: true is filled while the plugin runs: the app does not switch it on without it, and stops it when it is cleared (plugin interface 0.4.23). */
 declare const settings: Readonly<Record<string, any>>;
 
-/** This plugin's own store (4 MB, a value 1 MB, 4096 keys of at most 100 characters): kept across restarts and in Export data, so never a token (use a setting of type secret). Needs permissions.storage: true in manifest.yaml. */
+/** This plugin's own store, and storage.shared (each 4 MB, a value 1 MB, 4096 keys of at most 100 characters): kept across restarts and in Export data, so never a token (use a setting of type secret). Needs permissions.storage: true in manifest.yaml. */
 declare const storage: {
   /** The value under key, undefined when none. */
   get(key: string): any;
@@ -384,7 +394,19 @@ declare const storage: {
   set(key: string, value: any): void;
   remove(key: string): void;
   keys(): string[];
+  /** The same calls on one store of all this plugin's instances (plugin interface 0.4.28), apart from storage's own: with several watches at once each instance has its own storage, this one they share. */
+  readonly shared: { get(key: string): any; set(key: string, value: any): void; remove(key: string): void; keys(): string[] };
 };
+
+/** Who this plugin and this instance are (plugin interface 0.4.28). No permission. */
+declare const plugin: Readonly<{
+  /** This plugin's id as the app writes it: "js:" + the id of manifest.yaml ("js:calories"), the plugin field of its food entries. */
+  id: string;
+  /** The version of manifest.yaml. */
+  version: string;
+  /** The watch this instance runs for (several watches at once): id as in context() and event.watch, address its Bluetooth address (null when unknown), name and model. Null for an instance of no one watch (one watch at a time: it follows the connected watch). */
+  watch: { id: string; address: string | null; name: string; model: string } | null;
+}>;
 
 /** Runs fn every minutes (15 to 1440), also in the background (the app wakes every 15 minutes, so a run may be that late). At the top level only, at most 4 timers. Needs permissions.timers: true in manifest.yaml. */
 declare function every(minutes: number, fn: () => void): void;
@@ -395,7 +417,7 @@ declare function at(time: string, fn: () => void): void;
 /** Runs fn once, ms later (whole milliseconds, 1000 to 900000), as a call of its own. Inside a handler or timer only, never at the top level; at most 4 waiting per plugin (one more throws). Only while the app runs: lost when the plugin stops or the app's process ends. Actions in fn are about the watch of the call that set it. Needs permissions.timers: true in manifest.yaml. */
 declare function after(ms: number, fn: () => void): void;
 
-/** The app's state now, as its events built it (never a read of the watch): every paired watch with its name, model and connection, and its values of the kinds under permissions.reads in manifest.yaml (approved by the person), by key (watch.battery, health.steps_today, ...; with STEPS health.kcal_today, the watch's energy of today so far in kcal, new after each read of the watch (WATCH_VALUES_CHANGED; WATCH_HEALTH_READ_DONE after a health read); with PHONE_LOCATION phone.location, {latitude, longitude} to 2 decimals, about 1 km). A value the watch did not give is left out. With WATCH_SETTINGS approved, each watch also has settings: its watch settings by catalog key, as the app last read them (else no settings field). With BODY_PROFILE approved, each watch has profile: the body profile set on the watch (heightCm, weightKg, birthDate "YYYY-MM-DD", sex "male" or "female"; plugin interface 0.4.27), for example for a resting energy estimate (Mifflin-St Jeor); a value not read yet is absent. With PHONE_STATE approved there is also phone: {holiday, holidayUntil} (holiday mode; holidayUntil is the last day, "YYYY-MM-DD", absent when it lasts until the person turns it off), and the facts the app's own "When" rules use: time ("HH:MM"), date ("YYYY-MM-DD"), day ("monday" ...), freeDay and dayKind (the weekend window or a holiday), asleep, driving, dnd (from the Phone events sources), dark (the sun, as auto light counts it), worn (the connected watch's heart rate or steps of the last 2 hours); with PHONE_LOCATION also areas (the names of home and the areas the phone is in) and away (in none of them). A fact that is not known (its source is off or said nothing yet) is absent: never read it as false. */
+/** The app's state now, as its events built it (never a read of the watch): every paired watch with its name, model and connection, and its values of the kinds under permissions.reads in manifest.yaml (approved by the person), by key (watch.battery, health.steps_today, ...; with STEPS health.kcal_today, the watch's energy of today so far in kcal, new after each read of the watch (WATCH_VALUES_CHANGED; WATCH_HEALTH_READ_DONE after a health read); every health.* value is of one read, health.recorded_at (watch local time, "YYYY-MM-DDTHH:MM:SS"), given with any of them, and the values of today (health.kcal_today, health.steps_today, the active times, the day's heart rate) are of a read of today only: after midnight they are absent until the first read of the day (plugin interface 0.4.28); with PHONE_LOCATION phone.location, {latitude, longitude} to 2 decimals, about 1 km). A value the watch did not give is left out. With WATCH_SETTINGS approved, each watch also has settings: its watch settings by catalog key, as the app last read them (else no settings field). With BODY_PROFILE approved, each watch has profile: the body profile set on the watch (heightCm, weightKg, birthDate "YYYY-MM-DD", sex "male" or "female"; plugin interface 0.4.27), for example for a resting energy estimate (Mifflin-St Jeor); a value not read yet is absent. With PHONE_STATE approved there is also phone: {holiday, holidayUntil} (holiday mode; holidayUntil is the last day, "YYYY-MM-DD", absent when it lasts until the person turns it off), and the facts the app's own "When" rules use: time ("HH:MM"), date ("YYYY-MM-DD"), day ("monday" ...), freeDay and dayKind (the weekend window or a holiday), asleep, driving, dnd (from the Phone events sources), dark (the sun, as auto light counts it), worn (the connected watch's heart rate or steps of the last 2 hours); with PHONE_LOCATION also areas (the names of home and the areas the phone is in) and away (in none of them). A fact that is not known (its source is off or said nothing yet) is absent: never read it as false. */
 declare function context(): Readonly<{ watches: Array<{ id: string; name: string; model: string; connected: boolean; values: Record<string, any>; settings?: Record<string, any>; profile?: { heightCm?: number; weightKg?: number; birthDate?: string; sex?: "male" | "female" } }>; phone?: { holiday: boolean; holidayUntil?: string; time?: string; date?: string; day?: string; freeDay?: boolean; dayKind?: "work" | "weekend" | "holiday"; asleep?: boolean; driving?: boolean; areas?: string[]; away?: boolean; dark?: boolean; dnd?: boolean; worn?: boolean } }>;
 
 /** MQTT through the app's one connection (the broker Home Assistant connects to). Topics and filters only under a prefix listed in permissions.mqtt in manifest.yaml (approved by the person). */

@@ -121,7 +121,8 @@ object WhenRunner {
                 runCatching {
                     // A phone fact (WhenFacts) changes a rule's value: each one checks at once.
                     when {
-                        e.kind == EventKind.WATCH_SETTING_CHANGED -> seen(c, e)
+                        // Under the checks' lock: a check running now never saves over the person's hold (or the hold over its switch).
+                        e.kind == EventKind.WATCH_SETTING_CHANGED -> lock.withLock { seen(c, e) }
                         e.kind in WhenFacts.KINDS -> check(c)
                         else -> Unit
                     }
@@ -138,7 +139,7 @@ object WhenRunner {
 
     /**
      * The person's choice for [f] on [watch]: kept, logged and checked at once. A new rule starts afresh.
-     * [ruleScope]: the rule of one calendar (a gate feature), [scopeName] its name for the log.
+     * [ruleScope]: one of several rules of the feature, [scopeName] its name for the log.
      */
     fun choose(context: Context, watch: String, f: WhenFeature, choice: WhenChoice, ruleScope: String? = null, scopeName: String? = null,
         /** The choice of a rule never set, as its page shows it (a phone app's own rule: off); null: the feature's default. */
@@ -150,12 +151,6 @@ object WhenRunner {
         st.saveChoice(watch, f, choice, ruleScope)
         // A rule may now use a provider's fact (or no longer): the providers follow (the weather fetches only when used).
         io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
-        // A gate's rule decides when the feature's message goes out: its own runner checks again.
-        if (f.gate) {
-            AppLog.log(LogSource.App, "${label(f)} ($watch${(scopeName ?: ruleScope)?.let { ", $it" } ?: ""}): sent when the rule ${choice.preset ?: "custom"} holds:${choice.rule(f)?.let(::describe) ?: "no rule"}")
-            io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRemindersRunner.changed(c, "rule")
-            return
-        }
         if (!choice.on || before.rule(f) != choice.rule(f)) st.clearState(watch, f)
         AppLog.log(LogSource.App, "${label(f)} ($watch): " + if (!choice.on) "automatically off, the setting stays as it is"
             else "automatically by ${choice.preset ?: "a custom rule"}: ${choice.rule(f)?.let(::describe) ?: "no rule"}")
@@ -212,42 +207,44 @@ object WhenRunner {
         val st = store(c)
         for ((f, id) in TARGETS) runCatching {
             val setting = SettingsCatalog.find(id) ?: return@runCatching
+            val before = st.state(w, f)
             val step = if (f == WhenFeature.STEP_REMINDER) {
                 // Value rules: the first that holds, else Otherwise (the value set by hand).
                 val rules = stepReminderRules(c, w)
                 if (!StepReminderRules.active(rules)) return@runCatching
                 val e = StepReminderRules.evaluation(ValueRulesEval.pick(rules, LiveConditions(c, w).snapshot()))
-                RuleRunner.step(e, st.state(w, f), System.currentTimeMillis())
+                RuleRunner.step(e, before, System.currentTimeMillis())
             } else {
                 val choice = st.choice(w, f)
                 if (!choice.on) return@runCatching
                 val rule = choice.rule(f) ?: return@runCatching
-                RuleRunner.step(rule, LiveConditions(c, w).snapshot(), st.state(w, f), System.currentTimeMillis())
-            }
-            // Inside the night window a write is refused, never kept: the state stays, so the check after the night decides again.
-            if (step.write != null) io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(id), w)?.let { why ->
-                io.github.excusemi.pulsesquared.catalog.NightRefusals.refused(w, id, why)
-                return@runCatching
+                RuleRunner.step(rule, LiveConditions(c, w).snapshot(), before, System.currentTimeMillis())
             }
             st.saveState(w, f, step.state)
             step.log?.let { AppLog.log(LogSource.App, "${label(f)} ($w): $it") }
             val v = step.write ?: return@runCatching
             val catalog = catalog(c)
+            // Both settings are in the sleep-hours packet (0x13): in the quiet night the switch is held until the night
+            // is read and sent once after it (the rule runs at night as by day).
             if (!live) {
                 catalog.queue.keepFor(w, setting, v)
                 AppLog.log(LogSource.App, "${label(f)} ($w): ${if (v) "on" else "off"} at the next connection, the watch is away")
                 return@runCatching
             }
-            val out = catalog.writeForApp(setting, v, actor, REASON)
+            val out = catalog.writeForApp(setting, v, actor, REASON, holdAtNight = true)
             when {
                 out == WriteOutcome.Done -> catalog.queue.clearFor(w, id)
-                // The watch asks not to be changed: it waits in the queue and goes out when the watch allows it.
+                // Held until the night is read, or the watch asks not to be changed: it waits in the queue.
                 out == WriteOutcome.Waiting -> Unit
                 out is WriteOutcome.Failed && SettingReasons.onLink(out.reason) -> {
                     catalog.queue.keepFor(w, setting, v)
                     AppLog.log(LogSource.App, "${label(f)} ($w): not written (${out.reason}), kept for the next connection")
                 }
-                else -> AppLog.failure(LogSource.App, "${label(f)} ($w): the watch did not take ${if (v) "on" else "off"} (${(out as? WriteOutcome.Failed)?.reason})")
+                else -> {
+                    // Not on the watch: the switch is not done, so the next check writes it again.
+                    st.saveState(w, f, RuleRunner.notWritten(step.state, before))
+                    AppLog.failure(LogSource.App, "${label(f)} ($w): the watch did not take ${if (v) "on" else "off"} (${(out as? WriteOutcome.Failed)?.reason}), tried again at the next check")
+                }
             }
         }.onFailure { Timber.w(it, "Automatically: ${f.name} not checked") }
     }
@@ -409,16 +406,17 @@ object WhenRunner {
     private fun nextCheck(c: Context, now: Long): Long? {
         val st = store(c)
         val local = java.time.LocalDateTime.now()
+        val spans = runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull()
         return watches(c).flatMap { w ->
             TARGETS.keys.mapNotNull { f ->
                 val next = if (f == WhenFeature.STEP_REMINDER) {
                     val rules = stepReminderRules(c, w)
                     if (!StepReminderRules.active(rules)) return@mapNotNull null
-                    ValueRulesEval.nextEdge(rules, local)
+                    ValueRulesEval.nextEdge(rules, local, spans)
                 } else {
                     val choice = st.choice(w, f)
                     if (!choice.on) return@mapNotNull null
-                    choice.rule(f)?.let { RuleRunner.nextEdge(it, local) }
+                    choice.rule(f)?.let { RuleRunner.nextEdge(it, local, spans) }
                 }
                 val edge = next?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
                 listOfNotNull(edge, st.state(w, f).waitUntil).filter { it > now }.minOrNull()

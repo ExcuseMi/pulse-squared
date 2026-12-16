@@ -6,7 +6,6 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.backup.ExportRules
 import io.github.excusemi.pulsesquared.plugin.api.NotificationKind
 import io.github.excusemi.pulsesquared.providers.builtin.BuiltinMessage
-import io.github.excusemi.pulsesquared.providers.builtin.BuiltinSources
 import io.github.excusemi.pulsesquared.providers.core.FactStore
 import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
@@ -22,8 +21,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The app's wiring of Email: the user and app password kept out of the app's store (so out of exports), out of
- * Android's backup and out of Remote help; the state kept on the phone; the provider's sources and fact; a poll that
- * hands mail on per rule and sets the fact; IDLE only while a service holds the link.
+ * Android's backup and out of Remote help; the state kept on the phone; the provider's fact; a poll that hands mail
+ * on per rule and sets the fact; IDLE only while a service holds the link.
  */
 @RunWith(RobolectricTestRunner::class)
 class EmailWiringTest {
@@ -50,7 +49,7 @@ class EmailWiringTest {
         EmailRunner.log = { logs += it }
         EmailRunner.clock = { 1_796_199_303_000L }
         EmailRunner.facts = facts
-        EmailRunner.sourceOn = { _, key, _ -> key in on }
+        EmailRunner.routineWants = { _, _ -> on.isNotEmpty() }
         EmailRunner.factUsed = { _, _ -> true }
     }
 
@@ -94,19 +93,13 @@ class EmailWiringTest {
         assertNull(EmailRunner.store(context).account("a1"))
     }
 
-    @Test fun theProviderDeclaresOneSourcePerRuleAndTheFact() {
+    @Test fun theProviderDeclaresTheFact() {
         EmailRunner.add(context, account)
         EmailRunner.install(context)
         val p = ProviderRegistry.app.refresh().first { it.id == EmailSupplier.ID }
-        assertEquals(listOf("a1.inbox", "a1.r1"), p.sources.map { it.id })
-        assertFalse("New mail in Inbox starts off", p.sources[0].defaultOn)
-        assertTrue(p.sources[1].defaultOn)
-        assertEquals(NotificationKind.EMAIL, p.sources[1].kind)
-        assertEquals(listOf("New mail in Inbox", "Important senders"), p.sources.map { it.name })
         assertEquals(listOf(EmailSupplier.factId("a1")), p.conditions.map { it.id })
         assertEquals("Unread mail from important senders", p.conditions.single().name)
         assertTrue(EmailRunner.pollWanted(context))
-        assertTrue(EmailSupplier.ID in BuiltinSources.PROVIDERS)
         // No senders rule: no fact.
         assertTrue(EmailSupplier.provider(null, listOf(account.copy(rules = listOf(EmailRule.inbox())))).conditions.isEmpty())
     }
@@ -119,10 +112,11 @@ class EmailWiringTest {
         server.add("INBOX", 1, "The Boss <boss@example.org>", "Lunch?", date = "Wed, 02 Dec 2026 09:14:03 +0100")
         server.add("INBOX", 2, "x@example.org", "Other")
         EmailRunner.poll(context)
-        assertEquals(listOf(EmailSupplier.key("a1", "r1")), submitted.map { it.first })
-        assertEquals("The Boss", submitted.single().second.title)
+        // A routine listens to the account: every rule hands its mail on (the Inbox both, the senders rule the boss).
+        assertEquals(listOf(EmailSupplier.key("a1", "inbox"), EmailSupplier.key("a1", "r1"), EmailSupplier.key("a1", "inbox")), submitted.map { it.first })
+        assertEquals("The Boss", submitted.single { it.first == EmailSupplier.key("a1", "r1") }.second.title)
         assertEquals(true, facts.fact(EmailSupplier.factKey("a1"))?.value)
-        assertTrue(logs.any { it.startsWith("Email imap.gmail.com Work: 1 new") })
+        assertTrue(logs.toString(), logs.any { it.startsWith("Email imap.gmail.com Work: ") && " new" in it })
         // Nothing on and no rule uses the fact: the account is not opened.
         on = emptySet()
         EmailRunner.factUsed = { _, _ -> false }

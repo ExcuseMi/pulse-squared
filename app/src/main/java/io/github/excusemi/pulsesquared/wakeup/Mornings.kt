@@ -47,6 +47,8 @@ enum class MorningWhat(val problem: Boolean = false) {
     SKIPPED_WEEKEND, SKIPPED_HOLIDAY,
     /** The alarm came too late (the phone was off): not rung. */
     MISSED(true),
+    /** The alarm never went off (the phone was off, or the app was stopped): found at the next start. */
+    NOT_FIRED(true),
     /** The app was stopped while the alarm was going: it was found left over and set to idle. */
     LEFT_OVER(true),
     /** The watch's alarms (smart alarm, backup) could not be written for this morning. */
@@ -73,7 +75,7 @@ data class Morning(val alarm: Instant, val steps: List<MorningStep>) {
 object Mornings {
     /** Kept: this many days back, at most this many mornings. */
     val KEEP: Duration = Duration.ofDays(31)
-    const val MAX = 40
+    const val MAX = 62
 
     /** What [event] did to the morning, from the state before ([old]) and its [step]. Pure. */
     fun steps(old: Wake, event: WakeEvent, step: Step, at: Instant): List<MorningStep> {

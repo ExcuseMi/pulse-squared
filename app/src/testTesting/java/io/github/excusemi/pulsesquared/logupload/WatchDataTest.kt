@@ -124,7 +124,7 @@ class WatchDataTest {
     private class Store(override var enabled: Boolean = true, override var address: String = "https://logs.example.org/pulsesquared/logs",
                         override var token: String = "s3cretTokenValue") : UploadSettings {
         override val deviceId = "ab12cd34"
-        override var cursor: LogCursor? = null
+        override var cursor: Long? = null
         override fun saveStatus(status: UploadStatus, atMs: Long) {}
     }
 

@@ -53,6 +53,8 @@ object CrashLog {
         val old = if (file.isFile) file.readLines() else emptyList()
         val new = text.map { "$stamp  0  0 E ${LogSource.App.label}: ${EventRedaction.text(it).replace('\n', ' ')}" }
         file.writeText((old + new).takeLast(KEEP_LINES).joinToString("\n", postfix = "\n"))
+        // The testing build's own log (the upload reads it): the crash in its place among the other lines.
+        runCatching { LogStore.current?.appendAll(new) }
         File(folder, PENDING).writeText(atMs.toString())
     }
 

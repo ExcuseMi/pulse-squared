@@ -28,26 +28,10 @@ class SubjectRoutinesScreenshotTest : ScreenshotTest() {
     private val hrPage = @Composable {
         WhileRoutineContent(WhileRoutineUi(hr, "w1", now = Pick(hr.cases.otherwise, -1), choices = choices, tellsWorn = false))
     }
-    // "Let a routine set this": the New routine page for the subject, its ready-made ones and its settings.
-    private fun templates(s: RoutineSubject) = @Composable {
-        io.github.excusemi.pulsesquared.ui.routines.NewRoutineContent(io.github.excusemi.pulsesquared.ui.routines.SuggestionsUi(
-            s.suggestions.map { io.github.excusemi.pulsesquared.suggestions.SuggestionRow(it, emptyList()) }), only = s.subject!!.sets)
-    }
-
     @Test fun hrLight() = snap("subject_hr", false, content = hrPage)
     @Test fun hrDark() = snap("subject_hr", true, content = hrPage)
     @Test @Config(qualifiers = "+nl") fun hrDutch() = snap("subject_hr_nl", false, content = hrPage)
 
-    @Test fun hourlyLight() = snap("subject_hourly_templates", false, content = templates(RoutineSubject.HOURLY))
-    @Test fun hourlyDark() = snap("subject_hourly_templates", true, content = templates(RoutineSubject.HOURLY))
-    @Test @Config(qualifiers = "+nl") fun hourlyDutch() = snap("subject_hourly_templates_nl", false, content = templates(RoutineSubject.HOURLY))
-    @Test fun stepLight() = snap("subject_step_templates", false, content = templates(RoutineSubject.STEP))
-    @Test @Config(qualifiers = "+nl") fun stepDutch() = snap("subject_step_templates_nl", false, content = templates(RoutineSubject.STEP))
-    @Test fun soundLight() = snap("subject_sound_templates", false, content = templates(RoutineSubject.SOUND))
-    @Test fun soundDark() = snap("subject_sound_templates", true, content = templates(RoutineSubject.SOUND))
-    @Test @Config(qualifiers = "+nl") fun soundDutch() = snap("subject_sound_templates_nl", false, content = templates(RoutineSubject.SOUND))
-    @Test fun hrTemplatesLight() = snap("subject_hr_templates", false, content = templates(RoutineSubject.HR))
-    @Test @Config(qualifiers = "+nl") fun hrTemplatesDutch() = snap("subject_hr_templates_nl", false, content = templates(RoutineSubject.HR))
 
     /** The moved routine reads as its cases: Always on twice, otherwise only during workouts. */
     @Test fun theMovedHeartRateRoutineShowsItsCases() {
@@ -57,11 +41,4 @@ class SubjectRoutinesScreenshotTest : ScreenshotTest() {
     }
 
     /** Each subject's page offers its ready-made ones and its own setting to make one with. */
-    @Test fun eachSubjectOffersItsTemplates() {
-        composeRule.setContent { templates(RoutineSubject.HOURLY)() }
-        composeRule.onNodeWithText(str(R.string.sg_hourly_asleep)).assertExists()
-        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.newSettingTag(RoutineSubject.HOURLY.subject!!.sets.first())).assertExists()
-        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.NEW_ACTION_TAG).assertDoesNotExist()
-    }
-
 }

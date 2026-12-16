@@ -11,13 +11,13 @@
     <string name="hc_kind_sleep">slaap</string>
     <string name="hc_kind_heart_rate">hartslag</string>
     <string name="hc_kind_blood_oxygen">bloedzuurstof</string>
-    <string name="hc_kind_workouts">workouts</string>
+    <string name="hc_kind_workouts">trainingen</string>
     <string name="hc_kind_food">wat je at</string>
     <string name="hc_settings_line">Deelt stappen, hartslag en slaap met andere gezondheidsapps</string>
     <string name="hc_fix">Oplossen</string>
     <string name="hc_sent_note">Verstuurd naar Health Connect</string>
     <string name="firstrun_hc">Stuur je gegevens naar Health Connect</string>
-    <string name="firstrun_hc_sub">Stappen, slaap, hartslag en workouts in je andere gezondheidsapps</string>
+    <string name="firstrun_hc_sub">Stappen, slaap, hartslag en trainingen in je andere gezondheidsapps</string>
     <string name="firstrun_hc_done">Aan: nieuwe gegevens gaan naar Health Connect</string>
     <plurals name="hc_permissions_still_needed">
         <item quantity="one">nog %d toestemming nodig</item>

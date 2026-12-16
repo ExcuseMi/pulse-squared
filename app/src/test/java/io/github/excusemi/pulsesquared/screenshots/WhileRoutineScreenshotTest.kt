@@ -27,9 +27,8 @@ import io.github.excusemi.pulsesquared.conditions.Pick
 import io.github.excusemi.pulsesquared.conditions.Rule
 import io.github.excusemi.pulsesquared.conditions.ValueRule
 import io.github.excusemi.pulsesquared.conditions.ValueRules
-import io.github.excusemi.pulsesquared.providers.ui.BindingRow
 import io.github.excusemi.pulsesquared.providers.ui.RoutineListHost
-import io.github.excusemi.pulsesquared.providers.ui.BindingsUi
+import io.github.excusemi.pulsesquared.providers.ui.WhileListUi
 import io.github.excusemi.pulsesquared.providers.ui.WhileRow
 import io.github.excusemi.pulsesquared.routines.LightRoutine
 import io.github.excusemi.pulsesquared.routines.SettingChoices
@@ -84,8 +83,7 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
         SettingsPickerContent(choices, listOf("auto_light", "light_duration"), mapOf("length_unit" to "Units"), {}, {})
     }
     private val list = @androidx.compose.runtime.Composable {
-        RoutineListHost(BindingsUi(null, listOf(BindingRow("b1", "Arrived home", listOf("Set watch settings"))),
-            whiles = listOf(WhileRow(light, met = true), WhileRow(button))))
+        RoutineListHost(WhileListUi(whiles = listOf(WhileRow(light, met = true), WhileRow(button))))
     }
     private val settings = @androidx.compose.runtime.Composable {
         CompositionLocalProvider(LocalSetBy provides light.sets.associateWith { io.github.excusemi.pulsesquared.ui.catalog.SetBy(light.name, light.id) }) {
@@ -95,30 +93,22 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
     private val noRoutine = @androidx.compose.runtime.Composable {
         WithRoutineButtons { CategoryContent(watch) }
     }
-    private val templates = @androidx.compose.runtime.Composable { io.github.excusemi.pulsesquared.ui.routines.NewRoutineContent(io.github.excusemi.pulsesquared.ui.routines.SuggestionsUi(
-        RoutineSubject.LIGHT.suggestions.map { io.github.excusemi.pulsesquared.suggestions.SuggestionRow(it, emptyList()) }), only = LightRoutine.sets(controls)) }
-
     private val faceRoutine = io.github.excusemi.pulsesquared.routines.RoutineFixtures.faceRoutine()
     private val facePage = @androidx.compose.runtime.Composable {
         WhileRoutineContent(WhileRoutineUi(faceRoutine, "w1", now = Pick(faceRoutine.cases.rules[3].value, 3, listOf(Condition.Asleep())), choices = choices, tellsWorn = false))
     }
-    private val faceTemplates = @androidx.compose.runtime.Composable { io.github.excusemi.pulsesquared.ui.routines.NewRoutineContent(io.github.excusemi.pulsesquared.ui.routines.SuggestionsUi(
-        RoutineSubject.FACE.suggestions.map { io.github.excusemi.pulsesquared.suggestions.SuggestionRow(it, emptyList()) }), only = FaceRoutine.SETS) }
     private val faceRow = @androidx.compose.runtime.Composable {
         androidx.compose.foundation.layout.Column {
             io.github.excusemi.pulsesquared.autoface.FaceRoutineExtras(emptyList())
         }
     }
     private val changing = @androidx.compose.runtime.Composable {
-        RoutineListHost(BindingsUi(whiles = listOf(WhileRow(light, met = true, now = Pick(light.cases.rules[0].value, 0, listOf(Condition.Dark()))))))
+        RoutineListHost(WhileListUi(whiles = listOf(WhileRow(light, met = true, now = Pick(light.cases.rules[0].value, 0, listOf(Condition.Dark()))))))
     }
 
     @Test fun faceLight() = snap("while_face", false, content = facePage)
     @Test fun faceDark() = snap("while_face", true, content = facePage)
     @Test @Config(qualifiers = "+nl") fun faceDutch() = snap("while_face_nl", false, content = facePage)
-    @Test fun faceTemplatesLight() = snap("while_face_templates", false, content = faceTemplates)
-    @Test fun faceTemplatesDark() = snap("while_face_templates", true, content = faceTemplates)
-    @Test @Config(qualifiers = "+nl") fun faceTemplatesDutch() = snap("while_face_templates_nl", false, content = faceTemplates)
     @Test fun faceRowLight() = snap("while_face_row", false, content = faceRow)
     @Test fun faceRowDark() = snap("while_face_row", true, content = faceRow)
     @Test fun changingLight() = snap("while_changing", false, content = changing)
@@ -126,7 +116,7 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
     // Routines the app named in English show in Dutch: Horlogelicht, Uursignaal, Horlogegeluid.
     private val changingStored = @androidx.compose.runtime.Composable {
         val sound = WhileRoutine("sound", "Watch sound", listOf("hourly_signal"), ValueRules(emptyList(), mapOf("hourly_signal" to "on")), on = true)
-        RoutineListHost(BindingsUi(whiles = listOf(WhileRow(light, met = true), WhileRow(button), WhileRow(sound))))
+        RoutineListHost(WhileListUi(whiles = listOf(WhileRow(light, met = true), WhileRow(button), WhileRow(sound))))
     }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun changingDutch() = snap("while_changing_nl", false, before = {
         composeRule.onNodeWithText("Horlogelicht").assertExists(); composeRule.onNodeWithText("Horlogegeluid").assertExists(); composeRule.onNodeWithText("Watch light").assertDoesNotExist(); Unit
@@ -169,8 +159,6 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
     @Test fun noRoutineLight() = snap("while_light_none", false, content = noRoutine)
     @Test fun noRoutineDark() = snap("while_light_none", true, content = noRoutine)
     @Test @Config(qualifiers = "+nl") fun settingsDutch() = snap("while_light_settings_nl", false, content = settings)
-    @Test fun templatesLight() = snap("while_light_templates", false, content = templates)
-    @Test fun templatesDark() = snap("while_light_templates", true, content = templates)
 
     @Test fun thePageSaysTheCasesAndOtherwise() {
         composeRule.setContent { routinePage() }

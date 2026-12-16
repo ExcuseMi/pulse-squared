@@ -16,7 +16,8 @@ import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.log.CrashLog
 import io.github.excusemi.pulsesquared.log.EventText
 import io.github.excusemi.pulsesquared.log.LogSource
-import io.github.excusemi.pulsesquared.ui.settings.AppLogModel
+import io.github.excusemi.pulsesquared.log.LogStore
+import io.github.excusemi.pulsesquared.log.LogStoreTree
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,8 @@ object LogUpload {
     private const val KEY_ADDRESS = "log_upload_address"
     internal const val KEY_TOKEN = "log_upload_token"
     private const val KEY_DEVICE = "log_upload_device"
-    private const val KEY_CURSOR = "log_upload_cursor"
+    // A line number of the log store ([io.github.excusemi.pulsesquared.log.LogStore]); the old time cursor ("log_upload_cursor") is not read.
+    private const val KEY_CURSOR = "log_upload_seq"
     private const val KEY_STATUS = "log_upload_status"
     private const val KEY_TRIGGERED = "log_upload_triggered"
     private const val KEY_AFTER_READ = "log_upload_after_read"
@@ -80,9 +82,9 @@ object LogUpload {
         override val address get() = server(app).first
         override val token get() = server(app).second
         override val deviceId: String get() = deviceId(app)
-        override var cursor: LogCursor?
-            get() = LogCursor.parse(LocalDataStorage.get(app, KEY_CURSOR, null))
-            set(v) { if (v != null) LocalDataStorage.put(app, KEY_CURSOR, v.format()) }
+        override var cursor: Long?
+            get() = LocalDataStorage.get(app, KEY_CURSOR, null)?.toLongOrNull()
+            set(v) { if (v != null) LocalDataStorage.put(app, KEY_CURSOR, v.toString()) }
         override fun saveStatus(status: UploadStatus, atMs: Long) {
             LocalDataStorage.put(app, KEY_STATUS, status.format(atMs))
             _status.value = status to atMs
@@ -277,10 +279,22 @@ object LogUpload {
         PostResult.NoConnection
     }
 
-    /** The uploader on the real log, header and server. */
+    /**
+     * The app's own log (files under app storage, about 4 MB, rotated) and the Timber tree that writes it, planted at the
+     * start: the upload reads it, not logcat, whose shared ring buffer drops lines on a busy phone before an upload.
+     */
+    fun logTree(context: Context): timber.log.Timber.Tree =
+        LogStoreTree(store(context), pid = { android.os.Process.myPid() }, tid = { android.os.Process.myTid() })
+
+    /** The one store of the process (two on the same files would number the same lines twice). */
+    @Synchronized
+    private fun store(context: Context): LogStore =
+        LogStore.current ?: LogStore(java.io.File(context.applicationContext.filesDir, "applog")).also { LogStore.current = it }
+
+    /** The uploader on the app's own log, header and server. */
     fun uploader(context: Context): LogUploader {
         val app = context.applicationContext
-        return LogUploader(settings(app), lines = { AppLogModel.ownLines() }, header = { header(app) }, post = { a, t, d, gz -> post(a, t, d, gz) })
+        return LogUploader(settings(app), store(app), header = { header(app) }, post = { a, t, d, gz -> post(a, t, d, gz) })
     }
 
     /** Each upload's result is a line of the log (nothing to send and switched off are not). */

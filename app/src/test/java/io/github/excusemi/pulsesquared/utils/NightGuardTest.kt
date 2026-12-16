@@ -147,6 +147,64 @@ class NightGuardTest {
         assertNull(NightGuard.holdsNow("w1"))
     }
 
+    /**
+     * Window 22:00 to 09:00. Awake with the phone 02:00 to 02:40; the 02:17 read brings the record the watch closed at
+     * 02:00: over at 02:30. Asleep again 02:45: the rest of the night is guarded again (0x13, the heart rate setting).
+     * Over again once up; after the window an asleep never starts it again.
+     */
+    @Test fun asleepAgainInsideTheWindowAfterAShortWakeGuardsTheRestOfTheNight() {
+        NightGuard.install { null }
+        NightGuard.known = { mapOf("night_start" to "22:00", "night_end" to "09:00") }
+        var asleep: java.time.LocalDateTime? = java.time.LocalDateTime.of(2026, 12, 3, 22, 30)
+        var woke: java.time.LocalDateTime? = null
+        NightGuard.phoneAsleepSince = { asleep }
+        NightGuard.phoneWokeAt = { woke }
+        fun at(day: Int, h: Int, min: Int) {
+            NightGuard.date = { java.time.LocalDate.of(2026, 12, day) }
+            NightGuard.clock = { LocalTime.of(h, min) }
+        }
+        at(3, 23, 0)
+        assertNotNull(NightGuard.holdsNow("w1"))
+        asleep = null
+        woke = java.time.LocalDateTime.of(2026, 12, 4, 2, 0)
+        NightGuard.nightReadAt = { read(4, 2, 17, ended = 4, 2, 0) }
+        at(4, 2, 20)
+        assertNotNull("up under 30 min", NightGuard.holdsNow("w1"))
+        at(4, 2, 30)
+        assertNull("read and up 30 min", NightGuard.holdsNow("w1"))
+        asleep = java.time.LocalDateTime.of(2026, 12, 4, 2, 45)
+        for ((h, min) in listOf(2 to 45, 3 to 0, 5 to 0, 8 to 59)) {
+            at(4, h, min)
+            assertNotNull("$h:$min", NightGuard.holdsNow("w1"))
+            assertNotNull("$h:$min", NightGuard.refusalNow(listOf("auto_light"), "w1"))
+        }
+        // Up again at 06:00 inside the window: over again 30 min later.
+        asleep = null
+        woke = java.time.LocalDateTime.of(2026, 12, 4, 6, 0)
+        at(4, 6, 10)
+        assertNotNull(NightGuard.holdsNow("w1"))
+        at(4, 6, 30)
+        assertNull(NightGuard.holdsNow("w1"))
+        // Lying still after the window: the morning after, never a new quiet night.
+        asleep = java.time.LocalDateTime.of(2026, 12, 4, 9, 30)
+        at(4, 9, 40)
+        assertNull(NightGuard.holdsNow("w1"))
+    }
+
+    /** A night across the spring DST change (02:00 to 03:00 skipped): window 22:00 to 09:00 holds through it and ends after the read. */
+    @Test fun theQuietNightHoldsAcrossTheDstChange() {
+        NightGuard.install { null }
+        NightGuard.known = { mapOf("night_start" to "22:00", "night_end" to "09:00") }
+        for ((day, h, min) in listOf(Triple(28, 22, 0), Triple(29, 1, 59), Triple(29, 3, 0), Triple(29, 8, 59))) {
+            NightGuard.date = { java.time.LocalDate.of(2026, 3, day) }
+            NightGuard.clock = { LocalTime.of(h, min) }
+            assertNotNull("$day $h:$min", NightGuard.holdsNow("w1"))
+        }
+        NightGuard.nightReadAt = { NightGuard.NightRead(java.time.LocalDateTime.of(2026, 3, 29, 9, 5), java.time.LocalDateTime.of(2026, 3, 29, 7, 40)) }
+        NightGuard.clock = { LocalTime.of(9, 6) }
+        assertNull(NightGuard.holdsNow("w1"))
+    }
+
     @Test fun aWatchWithoutASleepRecordHasNoQuietNight() {
         NightGuard.install { null }
         NightGuard.date = { java.time.LocalDate.of(2026, 12, 4) }

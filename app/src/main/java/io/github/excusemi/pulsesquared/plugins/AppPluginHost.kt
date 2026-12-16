@@ -39,8 +39,6 @@ import io.github.excusemi.pulsesquared.plugin.api.SourceSettings
 import io.github.excusemi.pulsesquared.plugin.api.SourceSpec
 import io.github.excusemi.pulsesquared.providers.core.ProviderId
 import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
-import io.github.excusemi.pulsesquared.providers.plugin.PluginSources
-import io.github.excusemi.pulsesquared.providers.plugin.WatchSend
 import io.github.excusemi.pulsesquared.plugin.api.UserPlugin
 import io.github.excusemi.pulsesquared.plugin.api.ValueInfo
 import io.github.excusemi.pulsesquared.plugin.api.WatchCommand
@@ -148,63 +146,37 @@ class AppPluginHost(
 
     override suspend fun notify(watch: WatchId, notification: WatchNotification, delivery: Delivery, context: RequestContext): PluginResult<Delivered> = call {
         if (Control.NOTIFICATIONS !in access.controls) notDeclared("notifications")
-        else unsupported(watch) ?: offFor(watch, "notification") ?: routeOld(watch, notification, delivery, reasonOf(context), context.causedBy)
+        else unsupported(watch) ?: offFor(watch, "notification") ?: asTrigger(watch, notification.title, notification.text, delivery, context.causedBy)
     }
 
     /** This plugin as a provider: `plugin:<id>`, or `js:<id>` for the JS plugin it runs. */
     private val providerId: ProviderId = user?.let { ProviderId.js(it.id) } ?: ProviderId.plugin(id)
 
-    /** The write of a source message to the watch now, as this plugin's request (its reason and the event it reacts to). */
-    private fun sender(causedBy: String?, first: Pair<io.github.excusemi.pulsesquared.providers.core.SourceMessage, WatchNotification>? = null): WatchSend =
-        io.github.excusemi.pulsesquared.providers.plugin.hubSender(hub, id, writer, causedBy, first)
-
     /**
-     * An old `notify` / `notificationReceived`: a message of the plugin's default source (or its first declared one).
-     * Its delivery is its deadline: [Delivery.Now] may not wait, [Delivery.NextConnection] waits its keep time (a newer
-     * one of the same key takes the place of a held one).
+     * A plugin's message (`notify`, `message`): a Kotlin plugin's fires its routine trigger "<provider>/notify" (Home
+     * Assistant's notify action), and the routines on it decide what reaches the watch. A JS plugin has routine
+     * triggers of its own instead. [delivery]: a [Delivery.NextConnection] keeps it as long as its keep time.
      */
-    private suspend fun routeOld(watch: WatchId, n: WatchNotification, delivery: Delivery, reason: String?, causedBy: String?): PluginResult<Delivered> {
+    private fun asTrigger(watch: WatchId, title: String, text: String, delivery: Delivery?, causedBy: String?, until: Long? = null): PluginResult<Delivered> {
+        if (user != null) return notDeclared("notifications (a JS plugin fires its routine triggers)")
         val now = System.currentTimeMillis()
         val keep = delivery as? Delivery.NextConnection
-        val msg = io.github.excusemi.pulsesquared.providers.core.SourceMessage(
-            n.title, n.text, n.kind, n.app,
-            key = keep?.key?.let { PluginSources.replacePrefix(it) + java.util.UUID.randomUUID() },
-            deadline = if (keep == null) now else now + keep.keepMillis.coerceIn(0, MAX_KEEP_MS),
-            reason = reason, summary = SUMMARY,
-        )
-        return hub.sources.submit(providerId, name, null, watch.key, msg, sender(causedBy, msg to n), replace = keep?.key)
+        val deadline = until ?: if (keep == null) null else now + keep.keepMillis.coerceIn(0, MAX_KEEP_MS)
+        hub.messageTrigger(providerId.value, watch.key, title, text, deadline, causedBy)
+        return PluginResult.Ok(Delivered.NOW)
     }
 
     override suspend fun message(source: String, watch: WatchId, message: SourceMessage, context: RequestContext): PluginResult<Delivered> = call {
         if (Control.NOTIFICATIONS !in access.controls) return@call notDeclared("notifications")
-        unsupported(watch) ?: offFor(watch, "message of source $source") ?: run {
-            val reason = message.reason?.trim()?.take(RequestContext.MAX_REASON)?.ifEmpty { null } ?: reasonOf(context)
-            val msg = io.github.excusemi.pulsesquared.providers.core.SourceMessage(
-                message.title, message.text, message.kind, message.app ?: name, key = message.key?.take(MAX_KEY), deadline = message.deadline,
-                reason = reason, summary = SUMMARY,
-            )
-            hub.sources.submit(providerId, name, source, watch.key, msg, sender(context.causedBy))
-        }
+        unsupported(watch) ?: offFor(watch, "message") ?: asTrigger(watch, message.title, message.text, null, context.causedBy, message.deadline)
     }
 
-    override fun declareSources(sources: List<SourceSpec>) {
-        if (revoked) return
-        // A JS plugin's are its manifest's (provides.sources).
-        if (user != null) return
-        runCatching {
-            if (hub.declaredSources.declare(providerId, sources)) {
-                hub.log(id, "sources: " + sources.joinToString { it.id }.ifEmpty { "none" })
-                ProviderRegistry.app.refresh()
-            }
-        }
-    }
+    /** Sources are gone: a plugin's messages are one routine trigger. */
+    override fun declareSources(sources: List<SourceSpec>) = Unit
 
-    override fun sourceSkipped(source: String, watch: WatchId?, reason: String) {
-        if (revoked) return
-        runCatching { hub.sources.skipped(providerId, name, source, watch?.key, reason) }
-    }
+    override fun sourceSkipped(source: String, watch: WatchId?, reason: String) = Unit
 
-    override fun sourceSettings(source: String, watch: WatchId): SourceSettings? = read(null) { hub.sources.settings(providerId, name, source, watch.key) }
+    override fun sourceSettings(source: String, watch: WatchId): SourceSettings? = null
 
     override fun declareConditions(conditions: List<io.github.excusemi.pulsesquared.plugin.api.ConditionSpec>) {
         if (revoked) return
@@ -217,6 +189,19 @@ class AppPluginHost(
         if (revoked) return stopped
         return runCatching { hub.live.setCondition(providerId, id, value, validForMs) }.getOrElse { PluginResult.Failed(FailReason.INTERNAL, "not set") }.also {
             if (it is PluginResult.Failed && refused.add("condition $id ${it.reason}")) hub.log(this.id, "condition $id refused: ${it.message}")
+        }
+    }
+
+    override fun routineCall(name: String, json: String): PluginResult<String> {
+        if (revoked) return stopped
+        // Only a JS plugin's, checked against its manifest by the runtime.
+        if (user == null) return PluginResult.Failed(FailReason.NOT_SUPPORTED, "routines calls are for JS plugins")
+        return runCatching {
+            io.github.excusemi.pulsesquared.routine.live.PluginRoutineCalls.call(hub.context, providerId.value, name, json) { fact, value, ms ->
+                hub.live.setCondition(providerId, fact, value, ms)
+            }
+        }.getOrElse { PluginResult.Failed(FailReason.INTERNAL, "not taken") }.also {
+            if (it is PluginResult.Failed && refused.add("routine $name ${it.reason}")) hub.log(this.id, "$name refused: ${it.message}")
         }
     }
 
@@ -260,7 +245,7 @@ class AppPluginHost(
         when {
             skip != null -> skip
             fact == null -> PluginResult.Failed(FailReason.INVALID, "a chain of more than ${Events.MAX_DEPTH} reactions")
-            else -> routeOld(watch, notification, delivery, reasonOf(context), fact.id)
+            else -> asTrigger(watch, notification.title, notification.text, delivery, fact.id)
         }
     }
 
@@ -479,8 +464,6 @@ class AppPluginHost(
         private val ENGLISH = io.github.excusemi.pulsesquared.plugin.api.PluginLocale(listOf("en"))
 
         /** A plugin message in the App log's words (never its title). */
-        const val SUMMARY = "a notification"
-        const val MAX_KEY = 200
         /** The longest a `Delivery.NextConnection` write waits (its own limit). */
         const val MAX_KEEP_MS = 7 * 24 * 3_600_000L
 

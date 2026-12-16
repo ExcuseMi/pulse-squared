@@ -233,4 +233,22 @@ object ContextNames {
     const val TIME_ZONE = "timezone.time_zone"
 
     fun setting(key: String) = SETTING_PREFIX + key
+
+    /**
+     * A watch's value: when its last health log read was recorded, watch local time, ISO 8601 without offset
+     * ("2026-12-09T08:15:00"). Every `health.*` value is of that read. Since 0.4.28.
+     */
+    const val HEALTH_RECORDED_AT = "health.recorded_at"
+
+    /**
+     * The `health.*` values that count today. Of a read recorded on an earlier day ([HEALTH_RECORDED_AT]) they are not
+     * today's: the host gives none of them until the first read of today. Since 0.4.28.
+     */
+    val HEALTH_TODAY: Set<String> = setOf(
+        "health.steps_today", "health.kcal_today", "health.distance_m", "health.steps_by_hour",
+        "health.active_seconds", "health.active_minutes", "health.walk_seconds", "health.run_seconds", "health.cycle_seconds",
+        "health.sitting_seconds", "health.other_seconds",
+        "health.hr_rest", "health.hr_min", "health.hr_max",
+        "health.hr_by_slot", "health.hr_max_at", "health.hr_min_at", "health.hr_curve_max", "health.hr_curve_min",
+    )
 }

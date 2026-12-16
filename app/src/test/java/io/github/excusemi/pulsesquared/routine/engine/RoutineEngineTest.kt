@@ -1,0 +1,301 @@
+package io.github.excusemi.pulsesquared.routine.engine
+
+import io.github.excusemi.pulsesquared.routine.model.Arg
+import io.github.excusemi.pulsesquared.routine.model.Call
+import io.github.excusemi.pulsesquared.routine.model.ConditionCall
+import io.github.excusemi.pulsesquared.routine.model.ConditionDef
+import io.github.excusemi.pulsesquared.routine.model.Group
+import io.github.excusemi.pulsesquared.routine.model.Health
+import io.github.excusemi.pulsesquared.routine.model.Option
+import io.github.excusemi.pulsesquared.routine.model.Otherwise
+import io.github.excusemi.pulsesquared.routine.model.ParamSpec
+import io.github.excusemi.pulsesquared.routine.model.ParamType
+import io.github.excusemi.pulsesquared.routine.model.Part
+import io.github.excusemi.pulsesquared.routine.model.RefResolver
+import io.github.excusemi.pulsesquared.routine.model.Routine
+import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
+import io.github.excusemi.pulsesquared.routine.model.RoutineHealth
+import io.github.excusemi.pulsesquared.routine.model.Shape
+import io.github.excusemi.pulsesquared.routine.model.StepCall
+import io.github.excusemi.pulsesquared.routine.model.StepDef
+import io.github.excusemi.pulsesquared.routine.model.TriggerDef
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The engine with a fake clock: leads get their own minute, the late window, feeds republished, moved and removed,
+ * the claim, conditions that wait or skip and expire, mirrors, the first of several buzzing, and the records.
+ */
+class RoutineEngineTest {
+    private val min = 60_000L
+    private val t0 = 1_800_000_000_000L
+
+    private val rain = TriggerDef("js:weather/precipitation", "Rain", "", Group.WEATHER, Shape.MOMENT, lead = "before", tolerance = 90, params = listOf(
+        ParamSpec("kinds", "Kinds", ParamType.Enum(listOf(Option("any", "Any"), Option("rain", "Rain"), Option("snow", "Snow")), multi = true), default = Arg.Ids(listOf("any"))),
+        ParamSpec("before", "Before", ParamType.Duration(listOf(15, 30), multi = true), default = Arg.Ids(listOf("15"))),
+    ))
+    private val prayer = TriggerDef("js:prayer_times/prayer", "Prayer", "", Group.OTHER, Shape.MOMENT, lead = "before", lateMinutes = 15, params = listOf(
+        ParamSpec("before", "Before", ParamType.Duration(listOf(0, 10), multi = true), default = Arg.Ids(listOf("0"))),
+    ))
+    private val clock = TriggerDef("app:time/at", "At a time", "", Group.OTHER, Shape.MOMENT, lateMinutes = 10, retracts = false)
+    private val arrived = TriggerDef("app:places/arrived", "Arrived", "", Group.PLACES, Shape.EVENT)
+    private val note = TriggerDef("app:phone/notification", "Notification", "", Group.PHONE_NOTIFICATIONS, Shape.MIRROR)
+    private val message = StepDef("app:watch/message", "Message", watch = true)
+    private val fail = StepDef("app:test/fail", "Fail")
+    private val asleep = ConditionDef("app:sleep/asleep", "Asleep", "")
+    private val catalog = RoutineCatalog.of(listOf(rain, prayer, clock, arrived, note), listOf(asleep), listOf(message, fail))
+
+    private inner class Env : RoutineEnv {
+        var now = t0
+        var routines = listOf<Routine>()
+        val facts = HashMap<String, Boolean?>()
+        val sent = mutableListOf<Triple<String, StepContext, Boolean>>()
+        val retracted = mutableListOf<Occurrence>()
+        val lines = mutableListOf<String>()
+        var alarm: Long? = null
+        override fun now() = now
+        override fun routines() = routines
+        override val catalog = this@RoutineEngineTest.catalog
+        override fun health(r: Routine): Health = RoutineHealth.of(r, catalog, RefResolver.ANY)
+        override fun holds(call: Call, watch: String) = facts[call.key]
+        override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
+            if (def == fail) return StepOutcome.failed("nope")
+            sent += Triple(ctx.routine.id, ctx, ctx.silent)
+            return StepOutcome.done("sent", message = sent.size, alerted = !ctx.silent && !ctx.update)
+        }
+        override suspend fun retract(o: Occurrence) { retracted += o }
+        override fun schedule(at: Long?) { alarm = at }
+        override fun log(line: String) { lines += line }
+    }
+
+    private fun routine(id: String, trigger: TriggerDef, args: Map<String, Arg> = emptyMap(), on: Boolean = true, conditions: List<ConditionCall> = emptyList(),
+        otherwise: Otherwise? = null, steps: List<StepCall> = listOf(StepCall("s1", Call(message.key)))) =
+        Routine(id, on = on, trigger = Call(trigger.key, args), conditions = conditions, otherwise = otherwise, steps = steps)
+
+    private fun engine(vararg r: Routine): Pair<Env, RoutineEngine> {
+        val env = Env().apply { routines = r.toList() }
+        return env to RoutineEngine(env, MemoryRoutineState())
+    }
+
+    private fun spell(key: String, at: Long, kind: String = "rain") = Moment(key, at, attrs = mapOf("kinds" to listOf(kind)), values = mapOf("start" to at.toString()))
+
+    @Test fun eachLeadHasItsOwnMinute() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, mapOf("before" to Arg.Ids(listOf("15", "30")))))
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        assertEquals(t0 + 30 * min, env.alarm)
+        env.now = t0 + 30 * min; e.wake()
+        assertEquals(1, env.sent.size)
+        assertEquals(t0 + 45 * min, env.alarm)
+        env.now = t0 + 45 * min; e.wake()
+        assertEquals(2, env.sent.size)
+        assertEquals(listOf(30, 15), env.sent.map { it.second.occurrence.lead })
+        assertNull(env.alarm)
+    }
+
+    @Test fun lateWindowFiresThenMisses() = runBlocking {
+        val (env, e) = engine(routine("r1", prayer))
+        e.publish(prayer.key, listOf(Moment("prayer:dhuhr", t0 + 5 * min), Moment("prayer:asr", t0 + 20 * min)))
+        env.now = t0 + 24 * min; e.wake()
+        assertEquals("asr is 4 min late, inside 15", listOf(t0 + 20 * min), env.sent.map { it.second.occurrence.instant })
+        val ends = e.state.runs().map { it.end }.sorted()
+        assertEquals(listOf(RunEnd.FIRED, RunEnd.MISSED), ends)
+    }
+
+    @Test fun sameFeedAgainFiresOnceAndTwoInstantsFireTwice() = runBlocking {
+        val (env, e) = engine(routine("r1", prayer))
+        val feed = listOf(Moment("prayer:dhuhr", t0 + 10 * min), Moment("prayer:dhuhr", t0 + 70 * min))
+        e.publish(prayer.key, feed)
+        env.now = t0 + 10 * min; e.wake()
+        e.publish(prayer.key, feed)
+        e.wake()
+        assertEquals(1, env.sent.size)
+        env.now = t0 + 70 * min; e.publish(prayer.key, feed)
+        assertEquals("the same name at another instant is another occurrence", 2, env.sent.size)
+    }
+
+    @Test fun movedWithinToleranceIsTheSameAndBeyondIsNew() = runBlocking {
+        val (env, e) = engine(routine("r1", rain))
+        e.publish(rain.key, listOf(spell("s", t0 + 60 * min)))
+        e.publish(rain.key, listOf(spell("s", t0 + 80 * min)))
+        assertEquals("moved 20 min, within 90: one pending, due at its new time", listOf(t0 + 65 * min), e.state.occurrences(states = setOf(OccState.PENDING)).map { it.fireAt })
+        env.now = t0 + 65 * min; e.wake()
+        e.publish(rain.key, listOf(spell("s", t0 + 90 * min)))
+        e.wake()
+        assertEquals("refined after it fired: no second fire", 1, env.sent.size)
+    }
+
+    /** A time routine's time changed: its moment leaves the clock's feed, but what it sent stays on the watch. */
+    @Test fun anEditedTimeTakesNothingBack() = runBlocking {
+        val (env, e) = engine(routine("r1", clock))
+        e.publish(clock.key, listOf(Moment("time:08:00:d1", t0 + 10 * min)))
+        env.now = t0 + 10 * min; e.wake()
+        assertEquals(1, env.sent.size)
+        env.now = t0 + 12 * min
+        e.publish(clock.key, listOf(Moment("time:08:30:d1", t0 + 40 * min)))
+        assertEquals(emptyList<Occurrence>(), env.retracted)
+        assertEquals(OccState.FIRED, e.state.occurrences().single { it.source == "time:08:00:d1" }.state)
+        assertEquals("the new time is planned", listOf(t0 + 40 * min), e.state.occurrences(states = setOf(OccState.PENDING)).map { it.fireAt })
+    }
+
+    @Test fun movedOutOfTheFeedIsCancelledAndAFiredOneIsRetracted() = runBlocking {
+        val (env, e) = engine(routine("r1", rain))
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min), spell("b", t0 + 200 * min)))
+        env.now = t0 + 45 * min; e.wake()
+        e.publish(rain.key, emptyList())
+        assertEquals(listOf("a"), env.retracted.map { it.source })
+        assertEquals(OccState.CANCELLED, e.state.occurrences().single { it.source == "b" }.state)
+        assertNull(env.alarm)
+    }
+
+    @Test fun argsFilterTheFeed() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, mapOf("kinds" to Arg.Ids(listOf("snow")))), routine("r2", rain))
+        e.publish(rain.key, listOf(spell("a", t0 + 15 * min, "rain"), spell("b", t0 + 15 * min, "snow")))
+        assertEquals(listOf("r1:b", "r2:a", "r2:b"), env.sent.map { it.first + ":" + it.second.occurrence.source }.sorted())
+    }
+
+    @Test fun turningOnInsideTheLateWindowFires() = runBlocking {
+        val off = routine("r1", prayer, on = false)
+        val (env, e) = engine(off)
+        e.publish(prayer.key, listOf(Moment("prayer:dhuhr", t0)))
+        env.now = t0 + 5 * min; e.wake()
+        assertEquals(0, env.sent.size)
+        env.routines = listOf(off.copy(on = true)); e.replan()
+        assertEquals(1, env.sent.size)
+        env.routines = listOf(off.copy(on = false)); e.replan()
+        env.routines = listOf(off.copy(on = true)); e.replan()
+        assertEquals("fired once, never again", 1, env.sent.size)
+    }
+
+    @Test fun twoWakesAtOnceFireOnce() = runBlocking {
+        val env = Env().apply { routines = listOf(routine("r1", prayer)) }
+        val state = MemoryRoutineState()
+        val a = RoutineEngine(env, state)
+        val b = RoutineEngine(env, state)
+        a.publish(prayer.key, listOf(Moment("p", t0 + min)))
+        env.now = t0 + min
+        listOf(async { a.wake() }, async { b.wake() }, async { a.wake() }).awaitAll()
+        assertEquals(1, env.sent.size)
+    }
+
+    @Test fun heldWaitsThenFiresOnAChange() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
+        env.facts[asleep.key] = true
+        e.publish(rain.key, listOf(spell("a", t0 + 15 * min)))
+        assertEquals(0, env.sent.size)
+        val held = e.state.runs().single()
+        assertEquals(RunEnd.HELD, held.end)
+        assertEquals(Part.Condition(0), held.part)
+        assertEquals("condition:app:sleep/asleep", held.why)
+        assertEquals("rechecked at its deadline", t0 + 15 * min + 1, env.alarm)
+        env.now = t0 + 5 * min; env.facts[asleep.key] = false; e.wake()
+        assertEquals(1, env.sent.size)
+        assertEquals(listOf(RunEnd.FIRED, RunEnd.HELD), e.state.runs().map { it.end })
+    }
+
+    @Test fun heldUntilItsDeadlineExpires() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
+        env.facts[asleep.key] = true
+        e.publish(rain.key, listOf(spell("a", t0 + 15 * min)))
+        env.now = t0 + 16 * min; e.wake()
+        val expired = e.state.runs().first()
+        assertEquals(RunEnd.EXPIRED, expired.end)
+        assertEquals(Part.Condition(0), expired.part)
+        assertEquals(0, env.sent.size)
+    }
+
+    @Test fun unknownDoesNotHoldBack() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
+        e.publish(rain.key, listOf(spell("a", t0 + 15 * min)))
+        assertEquals(1, env.sent.size)
+    }
+
+    @Test fun anEventSkipsByDefault() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived, conditions = listOf(ConditionCall(Call(asleep.key)))))
+        env.facts[asleep.key] = false
+        e.fire(arrived.key, Fire("home", t0))
+        assertEquals(RunEnd.SKIPPED, e.state.runs().single().end)
+        env.facts[asleep.key] = true; e.wake()
+        assertEquals(0, env.sent.size)
+        e.fire(arrived.key, Fire("home", t0 + min))
+        assertEquals(1, env.sent.size)
+    }
+
+    @Test fun anEventMayWaitWhenAsked() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived, conditions = listOf(ConditionCall(Call(asleep.key))), otherwise = Otherwise.Wait(30)))
+        env.facts[asleep.key] = false
+        e.fire(arrived.key, Fire("home", t0))
+        assertEquals(t0 + 30 * min + 1, env.alarm)
+        env.now = t0 + 31 * min; e.wake()
+        assertEquals(listOf(RunEnd.EXPIRED, RunEnd.HELD), e.state.runs().map { it.end })
+    }
+
+    @Test fun mirrorUpdatesInPlaceAndEndsWhatWaits() = runBlocking {
+        val (env, e) = engine(routine("r1", note), routine("r2", note, conditions = listOf(ConditionCall(Call(asleep.key), not = true)), otherwise = Otherwise.Wait()))
+        env.facts[asleep.key] = true
+        e.fire(note.key, Fire("sbn:1", t0, values = mapOf("text" to "a")))
+        e.fire(note.key, Fire("sbn:1", t0 + min, values = mapOf("text" to "b")))
+        assertEquals(listOf(false, true), env.sent.map { it.second.update })
+        assertEquals("b", env.sent.last().second.values["text"])
+        assertEquals("an update is no new run", 1, e.state.runs("r1").size)
+        e.end(note.key, "sbn:1")
+        assertEquals(RunEnd.EXPIRED, e.state.runs("r2").first().end)
+        assertEquals("ended", e.state.runs("r2").first().why)
+        env.facts[asleep.key] = false; e.wake()
+        e.fire(note.key, Fire("sbn:1", t0 + 2 * min))
+        assertEquals("posted again after its removal: a new occurrence for both", 4, env.sent.size)
+    }
+
+    @Test fun ofSeveralAtOnceTheFirstBuzzes() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(asleep.key), not = true))),
+            routine("r2", prayer, args = mapOf("before" to Arg.Ids(listOf("10"))), conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
+        env.facts[asleep.key] = true
+        e.publish(rain.key, listOf(spell("a", t0 + 15 * min)))
+        e.publish(prayer.key, listOf(Moment("p", t0 + 10 * min)))
+        env.facts[asleep.key] = false; e.wake()
+        assertEquals(listOf(false, true), env.sent.map { it.third })
+    }
+
+    @Test fun brokenIsRecordedOncePerCause() = runBlocking {
+        val gone = routine("r1", arrived, steps = listOf(StepCall("s1", Call("js:gone/x"))))
+        val (env, e) = engine(gone)
+        e.fire(arrived.key, Fire("home", t0))
+        e.fire(arrived.key, Fire("home", t0 + min))
+        e.replan()
+        assertEquals(listOf(RunEnd.BROKEN), e.state.runs().map { it.end })
+        assertEquals("step:s1 provider_missing", e.state.runs().single().why)
+        assertEquals(0, env.sent.size)
+    }
+
+    @Test fun aFailedStepAndStopOnFail() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived, steps = listOf(StepCall("s1", Call(fail.key), stopOnFail = true), StepCall("s2", Call(message.key)))))
+        e.fire(arrived.key, Fire("home", t0))
+        val run = e.state.runs().single()
+        assertEquals(RunEnd.FAILED_STEP, run.end)
+        assertEquals(Part.Step("s1"), run.part)
+        assertEquals(listOf(false, null), run.steps.map { it.ok })
+        assertEquals(0, env.sent.size)
+    }
+
+    @Test fun rateGuard() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived))
+        repeat(8) { e.fire(arrived.key, Fire("home", t0 + it)) }
+        assertEquals(RoutineEngine.PER_MINUTE, env.sent.size)
+        assertEquals(2, e.state.runs().count { it.end == RunEnd.RATE })
+    }
+
+    @Test fun logLinesCarryIdsAndCodesOnly() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
+        env.facts[asleep.key] = true
+        e.publish(rain.key, listOf(Moment("spell:secret", t0 + 15 * min, values = mapOf("title" to "Private title"))))
+        env.facts[asleep.key] = false; e.wake()
+        assertTrue(env.lines.any { it.startsWith("Routine r1 n") && it.contains(": held (condition 1: app:sleep/asleep), occurrence ") })
+        assertFalse(env.lines.any { "Private" in it || "secret" in it })
+        assertTrue(e.state.runs().all { it.routine == "r1" })
+    }
+}

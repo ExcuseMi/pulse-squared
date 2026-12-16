@@ -54,6 +54,22 @@ class ResWords(private val context: Context) : Words {
         }
     }
 
+    @SuppressLint("DiscouragedApi") // keys of strings the code named with R.string when it stored the event
+    override fun stored(key: String, args: List<Any?>, english: String): String = runCatching {
+        val res = context.resources
+        fun id(k: String) = res.getIdentifier(k, "string", context.packageName)
+        val text = id(key).takeIf { it != 0 }?.let(res::getString) ?: return english
+        val values = args.map { a ->
+            when {
+                a is String && a.startsWith(io.github.excusemi.pulsesquared.log.EventText.REF) -> id(a.removePrefix(io.github.excusemi.pulsesquared.log.EventText.REF)).takeIf { it != 0 }?.let(res::getString) ?: return english
+                // Numbers come back from JSON as doubles: 3.0 is the slot 3 of a %d.
+                a is Double && a == Math.floor(a) -> a.toLong()
+                else -> a ?: ""
+            }
+        }
+        String.format(locale, text, *values.toTypedArray())
+    }.getOrDefault(english)
+
     override fun reason(text: String): String =
         io.github.excusemi.pulsesquared.i18n.NightWindowText.reason(context, text, io.github.excusemi.pulsesquared.utils.AppClock.hour24(context))
             ?: catalog.reason(text) ?: text

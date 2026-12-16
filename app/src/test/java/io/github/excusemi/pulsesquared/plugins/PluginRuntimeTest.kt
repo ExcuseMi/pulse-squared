@@ -68,14 +68,14 @@ class PluginRuntimeTest {
     }
 
     // Deleting a removed watch's data waits for the plugins to clean up (Home Assistant reads the watch's ids from its
-    // storage first), also a plugin that is off for that watch; a plugin built before 0.4.25 is not told.
+    // storage first), also a plugin that is off for that watch; a plugin of an older interface (0.4) does not load.
     @Test fun aForgottenWatchReachesEveryPluginAndIsWaitedFor() = runBlocking {
         val slow = Fake("slow") { if (it is WatchEvent.WatchForgotten) delay(300) }
         val old = Fake("old", apiVersion = "0.4.24")
         val rt = PluginRuntime(scope, hostFor = { mockk(relaxed = true) }, log = { n, l -> lines += "$n: $l" }, onFor = { _, _ -> false })
         rt.register(listOf(slow, old))
         assertTrue(rt.activate("slow"))
-        assertTrue(rt.activate("old"))
+        assertFalse(rt.activate("old"))
         val told = rt.dispatchAndWait(WatchEvent.WatchForgotten(w), 5_000)
         assertEquals(listOf("slow"), told)
         assertEquals(listOf<WatchEvent>(WatchEvent.WatchForgotten(w)), slow.seen.toList())

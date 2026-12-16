@@ -1,8 +1,6 @@
 package io.github.excusemi.pulsesquared.routines
 
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
-import io.github.excusemi.pulsesquared.providers.core.Trigger
-import io.github.excusemi.pulsesquared.providers.core.TriggerKind
 
 /** What a routine's row shows in its icon box: what a While routine sets, or what starts a When routine. */
 enum class RoutineIcon {
@@ -45,16 +43,6 @@ object RoutineIcons {
             }
             else -> RoutineIcon.SETTINGS
         }
-    }
-
-    /** A When routine by its trigger: the kind, else what its condition's or plugin trigger's key speaks of. */
-    fun ofTrigger(t: Trigger): RoutineIcon = when (t.kind) {
-        TriggerKind.WATCH_BUTTON -> RoutineIcon.BUTTON
-        TriggerKind.WATCH_CONNECTED, TriggerKind.WATCH_DISCONNECTED -> RoutineIcon.WATCH
-        TriggerKind.HOME_ENTERED, TriggerKind.HOME_LEFT, TriggerKind.AREA_ENTERED, TriggerKind.AREA_LEFT -> RoutineIcon.PLACE
-        TriggerKind.FELL_ASLEEP, TriggerKind.SLEEP_LEFT -> RoutineIcon.SLEEP
-        TriggerKind.WOKE_UP, TriggerKind.WAKEUP_ALARM_STOPPED, TriggerKind.AWAKE_CHECK_CONFIRMED, TriggerKind.AWAKE_CHECK_MISSED -> RoutineIcon.WAKE
-        TriggerKind.FACT_TRUE, TriggerKind.FACT_FALSE, TriggerKind.PROVIDER -> ofKey(t.param)
     }
 
     /** "js:weather/rain_within_15" is rain, "app:calendar/starts:work" a calendar; words of a plugin's key too ("battery_low"). */

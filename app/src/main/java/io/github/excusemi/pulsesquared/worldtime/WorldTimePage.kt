@@ -313,7 +313,7 @@ fun CityPicker(slot: Int, zones: WorldZones, nowMs: Long, initialQuery: String =
     SwScreen(stringResource(R.string.worldtime_slot, slot), onBack = onBack, scroll = false) {
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("worldtime-search"), singleLine = true,
             placeholder = { Text(stringResource(R.string.worldtime_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = null) } }) else null)
+            trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.settings2_clear)) } }) else null)
         if (shown.isEmpty()) { EmptyLine(stringResource(R.string.worldtime_none_found)); return@SwScreen }
         LazyColumn(Modifier.fillMaxSize().testTag("worldtime-list"), verticalArrangement = Arrangement.Top) {
             items(shown, key = { it.key }) { c ->

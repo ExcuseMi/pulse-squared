@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Routines page, a routine's page, the why page and the ideas. -->
+    <string name="rp_g_agenda">Calendar</string>
+    <string name="rp_g_weather">Weather</string>
+    <string name="rp_g_health">Health</string>
+    <string name="rp_g_places">Home and away</string>
+    <string name="rp_g_phone">Phone notifications</string>
+    <string name="rp_g_messages">Messages</string>
+    <string name="rp_g_watch">Watch</string>
+    <string name="rp_g_sleep">Sleep</string>
+    <string name="rp_g_other">Other</string>
+
+    <string name="rp_when">When %1$s</string>
+    <string name="rp_next">Next: %1$s</string>
+    <string name="rp_broken">Doesn\'t work</string>
+    <string name="rp_group_broken">%1$s, %2$d not working</string>
+    <string name="rp_search">Search routines</string>
+    <string name="rp_new">New routine</string>
+    <string name="rp_new_sub">Pick what starts it</string>
+    <string name="rp_ideas">Ideas</string>
+    <string name="rp_ideas_sub">Ready-made routines to start from</string>
+    <string name="rp_sent">Sent to the watch</string>
+    <string name="rp_sent_sub">Which routine sent what, and why</string>
+    <string name="rp_none">No routines yet. Start from an idea or make your own.</string>
+    <string name="rp_settings_kind">Watch settings kept a certain way</string>
+    <string name="rp_wake_sub">Wakes you with the watch</string>
+
+    <string name="rp_pick_trigger">What starts the routine?</string>
+    <string name="rp_kind_while">Keep watch settings a certain way</string>
+    <string name="rp_kind_while_sub">Light, face, sound: while something holds</string>
+
+    <string name="rp_title">Routine</string>
+    <string name="rp_off_line">Off: it does nothing until you turn it on</string>
+    <string name="rp_on_line">On</string>
+    <string name="rp_section_when">When</string>
+    <string name="rp_section_if">Only if</string>
+    <string name="rp_section_then">Then</string>
+    <string name="rp_section_about">This routine</string>
+    <string name="rp_section_recent">Recent</string>
+    <string name="rp_add_condition">Add a condition</string>
+    <string name="rp_add_step">Add a step</string>
+    <string name="rp_otherwise">If a condition does not hold</string>
+    <string name="rp_otherwise_wait">Wait until it does, while it is still of use</string>
+    <string name="rp_otherwise_skip">Skip this time</string>
+    <string name="rp_not">Turn around</string>
+    <string name="rp_more">More</string>
+    <string name="rp_name">Name</string>
+    <string name="rp_name_auto">None: the sentence above</string>
+    <string name="rp_watch">Watch</string>
+    <string name="rp_watch_all">All watches</string>
+    <string name="rp_delete">Delete routine</string>
+    <string name="rp_delete_ask">Delete this routine?</string>
+    <string name="rp_delete_body">It stops and is gone.</string>
+    <string name="rp_recent_none">Nothing yet</string>
+    <string name="rp_pick">pick</string>
+    <string name="rp_source_off_sub">Until then it is not known, and the routine goes ahead as if it holds</string>
+    <string name="rp_gone_ref">No longer found</string>
+    <string name="rp_values">Insert a value</string>
+    <string name="rp_unknown_value">Not a value of this moment: %1$s</string>
+    <string name="rp_settings_pick">Pick settings</string>
+    <plurals name="rp_settings_n">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <!-- Days: as a time trigger says them, and (n_) as a condition does. -->
+    <string name="rp_days_every">every day</string>
+    <string name="rp_days_weekdays">on weekdays</string>
+    <string name="rp_days_weekend">at the weekend</string>
+    <string name="rp_days_on">on %1$s</string>
+    <string name="rp_days_n_every">any day of the week</string>
+    <string name="rp_days_n_weekdays">Monday to Friday</string>
+    <string name="rp_days_n_weekend">the weekend</string>
+    <string name="rp_or">%1$s or %2$s</string>
+    <string name="rp_and">%1$s and %2$s</string>
+    <string name="rp_step_remove">Remove step</string>
+    <string name="rp_remove">Remove</string>
+
+    <string name="rp_p_ref_gone">%1$s: %2$s is no longer there</string>
+    <string name="rp_p_provider_off">%1$s is off</string>
+    <string name="rp_p_provider_missing">It needs a plugin that is not installed</string>
+    <string name="rp_missing_call">%1$s: %2$s</string>
+    <string name="rp_p_spec_gone">Its plugin no longer has this part</string>
+    <string name="rp_p_param_missing">Pick %1$s</string>
+    <string name="rp_p_param_bad">%1$s is not right: pick again</string>
+    <string name="rp_p_step_shape">This step does not go with what starts the routine</string>
+    <string name="rp_p_no_steps">It has no step yet</string>
+    <string name="rp_change_trigger">Choose another start</string>
+    <string name="rp_p_value_gone">%1$s uses %2$s, which this start does not give</string>
+    <string name="rp_fix_edit">Edit</string>
+    <string name="rp_add_place">Add a new place</string>
+    <string name="rp_add_calendar">Add a calendar</string>
+    <string name="rp_add_new">Add a new one</string>
+    <string name="rp_fix_pick">Pick</string>
+    <string name="rp_fix_turn_on">Turn on</string>
+    <string name="rp_fix_plugins">Plugins</string>
+    <string name="rp_broken_note">Doesn\'t work. Fix it here; once fixed it works again if it is on.</string>
+    <string name="rp_degraded_note">Partly works: it runs for the rest.</string>
+
+    <string name="rp_r_fired">Ran</string>
+    <string name="rp_r_held">Waiting until %1$s</string>
+    <string name="rp_r_skipped">Skipped: it was not true that %1$s</string>
+    <string name="rp_r_expired">Expired while waiting</string>
+    <string name="rp_r_missed">Missed: the phone could not run it in time</string>
+    <string name="rp_r_broken">Did not work</string>
+    <string name="rp_r_failed">A step failed</string>
+    <string name="rp_r_rate">Too often in one minute</string>
+    <string name="rp_r_deep">Too many reactions in a row</string>
+
+    <string name="rp_s_sent">Sent to the watch</string>
+    <string name="rp_s_queued">Kept for the next connection</string>
+    <string name="rp_s_paused">Notifications paused: in the list only</string>
+    <string name="rp_s_forwarded">Passed on to the watch</string>
+    <string name="rp_s_updated">Updated on the watch</string>
+    <string name="rp_s_done">Done</string>
+    <string name="rp_s_failed">Failed</string>
+    <string name="rp_s_not_run">Not run</string>
+    <string name="rp_s_no_watch">No watch to send to</string>
+    <string name="rp_s_gone">The notification was already gone</string>
+    <string name="rp_s_already">Already passed on</string>
+
+    <string name="rp_open_routine">Open the routine</string>
+    <!-- Over an App log line of a routine: its name now (the line keeps the ids). -->
+    <string name="rp_log_routine">Routine: %1$s</string>
+    <string name="rp_why_title">Why this happened</string>
+    <string name="rp_why_by">By routine</string>
+    <string name="rp_why_routine_gone">The routine is gone</string>
+    <string name="rp_why_trigger">What started it</string>
+    <string name="rp_why_conditions">Conditions that held</string>
+    <string name="rp_why_conditions_none">No conditions</string>
+    <string name="rp_why_steps">What it did</string>
+    <string name="rp_why_message">On the watch</string>
+    <string name="rp_why_result">Result</string>
+    <string name="rp_why_values">Details of the moment</string>
+    <string name="rp_why_gone">This record is gone</string>
+
+    <string name="rp_sent_none">Nothing sent yet</string>
+    <string name="rp_sent_by">%1$s, by %2$s</string>
+    <string name="rp_sent_queued">waiting for the watch</string>
+
+    <string name="rp_ideas_title">Ideas for routines</string>
+    <string name="rp_ideas_for">What %1$s can do for you</string>
+    <string name="rp_idea_made">You already have one</string>
+    <plurals name="rp_ideas_n">
+        <item quantity="one">%1$d ready-made routine</item>
+        <item quantity="other">%1$d ready-made routines</item>
+    </plurals>
+    <string name="rp_ideas_off">Each one starts off: turn it on on its page.</string>
+
+    <string name="rt_sg_calendar">Calendar reminder</string>
+    <string name="rt_sg_calendar_about">A message on the watch 10 min before an event starts</string>
+    <string name="rt_sg_calendar_title" translatable="false">{title}</string>
+    <string name="rt_sg_calendar_text" translatable="false">{time}, {location}</string>
+    <string name="rt_sg_phone">Phone notifications on the watch</string>
+    <string name="rt_sg_phone_about">Pass on the notifications of the apps you pick, not while you sleep</string>
+    <string name="rt_sg_battery">Watch battery low</string>
+    <string name="rt_sg_battery_about">A message when the watch battery runs low</string>
+    <string name="rt_sg_battery_title">Watch battery low</string>
+    <string name="rt_sg_battery_text">Charge it soon</string>
+    <string name="rt_sg_ntfy">ntfy messages</string>
+    <string name="rt_sg_ntfy_about">Messages of the topics you pick, not while you sleep</string>
+    <string name="rt_sg_ntfy_urgent">Urgent ntfy messages</string>
+    <string name="rt_sg_ntfy_urgent_about">Urgent messages, at night too, with the urgent pattern</string>
+    <string name="rt_sg_msg_title" translatable="false">{title}</string>
+    <string name="rt_sg_msg_text" translatable="false">{text}</string>
+    <string name="rt_sg_email">New email</string>
+    <string name="rt_sg_email_about">Who wrote and the subject, not while you sleep</string>
+    <string name="rt_sg_email_title" translatable="false">{from}</string>
+    <string name="rt_sg_email_text" translatable="false">{subject}</string>
+    <string name="rt_sg_plugin">Messages from %1$s</string>
+    <string name="rt_sg_plugin_about">What %1$s sends, as a message on the watch</string>
+</resources>

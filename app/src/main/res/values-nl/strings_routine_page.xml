@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rp_g_agenda">Agenda</string>
+    <string name="rp_g_weather">Weer</string>
+    <string name="rp_g_health">Gezondheid</string>
+    <string name="rp_g_places">Thuis en onderweg</string>
+    <string name="rp_g_phone">Telefoonmeldingen</string>
+    <string name="rp_g_messages">Berichten</string>
+    <string name="rp_g_watch">Horloge</string>
+    <string name="rp_g_sleep">Slaap</string>
+    <string name="rp_g_other">Overig</string>
+
+    <string name="rp_when">Als %1$s</string>
+    <string name="rp_next">Volgende: %1$s</string>
+    <string name="rp_broken">Werkt niet</string>
+    <string name="rp_group_broken">%1$s, %2$d werkt niet</string>
+    <string name="rp_search">Zoek in routines</string>
+    <string name="rp_new">Nieuwe routine</string>
+    <string name="rp_new_sub">Kies wat hem start</string>
+    <string name="rp_ideas">Ideeën</string>
+    <string name="rp_ideas_sub">Kant-en-klare routines om mee te beginnen</string>
+    <string name="rp_sent">Naar het horloge gestuurd</string>
+    <string name="rp_sent_sub">Welke routine wat stuurde, en waarom</string>
+    <string name="rp_none">Nog geen routines. Begin met een idee of maak er zelf een.</string>
+    <string name="rp_settings_kind">Instellingen van het horloge die zo blijven</string>
+    <string name="rp_wake_sub">Wekt je met het horloge</string>
+
+    <string name="rp_pick_trigger">Wat start de routine?</string>
+    <string name="rp_kind_while">Instellingen van het horloge zo houden</string>
+    <string name="rp_kind_while_sub">Licht, wijzerplaat, geluid: zolang iets klopt</string>
+
+    <string name="rp_title">Routine</string>
+    <string name="rp_off_line">Uit: hij doet niets tot je hem aanzet</string>
+    <string name="rp_on_line">Aan</string>
+    <string name="rp_section_when">Als</string>
+    <string name="rp_section_if">Alleen als</string>
+    <string name="rp_section_then">Dan</string>
+    <string name="rp_section_about">Deze routine</string>
+    <string name="rp_section_recent">Laatste keren</string>
+    <string name="rp_add_condition">Voorwaarde toevoegen</string>
+    <string name="rp_add_step">Stap toevoegen</string>
+    <string name="rp_otherwise">Als een voorwaarde niet klopt</string>
+    <string name="rp_otherwise_wait">Wachten tot het klopt, zolang het nog zin heeft</string>
+    <string name="rp_otherwise_skip">Deze keer overslaan</string>
+    <string name="rp_not">Omdraaien</string>
+    <string name="rp_more">Meer</string>
+    <string name="rp_name">Naam</string>
+    <string name="rp_name_auto">Geen: de zin hierboven</string>
+    <string name="rp_watch">Horloge</string>
+    <string name="rp_watch_all">Alle horloges</string>
+    <string name="rp_delete">Routine verwijderen</string>
+    <string name="rp_delete_ask">Deze routine verwijderen?</string>
+    <string name="rp_delete_body">Hij stopt en is weg.</string>
+    <string name="rp_recent_none">Nog niets</string>
+    <string name="rp_pick">kies</string>
+    <string name="rp_source_off_sub">Tot dan is het niet bekend, en gaat de routine door alsof het klopt</string>
+    <string name="rp_gone_ref">Niet meer gevonden</string>
+    <string name="rp_values">Waarde invoegen</string>
+    <string name="rp_unknown_value">Geen waarde van dit moment: %1$s</string>
+    <string name="rp_settings_pick">Instellingen kiezen</string>
+    <plurals name="rp_settings_n">
+        <item quantity="one">%1$d instelling</item>
+        <item quantity="other">%1$d instellingen</item>
+    </plurals>
+    <!-- Days: as a time trigger says them, and (n_) as a condition does. -->
+    <string name="rp_days_every">elke dag</string>
+    <string name="rp_days_weekdays">op werkdagen</string>
+    <string name="rp_days_weekend">in het weekend</string>
+    <string name="rp_days_on">op %1$s</string>
+    <string name="rp_days_n_every">een dag van de week</string>
+    <string name="rp_days_n_weekdays">maandag tot en met vrijdag</string>
+    <string name="rp_days_n_weekend">weekend</string>
+    <string name="rp_or">%1$s of %2$s</string>
+    <string name="rp_and">%1$s en %2$s</string>
+    <string name="rp_step_remove">Stap verwijderen</string>
+    <string name="rp_remove">Verwijderen</string>
+
+    <string name="rp_p_ref_gone">%1$s: %2$s is er niet meer</string>
+    <string name="rp_p_provider_off">%1$s staat uit</string>
+    <string name="rp_p_provider_missing">Hij heeft een plug-in nodig die er niet is</string>
+    <string name="rp_missing_call">%1$s: %2$s</string>
+    <string name="rp_p_spec_gone">Zijn plug-in heeft dit deel niet meer</string>
+    <string name="rp_p_param_missing">Kies %1$s</string>
+    <string name="rp_p_param_bad">%1$s klopt niet: kies opnieuw</string>
+    <string name="rp_p_step_shape">Deze stap past niet bij wat de routine start</string>
+    <string name="rp_p_no_steps">Hij heeft nog geen stap</string>
+    <string name="rp_change_trigger">Ander begin kiezen</string>
+    <string name="rp_p_value_gone">%1$s gebruikt %2$s, dat dit begin niet geeft</string>
+    <string name="rp_fix_edit">Aanpassen</string>
+    <string name="rp_add_place">Nieuwe plaats toevoegen</string>
+    <string name="rp_add_calendar">Agenda toevoegen</string>
+    <string name="rp_add_new">Nieuwe toevoegen</string>
+    <string name="rp_fix_pick">Kies</string>
+    <string name="rp_fix_turn_on">Aanzetten</string>
+    <string name="rp_fix_plugins">Plug-ins</string>
+    <string name="rp_broken_note">Werkt niet. Los het hier op; daarna werkt hij weer als hij aan staat.</string>
+    <string name="rp_degraded_note">Werkt deels: hij werkt voor de rest.</string>
+
+    <string name="rp_r_fired">Uitgevoerd</string>
+    <string name="rp_r_held">Wacht tot %1$s</string>
+    <string name="rp_r_skipped">Overgeslagen: het klopte niet dat %1$s</string>
+    <string name="rp_r_expired">Verlopen tijdens het wachten</string>
+    <string name="rp_r_missed">Gemist: de telefoon kon hem niet op tijd uitvoeren</string>
+    <string name="rp_r_broken">Werkte niet</string>
+    <string name="rp_r_failed">Een stap mislukte</string>
+    <string name="rp_r_rate">Te vaak in een minuut</string>
+    <string name="rp_r_deep">Te veel reacties na elkaar</string>
+
+    <string name="rp_s_sent">Naar het horloge gestuurd</string>
+    <string name="rp_s_queued">Bewaard voor de volgende verbinding</string>
+    <string name="rp_s_paused">Meldingen gepauzeerd: alleen in de lijst</string>
+    <string name="rp_s_forwarded">Doorgestuurd naar het horloge</string>
+    <string name="rp_s_updated">Bijgewerkt op het horloge</string>
+    <string name="rp_s_done">Gedaan</string>
+    <string name="rp_s_failed">Mislukt</string>
+    <string name="rp_s_not_run">Niet uitgevoerd</string>
+    <string name="rp_s_no_watch">Geen horloge om naar te sturen</string>
+    <string name="rp_s_gone">De melding was al weg</string>
+    <string name="rp_s_already">Al doorgestuurd</string>
+
+    <string name="rp_open_routine">Routine openen</string>
+    <!-- Over an App log line of a routine: its name now (the line keeps the ids). -->
+    <string name="rp_log_routine">Routine: %1$s</string>
+    <string name="rp_why_title">Waarom dit gebeurde</string>
+    <string name="rp_why_by">Door routine</string>
+    <string name="rp_why_routine_gone">De routine is weg</string>
+    <string name="rp_why_trigger">Wat hem startte</string>
+    <string name="rp_why_conditions">Voorwaarden die klopten</string>
+    <string name="rp_why_conditions_none">Geen voorwaarden</string>
+    <string name="rp_why_steps">Wat hij deed</string>
+    <string name="rp_why_message">Op het horloge</string>
+    <string name="rp_why_result">Uitkomst</string>
+    <string name="rp_why_values">Gegevens van het moment</string>
+    <string name="rp_why_gone">Dit verslag is weg</string>
+
+    <string name="rp_sent_none">Nog niets gestuurd</string>
+    <string name="rp_sent_by">%1$s, door %2$s</string>
+    <string name="rp_sent_queued">wacht op het horloge</string>
+
+    <string name="rp_ideas_title">Ideeën voor routines</string>
+    <string name="rp_ideas_for">Wat %1$s voor je kan doen</string>
+    <string name="rp_idea_made">Je hebt er al een</string>
+    <plurals name="rp_ideas_n">
+        <item quantity="one">%1$d kant-en-klare routine</item>
+        <item quantity="other">%1$d kant-en-klare routines</item>
+    </plurals>
+    <string name="rp_ideas_off">Elk begint uit: zet hem aan op zijn pagina.</string>
+
+    <string name="rt_sg_calendar">Herinnering voor afspraken</string>
+    <string name="rt_sg_calendar_about">Een bericht op het horloge 10 min voor een afspraak begint</string>
+    <string name="rt_sg_phone">Telefoonmeldingen op het horloge</string>
+    <string name="rt_sg_phone_about">Stuur de meldingen van de apps die je kiest door, niet terwijl je slaapt</string>
+    <string name="rt_sg_battery">Horlogebatterij bijna leeg</string>
+    <string name="rt_sg_battery_about">Een bericht als de batterij van het horloge bijna leeg is</string>
+    <string name="rt_sg_battery_title">Horlogebatterij bijna leeg</string>
+    <string name="rt_sg_battery_text">Laad hem binnenkort op</string>
+    <string name="rt_sg_ntfy">ntfy-berichten</string>
+    <string name="rt_sg_ntfy_about">Berichten van de onderwerpen die je kiest, niet terwijl je slaapt</string>
+    <string name="rt_sg_ntfy_urgent">Dringende ntfy-berichten</string>
+    <string name="rt_sg_ntfy_urgent_about">Dringende berichten, ook \'s nachts, met het dringende patroon</string>
+    <string name="rt_sg_email">Nieuwe e-mail</string>
+    <string name="rt_sg_email_about">Wie schreef en het onderwerp, niet terwijl je slaapt</string>
+    <string name="rt_sg_plugin">Berichten van %1$s</string>
+    <string name="rt_sg_plugin_about">Wat %1$s stuurt, als bericht op het horloge</string>
+</resources>

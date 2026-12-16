@@ -40,11 +40,14 @@ class LiveConditions(private val context: Context, private val watch: String) : 
             runCatching { AutoLightRunner.worn(app, watchCapabilities(app.appEntry().features()), nowMs) }.getOrNull()
         } else null
         val events = Events.events.value
-        // Woke up today: the latest end of sleep since midnight (Sleep under Places and phone); unknown with Sleep off.
-        val midnight = now.toLocalDate().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val wake = if (!on.sleep) null else Wake(events.firstOrNull {
-            it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STOPPED && it.actor.type == io.github.excusemi.pulsesquared.events.ActorType.PHONE
-        }?.createdAt?.takeIf { it >= midnight })
+        // Woke up: the morning's end of sleep after the night's sleep (Sleep under Places and phone), kept past midnight
+        // until the next night, never while asleep ([Wake.of]); unknown with Sleep off.
+        val wake = if (!on.sleep) null else Wake.of(events.filter {
+            (it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STOPPED || it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STARTED) &&
+                it.actor.type == io.github.excusemi.pulsesquared.events.ActorType.PHONE
+        }.map { (it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STARTED) to it.createdAt },
+            runCatching { io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow() }.getOrNull(),
+            runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull(), nowMs)
         val health = runCatching {
             io.github.excusemi.pulsesquared.ui.health.H5600Session.data?.let { io.github.excusemi.pulsesquared.watchvalues.HealthVariables.values(it) }
         }.getOrNull()
@@ -53,13 +56,15 @@ class LiveConditions(private val context: Context, private val watch: String) : 
             val goal = (v["health.step_goal"] as? Number)?.toLong()
             if (steps != null && goal != null && goal > 0) steps >= goal else null
         }
-        return ConditionsFacts.snapshot(now, free, on, events, places, dark, worn)
+        return ConditionsFacts.snapshot(now, free, on, events, places, dark, worn, Events.context.value)
             .copy(
                 facts = io.github.excusemi.pulsesquared.providers.core.FactStore.app.values(nowMs),
                 nowMs = nowMs,
                 nightSpans = runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull(),
                 nightRead = io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadNow(app),
                 wake = wake,
+                nightInMs = runCatching { io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, watch.takeIf { it.isNotBlank() })?.at
+                    ?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli() }.getOrNull(),
                 stepGoal = stepGoal,
                 sleepLeftMin = runCatching { io.github.excusemi.pulsesquared.sleepleft.SleepLeftLive.now(app)?.minutes }.getOrNull(),
             ).let { s -> if (on.sleep) s.copy(asleep = io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow()) else s }

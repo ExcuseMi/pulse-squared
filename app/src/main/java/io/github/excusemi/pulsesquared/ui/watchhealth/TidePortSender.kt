@@ -6,12 +6,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.events.Actor
-import io.github.excusemi.pulsesquared.events.EventField
 import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.events.Outcome
 import io.github.excusemi.pulsesquared.events.OutcomeStatus
-import io.github.excusemi.pulsesquared.log.EventText
 import io.github.excusemi.pulsesquared.tide.CustomStations
 import io.github.excusemi.pulsesquared.tide.NearPort
 import io.github.excusemi.pulsesquared.tide.WatchPortRules
@@ -82,7 +80,7 @@ class TidePortSender @Inject constructor(
         lastOk = false
         val request = runCatching {
             val actor = if (byUser) Actor.user() else Actor.app("Tide")
-            Events.request(EventKind.WATCH_COMMAND_REQUESTED, actor, mapOf(EventText.WHAT to EventField(context.getString(R.string.tide_port_what, station.name))),
+            Events.request(EventKind.WATCH_COMMAND_REQUESTED, actor, io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_port_what, station.name),
                 reason = if (byUser) io.github.excusemi.pulsesquared.events.UserRequests.REASON else null)
         }.getOrNull()
         val (ok, line) = try {

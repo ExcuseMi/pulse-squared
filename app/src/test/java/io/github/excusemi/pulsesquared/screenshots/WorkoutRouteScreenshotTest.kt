@@ -62,6 +62,15 @@ class WorkoutRouteScreenshotTest : ScreenshotTest() {
         out + inside + back
     })
 
+    /** The demo person's Sunday run (DemoMonth) with the phone's positions along it. */
+    private val demo = DemoMonth.workouts.first { it.workout.sport == 1 }
+    private val demoRoute = view(demo.workout, DemoMonth.route(demo))
+    private val demoPage = @androidx.compose.runtime.Composable {
+        WithWorkoutRoutes(on = true, openPlugin = {}) {
+            ActivitiesContent(ui(WorkoutDetail(demo.workout, demo.laps, demo.samples, demoRoute)), WorkoutEvents())
+        }
+    }
+
     private fun ui(d: WorkoutDetail) = WorkoutsUi(workouts = listOf(d.workout), selected = d, zone = ZoneOffset.UTC)
 
     private fun page(withRoute: Boolean, r: WorkoutView = route, on: Boolean = true) = @androidx.compose.runtime.Composable {
@@ -70,8 +79,8 @@ class WorkoutRouteScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun withRouteLight() = snap("workout_route", false, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo().assertIsDisplayed() }, content = page(true))
-    @Test fun withRouteDark() = snap("workout_route", true, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = page(true))
+    @Test fun withRouteLight() = snap("workout_route", false, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo().assertIsDisplayed() }, content = demoPage)
+    @Test fun withRouteDark() = snap("workout_route", true, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = demoPage)
 
     @Test fun walkLight() = snap("workout_route_walk", false, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = page(true, walk))
     @Test fun walkDark() = snap("workout_route_walk", true, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = page(true, walk))

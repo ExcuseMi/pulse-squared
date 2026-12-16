@@ -112,6 +112,8 @@ object WatchTime {
                 if (watch.isNotBlank()) runCatching { LocalDataStorage.put(app, "lastTimeSync_$watch", record.encode()) }
                 // The zone and the time of this sync: a connection that did not ask sends the time only when the zone changed ([io.github.excusemi.pulsesquared.time.ConnectionTime]).
                 if (watch.isNotBlank()) runCatching { LocalDataStorage.put(app, "lastTimeZone_$watch", "${io.github.excusemi.pulsesquared.ui.actions.zoneNow()}|${System.currentTimeMillis()}") }
+                // A change of the phone's clock so far is done for this watch ([PhoneClock]).
+                if (watch.isNotBlank()) runCatching { PhoneClock.synced(app, watch) }
             },
             log = { line, fallback -> if (fallback) AppLog.failure(LogSource.App, line) else AppLog.log(LogSource.App, line) },
         )

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perm_title">Permissions</string>
+    <string name="perm_settings_sub">What Android allows the app</string>
+    <plurals name="perm_settings_attention">
+        <item quantity="one">%d needs your OK</item>
+        <item quantity="other">%d need your OK</item>
+    </plurals>
+    <string name="perm_group_missing">Needed, not allowed</string>
+    <string name="perm_group_optional">Not needed now</string>
+    <string name="perm_group_allowed">Allowed</string>
+    <string name="perm_note">Allow asks Android, or opens its own page for it. The states update when you come back.</string>
+    <string name="perm_state_granted">Allowed</string>
+    <string name="perm_state_missing">Not allowed</string>
+    <string name="perm_state_not_needed">Not needed now</string>
+    <string name="perm_allow">Allow</string>
+    <string name="perm_notice_title">Android blocks something you use</string>
+    <string name="perm_notice_line">%1$s. Tap to allow it.</string>
+    <string name="perm_bluetooth">Nearby devices (Bluetooth)</string>
+    <string name="perm_bluetooth_why">Finds and connects the watch. Without it the watch cannot connect.</string>
+    <string name="perm_notifications">Show notifications</string>
+    <string name="perm_notifications_why">Shows the watch link, alarms and reminders. Without it they stay hidden.</string>
+    <string name="perm_full_screen">Full-screen alarm</string>
+    <string name="perm_full_screen_why">Shows the wake-up alarm over the lock screen. Without it the phone alarm is only a notification.</string>
+    <string name="perm_exact_alarm">Alarms and reminders</string>
+    <string name="perm_exact_alarm_why">Rings wake-up alarms and reminders at the exact minute. Without it they can be late.</string>
+    <string name="perm_notification_access">Notification access</string>
+    <string name="perm_notification_access_why">Reads phone notifications to send them to the watch. Without it none reach the watch.</string>
+    <string name="perm_activity">Physical activity</string>
+    <string name="perm_activity_why">Counts steps for the wake-up proof and senses driving and sleep. Without it these stay off.</string>
+    <string name="perm_location">Location</string>
+    <string name="perm_location_why">Places, sunset, tides and where the watch was last seen. Without it these do not work.</string>
+    <string name="perm_background_location">Location all the time</string>
+    <string name="perm_background_location_why">Notices arriving at home and your areas while the app is closed. Without it those routines do not start.</string>
+    <string name="perm_battery">Battery: unrestricted</string>
+    <string name="perm_battery_why">Keeps phone GPS workouts and the watch link running with the screen off. Without it Android may pause them.</string>
+    <string name="perm_health_connect">Health Connect access</string>
+    <string name="perm_health_connect_why">Shares steps, sleep and heart rate with other health apps. Without it nothing is shared.</string>
+    <string name="perm_sms">Send SMS</string>
+    <string name="perm_sms_why">Sends the text messages of your routines. Without it those steps fail.</string>
+    <string name="perm_calendar">Read calendars</string>
+    <string name="perm_calendar_why">Reads the phone\'s calendars you share, for reminders and the wake-up alarm. Without it only calendar links work.</string>
+    <string name="perm_tasker">Run Tasker tasks</string>
+    <string name="perm_tasker_why">Lets routines start your Tasker tasks. Without it those steps fail.</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_camera_why">Takes a photo from the watch button. Without it the button cannot take one.</string>
+    <string name="perm_install_apps">Install updates</string>
+    <string name="perm_install_apps_why">Installs a new version of the app when you tap Install. Without it updates cannot install.</string>
+    <string name="start_perm_title">Connect your watch</string>
+    <string name="start_perm_text">%1$s is needed to find and connect the watch. Anything else Android asks is optional: the app works without it, and Settings, Permissions allows it later.</string>
+    <string name="start_perm_denied">Without %1$s the watch cannot connect. Allow it to go on.</string>
+    <string name="start_perm_denied_settings">Android no longer asks for %1$s. Allow it on the app\'s page in Android settings, then come back.</string>
+    <string name="start_perm_open_settings">Open Android settings</string>
+</resources>

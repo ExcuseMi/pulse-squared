@@ -13,6 +13,27 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * What one history file holds, counted by SQLite: days with data (a day row, an hour or a heart rate sample) with
+ * their first and last date, nights, workouts and days with heart rate.
+ */
+data class HistoryCounts(
+    val days: Int,
+    val firstDay: String?,
+    val lastDay: String?,
+    val nights: Int,
+    val workouts: Int,
+    val hrDays: Int,
+) {
+    companion object {
+        private const val DATES = "(SELECT date FROM day UNION SELECT date FROM hour UNION SELECT date FROM hr_slot)"
+        const val QUERY = "SELECT (SELECT COUNT(*) FROM $DATES) AS days, (SELECT MIN(date) FROM $DATES) AS firstDay, " +
+            "(SELECT MAX(date) FROM $DATES) AS lastDay, (SELECT COUNT(*) FROM night) AS nights, " +
+            "(SELECT COUNT(*) FROM workout) AS workouts, " +
+            "(SELECT COUNT(*) FROM (SELECT date FROM hr_slot UNION SELECT date FROM day WHERE hrRest IS NOT NULL OR hrMax IS NOT NULL)) AS hrDays"
+    }
+}
+
 /** What one decoded transfer adds to the history. */
 class HistoryBatch(
     val days: List<DayRow>,
@@ -45,13 +66,16 @@ abstract class HistoryDao {
     }
 
     /**
-     * One LifeLog read into the history: as [upsert], but the energy of its hours is added to the stored hours ([HourKcal]),
-     * since a read carries only the energy slots since the read before.
+     * One LifeLog read into the history: as [upsert], but the steps and energy of its hours are added to the stored hours
+     * ([HourKcal]), since a read carries only the slots since the read before. Returns the nights of the batch as they
+     * were stored before (null: new), read in the same transaction.
      */
     @Transaction
-    open fun upsertRead(batch: HistoryBatch) {
-        val dates = batch.hours.filter { it.kcal != null }.map { it.date }.toSet()
-        upsert(HourKcal.added(batch, dates.associateWith { hoursOf(it) }, dates.associateWith { day(it)?.kcal }))
+    open fun upsertRead(batch: HistoryBatch): Map<String, NightRow?> {
+        val before = batch.nights.associate { it.date to night(it.date) }
+        val dates = batch.hours.filter { it.kcal != null || it.steps != null }.map { it.date }.toSet()
+        upsert(HourKcal.added(batch, dates.associateWith { hoursOf(it) }, dates.associateWith { day(it) }))
+        return before
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putSpo2(rows: List<Spo2Row>)
@@ -143,6 +167,7 @@ abstract class HistoryDao {
     @Query("DELETE FROM route_point WHERE timeMs >= :fromMs AND timeMs <= :toMs") abstract fun clearRoutePoints(fromMs: Long, toMs: Long)
     @Query("DELETE FROM route_point") abstract fun clearAllRoutePoints()
     @Query("SELECT COUNT(*) FROM route_point") abstract fun routePointCount(): Int
+    @Query(HistoryCounts.QUERY) abstract fun counts(): HistoryCounts
     @Query("DELETE FROM workout WHERE startMs = :startMs AND sport = :sport") abstract fun deleteWorkoutRow(startMs: Long, sport: Int)
 
     /** The phone positions of [w] ([WorkoutRoute.window]); empty when it has no end. */
@@ -373,6 +398,42 @@ abstract class HistoryDb : RoomDatabase() {
                 app.deleteDatabase(f)
             }
             return bytes
+        }
+
+        /**
+         * What history [files] (of the app's files) hold together, for Removed watches. Throws when a file cannot be
+         * read (never counted as empty). Blocking.
+         */
+        fun countsOf(context: Context, files: Collection<String>): io.github.excusemi.pulsesquared.watch.RemovedWatchData.History {
+            val app = context.applicationContext
+            val present = app.databaseList().toSet()
+            return files.filter { it in present }.fold(io.github.excusemi.pulsesquared.watch.RemovedWatchData.History()) { sum, f ->
+                val c = open(app, f).dao().counts()
+                sum +io.github.excusemi.pulsesquared.watch.RemovedWatchData.History(c.days, c.firstDay, c.lastDay, c.nights, c.workouts, c.hrDays)
+            }
+        }
+
+        /** Every row of history file [name], one of the app's files ([Context.databaseList]); null when it cannot be read. Blocking. */
+        fun snapshotOf(context: Context, name: String): HistorySnapshot? {
+            val app = context.applicationContext
+            if (name !in app.databaseList()) return HistorySnapshot()
+            return runCatching { open(app, name).dao().snapshot() }.getOrNull()
+        }
+
+        /**
+         * The rows of file [from] that file [to] lacks ([HistorySnapshot.missingFrom]) into [to], in one transaction:
+         * none of [to]'s rows changes. How many rows. Blocking.
+         */
+        fun mergeMissing(context: Context, from: String, to: String): Int {
+            val app = context.applicationContext
+            val source = snapshotOf(app, from) ?: error("$from cannot be read")
+            val db = open(app, to)
+            // Read and written in one transaction: a read storing meanwhile is not laid over.
+            return db.runInTransaction<Int> {
+                val missing = source.missingFrom(db.dao().snapshot())
+                if (missing.rowCount() > 0) db.dao().restore(missing, replace = false)
+                missing.rowCount()
+            }
         }
 
         /** Every row of [from] into [to], as a new read would lay it ([HistoryDao.restore]); how many rows. */

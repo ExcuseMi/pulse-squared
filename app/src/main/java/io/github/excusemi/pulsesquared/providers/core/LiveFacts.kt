@@ -27,13 +27,28 @@ import kotlinx.coroutines.launch
  * (which, debounced, rechecks the rules), and a fact going stale is told at its time while the app runs.
  */
 object LiveFacts {
+    /** The CONDITION_CHANGED field of what the provider said before (a routine fires on a real turn only). */
+    const val SAID = "said_before"
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var timer: Job? = null
     @Volatile private var installed = false
 
-    fun install(store: FactStore = FactStore.app) {
+    /** Where the facts are kept across a restart ([FactStore.restore]). */
+    const val KEPT = "provider_facts"
+
+    /** [keep]: where the facts are kept across a restart (the app's store); null: not kept. */
+    fun install(store: FactStore = FactStore.app, keep: io.github.excusemi.pulsesquared.watch.KeyValueStore? = null) {
         if (installed) return
         installed = true
+        keep?.let { kv ->
+            val saved = runCatching { FactStore.decode(kv.get(KEPT)) }.getOrDefault(emptyList())
+            if (saved.isNotEmpty()) {
+                store.restore(saved)
+                AppLog.log(LogSource.App, "Facts: ${saved.size} kept from before the start (${saved.count { it.current(System.currentTimeMillis()) != null }} still valid)")
+            }
+            store.onKept = { all -> runCatching { kv.put(KEPT, FactStore.encode(all)) } }
+        }
         store.onChange = { changes ->
             changes.forEach { ch ->
                 AppLog.log(LogSource.App, line(ch))
@@ -41,6 +56,8 @@ object LiveFacts {
                     Events.emit(EventKind.CONDITION_CHANGED, Actor.app(), mapOf(
                         "key" to EventField(ch.key),
                         "value" to EventField(word(ch.value)),
+                        // What the provider said last (also before a stale gap or the app's start): a trigger fires on a real turn only.
+                        SAID to EventField(word(ch.said)),
                     ), watch = "")
                 }
             }
@@ -110,12 +127,12 @@ object FactUse {
     }
 
     /**
-     * The fact keys used by any rule on any watch, and by the trigger of a binding that is on ("Rain within 15 min:
+     * The fact keys used by any rule on any watch, and by the routines that are on ("Rain within 15 min turns
      * yes"). Reads the whole store: not on the main thread, not often.
      */
     fun used(context: Context): Set<String> = runCatching {
         val kv = AppStores.LocalKeyValueStore(context.applicationContext)
-        keys(kv.keys().filter { it.startsWith("when.") && !it.substringBefore('@').endsWith(".state") }.mapNotNull { kv.get(it) }) + bindingFacts(context) + whileFacts(kv)
+        keys(kv.keys().filter { it.startsWith("when.") && !it.substringBefore('@').endsWith(".state") }.mapNotNull { kv.get(it) }) + routineFacts(context) + whileFacts(kv)
     }.getOrDefault(emptySet())
 
     /** The facts of the While routines' cases that are on, on any watch. */
@@ -127,10 +144,16 @@ object FactUse {
         }.toSet()
     }.getOrDefault(emptySet())
 
-    /** The facts of the bindings' triggers that are on (a fact turning yes or no). */
-    private fun bindingFacts(context: Context): Set<String> = runCatching {
-        BindingStore(AppStores.watchStore(context.applicationContext)).all()
-            .filter { it.on && (it.trigger.kind == TriggerKind.FACT_TRUE || it.trigger.kind == TriggerKind.FACT_FALSE) }.map { it.trigger.param }.toSet()
+    /**
+     * The facts the routines that are on use: a "fact turned" trigger's facts and every condition's key (a provider's
+     * fact is a condition under its own key; the calendars' "in an event" names the calendar provider).
+     */
+    private fun routineFacts(context: Context): Set<String> = runCatching {
+        val B = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
+        io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context).all.value.filter { it.on }.flatMap { r ->
+            val turned = if (r.trigger.key == B.FACT) r.trigger.arg(B.FACT_PARAM)?.texts.orEmpty() else emptyList()
+            turned + r.conditions.map { it.call.key }
+        }.toSet()
     }.getOrDefault(emptySet())
 
     /** Whether a rule uses a fact of [provider]. */
@@ -142,7 +165,12 @@ object FactUse {
      * plugin may be off, or not loaded yet).
      */
     fun gone(key: String, registry: ProviderRegistry = ProviderRegistry.app): Boolean =
-        key.startsWith("app:") && registry.provider(SourceKeys.provider(key)) == null
+        key.startsWith("app:") && key !in builtinConditions && registry.provider(SourceKeys.provider(key)) == null
+
+    /** The routines' own conditions ("app:places/at", "app:sleep/asleep"): in the app, though no provider declares them. */
+    private val builtinConditions: Set<String> by lazy {
+        runCatching { io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines({ "" }).conditions().map { it.key }.toSet() }.getOrDefault(emptySet())
+    }
 
     /** Fact [key]'s name, its plugin on or off ("Rain within 15 min"); null where the app knows no such condition. */
     fun label(key: String, registry: ProviderRegistry = ProviderRegistry.app): String? =

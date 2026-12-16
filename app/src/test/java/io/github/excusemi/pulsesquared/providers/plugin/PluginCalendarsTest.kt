@@ -10,15 +10,10 @@ import io.github.excusemi.pulsesquared.plugin.jsruntime.CalEvent
 import io.github.excusemi.pulsesquared.plugin.jsruntime.CalendarInfo
 import io.github.excusemi.pulsesquared.plugin.jsruntime.CalendarSource
 import io.github.excusemi.pulsesquared.plugin.jsruntime.SharedCalendars
-import io.github.excusemi.pulsesquared.plugins.TestSources
+import io.github.excusemi.pulsesquared.plugins.TestMem
 import io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData
 import io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarFacts
 import io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarProvider
-import io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarSetup
-import io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderEngine
-import io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderEnv
-import io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderNote
-import io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderStore
 import io.github.excusemi.pulsesquared.providers.core.ProviderId
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import java.io.File
@@ -76,9 +71,8 @@ class PluginCalendarsTest {
             assertEquals(listOf("js:rota.shifts:e1", "p1", "js:rota.shifts:t1"), day.map { it.id })
             assertTrue(day.single { it.id.endsWith("t1") }.todo)
             assertEquals(listOf("js:rota.shifts:l1"), shared.events(ms(0, d = 4), ms(0, d = 5), setOf("js:rota.shifts")).map { it.id })
-            // The calendar becomes a source of Calendars and gets the "In an event of" fact.
+            // The calendar gets the "In an event of" fact.
             val p = CalendarProvider.provider(shared.calendars())
-            assertTrue(p.sources.any { it.id == "js:rota.shifts" && it.name == "Shifts" })
             assertTrue(p.conditions.any { it.id == CalendarFacts.id("js:rota.shifts") })
             assertEquals(true, CalendarFacts.of(day, "js:rota.shifts", ms(8)).first)
             assertEquals("a to-do is not busy", false, CalendarFacts.of(day, "js:rota.shifts", ms(15, 30)).first)
@@ -124,39 +118,5 @@ class PluginCalendarsTest {
         repeat(CalendarEvent.MAX_CALENDARS) { assertTrue(c.publish(ha, "HA", "c$it", "C", emptyList(), 0) is PluginResult.Ok) }
         assertEquals(FailReason.INVALID to "at most ${CalendarEvent.MAX_CALENDARS} calendars", reason(c.publish(ha, "HA", "one_more", "C", emptyList(), 0)))
         assertTrue(c.of(rota).isEmpty())
-    }
-
-    @Test fun aReminderComesFromAPluginsCalendar() {
-        val c = cals()
-        val start = ms(15)
-        c.publish(rota, "Rota", "shifts", "Shifts", listOf(CalendarEvent("late", "Late shift", start, ms(23))), ms(6))
-        val kv = TestSources.Mem()
-        ReminderStore(WatchStore(kv)).saveSetup("W1", "js:rota.shifts", CalendarSetup(on = true, leads = listOf(10)))
-        val sent = mutableListOf<ReminderNote>()
-        val lines = mutableListOf<String>()
-        var now = start - 10 * 60_000L
-        val env = object : ReminderEnv {
-            override fun now() = now
-            override fun zone(): ZoneId = zone
-            override fun calendars() = c
-            override fun snapshot(watch: String) = ConditionsSnapshot(LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone), FreeKind.WORK, false, false, setOf("home"), worn = true)
-            override fun showsNotifications(watch: String) = true
-            override fun connected(watch: String) = true
-            override suspend fun send(watch: String, n: ReminderNote, kindCalendar: Boolean): String? { sent += n; return null }
-            override fun notifyPhone(watch: String, calendar: String, key: String, n: ReminderNote): String? = null
-            override fun quiet(watch: String, ms: Long): Boolean? = null
-            override fun log(line: String) { lines += line }
-        }
-        runBlocking { ReminderEngine(ReminderStore(WatchStore(kv)), WhenStore(WatchStore(kv)), env).check(listOf("W1")) }
-        val n = sent.single()
-        assertEquals("Late shift", n.title)
-        assertTrue(lines.toString(), lines.any { it.startsWith("Calendar reminders (W1, Shifts): event at 15:00 sent to the watch") })
-        // Its plugin off: no reminder from it.
-        running.clear()
-        sent.clear()
-        now += 60_000L
-        runBlocking { ReminderEngine(ReminderStore(WatchStore(kv)), WhenStore(WatchStore(kv)), env).check(listOf("W1")) }
-        assertTrue(sent.isEmpty())
-        assertNull(c.calendars().firstOrNull())
     }
 }

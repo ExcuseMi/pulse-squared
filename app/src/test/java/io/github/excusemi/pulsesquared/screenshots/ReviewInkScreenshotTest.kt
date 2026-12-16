@@ -33,7 +33,7 @@ class ReviewInkScreenshotTest : ScreenshotTest() {
     }
 
     private fun ring(name: String, dark: Boolean) = snap(name, dark) {
-        WakeUpAlarmContent(WakeState.Ringing(alarm, alarm, WakeUpProof.WatchButton(3, 1), 2, false, 0), "06:45", watchConnected = false)
+        WakeUpAlarmContent(WakeState.Ringing(alarm, alarm, WakeUpProof.WatchButton(3, 1), 2, false, 0), "06:45", watchConnected = false, now = java.time.ZonedDateTime.parse("2026-11-27T06:47:00+01:00[Europe/Amsterdam]"))
     }
 
     @Test fun rowsLight() = snap("review_ink_rows", false) { Rows() }

@@ -39,7 +39,10 @@ internal object H5600Session {
     @Volatile
     var onDownloaded: ((watch: String) -> Unit)? = null
 
-    /** Called with every stored transfer and the key of the watch it came from: that watch's health history keeps it. */
+    /**
+     * Called with every stored transfer as it came from the watch (its own slots only, not laid over the stored day) and
+     * the key of the watch it came from: that watch's health history adds it.
+     */
     @Volatile
     var onStored: ((StepCounterData, watch: String) -> Unit)? = null
 
@@ -63,16 +66,22 @@ internal object H5600Session {
     /** The last transfer of the watch [key] (several watches: any watch's, not only the connected one's). */
     fun dataOf(key: String): StepCounterData? = io.github.excusemi.pulsesquared.watch.StoredValue.valueFor(stored[key], key)
 
+    /** When the last transfer of the watch [key] was stored in this process (any reader); null for none. */
+    fun storedAtOf(key: String): Long? = stored[key]?.atMs?.takeIf { it > 0L }
+
     /** Keeps [value] as the transfer of the watch with key [w] (taken when its read started); the plugins read it after. */
-    private fun put(value: StepCounterData?, w: String) {
+    private fun put(value: StepCounterData?, w: String, fresh: StepCounterData? = value) {
         val now = System.currentTimeMillis()
         if (value == null) stored.remove(w) else stored[w] = io.github.excusemi.pulsesquared.watch.StoredValue(value, w, now, confirmed = true)
         storedAtMs = if (value != null) now else 0L
-        _stored.value = _stored.value + 1
-        if (value != null) {
-            onStored?.invoke(value, w)
-            onDownloaded?.invoke(w)
+        // The history write starts before the count moves: a reader of the count that waits for
+        // [io.github.excusemi.pulsesquared.history.HistoryStore.settled] gets this read's hours, not the read's before.
+        try {
+            if (value != null) onStored?.invoke(fresh ?: value, w)
+        } finally {
+            _stored.value = _stored.value + 1
         }
+        if (value != null) onDownloaded?.invoke(w)
     }
 
     /**
@@ -97,7 +106,7 @@ internal object H5600Session {
         val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { dayMergerOf?.invoke(fresh, watch) ?: dayMerger(fresh) }.getOrDefault(fresh)
         }
-        put(merged, watch)
+        put(merged, watch, fresh)
         // A workout started in the app counts the new heart rate slots (a read brings only the ones since the last).
         runCatching { io.github.excusemi.pulsesquared.zones.LiveZones.onHeartRateSlots(fresh.h5600?.heartRateSlots.orEmpty()) }
         return merged

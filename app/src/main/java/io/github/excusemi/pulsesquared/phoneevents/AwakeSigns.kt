@@ -8,6 +8,8 @@ enum class AwakeSign(val basis: String, val text: String) {
     WATCH_BUTTON(AwakeSigns.BASIS_WATCH_BUTTON, "watch button pressed"),
     PHONE_USED(AwakeSigns.BASIS_PHONE_USED, "phone in use"),
     WATCH_STEPS(AwakeSigns.BASIS_WATCH_STEPS, "steps on the watch"),
+    WAKE_UP(AwakeSigns.BASIS_WAKE_UP, "the wake-up alarm"),
+    NIGHT_READ(AwakeSigns.BASIS_NIGHT_READ, "the watch's night read"),
 }
 
 /**
@@ -34,7 +36,21 @@ class AwakeSigns(
     private val zone: () -> java.time.ZoneId = java.time.ZoneId::systemDefault,
     /** [atMs] is outside the bedtime hours ([SleepDetector.bedtimeHours]): an asleep started then ends at the first steps. */
     private val outsideBedtime: (Long) -> Boolean = { false },
+    /** The watch's heart rate in the minutes before [it] (ms) ([SleepDetector.recent]); null: none. */
+    private val heartAt: (Long) -> HeartRateNow? = { null },
+    /** When the Sleep API last said asleep ([SleepDetector.lastAsleepMs]); null: not in this process. */
+    private val lastAsleepReadingMs: () -> Long? = { null },
 ) {
+    /** A watch's health read: when, and the steps it added (null: not known, a day's total with none before it). */
+    data class Read(val atMs: Long, val steps: Long?)
+
+    /** The last health read of any watch ([SleepDetector] vetoes asleep while it shows the person moving); null: none. */
+    @Volatile var lastRead: Read? = null
+        private set
+
+    /** Per watch: the day (its start, ms) and the day's steps of its last read, so a read with the total alone gives what it added. */
+    private val lastTotal = HashMap<String?, Pair<Long, Long>>()
+
     /** Keeps the last activity across a restart (phone use leaves no event to seed it from); set at the app's start. */
     @Volatile var keep: ((Long) -> Unit)? = null
 
@@ -62,6 +78,39 @@ class AwakeSigns(
         wake(AwakeSign.PHONE_USED)
     }
 
+    /**
+     * The wake-up alarm proved the person awake at [atMs] ([why]: its proof done, "I'm awake", a sign in its check): the
+     * one way out of asleep while it runs, as [SleepDetector] leaves the readings out then.
+     */
+    @Synchronized
+    fun proven(why: String, atMs: Long) {
+        active(atMs)
+        wake(AwakeSign.WAKE_UP, why)
+    }
+
+    /**
+     * A watch's night record was read at [atMs]: the person woke at [wokeMs]. A wake-up in the past, after the asleep
+     * now started and with no asleep reading of the Sleep API after it, ends asleep at once: the watch saw the night
+     * end. A record of a night before this asleep, or a wake-up not yet past, changes nothing.
+     */
+    @Synchronized
+    fun nightRead(wokeMs: Long, atMs: Long) {
+        if (!asleepNow() || wokeMs > atMs) return
+        val start = startedMs() ?: return
+        if (wokeMs <= start) return
+        val asleepAfter = runCatching(lastAsleepReadingMs).getOrNull()?.takeIf { it > wokeMs }
+        if (asleepAfter != null) {
+            log("Sleep: the watch's night read says woke at ${hmz(wokeMs)}, still asleep: the phone's sleep detection said asleep at ${hmz(asleepAfter)}")
+            return
+        }
+        active(wokeMs)
+        wake(AwakeSign.NIGHT_READ, line = "Awake: the watch's night read says woke at ${hmz(wokeMs)} (read at ${hmz(atMs)}, asleep since ${hmz(start)})")
+    }
+
+    /** The phone was in use until [atMs] (its screen went off): activity, no wake-up by itself. */
+    @Synchronized
+    fun phoneLeft(atMs: Long) = active(atMs)
+
     /** The phone's activity recognition saw it move (walking, in a vehicle ...) at [atMs]: activity, no wake-up by itself. */
     @Synchronized
     fun moved(atMs: Long) = active(atMs)
@@ -71,11 +120,18 @@ class AwakeSigns(
      * day's steps) on the first read of a day, both null for a read with no new steps. While asleep only steps walked
      * after the asleep started count: the first read after the start is the baseline (its steps may be from before),
      * later reads of that watch add up, and a day's first read counts only when the asleep started before that day.
-     * [WAKE_STEPS] of them end it. Steps that do not count are no activity either.
+     * [WAKE_STEPS] of them end it. Steps that do not count are no activity either. A read with [MOVED_STEPS] or more and
+     * the watch's heart rate awake ([heartAt]) ends it at once, the first read after the start too: the person is up.
+     * A read with the day's total alone (the first after a restart) adds what is over that watch's read before ([seedRead]).
      */
     @Synchronized
     fun stepsRead(added: Long?, today: Long?, atMs: Long, watch: String? = null) {
-        val n = (added ?: today ?: 0L).coerceAtLeast(0)
+        val day = dayStart(atMs)
+        val prior = lastTotal[watch]?.takeIf { it.first == day }?.second
+        val add = added ?: if (today != null && prior != null) (today - prior).coerceAtLeast(0) else null
+        if (today != null) lastTotal[watch] = day to today
+        lastRead = Read(atMs, add ?: if (today == null) 0L else null)
+        val n = (add ?: today ?: 0L).coerceAtLeast(0)
         val start = if (asleepNow()) startedMs() else null
         if (start == null || atMs <= start) {
             if (n >= MOVED_STEPS) active(atMs)
@@ -84,11 +140,20 @@ class AwakeSigns(
         // An asleep that started outside the bedtime hours is doubtful: any steps since it, even in the first read, end it.
         val evening = outsideBedtime(start)
         val counts = when {
-            added != null -> baseline[watch] == start || evening
-            today != null -> start < dayStart(atMs)
+            add != null -> baseline[watch] == start || evening
+            today != null -> start < day
             else -> false
         }
         baseline[watch] = start
+        // Steps with a heart rate awake: walking about, whatever the Sleep API says.
+        if (n >= MOVED_STEPS && (add != null || counts)) {
+            val hr = runCatching { heartAt(atMs) }.getOrNull()
+            if (hr != null && SleepDetector.heart(hr) == SleepDetector.Heart.AWAKE) {
+                active(atMs)
+                wake(AwakeSign.WATCH_STEPS, "$n steps and heart rate ${hr.bpm} bpm (resting ${hr.restingBpm ?: SleepDetector.DEFAULT_RESTING}) in the read at ${hmz(atMs)}, asleep since ${hmz(start)}")
+                return
+            }
+        }
         if (!counts || n == 0L) return
         if (n >= MOVED_STEPS) active(atMs)
         if (stepsOf != start) { stepsOf = start; steps = 0 }
@@ -96,9 +161,23 @@ class AwakeSigns(
         if (steps >= (if (evening) MOVED_STEPS else WAKE_STEPS)) wake(AwakeSign.WATCH_STEPS, "$steps steps since asleep at ${hm(start)}")
     }
 
+    private fun hmz(ms: Long): String = java.time.Instant.ofEpochMilli(ms).atZone(zone()).toLocalTime()
+        .let { io.github.excusemi.pulsesquared.utils.HhMm.of(it.hour, it.minute) }
+
     private fun dayStart(atMs: Long): Long {
         val z = zone()
         return java.time.Instant.ofEpochMilli(atMs).atZone(z).toLocalDate().atStartOfDay(z).toInstant().toEpochMilli()
+    }
+
+    /**
+     * The last health read of [watch] from before this process (the event history): its day's total, so the first read
+     * after a restart gives what it added, and the last read (the newest of all watches) for [SleepDetector]. Newest
+     * first: a read of this process or a newer one seeded before is kept.
+     */
+    @Synchronized
+    fun seedRead(added: Long?, today: Long?, atMs: Long, watch: String? = null) {
+        if (today != null && !lastTotal.containsKey(watch)) lastTotal[watch] = dayStart(atMs) to today
+        if ((lastRead?.atMs ?: Long.MIN_VALUE) < atMs) lastRead = Read(atMs, added ?: if (today == null) 0L else null)
     }
 
     /** Activity known from before this process (the event history): the latest counts. */
@@ -113,13 +192,13 @@ class AwakeSigns(
         onActive()
     }
 
-    private fun wake(sign: AwakeSign, detail: String? = null) {
+    private fun wake(sign: AwakeSign, detail: String? = null, line: String? = null) {
         if (!asleepNow()) return
         val start = startedMs()
         stepsOf = null
         steps = 0
         post(EventKind.SLEEP_STOPPED, mapOf(PhoneEventKinds.BASIS to EventField(sign.basis)))
-        log("Awake: ${sign.text}" + (detail?.let { " ($it)" } ?: start?.let { " (asleep since ${hm(it)})" } ?: ""))
+        log(line ?: "Awake: ${sign.text}" + (detail?.let { " ($it)" } ?: start?.let { " (asleep since ${hm(it)})" } ?: ""))
     }
 
     companion object {
@@ -131,6 +210,8 @@ class AwakeSigns(
         const val BASIS_WATCH_BUTTON = "WATCH_BUTTON"
         const val BASIS_PHONE_USED = "PHONE_USED"
         const val BASIS_WATCH_STEPS = "WATCH_STEPS"
+        const val BASIS_WAKE_UP = "WAKE_UP"
+        const val BASIS_NIGHT_READ = "NIGHT_READ"
 
         fun hm(ms: Long): String = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
             .let { io.github.excusemi.pulsesquared.utils.HhMm.of(it.hour, it.minute) }

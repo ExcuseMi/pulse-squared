@@ -66,3 +66,21 @@ fun ModelAskHost() {
     val q by ModelAsk.asking.collectAsState()
     q?.let { ModelPickerFor(it, onClose = ModelAsk::done) }
 }
+
+/**
+ * "Same watch as X?" after a pairing, over whichever screen is open: a pairing opens the new watch's screens at once,
+ * so the Devices page is gone before the question comes. The view model is the activity's, the one the Devices page
+ * paired with.
+ */
+@Composable
+fun RePairHost(vm: DevicesViewModel = hiltViewModel()) {
+    val context = LocalContext.current
+    RePairHost(vm.rePair, onSame = { vm.replaceOld(context, it) }, onKeepBoth = vm::keepBoth)
+}
+
+/** The question while [ask] holds one; it goes with the answer. */
+@Composable
+fun RePairHost(ask: StateFlow<DevicesViewModel.RePairAsk?>, onSame: (RePairCandidate) -> Unit, onKeepBoth: () -> Unit) {
+    val q by ask.collectAsState()
+    q?.let { RePairDialog(it.candidates, onSame = onSame, onKeepBoth = onKeepBoth) }
+}

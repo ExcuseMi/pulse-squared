@@ -8,6 +8,8 @@ import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -16,6 +18,14 @@ import kotlinx.coroutines.sync.withLock
 import org.avmedia.gshockapi.AppNotification
 import org.avmedia.gshockapi.NotificationIds
 import org.avmedia.gshockapi.casio.NotificationSender
+
+/**
+ * When what the notification sent in this coroutine says is over ([at], epoch ms; 0: no end), for a send whose chain
+ * does not carry it (a plugin message's deadline through the hub): [WatchNotifications.send] keeps it with the entry.
+ */
+class NotificationUntil(val at: Long) : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+    companion object Key : kotlin.coroutines.CoroutineContext.Key<NotificationUntil>
+}
 
 /**
  * Keeps the watch's notification list filled as the watch's own app does: every notification sent is kept
@@ -49,10 +59,22 @@ class WatchNotifications(
     private val dndFilter: () -> Int = { PhoneDnd.ALL },
     /** The pattern [BuzzPattern.dnd] names, with its count. */
     private val patternOf: (String) -> BuzzPattern = { id -> BuzzPattern.DEFAULTS.firstOrNull { it.id == id } ?: BuzzPattern.NORMAL_PATTERN },
+    /**
+     * A notification sent again under its own id: its delete and then it, as one unit on the link, so a pause the watch
+     * says between them cannot hold the notification back after its delete went out. The outcome of the notification.
+     */
+    private val replaceRaw: suspend (AppNotification) -> NotificationSender.Outcome = { n ->
+        val deleted = deleteRaw(n.id)
+        if (deleted == NotificationSender.Outcome.SENT) sendRaw(n) else deleted
+    },
 ) {
     private val again = Mutex()
     private val unnamed = AtomicLong(0)
     private val newLink = java.util.concurrent.atomic.AtomicBoolean(true)
+
+    /** The sends of the running resync after a new link; [linkEnded] cancels them, [ended] says it did. */
+    private class Resync(val job: Job) { @Volatile var ended = false }
+    private val resync = java.util.concurrent.atomic.AtomicReference<Resync?>(null)
 
     /**
      * Sends [n] and keeps it when it reached the watch. An older one with the same key is deleted on the watch first.
@@ -62,10 +84,16 @@ class WatchNotifications(
      * watch's list after them, and they stop when a newer one is sent or it is removed. While the phone's Do Not
      * Disturb is on, [dnd] decides whether the pattern's Do Not Disturb pattern plays instead ([DndPatterns]).
      * While notifications to the watch are paused ([NotificationPause]) nothing is sent and [n] is dropped (EMPTY), a
-     * test send ([DndWay.ALWAYS]) excepted; [what] names what made it in that line, as an id.
+     * test send ([DndWay.ALWAYS]) excepted; [what] names what made it in that line, as an id. [until]: when what it
+     * says is over (a rain time; 0: no end); after it, it is not sent again on a new link.
      */
-    suspend fun send(n: AppNotification, asked: BuzzPattern = BuzzPattern.NORMAL_PATTERN, dnd: DndWay = DndWay.APP, what: String = "app"): NotificationSender.Outcome {
-        if (dnd != DndWay.ALWAYS) NotificationPause.reason()?.let { log(NotificationPause.heldLine(it, what)); return NotificationSender.Outcome.EMPTY }
+    suspend fun send(n: AppNotification, asked: BuzzPattern = BuzzPattern.NORMAL_PATTERN, dnd: DndWay = DndWay.APP, what: String = "app", until: Long = 0): NotificationSender.Outcome {
+        if (dnd != DndWay.ALWAYS) NotificationPause.reason()?.let {
+            log(NotificationPause.heldLine(it, what))
+            // Dropped, not sent later: a new link after the pause sends it silently, never as new.
+            n.key?.takeIf(ResendPlan::isPhoneKey)?.let(list::addLeftOut)
+            return NotificationSender.Outcome.EMPTY
+        }
         val pick = DndPatterns.pick(asked, runCatching { dndFilter() }.getOrDefault(PhoneDnd.ALL), dnd, patternOf)
         pick.line?.let(log)
         val pattern = pick.pattern
@@ -79,8 +107,10 @@ class WatchNotifications(
         val outcome = sendRaw(withId)
         if (outcome == NotificationSender.Outcome.SENT) {
             list.setLastUpdate(now())
+            list.removeLeftOut(key)
             // Sent while the link is up: it is on the watch under this id. One that waited for a link went out on the new one.
-            list.update { WatchNotificationRules.with(it, WatchNotificationRules.entry(withId, key, now(), if (connected()) withId.id else 0)) }
+            val end = until.takeIf { it > 0 } ?: kotlin.coroutines.coroutineContext[NotificationUntil]?.at ?: 0L
+            list.update { WatchNotificationRules.with(it, WatchNotificationRules.entry(withId, key, now(), if (connected()) withId.id else 0, end)) }
             buzzAgain(withId, key, pattern, mine)
         }
         return outcome
@@ -106,8 +136,15 @@ class WatchNotifications(
         }
     }
 
+    /** The watch's id of the kept notification [key]; null when it is not kept (or not on the watch). */
+    fun keptId(key: String): Int? = list.load().firstOrNull { it.key == key }?.watchId?.takeIf { it != 0 }
+
+    /** The keys of the kept notifications. */
+    fun keys(): List<String> = list.load().map { it.key }
+
     /** The notification with [key] is gone from the phone: off the kept list, and off the watch when it is there. */
     suspend fun removed(key: String) {
+        list.removeLeftOut(key)
         val old = list.load().firstOrNull { it.key == key } ?: return
         list.update { l -> l.filter { it.key != key } }
         if (old.watchId != 0 && connected()) {
@@ -116,8 +153,16 @@ class WatchNotifications(
         }
     }
 
+    /**
+     * The status bar notification [key] was posted while this watch's link was up and the app chose not to send it
+     * (the app's filter then, Not while I use the phone, an Only-when rule): a new link never alerts for it ([ResendPlan]).
+     */
+    fun leftOutOnPost(key: String) = list.addLeftOut(key)
+
     /** The link ended: nothing is on the watch any more. */
     fun linkEnded() {
+        // A resync for the link that ended stops here: its sends would wait on a closed link.
+        resync.getAndSet(null)?.let { it.ended = true; it.job.cancel() }
         newLink.set(true)
         list.update(WatchNotificationRules::offTheWatch)
     }
@@ -129,27 +174,60 @@ class WatchNotifications(
     suspend fun start() = again.withLock {
         // Paused (Watch controls): nothing goes to the watch, not even again; the next start command after the pause sends them.
         NotificationPause.reason()?.let { log("Notifications: not sent again on this start of the watch ($it)"); return@withLock }
+        // Kept ones whose moment passed (a rain time): off the kept list, and off the watch when they are on it.
+        val over = list.load().filter { it.over(now()) }
+        if (over.isNotEmpty()) {
+            val deleted = over.filter { it.watchId != 0 && connected() }.count { runCatching { deleteRaw(it.watchId) }.getOrNull() == NotificationSender.Outcome.SENT }
+            list.update { l -> l.filterNot { it.over(now()) } }
+            log(overLine(over.size, deleted))
+        }
         val phone = runCatching { phoneNow() }.getOrNull()
-        val plan = ResendPlan.plan(list.load(), phone, now(), zone(), list.lastUpdate(), runCatching { ready() }.getOrDefault(false))
+        val plan = ResendPlan.plan(list.load(), phone, now(), zone(), list.lastUpdate(), runCatching { ready() }.getOrDefault(false), list.leftOut())
         // Yesterday's and those removed on the phone while the link was down are no longer current: off the kept list.
+        // One still in the status bar or still on the watch on this link stays whatever its day: it keeps its id, and
+        // after midnight it is not sent again as new on a link that lasts.
         val today = WatchNotificationRules.current(list.load(), now(), zone())
-        list.update { l -> l.filter { it in today && it.key !in plan.removed } }
+        val inStatusBar = phone?.map { it.key }?.toSet().orEmpty()
+        list.update { l -> l.filter { (it in today || it.key in inStatusBar || it.watchId != 0) && it.key !in plan.removed } }
         // A start command on the same link (after a transfer) with nothing to send: no line.
         val firstOnLink = newLink.getAndSet(false)
         if (plan.send.isEmpty() && !firstOnLink) return@withLock
         // Said before the sends, so their "notification text sent" lines read as a resync of what is still on the phone.
         if (plan.send.isNotEmpty()) log(ResendPlan.startLine(plan))
         var sent = 0
+        val run = coroutineScope {
+            val sends = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { sendAgain(plan, onSent = { sent++ }) }
+            Resync(sends).also { resync.set(it); sends.join(); resync.compareAndSet(it, null) }
+        }
+        if (run.ended) {
+            log(ResendPlan.cancelledLine(plan, sent))
+            return@withLock
+        }
+        // The watch's last update moves only once the whole run went out: a run broken half way leaves the newest's
+        // "arrived while the link was down" for the next link, where it still alerts.
+        if (sent > 0 && sent == plan.send.size) list.setLastUpdate(now())
+        log(ResendPlan.line(plan, sent))
+    }
+
+    /** The sends of [start]'s [plan], oldest first, [gapMs] apart, until one fails or the link is gone. */
+    private suspend fun sendAgain(plan: ResendPlan.Plan, onSent: () -> Unit) {
         for ((i, item) in plan.send.withIndex()) {
             if (!connected()) break
             if (i > 0) delay(gapMs)
             // The id it got the first time: the watch's list holds the same item under the same id after every link.
             val stable = item.notification.id.takeIf { it != 0 } ?: list.load().firstOrNull { it.key == item.key }?.id ?: 0
             val n = NotificationIds.assign(item.notification.copy(id = stable))
-            val outcome = runCatching { sendRaw(n) }.getOrNull()
+            // Deleted under its id first: a watch that kept its list over the drop holds it once, never twice. The
+            // delete and the notification are one unit: the notification is never left behind once its delete went out.
+            val outcome = try {
+                if (stable != 0) replaceRaw(n) else sendRaw(n)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             if (outcome != NotificationSender.Outcome.SENT) break
-            sent++
-            list.setLastUpdate(now())
+            onSent()
             val id = if (connected()) n.id else 0
             list.update { l ->
                 val old = l.firstOrNull { it.key == item.key }
@@ -158,12 +236,16 @@ class WatchNotifications(
                 else l.map { if (it === old) it.copy(watchId = id, id = n.id) else it }
             }
         }
-        log(ResendPlan.line(plan, sent))
     }
 
     companion object {
         /** Between two notifications sent again: the watch's own app waits 2 s after each write. */
         const val GAP_MS = 2_000L
+
+        /** The App line of kept notifications whose moment passed at a start of the watch. Pure. */
+        fun overLine(n: Int, deleted: Int): String =
+            "Notifications: $n kept one${if (n == 1) "" else "s"} whose moment passed (a rain time, an event's start, 12 h without one) " +
+                "not sent again" + if (deleted > 0) ", $deleted deleted on the watch" else ""
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -226,13 +308,14 @@ class WatchNotifications(
         }
 
         /**
-         * Sets up the per-watch lists: [sendOn] and [deleteOn] reach the watch [address] whichever is focused,
+         * Sets up the per-watch lists: [sendOn], [deleteOn] and [replaceOn] reach the watch [address] whichever is focused,
          * [connectedTo] says whether it is connected.
          */
         fun installPerWatch(
             context: Context,
             sendOn: suspend (address: String, AppNotification) -> NotificationSender.Outcome,
             deleteOn: suspend (address: String, Int) -> NotificationSender.Outcome,
+            replaceOn: suspend (address: String, AppNotification) -> NotificationSender.Outcome,
             connectedTo: (String) -> Boolean,
             keyOf: (String) -> String,
         ) {
@@ -247,19 +330,19 @@ class WatchNotifications(
                     phoneNow = { io.github.excusemi.pulsesquared.services.NotificationMonitorService.currentFor(context, watch) },
                     dndFilter = { PhoneDnd.filter() },
                     patternOf = { id -> AppStores.buzzPatterns(context).get(id) },
+                    replaceRaw = { replaceOn(address, it) },
                 ).also { it.linkEnded() }
             }
         }
 
         /**
-         * The watches a phone notification goes to (several watches): every connected always-connected watch whose
-         * switch is on and that shows phone notifications. Pure.
+         * The watches a phone notification goes to (several watches): every connected always-connected watch of
+         * [connected] that shows phone notifications. Pure.
          */
         fun targets(
             connected: List<String>,
             alwaysConnected: (String) -> Boolean,
-            switchOn: (String) -> Boolean,
             shows: (String) -> Boolean,
-        ): List<String> = connected.filter { alwaysConnected(it) && switchOn(it) && shows(it) }
+        ): List<String> = connected.filter { alwaysConnected(it) && shows(it) }
     }
 }

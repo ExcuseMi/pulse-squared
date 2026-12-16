@@ -68,15 +68,24 @@ class FactConditionTest {
         assertEquals(Rule(listOf(Condition.Asleep(Mode.NOT_WHEN))), RuleCodec.decode(text))
     }
 
-    @Test fun allowedInTheGatesAndNotificationsNotAutoLight() {
-        for (f in listOf(WhenFeature.NOTIFICATIONS, WhenFeature.CALENDAR_REMINDERS, WhenFeature.SOURCE)) {
+    @Test fun allowedInTheRoutinesAndTheFaceNotAutoLight() {
+        for (f in listOf(WhenFeature.ROUTINE, WhenFeature.AUTO_FACE, WhenFeature.WATCH_SOUND)) {
             assertTrue(f.name, ConditionKind.PROVIDER_FACT in f.allowed)
         }
         assertFalse(ConditionKind.PROVIDER_FACT in WhenFeature.AUTO_LIGHT.allowed)
         val bad = Rule(listOf(Condition.Fact(rain)))
         assertEquals(listOf(RuleProblem.NotAllowed(bad.conditions[0])), WhenPresets.validate(WhenFeature.AUTO_LIGHT, bad))
-        assertEquals(emptyList<RuleProblem>(), WhenPresets.validate(WhenFeature.SOURCE, bad))
-        assertEquals(listOf(RuleProblem.NoFactKey(Condition.Fact(" "))), WhenPresets.validate(WhenFeature.SOURCE, Rule(listOf(Condition.Fact(" ")))))
+        assertEquals(emptyList<RuleProblem>(), WhenPresets.validate(WhenFeature.ROUTINE, bad))
+        assertEquals(listOf(RuleProblem.NoFactKey(Condition.Fact(" "))), WhenPresets.validate(WhenFeature.ROUTINE, Rule(listOf(Condition.Fact(" ")))))
+    }
+
+    /** The routines' own conditions are in the app without a provider: never logged as gone; an unknown app: key is. */
+    @Test fun aRoutinesOwnConditionIsNotGone() {
+        val empty = io.github.excusemi.pulsesquared.providers.core.ProviderRegistry()
+        assertFalse(FactUse.gone("app:places/at", empty))
+        assertFalse(FactUse.gone("app:time/window", empty))
+        assertTrue(FactUse.gone("app:tides/high_water", empty))
+        assertFalse(FactUse.missing("app:sleep/asleep", empty))
     }
 
     @Test fun theRulesFactKeysAreFoundInTheStore() {

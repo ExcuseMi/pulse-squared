@@ -23,5 +23,8 @@ object Flavor {
     val definitionsUrl: String = if (TESTING_SERVER.isBlank()) io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL
         else "$TESTING_SERVER/definitions/index.json"
 
+    /** The official plugin repository's branch: "testing", ahead of the public builds' "main". */
+    val pluginBranch: String = io.github.excusemi.pulsesquared.plugin.jsruntime.OfficialPlugins.TESTING_BRANCH
+
     const val NAME = "beta"
 }

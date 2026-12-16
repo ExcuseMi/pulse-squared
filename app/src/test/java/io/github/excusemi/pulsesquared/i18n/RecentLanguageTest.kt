@@ -90,6 +90,29 @@ class RecentLanguageTest {
         assertEquals("Dit horloge meet dit niet", hint("floors"))
     }
 
+    /**
+     * "Routine, Thuisgekomen: Melding sturen: done" in the English log and "...mislukt: the watch is not connected" in
+     * Dutch Recent: the command is stored by its string and its reason is a StepReasons text, both worded when shown.
+     */
+    @Test fun aRoutineStepReadsInTheShownLanguageAndLogsInEnglish() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val dutch = base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag("nl")) })
+        val what = StoredWhat.of(dutch, io.github.excusemi.pulsesquared.R.string.bind_result_what,
+            StoredWhat.Worded("Thuisgekomen", "Got home"), StoredWhat.Ref(io.github.excusemi.pulsesquared.R.string.bind_act_buzz))
+        val failed = stored(EventKind.WATCH_COMMAND_FAILED, what,
+            io.github.excusemi.pulsesquared.events.Outcome(io.github.excusemi.pulsesquared.events.OutcomeStatus.FAILED, why = io.github.excusemi.pulsesquared.log.StepReasons.NOT_CONNECTED))
+        assertEquals("Routine, Thuisgekomen: Het horloge laten trillen mislukt: het horloge is niet verbonden", EventText.line(failed, words("nl")))
+        assertEquals("Routine, Thuisgekomen: Buzz the watch failed: the watch is not connected", EventText.line(failed, words("en")))
+        assertEquals("Routine, Got home: Buzz the watch failed: the watch is not connected", EventText.logWords(failed))
+
+        val checked = stored(EventKind.WATCH_COMMAND_FAILED, what, io.github.excusemi.pulsesquared.events.Outcome(
+            io.github.excusemi.pulsesquared.events.OutcomeStatus.FAILED, why = "step_goal: " + io.github.excusemi.pulsesquared.log.StepReasons.allowedRange(1, 5)))
+        assertEquals(true, EventText.line(checked, words("nl"))!!.endsWith(": toegestaan bereik: 1 tot 5"))
+        val skipped = stored(EventKind.WATCH_COMMAND_DONE, what, io.github.excusemi.pulsesquared.events.Outcome(
+            io.github.excusemi.pulsesquared.events.OutcomeStatus.SKIPPED, why = io.github.excusemi.pulsesquared.log.StepReasons.NO_WATCH))
+        assertEquals("Routine, Thuisgekomen: Het horloge laten trillen overgeslagen: geen horloge", EventText.line(skipped, words("nl")))
+    }
+
     @Test fun aFailureKeepsItsCodeNotItsWords() {
         val o = RecentWords.outcomeOf(PluginResult.Failed(FailReason.TIMEOUT, ""))
         assertEquals(FailReason.TIMEOUT.name, o.code)

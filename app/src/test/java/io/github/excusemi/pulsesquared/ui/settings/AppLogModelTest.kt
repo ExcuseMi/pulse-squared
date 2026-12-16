@@ -4,10 +4,14 @@ import io.github.excusemi.pulsesquared.log.LogSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** The App log screen with a full logcat (2 MB of our lines): one read and parse, then pages and filters on the parsed lines. */
 class AppLogModelTest {
+    // Another test's Clear must not hide these lines (they are dated before it).
+    @Before fun notCleared() { io.github.excusemi.pulsesquared.log.AppLog.clearedAt = 0 }
+
     private fun fullLog(): List<String> {
         val out = ArrayList<String>()
         var bytes = 0
@@ -61,5 +65,26 @@ class AppLogModelTest {
         val p = model.page(null, true, 10)
         assertEquals(listOf(1, 0), p.map { it.id })
         assertEquals(listOf("b", "a"), p.map { it.line.text })
+    }
+
+    /** With the app's own log store, the screen and the remote tail read it, never logcat (whose buffer rolls past lines). */
+    @Test fun theAppsOwnLogStoreIsReadNotLogcat() {
+        val dir = java.nio.file.Files.createTempDirectory("applog").toFile()
+        try {
+            val store = io.github.excusemi.pulsesquared.log.LogStore(dir)
+            val crash = "2026-11-23 17:17:01.500  0  0 E App: Pulse Squared stopped"
+            store.append("2026-11-23 17:17:00.000  4321  4321 I App     : from the store")
+            store.append(crash)
+            store.append("2026-11-23 17:17:02.000  4321  4321 I App     : later")
+            val earlier = "2026-11-23 17:16:00.000  0  0 E App: an earlier crash"
+            val logcat = "2026-11-23 17:17:00.000  1  1 I App     : from logcat"
+            var logcatRead = false
+            val lines = AppLogModel.ownLines(store, logcat = { logcatRead = true; listOf(logcat) }, crashes = { listOf(earlier, crash) })
+            assertFalse("logcat is not read", logcatRead)
+            assertEquals(listOf(earlier, "2026-11-23 17:17:00.000  4321  4321 I App     : from the store", crash,
+                "2026-11-23 17:17:02.000  4321  4321 I App     : later"), lines)
+            // Without a store (a build that keeps none): logcat, as before.
+            assertEquals(listOf(logcat), AppLogModel.ownLines(null, logcat = { listOf(logcat) }, crashes = { emptyList() }))
+        } finally { dir.deleteRecursively() }
     }
 }

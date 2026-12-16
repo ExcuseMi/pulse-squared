@@ -9,7 +9,6 @@
     <string name="wr_hand_off">Routine uitzetten</string>
     <string name="wr_recent_set">%1$s zette %2$s</string>
     <string name="wr_kind_while">Zolang iets zo is</string>
-    <string name="wr_change">Wijzigen</string>
     <string name="wr_case_more">%1$s en nog %2$d</string>
     <string name="wr_leave">Laat zoals het is</string>
     <string name="wr_leave_row">Laat %1$s zoals het is</string>
@@ -40,15 +39,9 @@
     <string name="wr_word_light">Licht</string>
     <string name="wr_on">aan</string>
     <string name="wr_off">uit</string>
-    <string name="wr_stays">Blijft zo tot jij of een andere routine het wijzigt.</string>
-    <string name="wr_stays_mark">%1$s (blijft)</string>
-    <string name="wr_opposite">Voeg de routine toe die het anders zet</string>
-    <string name="wr_action_clash">%1$s zet %2$s de hele tijd, dus dit zou niet blijven. Voeg daar een geval toe.</string>
     <string name="wr_let_routine">Laat een routine dit zetten</string>
     <string name="wr_name">Naam</string>
-    <string name="wr_no_settings">Nog geen instellingen gekozen</string>
     <string name="wr_pick_value">Kies een waarde</string>
-    <string name="wr_off_line">Uit: %1$s</string>
     <string name="wr_face_name">Wijzerplaat</string>
     <string name="wr_word_face">Wijzerplaat</string>
     <string name="wr_no_condition">Nog geen voorwaarde</string>

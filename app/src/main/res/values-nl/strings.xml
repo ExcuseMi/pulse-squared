@@ -20,7 +20,6 @@
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, dit toestel heeft geen Bluetooth. De app sluit…</string>
     <string name="permission_required_to_turn_on_bluetooth">Toestemming nodig om Bluetooth aan te zetten.</string>
     <string name="you_have_no_permissions_to_turn_on_bluetooth_please_turn_it_on_manually">Je hebt geen toestemming om Bluetooth aan te zetten. Zet het zelf aan.</string>
-    <string name="permissions_are_permanently_denied_please_enable_them_in_the_app_settings">Toestemmingen zijn blijvend geweigerd. Zet ze aan in de app-instellingen.</string>
     <string name="you_have_not_given_permission_to_to_run_action">Je hebt geen toestemming gegeven om actie %1$s uit te voeren.</string>
     <string name="pairing_failed_generic">Koppelen mislukt: %1$s. Probeer het opnieuw.</string>
     <string name="pairing_activity_finishing">Kan niet koppelen: het scherm sluit. Probeer het opnieuw.</string>
@@ -305,6 +304,23 @@
     <string name="data_section">Je gegevens</string>
     <string name="data_export">Back-up maken</string>
     <string name="data_export_line">Geschiedenis, instellingen, je plug-ins; geen wachtwoorden</string>
+    <string name="data_full_export">Volledige back-up, met wachtwoorden</string>
+    <string name="data_full_export_line">Ook wachtwoorden, tokens, agendalinks en plug-ins aan; op slot met een wachtwoord</string>
+    <string name="data_full_title">Volledige back-up</string>
+    <string name="data_full_warning">Dit bestand bevat je wachtwoorden, tokens, agendalinks en webhookadressen. Wie het bestand en het wachtwoord heeft, kan ze lezen. Bewaar beide veilig.</string>
+    <string name="data_full_what">Terugzetten brengt alles terug, plug-ins aan en goedgekeurd, zodat je niets opnieuw hoeft in te vullen. Zonder het wachtwoord gaat het bestand niet open, ook niet voor jou.</string>
+    <string name="data_full_password">Wachtwoord voor het bestand</string>
+    <string name="data_full_password_again">Wachtwoord nog eens</string>
+    <string name="data_full_password_short">Minstens 8 tekens</string>
+    <string name="data_full_password_differ">De twee wachtwoorden zijn niet gelijk</string>
+    <string name="data_full_go">Kies waar je het bewaart</string>
+    <string name="data_full_exported">Volledige back-up bewaard. Er staan je wachtwoorden in: bewaar het bestand en het wachtwoord veilig.</string>
+    <string name="data_full_unlock_title">Volledige back-up</string>
+    <string name="data_full_unlock_note">Deze back-up staat op slot. Vul het wachtwoord in waarmee hij bewaard is.</string>
+    <string name="data_full_open">Openen</string>
+    <string name="data_full_wrong">Verkeerd wachtwoord</string>
+    <string name="data_full_import_settings">%1$s en %2$s.</string>
+    <string name="data_full_import_note">Volledige back-up: wachtwoorden, tokens, agendalinks en plug-ins (aan en goedgekeurd) komen ook terug.</string>
     <string name="data_import">Terugzetten</string>
     <string name="data_import_line">Uit een bestand van \"Back-up maken\"</string>
     <string name="data_exported">Back-up gemaakt. Wachtwoorden, tokens en webhookadressen staan niet in het bestand.</string>
@@ -417,4 +433,7 @@
     <string name="plugin_scan_allow">Camera toestaan</string>
     <string name="plugin_scan_denied">De camera is niet toegestaan. Sta hem toe in de instellingen van de telefoon om te scannen.</string>
     <string name="plugin_row_menu">Meer voor %1$s</string>
+    <string name="location_off_title">Locatie staat uit</string>
+    <string name="location_off_text">Android heeft Locatie nodig om het horloge via Bluetooth te vinden. Deze app gebruikt je locatie niet. Android vraagt erom.</string>
+    <string name="location_off_open">Instellingen openen</string>
 </resources>

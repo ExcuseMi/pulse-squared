@@ -1,0 +1,199 @@
+package io.github.excusemi.pulsesquared.routine.live
+
+import android.content.Context
+import io.github.excusemi.pulsesquared.di.appEntry
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.notifications.BuzzPattern
+import io.github.excusemi.pulsesquared.notifications.Glance
+import io.github.excusemi.pulsesquared.notifications.WatchNotifications
+import io.github.excusemi.pulsesquared.plugin.api.NotificationKind
+import io.github.excusemi.pulsesquared.plugin.api.WatchId
+import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
+import io.github.excusemi.pulsesquared.plugins.PluginHub
+import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
+import io.github.excusemi.pulsesquared.routine.engine.Occurrence
+import io.github.excusemi.pulsesquared.routine.engine.RoutineState
+import io.github.excusemi.pulsesquared.routine.engine.RoutineText
+import io.github.excusemi.pulsesquared.routine.engine.StepContext
+import io.github.excusemi.pulsesquared.routine.engine.StepOutcome
+import io.github.excusemi.pulsesquared.routine.engine.WatchMessageRecord
+import io.github.excusemi.pulsesquared.routine.model.Arg
+import io.github.excusemi.pulsesquared.routine.model.Params
+import io.github.excusemi.pulsesquared.routine.model.Routine
+import io.github.excusemi.pulsesquared.routine.model.StepCall
+import io.github.excusemi.pulsesquared.routine.model.StepDef
+import io.github.excusemi.pulsesquared.watch.AppStores
+import org.avmedia.gshockapi.casio.NotificationSender
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The steps in the app: a message on the watch (queued for the link while the watch is away, until its deadline),
+ * forwarding a phone notification to the mirror layer, and the app's and plugins' actions. Each message to the watch
+ * is recorded with its routine, run and step.
+ */
+object AppSteps {
+    /** A message without a deadline of its own is over after this long. */
+    const val OWN_MAX_AGE_MS = 12 * 3_600_000L
+
+    suspend fun run(c: Context, step: StepCall, def: StepDef, ctx: StepContext, state: RoutineState): StepOutcome = when (step.call.key) {
+        B.MESSAGE -> message(c, step, ctx, state)
+        B.FORWARD -> forward(c, step, ctx, state)
+        else -> action(c, step, def, ctx)
+    }
+
+    /** When a message of [ctx] is over: the occurrence's end, else its moment, else its deadline, else 12 h from now. */
+    fun until(ctx: StepContext, now: Long): Long {
+        val o = ctx.occurrence
+        return listOfNotNull(o.end, o.instant.takeIf { it > now && ctx.trigger.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MOMENT }, o.deadline)
+            .firstOrNull { it > now } ?: (now + OWN_MAX_AGE_MS)
+    }
+
+    /** The key of a step's message: an update of the occurrence replaces it, its end deletes it. */
+    fun key(o: Occurrence, step: String) = "rt:${o.id}:$step"
+
+    private suspend fun message(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
+        val now = System.currentTimeMillis()
+        val format = format(c)
+        val title = RoutineText.fill(Params.text(step.call.arg(B.TITLE)).orEmpty(), ctx.values, ctx.trigger.values, format)
+        val text = RoutineText.fill(Params.text(step.call.arg(B.TEXT)).orEmpty(), ctx.values, ctx.trigger.values, format)
+        val asked = if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL
+        val key = key(ctx.occurrence, step.id)
+        val until = until(ctx, now)
+        val hub = runCatching { c.appEntry().pluginHub() }.getOrNull() ?: return StepOutcome.failed("no_hub")
+        val app = c.getString(io.github.excusemi.pulsesquared.R.string.bind_provider)
+        val targets = targets(c, ctx.watch, hub)
+        if (targets.isEmpty()) return StepOutcome.failed("no_watch")
+        var alerted = false
+        var codes = mutableListOf<String>()
+        var id: Int? = null
+        for (w in targets) {
+            val record = WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step.id, w, now, WatchMessageRecord.QUEUED, title, text, until)
+            val address = hub.addressOf(WatchId(w))
+            if (address == null) {
+                state.addMessage(record)
+                codes += "queued_for_link"
+                continue
+            }
+            val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, title, text), Glance.Kind.ROUTINE, app).copy(key = key)
+            val out = WatchNotifications.forWatch(address)?.send(n, AppStores.buzzPatterns(c).get(asked), what = "routine", until = until)
+                ?: NotificationSender.Outcome.WRITE_FAILED
+            val sent = out == NotificationSender.Outcome.SENT
+            val outcome = when {
+                sent -> WatchMessageRecord.SENT
+                out == NotificationSender.Outcome.EMPTY -> WatchMessageRecord.PAUSED
+                else -> WatchMessageRecord.FAILED
+            }
+            val watchId = WatchNotifications.forWatch(address)?.let { kept(it, key) } ?: 0
+            state.addMessage(record.copy(outcome = outcome, id = watchId))
+            if (sent) { id = watchId; if (asked != BuzzPattern.LIST) alerted = true }
+            codes += outcome
+        }
+        val ok = codes.any { it == WatchMessageRecord.SENT || it == "queued_for_link" || it == WatchMessageRecord.PAUSED }
+        return StepOutcome(ok, codes.distinct().joinToString("+"), id, alerted)
+    }
+
+    private fun kept(w: WatchNotifications, key: String): Int? = runCatching { w.keptId(key) }.getOrNull()
+
+    /** The watches a step of [watch] goes to: that one, or every connected one, else the watch seen last (for its next link). */
+    fun targets(c: Context, watch: String, hub: PluginHub): List<String> {
+        if (watch != Routine.ALL) return listOf(watch)
+        val live = hub.connectedWatches().map { it.first.key }
+        if (live.isNotEmpty()) return live
+        val last = io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(c, "LastDeviceAddress", "").orEmpty()
+        return listOfNotNull(io.github.excusemi.pulsesquared.watch.WatchIds.of(last).takeIf { it.isNotBlank() })
+    }
+
+    /** A new link of [watch]: its queued messages that are not over go out, the first alerting and the rest silent. */
+    suspend fun sendQueued(c: Context, watch: String, state: RoutineState) {
+        val now = System.currentTimeMillis()
+        val queued = state.queued(watch, now)
+        if (queued.isEmpty()) return
+        val hub = runCatching { c.appEntry().pluginHub() }.getOrNull() ?: return
+        val address = hub.addressOf(WatchId(watch)) ?: return
+        val w = WatchNotifications.forWatch(address) ?: return
+        val app = c.getString(io.github.excusemi.pulsesquared.R.string.bind_provider)
+        var first = true
+        for (m in queued) {
+            val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, m.title, m.text), Glance.Kind.ROUTINE, app).copy(key = m.key)
+            val out = w.send(n, AppStores.buzzPatterns(c).get(if (first) BuzzPattern.NORMAL else BuzzPattern.LIST), what = "routine", until = m.until)
+            val outcome = if (out == NotificationSender.Outcome.SENT) WatchMessageRecord.SENT else WatchMessageRecord.FAILED
+            state.setOutcome(m.key, watch, outcome, kept(w, m.key) ?: 0)
+            AppLog.log(LogSource.App, "Routine ${m.routine} ${m.run}: message of step ${m.step} $outcome on the new link")
+            if (out == NotificationSender.Outcome.SENT) first = false
+        }
+    }
+
+    /** [o]'s moment left its feed before its deadline: its messages come off the watch and out of the queue. */
+    suspend fun retract(c: Context, o: Occurrence) {
+        val hub = runCatching { c.appEntry().pluginHub() }.getOrNull() ?: return
+        for ((_, address) in hub.connectedWatches()) {
+            val w = WatchNotifications.forWatch(address) ?: continue
+            w.keys().filter { it.startsWith("rt:${o.id}:") }.forEach { w.removed(it) }
+        }
+        LiveRoutines.engine?.state?.let { s ->
+            s.messages(null, 500).filter { it.key.startsWith("rt:${o.id}:") && it.outcome == WatchMessageRecord.QUEUED }
+                .forEach { s.setOutcome(it.key, it.watch, WatchMessageRecord.EXPIRED, 0) }
+        }
+    }
+
+    /** The phone notifications forwarded lately, by key: the strongest pattern wins when two routines forward one. */
+    private val forwarded = ConcurrentHashMap<String, Pair<Long, Int>>()
+
+    private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
+        val key = ctx.occurrence.source
+        val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
+        val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL)
+        val now = System.currentTimeMillis()
+        val before = forwarded[key]
+        if (!ctx.update && before != null && now - before.first < 10_000 && before.second >= pattern.count) return StepOutcome.done("already_forwarded")
+        forwarded[key] = now to pattern.count
+        forwarded.entries.removeIf { now - it.value.first > 60_000 }
+        PhoneMirror.forwarded(key)
+        val routed = posted.routed(pattern, ctx.watch)
+        org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
+        // Recorded as a message of this run, so "Sent to the watch" lists it and its why page opens; an update is the same entry.
+        if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now).forEach(state::addMessage)
+        return StepOutcome.done(if (ctx.update) "updated" else "forwarded", alerted = !ctx.update && !pattern.silent)
+    }
+
+    /**
+     * The records of a forwarded phone notification [key] (its status bar key) for the [watches] (keys) it went to: the
+     * app and who as title ("Chat: Sam"), what as text, as the fire carried them. None connected: one record for [StepContext.watch],
+     * marked [WatchMessageRecord.MIRROR_LATER] (the mirror layer sends it on the next link, not the routine queue).
+     */
+    fun forwardRecords(key: String, ctx: StepContext, step: String, watches: List<String>, now: Long): List<WatchMessageRecord> {
+        val v = ctx.values
+        val title = listOfNotNull(v["app"], v["title"]).filter { it.isNotBlank() }.joinToString(": ")
+        val text = v["text"].orEmpty()
+        val until = now + OWN_MAX_AGE_MS
+        if (watches.isEmpty()) return listOf(WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, ctx.watch, now, WatchMessageRecord.MIRROR_LATER, title, text, until))
+        return watches.distinct().map { w -> WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, w, now, WatchMessageRecord.SENT, title, text, until) }
+    }
+
+    /** An app or plugin action, run as the routines of before ran it (the step's args as its fields). */
+    private suspend fun action(c: Context, step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
+        val actionKey = AppRoutineCatalog.appAction(step.call.key)?.let { io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(it) } ?: step.call.key
+        val ref = ProviderRegistry.app.action(actionKey) ?: return StepOutcome.failed("action_gone")
+        val params = step.call.args.mapValues { (_, a) ->
+            when (a) {
+                is Arg.Scalar -> a.v
+                is Arg.Ids -> a.v.joinToString(",")
+                is Arg.Refs -> a.v.joinToString(",") { it.id }
+            }
+        }
+        val texts = params.mapValues { (_, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c)) }
+        val r = AppActions.run(c, texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
+        if (!r.ok) io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, "Routine ${ctx.routine.id} ${ctx.run}: step ${step.id} failed: ${r.text}")
+        return if (r.ok) StepOutcome.done("done") else StepOutcome.failed("failed")
+    }
+
+    /** Times as the app shows them (its 12/24 h setting), distances in km. */
+    fun format(c: Context): RoutineText.Format = object : RoutineText.Format {
+        override fun time(ms: Long): String = io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderText.time(ms, java.time.ZoneId.systemDefault(),
+            android.text.format.DateFormat.is24HourFormat(c))
+        override fun distance(metres: Double): String = "%.1f km".format(metres / 1000)
+        override fun number(v: Double): String = RoutineText.number(v, io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c).configuration.locales[0])
+    }
+}

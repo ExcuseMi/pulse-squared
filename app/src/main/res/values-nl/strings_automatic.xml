@@ -18,7 +18,7 @@
     <string name="auto_rule_holds">%1$s, aan de voorwaarden voldaan</string>
     <string name="auto_switches_soon">%1$s, schakelt zo om</string>
     <string name="auto_hr_always">altijd aan</string>
-    <string name="auto_hr_workouts">alleen bij workouts</string>
+    <string name="auto_hr_workouts">alleen bij trainingen</string>
     <string name="auto_hr_why_fixed">jouw keuze</string>
     <string name="auto_hr_why_pending">ingesteld na de uren van de slaapmeting</string>
     <string name="auto_hr_why_before_night">de slaapmeting begint zo</string>

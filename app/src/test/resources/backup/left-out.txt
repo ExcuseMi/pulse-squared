@@ -1,0 +1,83 @@
+# What a backup (Settings > Your data > Back up) does not bring back, each with its reason.
+# BackupCompletenessTest fills every store of BackupInventory, backs up, wipes, restores: an item that is not the same
+# afterwards must match a line here, and a line here must still be true. One line per item or group:
+#
+#   <item pattern> <category>: <why>
+#
+# Items: kv/<settings key>, prefs/<file>/<key>, locked-prefs/<file>/<key>, files/<path>, no_backup/<path>,
+# cache/<path>, external/<path>, db/<database>/<table>. "*" stands for any text.
+# Categories: secret (never in a plain backup, entered again), phone only (means nothing on another install),
+# cache (fetched or made again), derived (made again from data that travels), log (a record of this install),
+# kept aside (travels, comes back under another key), gap (the person's own data that is lost: a hole to close).
+# A line must still hold: an item that comes back the same fails the test, except a cache or derived one (made again,
+# it may be the same).
+
+# ---- The settings store.
+kv/update_status phone only: an update in progress on this phone
+kv/update_ready_name phone only: the update downloaded on this phone
+kv/remote_help_outbox phone only: Remote help's answers not sent yet from this phone
+kv/remote_help_last phone only: when this phone last asked for Remote help commands
+kv/remote_help_seen phone only: the Remote help commands this phone ran already
+kv/log_upload_* phone only: the testing build's log upload: its switch, device id, cursor and state
+kv/watch_data_* phone only: the testing build's watch data upload: its switch, cursor and state
+kv/share_log_on phone only: a Troubleshooting switch, turned on per phone after its dialog
+kv/share_data_on phone only: a Troubleshooting switch, turned on per phone after its dialog
+kv/remote_help_enabled phone only: a Troubleshooting switch, turned on per phone after its dialog
+kv/health_bg_last_* phone only: the last background health read of this phone
+kv/phone_notifications.recent phone only: the notifications this phone showed lately
+kv/plugin.jsruntime.calendar.phone.enabled phone only: which phone calendars are used, by this phone's ids; a full backup carries it for a restore on the same phone
+kv/history.db@* phone only: which file holds a watch's history is this install's choice; the history itself travels
+kv/ntfy.state.* cache: which ntfy messages were taken already
+kv/email.state.* cache: which mails were seen already
+kv/health.signals.state.* cache: which health signals were sent already
+kv/watch.restored.* phone only: which watches came with a restore and are not linked here yet
+kv/src.*.state@* cache: what a source gave and the messages it holds
+kv/plugin.jsruntime.*.on kept aside: comes back as restored_on; the runtime turns on only an official plugin
+kv/plugin.jsruntime.*.approved kept aside: comes back as restored_approved; another plugin waits for approval
+kv/plugin.trmnl.url secret: a webhook address is a key of its own, entered again
+
+# ---- Preference files.
+prefs/plugin_secrets/* secret: plugin tokens and passwords, private calendar link addresses (the link is added again)
+prefs/ntfy_secrets/* secret: ntfy tokens, users and passwords
+prefs/email_secrets/* secret: Email users and app passwords
+prefs/message_secrets/* secret: the Telegram bot token and the Nextcloud Talk account
+prefs/remote_help_secrets/* phone only: Remote help's wake topic, this install's own, made again (not in a full backup either)
+prefs/routines_ui/* phone only: which routine groups are closed; they are open again after a restore
+prefs/wake_up/state phone only: the alarm running now
+prefs/wake_up/awake phone only: the alarm running now
+prefs/wake_up/hr_restore phone only: what to put back after the alarm running now
+prefs/wake_up/heavy_for phone only: marks of the alarm running now
+prefs/wake_up/awake_check_for phone only: marks of the alarm running now
+prefs/wake_up/planned derived: planned again from the alarms at the end of a restore
+prefs/insights/log.* log: which insight was logged already
+prefs/notification_names/* phone only: names seen in this phone's notifications
+prefs/notification_pause/* phone only: a pause that runs now
+prefs/startup_line/* log: the version of the last start
+prefs/location_provider_cache/* cache: the last position
+prefs/wake_up_notice/* derived: set again when the alarms are planned at the end of a restore
+prefs/full_screen_watch/* phone only: a permission of this install
+prefs/plugin_exact_alarm/* derived: plugins plan their alarm again
+prefs/platform_sensing/* derived: the areas are watched again at the end of a restore
+locked-prefs/wake_up_boot/* derived: written again when the alarms are planned
+
+# ---- Files.
+files/plugin_ui/* cache: plugins show their blocks again
+files/plugin_catalog/* cache: the list of official plugins is fetched again
+files/plugin_calendars/* cache: plugins publish their calendars again
+files/calendar/* cache: calendar links are fetched again
+files/crash/* log: this install's crash log
+files/events/* log: this install's events
+files/definitions/* cache: the official watch definitions are fetched again; a user file is put there by hand
+files/health-log/* log: this install's health log
+files/applog/* log: this install's App log
+files/watchdata/* log: the testing build's watch data of this install
+files/updates/* cache: a downloaded update
+files/Download/* derived: workout files are made again from the history
+external/* derived: workout files are made again from the history
+no_backup/install.marker phone only: marks this install
+no_backup/androidx.work.workdb derived: the app schedules its work again
+cache/health-log-share/* cache: files made for a share sheet
+cache/osmdroid/* cache: map tiles are fetched again
+
+# ---- Databases.
+db/insights.db/* derived: readiness and the week's insights are worked out again from the history

@@ -68,7 +68,7 @@ import io.github.excusemi.pulsesquared.wakeup.HeavySleeperRow
 import io.github.excusemi.pulsesquared.wakeup.OneOff
 import io.github.excusemi.pulsesquared.wakeup.WakeAlarm
 import io.github.excusemi.pulsesquared.wakeup.WakeLevel
-import io.github.excusemi.pulsesquared.wakeup.WakeUpMachine
+import io.github.excusemi.pulsesquared.wakeup.WakeUpSettings
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -142,7 +142,7 @@ fun WakeAlarmEditor(
         } else Text(stringResource(R.string.wakealarm_edit), style = MaterialTheme.typography.titleMedium)
         // First what the alarm does, from its settings; then what happens on its next morning.
         Text(summaryText(a), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(WAKEALARM_SUMMARY_TAG))
-        Text(sayText(a, next, a.heavy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(sayText(a, next, a.heavy, ui.phoneMinutes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("wakealarm-says"))
 
         SectionLabel(stringResource(R.string.wakealarm_q_when))
@@ -204,7 +204,11 @@ fun WakeAlarmEditor(
             add {
                 val levels = WakeLevel.entries
                 ChoiceRow(stringResource(R.string.wakealarm_wakes), levelText(a.level), levels.map { levelText(it) }, levels.indexOf(a.level),
-                    subtitle = stringResource(if (a.level == WakeLevel.WATCH) R.string.wakealarm_level_watch_sub else R.string.wakealarm_level_phone_sub),
+                    subtitle = when {
+                        a.level == WakeLevel.WATCH -> stringResource(R.string.wakealarm_level_watch_sub)
+                        ui.phoneMinutes == WakeUpSettings.NEVER -> stringResource(R.string.wakealarm_level_phone_never_sub)
+                        else -> stringResource(R.string.wakealarm_level_phone_sub, ui.phoneMinutes)
+                    },
                     modifier = Modifier.testTag("wakealarm-level")) { onChange(a.copy(level = levels[it])) }
             }
             add {
@@ -235,18 +239,17 @@ fun WakeAlarmEditor(
  * the phone rings loud at 07:05."
  */
 @Composable
-internal fun sayText(a: WakeAlarm, next: ZonedDateTime?, heavy: Boolean): String {
+internal fun sayText(a: WakeAlarm, next: ZonedDateTime?, heavy: Boolean, phoneMinutes: Int = WakeUpSettings().phoneMinutes): String {
     if (!a.on) return stringResource(R.string.wakealarm_says_off)
     if (next == null) return stringResource(R.string.wakealarm_next_none)
     val is24 = hour24()
     fun t(z: ZonedDateTime) = ClockText.time(z.hour, z.minute, is24)
     val day = dayName(next.toLocalDate())
     val from = t(next.minusMinutes(a.window.toLong()))
-    return when (a.level) {
-        WakeLevel.WATCH -> stringResource(R.string.wakealarm_says_watch, day, from, t(next))
-        WakeLevel.WATCH_THEN_PHONE -> stringResource(if (heavy) R.string.wakealarm_says_phone_heavy else R.string.wakealarm_says_phone,
-            day, from, t(next), t(next.plus(WakeUpMachine.PHONE_AFTER)))
-    }
+    // "Never, only the watch": the phone does not ring loud after the watch, as for a watch-only alarm.
+    if (a.level == WakeLevel.WATCH || phoneMinutes == WakeUpSettings.NEVER) return stringResource(R.string.wakealarm_says_watch, day, from, t(next))
+    return stringResource(if (heavy) R.string.wakealarm_says_phone_heavy else R.string.wakealarm_says_phone,
+        day, from, t(next), t(next.plusMinutes(phoneMinutes.toLong())))
 }
 
 /**
@@ -397,7 +400,7 @@ private fun CalendarsRow(ap: FirstAppointment, calendars: List<CalendarChoice>, 
                         Text(c.name, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                SwListRow(stringResource(R.string.wakealarm_calendars_more), onClick = { open = false; onOpenCalendars() })
+                SwListRow(stringResource(R.string.wakealarm_calendars_more), opens = true, onClick = { open = false; onOpenCalendars() })
             }
         }
     }

@@ -173,33 +173,20 @@ class WhenViewModel @Inject constructor(@param:ApplicationContext private val co
     }
 }
 
-/** The "Automatically" card under a setting a rule may switch (the step reminder ...); [scope]: one calendar's rule. */
+/** The "Automatically" card under a setting a rule may switch (the step reminder ...). */
 @Composable
-fun WhenSection(feature: WhenFeature, scope: String? = null, scopeName: String? = null, gateNote: String? = null,
+fun WhenSection(feature: WhenFeature, scope: String? = null, scopeName: String? = null,
     watch: String? = null, fallback: WhenChoice? = null, lead: String? = null,
     viewModel: WhenViewModel = hiltViewModel(key = "when-" + feature.name + (scope?.let { "@$it" } ?: ""))) {
     LaunchedEffect(feature, scope, watch) { viewModel.open(feature, scope, scopeName, watch, fallback) }
     val ui by viewModel.ui.collectAsState()
-    ui?.takeIf { it.feature == feature }?.let { WhenContent(it, gateNote, viewModel::change, lead) }
-}
-
-/**
- * The rule editor of one gate rule as a page of its own, without a card under a setting: a page that lists several
- * rules (each step of the watch button) shows their summaries itself and opens this one on a tap. [onBack] closes it.
- */
-@Composable
-fun WhenRulePage(feature: WhenFeature, scope: String, scopeName: String?, watch: String?, fallback: WhenChoice?, onBack: () -> Unit,
-    viewModel: WhenViewModel = hiltViewModel(key = "when-" + feature.name + "@" + scope)) {
-    LaunchedEffect(feature, scope, watch) { viewModel.open(feature, scope, scopeName, watch, fallback) }
-    val ui by viewModel.ui.collectAsState()
-    ui?.takeIf { it.feature == feature }?.let { WhenPage(it, null, viewModel::change, onBack = onBack) }
+    ui?.takeIf { it.feature == feature }?.let { WhenContent(it, viewModel::change, lead) }
 }
 
 /** "Off now: not a free day", "On now, sleep not known", or the person's change that holds. */
 @Composable
 internal fun statusText(ui: WhenUi): String? {
-    fun word(v: Boolean) = if (ui.feature.skips) (if (v) R.string.when_bind_open else R.string.when_bind_closed)
-        else if (ui.feature.gate) (if (v) R.string.when_gate_open else R.string.when_gate_closed) else if (v) R.string.when_now_on else R.string.when_now_off
+    fun word(v: Boolean) = if (v) R.string.when_now_on else R.string.when_now_off
     fun plain(v: Boolean) = if (v) R.string.when_on else R.string.when_off
     ui.state?.hold?.let { return stringResource(R.string.when_held, stringResource(plain(it.value))) }
     if (!ui.connected && ui.waiting != null) return stringResource(R.string.when_waiting, stringResource(plain(ui.waiting)))
@@ -237,7 +224,7 @@ fun conditionText(c: Condition, met: Boolean, places: List<Place>, facts: List<F
         is Condition.Asleep -> stringResource(if (fact) r(R.string.when_c_asleep, R.string.when_n_asleep) else r(R.string.when_c_not_asleep, R.string.when_n_not_asleep))
         is Condition.Driving -> stringResource(if (fact) r(R.string.when_c_driving, R.string.when_n_driving) else r(R.string.when_c_not_driving, R.string.when_n_not_driving))
         is Condition.InArea -> if (c.id == io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.HOME_ID) stringResource(if (fact) r(R.string.when_c_at_home, R.string.when_n_at_home) else r(R.string.when_c_not_at_home, R.string.when_n_not_at_home))
-            else stringResource(if (fact) r(R.string.when_c_in, R.string.when_n_in) else r(R.string.when_c_not_in, R.string.when_n_not_in), places.firstOrNull { it.id == c.id }?.name ?: c.id)
+            else stringResource(if (fact) r(R.string.when_c_in, R.string.when_n_in) else r(R.string.when_c_not_in, R.string.when_n_not_in), places.firstOrNull { it.id == c.id }?.name ?: stringResource(R.string.when_area_missing))
         is Condition.Away -> stringResource(if (fact) r(R.string.when_c_away, R.string.when_n_away) else r(R.string.when_c_not_away, R.string.when_n_not_away))
         is Condition.Dark -> if (c.offsetMin == 0) stringResource(if (fact) r(R.string.when_c_dark, R.string.when_n_dark) else r(R.string.when_c_not_dark, R.string.when_n_not_dark))
             else lowerFirst(conditionPhrase(c)).let { if (fact) it else stringResource(R.string.when_c_not_phrase, it) }

@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.nightwindow
 
 import android.content.Context
 import io.github.excusemi.pulsesquared.history.NightRow
+import io.github.excusemi.pulsesquared.history.SleepRhythms
 import io.github.excusemi.pulsesquared.smartalarm.DayKind
 import io.github.excusemi.pulsesquared.smartalarm.FreeDays
 import io.github.excusemi.pulsesquared.smartalarm.SmartAlarmPlanner
@@ -21,9 +22,11 @@ import java.time.ZoneId
  * coming night. Tonight is a workday night or a free-day night ([Days]); the median fell-asleep and woke-up times of the
  * last [KIND_NIGHTS] nights of that kind in [LOOK_BACK] days (the watch's recorded nights, else the phone's asleep and
  * awake), else of all the last [NIGHTS] nights when fewer than [MIN_NIGHTS] are of that kind. Rounded to [STEP]
- * minutes, the start [PAD] minutes earlier and the end [PAD] later, the end never before tomorrow's alarm plus [PAD],
- * kept to the watch's [MIN_LEN] to [MAX_LEN] minutes by moving the start (the end is kept: waking outside the window
- * loses the night's record). Pure but for [Store].
+ * minutes, the start a margin before the usual bedtime and the end a margin after the usual wake-up: per side
+ * [MIN_MARGIN] minutes or twice that side's sway, whichever is more (the sway the Sleep screen shows,
+ * [SleepRhythms.spread] around the median), up to the next [STEP]. The end never before tomorrow's alarm plus the end's
+ * margin, kept to the watch's [MIN_LEN] to [MAX_LEN] minutes by moving the start (the end is kept: waking outside the
+ * window loses the night's record). Pure but for [Store].
  */
 object AutoNightWindow {
     const val NIGHTS = 7
@@ -32,7 +35,8 @@ object AutoNightWindow {
     const val KIND_NIGHTS = 4
     const val LOOK_BACK = 28
     const val STEP = 15
-    const val PAD = 30
+    /** The least margin per side, minutes; more when that side's times sway more than half of it. */
+    const val MIN_MARGIN = 60
     const val MIN_LEN = 6 * 60
     const val MAX_LEN = 12 * 60
     /** A value is written only when it moves this many minutes or more. */
@@ -69,18 +73,18 @@ object AutoNightWindow {
     /**
      * The medians ([asleep], [up]) and the window written ([start] to [end]), minutes of the day; with tonight's [kind]
      * ([why]) and [byKind] when the medians are of that kind's nights; [alarm] the morning's alarm, [alarmEnd] when it
-     * moved the end later, [limit] when the watch's limits moved the start.
+     * moved the end later, [limit] when the watch's limits moved the start; [before] and [after] the margins, minutes.
      */
     data class Plan(
         val asleep: Int, val up: Int, val start: Int, val end: Int, val nights: Int, val source: Source,
         val kind: Kind? = null, val why: Why? = null, val byKind: Boolean = false, val alarm: Int? = null,
-        val alarmEnd: Boolean = false, val limit: Limit = Limit.NONE,
+        val alarmEnd: Boolean = false, val limit: Limit = Limit.NONE, val before: Int = MIN_MARGIN, val after: Int = MIN_MARGIN,
     ) {
         val values: Map<String, String> get() = mapOf(
             "night_start" to HhMm.of(start), "night_end" to HhMm.of(end), "bedtime" to HhMm.of(start), "wake_time" to HhMm.of(end),
         )
 
-        fun encode() = listOf(asleep, up, start, end, nights, source.name, kind?.name ?: "-", why?.name ?: "-", byKind, alarm ?: "-", alarmEnd, limit.name)
+        fun encode() = listOf(asleep, up, start, end, nights, source.name, kind?.name ?: "-", why?.name ?: "-", byKind, alarm ?: "-", alarmEnd, limit.name, before, after)
             .joinToString("|")
 
         /** The plan for the log: tonight, the nights, the medians, the alarm and the window. */
@@ -90,8 +94,8 @@ object AutoNightWindow {
             else append("too few ${kind.log} nights, from all the last $nights nights")
             append(" (${source.log}): asleep about ${HhMm.of(asleep)}, up about ${HhMm.of(up)}")
             if (kind != null) append(", alarm ${alarm?.let { HhMm.of(it) } ?: "none"}")
-            append("; window ${HhMm.of(start)} to ${HhMm.of(end)}")
-            if (alarmEnd) append(", the end moved to the alarm plus $PAD min")
+            append("; window ${HhMm.of(start)} to ${HhMm.of(end)}, start ${span(before)} before the usual bedtime, end ${span(after)} after the usual wake-up")
+            if (alarmEnd) append(", the end moved to the alarm plus ${span(after)}")
             when (limit) {
                 Limit.LONG -> append(", the end kept and the start moved later to stay within ${MAX_LEN / 60} h")
                 Limit.SHORT -> append(", the start moved earlier to make the watch's ${MIN_LEN / 60} h")
@@ -100,12 +104,17 @@ object AutoNightWindow {
         }
 
         companion object {
-            fun decode(text: String?): Plan? = text?.split('|')?.takeIf { it.size == 6 || it.size == 12 }?.let { p ->
+            /** Minutes as "1 h 15 min", "1 h" or "45 min". */
+            fun span(minutes: Int): String = listOfNotNull((minutes / 60).takeIf { it > 0 }?.let { "$it h" }, (minutes % 60).takeIf { it > 0 }?.let { "$it min" })
+                .joinToString(" ").ifEmpty { "0 min" }
+
+            fun decode(text: String?): Plan? = text?.split('|')?.takeIf { it.size == 6 || it.size == 12 || it.size == 14 }?.let { p ->
                 runCatching {
                     val base = Plan(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toInt(), Source.valueOf(p[5]))
                     if (p.size == 6) base else base.copy(
                         kind = p[6].takeIf { it != "-" }?.let(Kind::valueOf), why = p[7].takeIf { it != "-" }?.let(Why::valueOf),
                         byKind = p[8].toBoolean(), alarm = p[9].takeIf { it != "-" }?.toInt(), alarmEnd = p[10].toBoolean(), limit = Limit.valueOf(p[11]),
+                        before = p.getOrNull(12)?.toInt() ?: MIN_MARGIN, after = p.getOrNull(13)?.toInt() ?: MIN_MARGIN,
                     )
                 }.getOrNull()
             }
@@ -188,12 +197,16 @@ object AutoNightWindow {
         val byKind = same.size >= MIN_NIGHTS
         val use = if (byKind) same else within(NIGHTS).take(NIGHTS)
         if (use.size < MIN_NIGHTS) return null
-        val asleep = round(median(use.map { fromNoon(it.asleep) }))
-        val up = round(median(use.map { fromNoon(it.up) }))
-        var start = asleep - PAD
-        var end = up + PAD
+        val asleeps = use.map { fromNoon(it.asleep) }
+        val ups = use.map { fromNoon(it.up) }
+        val asleep = round(median(asleeps))
+        val up = round(median(ups))
+        val before = margin(asleeps)
+        val after = margin(ups)
+        var start = asleep - before
+        var end = up + after
         // The alarm in the morning (after the start, before noon) keeps the end after it.
-        val floor = tonight?.alarm?.let(::fromNoon)?.takeIf { it > start }?.let { roundUp(it + PAD) }
+        val floor = tonight?.alarm?.let(::fromNoon)?.takeIf { it > start }?.let { roundUp(it + after) }
         val alarmEnd = floor != null && floor > end
         if (alarmEnd) end = floor!!
         val limit = when {
@@ -202,8 +215,12 @@ object AutoNightWindow {
             else -> Limit.NONE
         }
         start = when (limit) { Limit.LONG -> end - MAX_LEN; Limit.SHORT -> end - MIN_LEN; Limit.NONE -> start }
-        return Plan(clock(asleep), clock(up), clock(start), clock(end), use.size, source, tonight?.kind, tonight?.why, byKind, tonight?.alarm, alarmEnd, limit)
+        return Plan(clock(asleep), clock(up), clock(start), clock(end), use.size, source, tonight?.kind, tonight?.why, byKind, tonight?.alarm, alarmEnd, limit, before, after)
     }
+
+    /** One side's margin from its times (minutes from noon): [MIN_MARGIN] or twice the sway around their median, up to the next [STEP]. */
+    private fun margin(fromNoon: List<Int>): Int =
+        roundUp(maxOf(MIN_MARGIN, 2 * SleepRhythms.spread(fromNoon.map(::clock), clock(median(fromNoon)))))
 
     /** The watch's recorded nights of the last [days] mornings up to [today]: main nights, no naps. */
     fun watchNights(rows: List<NightRow>, today: LocalDate, days: Int = NIGHTS): List<Night> =

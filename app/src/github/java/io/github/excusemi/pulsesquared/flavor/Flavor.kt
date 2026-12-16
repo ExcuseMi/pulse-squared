@@ -14,5 +14,8 @@ object Flavor {
     /** The watch definitions channel (signed with the official key). */
     val definitionsUrl: String = io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL
 
+    /** The official plugin repository's branch: the stable one ("main"). */
+    val pluginBranch: String = io.github.excusemi.pulsesquared.plugin.jsruntime.OfficialPlugins.STABLE_BRANCH
+
     const val NAME = "github"
 }

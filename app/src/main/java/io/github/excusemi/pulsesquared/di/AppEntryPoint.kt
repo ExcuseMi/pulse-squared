@@ -20,6 +20,7 @@ interface AppEntryPoint {
     fun features(): IWatchFeatureManager
     fun backgroundHealthSync(): BackgroundHealthSync
     fun catalog(): CatalogStore
+    fun watchTimeUpdater(): io.github.excusemi.pulsesquared.ui.actions.WatchTimeUpdater
     fun tidePort(): io.github.excusemi.pulsesquared.ui.watchhealth.TidePortSender
     fun fixedPorts(): io.github.excusemi.pulsesquared.ui.watchhealth.FixedPortsWriter
 }

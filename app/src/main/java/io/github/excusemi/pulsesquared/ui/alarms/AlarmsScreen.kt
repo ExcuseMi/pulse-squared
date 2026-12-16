@@ -68,6 +68,7 @@ import io.github.excusemi.pulsesquared.wakeup.WakePlanner
 import io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime
 import kotlinx.coroutines.launch
 import io.github.excusemi.pulsesquared.wakeup.WakeUpSectionHost
+import io.github.excusemi.pulsesquared.wakeup.WakeUpSettings
 import io.github.excusemi.pulsesquared.wakeup.WakeUpSettingsHolder
 import io.github.excusemi.pulsesquared.wakeup.WakeUpStore
 import io.github.excusemi.pulsesquared.wakeup.WakeWeek
@@ -104,6 +105,8 @@ data class AlarmsUi(
     val hrSensor: HrSensor.Mode? = null,
     /** Android does not allow exact alarms: the wake-up may be late (shown at the top of the page). */
     val late: Boolean = false,
+    /** When the phone rings after the watch ([WakeUpSettings.phoneMinutes]), for the alarm sheet's sentences. */
+    val phoneMinutes: Int = WakeUpSettings().phoneMinutes,
 )
 
 class AlarmsEvents(
@@ -135,14 +138,14 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
     var revision by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         revision++
-        runCatching { WakeUpRuntime.replan(context) }
+        runCatching { WakeUpRuntime.replan(context, why = "the Alarms page opened") }
         onPauseOrDispose { }
     }
     val holder = remember { WakeUpSettingsHolder(context) }
     val ui = remember(revision) { alarmsUi(context) }
     fun saved(alarms: List<WakeAlarm>) {
         WakeUpStore(context).saveAlarms(alarms, WakeAlarmBy.HAND)
-        WakeUpRuntime.replan(context)
+        WakeUpRuntime.replan(context, why = "the wake-up alarms changed")
         revision++
     }
     AlarmsContent(ui, AlarmsEvents(
@@ -162,7 +165,7 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
             WakeUpStore(context).let { s -> s.saveOneOffs(s.oneOffs() + days) }
             saved(all.toMutableList().also { it.add(at.coerceIn(0, it.size), a) })
         },
-        onOneOffs = { list -> WakeUpStore(context).saveOneOffs(list); WakeUpRuntime.replan(context); revision++ },
+        onOneOffs = { list -> WakeUpStore(context).saveOneOffs(list); WakeUpRuntime.replan(context, why = "the one-off days changed"); revision++ },
         onOpenFreeDays = onOpenFreeDays, onOpenCalendars = onOpenCalendars, onOpenSetting = onOpenSetting,
         onAllowExact = { runCatching { context.startActivity(io.github.excusemi.pulsesquared.wakeup.LateAlarmNotice.settingsIntent(context).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         nextOf = { a ->
@@ -184,11 +187,11 @@ fun saveWakeAlarm(context: Context, a: WakeAlarm) {
             "Wake-up alarm not saved: ${io.github.excusemi.pulsesquared.wakeup.WakeAlarmLog.describe(a)} was removed meanwhile, the screen showed an old list")
         return
     }
-    WakeUpRuntime.replan(context)
+    WakeUpRuntime.replan(context, why = "a wake-up alarm changed")
 }
 
 /** Each alarm's next wake-up as planned now, by id. */
-private fun nextAll(context: Context): Map<String, ZonedDateTime> = runCatching {
+internal fun nextAll(context: Context): Map<String, ZonedDateTime> = runCatching {
     val now = ZonedDateTime.now()
     val i = WakeUpRuntime.inputs(context, now)
     WakePlanner.nextOf(now, i.alarms, i.oneOffs, i.free, i.appts).mapValues { it.value.at }
@@ -231,7 +234,8 @@ private fun alarmsUi(context: Context): AlarmsUi {
         WakePlanner.shown(i.oneOffs, now.toLocalDateTime()),
         Mornings.shown(WakeUpStore(context).mornings(now.toInstant()), now.toInstant()),
         HrSensor.mode.value,
-        late = i.alarms.any { it.on } && !WakeUpRuntime.canSchedule(context))
+        late = i.alarms.any { it.on } && !WakeUpRuntime.canSchedule(context),
+        phoneMinutes = WakeUpStore(context).load().phoneMinutes)
 }
 
 /**
@@ -276,7 +280,7 @@ fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: (
                     onClick = { oneOffs = true }, modifier = Modifier.testTag("wakealarm-oneoffs")) },
                 // Weekends and holidays are set in one place (App settings); here one line of what they are now.
                 { SwListRow(stringResource(R.string.freedays_title), subtitle = daysOffLine(ui), icon = Icons.Filled.BeachAccess,
-                    onClick = events.onOpenFreeDays, modifier = Modifier.testTag("free-days")) },
+                    opens = true, onClick = events.onOpenFreeDays, modifier = Modifier.testTag("free-days")) },
             ))
             MorningsSection(ui.mornings)
             phone?.invoke()

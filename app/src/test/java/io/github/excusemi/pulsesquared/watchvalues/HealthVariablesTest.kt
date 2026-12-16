@@ -15,6 +15,10 @@ import org.junit.Test
 
 /** Shaped like what H5600HealthDecoder.decode returns (see its test: header 5306 steps, 5-minute slots, current stats). */
 class HealthVariablesTest {
+    /** The day of [data]'s read: its values of today are today's. */
+    private val readDay = java.time.LocalDate.of(2026, 11, 22)
+
+    private fun values(d: StepCounterData?) = HealthVariables.values(d, readDay)
     private val data = StepCounterData(
         timestamp = LocalDateTime.of(2026, 11, 22, 14, 35, 0),
         hourlySteps = List(24) { if (it == 14) 120 else null },
@@ -42,7 +46,7 @@ class HealthVariablesTest {
 
     @Test
     fun mapsTheDecodedLifeLogToHealthVariables() {
-        val v = HealthVariables.values(data)
+        val v = values(data)
         assertEquals(5306, v["health.steps_today"])
         assertEquals("2026-11-22T14:35:00", v["health.recorded_at"])
         assertEquals(254, v["health.kcal_today"])
@@ -65,7 +69,7 @@ class HealthVariablesTest {
 
     @Test
     fun slotsAreACompactNewestFirstArrayWithGapsAsNull() {
-        val v = HealthVariables.values(data)
+        val v = values(data)
         assertEquals(listOf(30, 0, null, 90), v["health.slots"])
         assertEquals(5, v["health.slot_minutes"])
         assertEquals(data.hourlyByHour, v["health.steps_by_hour"])
@@ -73,8 +77,8 @@ class HealthVariablesTest {
 
     @Test
     fun noDataOrMissingPartsGiveNullNotAcrash() {
-        assertTrue(HealthVariables.values(null).values.all { it == null })
-        val bare = HealthVariables.values(StepCounterData(hourlySteps = emptyList(), dailyHistory = emptyList(), currentDaySteps = null))
+        assertTrue(values(null).values.all { it == null })
+        val bare = values(StepCounterData(hourlySteps = emptyList(), dailyHistory = emptyList(), currentDaySteps = null))
         assertNull(bare["health.steps_today"])
         assertNull(bare["health.hr_rest"])
         assertNull(bare["health.slots"])
@@ -103,17 +107,17 @@ class HealthVariablesTest {
     @Test
     fun distanceIsTheWatchValueWhenPlausibleElseTheStepEstimate() {
         // 5306 steps: the watch sends no distance, so the Health screen's estimate (0.73 m a step) is used
-        assertEquals(3873, HealthVariables.values(data)["health.distance_m"])
+        assertEquals(3873, values(data)["health.distance_m"])
         // a watch distance inside 0.4 to 0.85 m a step is taken as it is
-        assertEquals(3900, HealthVariables.values(data.copy(distanceMeters = 3900))["health.distance_m"])
+        assertEquals(3900, values(data.copy(distanceMeters = 3900))["health.distance_m"])
         // an implausible one is not
-        assertEquals(3873, HealthVariables.values(data.copy(distanceMeters = 90000))["health.distance_m"])
+        assertEquals(3873, values(data.copy(distanceMeters = 90000))["health.distance_m"])
     }
 
     @Test
     fun noStepsMeansNoDistanceNotZero() {
-        assertNull(HealthVariables.values(null)["health.distance_m"])
-        assertNull(HealthVariables.values(data.copy(currentDaySteps = null))["health.distance_m"])
+        assertNull(values(null)["health.distance_m"])
+        assertNull(values(data.copy(currentDaySteps = null))["health.distance_m"])
         assertTrue(HealthVariables.DESCRIPTIONS.getValue("health.distance_m").contains("estimate", ignoreCase = true))
     }
 
@@ -123,7 +127,7 @@ class HealthVariablesTest {
     )
 
     @Test fun theLastClosedDayGivesItsTotals() {
-        val v = HealthVariables.values(data.copy(h5600 = data.h5600!!.copy(closedDays = listOf(closed.copy(date = java.time.LocalDate.of(2026, 11, 20)), closed))))
+        val v = values(data.copy(h5600 = data.h5600!!.copy(closedDays = listOf(closed.copy(date = java.time.LocalDate.of(2026, 11, 20)), closed))))
         assertEquals(3926, v["health.energy_total_kcal"])
         assertEquals("2026-11-21", v["health.closed_day_date"])
         assertEquals(5168, v["health.closed_day_steps"])
@@ -135,9 +139,25 @@ class HealthVariablesTest {
     }
 
     @Test fun withoutAClosedDayNoEnergyValueIsMadeUp() {
-        val v = HealthVariables.values(data)
+        val v = values(data)
         assertNull(v["health.energy_total_kcal"])
         assertNull(v["health.energy_active_kcal"])
         assertNull(v["health.closed_day_date"])
+    }
+
+    @Test fun yesterdaysReadGivesNoValuesOfToday() {
+        // Just after midnight, before the first read of the new day: the read of 22 November is not today's.
+        val v = HealthVariables.values(data, readDay.plusDays(1))
+        for (k in listOf("health.kcal_today", "health.steps_today", "health.active_seconds", "health.walk_seconds", "health.distance_m", "health.hr_rest", "health.steps_by_hour")) assertNull(k, v[k])
+        // When it was read, and what is not of today, stay.
+        assertEquals("2026-11-22T14:35:00", v["health.recorded_at"])
+        assertEquals(8000, v["health.step_goal"])
+        assertEquals(254, values(data)["health.kcal_today"])
+        assertTrue(io.github.excusemi.pulsesquared.plugin.api.ContextNames.HEALTH_TODAY.all { it in HealthVariables.NAMES })
+    }
+
+    @Test fun aReadOfADayAfterThePhonesTodayKeepsItsValues() {
+        // The watch ahead of the phone (seconds around midnight): its read is not of an earlier day.
+        assertEquals(254, HealthVariables.values(data, readDay.minusDays(1))["health.kcal_today"])
     }
 }

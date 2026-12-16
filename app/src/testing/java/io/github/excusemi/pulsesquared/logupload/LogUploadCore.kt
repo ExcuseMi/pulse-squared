@@ -1,84 +1,42 @@
 package io.github.excusemi.pulsesquared.logupload
 
+import io.github.excusemi.pulsesquared.log.Logcat
+import io.github.excusemi.pulsesquared.log.NumberedLog
 import io.github.excusemi.pulsesquared.log.ShareRedaction
 import java.io.ByteArrayOutputStream
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.zip.GZIPOutputStream
 
 /**
- * Where the last upload stopped: the moment ([at], epoch milliseconds, so UTC) of the last line sent and how many lines
- * of exactly that moment were sent (several lines can share a millisecond). Stored as `utc:<ms>|<count>`.
- *
- * A moment and not the line's own stamp: the stamps are phone time, which repeats an hour when the clock goes back in
- * autumn and jumps when the time zone changes, and lines "before" the cursor were then never sent.
+ * The part an upload sends: the app's own lines of the log store ([NumberedLog]) from the cursor (the number of the
+ * first line not sent yet), and the cursor after them. By number, not by time: a line logged while an upload runs, in
+ * the same millisecond, or under a clock that went back is still after the cursor. [lost]: lines between the cursor
+ * and the oldest line kept, rotated away before they were sent (0 normally).
  */
-data class LogCursor(val at: Long, val sent: Int) {
-    fun format(): String = "$UTC$at|$sent"
-
+data class LogPart(val lines: List<String>, val cursor: Long, val lost: Long) {
     companion object {
-        private const val UTC = "utc:"
-
-        /** A stored cursor ([format]). */
-        fun parse(s: String?): LogCursor? {
-            val head = s?.substringBefore('|')?.takeIf { it.startsWith(UTC) } ?: return null
-            val sent = s.substringAfter('|', "0").toIntOrNull()?.coerceAtLeast(0) ?: 0
-            return head.removePrefix(UTC).toLongOrNull()?.let { LogCursor(it, sent) }
-        }
-
-        /** The time stamp ("2026-11-27 21:04:11.123") a logcat line starts with; null for a line that has none. */
-        fun stampOf(line: String): String? = ShareRedaction.stampOf(line)
-        private val FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
-
-        private fun local(stamp: String): LocalDateTime? = runCatching { LocalDateTime.parse(stamp, FORMAT) }.getOrNull()
-
         /**
-         * The moments (epoch ms) of [stamps]: phone time in [zone], oldest first, none later than [now]. A stamp of the
-         * hour that comes twice in autumn has two moments; read from the newest line back, each line takes the latest
-         * one that is not after the line that follows it (the newest: not after [now]).
+         * The lines from [cursor], at most [maxBytes] of them (at least one). Lines that are not the app's own are left
+         * out (the cursor goes past them). A cursor past the store's end (the store was cleared) starts at its oldest line.
          */
-        fun moments(stamps: List<String>, zone: ZoneId, now: Long): LongArray {
-            val out = LongArray(stamps.size)
-            var bound = now
-            for (i in stamps.indices.reversed()) {
-                val t = local(stamps[i])
-                val candidates = when {
-                    t == null -> listOf(bound)
-                    else -> zone.rules.getValidOffsets(t).map { t.toInstant(it).toEpochMilli() }.ifEmpty { listOf(t.atZone(zone).toInstant().toEpochMilli()) }
-                }
-                // None fits (a clock that was set back, a line out of its order): the earliest, and the walk goes on from it.
-                val pick = candidates.filter { it <= bound }.maxOrNull() ?: candidates.min()
-                out[i] = pick
-                bound = pick
-            }
-            return out
-        }
-
-        /**
-         * The lines of [all] (oldest first) not sent yet, at most [maxBytes] of them (at least one), and the cursor
-         * after them (the old one when there is nothing new). Lines that are not the app's own are left out.
-         */
-        fun next(all: List<String>, cursor: LogCursor?, maxBytes: Int, zone: ZoneId = ZoneId.systemDefault(), now: Long = System.currentTimeMillis()): Pair<List<String>, LogCursor?> {
-            val own = ShareRedaction.ownLines(all)
-            val moments = moments(own.map { it.take(23) }, zone, now)
+        fun next(log: NumberedLog, cursor: Long?, maxBytes: Int): LogPart {
+            val end = log.next()
+            val valid = cursor != null && cursor <= end
+            val from = if (valid) cursor!! else 0L
+            val kept = log.since(from)
+            val lost = if (valid) ((kept.firstOrNull()?.seq ?: end) - from).coerceAtLeast(0) else 0L
             val out = ArrayList<String>()
             var bytes = 0
-            var last: LogCursor? = null
-            var runAt = Long.MIN_VALUE
-            var runCount = 0
-            for ((i, line) in own.withIndex()) {
-                val at = moments[i]
-                if (at == runAt) runCount++ else { runAt = at; runCount = 1 }
-                if (cursor != null && (at < cursor.at || (at == cursor.at && runCount <= cursor.sent))) continue
-                val size = line.toByteArray().size + 1
-                if (out.isNotEmpty() && bytes + size > maxBytes) break
-                out += line
-                bytes += size
-                last = LogCursor(at, runCount)
+            var after = maxOf(from, kept.firstOrNull()?.seq ?: from)
+            for (l in kept) {
+                if (ShareRedaction.stampOf(l.text) != null && Logcat.parse(l.text)?.source != null) {
+                    val size = l.text.toByteArray().size + 1
+                    if (out.isNotEmpty() && bytes + size > maxBytes) break
+                    out += l.text
+                    bytes += size
+                }
+                after = l.seq + 1
             }
-            return out to (last ?: cursor)
+            return LogPart(out, after, lost)
         }
     }
 }
@@ -142,7 +100,8 @@ interface UploadSettings {
     val address: String
     val token: String
     val deviceId: String
-    var cursor: LogCursor?
+    /** The number of the first line of the log store not sent yet ([LogPart]); null before the first upload. */
+    var cursor: Long?
     fun saveStatus(status: UploadStatus, atMs: Long)
 }
 
@@ -157,17 +116,15 @@ sealed class UploadOutcome {
 
 /**
  * The upload: the log lines since the cursor, masked, behind a header, gzipped and posted to the person's own server.
- * The cursor moves only after the server took a part, so a failure sends the same lines again and nothing twice.
- * Android-free: the lines, the header and the post come in as functions.
+ * The cursor (a line number of the app's own log store) moves only after the server took a part, so a failure sends
+ * the same lines again and nothing twice. Android-free: the log, the header and the post come in.
  */
 class LogUploader(
     private val settings: UploadSettings,
-    private val lines: () -> List<String>,
+    private val log: NumberedLog,
     private val header: () -> List<String>,
     private val post: (address: String, token: String, device: String, gzipped: ByteArray) -> PostResult,
     private val clock: () -> Long = System::currentTimeMillis,
-    /** The phone's time zone: the log's stamps are in it ([LogCursor.moments]). */
-    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
     /** Sends what is new, only while "Share the app log" is on: turned off, the next part does not go. */
     fun run(): UploadOutcome {
@@ -175,14 +132,20 @@ class LogUploader(
         var total = 0
         repeat(MAX_PARTS) {
             if (!settings.enabled) return if (total == 0) UploadOutcome.NotConfigured else UploadOutcome.Sent(total)
-            val (part, cursor) = LogCursor.next(lines(), settings.cursor, MAX_PART_BYTES, zone(), clock())
-            if (part.isEmpty()) return if (total == 0) UploadOutcome.NothingNew else UploadOutcome.Sent(total)
-            val body = (header() + "" + part.map { mask(it, settings) }).joinToString("\n", postfix = "\n")
+            val part = LogPart.next(log, settings.cursor, MAX_PART_BYTES)
+            if (part.lines.isEmpty()) {
+                // Only lines that are not the app's own: the cursor goes past them, nothing is sent.
+                if (part.cursor != (settings.cursor ?: 0L)) settings.cursor = part.cursor
+                return if (total == 0) UploadOutcome.NothingNew else UploadOutcome.Sent(total)
+            }
+            // Lines rotated out of the store before they went: said in the upload, not hidden.
+            val lost = if (part.lost > 0) listOf("# Lost: ${part.lost} lines left the phone's log before they were sent") else emptyList()
+            val body = (header() + lost + "" + part.lines.map { mask(it, settings) }).joinToString("\n", postfix = "\n")
             when (val r = post(settings.address, settings.token, settings.deviceId, gzip(body.toByteArray()))) {
                 PostResult.Ok -> {
-                    settings.cursor = cursor
+                    settings.cursor = part.cursor
                     settings.saveStatus(UploadStatus.Sent, clock())
-                    total += part.size
+                    total += part.lines.size
                 }
                 PostResult.NoConnection -> return failed(UploadStatus.Unreachable, retry = true)
                 is PostResult.Rejected -> return when (r.code) {

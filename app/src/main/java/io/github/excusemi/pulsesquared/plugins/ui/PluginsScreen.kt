@@ -219,11 +219,11 @@ internal fun PluginsContent(
         if (host != null) GroupCard(title = stringResource(R.string.misc_plugins_manage), rows = listOf(
             {
                 SwListRow(stringResource(R.string.misc_add_plugin), subtitle = stringResource(R.string.misc_add_plugin_sub), icon = Icons.Filled.Add,
-                    onClick = { onOpenUser(host, RuntimePage.ADD.id) }, modifier = Modifier.testTag("add:$host"))
+                    opens = true, onClick = { onOpenUser(host, RuntimePage.ADD.id) }, modifier = Modifier.testTag("add:$host"))
             },
             {
                 SwListRow(stringResource(R.string.misc_sources), subtitle = stringResource(R.string.misc_sources_sub), icon = Icons.Filled.List,
-                    onClick = { onOpenUser(host, RuntimePage.SOURCES.id) }, modifier = Modifier.testTag("sources:$host").searchTarget("plugins/sources"))
+                    opens = true, onClick = { onOpenUser(host, RuntimePage.SOURCES.id) }, modifier = Modifier.testTag("sources:$host").searchTarget("plugins/sources"))
             },
         ))
         // What else there is: listed, never installed by itself; Get installs it off and opens its page.
@@ -257,7 +257,7 @@ const val CONNECTIONS_PAGE_TAG = "connections-page"
 
 /** A JS plugin in a list: its name and status line; a tap opens its page. */
 private fun scriptRow(u: UserRow, onOpenUser: (String, String) -> Unit): @Composable () -> Unit = {
-    SwListRow(u.row.name, subtitle = localizedStatus(u.row.status), onClick = { onOpenUser(u.host, u.row.id) }, modifier = Modifier.testTag("user:" + u.row.id),
+    SwListRow(u.row.name, subtitle = localizedStatus(u.row.status), opens = true, onClick = { onOpenUser(u.host, u.row.id) }, modifier = Modifier.testTag("user:" + u.row.id),
         leading = { PluginIconView(null) }, titleMark = betaMark(u.row.beta))
 }
 
@@ -344,7 +344,7 @@ private fun sectionRows(rows: List<PluginRow>, empty: String, onOpen: (String) -
 @Composable
 internal fun PluginListRow(row: PluginRow, fallback: androidx.compose.ui.graphics.vector.ImageVector? = null, onOpen: () -> Unit) {
     SwListRow(
-        PluginDetails.name(row.plugin), subtitle = localizedStatus(row.status), onClick = onOpen,
+        PluginDetails.name(row.plugin), subtitle = localizedStatus(row.status), opens = true, onClick = onOpen,
         modifier = Modifier.testTag("plugin:" + row.id).searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.plugin(row.id)).alpha(if (row.unmet != null && !row.on) 0.55f else 1f),
         leading = { PluginIconView(row.plugin.icon ?: fallback?.let { io.github.excusemi.pulsesquared.plugin.api.PluginIcon.Vector(it) }) },
         titleMark = betaMark(runCatching { row.plugin.beta }.getOrDefault(false)),
@@ -388,6 +388,7 @@ fun PluginPageScreen(id: String, onBack: () -> Unit, onOpenScreen: () -> Unit, v
         activityLog = activityLog,
         onActivityLog = { on -> activityLog = on; vm.setActivityLog(id, on) },
         watchSwitches = { PluginWatchSwitches(id, vm) },
+        ideas = { io.github.excusemi.pulsesquared.ui.routine.PluginRoutineIdeas("plugin:$id") },
     )
     if (asking) FirstOnDialog(row.plugin, onTurnOn = { vm.markAccessShown(id); asking = false; vm.switchTo(id, true) }, onCancel = { asking = false })
 }
@@ -412,6 +413,8 @@ internal fun PluginPage(
     onActivityLog: (Boolean) -> Unit = {},
     /** Several watches: its switch per watch, under its own switch ([PluginWatchSwitches]). */
     watchSwitches: (@Composable () -> Unit)? = null,
+    /** Its ready-made routines ("What <plugin> can do for you"). */
+    ideas: (@Composable () -> Unit)? = null,
 ) {
     var confirm by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
@@ -451,10 +454,11 @@ internal fun PluginPage(
                 add { SettingSwitchRow(RowText(title = stringResource(R.string.plugin_read_recent), subtitle = stringResource(R.string.misc_activity_log_sub)), checked = allowed, onChange = onActivityLog) }
             }
             if (row.on && row.needsPermission) add { SwListRow(stringResource(R.string.misc_grant), subtitle = stringResource(R.string.misc_grant_sub), onClick = onGrant) }
-            if (onOpenScreen != null) add { SwListRow(stringResource(R.string.misc_settings), subtitle = stringResource(R.string.misc_settings_sub), onClick = onOpenScreen) }
+            if (onOpenScreen != null) add { SwListRow(stringResource(R.string.misc_settings), subtitle = stringResource(R.string.misc_settings_sub), opens = true, onClick = onOpenScreen) }
         }
         GroupCard(rows = top)
         watchSwitches?.invoke()
+        ideas?.invoke()
         if (content != null) {
             SwCard(Modifier.testTag("plugin-content")) { content() }
         }

@@ -1,14 +1,13 @@
-# Pulse Squared import format (version 1)
+# Pulse Squared import format (version 2)
 
-This page is for an AI (or a person) writing a setup for the Pulse Squared Android app: routines, places, watch settings
-routines and the watch button. The app shows every change for review before anything is applied, and can undo it.
+This page is for an AI (or a person) writing a setup for the Pulse Squared Android app: places, watch settings routines
+and alert patterns. The app shows every change for review before anything is applied, and can undo it.
 JSON schema: [`import.schema.json`](import.schema.json).
 
 ## Rules
 
-- One JSON object. `"pulse_squared_import": 1` is required. Every other top-level key is optional.
-- Never put passwords, tokens or API keys in the file. Logins stay in the app; a step that needs one is imported and
-  marked "Needs your login".
+- One JSON object. `"pulse_squared_import": 2` is required. Every other top-level key is optional.
+- Never put passwords, tokens or API keys in the file.
 - Routines start off unless `"on": true`.
 - Unknown keys at the top are skipped with a reason. A part with a bad value is skipped whole, never half applied.
 - Times are `"HH:MM"` (24 h). Days are `mon tue wed thu fri sat sun`.
@@ -17,12 +16,10 @@ JSON schema: [`import.schema.json`](import.schema.json).
 
 | Key | Type | Meaning |
 |---|---|---|
-| `pulse_squared_import` | `1` | Format version. |
+| `pulse_squared_import` | `2` | Format version. Version 1 files are not read. |
 | `title` | string | Shown on top of the preview. |
 | `places` | array of place | Home and named places (geofences). |
-| `routines` | array of routine | When something happens, do steps. Apply to every watch. |
 | `watch_settings` | array of settings routine | Keep watch settings a certain way while conditions hold. For the watch shown. |
-| `watch_button` | button | What one press of the watch's phone-finder button does. For the watch shown. |
 | `alert_patterns` | alert patterns | What each pattern does during the phone's Do Not Disturb. Every watch. |
 
 ## alert patterns
@@ -30,7 +27,7 @@ JSON schema: [`import.schema.json`](import.schema.json).
 There are four fixed patterns: `list` (only in the watch's list, no alert), `normal` (1), `important` (2), `urgent` (3).
 
 ```json
-{"pulse_squared_import": 1, "alert_patterns": {"during_dnd": {"normal": "list", "important": "list"}, "vibrate_only_during_dnd": true}}
+{"pulse_squared_import": 2, "alert_patterns": {"during_dnd": {"normal": "list", "important": "list"}, "vibrate_only_during_dnd": true}}
 ```
 
 `during_dnd`: per pattern, the pattern the app's own items (calendar, routines, insights, plug-ins) use while the
@@ -42,72 +39,6 @@ while Do Not Disturb is on.
 
 `{"name": "Work", "lat": 51.2194, "lon": 4.4025, "radius_m": 200}`; home: `{"home": true, "lat": ..., "lon": ...}`.
 `radius_m` 100 to 5000, default 150. A place with the name of one already there changes it.
-
-## routine
-
-```json
-{"name": "Arrived safely", "on": true, "trigger": {...}, "only_when": [...], "or_when": [[...]], "steps": [...]}
-```
-
-`name` is shown in the preview. A routine must do something on the watch (`buzz_watch`, `watch_message`,
-`set_watch_settings`), or send a message, or run a Home Assistant step; else it is skipped.
-
-### trigger
-
-| `type` | Extra field | Fires when |
-|---|---|---|
-| `watch_connected`, `watch_disconnected` | | The watch connects or disconnects. |
-| `home_entered`, `home_left` | | Arriving at or leaving home. |
-| `area_entered`, `area_left` | `place`: a place name | Arriving at or leaving that place. |
-| `fell_asleep`, `woke_up` | | Sleep starts or ends. |
-| `wakeup_alarm_stopped` | | The wake-up alarm is stopped. |
-| `awake_check_confirmed`, `awake_check_missed` | | The awake check after the alarm is confirmed or missed. |
-| `sleep_left` | `minutes`: 1 to 720 | In the evening, sleep left if going to bed now drops below this. |
-| `fact_true`, `fact_false` | `condition`: a condition key | A condition becomes true or false (keys below). |
-
-### only_when, or_when
-
-`only_when`: conditions that must all hold. `or_when`: more groups; the rule holds when `only_when` or one group holds.
-Every condition takes `"not": true` to mean "not when".
-
-| `type` | Fields | Routine | Button step | Settings routine |
-|---|---|---|---|---|
-| `time` | `from`, `to` (`"22:00"`, `"07:00"` crosses midnight) | yes | yes | yes |
-| `days` | `days`: `["mon","tue"]` | yes | yes | yes |
-| `free_day` | | yes | yes | yes |
-| `asleep`, `driving`, `away`, `dnd` | | yes | yes | yes |
-| `in_place` | `place`: a place name | yes | yes | yes |
-| `condition` | `key`: a condition key | yes | yes | yes |
-| `sleep_left` | `minutes` (default 420) | yes | yes | no |
-| `dark` | `offset_min`: -180 to 180 | no | no | yes |
-| `night_window` | `before_min`, `after_min`: 0 to 240 | no | no | yes |
-| `after_waking` | `minutes`: 0 to 720 (0: any time after) | no | no | yes |
-| `step_goal`, `night_read` | | no | no | yes |
-| `heart_rate_high`, `near_tide_port` | `high`, `back` (bpm) for heart rate; `recent_min`: 0 to 120, stops holding when the last reading is older (0, the default: off) | no | no | only with `watch_face` |
-
-Condition keys: plugins add their own (`js:<id>/<key>`; a connection `plugin:<id>/<key>`), such as the Weather plugin's `js:weather/rain_within_15`
-(also `_30`, `_60`), `js:weather/colder_than_0` (also `_5`, `_10`), `js:weather/windy`, `js:weather/air_poor`,
-`js:weather/pollen_high`.
-
-### steps
-
-| `type` | Fields |
-|---|---|
-| `buzz_watch` | `pattern`: `normal`, `important` (default), `urgent`, `list` (only in the watch's notification list: not on its screen, no buzz or sound) |
-| `watch_message` | `title`, `text` (required): a message on the watch |
-| `phone_notification` | `title`, `text` (required) |
-| `ring_phone` | |
-| `set_watch_settings` | `settings`: `{"<setting id>": value}` (ids below) |
-| `send_message` | `way`, `to`, `text` (required), `subject`, `share_location`, `tell_watch_sent` (default false), `tell_watch_failed` (default true), `method`, `body` |
-| `home_assistant_scene` | `entity`: `scene.evening` |
-| `home_assistant_script` | `entity`: `script.lights_off` |
-
-Every step takes `"stop_on_fail": true` (later steps do not run when it fails).
-
-`send_message` `way` and `to`: `email` (addresses), `ntfy` (topic), `ha` (Home Assistant notify service, `mobile_app_pixel`),
-`sms` (phone numbers), `telegram` (chat id or `@channel`), `nctalk` (Nextcloud Talk conversation token), `web`
-(an `https://` address; `method` `GET` or `POST`, `body` with `{text}` for the message). Several recipients: comma separated.
-`text` may use `{near}` (the nearest place), `{distance}` and `{eta}`.
 
 ## settings routine
 
@@ -139,27 +70,77 @@ Setting ids and values (a watch only uses those it has):
 | `smart_alarm_time` | `"HH:MM"` |
 | `smart_alarm_window_min` | 15, 30, 45, 60 |
 | `energy_unit` | `kcal`, `kj` |
+| `notification_sound_mode`, `notification_vibration_mode` | `off`, `on`, `custom_per_event` (as each event's alert is set) |
+| `hr_measurement` | `off`, `activities`, `always` |
 
-## watch_button
+## only_when, or_when
 
-`{"mode": "replace", "steps": [...]}`. `mode`: `replace` (default) or `add` (after the steps there). Steps as above;
-each may have its own `only_when` / `or_when` and is skipped at a press when that does not hold.
+`only_when`: conditions that must all hold. `or_when`: more groups; the rule holds when `only_when` or one group holds.
+Every condition takes `"not": true` to mean "not when".
 
-## Examples
+| `type` | Fields |
+|---|---|
+| `time` | `from`, `to` (`"22:00"`, `"07:00"` crosses midnight) |
+| `days` | `days`: `["mon","tue"]` |
+| `free_day` | |
+| `asleep`, `driving`, `away`, `dnd` | |
+| `in_place` | `place`: a place name |
+| `condition` | `key`: a condition key |
+| `dark` | `offset_min`: -180 to 180 |
+| `night_window` | `before_min`, `after_min`: 0 to 240 |
+| `after_waking` | `minutes`: 0 to 720 (0: any time after) |
+| `step_goal`, `night_read` | |
+| `heart_rate_high`, `near_tide_port` | `high`, `back` (bpm) for heart rate; `recent_min`: 0 to 120, stops holding when the last reading is older (0, the default: off). Only in a routine that sets `watch_face` |
 
-### Arrived safely
+Condition keys: plugins add their own (`js:<id>/<key>`; a connection `plugin:<id>/<key>`), such as the Weather plugin's `js:weather/rain_within_15`
+(also `_30`, `_60`), `js:weather/colder_than_0` (also `_5`, `_10`), `js:weather/windy`, `js:weather/air_poor`,
+`js:weather/pollen_high`.
+
+## routines
+
+A routine as the app keeps it: a trigger, conditions that must hold, what happens when they do not (`otherwise`:
+`"skip"` or `"wait"`), and steps. Keys name what the app and the plug-ins declare (`app:calendar/event`,
+`js:weather/precipitation`, ...); the Routines page shows each one's sentence. A routine with the `id` of one there
+replaces it; else one with the same `name` (when exactly one has it); else it is new. `on` is taken as written.
+
+An argument is a string, a list of strings (choices, minutes) or a list of references `{"kind", "id", "label"}`. A
+`place` reference is matched by its label to the places there and those of the file (`home` is home). A reference
+that matches nothing stays: the routine shows it as not working until it is picked again.
 
 ```json
 {
-  "pulse_squared_import": 1,
-  "title": "Arrived safely",
+  "pulse_squared_import": 2,
+  "routines": [
+    {
+      "name": "Rain coming",
+      "on": true,
+      "trigger": {"key": "js:weather/precipitation", "args": {"kinds": ["any"], "before": ["15"]}},
+      "conditions": [
+        {"key": "app:places/at", "args": {"places": [{"kind": "place", "id": "home", "label": "Home"}]}, "not": true},
+        {"key": "app:sleep/asleep", "not": true}
+      ],
+      "steps": [{"key": "app:watch/message", "args": {"title": "Rain at {start}", "pattern": "normal"}}]
+    }
+  ]
+}
+```
+
+## Examples
+
+### Light at work
+
+```json
+{
+  "pulse_squared_import": 2,
+  "title": "Light at work",
   "places": [{"name": "Work", "lat": 51.2194, "lon": 4.4025, "radius_m": 200}],
-  "routines": [{
-    "name": "Arrived safely",
+  "watch_settings": [{
+    "name": "No light at work",
     "on": true,
-    "trigger": {"type": "area_entered", "place": "Work"},
-    "only_when": [{"type": "days", "days": ["mon", "tue", "wed", "thu", "fri"]}, {"type": "time", "from": "07:00", "to": "10:00"}],
-    "steps": [{"type": "send_message", "way": "telegram", "to": "123456789", "text": "Arrived at work."}]
+    "settings": ["auto_light"],
+    "cases": [{"only_when": [{"type": "in_place", "place": "Work"}, {"type": "days", "days": ["mon", "tue", "wed", "thu", "fri"]}],
+      "values": {"auto_light": "off"}}],
+    "otherwise": {"auto_light": "on"}
   }]
 }
 ```
@@ -168,7 +149,7 @@ each may have its own `only_when` / `or_when` and is skipped at a press when tha
 
 ```json
 {
-  "pulse_squared_import": 1,
+  "pulse_squared_import": 2,
   "title": "Quiet nights",
   "watch_settings": [{
     "name": "Night quiet",
@@ -177,35 +158,21 @@ each may have its own `only_when` / `or_when` and is skipped at a press when tha
     "cases": [{"only_when": [{"type": "asleep"}], "or_when": [[{"type": "time", "from": "23:00", "to": "07:00"}]],
       "values": {"hourly_signal": "off", "notification_pattern": "mute"}}],
     "otherwise": {"hourly_signal": "on", "notification_pattern": "leave"}
-  }],
-  "routines": [{
-    "name": "Good night",
-    "trigger": {"type": "fell_asleep"},
-    "steps": [{"type": "home_assistant_scene", "entity": "scene.night"}]
   }]
 }
 ```
 
-### Rain alert and watch button
+### Rain face
 
 ```json
 {
-  "pulse_squared_import": 1,
-  "routines": [{
-    "name": "Rain soon",
-    "on": true,
-    "trigger": {"type": "fact_true", "condition": "js:weather/rain_within_15"},
-    "only_when": [{"type": "asleep", "not": true}],
-    "steps": [{"type": "watch_message", "title": "Rain", "text": "Rain within 15 minutes"}, {"type": "buzz_watch", "pattern": "normal"}]
-  }],
-  "watch_button": {
-    "mode": "replace",
-    "steps": [
-      {"type": "ring_phone"},
-      {"type": "send_message", "way": "sms", "to": "+32470123456", "text": "On my way, {distance} away.",
-       "only_when": [{"type": "away"}]}
-    ]
-  }
+  "pulse_squared_import": 2,
+  "watch_settings": [{
+    "name": "Rain face",
+    "settings": ["watch_face"],
+    "cases": [{"only_when": [{"type": "condition", "key": "js:weather/rain_within_15"}, {"type": "asleep", "not": true}],
+      "values": {"watch_face": "time_only"}}]
+  }]
 }
 ```
 

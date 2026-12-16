@@ -98,6 +98,8 @@ data class AutoFaceState(
     val evening: Boolean = false,
     /** When steps or heart rate last changed. */
     val wornAt: Long = 0,
+    /** The value rules: when the history last said taken off (0 never); worn again only from a [wornAt] after it. */
+    val offAt: Long = 0,
     val steps: Long? = null,
     val hr: Long? = null,
     val stepGoal: Long? = null,
@@ -118,6 +120,8 @@ data class AutoFaceState(
     val hrMode: String? = null,
     /** The value rules ([FaceRules]): the first steps after 05:00 today (waking up), 0 none yet. */
     val wokeUpAt: Long = 0,
+    /** The value rules: when last night's record came in (the night read turned true), 0 not seen. */
+    val nightInAt: Long = 0,
     /** The value rules: the heart rate went over the high mark and is not back under the low mark yet. */
     val hrHighNow: Boolean = false,
     /** The value rules: when the last reading that kept [hrHighNow] came (epoch ms), 0 none. */
@@ -141,9 +145,14 @@ sealed interface AutoFaceInput {
         val sleepDate: String? = null, val sleepScore: Long? = null, val sleepTotalMin: Long? = null,
         /** The history says the watch was taken off ([io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist]): not worn, whatever moved. */
         val offWrist: Boolean = false,
+        /** The newest trusted heart rate in the history (epoch ms; 0: none lately): the watch was worn then, whatever moved. */
+        val hrAt: Long = 0,
+        /** The shared worn judgement after this read ([io.github.excusemi.pulsesquared.autolight.Worn]); null: worked out from the face's state. */
+        val worn: io.github.excusemi.pulsesquared.autolight.WornMarks? = null,
     ) : AutoFaceInput
     data class HrMode(override val at: Long, val mode: String) : AutoFaceInput
-    data class Sleep(override val at: Long, val asleep: Boolean) : AutoFaceInput
+    /** [hrAt]: as for [Values], the newest trusted heart rate in the history (0: none lately). */
+    data class Sleep(override val at: Long, val asleep: Boolean, val hrAt: Long = 0) : AutoFaceInput
     data class Driving(override val at: Long, val driving: Boolean) : AutoFaceInput
     data class Area(override val at: Long, val name: String, val inside: Boolean) : AutoFaceInput
     /** The phone's position and the ports the watch has, for the tide moment by port; a clock tick too. */

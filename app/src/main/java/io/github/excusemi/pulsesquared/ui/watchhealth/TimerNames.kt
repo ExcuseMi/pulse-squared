@@ -13,11 +13,11 @@ import org.avmedia.gshockapi.io.TimerNameCodec
 /**
  * The names of the Interval timer's five timers (0x44 + timer). The person's new name of a timer waits in the setting
  * queue as one value ([queueId]) and goes out as the whole frame as read with only the name changed, read back. Nothing
- * is written by itself. Each write is one App log line. Not checked on a watch yet.
+ * is written by itself. Each write is one App log line. Checked on a GBX-H5600 (the name kept and shown in the interval timer).
  */
 object TimerNames {
     /** Writing a name was checked on a watch; false: the timer page says it is not checked yet. */
-    const val CHECKED = false
+    const val CHECKED = true
 
     /** The id of timer [n]'s name in the setting queue. */
     fun queueId(n: Int): String = "timer_name_$n"
@@ -57,7 +57,7 @@ object TimerNames {
         val r = context.appEntry().repository().onWatch(address()) {
             access.updateForActivity(TimerNameCodec.CODE, n, TimerNameCodec.NAME_BYTES) { f ->
                 TimerNameCodec.withName(f, name).also { out ->
-                    log("Timer names: 0x44 read ${TimerNameCodec.hex(f)}; to write ${out?.let(TimerNameCodec::hex) ?: "nothing (refused)"} (not checked on a watch yet)")
+                    log("Timer names: 0x44 read ${TimerNameCodec.hex(f)}; to write ${out?.let(TimerNameCodec::hex) ?: "nothing (refused)"}")
                 }
             }
         } ?: SettingWriteResult.Failed(SettingReasons.NO_ANSWER_UNCHANGED)

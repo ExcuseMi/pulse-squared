@@ -25,6 +25,7 @@ class AppLogTest {
     @Before fun install() {
         AppLog.clock = { 1_700_000_000_000L }
         AppLog.clear()
+        AppLog.resetRepeats()
         AppLog.clearedAt = 0
         // Another test may have silenced events (Events.sink = {}) and not put it back.
         io.github.excusemi.pulsesquared.events.Events.sink = { AppLog.eventLine(it) }
@@ -60,6 +61,21 @@ class AppLogTest {
         repeat(5) { AppLog.log(LogSource.Watch, "link lost") }
         AppLog.log(LogSource.Watch, "link up")
         assertEquals(listOf("link lost", "(the line before repeated 4 times)", "link up"), seen.map { it.third })
+    }
+
+    @Test fun theRepeatsAreSaidUnderTheRepeatedLinesSource() {
+        repeat(3) { AppLog.log(LogSource.Watch, "link lost") }
+        AppLog.failure(LogSource.App, "session failed")
+        val ours = seen.filter { it.second == "Watch" || it.second == "App" }
+        assertEquals(listOf("Watch" to "link lost", "Watch" to "(the line before repeated 2 times)", "App" to "session failed"), ours.map { it.second to it.third })
+        assertEquals(listOf(android.util.Log.INFO, android.util.Log.INFO, android.util.Log.WARN), ours.map { it.first })
+    }
+
+    @Test fun aFreshStartSaysNoEarlierRepeats() {
+        repeat(3) { AppLog.log(LogSource.Watch, "link lost") }
+        AppLog.resetRepeats()
+        AppLog.log(LogSource.Watch, "link up")
+        assertEquals(listOf("link lost", "link up"), seen.map { it.third })
     }
 
     @Test fun libraryLinesKeepTheirSource() {

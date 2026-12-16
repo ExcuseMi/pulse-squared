@@ -4,8 +4,7 @@ import io.github.excusemi.pulsesquared.plugin.api.FailReason
 import io.github.excusemi.pulsesquared.plugin.api.PluginResult
 import io.github.excusemi.pulsesquared.plugin.api.TriggerSpec
 import io.github.excusemi.pulsesquared.plugin.jsruntime.JsProvided
-import io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestTrigger
-import io.github.excusemi.pulsesquared.plugins.TestSources
+import io.github.excusemi.pulsesquared.plugins.TestMem
 import io.github.excusemi.pulsesquared.providers.core.ProviderId
 import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
 import io.github.excusemi.pulsesquared.providers.core.ProviderState
@@ -25,34 +24,35 @@ import io.github.excusemi.pulsesquared.providers.core.TriggerSpec as AppTriggerS
 class PluginTriggersTest {
     private var kotlin = listOf<KotlinPluginInfo>()
     private var js: List<JsProvided>? = null
-    private val kv = TestSources.Mem()
+    private val kv = TestMem()
     private val declared = DeclaredTriggers(kv)
-    private val registry = ProviderRegistry().apply { register(PluginProviders({ kotlin }, { js }, DeclaredSources(TestSources.Mem()), declaredTriggers = declared)) }
+    private val registry = ProviderRegistry().apply { register(PluginProviders({ kotlin }, { js }, declaredTriggers = declared)) }
 
     @Test fun kotlinAndJsTriggersAreInTheRegistry() {
         kotlin = listOf(
-            KotlinPluginInfo("door", "Door", notifies = false, provides = null, state = ProviderState.ON,
+            KotlinPluginInfo("door", "Door", notifies = false, state = ProviderState.ON,
                 triggers = listOf(TriggerSpec("rang", "Doorbell", fields = listOf("who", "Bad Field")), TriggerSpec("Bad Id", "x"))),
-            KotlinPluginInfo("washer", "Washer", notifies = false, provides = null, state = ProviderState.OFF, triggers = listOf(TriggerSpec("done", "Done"))),
+            KotlinPluginInfo("washer", "Washer", notifies = false, state = ProviderState.OFF, triggers = listOf(TriggerSpec("done", "Done"))),
             // A plugin of 0.4.20 or older: no triggers, still a provider for what it had.
-            KotlinPluginInfo("old", "Old", notifies = true, provides = null, state = ProviderState.ON),
+            KotlinPluginInfo("old", "Old", notifies = true, state = ProviderState.ON),
         )
-        js = listOf(JsProvided("lights", "Lights", "1", on = true, running = true, notifies = false, sources = emptyList(),
-            triggers = listOf(ManifestTrigger("dark", "It got dark", fields = listOf("lux")))))
+        js = listOf(JsProvided("lights", "Lights", "1", on = true, running = true, routines = io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestRoutines(
+            triggers = listOf(io.github.excusemi.pulsesquared.plugin.jsruntime.RoutineTrigger("dark", "event", "other", "It got dark", "If it got dark", emptyList(), emptyList())))))
         registry.refresh()
         val door = registry.provider(ProviderId.plugin("door"))!!
         assertEquals(setOf(Role.TRIGGER), door.roles)
         assertEquals(listOf("rang"), door.triggers.map { it.id })
         assertEquals(listOf("who"), door.triggers.single().fields)
-        assertEquals(listOf("lux"), registry.trigger("js:lights/dark")!!.spec.fields)
+        assertEquals(listOf("js:lights/dark"), registry.provider(ProviderId.js("lights"))!!.routines.triggers.map { it.key })
         // Off: known (a binding names it), not offered.
         assertNotNull(registry.trigger("plugin:washer/done"))
-        assertEquals(listOf("js:lights/dark", "plugin:door/rang"), registry.triggers().map { it.key }.sorted())
+        assertEquals(listOf("plugin:door/rang"), registry.triggers().map { it.key }.sorted())
+        assertEquals("a Kotlin plugin's trigger is a routine trigger too", listOf("plugin:door/rang"), door.routines.triggers.map { it.key })
         assertEquals(setOf(Role.SOURCE), registry.provider(ProviderId.plugin("old"))!!.roles)
     }
 
     @Test fun declaredAtRunTimeTheyReplaceTheStaticOnesAndAreKept() {
-        kotlin = listOf(KotlinPluginInfo("ha", "Home Assistant", notifies = false, provides = null, state = ProviderState.ON))
+        kotlin = listOf(KotlinPluginInfo("ha", "Home Assistant", notifies = false, state = ProviderState.ON))
         assertTrue(declared.declare(ProviderId.plugin("ha"), listOf(TriggerSpec("doorbell", "Doorbell"), TriggerSpec("doorbell", "Twice"))))
         registry.refresh()
         assertEquals(listOf("doorbell" to "Doorbell"), registry.provider(ProviderId.plugin("ha"))!!.triggers.map { it.id to it.name })

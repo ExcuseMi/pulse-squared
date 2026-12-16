@@ -38,8 +38,6 @@ import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 class WatchSettingsLinks(
     /** The Time page: the clock, the last set, "Send time now". */
     val time: () -> Unit = {},
-    /** The watch button's routine: what a press does. */
-    val button: () -> Unit = {},
     /** A While routine's page by its id (the light's and the face's routine). */
     val routine: (String) -> Unit = {},
     /** The Watch functions page (the watch's mode list); shown only for a watch that has it. */
@@ -92,7 +90,6 @@ fun WatchSettingsScreen(onBack: () -> Unit, links: WatchSettingsLinks, caps: Tab
     val lastAll by TimeSyncStatus.last.collectAsState()
     val lastByWatch by TimeSyncStatus.byWatch.collectAsState()
     LaunchedEffect(Unit) { TimeSyncStatus.load(context) }
-    val button = watchButtonUi(watchName)
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val connected = io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected.current
     // The cities as last read or waiting; read again when the watch connects or the page opens.
@@ -111,7 +108,6 @@ fun WatchSettingsScreen(onBack: () -> Unit, links: WatchSettingsLinks, caps: Tab
             if (r.owner?.on == true) io.github.excusemi.pulsesquared.autoface.FaceRoutineExtras(remember { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.conflicts() })
         },
         time = timeLine(source, TimeSyncStatus.shown(lastByWatch, lastAll)),
-        button = button?.let { buttonSummary(it) },
         functions = links.functions.takeIf { io.github.excusemi.pulsesquared.watchmodes.WatchModes.offered(watchName) },
         worldTime = worldTime.takeIf { caps.worldCities }, hasWorldTime = caps.worldCities, almanac = almanac,
         onChangeLight = light::change, onChangeFace = face::change,
@@ -131,8 +127,6 @@ fun WatchSettingsContent(
     links: WatchSettingsLinks = WatchSettingsLinks(),
     /** The Time row's line ("From the phone, last set 1:40 PM"). */
     time: String? = null,
-    /** The watch button's line; null: no such button. */
-    button: String? = null,
     /** Opens the Watch functions page; null: this watch has no function list. */
     functions: (() -> Unit)? = null,
     /** The World time row's line (the cities, "" none, null never read); shown when [hasWorldTime]. */
@@ -162,13 +156,13 @@ fun WatchSettingsContent(
         }
         SectionLabel(stringResource(R.string.rt_more_watch))
         GroupCard(rows = listOfNotNull<@Composable () -> Unit>(
-            { SwListRow(stringResource(R.string.device_time), subtitle = time, icon = Icons.Filled.Schedule, onClick = links.time, modifier = Modifier.testTag(TIME_ROW_TAG).searchTarget("watchsettings/time")) },
+            { SwListRow(stringResource(R.string.device_time), subtitle = time, icon = Icons.Filled.Schedule, opens = true, onClick = links.time, modifier = Modifier.testTag(TIME_ROW_TAG).searchTarget("watchsettings/time")) },
             if (hasWorldTime) ({
                 SwListRow(stringResource(R.string.worldtime_title), subtitle = when {
                     worldTime == null -> stringResource(R.string.stale_not_read_yet)
                     worldTime.isEmpty() -> stringResource(R.string.worldtime_empty)
                     else -> worldTime
-                }, icon = Icons.Filled.Public, onClick = links.worldTime, modifier = Modifier.testTag(WORLD_TIME_ROW_TAG).searchTarget("watchsettings/worldtime"))
+                }, icon = Icons.Filled.Public, opens = true, onClick = links.worldTime, modifier = Modifier.testTag(WORLD_TIME_ROW_TAG).searchTarget("watchsettings/worldtime"))
             }) else null,
             when (almanac) {
                 // The catalog's own row: its switch, its waiting and checking marks, its rules.
@@ -177,16 +171,13 @@ fun WatchSettingsContent(
                 } }
                 AlmanacRow.TidePort -> ({
                     SwListRow(stringResource(R.string.watchsettings_almanac), subtitle = stringResource(R.string.watchsettings_almanac_tide), icon = Icons.Filled.WbTwilight,
-                        onClick = links.tide, modifier = Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac"))
+                        opens = true, onClick = links.tide, modifier = Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac"))
                 })
                 null -> null
             },
-            button?.let { b -> {
-                SwListRow(stringResource(R.string.button_title), subtitle = b, icon = Icons.Filled.TouchApp, onClick = links.button, modifier = Modifier.testTag(BUTTON_ROW_TAG).searchTarget("watchsettings/button"))
-            } },
             functions?.let { f -> {
                 SwListRow(stringResource(R.string.watchmodes_title), subtitle = stringResource(R.string.watchmodes_row_sub), icon = Icons.Filled.ViewList,
-                    onClick = f, modifier = Modifier.testTag(FUNCTIONS_ROW_TAG).searchTarget("watchsettings/functions"))
+                    opens = true, onClick = f, modifier = Modifier.testTag(FUNCTIONS_ROW_TAG).searchTarget("watchsettings/functions"))
             } },
         ), note = stringResource(R.string.watchsettings_almanac_not_checked).takeIf { almanac == AlmanacRow.Phone })
     }

@@ -141,8 +141,8 @@ object RemoteState {
                 })
                 addProperty("vibrateOnlyInDnd", io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(app).vibrateOnlyInDnd())
                 addProperty("dndNow", io.github.excusemi.pulsesquared.notifications.PhoneDnd.mode())
-                // The pattern of the features without a state of their own (each source's is under "sources").
-                val log = io.github.excusemi.pulsesquared.providers.core.SourcePipeline::patternLog
+                // The pattern of the features without a state of their own.
+                val log = io.github.excusemi.pulsesquared.notifications.BuzzPattern::logId
                 addProperty("insights", log(io.github.excusemi.pulsesquared.insights.InsightsSettings(app).pattern))
                 runCatching { io.github.excusemi.pulsesquared.surf.SurfAlerts.store(app).let { st -> st.alert().spot?.let { st.prefs(it).pattern } } }.getOrNull()
                     ?.let { addProperty("surfAlert", log(it)) }
@@ -230,18 +230,8 @@ object RemoteState {
                 }.getOrElse { JsonPrimitive(it.toString()) })
             }
         })
-        // Calendar reminders per watch and calendar: settings, rule, what waits and why, the last one sent.
-        out.add("calendarReminders", part {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRemindersRunner.stateJson(app) }
-        })
-        // Every notification source per watch: setup, rule, what it holds, the last outcomes (no titles, no texts).
-        out.add("sources", part {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.providers.core.SourcesState.json(app) }
-        })
-        // Automations: each binding (trigger, actions by key, rule, problem) and its last run with each step's result; the watch button's per watch; the triggers fired (last per id, field names only).
-        out.add("bindings", part {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.providers.builtin.automations.LiveBindings.stateJson(app) }
-        })
+        // The triggers fired (last per id, field names only) and the ones refused.
+        out.add("triggers", part { io.github.excusemi.pulsesquared.providers.core.LiveTriggers.stateJson() })
         // Watch content: each slot of the shown watch, its owner and why, who could fill it, its last write and why.
         out.add("content", part {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.providers.builtin.content.LiveContent.stateJson() }
@@ -250,7 +240,7 @@ object RemoteState {
         out.add("facts", part { io.github.excusemi.pulsesquared.providers.core.LiveFacts.stateJson() })
         // The plugins' calendars (data role): id, plugin, name, event count, last publish, used (its plugin runs). No titles.
         out.add("pluginCalendars", part {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.providers.plugin.LivePluginSources.current?.calendars?.stateJson() } ?: JsonPrimitive("off")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.providers.plugin.LivePluginProviders.current?.calendars?.stateJson() } ?: JsonPrimitive("off")
         })
         // ntfy per subscription (host, masked topic, sign-in kind, instant, last error; never a secret) and the streams.
         out.add("ntfy", part {
@@ -365,7 +355,7 @@ object RemoteState {
             addProperty("awake", store.awake?.toString())
             addProperty("skips", io.github.excusemi.pulsesquared.wakeup.AlarmSkip.encode(store.skips()))
             addProperty("free", i.free.toString()); addProperty("appointments", i.appts.size)
-            addProperty("phoneSettings", store.load().copy(sound = store.load().sound?.let { "set" }).toString())
+            addProperty("phoneSettings", store.load().let { it.copy(sound = it.sound?.let { "set" }, soundFile = it.soundFile?.let { "set" }, soundFolder = it.soundFolder?.let { "set" }) }.toString())
             add("lastMornings", JsonArray().apply { store.history().takeLast(5).forEach { r -> add("${r.alarm} up ${r.up ?: "-"}") } })
         }
     }
@@ -413,5 +403,9 @@ object RemoteState {
         addProperty("ignoresBatteryOptimisation", app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName))
         addProperty("activityRecognition", Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(app, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED)
         addProperty("stepsProof", WakeUpRuntime.canCountSteps(app))
+        // Every row of the Permissions page, the same list: GRANTED, MISSING (needed by something on) or NOT_NEEDED.
+        val rows = io.github.excusemi.pulsesquared.permissions.AppPermissions.read(app)
+        add("page", JsonObject().apply { rows.forEach { addProperty(it.permission.name, it.state.name) } })
+        addProperty("attention", io.github.excusemi.pulsesquared.permissions.AppPermissions.attention(rows))
     }
 }

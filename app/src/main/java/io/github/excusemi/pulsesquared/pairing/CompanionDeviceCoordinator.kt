@@ -45,6 +45,9 @@ class CompanionDeviceCoordinator @Inject constructor(
     /** Addresses with an attempt loop running: a second request for the same watch joins the first. */
     private val connecting = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** Addresses whose running attempt was joined by a later trigger: logged once per attempt. */
+    private val joinedLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /** Every interval, opens a short background window for each always-connected watch. */
     private fun startBackgroundArming() {
         coordinatorScope.launch {
@@ -184,6 +187,18 @@ class CompanionDeviceCoordinator @Inject constructor(
         else startRedial(a, io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: System.currentTimeMillis(), firstTry = 2, now = true)
     }
 
+    /**
+     * The app ended the link of [address] itself ([io.github.excusemi.pulsesquared.session.BusyRelink]): a kept watch
+     * is connected again now, a waiting redial tries now. Nothing while it is connected (the drop starts the redial).
+     */
+    fun relinkNow(address: String) {
+        val a = address.uppercase()
+        if (!KeepConnected.holds(a) || repository.isConnectedTo(a)) return
+        AppLog.log(LogSource.App, "Reconnect: ${LocalDataStorage.getDeviceName(context, a)?.takeIf { it.isNotBlank() } ?: a}: the app's own relink after it ended the busy link, it connects it now")
+        if (redials[a]?.isActive == true) pokes[a]?.trySend(Unit)
+        else startRedial(a, System.currentTimeMillis(), firstTry = 0, now = true)
+    }
+
     private fun startRedial(address: String, droppedAt: Long, firstTry: Int, now: Boolean) {
         val letGoBefore = LinkKeeper.intendedAt(address)
         val poke = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
@@ -201,7 +216,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                         awayStreak = if (LinkRedial.awayLong(n, downMs, presentBefore)) awayStreak + 1 else 0
                         // The app's wait does not run while the phone sleeps: the alarm wakes it for the try.
                         RedialAlarm.set(context, address, System.currentTimeMillis() + wait)
-                        kotlinx.coroutines.withTimeoutOrNull(wait) { poke.receive() }
+                        LinkRedial.waitGap(poke, wait)
                     }
                     waitNow = true
                     val tryIndex = n++
@@ -217,6 +232,13 @@ class CompanionDeviceCoordinator @Inject constructor(
                     if (step == LinkRedial.Step.STOP) break
                     if (step == LinkRedial.Step.WAIT) {
                         AppLog.log(LogSource.App, "Reconnect: ${name ?: address} waits (${if (bluetoothOn() == false) "Bluetooth is off" else "the watch list holds connections back"})")
+                        continue
+                    }
+                    // The app's update installs: no try (the connect would return at once), one line per hold.
+                    if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
+                        if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.firstNotice(address)) {
+                            AppLog.log(LogSource.App, io.github.excusemi.pulsesquared.session.LinksBeforeInstall.heldLine(name ?: address))
+                        }
                         continue
                     }
                     val present = LinkKeeper.presentNow(address)
@@ -269,13 +291,25 @@ class CompanionDeviceCoordinator @Inject constructor(
             AppLog.log(LogSource.App, "Watch ${LocalDataStorage.getDeviceName(context, normalizedAddress) ?: normalizedAddress} ($normalizedAddress) is not supported: not connected")
             return
         }
+        // The app's update installs (its links were ended for it): no new link until the process ends or the hold runs out.
+        if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
+            if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.firstNotice(normalizedAddress)) {
+                AppLog.log(LogSource.App, io.github.excusemi.pulsesquared.session.LinksBeforeInstall.heldLine(
+                    LocalDataStorage.getDeviceName(context, normalizedAddress)?.takeIf { it.isNotBlank() } ?: normalizedAddress))
+            }
+            return
+        }
         if (!connecting.add(normalizedAddress)) {
-            Timber.i("Already connecting to $normalizedAddress")
+            // One attempt at a time: a second trigger (presence, redial, a tap) never closes the running one.
+            if (joinedLogged.add(normalizedAddress)) {
+                AppLog.log(LogSource.App, "Connect: $normalizedAddress has an attempt running; later triggers join it")
+            }
             return
         }
         try {
             attemptConnection(normalizedAddress, background, windowMs)
         } finally {
+            joinedLogged.remove(normalizedAddress)
             connecting.remove(normalizedAddress)
         }
     }
@@ -299,6 +333,7 @@ class CompanionDeviceCoordinator @Inject constructor(
         val windowEnd = System.currentTimeMillis() + windowMs
         var attempt = 0
         while (System.currentTimeMillis() < windowEnd && !repository.isConnectedTo(normalizedAddress)) {
+            if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) break
             if (!io.github.excusemi.pulsesquared.session.WatchList.admits(normalizedAddress)) {
                 Timber.i("Watch list open: stopping the attempts for $normalizedAddress")
                 break
@@ -335,7 +370,8 @@ class CompanionDeviceCoordinator @Inject constructor(
     private suspend fun cleanupLocalStorage() {
         val repositoryAssociations = repository.getAssociations(context)
         val localAddresses = LocalDataStorage.getDeviceAddresses(context)
-        localAddresses.filter { it !in repositoryAssociations }.forEach { address ->
+        // Android names an association's address in lower case, the watch list in upper case: the same watch.
+        localAddresses.filter { a -> repositoryAssociations.none { io.github.excusemi.pulsesquared.watch.DeviceAddressList.same(it, a) } }.forEach { address ->
             Timber.i("Cleaning up orphaned local association: $address")
             LocalDataStorage.removeDeviceAddress(context, address)
         }
@@ -350,13 +386,15 @@ class CompanionDeviceCoordinator @Inject constructor(
     suspend fun syncAssociations() {
         val systemAssociations = repository.getAssociationsWithNames(context)
         systemAssociations.forEach { association ->
-            LocalDataStorage.addDeviceAddress(context, association.address)
-            association.name?.let { LocalDataStorage.setDeviceName(context, association.address, it) }
+            // Android's "aa:bb:..." is the watch the list keeps as "AA:BB:...": one entry, one name key.
+            val address = association.address.uppercase()
+            LocalDataStorage.addDeviceAddress(context, address)
+            association.name?.let { LocalDataStorage.setDeviceName(context, address, it) }
         }
 
         if (LocalDataStorage.get(context, "LastDeviceAddress", "").isNullOrEmpty()) {
             systemAssociations.firstOrNull()?.let {
-                LocalDataStorage.put(context, "LastDeviceAddress", it.address)
+                LocalDataStorage.put(context, "LastDeviceAddress", it.address.uppercase())
             }
         }
 
@@ -371,7 +409,7 @@ class CompanionDeviceCoordinator @Inject constructor(
         recordPresence(activeAddresses)
 
         if (!isLocationEnabled()) {
-            Timber.w("Location Services disabled — notifying user.")
+            Timber.w("Location Services disabled, notifying the user.")
             ProgressEvents.onNext("LocationServicesDisabled")
             return
         }

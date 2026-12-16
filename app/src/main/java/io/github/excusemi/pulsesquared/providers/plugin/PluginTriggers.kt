@@ -4,7 +4,6 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import io.github.excusemi.pulsesquared.plugin.api.FailReason
 import io.github.excusemi.pulsesquared.plugin.api.PluginResult
-import io.github.excusemi.pulsesquared.plugin.jsruntime.ManifestTrigger
 import io.github.excusemi.pulsesquared.providers.core.ProviderId
 import io.github.excusemi.pulsesquared.providers.core.TriggerSpec
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
@@ -25,9 +24,6 @@ object PluginTriggers {
         return TriggerSpec(t.id, name.ifBlank { t.id }, (t.description ?: "").ifBlank { null },
             fields.filter { PluginTriggerSpec.FIELD.matches(it) }.distinct().take(PluginTriggerSpec.MAX_FIELDS))
     }
-
-    /** A JS plugin's trigger (manifest.yaml `provides.triggers`). */
-    fun spec(t: ManifestTrigger): TriggerSpec = TriggerSpec(t.id, t.name, t.description.ifBlank { null }, t.fields)
 
     /**
      * The fields a fire of [id] keeps, or why it is refused: NOT_DECLARED for an id [declared] does not have, INVALID for

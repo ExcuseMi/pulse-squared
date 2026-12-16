@@ -1,0 +1,254 @@
+package io.github.excusemi.pulsesquared.ui.routine
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.conditions.durationText
+import io.github.excusemi.pulsesquared.routine.engine.RoutineText
+import io.github.excusemi.pulsesquared.routine.model.Arg
+import io.github.excusemi.pulsesquared.routine.model.Option
+import io.github.excusemi.pulsesquared.routine.model.ParamSpec
+import io.github.excusemi.pulsesquared.routine.model.ParamType
+import io.github.excusemi.pulsesquared.routine.model.Params
+import io.github.excusemi.pulsesquared.routine.model.Ref
+import io.github.excusemi.pulsesquared.routine.model.RefKinds
+import io.github.excusemi.pulsesquared.routine.model.RefResolver
+import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
+import io.github.excusemi.pulsesquared.routine.model.ValueSpec
+import io.github.excusemi.pulsesquared.routines.SettingChoice
+import io.github.excusemi.pulsesquared.ui.design.ButtonKind
+import io.github.excusemi.pulsesquared.ui.design.ChoiceDialog
+import io.github.excusemi.pulsesquared.ui.design.MinutesDialog
+import io.github.excusemi.pulsesquared.ui.design.MinutesSpec
+import io.github.excusemi.pulsesquared.ui.design.PickItem
+import io.github.excusemi.pulsesquared.ui.design.PickerList
+import io.github.excusemi.pulsesquared.ui.design.PickerTags
+import io.github.excusemi.pulsesquared.ui.design.SwButton
+import io.github.excusemi.pulsesquared.ui.design.SwChip
+import io.github.excusemi.pulsesquared.ui.design.SwDialog
+import io.github.excusemi.pulsesquared.ui.design.TextDialog
+import io.github.excusemi.pulsesquared.ui.design.TimeDialog
+
+/**
+ * What the routine pages need besides the routine: the declarations, the things references point at ([all] lists
+ * one kind for a picker), the alert patterns, the watches (key to name), providers' names, and the watch settings a
+ * settings step may set.
+ */
+class RoutinePageEnv(
+    val catalog: RoutineCatalog,
+    val refs: RefResolver = RefResolver.ANY,
+    val all: (String) -> List<Ref> = { emptyList() },
+    val patterns: List<Option> = emptyList(),
+    val watches: List<Option> = emptyList(),
+    val providerName: (String) -> String? = { null },
+    val settings: List<SettingChoice> = emptyList(),
+    /** What the phone knows of an app (by package) for its chip's filter. */
+    val appNames: (String) -> AppNames = { AppNames() },
+    /** The Phone events sources that are off: a condition reading one shows how to turn it on. */
+    val sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
+    /** The sources this build cannot sense. */
+    val notInBuild: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
+)
+
+const val ROUTINE_PICKER = "routine-param"
+val ROUTINE_PICKER_TAGS = PickerTags(ROUTINE_PICKER)
+const val ROUTINE_PICKER_DONE = "routine-param-done"
+const val ROUTINE_PICKER_ADD = "routine-param-add"
+
+/**
+ * A reference picker's "add new": which routine and arg wait for a new one of [kind], and the ones there were
+ * ([before]). The routine's page takes the new ones in when it shows again ([take]). In memory only.
+ */
+object RefReturn {
+    data class Pending(val routine: String, val path: String, val kind: String, val before: Set<String>)
+
+    @Volatile private var pending: Pending? = null
+
+    fun start(routine: String, path: String, kind: String, before: Set<String>) { pending = Pending(routine, path, kind, before) }
+
+    /** [r] with the new ones of the pending kind put in its arg (several: added; one: the newest), and the wait over. */
+    fun take(r: io.github.excusemi.pulsesquared.routine.model.Routine, all: (String) -> List<Ref>, catalog: RoutineCatalog): io.github.excusemi.pulsesquared.routine.model.Routine? {
+        val p = pending?.takeIf { it.routine == r.id } ?: return null
+        pending = null
+        val path = ArgPath.of(p.path) ?: return null
+        val fresh = all(p.kind).filter { it.id !in p.before }
+        if (fresh.isEmpty()) return null
+        val multi = (RoutineEdit.spec(r, path, catalog)?.type as? ParamType.Refs)?.multi ?: return null
+        val now = (RoutineEdit.get(r, path) as? Arg.Refs)?.v.orEmpty()
+        return RoutineEdit.set(r, path, Arg.Refs(if (multi) now + fresh.filter { f -> now.none { it.id == f.id } } else listOf(fresh.last())))
+    }
+}
+
+/**
+ * The picker of one param, by its type: options (one or several), minutes (picks or typed), a time, a number, a
+ * text (with the trigger's [values] to insert), references (gone ones listed so they can be taken out), alert
+ * patterns, watch settings. [owner]: the key of the trigger, condition or step (a dynamic option's kind). [onDone]
+ * gets the new arg (null: none).
+ */
+@Composable
+fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, values: List<ValueSpec>, onDone: (Arg?) -> Unit, onDismiss: () -> Unit,
+    onAddNew: ((String) -> Unit)? = null) {
+    val current = arg ?: spec.default
+    when (val t = spec.type) {
+        is ParamType.Enum -> if (t.dynamic) {
+            val kind = RefKinds.option("$owner/${spec.id}")
+            RefsSheet(spec.label, kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(kind), t.multi, { onDone(Arg.Refs(it)) }, onDismiss)
+        } else if (t.multi) {
+            val picked = Params.ids(current).toSet()
+            ToggleSheet(spec.label, t.options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids })) }, onDismiss)
+        } else {
+            val ids = t.options.map { it.id }
+            ChoiceDialog(spec.label, t.options.map { it.label }, ids.indexOf(Params.ids(current).firstOrNull()), { onDone(Arg.Ids(listOf(ids[it]))) }, onDismiss)
+        }
+        is ParamType.Duration -> MinutesDialog(spec.label, Params.minutes(current), MinutesSpec(t.min..t.max, max = if (t.multi) 5 else 1, quick = t.picks),
+            label = { durationText(it) }, addTitle = stringResource(R.string.minutes_add),
+            onConfirm = { list, _ -> onDone(if (t.multi) Arg.Ids(list.sorted().map { it.toString() }) else list.firstOrNull()?.let { Arg.Scalar(it.toString()) }) },
+            onDismiss = onDismiss)
+        is ParamType.Number -> { val range = stringResource(R.string.range_from_to, t.min.toInt(), t.max.toInt()); TextDialog(spec.label, Params.text(current).orEmpty(), number = false, check = { s ->
+            if (s.replace(',', '.').trim().toDoubleOrNull()?.let { it in t.min..t.max } == true) null
+            else range
+        }, onConfirm = { onDone(Arg.Scalar(it.trim().replace(',', '.'))) }, onDismiss = onDismiss) }
+        ParamType.Time -> {
+            val m = Params.clock(current) ?: (8 * 60)
+            TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(h, min))) }, onDismiss)
+        }
+        is ParamType.Text -> TextValueDialog(spec.label, Params.text(current).orEmpty(), t, if (t.placeholders) values else emptyList(),
+            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss)
+        ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
+        is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it)) }, onDismiss,
+            onAdd = onAddNew?.let { add -> { add(t.kind) } })
+        ParamType.AlertPattern -> {
+            val ids = env.patterns.map { it.id }
+            ChoiceDialog(spec.label, env.patterns.map { it.label }, ids.indexOf(Params.text(current)), { onDone(Arg.Scalar(ids[it])) }, onDismiss)
+        }
+        ParamType.WatchSettings -> {
+            val now = settingsOf(current)
+            io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, now.keys.toList(), emptyMap(), onDone = { picked ->
+                onDone(Arg.Scalar(settingsJson(picked.associateWith { now[it].orEmpty() })))
+            }, onDismiss = onDismiss)
+        }
+    }
+}
+
+/** A settings step's settings and values (catalog id to the value as kept). */
+fun settingsOf(a: Arg?): Map<String, String> = io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.values(
+    mapOf(io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.F_SETTINGS to Params.text(a).orEmpty()))
+
+fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().apply { m.forEach { (k, v) -> addProperty(k, v) } }.toString()
+
+/**
+ * Several (or one) of [items] picked in a sheet; [onDone] gets the ids picked, by its button (several) or the tap
+ * (one).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, multi: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
+    add: Pair<String, () -> Unit>? = null) {
+    var picked by remember { mutableStateOf(initial) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        val shown = items.map { i ->
+            val on = i.id in picked
+            i.copy(selected = on, trailing = if (!multi) null else ({
+                Icon(if (on) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank, contentDescription = if (on) stringResource(R.string.picker_selected) else null,
+                    tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }))
+        }
+        PickerList(title, shown, { item ->
+            if (!multi) onDone(setOf(item.id))
+            else picked = if (item.id in picked) picked - item.id else picked + item.id
+        }, ROUTINE_PICKER_TAGS, header = if (!multi && add == null) null else ({
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A new one is made on its own page; the routine's page takes it in on the way back.
+                add?.let { (text, onAdd) ->
+                    io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
+                        io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = onAdd)
+                    })
+                }
+                if (multi) SwButton(stringResource(R.string.ok), { onDone(picked) }, Modifier.testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
+            }
+        }))
+    }
+}
+
+/**
+ * References of [kind]: every one there is now, and the ones the routine holds that are gone ("No longer found"),
+ * which a tap takes out. Their labels are the snapshots the routine keeps.
+ */
+@Composable
+fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, multi: Boolean, onDone: (List<Ref>) -> Unit, onDismiss: () -> Unit,
+    onAdd: (() -> Unit)? = null) {
+    val gone = current.filter { c -> all.none { it.id == c.id } }
+    val list = gone + all
+    val goneLine = stringResource(R.string.rp_gone_ref)
+    val items = list.map { r -> PickItem(r.id, r.label, if (r in gone) goneLine else null) }
+    val addText = when (kind) {
+        RefKinds.PLACE -> stringResource(R.string.rp_add_place)
+        RefKinds.CALENDAR -> stringResource(R.string.rp_add_calendar)
+        else -> stringResource(R.string.rp_add_new)
+    }
+    ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids ->
+        // Kept in the order of the list; a pick keeps its chip settings.
+        onDone(list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) })
+    }, onDismiss, add = onAdd?.let { a -> addText to a })
+}
+
+/** A text, with the moment's values as chips that put `{value}` where the cursor is; a value it does not know is said. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    var v by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
+    val unknown = if (values.isEmpty()) emptyList() else RoutineText.unknown(v.text, values)
+    SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onDone(v.text) }, dismiss = stringResource(R.string.cancel)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val tokenStyle = ValueTokens.style()
+            OutlinedTextField(v, { n ->
+                // A deletion that touches a value takes the whole value.
+                val (text, at) = ValueTokens.edit(v.text, n.text, n.selection.end, values)
+                v = if (text == n.text) n.copy(text = n.text.take(type.max)) else TextFieldValue(text.take(type.max), TextRange(at.coerceAtMost(type.max)))
+            }, Modifier.fillMaxWidth().testTag("routine-text-field"),
+                visualTransformation = if (values.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None else ValueTokens.Transformation(values, tokenStyle),
+                singleLine = type.lines <= 1, minLines = type.lines.coerceAtLeast(1),
+                supportingText = unknown.takeIf { it.isNotEmpty() }?.let { u -> { Text(stringResource(R.string.rp_unknown_value, u.joinToString(", ") { "{$it}" })) } },
+                isError = unknown.isNotEmpty())
+            if (values.isNotEmpty()) {
+                Text(stringResource(R.string.rp_values), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    values.forEach { value ->
+                        androidx.compose.foundation.layout.Box(Modifier.testTag("routine-value:" + value.id)) { SwChip(value.label, false) {
+                            val ins = "{${value.id}}"
+                            val s = v.selection.min
+                            val e = v.selection.max
+                            val text = (v.text.substring(0, s) + ins + v.text.substring(e)).take(type.max)
+                            v = TextFieldValue(text, TextRange((s + ins.length).coerceAtMost(text.length)))
+                        } }
+                    }
+                }
+            }
+        }
+    }
+}

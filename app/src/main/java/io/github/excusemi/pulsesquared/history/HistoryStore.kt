@@ -63,7 +63,9 @@ object HistoryStore {
             try {
                 // [watch]: a watch's own history (a sync watch's read); else the connected (or last) watch's.
                 val dao = (of?.let { HistoryDb.forWatch(context, it) } ?: HistoryDb.get(context)).dao()
-                val batch = HistoryMapper.map(data)
+                // The resting heart rate as this watch's profile allows it (per watch: [RestHrSources]).
+                val batch = HistoryMapper.map(data, RestHrSources.of(context, of))
+                of?.let { RestHrSources.afterRead(context, it, HistoryMapper.rests(data)) }
                 // Once per read: how many of this read's heart rate samples the watch itself does not trust (kept, left out of the numbers).
                 lowReliabilityLine(batch.hrSlots)?.let { AppLog.log(LogSource.Health, it + tag(of)) }
                 // A night that changed: say once why it shows no stage chart (no timeline, or one that is not this

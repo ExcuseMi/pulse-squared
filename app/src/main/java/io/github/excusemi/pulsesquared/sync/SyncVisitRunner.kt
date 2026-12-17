@@ -149,6 +149,9 @@ class SyncVisitRunner(
                 // What its pages show while it is away (alarms, cities, reminders, timer), read on its own link.
                 io.github.excusemi.pulsesquared.watchkept.ClassicRead.run(context, repository, address, name)
                 if (!io.github.excusemi.pulsesquared.watchvalues.WatchCaps.has(org.avmedia.gshockapi.driver.Keys.LIFELOG)) return@onWatch "none (the watch keeps no health data)"
+                // Its profile (0x4F) when due, on its own link, before the LifeLog read: the read's store never waits for it
+                // ([io.github.excusemi.pulsesquared.history.RestHrSources]).
+                io.github.excusemi.pulsesquared.history.RestHrSources.readOnLinkIfDue(context, key)
                 val data = repository.getStepCount()
                 withContext(Dispatchers.IO) {
                     HistoryStore.record(context, data, key)

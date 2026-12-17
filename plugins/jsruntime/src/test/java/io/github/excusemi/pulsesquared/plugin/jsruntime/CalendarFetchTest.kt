@@ -50,7 +50,7 @@ class CalendarFetchTest {
         val hub = CalendarHub(CalendarStore(FakeHost().storage(), null), noPhone, server, { now }, { zone })
         assertNull(hub.addLink("Family", "https://example.org/f.ics"))
         assertEquals(listOf<IcsValidators?>(null), server.asked)
-        assertTrue(lines.toString(), lines.contains("Calendar link Family: fetched, 1 events"))
+        assertTrue(lines.toString(), lines.contains("Calendar link Family: fetched, 1 events (0 ms)"))
         val link = hub.links().single()
         assertEquals("\"v1\"", link.etag)
         assertEquals("Wed, 02 Dec 2026 10:00:00 GMT", link.lastModified)
@@ -62,7 +62,7 @@ class CalendarFetchTest {
         now += 2 * 60_000L
         hub.refreshDue()
         assertEquals(IcsValidators("\"v1\"", "Wed, 02 Dec 2026 10:00:00 GMT"), server.asked.last())
-        assertTrue(lines.toString(), lines.contains("Calendar link Family: unchanged (304)"))
+        assertTrue(lines.toString(), lines.contains("Calendar link Family: unchanged (304) (0 ms)"))
         assertEquals(now, hub.links().single().fetchedAt)
         assertEquals(1, hub.events(now - 7_200_000L, now + 7_200_000L).size)
         // A failure keeps the cached copy.

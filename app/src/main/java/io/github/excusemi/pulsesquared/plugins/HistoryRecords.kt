@@ -45,7 +45,8 @@ object HistoryRecords {
     @Suppress("UNCHECKED_CAST")
     fun <T : HistoryRecord> read(rows: Rows, kind: DataKind<T>, range: HistoryRange, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<T> =
         when (kind) {
-            DataKind.Days -> withEaten(rows.days().mapNotNull(::day).filter { inDays(it.date, range) }, rows, range)
+            // A day's resting heart rate far from the days around it is left out ([io.github.excusemi.pulsesquared.history.RestHr]).
+            DataKind.Days -> withEaten(io.github.excusemi.pulsesquared.history.RestHr.cleaned(rows.days()).mapNotNull(::day).filter { inDays(it.date, range) }, rows, range)
             DataKind.Hours -> rows.hours().mapNotNull(::hour).filter { range.contains(it.start) }
             // The plugins get the values the watch trusts ([io.github.excusemi.pulsesquared.history.HrTrust]); all stay stored.
             DataKind.HeartRate -> datesOf(range).flatMap { d -> rows.hrSlots(d.toString()).filter { it.trusted }.map { heartRate(d, it) } }.filter { range.contains(it.time) }

@@ -201,6 +201,10 @@ class GShockApplication : Application() {
             // The night read for the quiet night, from whichever read brought it.
             runCatching { io.github.excusemi.pulsesquared.hrsensor.HrSensor.stored(applicationContext, data, watch) }
         }
+        // The watch's profile (0x4F) with its LifeLog read when due: whether its resting heart rate is set by hand.
+        H5600Session.beforeStore = { watch -> io.github.excusemi.pulsesquared.history.RestHrSources.readOnLinkIfDue(applicationContext, watch) }
+        // One the quiet night held: after the read that ended it was stored.
+        H5600Session.afterStore = { watch -> io.github.excusemi.pulsesquared.history.RestHrSources.readAfterStore(applicationContext, watch) }
         H5600Session.dayMerger =
             { HistoryStore.mergeDay(applicationContext, it) }
         H5600Session.dayMergerOf =

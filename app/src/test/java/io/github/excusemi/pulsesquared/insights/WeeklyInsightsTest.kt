@@ -117,4 +117,16 @@ class WeeklyInsightsTest {
         assertTrue(cut.endsWith("…"))
         assertEquals("short", InsightText.fit("short"))
     }
+
+    @Test fun twoDaysOfATypedRestingHeartRateGiveNoRestItem() {
+        val prev = listOf(78, 79, 78, 79, 78, 79, 78).mapIndexed { i, hr -> day(weekBefore.plusDays(i.toLong()), hrRest = hr) }
+        val last = listOf(78, 40, 40, 78, 77, 78, 77).mapIndexed { i, hr -> day(lastWeek.plusDays(i.toLong()), hrRest = hr) }
+        val items = changes(WeeklyInsights.compute(emptyList(), prev + last, emptyList(), MONDAY, zone))
+        assertTrue(items.none { it is WeekInsight.RestHr })
+        // A week kept from before (with the 40s in it) is worked out again: its rest item goes, the send time stays.
+        val kept = WeekRow(MONDAY.toString(), WeekCodec.encode(listOf(WeekInsight.RestHr(-12))), sentAtMs = 1_000L)
+        val again = WeeklyInsights.refreshed(kept, WeeklyInsights.compute(emptyList(), prev + last, emptyList(), MONDAY, zone))
+        assertEquals(WeekRow(MONDAY.toString(), "", sentAtMs = 1_000L), again)
+        assertEquals(kept, WeeklyInsights.refreshed(kept, WeekResult.NotEnough))
+    }
 }

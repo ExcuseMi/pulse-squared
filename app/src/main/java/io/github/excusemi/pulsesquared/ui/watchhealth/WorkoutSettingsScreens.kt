@@ -83,7 +83,7 @@ fun WorkoutSettingsListScreen(
     }
     val zoneChanges by io.github.excusemi.pulsesquared.zones.ZoneStore.changed.collectAsState()
     val zones by androidx.compose.runtime.produceState<io.github.excusemi.pulsesquared.zones.Zones?>(null, zoneChanges) {
-        value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(context).zones(context) }.getOrNull()
+        value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(context).zones(context, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context)) }.getOrNull()
     }
     // The phone's location shows on only once it can work: the watch's own on without location all the time stays off
     // here until the person turns it on (then the row that asks for the permission shows).

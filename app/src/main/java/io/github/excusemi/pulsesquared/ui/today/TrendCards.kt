@@ -141,7 +141,7 @@ fun HeartTrendCard(
             LabelAction(stringResource(R.string.stats_load_title), { chosen = HeartTrend.CARDIO_LOAD }, selected = shown == HeartTrend.CARDIO_LOAD)
         }
         if (shown == HeartTrend.HEART_RATE) {
-            val rest = HistorySeries.days(days, today, n) { it.hrRest }
+            val rest = HistorySeries.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, n) { it.hrRest }
             val (low, high) = heartBand(ranges, today, n)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(R.string.today_resting_and_highest_hr), Modifier.weight(1f), dot = Sw.colors.heart)

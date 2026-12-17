@@ -48,6 +48,27 @@ class CompanionDeviceCoordinator @Inject constructor(
     /** Addresses whose running attempt was joined by a later trigger: logged once per attempt. */
     private val joinedLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * Addresses whose current link the app has initialised (its attempt's [GShockRepository.waitForConnection] returned
+     * on it). Being initialised is an attempt running ([connecting]). Cleared when the link drops or a new one starts:
+     * a link the library brought back by itself is initialised once, by one attempt.
+     */
+    private val initialised = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Per address, the link's generation: bumped by a drop and by a second ConnectionStarted without a drop between (a
+     * new link). An attempt marks its link [initialised] only when the generation is the one it started on, so a link
+     * that came up while another was being initialised is never marked without its own initialisation.
+     */
+    private val linkGen = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Addresses whose current generation has seen its ConnectionStarted. */
+    private val started = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun gen(address: String): Long = linkGen[address] ?: 0L
+
+    internal fun isInitialised(address: String) = address in initialised
+
     /** Every interval, opens a short background window for each always-connected watch. */
     private fun startBackgroundArming() {
         coordinatorScope.launch {
@@ -111,10 +132,14 @@ class CompanionDeviceCoordinator @Inject constructor(
                 EventAction("Disconnect") {
                     (ProgressEvents.getPayload("Disconnect") as? android.bluetooth.BluetoothDevice)?.address?.let { onLinkDropped(it.uppercase()) }
                 },
+                EventAction("ConnectionStarted") {
+                    // A new link: its setup starts over, it is not initialised yet.
+                    ProgressEvents.getAddress("ConnectionStarted")?.let { onConnectionStarted(it.uppercase()) }
+                },
                 EventAction("ConnectionSetupComplete") {
                     // Back: the redial ends (an attempt running now finishes first, it is not cancellable).
                     (ProgressEvents.getPayload("ConnectionSetupComplete") as? android.bluetooth.BluetoothDevice)?.address
-                        ?.let { redials.remove(it.uppercase())?.cancel(); RedialAlarm.cancel(context, it.uppercase()) }
+                        ?.let { redials.remove(it.uppercase())?.cancel(); RedialAlarm.cancel(context, it.uppercase()); onLinkReady(it.uppercase()) }
                 },
                 EventAction("DeviceDisappeared") {
                     val address = ProgressEvents.getPayload("DeviceDisappeared") as? String
@@ -126,6 +151,71 @@ class CompanionDeviceCoordinator @Inject constructor(
                 }
             )
         )
+    }
+
+    /** A link of [address] starts: not initialised; a second start without a drop between is a new link. */
+    internal fun onConnectionStarted(address: String) {
+        initialised.remove(address)
+        if (!started.add(address)) linkGen.merge(address, 1L, Long::plus)
+    }
+
+    /**
+     * The link of [address] is ready. With no attempt running (the library brought it back by itself after a drop), the
+     * link still up and not initialised, the app initialises it (kind, setup, time, LifeLog): one
+     * [GShockRepository.waitForConnection] on that link, never a dial and never a release ([initialiseLink]).
+     */
+    internal fun onLinkReady(address: String) {
+        if (address in connecting || address in initialised) return
+        if (!repository.isConnectedTo(address)) {
+            Timber.i("Link of $address is not up: nothing to initialise")
+            return
+        }
+        AppLog.log(LogSource.App, "Connect: $address came back by itself with no attempt running: the app initialises its link")
+        coordinatorScope.launch { initialiseLink(address) }
+    }
+
+    /**
+     * Initialises the link of [address] the library brought up: one [GShockRepository.waitForConnection] while it is
+     * still up. In the background as a redial is (a kept watch as well as a visiting one); a failure ends nothing (the
+     * library's own reconnect goes on).
+     */
+    private suspend fun initialiseLink(address: String) {
+        if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, address)) return
+        if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) return
+        if (!connecting.add(address)) return
+        val startGen = gen(address)
+        try {
+            if (!repository.isConnectedTo(address) || address in initialised) return
+            BackgroundConnection.during(true, address) {
+                try {
+                    initialiseOnce(address)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Timber.w("Initialising the link of $address failed: ${error.message}")
+                }
+            }
+        } finally {
+            joinedLogged.remove(address)
+            connecting.remove(address)
+        }
+        afterAttempt(address, startGen)
+    }
+
+    /** One [GShockRepository.waitForConnection]; marks the link initialised when it is up and still the same link. */
+    private suspend fun initialiseOnce(address: String) {
+        val startGen = gen(address)
+        repository.waitForConnection(address)
+        // Before the attempt ends ([connecting]): a later trigger on this link skips.
+        if (repository.isConnectedTo(address) && gen(address) == startGen) initialised.add(address)
+    }
+
+    /**
+     * An attempt on [address] ended. A new link came up while it ran (its ready event found the attempt running): that
+     * link is initialised now.
+     */
+    private fun afterAttempt(address: String, startGen: Long) {
+        if (gen(address) != startGen) onLinkReady(address)
     }
 
     /** Connects [address] now (a watch chosen from the watch list), retrying while it advertises. */
@@ -145,7 +235,10 @@ class CompanionDeviceCoordinator @Inject constructor(
      * A redial that runs already goes on: a failed try ends in a drop of its own, and before, that drop started the
      * redial again at its first gap, so it never backed off (a try every 80 s for two hours on 28 Nov).
      */
-    private fun onLinkDropped(address: String) {
+    internal fun onLinkDropped(address: String) {
+        initialised.remove(address)
+        started.remove(address)
+        linkGen.merge(address, 1L, Long::plus)
         // A watch that connects when it asks is never redialed: the end of its visit is its drop, and it comes back by
         // itself: only a new appearance after the flicker guard is a visit ([io.github.excusemi.pulsesquared.sync.SyncVisits.due]).
         if (io.github.excusemi.pulsesquared.session.WatchRoles.isSync(address)) {
@@ -314,22 +407,28 @@ class CompanionDeviceCoordinator @Inject constructor(
             }
             return
         }
+        val startGen = gen(normalizedAddress)
         try {
             attemptConnection(normalizedAddress, background, windowMs)
         } finally {
             joinedLogged.remove(normalizedAddress)
             connecting.remove(normalizedAddress)
         }
+        afterAttempt(normalizedAddress, startGen)
     }
 
     private suspend fun attemptConnection(normalizedAddress: String, background: Boolean, windowMs: Long) {
         // Our own gate is gone: an always-connected watch is always admitted. A background window only marks the read.
         Timber.i("Stopping foreground BLE discovery before connecting to $normalizedAddress")
         repository.stopScan()
-        // Only this watch counts. Any other connected watch must not block this one.
+        // Only this watch counts. Any other connected watch must not block this one. A link that is up but not
+        // initialised (the library reconnected by itself) is initialised now.
         if (repository.isConnectedTo(normalizedAddress)) {
-            Timber.i("Device already connected. Skipping wait.")
-            return
+            if (normalizedAddress in initialised) {
+                Timber.i("Device already connected. Skipping wait.")
+                return
+            }
+            AppLog.log(LogSource.App, "Connect: $normalizedAddress is connected but not initialised: initialising it")
         }
 
         BackgroundConnection.during(background, normalizedAddress) { attemptInWindow(normalizedAddress, windowMs) }
@@ -340,7 +439,7 @@ class CompanionDeviceCoordinator @Inject constructor(
         // attempt fails within about 0.1 s, so a short interval is enough.
         val windowEnd = System.currentTimeMillis() + windowMs
         var attempt = 0
-        while (System.currentTimeMillis() < windowEnd && !repository.isConnectedTo(normalizedAddress)) {
+        while (System.currentTimeMillis() < windowEnd && !(repository.isConnectedTo(normalizedAddress) && normalizedAddress in initialised)) {
             if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) break
             if (!io.github.excusemi.pulsesquared.session.WatchList.admits(normalizedAddress)) {
                 Timber.i("Watch list open: stopping the attempts for $normalizedAddress")
@@ -349,7 +448,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             attempt++
             try {
                 Timber.i("$normalizedAddress connection attempt $attempt")
-                repository.waitForConnection(normalizedAddress)
+                initialiseOnce(normalizedAddress)
                 // No read and no release here: BackgroundHealthSync reads the LifeLog of every connection
                 // and the keep-alive holds the watch (a second reader plus a release cuts the link).
                 return

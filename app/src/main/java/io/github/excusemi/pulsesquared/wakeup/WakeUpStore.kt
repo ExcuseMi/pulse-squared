@@ -114,16 +114,36 @@ object WakeCodec {
     }
 }
 
-/** The 30 days of mornings that are kept, newest last; one record per alarm. */
+/**
+ * A record is only written once its morning is over, which can be before its alarm time (up early, woken in the smart
+ * window): a record up to this far ahead of now counts.
+ */
+val WAKE_RECORD_AHEAD: Duration = Duration.ofDays(1)
+
+/**
+ * Whether [r] is a morning by [now]: its alarm time came, or it ended before it with a time up (woken in the smart
+ * window). An alarm turned off before its time with no sign of being up is no morning yet.
+ */
+fun isMorning(r: WakeUpRecord, now: Instant): Boolean = r.alarm <= now || r.up != null && r.alarm <= now + WAKE_RECORD_AHEAD
+
+/**
+ * The records that are stored: the last 30 days, and up to [WAKE_RECORD_AHEAD] ahead (an alarm turned off before its
+ * time without a time up is kept until its time comes). One record per alarm, newest last.
+ */
+fun storedHistory(records: List<WakeUpRecord>, now: Instant): List<WakeUpRecord> =
+    records.filter { it.alarm >= now - Duration.ofDays(30) && it.alarm <= now + WAKE_RECORD_AHEAD }.distinctBy { it.alarm }.sortedBy { it.alarm }
+
+/** The 30 days of mornings by [now] ([isMorning]), newest last; one record per alarm. A morning that ended up before its alarm is kept. */
 fun keepHistory(records: List<WakeUpRecord>, now: Instant): List<WakeUpRecord> =
-    records.filter { it.alarm >= now - Duration.ofDays(30) && it.alarm <= now }.distinctBy { it.alarm }.sortedBy { it.alarm }
+    storedHistory(records, now).filter { isMorning(it, now) }
 
 /** This week's mornings (Monday on, the phone's calendar): how many, how many seen up, and the average minutes from alarm to up. */
 data class WakeWeek(val mornings: Int, val up: Int, val averageMinutes: Long?)
 
 fun wakeWeek(records: List<WakeUpRecord>, now: ZonedDateTime): WakeWeek {
     val start = now.toLocalDate().minusDays((now.dayOfWeek.value - 1).toLong()).atStartOfDay(now.zone).toInstant()
-    val week = records.filter { it.alarm >= start && it.alarm <= now.toInstant() }
+    // Up before the alarm (woken in the smart window): the morning counts, as 0 minutes.
+    val week = records.filter { it.alarm >= start && isMorning(it, now.toInstant()) }
     val gaps = week.mapNotNull { r -> r.up?.let { Duration.between(r.alarm, it).toMinutes().coerceAtLeast(0) } }
     return WakeWeek(week.size, gaps.size, if (gaps.isEmpty()) null else Math.round(gaps.average()))
 }
@@ -241,7 +261,9 @@ class WakeUpStore(context: Context) {
     fun history(now: Instant = Instant.now()): List<WakeUpRecord> = keepHistory(WakeCodec.history(prefs.getString("history", null)), now)
 
     fun record(r: WakeUpRecord, now: Instant = Instant.now()) = synchronized(lock) {
-        prefs.edit().putString("history", WakeCodec.history(keepHistory(history(now).filter { it.alarm != r.alarm } + r, now))).commit()
+        // Stored without [isMorning]: a record ahead of its alarm counts once its time came ([history]).
+        val stored = storedHistory(WakeCodec.history(prefs.getString("history", null)), now)
+        prefs.edit().putString("history", WakeCodec.history(storedHistory(stored.filter { it.alarm != r.alarm } + r, now))).commit()
     }
 
     /** The record of each morning ([Mornings]), newest first. */

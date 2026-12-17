@@ -223,7 +223,17 @@ object InsightsRunner {
             readinessLog.line(today.toString(), outcome)?.let { AppLog.log(LogSource.App, it) }
         }
 
-        val week = dao.week(monday.toString())
+        var week = dao.week(monday.toString())
+        // A kept week is worked out again from the history as it is now (a day's value left out later, as a resting heart
+        // rate far from the days around it, drops out of it); a sent week stays sent and is not sent again.
+        if (settings.weekly && week != null) {
+            val again = WeeklyInsights.refreshed(week, WeeklyInsights.compute(nights, days, history.allWorkouts(), monday))
+            if (again != week) {
+                dao.putWeek(again)
+                AppLog.log(LogSource.App, "Week insights: worked out again from the stored history: ${WeekCodec.decode(again.items).joinToString(" ") { InsightText().week(it) }.ifEmpty { "much like the week before" }}")
+                week = again
+            }
+        }
         if (settings.weekly && today == monday && week?.sentAtMs == null) {
             val outcome = InsightGate.week(now, cutoff, settings.readiness, readiness, hold) ?: weekNow(app, dao, history, text, monday, week, nights, days)
             weekLog.line(monday.toString(), outcome)?.let { AppLog.log(LogSource.App, it) }

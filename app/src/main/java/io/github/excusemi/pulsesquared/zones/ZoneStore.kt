@@ -58,16 +58,17 @@ class ZoneStore(context: Context) {
 
     /**
      * What the zones are made from: the profile's birth date and highest heart rate, and as resting heart rate the
-     * median of recent days' (the watch's daily value), else the profile's.
+     * median of recent days' (the watch's daily value), else the profile's. A watch whose resting heart rate is set by hand
+     * ([io.github.excusemi.pulsesquared.history.RestHrSources]): the profile's, the number chosen.
      */
-    suspend fun facts(context: Context): ZoneFacts {
+    suspend fun facts(context: Context, watch: String): ZoneFacts {
         val p = profile
-        val days = withContext(Dispatchers.IO) { runCatching { HistoryDb.get(context).dao().allDays().takeLast(30).map { it.hrRest } }.getOrDefault(emptyList()) }
-        return p.copy(rest = HeartZones.restFromDays(days) ?: p.rest)
+        val days = withContext(Dispatchers.IO) { runCatching { HistoryDb.forWatch(context, watch).dao().allDays() }.getOrDefault(emptyList()) }
+        return factsOf(p, io.github.excusemi.pulsesquared.history.RestHrSources.of(context, watch), days)
     }
 
     /** The zones as set now; null while no highest heart rate is known. */
-    suspend fun zones(context: Context, today: LocalDate = LocalDate.now()): Zones? = HeartZones.of(settings, facts(context), today)
+    suspend fun zones(context: Context, watch: String, today: LocalDate = LocalDate.now()): Zones? = HeartZones.of(settings, facts(context, watch), today)
 
     companion object {
         private const val METHOD = "method"
@@ -80,6 +81,13 @@ class ZoneStore(context: Context) {
 
         /** The profile's settings ([ZoneFacts] is made from), by their catalogue keys. */
         val PROFILE_KEYS = listOf("profile_birth_date", "max_heart_rate", "resting_heart_rate")
+
+        /** [p] with the resting heart rate the zones use: [p]'s own while set by hand, else the median of the last 30 [days] that hold. Pure. */
+        fun factsOf(p: ZoneFacts, rest: io.github.excusemi.pulsesquared.history.RestHr.Source, days: List<io.github.excusemi.pulsesquared.history.DayRow>): ZoneFacts {
+            if (rest.byHand == true) return p
+            val values = io.github.excusemi.pulsesquared.history.RestHr.cleaned(days).takeLast(30).map { it.hrRest }
+            return p.copy(rest = HeartZones.restFromDays(values) ?: p.rest)
+        }
 
         /** [before] with what was read over it. Pure. */
         fun merge(before: ZoneFacts, birth: LocalDate?, max: Int?, rest: Int?): ZoneFacts =

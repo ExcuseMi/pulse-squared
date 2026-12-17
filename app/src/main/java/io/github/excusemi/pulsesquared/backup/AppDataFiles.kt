@@ -102,8 +102,10 @@ object AppDataFiles {
         val joined = AppDataTransfer.apply(content, modes, kv(context), historyOf = historyOf(context))
         if (joined.isNotEmpty()) AppLog.log(LogSource.App, "Data import: the file's watch is linked here already, " +
             joined.entries.joinToString { (from, to) -> "$from joined $to" } + " (history and values on the linked watch)")
-        val prefs = AppDataTransfer.importPrefs(content.prefs)
+        val prefs = AppDataTransfer.importPrefs(content.prefs, joined)
         writePrefs(context.applicationContext, prefs)
+        // Each watch's resting heart rate source is held in memory: read again from what was written.
+        io.github.excusemi.pulsesquared.history.RestHrSources.reload(context.applicationContext)
         // The accounts' secrets: only from a full backup its password opened.
         val secretPrefs = AppDataTransfer.importSecretPrefs(content)
         writePrefs(context.applicationContext, secretPrefs)

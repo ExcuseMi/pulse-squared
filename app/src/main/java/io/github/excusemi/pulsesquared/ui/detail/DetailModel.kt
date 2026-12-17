@@ -110,7 +110,7 @@ object DetailModel {
         if (m.nightly) {
             val byEvening = NightEvening.byEvening(nights)
             dates(p).map { d -> DetailValue(d, byEvening[d]?.let { night(m, it) }) }
-        } else series(days, p) { pick(m, it, u) }.let { v -> dates(p).zip(v) { d, x -> DetailValue(d, x) } }
+        } else series(if (m == Measure.HEART) io.github.excusemi.pulsesquared.history.RestHr.cleaned(days) else days, p) { pick(m, it, u) }.let { v -> dates(p).zip(v) { d, x -> DetailValue(d, x) } }
 
     /** The value of a per-day measure on [d], in the units of [u]; null when the watch sent none. */
     fun pick(m: Measure, d: DayRow, u: DisplayUnits = DisplayUnits()): Float? = when (m) {

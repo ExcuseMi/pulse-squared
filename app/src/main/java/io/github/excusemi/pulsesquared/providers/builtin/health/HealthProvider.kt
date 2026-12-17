@@ -48,7 +48,7 @@ class RoomHealthDataSource(
         val dao = HistoryDb.forWatch(app, watch).dao()
         val today = java.time.Instant.ofEpochMilli(nowMs).atZone(z).toLocalDate()
         val from = today.minusDays(HealthRules.BASELINE_DAYS + 1L)
-        val days = dao.allDays().mapNotNull { d ->
+        val days = io.github.excusemi.pulsesquared.history.RestHr.cleaned(dao.allDays()).mapNotNull { d ->
             val date = runCatching { LocalDate.parse(d.date) }.getOrNull()?.takeIf { it >= from } ?: return@mapNotNull null
             DayHealth(date, d.steps, d.hrRest, times(d.stepReminders))
         }

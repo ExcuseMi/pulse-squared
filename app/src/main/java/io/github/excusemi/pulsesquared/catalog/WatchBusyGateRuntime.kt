@@ -24,6 +24,8 @@ object WatchBusyGateRuntime {
     fun install(context: Context) {
         val app = context.applicationContext
         val gate = WatchBusyGate.shared
+        // The 0x28 times and the gate's hold times: monotonic, deep sleep counted (the safety bound is real time).
+        org.avmedia.gshockapi.io.WatchQuiet.clock = android.os.SystemClock::elapsedRealtime
         val queue by lazy { app.appEntry().catalog().queue }
         gate.waitingCount = { w -> queue.of(w).size }
         gate.onRelease = { w, address -> scope.launch { send(queue, w, address) } }
@@ -33,7 +35,7 @@ object WatchBusyGateRuntime {
         // Any hold, reason 4 too: the connection setup's writes wait for a clear 0x28 ([org.avmedia.gshockapi.casio.ConnectionSetup]).
         org.avmedia.gshockapi.io.WatchQuiet.setupHeld = { address -> gate.heldAt(address) }
         // The library's own 0x28 (a LifeLog read's): the gate's verdict, its safety bound included.
-        org.avmedia.gshockapi.io.WatchQuiet.verdict = { address, frame -> verdict(gate, address, frame) }
+        org.avmedia.gshockapi.io.WatchQuiet.verdict = { address, frame, at -> verdict(gate, address, frame, at = at) }
         // What the library left out waits in the gate's hold and runs when the watch frees.
         org.avmedia.gshockapi.io.WatchQuiet.left = { address, what -> gate.held(io.github.excusemi.pulsesquared.watch.WatchIds.of(address), what) }
         // Only that watch, and no count: a link is no check of the gaps (a link that comes and goes would reach the 10 min gap at once).
@@ -66,10 +68,13 @@ object WatchBusyGateRuntime {
         }
     }
 
-    /** The gate's verdict on an `0x28` [frame] of [address] the library just read: measuring now (a let-go bit is not). */
-    fun verdict(gate: WatchBusyGate, address: String, frame: ByteArray?, keyOf: (String) -> String = io.github.excusemi.pulsesquared.watch.WatchIds::of): Boolean {
+    /** The gate's verdict on an `0x28` [frame] of [address] the library read at [at] (null: now): measuring now (a let-go bit is not). */
+    fun verdict(
+        gate: WatchBusyGate, address: String, frame: ByteArray?,
+        keyOf: (String) -> String = io.github.excusemi.pulsesquared.watch.WatchIds::of, at: Long? = null,
+    ): Boolean {
         if (address.isBlank()) return false
-        frame?.let { gate.onCondition(keyOf(address), address, it) }
+        frame?.let { if (at == null) gate.onCondition(keyOf(address), address, it) else gate.onCondition(keyOf(address), address, it, at) }
         return gate.measuringAt(address)
     }
 
@@ -92,8 +97,8 @@ object WatchBusyGateRuntime {
     fun onRead(gate: WatchBusyGate, read: WatchDataTap.Read, keyOf: (String) -> String = io.github.excusemi.pulsesquared.watch.WatchIds::of) {
         val address = read.watch.takeIf { it.isNotBlank() } ?: return
         when (read.kind) {
-            "condition", "notice", "answer" -> gate.onCondition(keyOf(address), address, read.raw)
-            "setting" -> if (read.code == WatchBusyGate.CODE) gate.onCondition(keyOf(address), address, read.raw)
+            "condition", "notice", "answer" -> gate.onCondition(keyOf(address), address, read.raw, read.at)
+            "setting" -> if (read.code == WatchBusyGate.CODE) gate.onCondition(keyOf(address), address, read.raw, read.at)
         }
     }
 

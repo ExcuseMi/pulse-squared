@@ -34,6 +34,18 @@ class DetailModelTest {
         assertEquals(today.minusDays(2), DetailModel.oldest(Measure.STEPS, days, emptyList()))
     }
 
+    @Test fun restingHeartRateDaysFarBelowTheDaysBeforeShowAsNoData() {
+        // A week of 78 to 79 before it: the days the dip is measured against.
+        val rest = listOf(78, 79, 78, 79, 78, 79, 78) + listOf(78, 40, 40, 78, 77, 78, 77)
+        val days = rest.mapIndexed { i, hr -> DayRow(today.minusDays(13L - i).toString(), steps = 5000, hrRest = hr) }
+        val v = DetailModel.values(Measure.HEART, days, emptyList(), DetailPeriod.of(DetailRange.WEEK, today))
+        assertEquals(listOf(78f, null, null, 78f, 77f, 78f, 77f), v.map { it.value })
+        // The steps of those days stay.
+        assertEquals(7, DetailModel.values(Measure.STEPS, days, emptyList(), DetailPeriod.of(DetailRange.WEEK, today)).count { it.value != null })
+        // The first stored day is never left out (no days before it): the oldest day stays the stored one.
+        assertEquals(today.minusDays(13), DetailModel.oldest(Measure.HEART, days, emptyList()))
+    }
+
     @Test fun aNightCountsOnItsEvening() {
         val n = NightRow(today.toString(), fellAsleep = "${today.minusDays(1)}T23:00:00", wokeUp = "${today}T07:00:00", totalMin = 480)
         val v = DetailModel.values(Measure.SLEEP, emptyList(), listOf(n), DetailPeriod.of(DetailRange.WEEK, today))

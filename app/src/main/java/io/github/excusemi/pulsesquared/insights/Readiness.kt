@@ -133,7 +133,7 @@ object Readiness {
     fun restingHr(night: NightRow, prior: List<NightRow>, days: List<DayRow>, today: LocalDate): Pair<Int, HrSource>? {
         val nightBase = prior.mapNotNull { it.hr?.takeIf { hr -> hr > 0 } }
         if (night.hr != null && night.hr > 0 && nightBase.size >= MIN_HR_DAYS) return (night.hr - nightBase.average().roundToInt()) to HrSource.NIGHT
-        val byDate = days.associateBy { it.date }
+        val byDate = io.github.excusemi.pulsesquared.history.RestHr.cleaned(days).associateBy { it.date }
         val day = listOf(today, today.minusDays(1)).firstOrNull { (byDate[it.toString()]?.hrRest ?: 0) > 0 } ?: return null
         val base = (1..WINDOW_DAYS).mapNotNull { byDate[day.minusDays(it.toLong()).toString()]?.hrRest?.takeIf { hr -> hr > 0 } }
         if (base.size < MIN_HR_DAYS) return null

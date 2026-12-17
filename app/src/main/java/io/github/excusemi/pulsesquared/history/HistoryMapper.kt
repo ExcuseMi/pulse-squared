@@ -10,9 +10,19 @@ import org.avmedia.gshockapi.model.StepCounterData
 
 /** Turns one decoded transfer into history rows. Only reads the decoded data: nothing is asked of the watch. */
 object HistoryMapper {
+    /** The day resting heart rates a read carries as the watch sent them, by date: today's first, then the closed days'. Pure. */
+    fun rests(data: StepCounterData?): List<Pair<LocalDate?, Int?>> {
+        val h = data?.h5600 ?: return emptyList()
+        return listOf(data.timestamp?.toLocalDate() to h.heartRate?.restingBpm) + h.closedDays.map { it.date to it.heartRate?.restingBpm }
+    }
+
     private fun iso(t: LocalDateTime?): String? = t?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
 
-    fun map(data: StepCounterData?): HistoryBatch {
+    /**
+     * [rest]: what is known of the watch's profile resting heart rate ([RestHrSources]): while unknown or set by hand its
+     * day value is that profile number, not kept ([RestHr.watchValue]).
+     */
+    fun map(data: StepCounterData?, rest: RestHr.Source = RestHr.Source.MEASURED): HistoryBatch {
         val h = data?.h5600 ?: return HistoryBatch(emptyList(), emptyList(), emptyList())
         val ts = data.timestamp
         val today: LocalDate? = ts?.toLocalDate()
@@ -32,7 +42,7 @@ object HistoryMapper {
                 // The watch's still seconds are not kept: they rise off the wrist and asleep too, so they mean nothing as a time.
                 // Sitting (0 on the watches seen so far) is kept with other: together they are the rest of the active time.
                 cycleSec = act?.cycleSeconds, otherSec = act?.otherSeconds,
-                hrRest = hr?.restingBpm, hrMin = hr?.minBpm, hrMax = hr?.maxBpm,
+                hrRest = RestHr.watchValue(hr?.restingBpm, rest), hrMin = hr?.minBpm, hrMax = hr?.maxBpm,
                 stepReminders = reminders(h.stepReminders), stepGoal = goal(h.stepGoal),
             )
             // The steps and energy of the hours this read carried: only its own slots, added to the stored hour when stored ([HourKcal]).
@@ -49,7 +59,7 @@ object HistoryMapper {
                 date = c.date.toString(), steps = c.steps, kcal = c.energyKcal,
                 activeMin = a?.activeSeconds?.div(60), walkSec = a?.walkSeconds, runSec = a?.runSeconds,
                 cycleSec = a?.cycleSeconds, otherSec = a?.otherSeconds,
-                hrRest = c.heartRate?.restingBpm, hrMin = c.heartRate?.minBpm, hrMax = c.heartRate?.maxBpm,
+                hrRest = RestHr.watchValue(c.heartRate?.restingBpm, rest), hrMin = c.heartRate?.minBpm, hrMax = c.heartRate?.maxBpm,
                 stepReminders = reminders(c.stepReminders), stepGoal = goal(c.stepGoal),
             )
         }

@@ -144,6 +144,9 @@ class JsRuntimePlugin internal constructor(
      */
     internal var storeFiles: PluginStoreFiles? = null
 
+    /** How long a Wake waits for its calendar fetch; a test sets its own. */
+    internal var calendarWaitMs = 18_000L
+
     /** What the code's requests reach (fetch); a test sets its own before [activate]. */
     internal var services: JsServices = JsServices()
 
@@ -298,7 +301,15 @@ class JsRuntimePlugin internal constructor(
     }
 
     private suspend fun handle(event: WatchEvent) {
-        if (event is WatchEvent.Wake) { fireDue(); deliverCalendarDue(); calendarTick(); return }
+        if (event is WatchEvent.Wake) {
+            fireDue(); deliverCalendarDue()
+            // The links are fetched in the runtime's own scope. The Wake waits for it up to [calendarWaitMs] (under the
+            // app's 30 s limit), so in the background its wake-up holds the network while a fetch runs; a slower server
+            // never holds the Wake longer: the fetch goes on. What a fetch brings is delivered through the hub's onChange.
+            val fetch = scope?.launch { calendarTick() }
+            if (fetch == null) calendarTick() else withTimeoutOrNull(calendarWaitMs) { fetch.join() }
+            return
+        }
         // A locale event: every JS plugin that listens to it gets it, no permission (nothing personal).
         JsTexts.localeEvent(event, clock())?.let { (kind, json) ->
             // The repositories' state lines are kept as text: made again in the new language.
@@ -1211,7 +1222,6 @@ class JsRuntimePlugin internal constructor(
     /** The links fetched when due (off the lock: the network never holds events up), then what is due delivered. */
     internal suspend fun calendarTick() {
         val hub = calendars ?: return
-        step = "calendar links" // matched, not shown (log only)
         withContext(Dispatchers.IO) { runCatching { hub.refreshDue() } }
         deliverCalendarDue()
     }

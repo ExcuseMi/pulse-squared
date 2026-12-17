@@ -39,7 +39,8 @@ import org.avmedia.gshockapi.model.HeartRateSlot
 /** One day opened in a detail's list: the day's stored values, its steps per hour, and the night that began that evening. */
 @Composable
 internal fun DayDetail(date: LocalDate, days: List<DayRow>, nights: List<NightRow>, hours: List<HourRow>, slots: List<HrSlotRow> = emptyList()) {
-    val day = days.firstOrNull { it.date == date.toString() }
+    // The resting heart rate only when it holds against the days around it ([io.github.excusemi.pulsesquared.history.RestHr]).
+    val day = days.firstOrNull { it.date == date.toString() }?.let { d -> d.copy(hrRest = io.github.excusemi.pulsesquared.history.RestHr.valid(days)[d.date]) }
     val night = NightEvening.byEvening(nights)[date]
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("detail-day-open"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (day == null && night == null) EmptyLine(stringResource(R.string.today_nothing_read_for_day))

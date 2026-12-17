@@ -16,11 +16,15 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Per watch: another watch is never held. A bit that stays set is let go after [maxHoldMs], as a safety net; it holds
  * again only after a clear `0x28`. A LifeLog poll answered busy (reason 4) holds the writes until the next link
  * ([busyUntilLink]): that hold is no measurement. Android-free.
+ *
+ * Times ([clock]) are monotonic, the clock the library stamps each `0x28` with ([org.avmedia.gshockapi.io.WatchQuiet.clock]):
+ * a step of the phone's clock changes neither the order of the `0x28` nor the safety bound. [wall] is for text only.
  */
 class WatchBusyGate(
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = org.avmedia.gshockapi.io.WatchQuiet::now,
     private val maxHoldMs: Long = MAX_HOLD_MS,
     private val log: (String) -> Unit = {},
+    private val wall: () -> Long = System::currentTimeMillis,
 ) {
     /** One watch held since [since] (its address [address]), the bit last seen at [lastSeenAt], what waits. */
     data class Hold(
@@ -38,6 +42,12 @@ class WatchBusyGate(
     }
 
     private val holds = ConcurrentHashMap<String, Hold>()
+
+    /** An `0x28` is judged (older or not) and taken in one step: the tap's and the library's may come at once. */
+    private val lock = Any()
+
+    /** When the newest `0x28` taken of each watch came: an older one (a copy passed on later) changes nothing. */
+    private val newest = ConcurrentHashMap<String, Long>()
 
     /** Watches let go by the safety bound: not held again until a clear `0x28`. */
     private val expired = ConcurrentHashMap.newKeySet<String>()
@@ -57,14 +67,33 @@ class WatchBusyGate(
     /** Called after [onRelease] with what waited ([held]): each part runs its own work again (the LifeLog read, the alarm check). */
     val onFree: MutableList<(watch: String, address: String, waited: Set<String>) -> Unit> = CopyOnWriteArrayList()
 
-    /** A `0x28` answer or notice [frame] (code byte first) of the watch with key [watch] and address [address]. */
-    fun onCondition(watch: String, address: String, frame: ByteArray) {
+    /**
+     * A `0x28` answer or notice [frame] (code byte first) of the watch with key [watch] and address [address], received
+     * at [at]. One received before the newest one taken is ignored: a LifeLog read's `0x28`, passed on at its end, must
+     * not end a hold a busy notice started during the read.
+     */
+    fun onCondition(watch: String, address: String, frame: ByteArray, at: Long = clock()) {
         if (watch.isBlank() || frame.size <= BYTE || (frame[0].toInt() and 0xFF) != CODE) return
         val b8 = frame[BYTE].toInt() and 0xFF
-        if (b8 and BIT != 0) busy(watch, address, b8) else {
-            expired.remove(watch)
-            if (holds[watch]?.untilLink != true) release(watch, "0x28 b8 bit 04 clear")
+        val set = b8 and BIT != 0
+        // Judged and taken under the lock; what follows (lines, the release's work) runs after it.
+        val after: () -> Unit = synchronized(lock) {
+            val last = newest[watch]
+            if (last != null && at < last) {
+                if (set != (holds[watch]?.untilLink == false)) {
+                    val line = "$PREFIX: an older 0x28 (b8 bit 04 ${if (set) "set" else "clear"}, ${last - at} ms before the newest) ignored${tag(watch)}"
+                    val said: () -> Unit = { log(line) }
+                    return@synchronized said
+                }
+                return@synchronized NOTHING
+            }
+            newest[watch] = at
+            if (set) busy(watch, address, b8) else {
+                expired.remove(watch)
+                if (holds[watch]?.untilLink != true) release(watch, "0x28 b8 bit 04 clear") else NOTHING
+            }
         }
+        after()
     }
 
     /**
@@ -180,8 +209,12 @@ class WatchBusyGate(
     /** Every watch held now, for Remote help. */
     fun state(): Map<String, Hold> = holds.toMap()
 
-    private fun busy(watch: String, address: String, b8: Int) {
-        if (watch in expired) return
+    /** The wall time of [t], a time of [clock] (a hold's since), for text. */
+    fun wallAt(t: Long): Long = wall() - (clock() - t)
+
+    /** Under [lock]: holds [watch]; returns what follows (the line, [onChange]). */
+    private fun busy(watch: String, address: String, b8: Int): () -> Unit {
+        if (watch in expired) return NOTHING
         val now = clock()
         var started = false
         holds.compute(watch) { _, h ->
@@ -190,30 +223,42 @@ class WatchBusyGate(
             else h.copy(address = address.ifBlank { h.address }, lastSeenAt = now, b8 = b8, untilLink = false,
                 nextCheckAt = if (h.untilLink) now + gap(0) else h.nextCheckAt)
         }
-        if (started) {
+        if (!started) return NOTHING
+        return {
             log("$BUSY_START: no LifeLog reads, settings reads or writes until it ends; its 0x28 is read again in ${gap(0) / 60_000} min${tag(watch)}")
             onChange()
         }
     }
 
     private fun expire(watch: String) {
-        if (holds[watch] == null) return
-        expired.add(watch)
-        release(watch, "still set after ${maxHoldMs / 60_000} min, let go as a safety net")
+        val after = synchronized(lock) {
+            val h = holds[watch] ?: return
+            // A newer hold may have taken its place since the caller looked.
+            if (clock() - h.since < maxHoldMs) return
+            expired.add(watch)
+            release(watch, "still set after ${maxHoldMs / 60_000} min, let go as a safety net")
+        }
+        after()
     }
 
-    private fun release(watch: String, why: String) {
-        val h = holds.remove(watch) ?: return
-        val n = runCatching { waitingCount(watch) }.getOrDefault(0)
-        log(releaseLine(h, why, n, clock()) + tag(watch))
-        onChange()
-        runCatching { onRelease(watch, h.address) }
-        onFree.forEach { f -> runCatching { f(watch, h.address, h.waits) } }
+    /** Under [lock]: ends the hold of [watch]; returns what follows, run outside the lock ([onRelease] reaches the library's setup lock). */
+    private fun release(watch: String, why: String): () -> Unit {
+        val h = holds.remove(watch) ?: return NOTHING
+        val now = clock()
+        return {
+            val n = runCatching { waitingCount(watch) }.getOrDefault(0)
+            log(releaseLine(h, why, n, now) + tag(watch))
+            onChange()
+            runCatching { onRelease(watch, h.address) }
+            onFree.forEach { f -> runCatching { f(watch, h.address, h.waits) } }
+        }
     }
 
     private fun tag(watch: String) = " [$watch]"
 
     companion object {
+        private val NOTHING: () -> Unit = {}
+
         const val CODE = org.avmedia.gshockapi.io.WatchCondition.CODE
         /** Byte 8 of the frame, code byte first: "28 05 20 00 00 FA 00 00 04 00". */
         const val BYTE = org.avmedia.gshockapi.io.WatchCondition.CHANGE_POSITION

@@ -386,7 +386,7 @@ private fun WorkoutDetailContent(d: WorkoutDetail, ui: WorkoutsUi, miles: Boolea
         val zoneChanges by io.github.excusemi.pulsesquared.zones.ZoneStore.changed.collectAsState()
         val fromWatch = remember(w) { w.hrHighestSet?.let { io.github.excusemi.pulsesquared.zones.HeartZones.zones(it, io.github.excusemi.pulsesquared.zones.MaxSource.WATCH, io.github.excusemi.pulsesquared.zones.ZoneMethod.PERCENT_MAX, null) } }
         val zones by androidx.compose.runtime.produceState(fromWatch, w, zoneChanges) {
-            value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(zoneContext).zones(zoneContext) }.getOrNull() ?: fromWatch
+            value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(zoneContext).zones(zoneContext, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(zoneContext)) }.getOrNull() ?: fromWatch
         }
         val ranges = io.github.excusemi.pulsesquared.history.WorkoutStats.heartRanges(d.samples, zones)
         // Heart rate and pace (speed on a bike) over the workout's own time; a pause or a hole is not drawn, each lap's end is a faint line,

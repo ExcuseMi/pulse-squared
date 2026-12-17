@@ -60,7 +60,7 @@ class HeartZonesViewModel @Inject constructor(
             if (zone == null) t.remove(code) else t[code] = zone
             store.settings = store.settings.copy(targets = t); load()
         },
-        onStart = { LiveZones.start(context, it) },
+        onStart = { LiveZones.start(context, it, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context)) },
         onStop = { LiveZones.stop() },
     )
 
@@ -72,7 +72,7 @@ class HeartZonesViewModel @Inject constructor(
 
     private fun load() {
         viewModelScope.launch {
-            val facts = store.facts(context)
+            val facts = store.facts(context, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context))
             val today = LocalDate.now()
             _ui.update { it.copy(settings = store.settings, facts = facts, zones = HeartZones.of(store.settings, facts, today), live = store.liveHeartRate, today = today) }
         }

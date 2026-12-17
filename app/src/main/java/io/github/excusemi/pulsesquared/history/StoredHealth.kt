@@ -21,7 +21,9 @@ object StoredHealth {
         hrOfDay: (String) -> List<HrSlotRow> = { emptyList() },
         hoursOfDay: (String) -> List<HourRow>,
     ): StepCounterData? {
-        val day = days.maxByOrNull { it.date } ?: return null
+        val newest = days.maxByOrNull { it.date } ?: return null
+        // A resting heart rate far from the days around it is left out ([RestHr]).
+        val day = newest.copy(hrRest = RestHr.valid(days)[newest.date])
         val date = runCatching { LocalDate.parse(day.date) }.getOrNull() ?: return null
         val byHour = TodayHours.hours(emptyList(), hoursOfDay(day.date), date, now)
         val hr = if (day.hrRest != null || day.hrMin != null || day.hrMax != null) HeartRateSummary(day.hrMax, day.hrMin, day.hrRest) else null

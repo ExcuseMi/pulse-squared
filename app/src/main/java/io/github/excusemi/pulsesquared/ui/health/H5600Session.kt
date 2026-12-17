@@ -98,17 +98,29 @@ internal object H5600Session {
     @Volatile
     var dayMergerOf: ((StepCounterData, watch: String) -> StepCounterData)? = null
 
+    /** Runs on the read's link before a transfer of the watch with key [watch] is stored (set by the app). */
+    @Volatile
+    var beforeStore: (suspend (watch: String) -> Unit)? = null
+
+    /** Runs on the read's link after a transfer of the watch with key [watch] was stored (set by the app). */
+    @Volatile
+    var afterStore: (suspend (watch: String) -> Unit)? = null
+
     /**
      * Stores a new transfer of the watch with key [watch] (taken when its read started, never at its end) merged with
      * that watch's stored day, so the screen and Home Assistant get one full day.
      */
     suspend fun store(fresh: StepCounterData, watch: String): StepCounterData {
+        // On the read's link, before it is stored: the watch's profile when due (its resting heart rate source).
+        try { beforeStore?.invoke(watch) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) {}
         val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { dayMergerOf?.invoke(fresh, watch) ?: dayMerger(fresh) }.getOrDefault(fresh)
         }
         put(merged, watch, fresh)
         // A workout started in the app counts the new heart rate slots (a read brings only the ones since the last).
         runCatching { io.github.excusemi.pulsesquared.zones.LiveZones.onHeartRateSlots(fresh.h5600?.heartRateSlots.orEmpty()) }
+        // The read may have ended the quiet night: the profile it held then.
+        try { afterStore?.invoke(watch) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) {}
         return merged
     }
 

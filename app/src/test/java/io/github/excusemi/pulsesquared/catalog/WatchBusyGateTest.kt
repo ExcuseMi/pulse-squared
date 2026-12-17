@@ -283,7 +283,7 @@ class WatchBusyGateTest {
     /** A reason 4 hold is no measurement: the library's reads go on, only its setup waits. */
     @Test fun reason4HoldsTheSetupNotTheReads() {
         gate.busyUntilLink(a, "AA:01")
-        assertFalse(WatchBusyGateRuntime.verdict(gate, "AA:01", null) { a })
+        assertFalse(WatchBusyGateRuntime.verdict(gate, "AA:01", null, { a }))
         assertFalse(gate.measuringAt("AA:01"))
         assertTrue(gate.heldAt("AA:01"))
         val src = File("src/main/java/io/github/excusemi/pulsesquared/catalog/WatchBusyGateRuntime.kt").readText()
@@ -323,6 +323,107 @@ class WatchBusyGateTest {
         val key = { _: String -> a }
         WatchBusyGateRuntime.onRead(gate, WatchDataTap.Read("answer", frame(0x04), null, code = 0x28, watch = "AA:01"), key)
         assertTrue(gate.measuring(a))
+    }
+
+    /**
+     * A LifeLog read's 0x28, read at its setup and passed on at its end, came before a busy notice during the read: it
+     * does not end the hold. A clear 0x28 after the notice does.
+     */
+    @Test fun aClear0x28OlderThanTheBusyNoticeKeepsTheHold() {
+        val key = { _: String -> a }
+        now = 10_000L
+        WatchBusyGateRuntime.onRead(gate, WatchDataTap.Read("answer", frame(0x01), null, code = 0x28, watch = "AA:01", at = 10_000L), key)
+        WatchBusyGateRuntime.onRead(gate, WatchDataTap.Read("notice", frame(0x05), null, code = 0x28, watch = "AA:01", at = 11_000L), key)
+        assertTrue(gate.measuring(a))
+        now = 14_000L
+        WatchBusyGateRuntime.onRead(gate, WatchDataTap.Read("condition", frame(0x01), null, watch = "AA:01", at = 10_000L), key)
+        assertTrue("the transfer's older 0x28 keeps the hold", gate.measuring(a))
+        assertTrue("the library's verdict on it is busy", WatchBusyGateRuntime.verdict(gate, "AA:01", frame(0x01), at = 10_000L, keyOf = key))
+        assertTrue(released.isEmpty())
+        assertTrue(lines.last(), lines.last().startsWith("Watch busy: an older 0x28 (b8 bit 04 clear, 1000 ms before the newest) ignored"))
+        WatchBusyGateRuntime.onRead(gate, WatchDataTap.Read("answer", frame(0x01), null, code = 0x28, watch = "AA:01", at = 14_500L), key)
+        assertFalse("a newer clear 0x28 ends it", gate.measuring(a))
+        assertEquals(listOf(a), released)
+    }
+
+    /** An 0x28 that came at the same time as the newest one is no older: it is taken. */
+    @Test fun a0x28AtTheSameTimeAsTheNewestIsTaken() {
+        gate.onCondition(a, "AA:01", frame(0x04), at = 5_000L)
+        gate.onCondition(a, "AA:01", frame(0x00), at = 5_000L)
+        assertFalse(gate.holds(a))
+        assertEquals(listOf(a), released)
+        gate.onCondition(a, "AA:01", frame(0x04), at = 5_000L)
+        assertTrue(gate.measuring(a))
+    }
+
+    /**
+     * The phone's clock steps back an hour during a hold: the 0x28 times and the safety bound are on the library's
+     * monotonic clock, so a clear 0x28 after the step still ends the hold and the bound is 45 min of real time.
+     */
+    @Test fun aStepBackOfThePhonesClockChangesNothing() {
+        var mono = 1_000_000L
+        var wallNow = 1_800_000_000_000L
+        val saved = org.avmedia.gshockapi.io.WatchQuiet.clock
+        org.avmedia.gshockapi.io.WatchQuiet.clock = { mono }
+        try {
+            val g = WatchBusyGate(log = { lines += it }, wall = { wallNow }).also { it.onRelease = { w, _ -> released += w } }
+            val key = { _: String -> a }
+            fun read(kind: String, b8: Int) = WatchBusyGateRuntime.onRead(g, WatchDataTap.Read(kind, frame(b8), null, code = 0x28, watch = "AA:01"), key)
+            read("notice", 0x05)
+            assertTrue(g.measuring(a))
+            assertEquals("since, as a wall time for text", wallNow, g.wallAt(g.state().getValue(a).since))
+            wallNow -= 3_600_000L
+            mono += 60_000L
+            read("notice", 0x05)
+            mono += 60_000L
+            read("answer", 0x01)
+            assertFalse("a clear 0x28 after the step ends the hold", g.measuring(a))
+            assertEquals(listOf(a), released)
+            read("notice", 0x05)
+            wallNow -= 3_600_000L
+            mono += WatchBusyGate.MAX_HOLD_MS - 1
+            assertTrue(g.holds(a))
+            mono += 1
+            assertFalse("let go after 45 min, the step not counted", g.holds(a))
+        } finally {
+            org.avmedia.gshockapi.io.WatchQuiet.clock = saved
+        }
+    }
+
+    /**
+     * The tap's 0x28 and the library's verdict at once: a busy 0x28 and an older clear one race. Whichever runs first,
+     * the newer busy one wins, so the watch stays held.
+     */
+    @Test fun anOlderClearRacingANewerBusyNeverEndsTheHold() {
+        val g = WatchBusyGate(clock = { 0L })
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            for (i in 1..2_000) {
+                g.onCondition(a, "AA:01", frame(0x00), at = 4L * i)
+                val start = java.util.concurrent.CountDownLatch(1)
+                val busy = pool.submit { start.await(); g.onCondition(a, "AA:01", frame(0x04), at = 4L * i + 2) }
+                val older = pool.submit { start.await(); g.onCondition(a, "AA:01", frame(0x00), at = 4L * i + 1) }
+                start.countDown()
+                busy.get(); older.get()
+                assertTrue("round $i: the newer busy 0x28 holds", g.measuring(a))
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    /** What follows a release runs outside the gate's lock: it may reach the gate from another thread (the library's setup). */
+    @Test fun theReleasesWorkRunsOutsideTheLock() {
+        var reached = false
+        gate.onRelease = { _, _ ->
+            val t = Thread { gate.onCondition(b, "BB:02", frame(0x04), at = 7_000L) }.also { it.start() }
+            t.join(5_000)
+            reached = !t.isAlive
+        }
+        gate.onCondition(a, "AA:01", frame(0x04), at = 6_000L)
+        gate.onCondition(a, "AA:01", frame(0x00), at = 6_500L)
+        assertTrue("another thread reached the gate during the release", reached)
+        assertTrue(gate.measuring(b))
     }
 
     /** The read at a new link waits until the link counts as connected, not for the next check minutes later. */
@@ -370,7 +471,7 @@ class WatchBusyGateTest {
         assertFalse(gate.heldAt("AA:01"))
         // Another link later, the bit still set: the setup's first 0x28 gets "not busy" from the app.
         now += 30 * 60_000
-        assertFalse(WatchBusyGateRuntime.verdict(gate, "AA:01", frame(0x04)) { a })
+        assertFalse(WatchBusyGateRuntime.verdict(gate, "AA:01", frame(0x04), { a }))
         assertFalse(gate.heldAt("AA:01"))
         val src = File("src/main/java/io/github/excusemi/pulsesquared/catalog/WatchBusyGateRuntime.kt").readText()
         assertTrue("the end of a hold reaches the library's setup", "WatchQuiet.holdEnded(address)" in src)

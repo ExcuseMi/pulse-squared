@@ -164,7 +164,7 @@ object AppDataTransfer {
      */
     val EXPORT_PREFS: Map<String, Set<String>> = mapOf(
         "wake_up" to setOf("state", "awake", "hr_restore", "heavy_for", "awake_check_for", "planned"),
-        "heart_zones" to emptySet(),
+        ZONES_PREFS to emptySet(),
         "insights" to setOf(io.github.excusemi.pulsesquared.insights.InsightLog.READINESS_KEY, io.github.excusemi.pulsesquared.insights.InsightLog.WEEK_KEY),
         "app_language" to emptySet(),
         // The waypoints saved with the watch button: the person's own positions, on this phone and in its export only.
@@ -200,12 +200,27 @@ object AppDataTransfer {
             values.takeIf { it.isNotEmpty() }?.let { name to it }
         }.toMap()
 
-    /** What an import takes of a file's preference files: the same files and keys only (never a secret from a hand-made file). Pure. */
-    fun importPrefs(prefs: Map<String, Map<String, PrefValue>>): Map<String, Map<String, PrefValue>> =
+    /**
+     * What an import takes of a file's preference files: the same files and keys only (never a secret from a hand-made
+     * file). [ids]: the file's watch ids that are a watch linked here ([apply]); the zones' per-watch keys go to it. The
+     * profile read times stay out: each watch's profile is asked again here. Pure.
+     */
+    fun importPrefs(prefs: Map<String, Map<String, PrefValue>>, ids: Map<String, String> = emptyMap()): Map<String, Map<String, PrefValue>> =
         prefs.mapNotNull { (name, values) ->
             val skip = EXPORT_PREFS[name] ?: return@mapNotNull null
-            values.filterKeys { it !in skip }.takeIf { it.isNotEmpty() }?.let { name to it }
+            values.filterKeys { it !in skip }
+                .let { if (name == ZONES_PREFS) rehomeWatchKeys(it.filterKeys { k -> !k.startsWith(io.github.excusemi.pulsesquared.history.RestHrSources.READ_AT) }, ids) else it }
+                .takeIf { it.isNotEmpty() }?.let { name to it }
         }.toMap()
+
+    private const val ZONES_PREFS = "heart_zones"
+
+    /** The per-watch resting heart rate keys ("rest_by_hand@<id>", [io.github.excusemi.pulsesquared.history.RestHrSources.KEY_PREFIXES]) on the ids of [ids]. Pure. */
+    private fun <V> rehomeWatchKeys(values: Map<String, V>, ids: Map<String, String>): Map<String, V> =
+        if (ids.isEmpty()) values else values.mapKeys { (k, _) ->
+            val prefix = io.github.excusemi.pulsesquared.history.RestHrSources.KEY_PREFIXES.firstOrNull { k.startsWith(it) }
+            prefix?.let { ids[k.removePrefix(it)]?.let { to -> it + to } } ?: k
+        }
 
     /**
      * Home and the areas after an import: the file's (by id, kept as they were so the routines and the area history

@@ -119,7 +119,7 @@ fun TrendsCard(days: List<DayRow>, today: LocalDate, length: Int, miles: Boolean
         TrendRow(stringResource(R.string.stats_distance_per_day), Trends.days(days, today, length) { it.distanceM }, length, { Distance.text(it / 1000.0, miles) }) { StatText.percent(it.percent) }
         TrendRow(stringResource(R.string.stats_active_per_day), Trends.days(days, today, length) { it.activeMin }, length, { "${it.roundToInt()} min" }) { StatText.percent(it.percent) }
         TrendRow(stringResource(R.string.stats_energy_per_day), Trends.days(days, today, length) { it.kcal }, length, { io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale) }) { StatText.percent(it.percent) }
-        TrendRow(stringResource(R.string.resting_heart_rate), Trends.days(days, today, length) { it.hrRest }, length, { "${it.roundToInt()} bpm" }) { StatText.signed(it.difference, "bpm") }
+        TrendRow(stringResource(R.string.resting_heart_rate), Trends.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, length) { it.hrRest }, length, { "${it.roundToInt()} bpm" }) { StatText.signed(it.difference, "bpm") }
         Note(pluralStringResource(R.plurals.stats_trends_note, length, length))
     }
 }

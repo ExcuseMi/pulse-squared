@@ -212,7 +212,8 @@ object PhoneEventsRuntime {
         val span = SleepDetector.inSpan(slots, now)
         SleepDetector.median(span)?.let { bpm ->
             val nights = (0L until NIGHTS).mapNotNull { dao.night(now.toLocalDate().minusDays(it).toString())?.hr }
-            HeartRateNow(bpm, days.reversed().firstNotNullOfOrNull { dao.day(it.toString())?.hrRest }, SleepDetector.median(nights), span.size)
+            val rest = io.github.excusemi.pulsesquared.history.RestHr.valid(dao.allDays())
+            HeartRateNow(bpm, days.reversed().firstNotNullOfOrNull { rest[it.toString()] }, SleepDetector.median(nights), span.size)
         }
     }.getOrNull()
 

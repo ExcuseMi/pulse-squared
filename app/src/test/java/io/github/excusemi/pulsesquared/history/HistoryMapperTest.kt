@@ -6,6 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistoryMapperTest {
+    @Test fun aRestingHeartRateSetByHandIsNotStored() {
+        val t = HistoryTestData.transfer()
+        val closed = org.avmedia.gshockapi.model.ClosedDay(
+            date = java.time.LocalDate.of(2026, 11, 19), zoneQuarterHours = 4, energyKcal = 400, steps = 7000, stepGoal = 8000, goalPercent = 87, activity = null,
+            heartRate = org.avmedia.gshockapi.model.HeartRateSummary(maxBpm = 130, minBpm = 50, restingBpm = 40),
+        )
+        val data = t.copy(h5600 = t.h5600!!.copy(closedDays = listOf(closed)))
+        val byUser = HistoryMapper.map(data, RestHr.Source(byHand = true, typed = 40)).days
+        assertTrue(byUser.all { it.hrRest == null })
+        assertEquals(54, byUser.single { it.date == "2026-11-20" }.hrMin)
+        assertEquals(7000, byUser.single { it.date == "2026-11-19" }.steps)
+        val measured = HistoryMapper.map(data, RestHr.Source.MEASURED).days
+        assertEquals(58, measured.single { it.date == "2026-11-20" }.hrRest)
+        assertEquals(40, measured.single { it.date == "2026-11-19" }.hrRest)
+    }
+
     @Test fun oneTransferGivesOneRowPerDayHourAndNight() {
         val b = HistoryMapper.map(HistoryTestData.transfer())
         val day = b.days.single { it.date == "2026-11-20" }

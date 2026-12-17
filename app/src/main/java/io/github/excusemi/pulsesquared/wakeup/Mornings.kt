@@ -134,8 +134,12 @@ object Mornings {
     fun keep(list: List<Morning>, now: Instant): List<Morning> =
         list.filter { it.alarm >= now - KEEP }.sortedByDescending { it.alarm }.take(MAX)
 
-    /** The mornings to show: those whose time has come (a problem noted ahead waits for its morning). */
-    fun shown(list: List<Morning>, now: Instant): List<Morning> = list.filter { it.alarm <= now }.sortedByDescending { it.alarm }
+    /**
+     * The mornings to show: those whose time has come (a problem noted ahead waits for its morning), and a morning that
+     * ended up before its alarm (woken in the smart window). An alarm turned off ahead without a sign of being up waits.
+     */
+    fun shown(list: List<Morning>, now: Instant): List<Morning> =
+        list.filter { m -> m.alarm <= now || m.steps.any { it.what == MorningWhat.UP } }.sortedByDescending { it.alarm }
 
     /**
      * The mornings of yesterday and today on which an alarm did not ring because of the free day (its free rule is

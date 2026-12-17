@@ -18,7 +18,7 @@ class HealthVariablesTest {
     /** The day of [data]'s read: its values of today are today's. */
     private val readDay = java.time.LocalDate.of(2026, 11, 22)
 
-    private fun values(d: StepCounterData?) = HealthVariables.values(d, readDay)
+    private fun values(d: StepCounterData?) = HealthVariables.values(d, readDay, io.github.excusemi.pulsesquared.history.RestHr.Source.MEASURED)
     private val data = StepCounterData(
         timestamp = LocalDateTime.of(2026, 11, 22, 14, 35, 0),
         hourlySteps = List(24) { if (it == 14) 120 else null },

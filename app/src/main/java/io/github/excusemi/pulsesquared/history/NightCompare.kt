@@ -63,7 +63,8 @@ object NightCompareModel {
         val minutes = if (stages.any { it.first != "awake" }) stages
         else n.totalMin?.takeIf { it > 0 }?.let { listOf("asleep" to it) + stages } ?: return null
         val a = time(n.fellAsleep)
-        val b = time(n.wokeUp)?.takeIf { a != null && it.isAfter(a) }
+        // Waking up after falling asleep as time passed: on an autumn night the wall time can go back an hour.
+        val b = time(n.wokeUp)?.takeIf { a != null && n.bedInstants() != null }
         return CompareRow(n.date, NightEvening.of(n), minutes, n.totalMin, n.score, a, b)
     }
 

@@ -159,9 +159,9 @@ object AppActions {
         val nid = org.avmedia.gshockapi.NotificationIds.next()
         var sent = 0
         try {
-            io.github.excusemi.pulsesquared.notifications.BuzzPlayer.play(pattern) { if (hub.buzzWatch(address, nid, title, text)) sent++; true }
+            io.github.excusemi.pulsesquared.notifications.BuzzPlayer.play(pattern) { if (hub.buzzWatch(address, nid, title, text, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ)) sent++; true }
         } finally {
-            hub.deleteBuzz(address, nid)
+            hub.deleteBuzz(address, nid, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ)
         }
         val n = pattern.count
         return if (sent == 0) StepResult.failed(StepReasons.NOT_WRITTEN_TO_WATCH)

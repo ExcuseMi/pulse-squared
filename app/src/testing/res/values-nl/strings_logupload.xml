@@ -7,7 +7,7 @@
     <string name="share_data_note">De ruwe gegevens die de app van je horloge leest</string>
     <string name="remote_help_title">Hulp op afstand</string>
     <string name="share_remote_note">Laat de ontwikkelaar de app op deze telefoon nakijken en herstellen</string>
-    <string name="share_no_server">Deze build heeft geen uploadserver, dus er wordt niets verstuurd. De uitgebrachte app heeft er een.</string>
+    <string name="share_no_server">Er is geen uploadserver ingevuld, dus er wordt niets verstuurd. Tik op Uploadserver om het adres en het token in te vullen.</string>
     <string name="share_turn_on">Aanzetten</string>
     <string name="share_cancel">Annuleren</string>
     <string name="share_log_dialog_title">App-logboek delen?</string>
@@ -22,8 +22,9 @@
     <string name="support_id_copy">Kopiëren</string>
     <string name="support_id_share">Delen</string>
     <string name="support_id_share_text">Mijn ondersteunings-ID van Pulse Squared: %1$s</string>
+    <string name="share_server_none">Niet ingevuld: er wordt niets verstuurd</string>
     <string name="share_advanced_title">Uploadserver</string>
-    <string name="share_advanced_note">Een andere server voor de uploads en hulp op afstand. Laat het adres leeg voor de ingebouwde server.</string>
+    <string name="share_advanced_note">De server waar de uploads en hulp op afstand naartoe gaan: het adres en het token.</string>
     <string name="log_upload_address">Serveradres</string>
     <string name="log_upload_token">Token</string>
     <string name="log_upload_send_now">Nu versturen</string>

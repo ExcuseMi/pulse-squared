@@ -27,7 +27,7 @@ data off the device, also straight to a third party; data that is only processed
 | Personal info, Contacts, Financial, Audio, Files, Web browsing, App info and performance, Device or other IDs | No | No | | | No account, no analytics, no crash upload, no device ID in the public build |
 
 ## What the app contacts (for the reviewer's questions)
-- By itself: GitHub (plugin list, watch definitions; no personal data), Open-Meteo (above), OpenStreetMap tiles, NTP
+- By itself: GitHub (plugin list, a check for newer watch definitions; no personal data), Open-Meteo (above), OpenStreetMap tiles, NTP
   servers, Google Play services on the device.
 - Only after the user sets it up, to the user's own server or account: Home Assistant and MQTT, ntfy, Telegram,
   Nextcloud Talk, email (SMTP), TRMNL, private calendar links, plugins (JavaScript `fetch`), Health Connect and

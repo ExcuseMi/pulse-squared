@@ -26,7 +26,7 @@
     <string name="when_only">Only when</string>
     <string name="when_add">Add a condition</string>
     <string name="when_remove">Remove</string>
-    <string name="when_row_needs">Needs %1$s on under Phone events</string>
+    <string name="when_row_needs">%1$s is off, so this is not checked yet</string>
 
     <string name="when_e_time">Between two times</string>
     <string name="when_e_days">On these days</string>
@@ -47,7 +47,7 @@
     <string name="when_v_a_place">a place</string>
     <!-- An area a rule names that is not on this phone (removed, or not restored): the rule stays. -->
     <string name="when_area_missing">a missing area</string>
-    <string name="when_v_no_places">Set your home or an area under Phone events</string>
+    <string name="when_v_no_places">Set your home or an area under Places and phone</string>
 
     <string name="when_g_time">Time and days</string>
     <string name="when_g_you">You and the phone</string>

@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.routine.engine
 
 import io.github.excusemi.pulsesquared.routine.model.Call
+import io.github.excusemi.pulsesquared.routine.model.ConditionCall
 import io.github.excusemi.pulsesquared.routine.model.Health
 import io.github.excusemi.pulsesquared.routine.model.Otherwise
 import io.github.excusemi.pulsesquared.routine.model.Part
@@ -63,8 +64,17 @@ interface RoutineEnv {
     /** The one alarm: wake the engine at [at] (null: nothing planned). */
     fun schedule(at: Long?)
 
-    /** An App log line: English, ids and codes only. */
+    /**
+     * An App log line, in English: ids and codes, the routine's own name ([routineName]) and a condition by its kind
+     * ("At a place"), never its args (a place's name stays out of the uploaded log).
+     */
     fun log(line: String)
+
+    /** The English name of condition kind [key] ("At a place"), for the App log; null: the catalog's. */
+    fun conditionKind(key: String): String? = null
+
+    /** Routine [id]'s own name for the App log; null: none (its ids alone). */
+    fun routineName(id: String): String? = null
 
     /** A run was recorded (the app emits its event). */
     fun recorded(r: Run) {}
@@ -161,6 +171,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             val h = env.health(r)
             healthy[r.id] = h !is Health.Broken
             if (r.on && h is Health.Broken) broken(r, h, r.watch, now)
+            if (r.on && (h is Health.Ok || h is Health.Degraded)) worksAgain(r)
         }
         val feeds = state.feeds().mapValues { RoutinePlanner.decodeFeed(it.value) }
         val plan = RoutinePlanner.plan(routines, env.catalog::trigger, { healthy[it.id] == true }, feeds, state.occurrences(), now)
@@ -169,7 +180,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         plan.cancel.forEach { o -> state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.CANCELLED, changedAt = now)) }
         for (o in plan.retract) {
             if (!state.claim(o.id, setOf(OccState.FIRED), o.copy(state = OccState.CANCELLED, end = now, changedAt = now))) continue
-            env.log("Routine ${o.routine}: occurrence ${o.id} left its feed, its message comes off the watch")
+            env.log("Routine ${o.routine}${who(o.routine)}: occurrence ${o.id} left its feed, its message comes off the watch")
             runCatching { env.retract(o) }.onFailure { if (it is CancellationException) throw it }
         }
         state.prune(now)
@@ -223,17 +234,18 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         if (held != null) {
             val part = Part.Condition(held.index)
             val why = "condition:${held.value.call.key}"
+            val label = conditionWords(held.value)
             val otherwise = r.otherwise ?: def.defaultOtherwise
             val waitUntil = waitDeadline(o, otherwise)
             when {
                 otherwise is Otherwise.Wait && (waitUntil == null || now <= waitUntil) -> {
                     if (o.state == OccState.PENDING &&
-                        state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.WAITING, changedAt = now))) record(o, RunEnd.HELD, part, why, now)
+                        state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.WAITING, changedAt = now))) record(o, RunEnd.HELD, part, why, now, label = label)
                 }
                 o.state == OccState.WAITING -> {
-                    if (state.claim(o.id, setOf(OccState.WAITING), o.copy(state = OccState.EXPIRED, changedAt = now))) record(o, RunEnd.EXPIRED, part, why, now)
+                    if (state.claim(o.id, setOf(OccState.WAITING), o.copy(state = OccState.EXPIRED, changedAt = now))) record(o, RunEnd.EXPIRED, part, why, now, label = label)
                 }
-                else -> if (state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.SKIPPED, part, why, now)
+                else -> if (state.claim(o.id, setOf(OccState.PENDING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.SKIPPED, part, why, now, label = label)
             }
             return
         }
@@ -269,7 +281,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             }
             if (res.alerted) batch.alerted = true
             out += StepRecord(s.id, res.ok, res.code, res.message)
-            if (log) env.log("Routine ${r.id} $runId step ${s.id} ${s.call.key}: ${if (res.ok) "done" else "failed"}, ${res.code}")
+            if (log) env.log("Routine ${r.id} $runId${who(r.id)} step ${s.id} ${stepWords(s.call.key)}: ${if (res.ok) "done" else "failed"}, ${res.code}")
             if (!res.ok && s.stopOnFail) stopped = true
         }
         return out
@@ -286,22 +298,42 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         if (last?.end == RunEnd.BROKEN && last.why == why) return
         val run = Run(RoutineIds.run(), r.id, watch, now, "", RunEnd.BROKEN, h.problems.firstOrNull()?.part, why)
         state.addRun(run)
-        env.log("Routine ${r.id} ${run.id}: broken ($why)")
+        env.log("Routine ${r.id} ${run.id}${who(r.id)}: broken ($why)")
         runCatching { env.recorded(run) }
     }
 
-    private fun record(o: Occurrence, end: RunEnd, part: Part?, why: String, now: Long, id: String = RoutineIds.run(), steps: List<StepRecord> = emptyList()) {
+    /** Its last run was [RunEnd.BROKEN] and it is healthy now: said once per broken run (kept in [state]). */
+    private fun worksAgain(r: Routine) {
+        val last = state.runs(r.id, 1).firstOrNull()?.takeIf { it.end == RunEnd.BROKEN } ?: return
+        val key = HEALED + r.id
+        if (state.values(key)[key] == last.id) return
+        state.putValue(key, last.id)
+        env.log("Routine ${r.id}: works again")
+    }
+
+    private fun record(o: Occurrence, end: RunEnd, part: Part?, why: String, now: Long, id: String = RoutineIds.run(), steps: List<StepRecord> = emptyList(), label: String? = null) {
         val run = Run(id, o.routine, o.watch, now, o.id, end, part, why, steps, o.values)
         state.addRun(run)
         val where = when (part) {
-            is Part.Condition -> " (condition ${part.index + 1}: ${why.removePrefix("condition:")})"
+            is Part.Condition -> " (condition ${part.index + 1}: ${label ?: why.removePrefix("condition:")})"
             is Part.Step -> " (step ${part.id}: $why)"
             else -> if (why.isNotEmpty()) " ($why)" else ""
         }
         val tail = if (end == RunEnd.FIRED) ", ${steps.size} step(s)" else ""
-        env.log("Routine ${o.routine} $id: ${end.code}$where$tail, occurrence ${o.id}")
+        env.log("Routine ${o.routine} $id${who(o.routine)}: ${end.code}$where$tail, occurrence ${o.id}")
         runCatching { env.recorded(run) }
     }
+
+    /** Routine [id]'s name after its ids in a log line (the ids stay: the log's links to the routine use them). */
+    private fun who(id: String): String = named(runCatching { env.routineName(id) }.getOrNull())
+
+    /** A condition in a log line: its kind's name ("At a place"), never its args; its key without a name. */
+    private fun conditionWords(c: ConditionCall): String =
+        (runCatching { env.conditionKind(c.call.key) }.getOrNull() ?: env.catalog.condition(c.call.key)?.name)
+            ?.takeIf { it.isNotBlank() }?.let { if (c.not) "not: $it" else it } ?: c.call.key
+
+    /** A step in a log line: its name, else its key. */
+    private fun stepWords(key: String): String = env.catalog.step(key)?.name?.takeIf { it.isNotBlank() } ?: key
 
     private fun scheduleLocked() {
         val now = env.now()
@@ -332,6 +364,12 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     companion object {
         const val PER_MINUTE = 6
         const val MAX_DEPTH = 5
+
+        /** The broken run whose end was logged ([worksAgain]), by routine. */
+        private const val HEALED = "healed:"
+
+        /** A routine's name after its ids: " (\"Rain soon\")", nothing without one. Pure. */
+        fun named(name: String?): String = name?.trim()?.takeIf { it.isNotEmpty() }?.let { " (\"$it\")" } ?: ""
 
         /** An EVENT without its own deadline waits at most this long for its conditions. */
         const val EVENT_WAIT_MS = 12 * 3_600_000L

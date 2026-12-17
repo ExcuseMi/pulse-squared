@@ -32,6 +32,10 @@ class StartPermissionsScreenshotTest : ScreenshotTest() {
         assertTrue(settings)
     }
 
+    @Test fun askingEnglish() = snap("start_permissions_asking", false) {
+        StartPermissionsContent(StartPermissionPhase.ASKING, str(R.string.perm_bluetooth), {}, {})
+    }
+
     @Test fun deniedEnglish() = snap("start_permissions_denied", false) {
         StartPermissionsContent(StartPermissionPhase.DENIED, str(R.string.perm_bluetooth), {}, {})
     }

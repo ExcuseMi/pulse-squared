@@ -98,11 +98,15 @@ object DayTimelineModel {
         val from = day.atStartOfDay()
         val near = (-1L..1L).map { day.plusDays(it).toString() }.toSet()
         fun min(t: LocalDateTime) = Duration.between(from, t).toMinutes().coerceIn(0L, end.toLong()).toInt()
+        // Placed by wall clock (the hours of the axis), as long as the time that passed (a clock change repeats or skips an hour).
         val raw = nights.filter { it.date in near }.flatMap { n ->
             val st = SleepTimeline.night(SleepTimeline.anchored(n))
-            if (st.isNotEmpty()) st.filter { it.stage != "awake" }.map { it.start to it.end }
+            if (st.isNotEmpty()) st.filter { it.stage != "awake" }.map { it.start to it.seconds / 60 }
             else listOfNotNull(window(n))
-        }.map { (a, b) -> SleepSpan(min(a), min(b)) }.filter { it.endMin > it.startMin }.sortedBy { it.startMin }
+        }.map { (a, minutes) ->
+            val from0 = Duration.between(from, a).toMinutes()
+            SleepSpan(min(a), (from0 + minutes).coerceIn(0L, end.toLong()).toInt())
+        }.filter { it.endMin > it.startMin }.sortedBy { it.startMin }
         return raw.fold(mutableListOf()) { acc, s ->
             val last = acc.lastOrNull()
             if (last != null && s.startMin <= last.endMin) acc[acc.lastIndex] = last.copy(endMin = maxOf(last.endMin, s.endMin)) else acc += s
@@ -110,10 +114,11 @@ object DayTimelineModel {
         }
     }
 
-    private fun window(n: NightRow): Pair<LocalDateTime, LocalDateTime>? {
+    /** Falling asleep and the minutes to waking up, counted as time passed ([NightRow.inBedMinutes]). */
+    private fun window(n: NightRow): Pair<LocalDateTime, Long>? {
         val a = n.fellAsleep?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-        val b = n.wokeUp?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-        return (a to b).takeIf { b.isAfter(a) }
+        val minutes = n.inBedMinutes()?.takeIf { it > 0 } ?: return null
+        return a to minutes.toLong()
     }
 
     /**

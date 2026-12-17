@@ -2,7 +2,6 @@
 <resources>
     <string name="multi_role_always">Altijd verbonden</string>
     <string name="multi_role_when_asked">Verbindt als het horloge vraagt</string>
-    <string name="multi_last_sync">Laatste synchronisatie %1$s</string>
     <string name="multi_more_connected">+%1$d</string>
     <string name="multi_features_title">Op dit horloge</string>
     <string name="multi_feature_insights">Inzichten</string>

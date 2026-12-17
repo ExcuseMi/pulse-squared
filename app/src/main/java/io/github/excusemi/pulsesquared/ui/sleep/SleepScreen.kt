@@ -37,7 +37,6 @@ import io.github.excusemi.pulsesquared.history.HypnogramModel
 import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.design.EmptyLine
-import io.github.excusemi.pulsesquared.ui.design.HintLine
 import io.github.excusemi.pulsesquared.catalog.Hint
 import io.github.excusemi.pulsesquared.ui.today.MeasurementHintSource
 import io.github.excusemi.pulsesquared.ui.design.LabelAction
@@ -149,10 +148,10 @@ fun SleepContent(
             return@SwScreen
         }
         if (shown == null) {
-            SwCard {
-                EmptyLine(stringResource(R.string.sleep_no_night_yet))
-                hints("sleep")?.let { HintLine(null, it, onOpenSetting) }
-            }
+            // The line says what to do; no "How?" that only repeats it.
+            SwCard { EmptyLine(stringResource(R.string.sleep_no_night_yet)) }
+            // The sleep recording hours and the usual times are set here also before the first night.
+            sleepWindow()
             return@SwScreen
         }
         if (since != null) SwCard(Modifier.testTag("sleep-no-night-since")) {
@@ -238,13 +237,13 @@ private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow
         // Last night against your usual of the nights before (nothing with too few nights).
         vsUsual?.let { Text(sleepVsUsualText(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(SLEEP_VS_USUAL_TAG)) }
         // From falling asleep to waking up, as the watch gives them, and how long that is.
-        if (n.fellAsleep != null) Text(nightSpan(n.fellAsleep, n.wokeUp), style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (n.fellAsleep != null) Text(nightSpan(n.fellAsleep, n.wokeUp, n.inBedMinutes()), style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("sleep-span"))
         // That morning's alarm: when you were out of bed.
         outOfBed?.let { OutOfBedLine(it) }
         val hypno = HypnogramModel.of(n)
         val slots by androidx.compose.runtime.produceState(emptyList<HrSlotRow>(), n) { value = heartRate(n) }
-        val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots) } }
+        val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots, hypno.startAt) } }
         if (hypno != null) SleepHypnogram(hypno, hr, averageBpm = n.hr)
         else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeMin).forEach { (st, m) ->
             m?.let { StatRow(stageName(st), "$it min", stageColor(st)) }
@@ -266,10 +265,9 @@ private fun clock(iso: String) = iso.substringAfter('T').take(5)
 @Composable
 private fun fromTo(fellAsleep: String, wokeUp: String?): String = io.github.excusemi.pulsesquared.i18n.hour24().let { h -> stringResource(R.string.sleep_from_to, ClockText.time(clock(fellAsleep), h), wokeUp?.let { ClockText.time(clock(it), h) } ?: "?") }
 
-/** "Night 03:04 to 08:59 (5 h 55)"; without a wake-up time only the start. */
+/** "Night 03:04 to 08:59 (5 h 55)"; without a wake-up time only the start. [minutes]: time passed ([NightRow.inBedMinutes]). */
 @Composable
-private fun nightSpan(fellAsleep: String, wokeUp: String?): String {
-    val minutes = wokeUp?.let { runCatching { java.time.Duration.between(java.time.LocalDateTime.parse(fellAsleep), java.time.LocalDateTime.parse(it)).toMinutes().toInt() }.getOrNull() }
+private fun nightSpan(fellAsleep: String, wokeUp: String?, minutes: Int?): String {
     val span = fromTo(fellAsleep, wokeUp)
     return minutes?.takeIf { it > 0 }?.let { stringResource(R.string.sleep_night_span, span, TodayModel.hours(it, recentWords())) }
         ?: stringResource(R.string.sleep_night_span_open, span)

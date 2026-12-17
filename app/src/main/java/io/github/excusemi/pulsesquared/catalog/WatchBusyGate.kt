@@ -1,27 +1,40 @@
 package io.github.excusemi.pulsesquared.catalog
 
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Holds the app's settings writes to one watch while it asks not to be changed: its `0x28` has bit 0x04 of byte 8 set
- * ("0x28 b8=04", code byte first, [org.avmedia.gshockapi.io.WatchCondition.NO_CHANGE]). A held write waits as a
- * waiting change ([SettingQueue]) and goes out when a `0x28` with the bit clear comes ([onRelease]). The app's
- * automatic time adjustment is left out meanwhile. Reads and the wake-up buzz are no writes and go on. Per watch:
- * another watch is never held. A bit that stays set is let go after [maxHoldMs], as a safety net; it holds again only
- * after a clear `0x28`. Android-free.
+ * One watch busy in a measurement or exercise screen: its `0x28` has bit 0x04 of byte 8 set ("0x28 b8=04", code byte
+ * first, [org.avmedia.gshockapi.io.WatchCondition.NO_CHANGE]). Traffic on the link then disturbed the measurement (the
+ * watch showed ERROR during a breathing exercise's preparation while the app read it), so while it is set the app
+ * leaves the watch alone: no LifeLog read ([org.avmedia.gshockapi.io.WatchQuiet] ends one before START), no settings
+ * reads but `0x28`, no settings writes (each waits as a waiting change, [SettingQueue]), no time adjustment (as the
+ * watch's own app), no faster reads. Only its `0x28` is read again, at [CHECK_GAPS_MS] ([dueChecks]); a reconnect
+ * waits as long. When a `0x28` with the bit clear comes the hold ends ([onRelease], [onFree]): what waited runs then.
+ * A person's tap and a ringing wake-up alarm go through ([org.avmedia.gshockapi.io.WatchQuiet.Through]).
+ *
+ * Per watch: another watch is never held. A bit that stays set is let go after [maxHoldMs], as a safety net; it holds
+ * again only after a clear `0x28`. A LifeLog poll answered busy (reason 4) holds the writes until the next link
+ * ([busyUntilLink]): that hold is no measurement. Android-free.
  */
 class WatchBusyGate(
     private val clock: () -> Long = System::currentTimeMillis,
     private val maxHoldMs: Long = MAX_HOLD_MS,
     private val log: (String) -> Unit = {},
 ) {
-    /** One watch held since [since] (its address [address]), the bit last seen at [lastSeenAt], the writes that wait. */
+    /** One watch held since [since] (its address [address]), the bit last seen at [lastSeenAt], what waits. */
     data class Hold(
         val address: String, val since: Long, val lastSeenAt: Long, val b8: Int, val waits: Set<String> = emptySet(),
         /** Held until the watch's next link ([busyUntilLink]): a clear `0x28` does not end it. */
         val untilLink: Boolean = false,
+        /** The `0x28` checks made so far ([checked]) and when the next one is due. */
+        val checks: Int = 0,
+        val nextCheckAt: Long = 0L,
+        /** The reconnect tries made while unlinked ([reconnectTried]), their own count, and since when it is unlinked (0: linked). */
+        val reconnects: Int = 0,
+        val unlinkedSince: Long = 0L,
     ) {
-        val why: String get() = if (untilLink) "watch busy, reason 4" else "0x28 b8 bit 04"
+        val why: String get() = if (untilLink) "watch busy, reason 4" else BIT_WORDS
     }
 
     private val holds = ConcurrentHashMap<String, Hold>()
@@ -35,8 +48,14 @@ class WatchBusyGate(
     /** The hold of [watch] (address [address]) ended: its waiting changes go out. */
     @Volatile var onRelease: (watch: String, address: String) -> Unit = { _, _ -> }
 
-    /** A watch was held or let go (the reads come more often while one is held). */
+    /** A watch was held or let go. */
     @Volatile var onChange: () -> Unit = {}
+
+    /** The `0x28` of [watch] (address) is read at once (a new link of a measuring watch); not counted by [dueChecks]. */
+    @Volatile var onCheckNow: (watch: String, address: String) -> Unit = { _, _ -> }
+
+    /** Called after [onRelease] with what waited ([held]): each part runs its own work again (the LifeLog read, the alarm check). */
+    val onFree: MutableList<(watch: String, address: String, waited: Set<String>) -> Unit> = CopyOnWriteArrayList()
 
     /** A `0x28` answer or notice [frame] (code byte first) of the watch with key [watch] and address [address]. */
     fun onCondition(watch: String, address: String, frame: ByteArray) {
@@ -65,9 +84,21 @@ class WatchBusyGate(
         }
     }
 
-    /** A new link of [watch]: a hold until the next link ([busyUntilLink]) ends and its waiting changes go out. */
+    /**
+     * A new link of [watch]. A new link alone frees nothing (the watch was back in a measurement screen minutes after
+     * one): a reason 4 hold now waits like the bit, for an `0x28` with b8 bit 04 clear, which is read at once.
+     */
     fun onLink(watch: String) {
-        if (holds[watch]?.untilLink == true) release(watch, "a new link")
+        val now = clock()
+        var turned = false
+        // Linked again: the reconnect count starts over, and the 0x28 is read at once ([onCheckNow]). That read is
+        // not counted as a check: the gaps of the checks go on as they were.
+        val h = holds.computeIfPresent(watch) { _, h ->
+            if (h.untilLink) turned = true
+            h.copy(untilLink = false, nextCheckAt = if (h.untilLink) now + gap(0) else h.nextCheckAt, reconnects = 0, unlinkedSince = 0L)
+        } ?: return
+        if (turned) log("$PREFIX (watch busy, reason 4): a new link, still held until a 0x28 with b8 bit 04 clear${tag(watch)}")
+        runCatching { onCheckNow(watch, h.address) }
     }
 
     /** Whether writes to [watch] wait now. The safety bound is applied here too. */
@@ -78,13 +109,66 @@ class WatchBusyGate(
         return false
     }
 
+    /** Whether [watch] is in a measurement or exercise screen now (b8 bit 04, not a reason 4 hold): nothing but its `0x28` goes to it. */
+    fun measuring(watch: String): Boolean = holds(watch) && holds[watch]?.untilLink == false
+
+    /** Whether the watch with the address [address] is [measuring] (the library asks by address). */
+    fun measuringAt(address: String): Boolean =
+        address.isNotBlank() && holds.entries.any { (w, h) -> h.address.equals(address, ignoreCase = true) && measuring(w) }
+
+    /** Whether the watch with the address [address] is held in any way (its connection setup writes wait then). */
+    fun heldAt(address: String): Boolean =
+        address.isNotBlank() && holds.entries.any { (w, h) -> h.address.equals(address, ignoreCase = true) && holds(w) }
+
     /** Whether any watch is held now. */
     fun anyHeld(): Boolean = holds.keys.any(::holds)
 
-    /** [what] (a setting id, "watch alarms", a plugin's settings, the time adjustment) for [watch] was held: one line. */
+    /**
+     * [what] (a setting id, "watch alarms", the LifeLog read, the time adjustment) for [watch] was held: one line the
+     * first time in a hold, then nothing (a read tried every minute says it once).
+     */
     fun held(watch: String, what: String) {
-        val h = holds.computeIfPresent(watch) { _, h -> h.copy(waits = h.waits + what) } ?: return
-        log("$PREFIX (${h.why}): $what waits${tag(watch)}")
+        var first = false
+        val h = holds.computeIfPresent(watch) { _, h -> first = what !in h.waits; h.copy(waits = h.waits + what) } ?: return
+        if (first) log("$PREFIX (${h.why}): $what waits${tag(watch)}")
+    }
+
+    /**
+     * The measuring watches whose next `0x28` check is due at [now]: each is counted as checked ([CHECK_GAPS_MS] to
+     * the next). A watch whose address is not [connected] is no check and is not counted (its reconnects have their
+     * own count, [reconnectTried]). Pairs of key and address.
+     */
+    fun dueChecks(now: Long = clock(), connected: (address: String) -> Boolean = { true }): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        for (w in holds.keys) {
+            if (!measuring(w)) continue
+            if (!runCatching { connected(holds[w]?.address.orEmpty()) }.getOrDefault(false)) continue
+            var due = false
+            holds.computeIfPresent(w) { _, h ->
+                if (h.untilLink || now < h.nextCheckAt) h else { due = true; h.copy(checks = h.checks + 1, nextCheckAt = now + gap(h.checks + 1)) }
+            }
+            if (due) holds[w]?.let { out += w to it.address }
+        }
+        return out
+    }
+
+    /**
+     * How long a reconnect of [watch] waits at least now (its link is down; the first call notes since when): the gap
+     * of its reconnect tries ([CHECK_GAPS_MS], counted by [reconnectTried] alone). 0 when it is not measuring, and
+     * once it is unlinked [UNLINKED_NORMAL_MS] or longer: the normal reconnect pace then, no floor.
+     */
+    fun reconnectGapMs(watch: String, now: Long = clock()): Long {
+        if (!measuring(watch)) return 0L
+        val h = holds.computeIfPresent(watch) { _, h -> if (h.unlinkedSince == 0L) h.copy(unlinkedSince = now) else h } ?: return 0L
+        if (now - h.unlinkedSince >= UNLINKED_NORMAL_MS) return 0L
+        return gap(h.reconnects)
+    }
+
+    /** A reconnect of [watch] was tried while it measures: the next one waits the next gap ([CHECK_GAPS_MS]). */
+    fun reconnectTried(watch: String, now: Long = clock()) {
+        holds.computeIfPresent(watch) { _, h ->
+            if (h.untilLink) h else h.copy(reconnects = h.reconnects + 1, unlinkedSince = if (h.unlinkedSince == 0L) now else h.unlinkedSince)
+        }
     }
 
     /** The safety bound passed for [watch] (a timer calls it): let go when it is still held. */
@@ -101,10 +185,13 @@ class WatchBusyGate(
         val now = clock()
         var started = false
         holds.compute(watch) { _, h ->
-            if (h == null) { started = true; Hold(address, now, now, b8) } else h.copy(address = address.ifBlank { h.address }, lastSeenAt = now, b8 = b8)
+            if (h == null) { started = true; Hold(address, now, now, b8, nextCheckAt = now + gap(0)) }
+            // A reason 4 hold turns into a measurement one: the bit is the stronger state.
+            else h.copy(address = address.ifBlank { h.address }, lastSeenAt = now, b8 = b8, untilLink = false,
+                nextCheckAt = if (h.untilLink) now + gap(0) else h.nextCheckAt)
         }
         if (started) {
-            log("$PREFIX (0x28 b8 bit 04): settings writes wait${tag(watch)}")
+            log("$BUSY_START: no LifeLog reads, settings reads or writes until it ends; its 0x28 is read again in ${gap(0) / 60_000} min${tag(watch)}")
             onChange()
         }
     }
@@ -118,9 +205,10 @@ class WatchBusyGate(
     private fun release(watch: String, why: String) {
         val h = holds.remove(watch) ?: return
         val n = runCatching { waitingCount(watch) }.getOrDefault(0)
-        log("$PREFIX (${h.why}) released ($why): $n waiting changes sent${tag(watch)}")
+        log(releaseLine(h, why, n, clock()) + tag(watch))
         onChange()
         runCatching { onRelease(watch, h.address) }
+        onFree.forEach { f -> runCatching { f(watch, h.address, h.waits) } }
     }
 
     private fun tag(watch: String) = " [$watch]"
@@ -131,7 +219,32 @@ class WatchBusyGate(
         const val BYTE = org.avmedia.gshockapi.io.WatchCondition.CHANGE_POSITION
         const val BIT = org.avmedia.gshockapi.io.WatchCondition.NO_CHANGE
         const val MAX_HOLD_MS = 45 * 60_000L
-        const val PREFIX = "Watch asks not to be changed"
+
+        /** Unlinked this long while measuring: reconnects go at the normal pace again ([reconnectGapMs]). */
+        const val UNLINKED_NORMAL_MS = 5 * 60_000L
+        const val PREFIX = "Watch busy"
+        const val BIT_WORDS = "0x28 b8 bit 04"
+        const val BUSY_START = "Watch busy (0x28 b8 bit 04, a measurement or exercise screen)"
+
+        /** The gaps between the `0x28` checks of a measuring watch (and its reconnect tries): 2, 5, then every 10 min. */
+        val CHECK_GAPS_MS = listOf(2 * 60_000L, 5 * 60_000L, 10 * 60_000L)
+
+        /** The gap after [checks] checks. Pure. */
+        fun gap(checks: Int): Long = CHECK_GAPS_MS[checks.coerceIn(0, CHECK_GAPS_MS.size - 1)]
+
+        /** What waited for a hold: the LifeLog read, the alarm check, a plugin's values read ([held]). */
+        const val LIFELOG = "the LifeLog read"
+        const val ALARM_CHECK = "the watch alarm check"
+        const val VALUES_READ = "the plugins' values read"
+        const val LINK_UP = "the link-up work (wake-up alarms, waiting changes, routines, automatic face)"
+        const val WORKOUTS = org.avmedia.gshockapi.io.WatchQuiet.WORKOUTS
+
+        /** The line at the end of [h]. Pure. */
+        fun releaseLine(h: Hold, why: String, waitingChanges: Int, now: Long): String {
+            val head = if (h.untilLink) "$PREFIX (${h.why}) released ($why)" else "Watch free again ($why) after ${(now - h.since) / 60_000} min"
+            val waited = h.waits.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "waited: ", postfix = "; ") ?: "nothing waited; "
+            return "$head: $waited$waitingChanges waiting changes sent"
+        }
 
         /** The app's one gate: every settings write of the app asks it ([CatalogStore], [SettingQueue], the plugins, the alarms, the time). */
         val shared = WatchBusyGate(log = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) })

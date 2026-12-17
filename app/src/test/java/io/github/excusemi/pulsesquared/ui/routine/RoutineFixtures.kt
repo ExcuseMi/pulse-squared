@@ -66,8 +66,10 @@ object RoutineFixtures {
 
     val patterns get() = listOf(Option("normal", if (nl) "Normaal (1 keer)" else "Normal (once)"), Option("urgent", if (nl) "Dringend (3 keer)" else "Urgent (3 times)"))
 
-    val env get() = RoutinePageEnv(catalog, refs, { k -> listOf(work, home, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family")).filter { it.kind == k } },
-        patterns, providerName = { if (it == "js:weather") (if (nl) "Weer" else "Weather") else null }, appNames = { appNames })
+    val env get() = env()
+    /** [notificationAccess] false: Android's notification access is off. */
+    fun env(notificationAccess: Boolean = true, sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet()) = RoutinePageEnv(catalog, refs, { k -> listOf(work, home, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family")).filter { it.kind == k } },
+        patterns, providerName = { if (it == "js:weather") (if (nl) "Weer" else "Weather") else null }, appNames = { appNames }, sourcesOff = sourcesOff, notificationAccess = notificationAccess)
 
     /** A calendar reminder: Work, 10 min before, not while asleep, a message. */
     val calendar get() = Routine("rcal", on = true, trigger = Call(B.CAL_EVENT, mapOf(B.CALENDARS to Arg.Refs(listOf(work)), B.BEFORE to Arg.Ids(listOf("10", "60")))),
@@ -80,6 +82,8 @@ object RoutineFixtures {
         steps = listOf(StepCall("s1", Call(B.MESSAGE, mapOf(B.TITLE to Arg.Scalar("{kind} {start}"))))))
 
     /** A routine whose calendar is gone: it does not work. */
+    /** The calendar reminder just taken from its idea: no calendar picked yet. */
+    val newCalendar get() = calendar.copy(id = "rnew", on = false, trigger = calendar.trigger.copy(args = calendar.trigger.args - B.CALENDARS))
     val broken get() = Routine("rgone", on = true, trigger = Call(B.CAL_EVENT, mapOf(B.CALENDARS to Arg.Refs(listOf(Ref(RefKinds.CALENDAR, "old", if (nl) "Oude club" else "Old club"))),
         B.BEFORE to Arg.Ids(listOf("30")))), steps = listOf(StepCall("s1", Call(B.MESSAGE, mapOf(B.TITLE to Arg.Scalar("{title}"))))))
 

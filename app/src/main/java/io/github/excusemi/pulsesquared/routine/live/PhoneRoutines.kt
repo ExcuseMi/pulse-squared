@@ -43,6 +43,9 @@ object PhoneRoutines {
         return AppFilterPolicy.skipReason(filter, who) == null
     }
 
+    /** Whether [r] starts on a phone notification: without Android's notification access it never runs. */
+    fun readsNotifications(r: Routine): Boolean = r.trigger.key == B.NOTIFICATION
+
     /** The routines that are on and forward phone notifications to [watch] (a key): the trigger and a forward step. */
     fun forwarding(routines: List<Routine>, watch: String): List<Routine> = routines.filter { r ->
         r.on && r.trigger.key == B.NOTIFICATION && r.isFor(watch) && r.steps.any { it.call.key == B.FORWARD }

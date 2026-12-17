@@ -134,7 +134,7 @@ internal fun RuntimePagesContent(
     BackHandler(onBack = back)
     when (page) {
         RuntimePage.ADD -> AddPage(view, catalog, actions, since, back, onApprovals = { open(RuntimePage.APPROVALS) })
-        RuntimePage.SOURCES -> SourcesPage(view, actions, back)
+        RuntimePage.SOURCES -> SourcesPage(view, actions, back, catalog.checked.takeIf { catalog.on })
         RuntimePage.APPROVALS -> ApprovalsPage(view, actions, back, approveAllOpen)
         RuntimePage.CALENDARS -> CalendarsPage(calendars, actions, back)
     }
@@ -195,8 +195,17 @@ private fun AddPage(view: FolderView, catalog: CatalogState, actions: PageAction
                         }
                     }
                 }
+                val checked = catalog.checked
                 when {
-                    catalog.entries.isEmpty() && !catalog.unreachable -> add { PageBlock { Text(stringResource(R.string.jsruntime_official_looking), style = MaterialTheme.typography.bodySmall) } }
+                    catalog.entries.isEmpty() && !catalog.unreachable && (catalog.busy || checked == null) ->
+                        add { PageBlock { Text(stringResource(R.string.jsruntime_official_looking), style = MaterialTheme.typography.bodySmall) } }
+                    // The look is done and found nothing this app can run: said so, with when, and a way to look again.
+                    catalog.entries.isEmpty() && !catalog.unreachable && checked != null -> {
+                        val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(checked))
+                        val line = if (catalog.leftOut > 0) R.string.jsruntime_official_none_for_app else R.string.jsruntime_official_none
+                        add { PageBlock { Text(stringResource(line, at), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("official-none")) } }
+                        add { TapRow(stringResource(R.string.jsruntime_official_retry), icon = Icons.Filled.Refresh, onClick = actions::checkGitHub.takeIf { !view.busy && !catalog.busy }) }
+                    }
                     catalog.unreachable -> {
                         add { PageBlock { ProblemText(stringResource(R.string.jsruntime_official_unreachable)) } }
                         add { TapRow(stringResource(R.string.jsruntime_official_retry), icon = Icons.Filled.Refresh, onClick = actions::checkGitHub.takeIf { !view.busy && !catalog.busy }) }
@@ -214,7 +223,7 @@ private fun AddPage(view: FolderView, catalog: CatalogState, actions: PageAction
  * each removable; then adding one, and the plugins removed in the last days.
  */
 @Composable
-private fun SourcesPage(view: FolderView, actions: PageActions, onBack: () -> Unit) {
+private fun SourcesPage(view: FolderView, actions: PageActions, onBack: () -> Unit, checked: Long? = null) {
     val mono = mono()
     var openRepo by rememberSaveable { mutableStateOf<String?>(null) }
     view.github.firstOrNull { it.repo == openRepo }?.let { r ->
@@ -244,7 +253,9 @@ private fun SourcesPage(view: FolderView, actions: PageActions, onBack: () -> Un
                 }
                 view.githubStates[r.repo]?.let { state -> add { PageBlock { ProblemText(state, modifier = Modifier.testTag("github-state")) } } }
             }
-            add { TapRow(stringResource(R.string.jsruntime_check_now), icon = Icons.Filled.Refresh, onClick = actions::checkGitHub.takeIf { !view.busy }, modifier = Modifier.testTag("github-check")) }
+            // When the last look was: a tap on Check now shows its effect even when nothing changed.
+            val lastLook = checked?.let { stringResource(R.string.jsruntime_checked_at, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))) }
+            add { TapRow(stringResource(R.string.jsruntime_check_now), subtitle = lastLook, icon = Icons.Filled.Refresh, onClick = actions::checkGitHub.takeIf { !view.busy }, modifier = Modifier.testTag("github-check")) }
             if (view.githubErrors.isNotEmpty()) add { PageBlock { view.githubErrors.forEach { ProblemText(it, style = mono) } } }
         })
 

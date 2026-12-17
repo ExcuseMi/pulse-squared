@@ -160,7 +160,7 @@ internal fun cardioWord(feedback: Int?): Int? = when (feedback) {
 /** The load status with one decimal, at most 9.9. */
 internal fun cardioStatusText(v: Float, locale: java.util.Locale): String = String.format(locale, "%.1f", (kotlin.math.floor(v * 10f + 0.5f) / 10f).coerceAtMost(9.9f))
 
-/** Today's heart card: the watch's cardio load, its word and status in one row with the word's meaning under it. Nothing until the watch has sent every value of it. */
+/** Today's heart card: the watch's cardio load, its word and status in one row, its strain and tolerance, and the word's meaning under it. Nothing until the watch has sent every value of it. */
 @Composable
 fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
     val d = newestCardio(days, today) ?: return
@@ -182,7 +182,50 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
             Spacer(Modifier.width(8.dp))
             Text(cardioStatusText(d.cardioRatio!!, locale), style = SwType.value)
         }
+        // The two loads the status compares: the watch's strain and tolerance.
+        Text(stringResource(R.string.cardio_strain_line, d.cardioStrain!!, d.cardioTolerance!!), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("today-cardio-loads"))
         Note(stringResource(text))
+    }
+}
+
+/**
+ * The newest breathing exercise as one row: when, its total time, and under it the time in each of the watch's zones.
+ * Nothing when the watch sent none.
+ */
+@Composable
+fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate) {
+    b ?: return
+    val locale = LocalConfiguration.current.locales[0]
+    val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(b.at.hour, b.at.minute, hour24(), locale)
+    val day = b.at.toLocalDate()
+    val label = if (day == today) stringResource(R.string.body_breathing) else stringResource(R.string.today_breathing_of, StatText.date(day, locale))
+    fun m(sec: Int?) = io.github.excusemi.pulsesquared.history.BreathingShown.minutes(sec, locale)
+    Column(Modifier.testTag("today-breathing")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Text(time, style = SwType.value)
+            Spacer(Modifier.width(8.dp))
+            Text(m(b.totalSec), style = SwType.value)
+        }
+        Note(stringResource(R.string.today_breathing_zones, m(b.optimalSec), m(b.veryGoodSec), m(b.goodSec)))
+    }
+}
+
+/** The newest blood oxygen reading of the last 24 hours as one row: its time ("yesterday" before it when not today) and value. Nothing without one. */
+@Composable
+fun BloodOxygenRow(s: io.github.excusemi.pulsesquared.ui.today.Spo2Shown?, today: LocalDate) {
+    s ?: return
+    val locale = LocalConfiguration.current.locales[0]
+    val clock = io.github.excusemi.pulsesquared.i18n.ClockText.time(s.at.hour, s.at.minute, hour24(), locale)
+    val time = if (s.at.toLocalDate() == today) clock else stringResource(R.string.today_spo2_yesterday, clock)
+    Row(Modifier.fillMaxWidth().testTag("today-spo2"), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.today_blood_oxygen), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text(time, style = SwType.value)
+        Spacer(Modifier.width(8.dp))
+        Text("${s.percent}%", style = SwType.value)
     }
 }
 

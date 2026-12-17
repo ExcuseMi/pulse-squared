@@ -14,7 +14,7 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Last night's sleep score and the last workout.
 - Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, heart rate range and resting).
 - Cardio load, recent against usual.
-- Morning readiness and weekly insights (Mondays), sent to the watch if you turn them on.
+- Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
 
@@ -38,34 +38,33 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Quiet night: no reads, writes or time sync from the start of the night until the night is read.
 
 ## Routines
-<img src="gallery/rework2_routines_fresh.png" alt="Routines" width="260">
-- Ready-made routines: one tap turns one on; nothing new is on by default.
-- Watch settings that follow the situation: watch face, light, hourly signal, step reminder, sound, heart rate sensor.
-- Each such routine has cases in order (first one that holds wins) and an Otherwise.
-- "When this happens, do that" routines with steps in order and what to do if one fails.
+<img src="gallery/routines_v2_list.png" alt="Routines" width="260">
+- Ready-made routines (Ideas): a tap makes one, switched off; you turn it on on its page. Nothing new is on by default.
+- Watch settings that follow the situation: most of the watch's settings (face, light, hourly signal, sound, heart rate
+  sensor and more; not your profile).
+- Each such routine has rules in order (the first that applies counts) and an Otherwise.
+- "When this happens, do that" routines with steps in order.
 - Activity page: what each routine did and why.
 
-**Conditions:** between two times, days, free day, asleep, driving, Do Not Disturb, dark outside, at home or an area,
-in a calendar event, conditions from plugins (the Weather plugin: rain within N min, colder than, pollen high, windy,
-poor air quality).
+**Conditions:** between two times, days, day off, holiday, night time, asleep, after waking up, last night read,
+driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
+conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colder than, windy, poor air quality, pollen
+high).
 "Only when" and "Or when" groups.
 
-**Triggers:** watch button, watch connected or disconnected, arrived at or left home or an area, fell asleep, woke up,
-wake-up alarm stopped, awake check answered or missed, a calendar event starts or ends, a condition turns yes or no,
-plugin triggers (the Weather plugin: rain starts within 15 min).
+**Triggers:** at a time, a calendar event (a chosen time before it starts), watch button, watch connected or
+disconnected, arrived at or left home or an area, fell asleep, woke up, little sleep left, wake-up alarm stopped, awake
+check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
+plugin triggers (the Weather plugin: rain starts soon).
 
 **Actions:** buzz the watch, send a message to the watch, set watch settings, ring the phone, show a phone notification,
 send a message (see below), Home Assistant and plugin actions.
 
-**Ideas:** calendar reminders, bins the evening before, find my
-phone on the watch button, "On my way home", watch battery low, quiet watch on Do Not Disturb (quiet watch or hold
-notifications), light only when it's useful (on after dark, off while asleep), night face, time-only face while
-driving, last night after waking, heart rate face when it runs high, tide face at the coast and low tide walk
-(GBX-H5600), hourly signal only while awake, step reminder in work hours, quiet watch while asleep, heart rate sensor
-around the night. A face idea asks for the face of the rest of the time when the face routine has none.
+**Ideas:** calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
+messages, new email, messages from a plugin; plugins can add their own.
 
 ## Watch
-<img src="gallery/rework_watch_tab.png" alt="Watch tab" width="260">
+<img src="gallery/main_device.png" alt="Watch tab" width="260">
 - Light: auto light, light duration.
 - Profile and goals: height, weight, birth date, sex, energy unit, wrist, wear detection.
 - Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor always, in workouts or off.
@@ -86,7 +85,7 @@ around the night. A face idea asks for the face of the rest of the time when the
 
 ## Messages and notifications
 - Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
-- Calendar reminders per calendar and per watch, several per event, earlier when you arrive somewhere.
+- Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
 - Health alerts: resting heart rate higher than usual, no movement, step goal reached, battery low.
@@ -114,10 +113,11 @@ around the night. A face idea asks for the face of the rest of the time when the
 - Back up and restore to a file: history, settings, your plugins; passwords and tokens left out.
 - Android backup leaves out passwords and tokens.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
-- Updater: checks and downloads new versions by itself; installs only when you tap Install update.
+- Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update.
 
 ## Languages
 - English and Dutch.
 
 ## Testing builds
-Testing builds add support tools (log sharing, remote help). They are off until turned on and not part of the public app.
+Testing builds (the pre-release `testing`) add support tools (log sharing, remote help). They are off until turned on
+and not in the release APKs.

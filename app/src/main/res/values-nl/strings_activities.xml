@@ -12,9 +12,12 @@
     <string name="activities_heart_rate">Hartslag</string>
     <string name="activities_pace">Tempo</string>
     <string name="activities_speed">Snelheid</string>
+    <string name="activities_lap_details">Waarden van de ronde tonen</string>
     <string name="activities_lap_lines">De verticale lijnen geven het einde van elke ronde aan.</string>
     <string name="activities_pause_bands">De lichte banden tonen wanneer de training gepauzeerd was.</string>
     <string name="activities_laps">Rondes</string>
+    <string name="activities_minute_laps">Rondes per minuut</string>
+    <string name="workout_values_may_be_off">Waarden kunnen afwijken: hoe het horloge deze sport opslaat is niet bekend.</string>
     <string name="activities_lap_manual">%1$d handmatig</string>
     <string name="activities_live_title">Actieve training</string>
     <string name="activities_live_waiting">Wachten op gps</string>
@@ -51,6 +54,10 @@
     <plurals name="activities_all_laps">
         <item quantity="one">Alle %1$d rondes</item>
         <item quantity="other">Alle %1$d rondes</item>
+    </plurals>
+    <plurals name="activities_all_minute_laps">
+        <item quantity="one">Alle %1$d rondes per minuut</item>
+        <item quantity="other">Alle %1$d rondes per minuut</item>
     </plurals>
     <string name="workout_more">Meer cijfers</string>
     <string name="workout_from_watch">Van het horloge</string>

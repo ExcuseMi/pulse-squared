@@ -62,7 +62,7 @@ fun SleepWindowCard(ui: CategoryUi, auto: AutoWindowUi? = null, onAuto: (Boolean
     val title = stringResource(R.string.sleep_window_title)
     // The status line has little room: the short name there.
     val short = stringResource(R.string.sleep_window_work)
-    TrackWork(ui.loading, stringResource(R.string.work_reading, short))
+    TrackWork(ui.loading, stringResource(R.string.load_reading))
     TrackSave(ui.saver.save, stringResource(R.string.work_saving, short))
     val hasValues = rows.any { ui.saver.shown[it.id] != null }
     val planned = auto?.plan?.takeIf { auto.on }

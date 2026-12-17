@@ -72,7 +72,7 @@ fun CategoryContent(
     val title = t.title(ui.category)
     // The header names the work: this page's read, and the setting being saved.
     SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = onRefresh,
-        readingLabel = stringResource(R.string.work_reading, title),
+        readingLabel = stringResource(R.string.load_reading),
         save = ui.saver.save, saveLabel = stringResource(R.string.work_saving, savingName(ui) ?: title), onRetrySave = onRetrySave) {
         io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> ui.category.settings.any { it.id == id } })
         if (CategoryLoadLine(ui, onRefresh)) {
@@ -138,7 +138,9 @@ fun CategoryCards(
     val reading = ui.loading
     for (section in ui.category.sections) {
         val rows = section.settings.filter { it in visible }
-        if (rows.isNotEmpty()) GroupCard(title = t.title(ui.category, section).takeIf { titles }, note = t.note(ui.category, section), rows = rows.map { s -> { SettingRow(s, ui, onChange) } },
+        // The quiet-at-night note names the night's hours as they are, not the names of their settings.
+        val note = if (ui.category.id == SettingsCatalog.NOTIFICATIONS.id && section.id == "how") nightHoursNote() ?: t.note(ui.category, section) else t.note(ui.category, section)
+        if (rows.isNotEmpty()) GroupCard(title = t.title(ui.category, section).takeIf { titles }, note = note, rows = rows.map { s -> { SettingRow(s, ui, onChange) } },
             reading = reading)
         afterSection(section.id)
     }
@@ -162,6 +164,15 @@ fun CategorySection(label: String, ui: CategoryUi, onChange: (String, Any) -> Un
 /** The name of the setting whose change is on its way now; null while none is. */
 @Composable
 private fun savingName(ui: CategoryUi): String? = ui.saver.saving.firstOrNull()?.let { SettingsCatalog.find(it) }?.let { catalogStrings().title(it) }
+
+/** "Night is the watch's sleep recording hours: 10:00 PM to 7:00 AM, ..." from the hours read last; null when none are known. */
+@Composable
+private fun nightHoursNote(): String? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val spans = androidx.compose.runtime.remember { runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrDefault(emptyList()) }
+    if (spans.isEmpty()) return null
+    return stringResource(R.string.night_note_hours, io.github.excusemi.pulsesquared.i18n.NightWindowText.of(context, spans, io.github.excusemi.pulsesquared.i18n.hour24()))
+}
 
 /** The settings of the category this watch shows (on the page, capabilities and visibility rules), in catalog order. */
 fun shownSettings(ui: CategoryUi): List<CatalogSetting> =
@@ -239,7 +250,11 @@ private fun SettingControl(s: CatalogSetting, ui: CategoryUi, onChange: (String,
                 values.map { t.face(it, ui.saver.shown[io.github.excusemi.pulsesquared.watchface.FaceNames.ITEM]) ?: t.option(s, it) }
             else values.map { t.option(s, it) }
             val lines = if (sensor) values.map { sensorLine(it.toString()).orEmpty() } else null
-            SettingChoiceRow(text, labels, values.indexOf(value).takeIf { it >= 0 }, lines) { onChange(s.id, values[it]) }
+            val at = values.indexOf(value).takeIf { it >= 0 }
+            // A value the watch holds that is not offered here (a breathing length of 1 min): shown as it is, with why.
+            val unlisted = value?.takeIf { at == null }?.let { v -> if (unit.isEmpty()) t.option(s, v) else "$v $unit" }
+            SettingChoiceRow(if (unlisted != null) text.copy(error = io.github.excusemi.pulsesquared.ui.design.unlistedProblem(c)) else text,
+                labels, at, lines, unlisted) { onChange(s.id, values[it]) }
         }
         is Control.Stepper -> SettingStepperRow(text, (value as? Number)?.toInt(), c.range, { onChange(s.id, it) }, c.step, unit)
         is Control.Slider -> SettingSliderRow(text, (value as? Number)?.toInt(), c.range, { onChange(s.id, it) }, c.step, unit)
@@ -328,10 +343,6 @@ fun CategoryIcon.vector(): ImageVector = when (this) {
     CategoryIcon.ALARM -> Icons.Filled.Alarm
     CategoryIcon.NOTIFICATIONS -> Icons.Filled.NotificationsActive
 }
-
-/** A category's icon colour: its measure (heart, steps, tide) or plain ink; the accent is not for icons. */
-@Composable
-fun categoryColor(name: String): Color = Sw.colors.byName()[name].takeIf { name != "accent" } ?: MaterialTheme.colorScheme.onSurface
 
 /** A link to a category that does not exist: said on the page (and in the App log), never another category's settings in its place. */
 @Composable

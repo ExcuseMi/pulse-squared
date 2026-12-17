@@ -21,6 +21,16 @@ class AppRefs(private val c: Context) : RefResolver {
         Ref(RefKinds.APP, pkg, pm.getApplicationLabel(info).toString())
     }.getOrNull()
 
+    /**
+     * The calendars are not ready until the JS runtime opened them, which comes after the routines at app start.
+     * Should they never open (the runtime failed or is off), they count as ready after [CALENDAR_GRACE_MS] from the
+     * start of the process, so a routine on a calendar is then checked as before (broken) rather than waiting forever.
+     */
+    override fun ready(kind: String): Boolean = kind != RefKinds.CALENDAR || calendarReady(
+        runCatching { io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() != null }.getOrDefault(false),
+        android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime(),
+    )
+
     override fun byLabel(kind: String, label: String): List<Ref> = all(kind).filter { it.label.trim().equals(label.trim(), ignoreCase = true) }
 
     /** Every one of [kind] there is now; the picker lists them. */
@@ -37,6 +47,13 @@ class AppRefs(private val c: Context) : RefResolver {
             else -> emptyList()
         }
     }.getOrDefault(emptyList())
+
+    companion object {
+        /** How long after the process start the calendars may still be opening. */
+        const val CALENDAR_GRACE_MS = 2 * 60_000L
+
+        fun calendarReady(open: Boolean, sinceStartMs: Long): Boolean = open || sinceStartMs >= CALENDAR_GRACE_MS
+    }
 
     /**
      * The options plugins set for their dynamic params (`options.set`), by "<trigger key>/<param>"; kept in the

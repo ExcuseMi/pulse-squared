@@ -178,7 +178,6 @@ constructor(
             lastSyncMs = listOfNotNull(lastSync, visit, snapshot?.savedAtMs?.takeIf { it > 0 }).maxOrNull(),
             stepsToday = today?.steps,
             countsSteps = steps,
-            hrRestToday = today?.hrRest,
             lastSeen = LastSeenAndroid.store(appContext).last(key),
         )
     }.getOrElse { Timber.w(it, "Devices: reading the stored summary failed"); WatchSummary() }

@@ -19,55 +19,52 @@ keeps them up to date.
    | Foss | Free software only: no Google Play services, no own updater, no sleep detection by the phone | [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.excusemi.pulsesquared%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FExcuseMi%2Fpulse-squared%22%2C%22author%22%3A%22ExcuseMi%22%2C%22name%22%3A%22Pulse%20Squared%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22-foss%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D) |
 
 3. In Obtainium tap Install. Android asks once to let Obtainium install apps: allow it.
-4. Open Pulse Squared and add your watch.
+4. Open Pulse Squared and [add your watch](#add-your-watch).
 
-Link does nothing? In Obtainium tap Add app, paste `https://github.com/ExcuseMi/pulse-squared`, and set "Filter APKs
-by regular expression" to `pulse-squared-[0-9.]+\.apk$` (standard) or `-foss\.apk$` (foss).
+Link does nothing? In Obtainium tap Add app, paste `https://github.com/ExcuseMi/pulse-squared`, and set "Filter links
+by regex" (older versions: "Filter APKs by Regular Expression") to `pulse-squared-[0-9.]+\.apk$` (standard) or
+`-foss\.apk$` (foss).
 
 Both versions are signed with the same key, so you can switch later without losing data.
 
 ## Route 2: download the APK
 1. On the [releases page](https://github.com/ExcuseMi/pulse-squared/releases) download `pulse-squared-<version>.apk`
    (or the `-foss.apk`).
-2. Do not tap the download in the browser. Open the Files app (Samsung: My Files), go to Downloads and tap the APK
-   there.
+2. Open the Files app (Samsung: My Files), go to Downloads and tap the APK there. On some phones an APK opened from
+   the browser is blocked, see the next section.
 3. Allow installing from this source when Android asks, then tap Install.
 
-Some phones and countries block this route, see the next section.
-
 ## "App blocked to protect your device"
-In some countries (seen in Belgium) Google Play Protect blocks the first install of an app that is opened from a
-browser, a chat app or a file manager and that can read notifications. Pulse Squared reads notifications to show them
-on your watch, so it is caught by this rule. The dialog has no "install anyway" button. It says nothing about the
-app being harmful; Google describes the rule
+In some countries Google Play Protect may block the install of an app that can read notifications when the APK is
+opened from a browser, a chat app or a file manager. Pulse Squared reads notifications to show them on your watch, so
+this rule can catch it. Which ways are blocked differs per phone and over time. The dialog may have no "install
+anyway" button. It says nothing about the app being harmful; Google describes the rule
 [here](https://developers.google.com/android/play-protect/warning-dev-guidance).
 
-What you can do, easiest first:
+What you can try, easiest first:
 1. Use Obtainium (route 1).
-2. Open the APK from the Files app, not from the browser (route 2, step 2).
-3. Pause Play Protect for the install: Play Store > your profile picture > Play Protect > gear icon > turn off
-   "Scan apps with Play Protect". Install the app, then turn the switch back on. Only do this for an APK you
-   [checked](#check-that-the-apk-is-genuine).
+2. Open the APK from the Files app instead of the browser (route 2, step 2).
+3. Pause Play Protect for the install: in the Play Store, Play Protect's settings have a switch "Scan apps with Play
+   Protect" (the way there differs per version). Install the app, then turn the switch back on. Only do this for an
+   APK you [checked](#check-that-the-apk-is-genuine).
 4. With a computer: `adb install pulse-squared-<version>.apk`.
 
-Only the first install is blocked. Updates of the installed app go through.
-
-On Samsung, "Auto Blocker" stops every install from outside the Play Store and Galaxy Store. Turn it off for the
-install: Settings > Security and privacy > Auto Blocker.
+On Samsung phones, "Auto Blocker" (when it is on) stops installs from outside the Play Store and Galaxy Store. Turn it
+off for the install in Settings, under Security and privacy (the wording differs per phone).
 
 ## Notification access is greyed out ("Restricted setting")
 On Android 13 and newer, an app installed from a file cannot get Notification access until you allow it once.
 
-1. In Pulse Squared, turn on notifications for the watch. Android opens the Notification access list; tap Pulse
-   Squared. You get the message "Restricted setting". Tap OK. (This step is needed: the menu item below only shows up
-   after it.)
-2. Open Settings > Apps > Pulse Squared (Pixel: Settings > Apps > See all apps > Pulse Squared).
+1. In Pulse Squared, make the routine "Phone notifications on the watch" (Routines > Ideas) and turn it on. Then tap
+   Allow next to Notification access on the Permissions page (App settings > Permissions; the notice "Android blocks
+   something you use" on Today opens it too). Android opens its notification access switch for Pulse Squared;
+   turn it on. You get the message "Restricted setting". Tap OK. (This step is needed: the menu item below only shows
+   up after it.)
+2. Open Pulse Squared in Android's Settings > Apps.
 3. Tap the three dots at the top right > "Allow restricted settings" and confirm with your PIN or fingerprint.
-4. Go back to Pulse Squared and turn notifications on again.
+4. Go back to Pulse Squared and tap Allow next to Notification access again.
 
-The Notification access list itself, should you need it:
-- Pixel: Settings > Notifications > Notifications read, reply & control.
-- Samsung: Settings > Notifications > Advanced settings > Notification access.
+The wording and the way to these pages differ per phone.
 
 Google's page: [Allow restricted settings](https://support.google.com/android/answer/12623953).
 
@@ -85,12 +82,21 @@ eec0c753e1e40a4ed27792936e7056b065db3d8d4c5948c6eed0c4ce9c9cc353
   the line "Signer #1 certificate SHA-256 digest".
 - The `.sha256` file next to each APK is the checksum of the download itself: `sha256sum -c <file>.sha256`.
 
-Obtainium and Android refuse an update that is signed with another key.
+Android refuses an update that is signed with another key, also through Obtainium.
 
 ## Updates
 - Obtainium checks for new versions and offers them.
 - The standard version also checks by itself: a dot on the settings button says an update is ready, and
-  App settings > About installs it with one tap. The foss version has no updater of its own.
+  App settings > About installs it with one tap. The first time, Android asks once to allow Pulse Squared to install
+  apps ("Install unknown apps"): allow it. The foss version has no updater of its own.
+
+## Add your watch
+1. In Pulse Squared tap "How to put the watch in pairing mode" and enter the 4-digit module number from the back of
+   the watch. For the GBX-H5600 the app then shows the steps on the watch; for every model "Open the manual" opens
+   Casio's manual.
+2. With the watch in pairing mode, tap "Add a watch" and choose the watch in Android's list.
+3. The watch drops its first connection once. If it does not come back, connect once from the watch; the app shows
+   how.
 
 Sources: Obtainium link format: [Obtainium wiki, Deep Links](https://wiki.obtainium.imranr.dev/deep_links/) and
 [BADGING.md](https://github.com/ImranR98/apps.obtainium.imranr.dev/blob/main/BADGING.md).

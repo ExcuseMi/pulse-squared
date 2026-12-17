@@ -10,10 +10,6 @@
     <string name="settings_connections">Connections</string>
     <string name="settings_no_connections">No connections in this app.</string>
     <string name="settings_my_plugins_sub_none">None yet</string>
-    <string name="settings_build_own">Build your own</string>
-    <string name="settings_build_own_sub">Add a plugin, where plugins come from</string>
-    <string name="settings_advanced_sub">Signed channels, MQTT</string>
-    <string name="settings_build_own_none">The plugin runtime is not in this app.</string>
     <string name="settings_about_line">Version %1$s, updates, licences</string>
     <string name="settings_troubleshooting_sub">App log, to share</string>
     <string name="settings_app_log_sub">What the app did, with the raw watch frames, to share</string>

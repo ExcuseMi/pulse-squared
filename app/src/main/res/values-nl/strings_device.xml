@@ -93,13 +93,7 @@
     <string name="device_time_line_never">%1$s, nog niet gezet</string>
     <string name="device_time_from_phone">Van de telefoon</string>
     <string name="device_time_from_internet">Van internettijd</string>
-    <string name="device_group_notifications">Meldingen</string>
-    <string name="device_group_watch">Horloge</string>
     <string name="device_group_you">Jij</string>
-    <string name="device_part_light">licht</string>
-    <string name="device_part_units">eenheden</string>
-    <string name="device_part_time">tijd</string>
-    <string name="device_part_power">energiebesparing</string>
     <string name="device_parts_and">%1$s en %2$s</string>
     <string name="device_removed_group">Verwijderde horloges</string>
     <string name="device_removed_note">Hun gegevens blijven op deze telefoon tot je ze wist. Koppel je een horloge opnieuw, dan heeft het ze terug.</string>

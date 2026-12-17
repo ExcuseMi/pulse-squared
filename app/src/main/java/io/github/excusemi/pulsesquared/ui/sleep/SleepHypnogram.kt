@@ -186,9 +186,9 @@ private fun HypnogramRows(h: Hypnogram, hr: NightHeartRate?, averageBpm: Int?, m
                 drawLine(grid, Offset(0f, cy), Offset(w, cy), strokeWidth = 1f)
             }
             val labels = if (zoomed) {
-                // The night's clock as if UTC, so the ticks fall on its own whole hours and quarters.
-                val utc = java.time.ZoneOffset.UTC
-                val startMs = h.start.toEpochSecond(utc) * 1000
+                // The night's clock in the phone's zone, so the ticks fall on its own whole hours and quarters, also over a clock change.
+                val utc = io.github.excusemi.pulsesquared.history.SleepTimeline.zone()
+                val startMs = h.startAt.toEpochMilli()
                 val from = startMs + (win.start * total * 60_000L).toLong()
                 val to = startMs + (win.end * total * 60_000L).toLong()
                 val axis = io.github.excusemi.pulsesquared.ui.health.history.ChartTimeAxis
@@ -197,7 +197,7 @@ private fun HypnogramRows(h: Hypnogram, hr: NightHeartRate?, averageBpm: Int?, m
             } else buildList {
                 add(0 to clock(h.start, h24))
                 h.ticks.forEach { add(it.minute to (it.label.toIntOrNull()?.let { h -> io.github.excusemi.pulsesquared.i18n.ClockText.hour(h, h24) } ?: it.label)) }
-                add(total to clock(h.start.plusMinutes(total.toLong()), h24))
+                add(total to clock(h.timeAt(total), h24))
             }
             var lastRight = -100f
             // The wake-up time at the right end wins over an hour label it would touch.

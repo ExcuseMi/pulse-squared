@@ -83,8 +83,8 @@ object WatchSettingRegistry {
     private val SOUND_MODES = NotificationSoundCodec.MODES.map(::word)
     private val PATTERNS = NotificationSoundCodec.PATTERNS.map(::word)
 
-    /** The breathing exercise lengths offered, in minutes. */
-    val BREATHING_MINUTES = 1..10
+    /** The breathing exercise lengths offered, in minutes: 2 to 20, as the watch takes them. */
+    val BREATHING_MINUTES = 2..20
 
     /** The monthly running goal: distance in km and time in hours (0: none). */
     val MONTHLY_KM = 0..1000

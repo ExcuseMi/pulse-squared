@@ -183,6 +183,10 @@ internal fun HeartCard(
             modifier = Modifier.fillMaxWidth().testTag("today-hr-missed").padding(vertical = 4.dp))
         // The watch's cardio load of the last days, as one row of this card.
         CardioLoadRow(ui.days, today)
+        // The newest breathing exercise, as one row of this card.
+        io.github.excusemi.pulsesquared.ui.stats.BreathingRow(ui.breathing, today)
+        // The newest blood oxygen reading of the last 24 hours, as one row of this card.
+        io.github.excusemi.pulsesquared.ui.stats.BloodOxygenRow(ui.spo2, today)
     }
 }
 

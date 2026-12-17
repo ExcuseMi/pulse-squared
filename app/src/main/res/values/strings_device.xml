@@ -93,13 +93,7 @@
     <string name="device_time_line_never">%1$s, not set yet</string>
     <string name="device_time_from_phone">From the phone</string>
     <string name="device_time_from_internet">From internet time</string>
-    <string name="device_group_notifications">Notifications</string>
-    <string name="device_group_watch">Watch</string>
     <string name="device_group_you">You</string>
-    <string name="device_part_light">light</string>
-    <string name="device_part_units">units</string>
-    <string name="device_part_time">time</string>
-    <string name="device_part_power">power saving</string>
     <string name="device_parts_and">%1$s and %2$s</string>
     <string name="device_removed_group">Removed watches</string>
     <string name="device_removed_note">Their data stays on this phone until you delete it. A watch paired again has it back.</string>

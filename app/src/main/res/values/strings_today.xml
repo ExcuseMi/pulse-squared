@@ -12,6 +12,7 @@
     <string name="today_energy">Energy</string>
     <string name="today_active">Active</string>
     <string name="today_blood_oxygen">Blood oxygen</string>
+    <string name="today_spo2_yesterday">yesterday %1$s</string>
     <string name="today_breathing">Breathing</string>
     <string name="today_heart_rate">Heart rate</string>
     <string name="today_now">now</string>
@@ -56,7 +57,6 @@
     <string name="today_high">high</string>
     <string name="today_first_title">No data yet</string>
     <string name="today_first_text">Keep the watch near the phone; the first sync takes about a minute.</string>
-    <string name="today_export_history">Export history</string>
     <string name="today_connect">Connect the watch to read today\'s values.</string>
     <string name="today_face">Watch face: %1$s</string>
     <string name="today_face_chip">Face: %1$s</string>
@@ -104,6 +104,8 @@
     <string name="today_goal_line">Goal: %1$s in a row, reached on %2$s</string>
     <string name="today_goal_line_row">Goal: %1$s in a row</string>
     <string name="today_goal_line_reached">Goal reached on %1$s</string>
+    <string name="today_breathing_of">Breathing exercise of %1$s</string>
+    <string name="today_breathing_zones">Optimal %1$s, very good %2$s, good %3$s</string>
     <string name="today_cardio_of">Cardio load of %1$s</string>
     <string name="today_chip_off">Off</string>
     <string name="today_reading_steps">Reading steps…</string>

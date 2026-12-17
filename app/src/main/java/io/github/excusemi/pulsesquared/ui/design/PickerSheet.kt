@@ -113,9 +113,11 @@ fun PickerList(
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val shown = Picker.search(items, query)
     val groups = Picker.groups(shown)
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag(tags.picker),
+    // The title stays in place; the rest scrolls under it (a scrolled title went under the sheet's handle).
+    Column(Modifier.fillMaxWidth().testTag(tags.picker)) {
+    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = Space.row))
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(Space.row)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
         header?.invoke()
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(tags.search), singleLine = true,
             placeholder = { Text(searchHint) },
@@ -135,6 +137,7 @@ fun PickerList(
                 if (!closable || open) GroupCard(rows = list.map { item -> { PickerRow(item, tags) { onPick(item) } } })
             }
         }
+    }
     }
 }
 

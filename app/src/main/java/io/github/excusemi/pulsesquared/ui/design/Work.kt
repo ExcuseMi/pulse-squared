@@ -142,8 +142,8 @@ fun TrackSave(save: SaveState, label: String, retry: (() -> Unit)? = null) {
 }
 
 /**
- * The one indicator of the header: while anything runs, a turning icon and the newest operation's words with "+1" for
- * each other one; after a save "Saved" for a moment, or "Not saved: <reason>" (a tap retries where it can); else the
+ * The one indicator of the header: while anything runs, a turning icon and the newest operation's words (no count of the others);
+ * after a save "Saved" for a moment, or "Not saved: <reason>" (a tap retries where it can); else the
  * sync icon, a tap reads again ([onRefresh]); nothing where the screen cannot read. Never nothing while work runs.
  */
 @Composable
@@ -156,7 +156,7 @@ fun WorkIndicator(onRefresh: (() -> Unit)?) {
     val failed = outcome as? Work.Outcome.Failed
     when {
         shown != null -> {
-            val (op, more) = shown
+            val (op, _) = shown
             val t = rememberInfiniteTransition(label = "work")
             val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "turn")
             WorkChip(Modifier.testTag("work").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
@@ -165,8 +165,6 @@ fun WorkIndicator(onRefresh: (() -> Unit)?) {
                 Spacer(Modifier.width(6.dp))
                 Text(op.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp).testTag("work-label"))
-                if (more > 0) Text(" +$more", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, modifier = Modifier.testTag("work-more"))
             }
         }
         failed != null -> WorkChip(Modifier.testTag("work-failed").clickable(onClickLabel = stringResource(R.string.load_try_again)) {

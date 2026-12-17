@@ -35,6 +35,17 @@ data class DayRow(
     val cardioFeedback: Int? = null,
     /** The times the watch gave its step reminder that day, "HH:mm" joined by ","; null when none is known. */
     val stepReminders: String? = null,
+    /**
+     * The day's latest breathing exercise (version 14): its start (ISO local time), total time and the time in the
+     * watch's "optimal", "very good" and "good" zones, seconds. Null when the watch sent none that day.
+     */
+    val breathingAt: String? = null,
+    val breathingSec: Int? = null,
+    val breathingOptimalSec: Int? = null,
+    val breathingVeryGoodSec: Int? = null,
+    val breathingGoodSec: Int? = null,
+    /** The step goal the watch had that day (version 15); null for a day stored before or without one. */
+    val stepGoal: Int? = null,
 ) {
     /**
      * This row (new) laid over [old]: counters that only grow keep the larger value (a partial transfer must not
@@ -53,7 +64,16 @@ data class DayRow(
             cardioTolerance = cardioTolerance ?: old.cardioTolerance,
             cycleSec = big(cycleSec, old.cycleSec), otherSec = big(otherSec, old.otherSec),
             cardioFeedback = cardioFeedback ?: old.cardioFeedback, stepReminders = reminders(stepReminders, old.stepReminders),
-        )
+            stepGoal = stepGoal ?: old.stepGoal,
+        ).let { merged ->
+            // The breathing exercise as one unit: the later start wins, a gap keeps the old one.
+            val newer = breathingAt != null && (old.breathingAt == null || breathingAt >= old.breathingAt)
+            val b = if (newer) this else old
+            merged.copy(
+                breathingAt = b.breathingAt, breathingSec = b.breathingSec, breathingOptimalSec = b.breathingOptimalSec,
+                breathingVeryGoodSec = b.breathingVeryGoodSec, breathingGoodSec = b.breathingGoodSec,
+            )
+        }
     }
 }
 
@@ -93,6 +113,17 @@ data class Spo2Row(
     val percent: Int,
 )
 
+/** Blood oxygen times: they were once stored as the watch sends them (UTC); now in the phone's clock. */
+object Spo2Times {
+    /** The UTC wall time a reading at [localIso] (the phone's clock in [zone]) had when stored as sent; null when it is the same. */
+    fun asUtc(localIso: String, zone: java.time.ZoneId): String? {
+        val t = runCatching { java.time.LocalDateTime.parse(localIso) }.getOrNull() ?: return null
+        val utc = t.atZone(zone).withZoneSameInstant(java.time.ZoneOffset.UTC).toLocalDateTime()
+            .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        return utc.takeIf { it != localIso }
+    }
+}
+
 /** One night, key = ISO date the night belongs to. [stages] is the timeline as "ISO time,stage" lines, null = none read. */
 @Entity(tableName = "night")
 data class NightRow(
@@ -124,7 +155,29 @@ data class NightRow(
     val tipSleep: Int? = null,
     val tipExercise: Int? = null,
     val tipVitality: Int? = null,
+    // Minutes from falling asleep to waking up counted on the watch's UTC times (version 14): right on a clock-change
+    // night, where the two stored local times are an hour off from the time that passed.
+    val inBedMin: Int? = null,
 ) {
+    /**
+     * [fellAsleep] and [wokeUp] as instants of [zone] ([ZoneTimes]): the wake-up taken after falling asleep where a clock
+     * change makes a wall time happen twice. Null without both times or when waking up is not after falling asleep.
+     */
+    fun bedInstants(zone: java.time.ZoneId = SleepTimeline.zone()): Pair<java.time.Instant, java.time.Instant>? {
+        val a = fellAsleep?.let { runCatching { java.time.LocalDateTime.parse(it) }.getOrNull() } ?: return null
+        val b = wokeUp?.let { runCatching { java.time.LocalDateTime.parse(it) }.getOrNull() } ?: return null
+        val from = ZoneTimes.at(a, zone)
+        val to = ZoneTimes.at(b, zone, from)
+        return if (to.isAfter(from)) from to to else null
+    }
+
+    /**
+     * Minutes from [fellAsleep] to [wokeUp]: the watch's own count when stored, else the time passed between the two in
+     * [zone] ([bedInstants]). Null without both times.
+     */
+    fun inBedMinutes(zone: java.time.ZoneId = SleepTimeline.zone()): Int? =
+        inBedMin ?: bedInstants(zone)?.let { (a, b) -> java.time.Duration.between(a, b).toMinutes().toInt() }
+
     /** The newest read of a night wins field by field; a gap keeps what an earlier read had. */
     fun over(old: NightRow?): NightRow {
         if (old == null) return this
@@ -137,6 +190,12 @@ data class NightRow(
             beatMs ?: old.beatMs, beatBaselineMs ?: old.beatBaselineMs, hrv ?: old.hrv, hrvBaseline ?: old.hrvBaseline,
             breathingBaseline ?: old.breathingBaseline, sleepFeedback ?: old.sleepFeedback,
             tipSleep ?: old.tipSleep, tipExercise ?: old.tipExercise, tipVitality ?: old.tipVitality,
+            // The watch's count belongs to the times it came with: kept only when both times come from the same row.
+            inBedMin = when {
+                fellAsleep != null && wokeUp != null -> inBedMin
+                fellAsleep == null && wokeUp == null -> old.inBedMin
+                else -> null
+            },
         )
     }
 }

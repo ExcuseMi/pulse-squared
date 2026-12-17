@@ -52,13 +52,16 @@ internal suspend fun PluginHub.sendNotification(watch: WatchId, n: WatchNotifica
  * without vibration gives it as its own alert sound (a beep) ([alertWay]). Do Not Disturb is the caller's: the
  * routine's buzz step plays its pattern's Do Not Disturb pattern first, the wake-up alarm always buzzes.
  */
-internal suspend fun PluginHub.sendBuzz(address: String, id: Int, title: String, text: String): Boolean {
+internal suspend fun PluginHub.sendBuzz(address: String, id: Int, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ): Boolean {
     val n = org.avmedia.gshockapi.AppNotification.create(
         type = org.avmedia.gshockapi.NotificationType.PHONE_CALL,
         timestamp = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()),
         app = context.getString(io.github.excusemi.pulsesquared.R.string.app_name), title = title, text = text,
     ).copy(id = id)
-    return api.onWatch(address) { api.sendNotificationNow(n) } == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
+    noteThroughMeasuring(address, reason)
+    return kotlinx.coroutines.withContext(org.avmedia.gshockapi.io.WatchQuiet.Through(reason)) {
+        api.onWatch(address) { api.sendNotificationNow(n) }
+    } == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
 }
 
 /**
@@ -69,6 +72,13 @@ internal suspend fun PluginHub.writeSettingsOnLink(who: String, watch: WatchId, 
     val address = addressOf(watch) ?: return CommandScheduler.NOT_CONNECTED
     busyHold(who, watch, values)?.let { return it }
     return api.onWatch(address) { settingsWriter.apply(who, values) } ?: CommandScheduler.NOT_CONNECTED
+}
+
+/** A buzz ([reason]: the wake-up buzz, a routine's buzz, a zone alert) goes to a watch in a measurement or exercise screen too: one line says so. */
+private fun noteThroughMeasuring(address: String, reason: String) {
+    val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+    if (!io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key)) return
+    AppLog.log(LogSource.App, PluginHub.buzzThroughLine(reason, key))
 }
 
 /**

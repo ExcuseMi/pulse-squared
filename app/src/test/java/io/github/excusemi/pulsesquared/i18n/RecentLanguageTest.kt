@@ -43,8 +43,9 @@ class RecentLanguageTest {
             val nl = io.github.excusemi.pulsesquared.plugins.ui.PluginDetails.sections(ha, emptyList(), words("nl")).associateBy { it.title }
             assertEquals("je MQTT-broker en nog 1", nl.getValue("Stuurt naar").line)
             assertEquals("adres, gebruikersnaam en wachtwoord van de MQTT-broker en nog 1", nl.getValue("Bewaart").line)
-            assertEquals("alles wat je horloge geeft", nl.getValue("Leest").line)
-            assertEquals(listOf("Leest", "Bedient", "Stuurt naar", "Bewaart", "Toestemmingen", "Over deze koppeling"), nl.keys.toList())
+            assertEquals("alles wat je horloge geeft", nl.getValue("Gebruikt uit de app").line)
+            // Where it sends first; a part with nothing in it is left out.
+            assertEquals(listOf("Stuurt naar", "Gebruikt uit de app", "Bedient", "Bewaart", "Toestemmingen", "Over deze koppeling"), nl.keys.toList())
         } finally {
             io.github.excusemi.pulsesquared.i18n.AppLocale.current = io.github.excusemi.pulsesquared.plugin.api.PluginLocale.DEFAULT
         }

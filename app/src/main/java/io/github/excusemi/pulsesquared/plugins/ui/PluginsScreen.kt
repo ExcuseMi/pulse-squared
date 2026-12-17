@@ -180,7 +180,7 @@ fun PluginsScreen(
         onDeleteLeftOver = { vm.clearData(it); dataChanged++ },
         host = host,
         available = if (host != null && catalog.ready) AvailableList(io.github.excusemi.pulsesquared.plugins.discover.Discover.available(catalog, language), catalog.unreachable,
-            checking = catalog.on && (catalog.busy || catalog.checked == null)) else null,
+            checking = catalog.on && (catalog.busy || catalog.checked == null), noneForApp = catalog.entries.isEmpty() && catalog.leftOut > 0) else null,
         getter = io.github.excusemi.pulsesquared.plugins.discover.rememberGetter(),
     )
 }
@@ -233,7 +233,7 @@ internal fun PluginsContent(
                 @Composable { io.github.excusemi.pulsesquared.plugins.discover.CatalogRow(t, getter, modifier = Modifier.searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.available(t.id))) }
             })
             // "Nothing new" only once a look found nothing, not while the first one is on its way.
-            else if (!a.unreachable) GroupCard(rows = listOf { Box(Modifier.padding(Space.inner)) { EmptyLine(stringResource(if (a.checking) R.string.dc_checking else R.string.dc_none)) } })
+            else if (!a.unreachable) GroupCard(rows = listOf { Box(Modifier.padding(Space.inner)) { EmptyLine(stringResource(when { a.checking -> R.string.dc_checking; a.noneForApp -> R.string.dc_none_for_app; else -> R.string.dc_none })) } })
             if (a.unreachable) io.github.excusemi.pulsesquared.plugins.discover.UnreachableLine(Modifier.padding(horizontal = 4.dp))
         }
         if (leftOver.isNotEmpty()) {
@@ -249,9 +249,9 @@ const val PLUGINS_AVAILABLE_TAG = "plugins-available"
 
 /**
  * The Plugins page's Available part: the Pulse Squared plugins not installed, whether the last look failed, and
- * [checking]: a look is on its way (or none was done yet).
+ * [checking]: a look is on its way (or none was done yet); [noneForApp]: the repository has plugins, none for this app's plugin interface.
  */
-internal data class AvailableList(val plugins: List<io.github.excusemi.pulsesquared.plugin.jsruntime.CatalogTexts>, val unreachable: Boolean = false, val checking: Boolean = false)
+internal data class AvailableList(val plugins: List<io.github.excusemi.pulsesquared.plugin.jsruntime.CatalogTexts>, val unreachable: Boolean = false, val checking: Boolean = false, val noneForApp: Boolean = false)
 
 const val CONNECTIONS_PAGE_TAG = "connections-page"
 

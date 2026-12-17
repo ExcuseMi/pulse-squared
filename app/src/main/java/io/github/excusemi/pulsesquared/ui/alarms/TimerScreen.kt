@@ -43,7 +43,7 @@ fun TimerPage(onBack: () -> Unit, vm: CategoryViewModel = hiltViewModel()) {
 @Composable
 fun TimerPageContent(ui: CategoryUi, onChange: (String, Any) -> Unit, onBack: () -> Unit = {}, onRefresh: () -> Unit = {}) {
     val title = stringResource(R.string.alarms_timer_section)
-    SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = onRefresh, readingLabel = stringResource(R.string.work_reading, title)) {
+    SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = onRefresh, readingLabel = stringResource(R.string.load_reading)) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> id == TIMER_SETTING })
             if (CategoryLoadLine(ui, onRetry = onRefresh)) TimerGroup(ui, onChange)

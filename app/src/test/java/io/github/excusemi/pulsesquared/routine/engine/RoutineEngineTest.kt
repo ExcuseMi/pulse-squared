@@ -11,6 +11,8 @@ import io.github.excusemi.pulsesquared.routine.model.Otherwise
 import io.github.excusemi.pulsesquared.routine.model.ParamSpec
 import io.github.excusemi.pulsesquared.routine.model.ParamType
 import io.github.excusemi.pulsesquared.routine.model.Part
+import io.github.excusemi.pulsesquared.routine.model.Ref
+import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.RefResolver
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
@@ -46,10 +48,14 @@ class RoutineEngineTest {
     private val clock = TriggerDef("app:time/at", "At a time", "", Group.OTHER, Shape.MOMENT, lateMinutes = 10, retracts = false)
     private val arrived = TriggerDef("app:places/arrived", "Arrived", "", Group.PLACES, Shape.EVENT)
     private val note = TriggerDef("app:phone/notification", "Notification", "", Group.PHONE_NOTIFICATIONS, Shape.MIRROR)
+    private val agenda = TriggerDef("app:calendar/event", "Event", "", Group.AGENDA, Shape.MOMENT, lateMinutes = 15, params = listOf(
+        ParamSpec("calendars", "Calendars", ParamType.Refs(RefKinds.CALENDAR)),
+    ))
     private val message = StepDef("app:watch/message", "Message", watch = true)
     private val fail = StepDef("app:test/fail", "Fail")
     private val asleep = ConditionDef("app:sleep/asleep", "Asleep", "")
-    private val catalog = RoutineCatalog.of(listOf(rain, prayer, clock, arrived, note), listOf(asleep), listOf(message, fail))
+    private val atPlace = ConditionDef("app:places/at", "At a place", "I am at {place}")
+    private val catalog = RoutineCatalog.of(listOf(rain, prayer, clock, arrived, note, agenda), listOf(asleep, atPlace), listOf(message, fail))
 
     private inner class Env : RoutineEnv {
         var now = t0
@@ -59,10 +65,11 @@ class RoutineEngineTest {
         val retracted = mutableListOf<Occurrence>()
         val lines = mutableListOf<String>()
         var alarm: Long? = null
+        var refs: RefResolver = RefResolver.ANY
         override fun now() = now
         override fun routines() = routines
         override val catalog = this@RoutineEngineTest.catalog
-        override fun health(r: Routine): Health = RoutineHealth.of(r, catalog, RefResolver.ANY)
+        override fun health(r: Routine): Health = RoutineHealth.of(r, catalog, refs)
         override fun holds(call: Call, watch: String) = facts[call.key]
         override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
             if (def == fail) return StepOutcome.failed("nope")
@@ -72,6 +79,8 @@ class RoutineEngineTest {
         override suspend fun retract(o: Occurrence) { retracted += o }
         override fun schedule(at: Long?) { alarm = at }
         override fun log(line: String) { lines += line }
+        val names = HashMap<String, String>()
+        override fun routineName(id: String): String? = names[id]
     }
 
     private fun routine(id: String, trigger: TriggerDef, args: Map<String, Arg> = emptyMap(), on: Boolean = true, conditions: List<ConditionCall> = emptyList(),
@@ -272,6 +281,49 @@ class RoutineEngineTest {
         assertEquals(0, env.sent.size)
     }
 
+    private val work = Ref(RefKinds.CALENDAR, "c1", "Work")
+
+    /** The calendars before the runtime opened them: none known, and not ready. */
+    private val notOpen = object : RefResolver {
+        override fun find(kind: String, id: String): Ref? = null
+        override fun byLabel(kind: String, label: String) = emptyList<Ref>()
+        override fun ready(kind: String) = kind != RefKinds.CALENDAR
+    }
+
+    /** At app start the calendars open after the first plan: the routine waits, then works on the next publish. */
+    @Test fun calendarsNotOpenYetWaitThenWorkOnThePublish() = runBlocking {
+        val (env, e) = engine(routine("r1", agenda, mapOf("calendars" to Arg.Refs(listOf(work)))))
+        val feed = listOf(Moment("ev1", t0 + 5 * min, attrs = mapOf("calendars" to listOf("c1"))))
+        env.refs = notOpen
+        e.publish(agenda.key, feed)
+        e.replan()
+        assertEquals("no broken run while the calendars open", emptyList<Run>(), e.state.runs())
+        assertEquals("its occurrence stays planned", 1, e.state.occurrences(states = setOf(OccState.PENDING)).size)
+        env.refs = RefResolver.of(work)
+        env.now = t0 + 10 * min
+        e.publish(agenda.key, feed)
+        assertEquals(listOf(RunEnd.FIRED), e.state.runs().map { it.end })
+        assertEquals(1, env.sent.size)
+        assertFalse(env.lines.any { "works again" in it })
+    }
+
+    @Test fun aBrokenRoutineThatWorksAgainIsLoggedOnce() = runBlocking {
+        val (env, e) = engine(routine("r1", agenda, mapOf("calendars" to Arg.Refs(listOf(work)))))
+        env.refs = RefResolver.of()
+        e.replan()
+        assertEquals("trigger ref_gone:calendar", e.state.runs().single().why)
+        env.refs = RefResolver.of(work)
+        e.replan()
+        e.replan()
+        assertEquals(listOf("Routine r1: works again"), env.lines.filter { "works again" in it })
+        val r = env.routines.single()
+        env.routines = listOf(r.copy(steps = emptyList()))
+        e.replan()
+        env.routines = listOf(r)
+        e.replan()
+        assertEquals("a second broken run, a second line", 2, env.lines.count { "works again" in it })
+    }
+
     @Test fun aFailedStepAndStopOnFail() = runBlocking {
         val (env, e) = engine(routine("r1", arrived, steps = listOf(StepCall("s1", Call(fail.key), stopOnFail = true), StepCall("s2", Call(message.key)))))
         e.fire(arrived.key, Fire("home", t0))
@@ -289,13 +341,32 @@ class RoutineEngineTest {
         assertEquals(2, e.state.runs().count { it.end == RunEnd.RATE })
     }
 
-    @Test fun logLinesCarryIdsAndCodesOnly() = runBlocking {
+    @Test fun logLinesCarryTheIdsAndNoMomentData() = runBlocking {
         val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
         env.facts[asleep.key] = true
         e.publish(rain.key, listOf(Moment("spell:secret", t0 + 15 * min, values = mapOf("title" to "Private title"))))
         env.facts[asleep.key] = false; e.wake()
-        assertTrue(env.lines.any { it.startsWith("Routine r1 n") && it.contains(": held (condition 1: app:sleep/asleep), occurrence ") })
+        assertTrue(env.lines.any { it.startsWith("Routine r1 n") && it.contains(": held (condition 1: not: Asleep), occurrence ") })
         assertFalse(env.lines.any { "Private" in it || "secret" in it })
         assertTrue(e.state.runs().all { it.routine == "r1" })
+    }
+
+    /** The routine's name and the condition's kind; a place's name (an arg) never goes into the uploaded log. */
+    @Test fun logLinesNameTheRoutineAndTheConditionKindWithoutItsPlace() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, conditions = listOf(ConditionCall(Call(atPlace.key, mapOf("place" to Arg.Ids(listOf("Sample place"))))))))
+        env.names["r1"] = "Rain soon"
+        env.facts[atPlace.key] = false
+        e.publish(rain.key, listOf(Moment("spell:1", t0 + 15 * min)))
+        val held = env.lines.single { ": held" in it }
+        assertTrue(held, Regex("""^Routine r1 n\S+ \("Rain soon"\): held \(condition 1: At a place\), occurrence \S+$""").matches(held))
+        assertFalse(env.lines.any { "Sample place" in it })
+        env.facts[atPlace.key] = true; e.wake()
+        assertTrue(env.lines.joinToString("\n"), env.lines.any { Regex("""^Routine r1 n\S+ \("Rain soon"\) step s1 \S.*: done, sent$""").matches(it) })
+    }
+
+    @Test fun aRoutineWithoutANameKeepsItsIdAlone() {
+        assertEquals("", RoutineEngine.named(null))
+        assertEquals("", RoutineEngine.named("  "))
+        assertEquals(" (\"Rain soon\")", RoutineEngine.named(" Rain soon "))
     }
 }

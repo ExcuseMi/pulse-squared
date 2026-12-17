@@ -69,7 +69,7 @@ internal fun HeartZonesContent(ui: ZonesUi, events: ZonesEvents, onBack: () -> U
             ZonesExplained.percent(1), ZonesExplained.percent(2) - ZonesExplained.percent(1), ZonesExplained.percent(HeartZones.COUNT),
         ), style = MaterialTheme.typography.bodyMedium)
     }
-    SwScreen(stringResource(R.string.zones_title), onBack = onBack, refreshing = ui.reading, readingLabel = stringResource(R.string.work_reading, stringResource(R.string.zones_title)),
+    SwScreen(stringResource(R.string.zones_title), onBack = onBack, refreshing = ui.reading, readingLabel = stringResource(R.string.load_reading),
         actions = {
             androidx.compose.material3.IconButton(onClick = { about = true }, modifier = Modifier.testTag(ZONES_ABOUT_TAG)) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Info, contentDescription = stringResource(R.string.zones_about))

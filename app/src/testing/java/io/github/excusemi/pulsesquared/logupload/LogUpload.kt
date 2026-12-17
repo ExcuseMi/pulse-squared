@@ -42,8 +42,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * "Share the app log" (Settings > Troubleshooting), off until the person turns it on: every 30 minutes, and soon after
  * an error or a crash, the new App log lines go to the developer's server, filed under the Support ID ([deviceId]).
- * The server and its token are built in ([BuildConfig.LOG_UPLOAD_URL], [BuildConfig.LOG_UPLOAD_TOKEN], put in at
- * release time, never in the repo); Advanced holds an override address and token (another server). The override
+ * The server's address and token are entered in the app (the upload server dialog); without them nothing is sent. A
+ * build made for an own phone may have them built in ([BuildConfig.LOG_UPLOAD_URL], [BuildConfig.LOG_UPLOAD_TOKEN],
+ * pulsesquared.builtInServer in app/build.gradle): [carryOver] copies them once into the entered settings. The entered
  * token never leaves the phone in an export (its key says token, [io.github.excusemi.pulsesquared.backup.ExportRules]).
  */
 object LogUpload {
@@ -107,7 +108,7 @@ object LogUpload {
     fun sharing(context: Context): SharingState =
         SharingState(isOn(context), WatchData.isOn(context), io.github.excusemi.pulsesquared.remotehelp.RemoteHelp.isOn(context))
 
-    /** The address and token in use: the Advanced override when its address is set, else the built-in server. */
+    /** The address and token in use: the entered ones when an address is entered, else the built-in server (if any). */
     fun server(context: Context): Pair<String, String> =
         UploadServer.pick(overrideAddress(context), overrideToken(context), BuildConfig.LOG_UPLOAD_URL, BuildConfig.LOG_UPLOAD_TOKEN)
 
@@ -115,7 +116,20 @@ object LogUpload {
 
     fun overrideToken(context: Context): String = LocalDataStorage.get(context, KEY_TOKEN, "").orEmpty()
 
-    /** This build can send: a built-in token (a release), or an override set in Advanced. */
+    /**
+     * Nothing entered and this build has a built-in server and token: they are copied into the entered settings
+     * ([UploadServer.carryOver]), so a later build without built-in values keeps sending. True when it copied.
+     */
+    fun carryOver(context: Context): Boolean {
+        val (address, token) = UploadServer.carryOver(overrideAddress(context), overrideToken(context),
+            BuildConfig.LOG_UPLOAD_URL, BuildConfig.LOG_UPLOAD_TOKEN) ?: return false
+        setAddress(context, address)
+        setToken(context, token)
+        Timber.tag(LogSource.App.label).i("Troubleshooting: the built-in upload server and token were copied to the entered server settings")
+        return true
+    }
+
+    /** This build can send: an entered address and token, or a built-in pair (a build made with them). */
     fun canSend(context: Context): Boolean = LogUploader.configured(settings(context))
 
     fun setEnabled(context: Context, on: Boolean) {
@@ -140,6 +154,7 @@ object LogUpload {
     /** At the start of the app: the 30 minute job as the switches say, and the failures that ask for an upload. */
     fun start(context: Context, crashedBefore: Boolean) {
         val app = context.applicationContext
+        runCatching { carryOver(app) }.onFailure { Timber.w(it, "Upload server copy failed") }
         runCatching {
             _status.value = readStatus(app)
             schedule(app, sharing(app).uploads)

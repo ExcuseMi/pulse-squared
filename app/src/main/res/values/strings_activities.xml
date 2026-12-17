@@ -12,9 +12,12 @@
     <string name="activities_heart_rate">Heart rate</string>
     <string name="activities_pace">Pace</string>
     <string name="activities_speed">Speed</string>
+    <string name="activities_lap_details">Show the lap\'s values</string>
     <string name="activities_lap_lines">The vertical lines mark the end of each lap.</string>
     <string name="activities_pause_bands">The light bands mark when the workout was paused.</string>
     <string name="activities_laps">Laps</string>
+    <string name="activities_minute_laps">Laps per minute</string>
+    <string name="workout_values_may_be_off">Values may be off: how the watch stores this sport is not known.</string>
     <string name="activities_lap_manual">%1$d manual</string>
     <string name="activities_live_title">Active workout</string>
     <string name="activities_live_waiting">Waiting for GPS</string>
@@ -51,6 +54,10 @@
     <plurals name="activities_all_laps">
         <item quantity="one">All %1$d lap</item>
         <item quantity="other">All %1$d laps</item>
+    </plurals>
+    <plurals name="activities_all_minute_laps">
+        <item quantity="one">All %1$d lap per minute</item>
+        <item quantity="other">All %1$d laps per minute</item>
     </plurals>
     <string name="workout_more">More figures</string>
     <string name="workout_from_watch">From the watch</string>

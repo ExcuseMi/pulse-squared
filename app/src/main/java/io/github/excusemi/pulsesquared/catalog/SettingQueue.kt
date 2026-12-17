@@ -263,6 +263,14 @@ class SettingQueue(
     /** The app wrote [id] to the current watch itself: a waiting change of it is over. */
     fun clearFor(id: String) = clearFor(watch(), id)
 
+    /**
+     * The person's tap of [id] went through to [watch] while it was busy ([WatchBusyGate]): when it is written, an
+     * automatic change of [id] that waits is over, else it would undo the tap when the watch frees.
+     */
+    fun afterThrough(watch: String, id: String, outcome: WriteOutcome) {
+        if (outcome == WriteOutcome.Done) clearFor(watch, id)
+    }
+
     /** The app wrote [id] to [watch] itself: a waiting change of it is over. */
     fun clearFor(watch: String, id: String) {
         if (watch.isNotBlank()) drop(watch, id)

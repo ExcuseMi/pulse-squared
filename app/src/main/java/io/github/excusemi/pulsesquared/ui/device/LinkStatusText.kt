@@ -102,7 +102,7 @@ fun linkDurationText(ms: Long): String {
 
 /** The Watches page's line under a kept watch: "Disconnected 3 times today, longest 5 h", or that there were none. */
 @Composable
-fun LinkDayLine(modifier: Modifier = Modifier, nowMs: Long = System.currentTimeMillis(), watch: String? = null) {
+fun LinkDayLine(modifier: Modifier = Modifier, nowMs: Long = System.currentTimeMillis(), watch: String? = null, showNone: Boolean = true) {
     val context = LocalContext.current
     remember { LinkOutages.ensureLoaded(context) }
     val allOutages by LinkOutages.all.collectAsState()
@@ -112,6 +112,7 @@ fun LinkDayLine(modifier: Modifier = Modifier, nowMs: Long = System.currentTimeM
         LinkOutages.listFor(watch ?: io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context), LinkOutages.firstWatch(context), allOutages, byWatch)
     }
     val day = LinkHealth.day(outages, nowMs, ZoneId.systemDefault())
+    if (day.count == 0 && !showNone) return
     val text = if (day.count == 0) stringResource(R.string.link_day_none)
     else pluralStringResource(R.plurals.link_day_count, day.count, day.count, linkDurationText(day.longestMs))
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,

@@ -278,7 +278,7 @@
     <string name="catalog_opt_notification_off_at_night_except_night">\'s Nachts</string>
     <string name="catalog_opt_notification_off_at_night_except_training_or_night">Tijdens training en \'s nachts</string>
     <string name="catalog_opt_notification_off_at_night_off">Altijd (meldingen uit)</string>
-    <string name="catalog_sec_notifications_how_note">Nacht is de slaapmeting van het horloge: van Nacht begint tot Nacht eindigt, op de pagina Slaap.</string>
+    <string name="catalog_sec_notifications_how_note">Nacht is de slaapmeting van het horloge, in te stellen op de pagina Slaap.</string>
     <string name="catalog_reason_connect_the_watch_to_change_this">Verbind het horloge om dit te wijzigen</string>
     <string name="catalog_reason_the_watch_is_sending_health_data_try_again_in_a">Het horloge stuurt gezondheidsgegevens; probeer het over een minuut opnieuw</string>
     <string name="catalog_reason_read_from_the_watch_not_changed_here">Gelezen van het horloge, hier niet te wijzigen</string>
@@ -370,7 +370,7 @@
     <string name="not_set">Niet ingesteld</string>
     <string name="data_import_unnamed">Horloge zonder naam (eindigt op %1$s)</string>
     <string name="data_import_modes_note">Samenvoegen: houd wat hier staat en voeg het bestand toe. Vervangen: wis eerst wat hier staat.</string>
-    <string name="load_reading">Het horloge wordt uitgelezen…</string>
+    <string name="load_reading">Horloge uitlezen…</string>
     <string name="stale_not_read_yet">Nog niet uitgelezen</string>
     <string name="load_loading">Laden…</string>
     <string name="load_not_connected">Verbind het horloge om dit te lezen.</string>
@@ -395,7 +395,6 @@
     <string name="hr_sensor_line_workouts">Slaapscore zonder hartslag of herstel, wekker op stappen; minste batterij</string>
     <string name="hr_sensor_line_off">Het horloge meet je hartslag niet, ook niet bij trainingen</string>
     <string name="hr_sensor_missed">Vannacht zonder hartslag: het horloge was niet op tijd bereikbaar</string>
-    <string name="work_reading">%1$s lezen…</string>
     <string name="work_saving">%1$s opslaan…</string>
     <string name="work_saving_changes">Wijzigingen opslaan…</string>
     <string name="work_not_saved">Niet opgeslagen: %1$s</string>
@@ -412,7 +411,7 @@
     <string name="catalog_sec_health_running_title">Hardloopdoel per maand</string>
     <string name="catalog_sec_health_running_note">0 betekent geen doel. Het horloge toont de voortgang van de maand op de wijzerplaat.</string>
     <string name="catalog_set_monthly_run_km_title">Afstand</string>
-    <string name="catalog_set_monthly_run_km_subtitle">Kilometers hardlopen per maand</string>
+    <string name="catalog_set_monthly_run_km_subtitle">Per maand, in km op het horloge</string>
     <string name="catalog_set_monthly_run_hours_title">Tijd</string>
     <string name="catalog_set_monthly_run_hours_subtitle">Uren hardlopen per maand</string>
     <string name="catalog_unit_km">km</string>

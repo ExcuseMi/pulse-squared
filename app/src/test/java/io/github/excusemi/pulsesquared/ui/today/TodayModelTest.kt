@@ -12,6 +12,22 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TodayModelTest {
+    /** Blood oxygen on Today: the newest of the read and the stored readings, only from the last 24 hours. */
+    @Test fun bloodOxygenOfTheLastDayOnly() {
+        val now = LocalDateTime.of(2026, 11, 24, 12, 0)
+        val read = listOf(org.avmedia.gshockapi.model.Spo2Reading(LocalDateTime.of(2026, 11, 24, 7, 15), 97))
+        val stored = io.github.excusemi.pulsesquared.history.Spo2Row("2026-11-24T09:30:00", "2026-11-24", 95)
+        assertEquals(Spo2Shown(95, LocalDateTime.of(2026, 11, 24, 9, 30)), TodayModel.spo2(read, listOf(stored), now))
+        assertEquals(Spo2Shown(97, LocalDateTime.of(2026, 11, 24, 7, 15)), TodayModel.spo2(read, emptyList(), now))
+        // Older than 24 hours, or no reading (0 %): nothing.
+        assertNull(TodayModel.spo2(emptyList(), listOf(stored.copy(time = "2026-11-23T11:59:00")), now))
+        assertNull(TodayModel.spo2(listOf(org.avmedia.gshockapi.model.Spo2Reading(LocalDateTime.of(2026, 11, 24, 8, 0), 0)), emptyList(), now))
+        // A newer wrong reading (a future time, or out of range) does not hide the newest good one.
+        val future = stored.copy(time = "2026-11-25T08:00:00", percent = 99)
+        val wrong = org.avmedia.gshockapi.model.Spo2Reading(LocalDateTime.of(2026, 11, 24, 11, 0), 0)
+        assertEquals(Spo2Shown(95, LocalDateTime.of(2026, 11, 24, 9, 30)), TodayModel.spo2(read + wrong, listOf(future, stored), now))
+    }
+
     private val now = LocalDateTime.of(2026, 11, 24, 12, 0)
 
     private fun health(slots: List<HeartRateSlot>, recent: HeartRateSamples? = null) = HealthState(

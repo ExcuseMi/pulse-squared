@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -93,11 +94,14 @@ class RoutinePageLinks(
     val addNew: (kind: String) -> Unit = {},
     /** The kinds [addNew] can make. */
     val canAdd: Set<String> = emptySet(),
+    /** Android's notification access for this app, for a routine on phone notifications. */
+    val openNotificationAccess: () -> Unit = {},
 )
 
 const val ROUTINE_PAGE_TAG = "routine-page"
 const val ROUTINE_ON_TAG = "routine-on"
 const val ROUTINE_PROBLEMS_TAG = "routine-problems"
+const val ROUTINE_ACCESS_TAG = "routine-notification-access"
 const val ROUTINE_ADD_CONDITION_TAG = "routine-add-condition"
 const val ROUTINE_ADD_STEP_TAG = "routine-add-step"
 const val ROUTINE_DELETE_TAG = "routine-delete"
@@ -141,9 +145,24 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         if (picking == null) RoutineEdit.openAsks(r, ui.asks, env.catalog).firstOrNull { it.code !in asked }?.let { asked = asked + it.code; picking = it }
     }
     val title = r.name?.takeIf { it.isNotBlank() } ?: trigger?.name ?: stringResource(R.string.rp_title)
+    // A routine on phone notifications without Android's notification access never runs: said on top, with the fix,
+    // and asked for when it is turned on.
+    val accessMissing = !env.notificationAccess && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.readsNotifications(r)
+    var askAccess by rememberSaveable { mutableStateOf(false) }
+    if (askAccess) SwDialog(stringResource(R.string.rp_access_ask_title), onDismiss = { askAccess = false },
+        confirm = stringResource(R.string.settings2_pn_access), onConfirm = { askAccess = false; links.openNotificationAccess() },
+        dismiss = stringResource(R.string.rp_access_not_now)) { Text(stringResource(R.string.rp_access_ask_text)) }
     SwScreen(title, onBack = links.back, modifier = Modifier.testTag(ROUTINE_PAGE_TAG)) {
+        if (accessMissing) {
+            InfoNote(stringResource(R.string.rp_access_note), signal = true)
+            GroupCard(Modifier.testTag(ROUTINE_ACCESS_TAG), rows = listOf {
+                SwListRow(stringResource(R.string.settings2_pn_access), icon = Icons.Filled.Notifications, opens = true, onClick = links.openNotificationAccess)
+            })
+        }
         if (problems.isNotEmpty()) {
-            InfoNote(stringResource(if (ui.health.broken) R.string.rp_broken_note else R.string.rp_degraded_note), signal = true)
+            // A routine not finished yet (an idea's value to pick) is not called broken.
+            InfoNote(stringResource(when { ui.health.unfinished -> R.string.rp_unfinished_note; ui.health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
+                signal = !ui.health.unfinished)
             GroupCard(Modifier.testTag(ROUTINE_PROBLEMS_TAG), rows = problems.distinct().map { p ->
                 @Composable {
                     SwListRow(say.problem(r, p, env.catalog, env.providerName), trailing = fixButton(p, r, { picking = it }, links, { addStep = true }, onChange))
@@ -152,7 +171,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         }
         GroupCard(Modifier.testTag(ROUTINE_ON_TAG), rows = listOf {
             val line = if (!r.on) stringResource(R.string.rp_off_line) else if (ui.health.broken) null else ui.next?.let { stringResource(R.string.rp_next, say.time(it, ui.now)) }
-            SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)) }
+            SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)); if (it && accessMissing) askAccess = true }
         })
 
         SectionLabel(stringResource(R.string.rp_section_when))
@@ -197,8 +216,10 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     add @Composable {
                         val link = io.github.excusemi.pulsesquared.conditions.LocalWhenLinks.current.phoneEvents?.takeIf { s !in env.notInBuild }
                         val name = stringResource(io.github.excusemi.pulsesquared.conditions.sourceName(s))
+                        // What is off and what that means, with a button that turns it on (its page).
                         SwListRow(stringResource(if (s in env.notInBuild) R.string.when_row_not_in_build else R.string.when_row_needs, name),
-                            Modifier.testTag(ROUTINE_SOURCE_OFF_TAG + i), subtitle = stringResource(R.string.rp_source_off_sub), subtitleLines = 3, opens = true, onClick = link)
+                            Modifier.testTag(ROUTINE_SOURCE_OFF_TAG + i), subtitle = stringResource(R.string.rp_source_off_sub), subtitleLines = 3, onClick = link,
+                            trailing = link?.let { l -> { SwTextButton(stringResource(R.string.rp_fix_turn_on), l) } })
                     }
                 }
             }
@@ -247,7 +268,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         GroupCard(rows = buildList {
             add @Composable {
                 SettingTextRow(RowText(stringResource(R.string.rp_name)), r.name.orEmpty(), { onChange(r.copy(name = it.trim().ifBlank { null })) },
-                    placeholder = stringResource(R.string.rp_name_auto), maxLength = 60)
+                    // Empty: the name the page shows now (its start's name), not a description of where it comes from.
+                    placeholder = trigger?.name ?: stringResource(R.string.rp_name_auto), maxLength = 60)
             }
             if (env.watches.size > 1) add @Composable {
                 val keys = listOf(Routine.ALL) + env.watches.map { it.id }

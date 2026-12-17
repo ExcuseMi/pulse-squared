@@ -61,7 +61,7 @@ class WorkoutsViewModel @Inject constructor(
         val watch = key.value
         val route = runCatching { WorkoutRoutes.view(watch, w, phone, samples) }.getOrNull()
         if (log) AppLog.log(LogSource.Workouts, "Workout route: ${phone.size} phone positions in its time, route parts: phone=${route?.phoneRoute?.size ?: 0} watch=${route?.watchRoute?.size ?: 0}")
-        return WorkoutDetail(w, dao.lapsOf(w.startMs, w.sport), samples, route)
+        return WorkoutDetail(w, dao.lapsOf(w.startMs, w.sport), samples, route, dao.minuteLapsOf(w.startMs, w.sport))
     }
 
     private fun saveFor(site: UploadSite, list: List<WorkoutRow>) {

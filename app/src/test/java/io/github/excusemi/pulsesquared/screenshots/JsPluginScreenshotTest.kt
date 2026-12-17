@@ -167,6 +167,16 @@ class JsPluginScreenshotTest : ScreenshotTest() {
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun addDutchLight() = snap("js_plugins_add_nl", dark = false) { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = catalog) }
     @Test fun addOfficialOffLight() = snap("js_plugins_add_official_off", dark = false) { RuntimePagePreview(fresh.copy(officialOn = false), RuntimePage.ADD, catalog = catalog.copy(on = false)) }
 
+    // A look that found no plugin for this app (the repository's are for another plugin interface): said so, not "Looking".
+    private val noneForApp = CatalogState(ready = true, checked = 1_764_000_000_000, leftOut = 1)
+    @Test fun addNoneForAppLight() = snap("js_plugins_add_none_for_app", dark = false) { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = noneForApp) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun addNoneForAppDutchLight() = snap("js_plugins_add_none_for_app_nl", dark = false) { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = noneForApp) }
+    @Test fun aDoneLookWithNothingIsNotLooking() {
+        composeRule.setContent { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = noneForApp) }
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        assertEquals(0, composeRule.onAllNodesWithText(app.getString(io.github.excusemi.pulsesquared.plugin.jsruntime.R.string.jsruntime_official_looking)).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("official-none").assertExists()
+    }
     @Test fun addInUseLight() = snap("js_plugins_add_in_use", dark = false) { RuntimePagePreview(inUse, RuntimePage.ADD, catalog = catalog) }
     @Test fun sourcesLight() = snap("js_plugins_sources", dark = false) { RuntimePagePreview(inUse, RuntimePage.SOURCES) }
     @Test fun sourcesDark() = snap("js_plugins_sources", dark = true) { RuntimePagePreview(inUse, RuntimePage.SOURCES) }

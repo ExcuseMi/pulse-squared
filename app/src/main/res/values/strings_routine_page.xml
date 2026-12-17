@@ -14,6 +14,7 @@
     <string name="rp_when">When %1$s</string>
     <string name="rp_next">Next: %1$s</string>
     <string name="rp_broken">Doesn\'t work</string>
+    <string name="rp_unfinished">Not finished: a value to pick</string>
     <string name="rp_group_broken">%1$s, %2$d not working</string>
     <string name="rp_search">Search routines</string>
     <string name="rp_new">New routine</string>
@@ -41,9 +42,9 @@
     <string name="rp_add_condition">Add a condition</string>
     <string name="rp_add_step">Add a step</string>
     <string name="rp_otherwise">If a condition does not hold</string>
-    <string name="rp_otherwise_wait">Wait until it does, while it is still of use</string>
+    <string name="rp_otherwise_wait">Wait until it does, if it still makes sense then</string>
     <string name="rp_otherwise_skip">Skip this time</string>
-    <string name="rp_not">Turn around</string>
+    <string name="rp_not">Opposite</string>
     <string name="rp_more">More</string>
     <string name="rp_name">Name</string>
     <string name="rp_name_auto">None: the sentence above</string>
@@ -54,7 +55,7 @@
     <string name="rp_delete_body">It stops and is gone.</string>
     <string name="rp_recent_none">Nothing yet</string>
     <string name="rp_pick">pick</string>
-    <string name="rp_source_off_sub">Until then it is not known, and the routine goes ahead as if it holds</string>
+    <string name="rp_source_off_sub">Until it is on, the routine goes ahead as if this holds</string>
     <string name="rp_gone_ref">No longer found</string>
     <string name="rp_values">Insert a value</string>
     <string name="rp_unknown_value">Not a value of this moment: %1$s</string>
@@ -90,11 +91,19 @@
     <string name="rp_fix_edit">Edit</string>
     <string name="rp_add_place">Add a new place</string>
     <string name="rp_add_calendar">Add a calendar</string>
+    <string name="rp_no_calendars">No calendars yet</string>
+    <string name="rp_no_places">No places yet</string>
     <string name="rp_add_new">Add a new one</string>
     <string name="rp_fix_pick">Pick</string>
     <string name="rp_fix_turn_on">Turn on</string>
     <string name="rp_fix_plugins">Plugins</string>
     <string name="rp_broken_note">Doesn\'t work. Fix it here; once fixed it works again if it is on.</string>
+    <string name="rp_unfinished_note">To finish it, pick what is marked below.</string>
+    <string name="rp_access_note">Android gives this app no notification access, so this routine gets no notifications.</string>
+    <string name="rp_access_row">Blocked: notification access is off</string>
+    <string name="rp_access_ask_title">Allow notification access</string>
+    <string name="rp_access_ask_text">This routine starts on phone notifications. Android shows them to this app only with notification access, which you turn on in Android settings.</string>
+    <string name="rp_access_not_now">Not now</string>
     <string name="rp_degraded_note">Partly works: it runs for the rest.</string>
 
     <string name="rp_r_fired">Ran</string>
@@ -146,6 +155,9 @@
         <item quantity="other">%1$d ready-made routines</item>
     </plurals>
     <string name="rp_ideas_off">Each one starts off: turn it on on its page.</string>
+    <string name="rp_ideas_plugins">More ideas from plugins</string>
+    <string name="rp_ideas_plugins_sub">Such as weather: rain, pollen and air quality on the watch</string>
+    <string name="rp_ideas_plugins_get">Get %1$s</string>
 
     <string name="rt_sg_calendar">Calendar reminder</string>
     <string name="rt_sg_calendar_about">A message on the watch 10 min before an event starts</string>

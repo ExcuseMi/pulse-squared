@@ -150,7 +150,7 @@ internal fun WatchesGroup() {
     GroupCard(title = stringResource(R.string.watches_title), rows = listOf<@Composable () -> Unit>(
         { SwListRow(stringResource(R.string.watches_supported), subtitle = stringResource(R.string.watches_supported_sub), subtitleLines = 2) },
         { SwListRow(stringResource(R.string.watches_other), subtitle = stringResource(R.string.watches_other_sub), subtitleLines = 4,
-            onClick = { runCatching { uri.openUri(io.github.excusemi.pulsesquared.watch.WatchSupport.SMART_SYNC_URL) } },
+            onClick = { runCatching { uri.openUri(io.github.excusemi.pulsesquared.watch.WatchSupport.OTHER_MODELS_APP_URL) } },
             modifier = Modifier.testTag("about-smart-sync")) },
     ))
 }

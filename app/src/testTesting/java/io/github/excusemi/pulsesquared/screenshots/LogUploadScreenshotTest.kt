@@ -48,6 +48,20 @@ class LogUploadScreenshotTest : ScreenshotTest() {
         Section(TroubleshootingUi(SharingState(true, false, false), supportId = "a1b2c3d4", canSend = false))
     }
 
+    /** Without a server the section says so, and a row opens the address and token; with one the row is gone. */
+    @Test fun withoutAServerARowOpensTheServerSettings() {
+        val ui = androidx.compose.runtime.mutableStateOf(TroubleshootingUi(SharingState(false, false, false), canSend = false))
+        var opened = 0
+        composeRule.setContent { LogUploadContent(ui.value, onAdvanced = { opened++ }) }
+        composeRule.onNodeWithText(str(R.string.share_no_server)).assertExists()
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.settings.UPLOAD_SERVER_TAG, useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, opened)
+        ui.value = TroubleshootingUi(SharingState(false, false, false), canSend = true)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag(io.github.excusemi.pulsesquared.ui.settings.UPLOAD_SERVER_TAG, useUnmergedTree = true).assertCountEquals(0)
+    }
+
     /** The ID shows only while something is shared. */
     @Test fun theIdShowsOnlyWhileSharing() {
         val ui = androidx.compose.runtime.mutableStateOf(off)

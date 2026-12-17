@@ -240,10 +240,13 @@ object WhileRunner {
         val failed = LinkedHashSet<String>()
         val notNow = LinkedHashMap<String, String>()
         val waiting = LinkedHashSet<String>()
+        // A value the setting does not take (kept before its values narrowed): never written, said once with why.
+        val invalid = LinkedHashMap<String, String>()
         val toWrite = ArrayList<Pair<io.github.excusemi.pulsesquared.catalog.CatalogSetting, Any>>()
         d.writes.forEach { (id, raw) ->
             val s = SettingsCatalog.find(id)
             val v = s?.let { SettingValue.decode(it, raw) }
+            if (s != null && v == null) SettingValue.problem(s, raw)?.let { invalid[id] = "$raw $it"; return@forEach }
             if (s == null || v == null) { failed += id; return@forEach }
             refusedNow(id, watch)?.let { notNow[id] = it; return@forEach }
             toWrite += s to v
@@ -263,7 +266,9 @@ object WhileRunner {
         if (notNow.isNotEmpty()) once("$watch/${r.id}/notnow", "${d.key}:${notNow.keys}",
             "$label: " + notNow.entries.joinToString("; ") { (k, why) -> "${SettingValue.logName(k)} not written now, $why" })
         if (waiting.isNotEmpty()) once("$watch/${r.id}/waiting", "${d.key}:$waiting", "$label: ${waiting.joinToString { SettingValue.logName(it) }} waits for the watch")
-        val notDone = failed + notNow.keys + waiting
+        if (invalid.isNotEmpty()) once("$watch/${r.id}/invalid", "${d.key}:$invalid",
+            "$label: " + invalid.entries.joinToString("; ") { (k, why) -> "${SettingValue.logName(k)} not written, $why; change it in the routine" })
+        val notDone = failed + notNow.keys + waiting + invalid.keys
         val done = d.writes.filterKeys { it !in notDone }
         val line = nowLine(c, r, pick)
         if (done.isNotEmpty()) {

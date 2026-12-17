@@ -11,10 +11,11 @@ class StartPermissionsTest {
     private val s = 33
     private val firstStart = { _: String -> false }
 
-    @Test fun theFirstStartAsksEverythingTheLinkNeedsAndTheOptionalOnes() {
+    @Test fun theFirstStartAsksOnlyWhatTheLinkNeeds() {
         val ask = StartPermissions.toAsk(s, firstStart)
         assertTrue(Manifest.permission.BLUETOOTH_SCAN in ask && Manifest.permission.BLUETOOTH_CONNECT in ask)
-        assertTrue(Manifest.permission.POST_NOTIFICATIONS in ask && Manifest.permission.ACCESS_COARSE_LOCATION in ask)
+        // Notifications after pairing, location by the feature that uses it.
+        assertFalse(Manifest.permission.POST_NOTIFICATIONS in ask || Manifest.permission.ACCESS_COARSE_LOCATION in ask)
     }
 
     @Test fun notificationsDeniedLetTheAppGoOnAndAreNotAskedAgainAtStart() {

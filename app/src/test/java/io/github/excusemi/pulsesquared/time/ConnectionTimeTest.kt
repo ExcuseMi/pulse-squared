@@ -147,4 +147,15 @@ class ConnectionTimeTest {
             r.reset(); r.clock = System::currentTimeMillis
         }
     }
+
+    /** A watch in a measurement or exercise screen (0x28 b8 bit 04) gets no time, as the watch's own app leaves it out. */
+    @Test fun noTimeWhileTheWatchMeasures() {
+        val lines = ArrayList<String>()
+        ConnectionTime.log = { lines += it }
+        val gate = io.github.excusemi.pulsesquared.catalog.WatchBusyGate()
+        assertFalse(ConnectionTime.measuring("w1", gate))
+        gate.onCondition("w1", "AA:01", byteArrayOf(0x28, 0x05, 0x20, 0, 0, 0xFA.toByte(), 0, 0, 0x04, 0))
+        assertTrue(ConnectionTime.measuring("w1", gate))
+        assertEquals("Time: not sent, the watch is in a measurement or exercise screen (0x28 b8 bit 04) [w1]", lines.single())
+    }
 }

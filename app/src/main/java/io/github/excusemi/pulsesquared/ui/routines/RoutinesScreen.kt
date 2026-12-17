@@ -120,6 +120,7 @@ fun RoutinesScreen(
         create = { k -> rowsVm.create(k, links.rows.open) },
         take = { s -> rowsVm.take(s, links.rows.open) },
         createWhile = { sets -> rowsVm.createWhile(sets, listLinks.openWhile) },
+        addPlugin = links.rows.addPlugin,
     )
     // Read again each minute: the quiet night ends with the night's read.
     val paused by produceState(false, key) {

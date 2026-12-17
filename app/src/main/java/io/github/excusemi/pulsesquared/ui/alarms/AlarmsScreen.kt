@@ -260,7 +260,7 @@ fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: (
     val undoText = stringResource(R.string.sg_undo)
     Box(Modifier.fillMaxSize()) {
         SwScreen(stringResource(R.string.alarms_title), onBack = onBack, refreshing = refreshing, onRefresh = onRefresh,
-            readingLabel = stringResource(R.string.work_reading, stringResource(R.string.alarms_title))) {
+            readingLabel = stringResource(R.string.load_reading)) {
             // First on the page: without exact alarms the wake-up may come late.
             if (ui.late) InfoNote(stringResource(R.string.wakeup_late_title) + ". " + stringResource(R.string.wakeup_late_text), signal = true,
                 modifier = Modifier.testTag(LATE_TAG).clickable(onClick = events.onAllowExact))

@@ -212,7 +212,10 @@ class CompanionDeviceCoordinator @Inject constructor(
                     if (waitNow) {
                         val downMs = System.currentTimeMillis() - droppedAt
                         val presentBefore = LinkKeeper.presentNow(address)
-                        val wait = LinkRedial.delayBefore(n, downMs, presentBefore, awayStreak)
+                        // A watch that was in a measurement or exercise screen refuses connections until it ends: the
+                        // tries keep the gate's gaps (2, 5, then 10 min), never faster.
+                        val busyGap = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectGapMs(io.github.excusemi.pulsesquared.watch.WatchIds.of(address))
+                        val wait = maxOf(LinkRedial.delayBefore(n, downMs, presentBefore, awayStreak), busyGap)
                         awayStreak = if (LinkRedial.awayLong(n, downMs, presentBefore)) awayStreak + 1 else 0
                         // The app's wait does not run while the phone sleeps: the alarm wakes it for the try.
                         RedialAlarm.set(context, address, System.currentTimeMillis() + wait)
@@ -252,8 +255,13 @@ class CompanionDeviceCoordinator @Inject constructor(
                         connectWithRetries(address, background = true, windowMs = LinkRedial.WINDOW_MS)
                     }
                     if (repository.isConnectedTo(address)) break
-                    val next = LinkRedial.downText(LinkRedial.delayBefore(n, System.currentTimeMillis() - droppedAt, LinkKeeper.presentNow(address), awayStreak))
-                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in $next")
+                    val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+                    val measuring = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key)
+                    if (measuring) io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectTried(key)
+                    val next = LinkRedial.downText(maxOf(LinkRedial.delayBefore(n, System.currentTimeMillis() - droppedAt, LinkKeeper.presentNow(address), awayStreak),
+                        io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectGapMs(key)))
+                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in $next" +
+                        if (measuring) " (expected: ${org.avmedia.gshockapi.io.WatchQuiet.BUSY} when its link ended, it takes no connection then)" else "")
                 }
             } finally {
                 pokes.remove(address, poke)

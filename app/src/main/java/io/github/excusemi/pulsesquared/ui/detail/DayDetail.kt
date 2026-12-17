@@ -93,16 +93,38 @@ internal fun dayLines(d: DayRow): List<Pair<String, String>> {
     val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value
     fun line(@androidx.annotation.StringRes label: Int, value: String) = label to value
     return listOfNotNull(
-        d.steps?.let { line(R.string.steps, java.text.NumberFormat.getIntegerInstance(locale).format(it)) }, d.distanceM?.let { line(R.string.distance, io.github.excusemi.pulsesquared.utils.Distance.text(it / 1000.0, miles, locale)) },
+        d.steps?.let { line(R.string.steps, java.text.NumberFormat.getIntegerInstance(locale).format(it)) },
+        d.stepGoal?.takeIf { it > 0 }?.let { g -> line(R.string.catalog_set_step_goal_title, goalText(g, d.steps, locale)) }, d.distanceM?.let { line(R.string.distance, io.github.excusemi.pulsesquared.utils.Distance.text(it / 1000.0, miles, locale)) },
         d.kcal?.let { line(R.string.today_energy, io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale)) }, d.activeMin?.let { line(R.string.today_active, "$it min") },
         d.walkSec?.let { line(R.string.today_walking, "${it / 60} min") }, d.runSec?.let { line(R.string.today_running, "${it / 60} min") },
         d.cycleSec?.let { line(R.string.today_cycling, "${it / 60} min") }, d.otherSec?.let { line(R.string.today_day_other, "${it / 60} min") },
         d.hrRest?.let { line(R.string.resting_heart_rate, "$it bpm") }, d.hrMin?.let { line(R.string.today_lowest_hr, "$it bpm") },
         d.hrMax?.let { line(R.string.today_highest_hr, "$it bpm") },
         d.cardioRatio?.takeIf { it.isFinite() }?.let { line(R.string.stats_load_title, String.format(locale, "%.1f", it)) },
+        d.cardioStrain?.takeIf { it in 0..999 }?.let { line(R.string.cardio_strain, "$it") }, d.cardioTolerance?.takeIf { it in 0..999 }?.let { line(R.string.cardio_tolerance, "$it") },
         d.spo2?.let { line(R.string.today_blood_oxygen, "$it%") }, d.stairsUp?.let { line(R.string.today_floors_up, "$it") },
         d.stairsDown?.let { line(R.string.today_floors_down, "$it") },
-    ).map { (k, v) -> stringResource(k) to v }
+    ).map { (k, v) -> stringResource(k) to v } + breathingLines(d, locale)
+}
+
+/** The day's own step goal and how much of it the day reached: "8,000 (87%)"; the goal alone without steps. */
+internal fun goalText(goal: Int, steps: Int?, locale: java.util.Locale): String {
+    val g = java.text.NumberFormat.getIntegerInstance(locale).format(goal)
+    return if (steps == null) g else "$g (${steps * 100L / goal}%)"
+}
+
+/** The day's breathing exercise: when and how long, then the time in each of the watch's zones; none without one. */
+@Composable
+private fun breathingLines(d: DayRow, locale: java.util.Locale): List<Pair<String, String>> {
+    val b = io.github.excusemi.pulsesquared.history.BreathingShown.of(d) ?: return emptyList()
+    fun m(sec: Int?) = io.github.excusemi.pulsesquared.history.BreathingShown.minutes(sec, locale)
+    val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(b.at.hour, b.at.minute, io.github.excusemi.pulsesquared.i18n.hour24(), locale)
+    return listOf(
+        stringResource(R.string.body_breathing) to stringResource(R.string.body_breathing_length, time, m(b.totalSec)),
+        stringResource(R.string.breathing_zone_optimal) to m(b.optimalSec),
+        stringResource(R.string.breathing_zone_very_good) to m(b.veryGoodSec),
+        stringResource(R.string.breathing_zone_good) to m(b.goodSec),
+    )
 }
 
 /** The night's values as (label, value) lines; [stages] adds the stage minutes (left out where a hypnogram shows them). */

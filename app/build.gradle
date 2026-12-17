@@ -7,16 +7,26 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// The testing server's base address (beta updates, plugin channel, watch definitions, log upload, move-in), kept out of
-// the repo: -Ppulsesquared.betaServer, ~/.gradle/gradle.properties, local.properties (pulsesquared.betaServer=https://...)
-// or PULSESQUARED_BETA_SERVER. No default: a beta build without it has no updates, no log upload and reads the public
-// plugin and definitions channels.
+// The testing server's base address (watch definitions, log upload, remote help), kept out of the repo:
+// -Ppulsesquared.betaServer, ~/.gradle/gradle.properties, local.properties (pulsesquared.betaServer=https://...) or
+// PULSESQUARED_BETA_SERVER. The log upload token: PULSESQUARED_LOG_UPLOAD_TOKEN in the environment.
+//
+// The beta APK is public (the GitHub pre-release "testing"), so none of these go into it unless the build asks for
+// them with -Ppulsesquared.builtInServer=true (off by default):
+// - off (the public pre-release): no built-in server or token; log upload and remote help work only after a server's
+//   address and token are entered in the app, and the watch definitions come from the public channel;
+// - on (a build for an own phone only, never published): the server and token are built in, and the app copies them
+//   once into its entered settings (LogUpload.carryOver), so they stay after the next build without them.
+// tools/release/publish-testing.sh refuses an APK that holds the server's host or the token.
+def builtInServer = providers.gradleProperty('pulsesquared.builtInServer').getOrElse('false').toBoolean()
 def localProps = new Properties()
 localProps.load(new StringReader(providers.fileContents(rootProject.layout.projectDirectory.file('local.properties')).asText.getOrElse('')))
 def betaServer = (providers.gradleProperty('pulsesquared.betaServer').getOrNull()
     ?: localProps.getProperty('pulsesquared.betaServer')
     ?: providers.environmentVariable('PULSESQUARED_BETA_SERVER').getOrNull() ?: '').trim().replaceAll('/+$', '')
-def betaBase = betaServer ? "${betaServer}/pulse-squared" : ''
+def betaBase = (builtInServer && betaServer) ? "${betaServer}/pulse-squared" : ''
+def uploadUrl = builtInServer ? (System.getenv("PULSESQUARED_LOG_UPLOAD_URL") ?: (betaBase ? "${betaBase}/logs" : "")) : ''
+def uploadToken = builtInServer ? (System.getenv("PULSESQUARED_LOG_UPLOAD_TOKEN") ?: "").replaceAll('[^A-Za-z0-9._~+/=-]', '') : ''
 
 android {
     namespace = 'io.github.excusemi.pulsesquared'
@@ -84,15 +94,11 @@ android {
             if (providers.gradleProperty('pulsesquared.testingSuffix').getOrElse('false').toBoolean()) {
                 applicationIdSuffix ".testing"
             }
-            // The testing server's base (pulsesquared.betaServer above; empty without it).
+            // The testing server's base and the log upload's server and token: empty unless pulsesquared.builtInServer
+            // (above). The updater reads the GitHub pre-release "testing" (UpdateSources): no channel field.
             buildConfigField "String", "BETA_SERVER", "\"${betaBase}\""
-            // The built-in updater's channel (a link to update.json); Remote help's update_channel overrides it.
-            buildConfigField "String", "UPDATE_URL", "\"${System.getenv("PULSESQUARED_UPDATE_URL") ?: (betaBase ? "${betaBase}/update.json" : "")}\""
-            // Settings > Troubleshooting: the server the switches send to, and its send-only token. The token is put in at
-            // build time (PULSESQUARED_LOG_UPLOAD_TOKEN in the environment, next to the signing secrets), never in the
-            // repo; a build without it cannot send (the switches say so).
-            buildConfigField "String", "LOG_UPLOAD_URL", "\"${System.getenv("PULSESQUARED_LOG_UPLOAD_URL") ?: (betaBase ? "${betaBase}/logs" : "")}\""
-            buildConfigField "String", "LOG_UPLOAD_TOKEN", "\"${(System.getenv("PULSESQUARED_LOG_UPLOAD_TOKEN") ?: "").replaceAll('[^A-Za-z0-9._~+/=-]', '')}\""
+            buildConfigField "String", "LOG_UPLOAD_URL", "\"${uploadUrl}\""
+            buildConfigField "String", "LOG_UPLOAD_TOKEN", "\"${uploadToken}\""
         }
         github {
             dimension "channel"
@@ -211,9 +217,11 @@ tasks.configureEach { t ->
             "Only the beta build signs a release with the test key."
         t.doFirst { throw new GradleException(message) }
     }
-    if (!betaServer && t.name ==~ /preBeta(Debug|Release)Build/) {
-        def warning = "pulsesquared.betaServer is not set: this beta build has no update channel and no log upload, and " +
-            "reads the public plugin and definitions channels. Set it in local.properties or ~/.gradle/gradle.properties."
+    if (builtInServer && t.name ==~ /preBeta(Debug|Release)Build/) {
+        def warning = !betaServer || !uploadToken
+            ? "pulsesquared.builtInServer is on but pulsesquared.betaServer or PULSESQUARED_LOG_UPLOAD_TOKEN is not set: " +
+              "this beta build has no complete built-in server."
+            : "pulsesquared.builtInServer is on: this beta build holds the server's address and token. Never publish it."
         t.doFirst { logger.warn("WARNING: " + warning) }
     }
 }

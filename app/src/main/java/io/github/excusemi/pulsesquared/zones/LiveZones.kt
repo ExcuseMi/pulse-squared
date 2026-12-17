@@ -176,6 +176,6 @@ object LiveZones {
         AppLog.log(LogSource.Workouts, "Zones: $text")
         // Shown on the watch as a notification: held while notifications to the watch are paused.
         if (io.github.excusemi.pulsesquared.notifications.NotificationPause.held("zone alert")) return
-        WatchWakeUpBuzz.using(hub, title, text).times(if (alert == ZoneAlert.TOO_HIGH) HIGH_BUZZES else LOW_BUZZES)
+        WatchWakeUpBuzz.using(hub, title, text, io.github.excusemi.pulsesquared.plugins.PluginHub.ZONE_ALERT_BUZZ).times(if (alert == ZoneAlert.TOO_HIGH) HIGH_BUZZES else LOW_BUZZES)
     }
 }

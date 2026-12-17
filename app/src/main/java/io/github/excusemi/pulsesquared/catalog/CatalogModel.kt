@@ -33,6 +33,9 @@ sealed interface Control {
     /** One of [values] (canonical: a lower-case word or a whole number); [labels] are the words shown. */
     data class Choice(val values: List<Any>, val labels: List<String> = values.map { it.toString() }) : Control {
         fun label(value: Any?): String? = values.indexOf(value).takeIf { it >= 0 }?.let { labels.getOrElse(it) { values[it].toString() } }
+
+        /** The lowest to the highest value when all are whole numbers (a length in minutes); null for words. */
+        val numbers: IntRange? get() = values.takeIf { v -> v.isNotEmpty() && v.all { it is Int } }?.let { v -> v.minOf { it as Int }..v.maxOf { it as Int } }
     }
 
     data class Stepper(val range: IntRange, val step: Int = 1) : Control

@@ -59,7 +59,7 @@ class TodayCompactTest {
 
     @Test
     fun thereIsNoOnTheWatchCard() {
-        show(TodayUi(steps = 3120, battery = 83, spo2 = 97))
+        show(TodayUi(steps = 3120, battery = 83, spo2 = io.github.excusemi.pulsesquared.ui.today.Spo2Shown(97, java.time.LocalDateTime.of(2026, 1, 1, 8, 0))))
         rule.onNodeWithText("ON THE WATCH").assertDoesNotExist()
         rule.onNodeWithText(spo2Steps).assertDoesNotExist()
     }

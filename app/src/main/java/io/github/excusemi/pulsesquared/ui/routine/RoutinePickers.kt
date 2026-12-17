@@ -73,6 +73,8 @@ class RoutinePageEnv(
     val sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
     /** The sources this build cannot sense. */
     val notInBuild: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
+    /** Android's notification access is on: off, a routine on phone notifications never runs and says so. */
+    val notificationAccess: Boolean = true,
 )
 
 const val ROUTINE_PICKER = "routine-param"
@@ -168,7 +170,7 @@ fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, multi: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
-    add: Pair<String, () -> Unit>? = null) {
+    add: Pair<String, () -> Unit>? = null, empty: String? = null) {
     var picked by remember { mutableStateOf(initial) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val shown = items.map { i ->
@@ -181,7 +183,7 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
         PickerList(title, shown, { item ->
             if (!multi) onDone(setOf(item.id))
             else picked = if (item.id in picked) picked - item.id else picked + item.id
-        }, ROUTINE_PICKER_TAGS, header = if (!multi && add == null) null else ({
+        }, ROUTINE_PICKER_TAGS, noMatch = empty?.takeIf { items.isEmpty() } ?: stringResource(R.string.picker_none), header = if (!multi && add == null) null else ({
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // A new one is made on its own page; the routine's page takes it in on the way back.
                 add?.let { (text, onAdd) ->
@@ -214,7 +216,12 @@ fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, m
     ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids ->
         // Kept in the order of the list; a pick keeps its chip settings.
         onDone(list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) })
-    }, onDismiss, add = onAdd?.let { a -> addText to a })
+    }, onDismiss, add = onAdd?.let { a -> addText to a }, empty = when (kind) {
+        // An empty list is said as such, not as a search that found nothing.
+        RefKinds.PLACE -> stringResource(R.string.rp_no_places)
+        RefKinds.CALENDAR -> stringResource(R.string.rp_no_calendars)
+        else -> null
+    })
 }
 
 /** A text, with the moment's values as chips that put `{value}` where the cursor is; a value it does not know is said. */

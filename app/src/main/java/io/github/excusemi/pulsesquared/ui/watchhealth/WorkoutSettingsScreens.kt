@@ -133,7 +133,7 @@ internal fun WorkoutSettingsListContent(
 ) {
     val family = ActivityModels.H5600
     SwScreen(stringResource(R.string.workoutset_title), onBack = onBack, refreshing = ui.working, onRefresh = onRefresh,
-        readingLabel = stringResource(R.string.work_reading, stringResource(R.string.workoutset_title))) {
+        readingLabel = stringResource(R.string.load_reading)) {
         WaitingForWatch(waiting)
         val all = ui.activities
         if (all != null) {

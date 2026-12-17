@@ -57,4 +57,6 @@
     <string name="wr_rule_then">Dan</string>
     <string name="wr_rule_more">Nog een instelling</string>
     <string name="wr_rule_remove">Regel verwijderen</string>
+    <string name="choice_not_between">Niet tussen %1$d en %2$d: kies een andere waarde.</string>
+    <string name="choice_not_offered">Niet een van de keuzes: kies een andere waarde.</string>
 </resources>

@@ -46,6 +46,15 @@ class SleepWindowScreenshotTest : ScreenshotTest() {
     @Test fun automaticDark() = snap("sleep_window_auto", true, before = toAuto, content = page(window(), autoOn))
     @Test @Config(qualifiers = "+nl") fun automaticDutch() = snap("sleep_window_auto_nl", false, before = toAuto, content = page(window(), autoOn))
 
+    // Day one, no night yet: the hours and the usual times are on the page all the same.
+    private fun noNight() = @androidx.compose.runtime.Composable { SleepContent(emptyList(), today, sleepWindow = { SleepWindowCard(window()) { _, _ -> } }) }
+    @Test fun noNightLight() = snap("sleep_window_no_night", false, content = noNight())
+    @Test @Config(qualifiers = "+nl") fun noNightDutch() = snap("sleep_window_no_night_nl", false, content = noNight())
+    @Test fun theHoursAreThereBeforeTheFirstNight() {
+        composeRule.setContent { noNight()() }
+        composeRule.onNodeWithTag("sleep-window").assertExists()
+    }
+
     @Test fun theAutomaticWindowSaysWhatItSet() {
         composeRule.setContent { page(window(), autoOn)() }
         composeRule.onNodeWithText("Tonight: before a workday. Set from your last 4 nights of the same kind", substring = true).assertExists()

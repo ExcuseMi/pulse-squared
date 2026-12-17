@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,12 +48,15 @@ class RoutineRowLinks(
     val take: (SuggestionDef) -> Unit = {},
     /** A new While routine setting these watch settings. */
     val createWhile: (List<String>) -> Unit = {},
+    /** Add plugin: where the plugins with more ideas (weather) are got; null: not offered. */
+    val addPlugin: (() -> Unit)? = null,
 )
 
 const val ROUTINES_SEARCH_TAG = "routines-search"
 const val ROUTINES_NEW_TAG = "routines-new"
 const val ROUTINES_IDEAS_TAG = "routines-ideas"
 const val ROUTINES_SENT_TAG = "routines-sent"
+const val IDEAS_PLUGINS_TAG = "routines-ideas-plugins"
 const val NEW_WHILE_TAG = "routines-new-while"
 fun routineRowTag(id: String) = "routine-row:$id"
 fun routineGroupTag(g: String) = "routine-group:$g"
@@ -90,14 +94,17 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
             if (open) GroupCard(rows = g.rows.map { row ->
                 @Composable {
                     val r = row.routine
+                    val blocked = env?.notificationAccess == false && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.readsNotifications(r)
                     val line = when {
+                        row.health.unfinished -> stringResource(R.string.rp_unfinished)
                         row.health.broken -> stringResource(R.string.rp_broken)
+                        blocked -> stringResource(R.string.rp_access_row)
                         r.on && row.next != null && say != null -> stringResource(R.string.rp_next, say.time(row.next, now))
                         else -> null
                     }
                     SwListRow(row.title, Modifier.testTag(routineRowTag(r.id)).searchTarget("routine/" + r.id),
                         subtitle = line, subtitleLines = 2, titleNote = if (r.on) null else stringResource(R.string.off), muted = !r.on,
-                        icon = if (row.health.broken) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, opens = true, onClick = { links.open(r.id) })
+                        icon = if ((row.health.broken && !row.health.unfinished) || blocked) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, opens = true, onClick = { links.open(r.id) })
                 }
             })
         }
@@ -108,7 +115,24 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
         { SwListRow(stringResource(R.string.rp_sent), Modifier.testTag(ROUTINES_SENT_TAG), subtitle = stringResource(R.string.rp_sent_sub), icon = Icons.Filled.Watch, opens = true, onClick = links.sent) },
     ))
     if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }) { newOpen = false }
-    if (ideasOpen && say != null) SuggestionsSheet(stringResource(R.string.rp_ideas_title), suggestions, taken, say, { ideasOpen = false; links.take(it) }) { ideasOpen = false }
+    if (ideasOpen && say != null) SuggestionsSheet(stringResource(R.string.rp_ideas_title), suggestions, taken, say, { ideasOpen = false; links.take(it) },
+        plugins = links.addPlugin?.let { add -> { IdeasFromPlugins { ideasOpen = false; add() } } }) { ideasOpen = false }
+}
+
+/**
+ * Under the ideas' search, always (also when nothing matches): more ideas come with plugins, such as weather; the
+ * Pulse Squared plugins not installed by name when the list has them. A tap opens Add plugin.
+ */
+@Composable
+fun IdeasFromPlugins(onOpen: () -> Unit) {
+    val catalog by io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.catalog.collectAsState()
+    val language = io.github.excusemi.pulsesquared.plugins.discover.catalogLanguage()
+    val names = catalog.available.map { it.texts(language).name }
+    GroupCard(rows = listOf {
+        SwListRow(stringResource(R.string.rp_ideas_plugins), Modifier.testTag(IDEAS_PLUGINS_TAG),
+            subtitle = if (names.isEmpty()) stringResource(R.string.rp_ideas_plugins_sub) else stringResource(R.string.rp_ideas_plugins_get, names.joinToString(", ")),
+            icon = Icons.Filled.Add, opens = true, onClick = onOpen)
+    })
 }
 
 /** The Routines page's closed groups (their ids), kept across visits and restarts. */
@@ -159,19 +183,21 @@ fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.cat
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SuggestionsSheet(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit, onDismiss: () -> Unit) {
+fun SuggestionsSheet(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit,
+    plugins: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        SuggestionsList(title, suggestions, taken, say, onPick)
+        SuggestionsList(title, suggestions, taken, say, onPick, plugins)
     }
 }
 
 /** [SuggestionsSheet]'s content. */
 @Composable
-fun SuggestionsList(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit) {
+fun SuggestionsList(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit,
+    plugins: (@Composable () -> Unit)? = null) {
     val made = stringResource(R.string.rp_idea_made)
     val items = suggestions.sortedBy { it.group.ordinal }.map { s ->
         PickItem(s.key, s.title, if (s.key in taken) s.about + "\n" + made else s.about, group = s.group.id, groupName = say.group(s.group), adds = true)
     }
     PickerList(title, items, { item -> suggestions.firstOrNull { it.key == item.id }?.let(onPick) }, IDEAS_TAGS, startOpen = true,
-        header = { InfoNote(stringResource(R.string.rp_ideas_off)) })
+        header = { InfoNote(stringResource(R.string.rp_ideas_off)) }, belowSearch = plugins)
 }

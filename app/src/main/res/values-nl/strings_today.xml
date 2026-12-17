@@ -12,6 +12,7 @@
     <string name="today_energy">Energie</string>
     <string name="today_active">Actief</string>
     <string name="today_blood_oxygen">Bloedzuurstof</string>
+    <string name="today_spo2_yesterday">gisteren %1$s</string>
     <string name="today_breathing">Ademhaling</string>
     <string name="today_heart_rate">Hartslag</string>
     <string name="today_now">nu</string>
@@ -56,7 +57,6 @@
     <string name="today_high">hoog</string>
     <string name="today_first_title">Nog geen gegevens</string>
     <string name="today_first_text">Houd het horloge bij de telefoon; de eerste synchronisatie duurt ongeveer een minuut.</string>
-    <string name="today_export_history">Geschiedenis exporteren</string>
     <string name="today_connect">Verbind het horloge om de waarden van vandaag te lezen.</string>
     <string name="today_face">Wijzerplaat: %1$s</string>
     <string name="today_face_chip">Plaat: %1$s</string>
@@ -104,6 +104,8 @@
     <string name="today_goal_line">Doel: %1$s op rij, gehaald op %2$s</string>
     <string name="today_goal_line_row">Doel: %1$s op rij</string>
     <string name="today_goal_line_reached">Doel gehaald op %1$s</string>
+    <string name="today_breathing_of">Ademhalingsoefening van %1$s</string>
+    <string name="today_breathing_zones">Optimaal %1$s, zeer goed %2$s, goed %3$s</string>
     <string name="today_cardio_of">Cardiobelasting van %1$s</string>
     <string name="today_chip_off">Uit</string>
     <string name="today_reading_steps">Stappen lezen…</string>

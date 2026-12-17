@@ -99,7 +99,7 @@
     <string name="jsruntime_records_oxygen">bloedzuurstof</string>
     <string name="jsruntime_records_food">wat je at (voedingsregels van alle plug-ins)</string>
     <string name="jsruntime_github_title">GitHub</string>
-    <string name="jsruntime_github_hint">Elke map met een manifest.yaml in een repository is een plug-in. Een nieuwe plug-in wacht op je OK; een update die geen nieuwe toestemming vraagt, installeert vanzelf. Bekeken als je de app opent, hoogstens elke 15 minuten.</string>
+    <string name="jsruntime_github_hint">Een nieuwe plug-in wacht op je OK; een update die geen nieuwe toestemming vraagt, installeert vanzelf. Bekeken als je de app opent, hoogstens elke 15 minuten.</string>
     <string name="jsruntime_github_repo">Openbare repository (eigenaar/naam of de link)</string>
     <string name="jsruntime_github_branch">Branch (leeg: main)</string>
     <string name="jsruntime_github_add">Repository toevoegen</string>
@@ -109,10 +109,13 @@
         <item quantity="other">%1$d plug-ins wachten op je OK</item>
     </plurals>
     <string name="jsruntime_waiting_none">Er wacht niets op je OK.</string>
-    <string name="jsruntime_github_add_note">Plug-ins uit een openbare GitHub-repository, met de naam of link. De app houdt ze bij; een nieuwe plug-in wacht op je OK.</string>
+    <string name="jsruntime_github_add_note">Plug-ins uit een openbare GitHub-repository, met de naam of link. Elke map met een manifest.yaml erin is een plug-in. De app houdt ze bij; een nieuwe plug-in wacht op je OK.</string>
     <string name="jsruntime_official_note">Gemaakt voor Pulse Squared. Een plug-in die je kiest, wordt uit geïnstalleerd: zet hem aan op zijn pagina.</string>
     <string name="jsruntime_official_looking">Plug-ins zoeken…</string>
     <string name="jsruntime_official_retry">Opnieuw zoeken</string>
+    <string name="jsruntime_official_none">Geen plug-ins gevonden. Gekeken om %1$s.</string>
+    <string name="jsruntime_official_none_for_app">Nog geen plug-ins voor deze versie van de app. Gekeken om %1$s. Ze komen bij een latere keer kijken of een update van de app.</string>
+    <string name="jsruntime_checked_at">Laatst gekeken om %1$s</string>
     <string name="jsruntime_github_trust">Deze repository vertrouwen</string>
     <string name="jsruntime_github_trust_sub">Nieuwe plug-ins (uit) en toestemmingen zonder vragen</string>
     <string name="jsruntime_github_trusted">Vertrouwd</string>
@@ -121,10 +124,10 @@
     <string name="jsruntime_read_calendar">Je agenda\'s lezen die je met plug-ins hebt gedeeld</string>
     <string name="jsruntime_cal_title">Agenda\'s beheren</string>
     <string name="jsruntime_cal_phone">Agenda\'s op de telefoon</string>
-    <string name="jsruntime_cal_phone_note">Plug-ins en wekkers die agenda\'s lezen, zien alleen de agenda\'s die je hier aanzet. Wil je de berichten van een agenda niet op vrije dagen, geef zijn routine dan de voorwaarde Vrije dag, omgedraaid: \"het een werkdag is\".</string>
-    <string name="jsruntime_cal_work">Werk</string>
+    <string name="jsruntime_cal_phone_note">Plug-ins en wekkers die agenda\'s lezen, zien alleen de agenda\'s die je hier aanzet. Werkagenda: geen herinneringen eruit op vrije dagen.</string>
+    <string name="jsruntime_cal_work">Werkagenda</string>
     <string name="jsruntime_cal_exact">Herinneringen kunnen te laat komen: sta exacte wekkers toe</string>
-    <string name="jsruntime_cal_phone_allow">Een agenda van de telefoon delen</string>
+    <string name="jsruntime_cal_phone_allow">Een agenda van de telefoon gebruiken</string>
     <string name="jsruntime_cal_phone_allow_sub">Android vraagt eerst toestemming. Er wordt niets gedeeld tot je een agenda aanzet.</string>
     <string name="jsruntime_cal_phone_none">Geen agenda\'s op deze telefoon.</string>
     <string name="jsruntime_cal_links">Agendalinks</string>

@@ -55,21 +55,6 @@ import io.github.excusemi.pulsesquared.ui.design.SwTextButton
  * choice, stepper, number, time), its value kept as [SettingValue]; in Otherwise one more choice, "Leave as it is".
  */
 
-/** A value of [s] in words: "On", "Long", "8,000 steps"; "Leave as it is"; "Pick a value" while none is picked. */
-@Composable
-fun settingValueText(s: CatalogSetting, raw: String, t: CatalogStrings = catalogStrings()): String = when {
-    raw == SettingValue.LEAVE -> stringResource(R.string.wr_leave)
-    raw.isEmpty() -> stringResource(R.string.wr_pick_value)
-    else -> SettingValue.decode(s, raw)?.let { v ->
-        when (s.control) {
-            Control.Switch -> stringResource(if (v == true) R.string.rules_light_on else R.string.rules_light_off)
-            is Control.Choice -> t.option(s, v)
-            is Control.Stepper, is Control.Slider, is Control.Number -> t.number(s, v)
-            else -> v.toString()
-        }
-    } ?: stringResource(R.string.wr_other_value)
-}
-
 /** One setting's value as the row of its control. [leave]: Otherwise, where "Leave as it is" is one more choice. */
 @Composable
 fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, leave: Boolean = false) {
@@ -89,7 +74,11 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
             val labels = c.values.map { t.option(s, it) } + (if (leave) listOf(leaveWord) else emptyList())
             // Nothing kept: in Otherwise that is "Leave as it is"; in a case "Pick a value", never a value not kept.
             val at = values.indexOfFirst { it.equals(raw.ifEmpty { if (leave) SettingValue.LEAVE else "" }, ignoreCase = true) }
+            val unit = t.unit(s.unit).orEmpty()
             if (at >= 0) SettingChoiceRow(text, labels, at) { onChange(values[it]) }
+            // A value kept that is none of the choices (a breathing length of 1 min): shown with why; a pick replaces it.
+            else if (raw.isNotEmpty() && raw != SettingValue.LEAVE) SettingChoiceRow(text.copy(error = io.github.excusemi.pulsesquared.ui.design.unlistedProblem(c)),
+                labels, null, unlisted = if (unit.isEmpty()) raw else "$raw $unit") { onChange(values[it]) }
             else PickValueRow(text, labels) { onChange(values[it]) }
         }
         else -> {

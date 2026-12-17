@@ -9,6 +9,7 @@
     <string name="dc_not_installed">Plug-in, niet geïnstalleerd</string>
     <string name="dc_unreachable">De lijst met Pulse Squared-plug-ins is nu niet te lezen. Het wordt later opnieuw geprobeerd.</string>
     <string name="dc_none">Nu niets nieuws om op te halen.</string>
+    <string name="dc_none_for_app">Nog geen plug-ins voor deze versie van de app. Ze komen bij een latere keer kijken of een update van de app.</string>
     <string name="dc_checking">Kijken of er nieuwe plug-ins zijn</string>
     <string name="dc_get_failed">%1$s kon niet geïnstalleerd worden. Probeer het later opnieuw.</string>
 </resources>

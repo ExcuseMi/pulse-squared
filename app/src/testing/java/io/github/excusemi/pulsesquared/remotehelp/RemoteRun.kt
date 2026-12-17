@@ -333,8 +333,12 @@ object RemoteRun {
 
     private suspend fun replan(app: Context): String = withContext(Dispatchers.Main) { WakeUpRuntime.replan(app, why = "remote help").toString() }
 
-    /** The updater's channel (no row in the app): args url, an https link to update.json, or blank for no checks. */
+    /**
+     * The updater's channel (no row in the app): args url, an https link to update.json, or blank for no checks. A build
+     * whose source is fixed (its GitHub pre-release) has none: refused, nothing is saved.
+     */
     private fun updateChannel(app: Context, c: RemoteCommand): Done {
+        if (!io.github.excusemi.pulsesquared.update.UpdateSources.CHANNEL_SETTING) return failed("this build has no update channel: it reads its GitHub pre-release")
         val url = c.args.str("url")?.trim() ?: return failed("needs url")
         if (url.isNotEmpty() && !url.startsWith("https://")) return failed("url must start with https://")
         io.github.excusemi.pulsesquared.update.Updater.setChannelUrl(app, url)

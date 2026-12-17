@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application>
+        <!-- Which build this is: tools/release/publish-testing.sh publishes only an APK that says beta here. -->
+        <meta-data android:name="io.github.excusemi.pulsesquared.CHANNEL" android:value="beta" />
         <!-- The built-in updater: an install session's answer, and the downloaded update handed to the installer. -->
         <receiver android:name=".update.InstallStatusReceiver" android:exported="false" />
         <provider

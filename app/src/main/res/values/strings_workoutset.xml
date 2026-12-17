@@ -16,15 +16,10 @@
     <string name="phone_distance_notification">Workout GPS on</string>
     <string name="phone_distance_power_saving">Power saving can stop the GPS while the screen is off</string>
     <string name="workoutset_heart_rate">Heart rate</string>
-    <string name="workoutset_measurement">Measurement</string>
-    <string name="workoutset_in_zone">In-zone notice</string>
-    <string name="workoutset_use_target">Use target</string>
     <string name="workoutset_zone_alert">Zone alert</string>
     <string name="workoutset_alerts">Training alerts</string>
     <string name="workoutset_distance_alert">Distance alert</string>
     <string name="workoutset_calories_alert">Calories alert</string>
-    <string name="workoutset_altitude_alert">Altitude alert</string>
-    <string name="workoutset_up">Up</string>
     <string name="workoutset_down">Down</string>
     <string name="watchset_no_answer_connect">The watch did not answer. Connect the watch and try again.</string>
     <string name="workoutset_list_unknown">The app cannot read this watch\'s workout list yet. It will not be changed.</string>
@@ -55,8 +50,6 @@
     <string name="activity_motion_interval_walking">Motion sensor interval walking</string>
     <string name="alert_repeat_off">Off</string>
     <string name="alert_repeat_once">Once</string>
-    <string name="workoutset_in_zone_sub">Tells you when you reach the target zone</string>
-    <string name="workoutset_use_target_sub">Trains with the target zone below</string>
     <string name="workoutset_zone_alert_sub">Vibrates when you leave the heart rate zone</string>
     <string name="screen_item_empty">Empty</string>
     <string name="screen_item_split_time">Split time</string>

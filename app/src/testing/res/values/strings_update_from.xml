@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Where this build's updates come from (About, Updates). -->
 <resources>
-    <string name="update_from">From the testing channel of this app</string>
+    <string name="update_from">From the testing pre-release of this app on GitHub</string>
 </resources>

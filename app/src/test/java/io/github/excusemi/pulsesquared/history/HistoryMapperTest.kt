@@ -89,6 +89,15 @@ class HistoryMapperTest {
         assertEquals(1057, y.otherSec)
         assertNull(y.stillSec)
         assertEquals(listOf(78, 40, 142), listOf(y.hrRest, y.hrMin, y.hrMax))
+        // The goal that day had, kept with the day.
+        assertEquals(8000, y.stepGoal)
+        assertEquals(8000, y.over(DayRow("2026-11-19", stepGoal = 6000)).stepGoal)
+        assertEquals(6000, DayRow("2026-11-19").over(DayRow("2026-11-19", stepGoal = 6000)).stepGoal)
+        // A goal the watch cannot hold is not kept.
+        for ((bad, kept) in listOf(50 to null, 120_000 to 120_000, 250_000 to null)) {
+            val c = HistoryMapper.map(t.copy(h5600 = t.h5600!!.copy(closedDays = listOf(closed.copy(stepGoal = bad))))).days.single { it.date == "2026-11-19" }
+            assertEquals(kept, c.stepGoal)
+        }
         // Laid over the row the reads of that day stored, the final totals win where they are larger.
         val stored = DayRow("2026-11-19", steps = 5100, kcal = 3908, activeMin = 104, walkSec = 3500, hrMin = 43, hrMax = 130, spo2 = 96)
         val merged = y.over(stored)

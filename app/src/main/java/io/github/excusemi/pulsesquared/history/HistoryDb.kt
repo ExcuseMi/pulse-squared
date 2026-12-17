@@ -61,9 +61,16 @@ abstract class HistoryDao {
         batch.nights.forEach { putNight(it.over(night(it.date))) }
         // A heart rate slot is a reading of its own: the newest read of the same slot replaces it, other slots stay.
         if (batch.hrSlots.isNotEmpty()) putHrSlots(batch.hrSlots)
-        // A blood oxygen reading is kept with its own time: the same reading read again is the same row.
-        if (batch.spo2.isNotEmpty()) putSpo2(batch.spo2)
+        // A blood oxygen reading is kept with its own time: the same reading read again is the same row. One stored while
+        // its time was kept as UTC (as the watch sends it) is the same reading too: that row goes, the one in the phone's
+        // clock stays.
+        if (batch.spo2.isNotEmpty()) {
+            batch.spo2.forEach { r -> Spo2Times.asUtc(r.time, SleepTimeline.zone())?.let { deleteSpo2(it, r.percent) } }
+            putSpo2(batch.spo2)
+        }
     }
+
+    @Query("DELETE FROM spo2 WHERE time = :time AND percent = :percent") abstract fun deleteSpo2(time: String, percent: Int)
 
     /**
      * One LifeLog read into the history: as [upsert], but the steps and energy of its hours are added to the stored hours
@@ -81,6 +88,8 @@ abstract class HistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putSpo2(rows: List<Spo2Row>)
     @Query("SELECT * FROM spo2 WHERE date = :date ORDER BY time") abstract fun spo2Of(date: String): List<Spo2Row>
     @Query("SELECT * FROM spo2 ORDER BY time") abstract fun allSpo2(): List<Spo2Row>
+    /** The newest stored readings with a valid percent; Today keeps those of the last day (a wrong future time skipped). */
+    @Query("SELECT * FROM spo2 WHERE percent BETWEEN 1 AND 100 ORDER BY time DESC LIMIT 100") abstract fun watchRecentSpo2(): Flow<List<Spo2Row>>
     @Query("SELECT COUNT(*) FROM hour WHERE date = :date AND steps IS NOT NULL") abstract fun hoursWithSteps(date: String): Int
     @Query("SELECT COUNT(*) FROM hr_slot WHERE date = :date") abstract fun hrSlotCount(date: String): Int
 
@@ -166,7 +175,6 @@ abstract class HistoryDao {
     @Query("SELECT * FROM route_point ORDER BY timeMs") abstract fun allRoutePoints(): List<RoutePointRow>
     @Query("DELETE FROM route_point WHERE timeMs >= :fromMs AND timeMs <= :toMs") abstract fun clearRoutePoints(fromMs: Long, toMs: Long)
     @Query("DELETE FROM route_point") abstract fun clearAllRoutePoints()
-    @Query("SELECT COUNT(*) FROM route_point") abstract fun routePointCount(): Int
     @Query(HistoryCounts.QUERY) abstract fun counts(): HistoryCounts
     @Query("DELETE FROM workout WHERE startMs = :startMs AND sport = :sport") abstract fun deleteWorkoutRow(startMs: Long, sport: Int)
 
@@ -193,7 +201,12 @@ abstract class HistoryDao {
     )
     abstract fun pruneLooseRoutePoints(beforeMs: Long): Int
 
-    @Query("SELECT * FROM workout_lap WHERE startMs = :startMs AND sport = :sport ORDER BY idx") abstract fun lapsOf(startMs: Long, sport: Int): List<WorkoutLapRow>
+    @Query("SELECT * FROM workout_lap WHERE startMs = :startMs AND sport = :sport AND idx < ${WorkoutLapRow.MINUTE_IDX_BASE} ORDER BY idx") abstract fun lapsOf(startMs: Long, sport: Int): List<WorkoutLapRow>
+
+    /** The one-minute laps of a walking workout, numbered from 0 again. */
+    fun minuteLapsOf(startMs: Long, sport: Int): List<WorkoutLapRow> = storedMinuteLaps(startMs, sport).map { it.copy(idx = it.idx - WorkoutLapRow.MINUTE_IDX_BASE) }
+
+    @Query("SELECT * FROM workout_lap WHERE startMs = :startMs AND sport = :sport AND idx >= ${WorkoutLapRow.MINUTE_IDX_BASE} ORDER BY idx") abstract fun storedMinuteLaps(startMs: Long, sport: Int): List<WorkoutLapRow>
     @Query("SELECT * FROM workout_sample WHERE startMs = :startMs AND sport = :sport ORDER BY idx") abstract fun samplesOf(startMs: Long, sport: Int): List<WorkoutSampleRow>
 }
 
@@ -202,7 +215,7 @@ abstract class HistoryDao {
         DayRow::class, HourRow::class, NightRow::class, WorkoutRow::class, WorkoutLapRow::class, WorkoutSampleRow::class, HrSlotRow::class,
         Spo2Row::class, RoutePointRow::class,
     ],
-    version = 13, exportSchema = false,
+    version = 15, exportSchema = false,
 )
 abstract class HistoryDb : RoomDatabase() {
     abstract fun dao(): HistoryDao
@@ -315,6 +328,29 @@ abstract class HistoryDb : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 14 adds the night's length counted on the watch's UTC times and the day's latest breathing exercise;
+         * rows stored before have none.
+         */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `night` ADD COLUMN `inBedMin` INTEGER")
+                db.execSQL("ALTER TABLE `day` ADD COLUMN `breathingAt` TEXT")
+                for (c in listOf("breathingSec", "breathingOptimalSec", "breathingVeryGoodSec", "breathingGoodSec")) {
+                    db.execSQL("ALTER TABLE `day` ADD COLUMN `$c` INTEGER")
+                }
+            }
+        }
+
+        /** Version 15 adds the workout's best pace and highest cadence and the day's step goal; rows stored before have none. */
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `workout` ADD COLUMN `bestPace` INTEGER")
+                db.execSQL("ALTER TABLE `workout` ADD COLUMN `cadenceMax` INTEGER")
+                db.execSQL("ALTER TABLE `day` ADD COLUMN `stepGoal` INTEGER")
+            }
+        }
+
         /** What [MIGRATION_6_7] does, for a given zone. */
         fun nightsToLocal(db: SupportSQLiteDatabase, zone: java.time.ZoneId) {
             val rows = mutableListOf<NightRow>()
@@ -328,7 +364,7 @@ abstract class HistoryDb : RoomDatabase() {
         }
 
         /** Every migration, oldest first: the app and the tests open the file with the same list. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
 
         private val instances = java.util.concurrent.ConcurrentHashMap<String, HistoryDb>()
 
@@ -339,13 +375,6 @@ abstract class HistoryDb : RoomDatabase() {
         fun forWatch(context: Context, watch: String): HistoryDb {
             val app = context.applicationContext
             return open(app, fileFor(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(app), joinedInto(watch)))
-        }
-
-        /** Whether any watch's history (every history file of the app) keeps a phone route position. Blocking. */
-        fun anyRoutePoints(context: Context): Boolean {
-            val app = context.applicationContext
-            return app.databaseList().filter { it.startsWith("health_history") && it.endsWith(".db") }
-                .any { name -> runCatching { open(app, name).dao().routePointCount() > 0 }.getOrDefault(false) }
         }
 
         /** The ids [join]ed into another in this run: a read that started under the old id stores into the watch's history. */

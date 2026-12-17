@@ -82,6 +82,25 @@ class RoutineModelTest {
         assertEquals("trigger ref_gone:calendar", broken.problems.single().code)
     }
 
+    @Test fun aKindNotReadyWaitsInsteadOfGone() {
+        val notOpen = object : RefResolver {
+            override fun find(kind: String, id: String): Ref? = null
+            override fun byLabel(kind: String, label: String) = emptyList<Ref>()
+            override fun ready(kind: String) = kind != RefKinds.CALENDAR
+        }
+        assertEquals(Health.Waiting, RoutineHealth.of(routine(work, fam), catalog, notOpen))
+        assertFalse(RoutineHealth.of(routine(work), catalog, notOpen).broken)
+        assertTrue("other problems still break it", RoutineHealth.of(routine(work, steps = emptyList()), catalog, notOpen).broken)
+        assertEquals("ready: as before", "trigger ref_gone:calendar", RoutineHealth.of(routine(fam), catalog, RefResolver.of(work)).problems.single().code)
+    }
+
+    @Test fun calendarsCountAsReadyOnceOpenOrAfterTheirWait() {
+        val grace = io.github.excusemi.pulsesquared.routine.live.AppRefs.CALENDAR_GRACE_MS
+        assertFalse(io.github.excusemi.pulsesquared.routine.live.AppRefs.calendarReady(false, 1_000))
+        assertTrue(io.github.excusemi.pulsesquared.routine.live.AppRefs.calendarReady(true, 1_000))
+        assertTrue("never opened: checked as before", io.github.excusemi.pulsesquared.routine.live.AppRefs.calendarReady(false, grace))
+    }
+
     @Test fun healthNamesEachPart() {
         val refs = RefResolver.of(work)
         val h = RoutineHealth.of(routine(work, conditions = listOf(ConditionCall(Call(cold.key))), steps = listOf(

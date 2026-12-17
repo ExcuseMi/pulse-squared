@@ -7,7 +7,7 @@
     <string name="share_data_note">The raw data the app reads from your watch</string>
     <string name="remote_help_title">Remote help</string>
     <string name="share_remote_note">Lets the developer check and fix the app on this phone</string>
-    <string name="share_no_server">This build has no upload server, so nothing is sent. The released app has one.</string>
+    <string name="share_no_server">No upload server is entered, so nothing is sent. Tap Upload server to enter its address and token.</string>
     <string name="share_turn_on">Turn on</string>
     <string name="share_cancel">Cancel</string>
     <string name="share_log_dialog_title">Share the app log?</string>
@@ -22,8 +22,9 @@
     <string name="support_id_copy">Copy</string>
     <string name="support_id_share">Share</string>
     <string name="support_id_share_text">My Pulse Squared Support ID: %1$s</string>
+    <string name="share_server_none">Not entered: nothing is sent</string>
     <string name="share_advanced_title">Upload server</string>
-    <string name="share_advanced_note">Another server for the uploads and Remote help. Leave the address empty for the built-in server.</string>
+    <string name="share_advanced_note">The server the uploads and Remote help go to: its address and token.</string>
     <string name="log_upload_address">Server address</string>
     <string name="log_upload_token">Token</string>
     <string name="log_upload_send_now">Send now</string>

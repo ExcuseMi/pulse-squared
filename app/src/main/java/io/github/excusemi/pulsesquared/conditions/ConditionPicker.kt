@@ -46,13 +46,6 @@ fun ConditionPicker(ui: WhenUi, rule: Rule, initialQuery: String = "", presets: 
     }, PickerTags("when"), initialQuery, stringResource(R.string.when_search), stringResource(R.string.when_search_none))
 }
 
-/** The conditions [ui] allows as rows under one heading ([group], [groupName]), for a new routine's "When?"; each with what it adds. */
-@Composable
-fun conditionItems(ui: WhenUi, group: String, groupName: String): List<Pair<PickItem, PickEntry>> =
-    WhenPicker.entries(ui.allowed ?: ui.feature.allowed, emptyList(), ui.facts, Rule(emptyList())).map { e ->
-        PickItem(group + e.id, entryName(e), entryLine(e, ui), group, groupName) to e
-    }
-
 @Composable
 private fun entryName(e: PickEntry): String = when {
     e.preset != null -> stringResource(presetTitle(e.preset))

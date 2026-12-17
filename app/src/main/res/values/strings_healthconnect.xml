@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hc_section">Health apps</string>
     <string name="hc_sent_line">%1$s · last sent %2$s</string>
     <string name="hc_nothing_sent">On, nothing sent yet</string>
     <string name="hc_needs_permission">Needs permission to write</string>

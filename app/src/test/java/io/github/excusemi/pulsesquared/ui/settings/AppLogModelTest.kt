@@ -85,6 +85,9 @@ class AppLogModelTest {
                 "2026-11-23 17:17:02.000  4321  4321 I App     : later"), lines)
             // Without a store (a build that keeps none): logcat, as before.
             assertEquals(listOf(logcat), AppLogModel.ownLines(null, logcat = { listOf(logcat) }, crashes = { emptyList() }))
+            // Logcat full of other lines: the last lines in memory.
+            val memory = "2026-11-23 17:17:03.000  0  0 I App: in memory"
+            assertEquals(listOf(memory), AppLogModel.ownLines(null, logcat = { listOf("2026-11-23 17:17:00.000  1  1 D BLE_TEST: adv") }, crashes = { emptyList() }, recent = { listOf(memory) }))
         } finally { dir.deleteRecursively() }
     }
 }

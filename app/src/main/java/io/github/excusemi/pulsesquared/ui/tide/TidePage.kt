@@ -118,7 +118,7 @@ fun TidePageContent(ui: TidePageUi, nowMs: Long, on: TidePageActions, actions: @
     var credit by remember { mutableStateOf(false) }
     val data = ui.data
     SwScreen(stringResource(R.string.tide_title), refreshing = ui.loading, onRefresh = on.refresh, actions = actions, onBack = onBack,
-        readingLabel = stringResource(R.string.work_reading, stringResource(R.string.tide_title))) {
+        readingLabel = stringResource(R.string.load_reading)) {
         val preset = ui.choice as? TideLocation.Preset
         GroupCard(rows = listOf {
             SwListRow(

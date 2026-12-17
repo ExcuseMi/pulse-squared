@@ -16,8 +16,9 @@ sealed interface SourceAnswer {
 }
 
 /**
- * Where the updater learns of the newest build. Each build names its own in [UpdateSources]: the testing build an
- * update.json channel ([ChannelSource]), the github build the repository's latest release.
+ * Where the updater learns of the newest build. Each build names its own in [UpdateSources]: the testing build the
+ * repository's pre-release "testing", the github build its latest release ([GitHubReleaseSource]); [ChannelSource]
+ * reads an update.json channel.
  */
 fun interface UpdateSource {
     /** One look with [fetchText] (null: failed); [installedVersionCode] lets a source skip reads only an update needs. */

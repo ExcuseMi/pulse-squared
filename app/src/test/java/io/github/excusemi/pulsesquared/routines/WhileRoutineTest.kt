@@ -32,6 +32,18 @@ class WhileRoutineTest {
 
     private fun snap(asleep: Boolean, dark: Boolean) = ConditionsSnapshot(LocalDateTime.of(2026, 12, 1, 22, 0), asleep = asleep, dark = dark)
 
+    /** A breathing length of 1 kept before the lengths became 2 to 20: no value, and why in words, never a crash. */
+    @Test fun aValueTheSettingNoLongerTakesSaysWhy() {
+        val s = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find("breathing_minutes")!!
+        assertEquals(null, SettingValue.decode(s, "1"))
+        assertEquals("not between 2 and 20", SettingValue.problem(s, "1"))
+        assertEquals("not between 2 and 20", SettingValue.problem(s, "21"))
+        assertEquals("not one of its values", SettingValue.problem(s, "long"))
+        assertEquals(5, SettingValue.decode(s, "5"))
+        assertEquals(null, SettingValue.problem(s, "5"))
+        assertEquals(null, SettingValue.problem(s, SettingValue.LEAVE))
+    }
+
     @Test fun firstMetCaseWinsElseOtherwise() {
         assertEquals(0, WhileResolver.pick(light, snap(asleep = true, dark = true)).index)
         assertEquals(1, WhileResolver.pick(light, snap(asleep = false, dark = true)).index)

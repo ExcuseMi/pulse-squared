@@ -23,13 +23,6 @@ val BodyFamily = FontFamily(
     Font(R.font.plex_sans_semibold, FontWeight.SemiBold),
 )
 
-/** IBM Plex Mono (SwTokens.FONT_MONO): kept for codes; charts use [SwType.axis]. */
-val MonoFamily = FontFamily(
-    Font(R.font.plex_mono_regular, FontWeight.Normal),
-    Font(R.font.plex_mono_medium, FontWeight.Medium),
-    Font(R.font.plex_mono_semibold, FontWeight.SemiBold),
-)
-
 private fun display(size: Int, line: Int, weight: FontWeight = FontWeight.SemiBold, spacing: Double = 0.0) =
     TextStyle(fontFamily = DisplayFamily, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp)
 

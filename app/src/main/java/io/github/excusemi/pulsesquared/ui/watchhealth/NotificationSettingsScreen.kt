@@ -3,6 +3,7 @@ package io.github.excusemi.pulsesquared.ui.watchhealth
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.search.searchTarget
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -91,7 +92,7 @@ fun NotificationSettingsContent(
     })
     SwScreen(title, onBack = onBack, refreshing = cat.loading || (ui.working && ui.sounds == null), onRefresh = onRefresh,
         save = shown, saveLabel = stringResource(R.string.work_saving, title),
-        readingLabel = stringResource(R.string.work_reading, title)) {
+        readingLabel = stringResource(R.string.load_reading)) {
         io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> SettingsCatalog.NOTIFICATIONS.settings.any { it.id == id } })
         // Until the watch gave the settings: the line that says so, no switch that looks off.
         if (!io.github.excusemi.pulsesquared.ui.catalog.CategoryLoadLine(cat, onRefresh)) {
@@ -129,7 +130,10 @@ fun NotificationSettingsContent(
             } },
             row("notification_pattern"),
         )
-        if (alertRows.isNotEmpty()) GroupCard(title = stringResource(R.string.notify_group_alerts), rows = alertRows)
+        // The watch's silent mode is not sent over Bluetooth: said here, with the app's own scheduled way.
+        if (alertRows.isNotEmpty()) GroupCard(title = stringResource(R.string.notify_group_alerts), rows = alertRows,
+            note = stringResource(R.string.silent_mode_help) + " " + stringResource(R.string.silent_mode_app))
+        s?.let { SilentModeWarning(it) }
         if (s != null && s.on) {
             // One part only on this watch: the short words ("Sound", "Off").
             val short = !canSound || !canVibrate
@@ -183,7 +187,8 @@ fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolea
     val s = WatchAlerts.shown(sounds, canSound, canVibrate)
     val short = !canSound || !canVibrate
     val choices = eventChoices(if (canSound) null else false, if (canVibrate) null else false) - EventAlert.OFF
-    GroupCard(title = stringResource(R.string.notify_group_how), note = stringResource(if (canVibrate) R.string.notify_how_note else R.string.notify_how_note_sound), rows = PHONE_EVENTS.map { (event, label) ->
+    GroupCard(title = stringResource(R.string.notify_group_how), note = stringResource(if (canVibrate) R.string.notify_how_note else R.string.notify_how_note_sound) +
+        " " + stringResource(R.string.silent_mode_help), rows = PHONE_EVENTS.map { (event, label) ->
         {
             val now = EventAlert.of(s.soundOn(event), s.vibrationOn(event))
             EventRow(stringResource(label), now, choices, enabled && !ui.working, short,
@@ -192,8 +197,21 @@ fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolea
             }
         }
     })
+    SilentModeWarning(s)
     ui.message?.let { InfoNote(it, signal = true) }
 }
+
+/**
+ * Beep and vibration both off for calls or notifications (or Watch alerts off): the watch only lights up for them, and
+ * with its silent mode on not even that. The app cannot see silent mode, so it says so whenever it applies.
+ */
+@Composable
+private fun SilentModeWarning(s: WatchAlerts.Shown) {
+    if (PHONE_EVENTS.none { (event, _) -> !s.soundOn(event) && !s.vibrationOn(event) }) return
+    InfoNote(stringResource(R.string.silent_mode_no_vibration), signal = true, modifier = androidx.compose.ui.Modifier.testTag(SILENT_WARNING_TAG))
+}
+
+const val SILENT_WARNING_TAG = "notify-silent-warning"
 
 /** Calls and other notifications (events 0 and 1): on Alert patterns, beside how many times. */
 internal val PHONE_EVENTS: List<Pair<Int, Int>> = listOf(0 to R.string.notify_how_calls, 1 to R.string.notify_how_notifications)

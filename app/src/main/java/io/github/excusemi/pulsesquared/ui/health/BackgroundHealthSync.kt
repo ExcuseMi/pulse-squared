@@ -60,14 +60,18 @@ class BackgroundHealthSync @Inject constructor(
     private fun schedulerOf(key: String) = HealthReadScheduler(
         // Its own transfer flag: another watch's read never makes it busy.
         storeOf(key), System::currentTimeMillis, H5600Session.inFlightOf(key),
-        // One read for everything: every minute in an app workout, every 4 min in a wake-up window or while a watch
-        // asks not to be changed (its 0x28 b8 bit 04 is read until it clears), else the setting's period.
-        intervalMs = { WorkoutReads.interval(WakeWindowReads.interval(intervalMinutes(context) * 60_000L, WakeWindowReads.active || io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.anyHeld())) },
+        // One read for everything: every minute in an app workout, every 4 min in a wake-up window, else the setting's
+        // period. A watch in a measurement screen is not read at all ([measuring]): never faster for it.
+        intervalMs = { WorkoutReads.interval(WakeWindowReads.interval(intervalMinutes(context) * 60_000L, WakeWindowReads.active)) },
         // While the wake-up alarm rings no read starts ([WakeWindowReads.paused]).
         busy = { WakeWindowReads.paused() || WatchExchange.mutex.isLocked || io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer() || WatchActions.isRunning },
     )
 
     init {
+        // A watch that was in a measurement or exercise screen is free again: the read that waited runs now.
+        io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.onFree += { _, address, waited ->
+            if (io.github.excusemi.pulsesquared.catalog.WatchBusyGate.LIFELOG in waited && address.isNotBlank()) readSoon(address)
+        }
         // The watch's own 0x28 with LifeLog data waiting (b9 bit 01): read it now ([LifeLogTriggers]).
         scope.launch {
             runCatching {
@@ -138,8 +142,16 @@ class BackgroundHealthSync @Inject constructor(
     }
 
     /** One read of [watch] (its address); [now]: whether or not it is due. Null when the watch has no link. */
-    private suspend fun run(watch: String, now: Boolean): HealthReadScheduler.Outcome? =
-        api.onWatch(watch) { runIfDueOn(watch, keyOf(watch), nameOf(watch), now) }
+    private suspend fun run(watch: String, now: Boolean): HealthReadScheduler.Outcome? {
+        if (measuring(keyOf(watch))) return HealthReadScheduler.Outcome.NOT_DUE
+        return api.onWatch(watch) { runIfDueOn(watch, keyOf(watch), nameOf(watch), now) }
+    }
+
+    /**
+     * The watch with key [key] is in a measurement or exercise screen (0x28 b8 bit 04): no read starts, the gate notes
+     * that it waits (one line) and runs it when the watch is free again ([io.github.excusemi.pulsesquared.catalog.WatchBusyGate.onFree]).
+     */
+    private fun measuring(key: String): Boolean = skipsWhileMeasuring(io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared, key)
 
     /** The morning read of [address] ([io.github.excusemi.pulsesquared.utils.QuietNight]): now, due or not. */
     fun readNow(address: String) {
@@ -272,6 +284,14 @@ class BackgroundHealthSync @Inject constructor(
             throw e
         }
         if (data == null) { failures[key] = HealthReadReasons.NO_ANSWER; return false }
+        if (data.atNextLink == StepCounterData.NEXT_LINK_MEASURING) {
+            // Ended before START: read when the watch is free again, not at the next link. The gate holds already: it
+            // gave the library its verdict ([org.avmedia.gshockapi.io.WatchQuiet]); no made-up frame, so a reason 4
+            // hold never turns into a measurement here.
+            failures[key] = HealthReadReasons.NEXT_LINK
+            io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.held(key, io.github.excusemi.pulsesquared.catalog.WatchBusyGate.LIFELOG)
+            return false
+        }
         data.atNextLink?.let { why ->
             failures[key] = HealthReadReasons.NEXT_LINK
             nextLink += key
@@ -300,6 +320,17 @@ class BackgroundHealthSync @Inject constructor(
 
         /** Whether a read of [key] waits for its next link. */
         fun waitsForNextLink(key: String): Boolean = key in nextLink
+
+        /**
+         * Whether a LifeLog read of [key] (any: the interval's, a notice's, one left for the link, the follow-up after a
+         * stall) is left out now: the watch is in a measurement screen. It waits in [gate] (one line) and runs when the
+         * watch is free; nothing reaches the watch meanwhile, so a retry loop around it costs no traffic.
+         */
+        fun skipsWhileMeasuring(gate: io.github.excusemi.pulsesquared.catalog.WatchBusyGate, key: String): Boolean {
+            if (key.isBlank() || !gate.measuring(key)) return false
+            gate.held(key, io.github.excusemi.pulsesquared.catalog.WatchBusyGate.LIFELOG)
+            return true
+        }
 
         const val KEY_OK = "health_bg_last_ok_ms"
         const val KEY_FAIL = "health_bg_last_fail_ms"

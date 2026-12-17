@@ -288,7 +288,7 @@
     <string name="catalog_opt_notification_off_at_night_except_night">At night</string>
     <string name="catalog_opt_notification_off_at_night_except_training_or_night">During training and at night</string>
     <string name="catalog_opt_notification_off_at_night_off">Always (notifications off)</string>
-    <string name="catalog_sec_notifications_how_note">Night is the watch\'s sleep recording hours: Night starts to Night ends, on the Sleep page.</string>
+    <string name="catalog_sec_notifications_how_note">Night is the watch\'s sleep recording hours, set on the Sleep page.</string>
     <string name="catalog_reason_connect_the_watch_to_change_this">Connect the watch to change this</string>
     <string name="catalog_reason_the_watch_is_sending_health_data_try_again_in_a">The watch is sending health data; try again in a minute</string>
     <string name="catalog_reason_read_from_the_watch_not_changed_here">Read from the watch, not changed here</string>
@@ -405,7 +405,6 @@
     <string name="hr_sensor_line_workouts">Sleep score without heart rate or recovery, alarm by steps; least battery</string>
     <string name="hr_sensor_line_off">The watch does not measure your heart rate, also not in workouts</string>
     <string name="hr_sensor_missed">Tonight without heart rate: the watch was not reached in time</string>
-    <string name="work_reading">Reading %1$s…</string>
     <string name="work_saving">Saving %1$s…</string>
     <string name="work_saving_changes">Saving changes…</string>
     <string name="work_not_saved">Not saved: %1$s</string>
@@ -422,7 +421,7 @@
     <string name="catalog_sec_health_running_title">Running goal per month</string>
     <string name="catalog_sec_health_running_note">0 means no goal. The watch shows the month\'s progress on its face.</string>
     <string name="catalog_set_monthly_run_km_title">Distance</string>
-    <string name="catalog_set_monthly_run_km_subtitle">Kilometres to run each month</string>
+    <string name="catalog_set_monthly_run_km_subtitle">To run each month, in km on the watch</string>
     <string name="catalog_set_monthly_run_hours_title">Time</string>
     <string name="catalog_set_monthly_run_hours_subtitle">Hours to run each month</string>
     <string name="catalog_unit_km">km</string>

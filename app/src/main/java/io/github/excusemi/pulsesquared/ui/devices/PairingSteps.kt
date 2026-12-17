@@ -43,7 +43,8 @@ fun rememberFamilyProfiles(): List<FamilyProfile> {
  */
 @Composable
 fun PairingHelp(modifier: Modifier = Modifier, watchName: String = "", openUrl: OpenUrl? = null, profiles: List<FamilyProfile> = rememberFamilyProfiles()) {
-    var module by rememberSaveable { mutableStateOf(WatchManual.moduleFor(watchName, profiles).orEmpty()) }
+    // The app works with one family: without a known watch its steps show at once, no module number needed first.
+    var module by rememberSaveable { mutableStateOf((WatchManual.moduleFor(watchName, profiles) ?: profiles.firstOrNull { it.pairing.isNotEmpty() }?.module).orEmpty()) }
     val guide = profiles.firstOrNull { it.module == module && it.pairing.isNotEmpty() }
     Column(modifier.testTag("pairing_help"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.device_pairing_mode), style = MaterialTheme.typography.titleMedium)

@@ -47,12 +47,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
+/** The row that opens the upload server's address and token, shown while none is set. */
+internal const val UPLOAD_SERVER_TAG = "upload-server"
+
 /** One of the three Troubleshooting switches. */
 internal enum class Share { Log, Data, Remote }
 
 /**
  * The section's state as it is shown: the switches, each one's last result (null before the first), the Support ID
- * (null while nothing is shared) and whether this build can send at all (a release has the built-in token).
+ * (null while nothing is shared) and whether this build can send at all (a server's address and token are set).
  */
 internal data class TroubleshootingUi(
     val sharing: SharingState,
@@ -68,7 +71,7 @@ internal data class TroubleshootingUi(
 /**
  * Settings > Troubleshooting: "Share the app log", "Share watch data" and "Remote help", all off until turned on, each
  * after a dialog that says what it sends; the Support ID the server files this install under. A long press on the
- * Support ID card opens Advanced (another server's address and token).
+ * Support ID card opens the upload server's address and token; while none is set, a row of its own does.
  */
 @Composable
 fun LogUploadSection() {
@@ -152,7 +155,14 @@ internal fun LogUploadContent(
             }
         }
         GroupCard(title = stringResource(R.string.share_title), rows = rows)
-        if (!ui.canSend) InfoNote(stringResource(R.string.share_no_server))
+        if (!ui.canSend) {
+            // No server entered (the public build has none built in): say so, and a row that opens the address and token.
+            InfoNote(stringResource(R.string.share_no_server))
+            GroupCard(rows = listOf {
+                SwListRow(stringResource(R.string.share_advanced_title), subtitle = stringResource(R.string.share_server_none),
+                    onClick = onAdvanced, modifier = Modifier.testTag(UPLOAD_SERVER_TAG))
+            })
+        }
         SupportIdCard(ui.supportId, onCopy, onShareId, Modifier.combinedClickable(onClick = {}, onLongClick = onAdvanced).testTag("support-id"))
     }
 }
@@ -191,7 +201,7 @@ internal fun ShareDialog(kind: Share, onDismiss: () -> Unit, onConfirm: () -> Un
     }
 }
 
-/** Advanced: another server's address and its token (both empty: the built-in server). */
+/** The upload server's address and its token (address empty: the built-in server, when the build has one). */
 @Composable
 private fun AdvancedDialog(address: String, token: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var a by remember { mutableStateOf(address) }

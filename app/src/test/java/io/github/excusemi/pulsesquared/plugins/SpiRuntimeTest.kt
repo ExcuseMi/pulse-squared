@@ -65,9 +65,9 @@ class SpiRuntimeTest {
         override fun revoke() { revoked = true }
     }
 
-    private fun runtime(limits: PluginLimits = PluginLimits(graceMs = 300), hosts: MutableList<Revocable> = mutableListOf(), dropped: MutableList<String> = mutableListOf()) =
+    private fun runtime(limits: PluginLimits = PluginLimits(graceMs = 300), hosts: MutableList<Revocable> = mutableListOf(), dropped: MutableList<String> = mutableListOf(), restartable: Set<String> = emptySet()) =
         PluginRuntime(scope, hostFor = { Revocable().also { hosts += it } }, log = { n, l -> lines += "$n: $l" }, limits = limits,
-            dropCommands = { dropped += it })
+            dropCommands = { dropped += it }, restartable = { it in restartable })
 
 
     // The host a plugin holds is revoked when it stops.
@@ -120,6 +120,39 @@ class SpiRuntimeTest {
         rt.dispatch(WatchEvent.Disconnected(w))
         until("turned off") { rt.state("stuck") is PluginState.Failed }
         assertTrue(lines.toString(), lines.any { it.contains("blocked") })
+    }
+
+    // A callback still running at stop: the plugin is not left half stopped, deactivate runs once it ended.
+    @Test fun aBlockedPluginIsDeactivatedOnceItsCallbackEnds() = runBlocking {
+        lateinit var p: Fake
+        p = Fake("stuck", handle = { p.running = true; try { Thread.sleep(800) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100))
+        rt.register(listOf(p))
+        rt.activate("stuck")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("turned off") { rt.state("stuck") is PluginState.Failed }
+        assertFalse("no new start while the callback runs", rt.activate("stuck"))
+        until("deactivated") { p.deactivatedWhileRunning != null }
+        assertEquals(false, p.deactivatedWhileRunning)
+        assertTrue(lines.toString(), lines.any { it.contains("the callback ended, deactivated") })
+        assertTrue("started again by hand", rt.activate("stuck"))
+    }
+
+    // A built-in runtime has no switch: blocked once, it starts again after its callback ended; a second block turns it off.
+    @Test fun aRestartableRuntimeStartsAgainAfterOneBlock() = runBlocking {
+        lateinit var p: Fake
+        var starts = 0
+        p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(500) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100), restartable = setOf("runtime"))
+        rt.register(listOf(p))
+        rt.activate("runtime")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started again") { starts == 2 && rt.state("runtime") == PluginState.Active }
+        assertEquals(false, p.deactivatedWhileRunning)
+        assertTrue(lines.toString(), lines.none { it.contains("turned off") })
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("turned off the second time") { rt.state("runtime") is PluginState.Failed }
+        assertEquals(2, starts)
     }
 
     // The plugin's own CancellationException is a failure, not the end of its queue.

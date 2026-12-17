@@ -143,7 +143,7 @@ fun WatchSettingsContent(
 ) {
     val title = stringResource(R.string.rt_watch_settings)
     SwScreen(title, onBack = onBack, refreshing = light.loading || face?.loading == true, onRefresh = onRefresh,
-        readingLabel = stringResource(R.string.work_reading, title), save = light.saver.save, saveLabel = stringResource(R.string.work_saving, title),
+        readingLabel = stringResource(R.string.load_reading), save = light.saver.save, saveLabel = stringResource(R.string.work_saving, title),
         onRetrySave = onRetryLight, modifier = Modifier.testTag(WATCH_SETTINGS_TAG)) {
         face?.let { TrackSave(it.saver.save, stringResource(R.string.work_saving, title), onRetryFace) }
         io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> (light.category.settings + face?.category?.settings.orEmpty()).any { it.id == id } })
@@ -151,7 +151,9 @@ fun WatchSettingsContent(
         else light.category.sections.forEach { afterSection(it.id) }
         if (face != null) {
             SectionLabel(stringResource(R.string.content_slot_face))
-            if (face.load == Load.Ready) CategoryCards(face, onChangeFace, titles = false)
+            // Never an empty heading: while there is no face to show, the read's state with Try again.
+            if (face.load != Load.Ready || !CategoryCards(face, onChangeFace, titles = false))
+                io.github.excusemi.pulsesquared.ui.design.LoadLine(if (face.load == Load.Ready) Load.Failed else face.load, onRetry = onRefresh)
             faceExtras?.let { Box(Modifier.testTag(FACE_BY_ITSELF_TAG)) { it() } }
         }
         SectionLabel(stringResource(R.string.rt_more_watch))

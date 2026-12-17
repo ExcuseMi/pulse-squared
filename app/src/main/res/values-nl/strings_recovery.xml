@@ -8,6 +8,7 @@
     <string name="recovery_status_5">Goed</string>
     <string name="recovery_status_6">Zeer goed</string>
     <string name="recovery_status_label">herstel van de nacht</string>
+    <string name="recovery_status_label_level">herstel van de nacht, niveau %1$d van 100</string>
     <string name="recovery_ans">Zenuwstelsel</string>
     <string name="recovery_ans_scale">%1$s op een schaal van -10 tot +10</string>
     <string name="recovery_feedback_1">veel lager dan gewoonlijk</string>
@@ -98,6 +99,9 @@
     <string name="cardio_feedback_2_text">Genoeg training om je niveau te houden.</string>
     <string name="cardio_feedback_3_text">Je bouwt op; je conditie zou moeten verbeteren.</string>
     <string name="cardio_feedback_4_text">De laatste tijd veel meer dan gewoonlijk; de kans op blessures stijgt.</string>
+    <string name="cardio_strain">Belasting</string>
+    <string name="cardio_tolerance">Tolerantie</string>
+    <string name="cardio_strain_line">Belasting %1$d (dagelijkse last, laatste 7 dagen), tolerantie %2$d (laatste 28 dagen)</string>
     <string name="today_dayline_reminders_at">beweegherinnering %1$s</string>
     <string name="today_dayline_hr_range">%2$d-%3$d bpm, gem. %1$d</string>
     <string name="today_dayline_desc_reminders">beweegherinneringen om %1$s</string>

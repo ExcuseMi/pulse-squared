@@ -86,4 +86,11 @@ class DevicesModelTest {
         assertEquals(DevicesModel.Ago(DevicesModel.AgoUnit.HOURS, 3), DevicesModel.ago(now - 3 * 3_600_000, now))
         assertEquals(DevicesModel.Ago(DevicesModel.AgoUnit.DAYS, 2), DevicesModel.ago(now - 49 * 3_600_000, now))
     }
+
+    @Test fun lastSeenIsNeverBeforeTheLastSync() {
+        val seen = io.github.excusemi.pulsesquared.watch.LastSeenPoint(1_000L, place = "Home")
+        org.junit.Assert.assertEquals(seen, DevicesModel.lastSeenShown(seen, 500L))
+        org.junit.Assert.assertEquals(io.github.excusemi.pulsesquared.watch.LastSeenPoint(2_000L), DevicesModel.lastSeenShown(seen, 2_000L))
+        org.junit.Assert.assertEquals(null, DevicesModel.lastSeenShown(null, 2_000L))
+    }
 }

@@ -116,7 +116,7 @@ fun TodayScreen(
         }
     }
     val ui = TodayModel.of(hs, ts.batteryLevel.takeIf { !ts.fromStore || it > 0 }, hi.nights, wo.workouts.firstOrNull(), hi.days, hours = hi.recentHours,
-        storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current).copy(hrRanges = hi.hrRanges)
+        storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current, storedSpo2 = hi.recentSpo2).copy(hrRanges = hi.hrRanges)
     val context = LocalContext.current
     val hints = remember(hs) {
         runCatching {

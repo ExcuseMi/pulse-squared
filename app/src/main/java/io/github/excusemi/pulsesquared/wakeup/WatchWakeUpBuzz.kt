@@ -70,7 +70,7 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
          * GBX-H5600 with Remote help's buzz test), and the entry is deleted when the buzzing ends. Before, every buzz was
          * a new notification, about a hundred per alarm, pushing the person's notifications out of the watch's list.
          */
-        fun using(hub: PluginHub, title: String, text: String): WatchWakeUpBuzz {
+        fun using(hub: PluginHub, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ): WatchWakeUpBuzz {
             val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
             return WatchWakeUpBuzz(
                 sendIfConnected = {
@@ -78,15 +78,15 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
                         val address = live ?: return@eachLive
                         if (io.github.excusemi.pulsesquared.watch.PerWatch.featureOn(hub.context, address, "wake_up_buzz")) {
                             val id = ids.getOrPut(address) { org.avmedia.gshockapi.NotificationIds.next() }
-                            hub.buzzWatch(address, id, title, text)
+                            hub.buzzWatch(address, id, title, text, reason)
                         }
                     }
                 },
                 finish = {
                     ids.forEach { (address, id) ->
-                        val ok = hub.deleteBuzz(address, id)
+                        val ok = hub.deleteBuzz(address, id, reason)
                         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-                            "Wake-up buzz on $address ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
+                            "${reason.replaceFirstChar { it.uppercase() }} on $address ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
                     }
                 },
             )

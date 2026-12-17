@@ -136,6 +136,7 @@ class DiscoverScreenshotTest : ScreenshotTest() {
         PluginsContent(emptyList(), host = "jsruntime", available = AvailableList(Discover.available(flow.value, language), unreachable = true), getter = rememberGetter())
     }
     private val pluginsChecking = @Composable { PluginsContent(emptyList(), host = "jsruntime", available = AvailableList(emptyList(), checking = true)) }
+    private val pluginsNoneForApp = @Composable { PluginsContent(emptyList(), host = "jsruntime", available = AvailableList(emptyList(), noneForApp = true)) }
     private val pluginsOfflineEmpty = @Composable { PluginsContent(emptyList(), host = "jsruntime", available = AvailableList(emptyList(), unreachable = true)) }
     private val conditions = @Composable { ConditionPicker(WhenUi(WhenFeature.ROUTINE, WhenChoice(on = true, preset = null), connected = true), Rule(emptyList()), initialQuery = "") }
     private val search = @Composable {
@@ -152,6 +153,8 @@ class DiscoverScreenshotTest : ScreenshotTest() {
     @Test fun pluginsDark() = snap("discover_plugins", true, ::toAvailable, content = plugins)
     @Test @Config(qualifiers = "+nl") fun pluginsDutch() = snap("discover_plugins_nl", false, ::toAvailable, content = plugins)
     @Test @Config(qualifiers = "+nl") fun pluginsCheckingDutch() = snap("discover_plugins_checking_nl", false, ::toAvailable, content = pluginsChecking)
+    @Test fun pluginsNoneForAppLight() = snap("discover_plugins_none_for_app", false, ::toAvailable, content = pluginsNoneForApp)
+    @Test @Config(qualifiers = "+nl") fun pluginsNoneForAppDutch() = snap("discover_plugins_none_for_app_nl", false, ::toAvailable, content = pluginsNoneForApp)
     @Test fun pluginsOfflineLight() = snap("discover_plugins_offline", false, ::toAvailable, content = pluginsOffline)
     @Test fun pluginsOfflineEmptyLight() = snap("discover_plugins_offline_empty", false, ::toAvailable, content = pluginsOfflineEmpty)
     @Test fun conditionsLight() = snap("discover_conditions", false, ::toConditionGroup, content = conditions)

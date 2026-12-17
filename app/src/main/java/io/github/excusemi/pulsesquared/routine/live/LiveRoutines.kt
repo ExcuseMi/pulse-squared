@@ -93,6 +93,11 @@ object LiveRoutines {
             publishTimes(c)
             engineRef?.replan()
         }
+        // Calendars that never opened: once their wait is over, the routines on them are checked as before.
+        scope.launch {
+            delay(AppRefs.CALENDAR_GRACE_MS)
+            if (io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() == null) replan("calendars not open")
+        }
     }
 
     /** The declarations now, in the app's language. */
@@ -228,6 +233,17 @@ object LiveRoutines {
         }
 
         override fun log(line: String) = AppLog.log(LogSource.App, line)
+
+        /** The routine's own name only: its trigger in words could carry a place's name. */
+        override fun routineName(id: String): String? = routines().firstOrNull { it.id == id }?.name
+
+        /** The conditions' names in English (the App log's language), whatever the app's language. */
+        private val english by lazy {
+            val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.english(c).resources
+            AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }) { it.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US) }, ProviderRegistry.app.all.value)
+        }
+
+        override fun conditionKind(key: String): String? = runCatching { english.condition(key)?.name }.getOrNull()
         override fun depth(causedBy: String?): Int = Events.depthFor(causedBy)
     }
 }

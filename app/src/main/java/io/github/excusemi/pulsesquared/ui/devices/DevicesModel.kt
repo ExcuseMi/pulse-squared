@@ -57,7 +57,6 @@ data class WatchSummary(
     val battery: Int? = null,
     val lastSyncMs: Long? = null,
     val stepsToday: Int? = null,
-    val hrRestToday: Int? = null,
     /** Where and when the phone last had the watch ([io.github.excusemi.pulsesquared.watch.LastSeenStore]). */
     val lastSeen: io.github.excusemi.pulsesquared.watch.LastSeenPoint? = null,
     /** The watch counts steps: without, the card leaves the steps out. */
@@ -66,6 +65,15 @@ data class WatchSummary(
 
 /** Pure helpers of the Devices page. */
 object DevicesModel {
+    /**
+     * The card's "Last seen": the stored point, or the last sync when that is later (the watch was there then; a
+     * missed drop must not show an older time next to "Synced 1 min ago"). A later sync has no place.
+     */
+    fun lastSeenShown(p: io.github.excusemi.pulsesquared.watch.LastSeenPoint?, lastSyncMs: Long?): io.github.excusemi.pulsesquared.watch.LastSeenPoint? = when {
+        p == null || lastSyncMs == null || p.atMs >= lastSyncMs -> p
+        else -> io.github.excusemi.pulsesquared.watch.LastSeenPoint(lastSyncMs, dropped = true)
+    }
+
     /**
      * Whether the watch named [name] counts steps, by its own model: its driver's capabilities, else what was kept of
      * it at its last connection ([kept], [io.github.excusemi.pulsesquared.watchvalues.ModelCaps]); nothing known: true

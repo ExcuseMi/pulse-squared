@@ -38,7 +38,7 @@ interface RoutineState {
 
     /**
      * What the plugins said that must outlast a restart, by key: their typed facts ("fact:<key>") and the options of
-     * their dynamic params ("options:<path>"). [json] null removes it.
+     * their dynamic params ("options:<path>"); and the engine's own ("healed:<routine>"). [json] null removes it.
      */
     fun putValue(key: String, json: String?)
     fun values(prefix: String): Map<String, String>

@@ -36,57 +36,57 @@ Workouts read from the watch, with charts, the phone's route and live workouts.
 
 ## Sleep
 
-Nights from the watch, recovery and the sleep window.
+Nights from the watch, recovery and the sleep recording hours.
 
 | Sleep tab | A night | Night recovery |
 |---|---|---|
 | <img src="main_sleep.png" width="260"> | <img src="sleep_normal.png" width="260"> | <img src="sleep_recovery.png" width="260"> |
 
-| Sleep window, automatic |
+| Sleep recording hours, automatic |
 |---|
 | <img src="sleep_window_auto.png" width="260"> |
 
 ## Routines
 
-Watch settings that follow the situation, one routine per subject.
+Routines: "when this happens, do that", and watch settings that follow the situation.
 
-| Routines tab: ready-made ones | My routines | Watch light: cases and otherwise |
+| Routines tab | A calendar reminder routine | Watch light: rules and otherwise |
 |---|---|---|
-| <img src="rework2_routines_fresh.png" width="260"> | <img src="while_list.png" width="260"> | <img src="while_routine.png" width="260"> |
+| <img src="routines_v2_list.png" width="260"> | <img src="routines_v2_page.png" width="260"> | <img src="while_routine.png" width="260"> |
 
-| Ready-made Watch light routines | Only when: conditions | Activity: what happened |
-|---|---|---|
-| <img src="while_light_templates.png" width="260"> | <img src="when_v2_editor_one.png" width="260"> | <img src="rework2_activity.png" width="260"> |
+| Only when: conditions | Activity: what happened |
+|---|---|
+| <img src="when_v2_editor_one.png" width="260"> | <img src="routines_v2_activity.png" width="260"> |
 
 ## Watch
 
 The watch, its settings and the extras sent to it.
 
-| Watch tab | Several watches | Watch settings |
+| Watch tab | Several watches | Watch settings: light and time |
 |---|---|---|
-| <img src="rework_watch_tab.png" width="260"> | <img src="devices_two_watches.png" width="260"> | <img src="rework_watch_settings.png" width="260"> |
+| <img src="main_device.png" width="260"> | <img src="devices_two_watches.png" width="260"> | <img src="category_watch.png" width="260"> |
 
 | Alarms and wake-up alarms | Tide | World time |
 |---|---|---|
-| <img src="alarms.png" width="260"> | <img src="tide_page_sent.png" width="260"> | <img src="worldtime_connected.png" width="260"> |
+| <img src="alarms.png" width="260"> | <img src="tide_page_sent.png" width="260"> | <img src="worldtime_h5600.png" width="260"> |
 
-| Watch faces | Watch button actions | Battery |
+| Watch faces | Battery | Alarms stored on the watch |
 |---|---|---|
-| <img src="category_faces.png" width="260"> | <img src="watch_button_page.png" width="260"> | <img src="battery_page_normal.png" width="260"> |
+| <img src="category_faces.png" width="260"> | <img src="battery_page_normal.png" width="260"> | <img src="watch_alarms_page.png" width="260"> |
 
-| Alarms stored on the watch |
+| Pairing mode steps (GBX-H5600) |
 |---|
-| <img src="watch_alarms_page.png" width="260"> |
+| <img src="devices_pairing_help.png" width="260"> |
 
 ## Plugins and settings
 
-Built-in and added plugins, notifications and app settings.
+Built-in and added plugins, and app settings.
 
 | Plugins | Plugins you can get | Home Assistant plugin |
 |---|---|---|
 | <img src="js_plugins_list.png" width="260"> | <img src="discover_plugins.png" width="260"> | <img src="plugin_page_ha.png" width="260"> |
 
-| Notifications and calendars | App settings |
-|---|---|
-| <img src="calrem_list.png" width="260"> | <img src="settings_screen.png" width="260"> |
+| App settings |
+|---|
+| <img src="settings_screen.png" width="260"> |
 

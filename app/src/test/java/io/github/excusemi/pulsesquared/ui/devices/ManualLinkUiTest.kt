@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import java.util.Locale
 import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
@@ -39,17 +40,18 @@ class ManualLinkUiTest {
     @After fun restoreLocale() = Locale.setDefault(locale)
 
     @Test
-    fun pairingHelpAsksForTheModuleAndOpensOnlyWithFourDigits() {
+    fun withoutAKnownWatchTheFamilysStepsShowAndTheManualNeedsFourDigits() {
         rule.setContent { PulseSquaredTheme { PairingHelp(openUrl = { opened += it }) } }
-        rule.onNodeWithText(rule.activity.getString(io.github.excusemi.pulsesquared.R.string.device_pairing_need_module)).assertIsDisplayed()
-        rule.onNodeWithText(builtInPairingStep2).assertDoesNotExist()
+        // The app works with one family: its steps show at once, no module number asked first.
+        rule.onNodeWithText(rule.activity.getString(io.github.excusemi.pulsesquared.R.string.device_pairing_need_module)).assertDoesNotExist()
+        rule.onNodeWithText(builtInPairingStep2).assertIsDisplayed()
+        rule.onNodeWithTag("manual_module").assertTextContains("3586")
+        rule.onNodeWithTag("manual_module").performTextClearance()
         rule.onNodeWithText("Open the manual").assertIsNotEnabled()
         rule.onNodeWithTag("manual_module").performTextInput("35a8")
         rule.onNodeWithText("Open the manual").assertIsNotEnabled()
         rule.onNodeWithTag("manual_module").performTextInput("6 99")
         rule.onNodeWithTag("manual_module").assertTextContains("3586")
-        // 3586 has a guide: the steps show above the field.
-        rule.onNodeWithText(builtInPairingStep2).assertIsDisplayed()
         rule.onNodeWithText("Open the manual").assertIsEnabled().performClick()
         assertEquals(listOf("https://support.casio.com/global/de/wat/manual/3586_de/"), opened)
     }

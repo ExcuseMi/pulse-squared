@@ -37,5 +37,5 @@ object WatchSupport {
         LocalDataStorage.getDeviceAddresses(context).distinctBy { it.uppercase() }.count { allowsAddress(context, it) }
     }.getOrDefault(1)
 
-    const val SMART_SYNC_URL = "https://github.com/izivkov/CasioGShockSmartSync"
+    const val OTHER_MODELS_APP_URL = "https://github.com/izivkov/CasioGShockSmartSync"
 }

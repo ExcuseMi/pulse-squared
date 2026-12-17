@@ -37,8 +37,8 @@ object SleepVariables {
         "health.cardio_feedback" to "Cardio status feedback of the latest cardio status, 1 to 4",
         "health.cardio_strain" to "Strain of the latest cardio status, 0 to 999",
         "health.cardio_tolerance" to "Tolerance of the latest cardio status, 0 to 999",
-        "health.stairs_up" to "Floors up of the latest stairs record (UNCONFIRMED: the two counts are read as up and down)",
-        "health.stairs_down" to "Floors down of the latest stairs record (UNCONFIRMED: the two counts are read as up and down)",
+        "health.stairs_up" to "Floors up of the latest stairs record (likely, not confirmed: the two counts are read as up and down by the order of the day values)",
+        "health.stairs_down" to "Floors down of the latest stairs record (likely, not confirmed: the two counts are read as up and down by the order of the day values)",
     )
 
     private fun iso(time: LocalDateTime?): String? = time?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)

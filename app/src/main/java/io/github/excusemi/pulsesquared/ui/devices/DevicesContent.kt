@@ -301,8 +301,10 @@ private fun DeviceCard(
                 unit = if (summary.stepsToday != null) stringResource(R.string.today_unit_steps) else "")
             else Spacer(Modifier.weight(1f))
         }
-        if (kept) io.github.excusemi.pulsesquared.ui.device.LinkDayLine(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), nowMs, watch = device.watchKey)
-        if (shown != WatchStatus.CONNECTED) summary.lastSeen?.let { p ->
+        // Not connected: no "No disconnections today" next to the wait (the lines must agree).
+        if (kept) io.github.excusemi.pulsesquared.ui.device.LinkDayLine(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), nowMs, watch = device.watchKey,
+            showNone = shown == WatchStatus.CONNECTED)
+        if (shown != WatchStatus.CONNECTED) DevicesModel.lastSeenShown(summary.lastSeen, summary.lastSyncMs)?.let { p ->
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp)) { LastSeenRow(p) }
         }
         if (reading) {
@@ -373,6 +375,7 @@ private fun UnsupportedCard(device: DeviceItem, actions: DevicesActions, newer: 
 
 const val UNSUPPORTED_TAG = "unsupported-watch"
 const val REFUSED_TAG = "pairing-refused"
+const val REFUSED_LINK_TAG = "refused-other-app"
 
 /**
  * One line, a "?" for the pairing help, and "Add a watch" (Android's chooser; no scan of our own). After a pairing of
@@ -390,8 +393,15 @@ private fun AddCard(knownModel: String, actions: DevicesActions, refused: String
         {
             Column(Modifier.fillMaxWidth().padding(io.github.excusemi.pulsesquared.ui.design.Space.inner), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.device_pairing_then), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (refused != null) Text("$refused: " + stringResource(R.string.watches_only), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(REFUSED_TAG))
+                // A refusal is a marked note, with the way to the app that does support the watch.
+                if (refused != null) {
+                    io.github.excusemi.pulsesquared.ui.design.InfoNote("$refused: " + stringResource(R.string.watches_only), Modifier.testTag(REFUSED_TAG), signal = true)
+                    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                    io.github.excusemi.pulsesquared.ui.design.SwTextButton(stringResource(R.string.watches_open_other_app), {
+                        val url = io.github.excusemi.pulsesquared.watch.WatchSupport.OTHER_MODELS_APP_URL
+                        actions.openUrl?.invoke(url) ?: runCatching { uri.openUri(url) }
+                    }, Modifier.testTag(REFUSED_LINK_TAG))
+                }
                 if (refused != null && newer) UpdateHint()
                 SwButton(stringResource(R.string.device_add_watch), actions.add, kind = ButtonKind.FILLED)
             }

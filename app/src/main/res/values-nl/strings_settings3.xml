@@ -9,10 +9,6 @@
     <string name="settings_connections">Koppelingen</string>
     <string name="settings_no_connections">Geen koppelingen in deze app.</string>
     <string name="settings_my_plugins_sub_none">Nog geen</string>
-    <string name="settings_build_own">Zelf maken</string>
-    <string name="settings_build_own_sub">Plug-in toevoegen, waar plug-ins vandaan komen</string>
-    <string name="settings_advanced_sub">Ondertekende kanalen, MQTT</string>
-    <string name="settings_build_own_none">De plug-in-runtime zit niet in deze app.</string>
     <string name="settings_about_line">Versie %1$s, updates, licenties</string>
     <string name="settings_troubleshooting_sub">App-logboek, om te delen</string>
     <string name="settings_app_log_sub">Wat de app deed, met de ruwe frames van het horloge, om te delen</string>

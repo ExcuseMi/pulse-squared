@@ -66,7 +66,8 @@ private fun AppLogPage(onBack: () -> Unit) {
     LaunchedEffect(reload) { withContext(Dispatchers.Default) { model.load() }; loaded++ }
     var lines by remember { mutableStateOf<List<ShownLine>>(emptyList()) }
     var paged by remember { mutableStateOf(false) }
-    LaunchedEffect(loaded, filter, showRaw, limit) { lines = withContext(Dispatchers.Default) { model.page(filter, showRaw, limit) }; if (loaded > 0) paged = true }
+    var sources by remember { mutableStateOf<Set<LogSource>?>(null) }
+    LaunchedEffect(loaded, filter, showRaw, limit) { lines = withContext(Dispatchers.Default) { model.page(filter, showRaw, limit) }; sources = model.sources(); if (loaded > 0) paged = true }
     AppLogContent(
         shown = lines,
         filter = filter,
@@ -78,6 +79,7 @@ private fun AppLogPage(onBack: () -> Unit) {
         onClear = { AppLog.clear(); reload++ },
         onBack = onBack,
         loading = !paged,
+        sources = sources,
     )
 }
 
@@ -109,6 +111,8 @@ internal fun AppLogContent(
     loading: Boolean = false,
     /** Send logs automatically (Settings > About > App log); none in the pictures that do not show it. */
     upload: (@Composable () -> Unit)? = null,
+    /** The sources with lines: a filter only for those (and the one picked); null: every source. */
+    sources: Set<LogSource>? = null,
 ) {
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(R.string.settings2_app_log), onBack = onBack, scroll = false, actions = {
         androidx.compose.material3.IconButton(onClick = onShare) {
@@ -125,7 +129,7 @@ internal fun AppLogContent(
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             FilterChip(selected = filter == null, onClick = { onFilter(null) }, label = { Text(stringResource(R.string.settings2_all)) }, colors = io.github.excusemi.pulsesquared.ui.design.swChipColors(), modifier = Modifier.padding(end = 6.dp))
-            LogSource.entries.forEach { s ->
+            LogSource.entries.filter { sources == null || it in sources || it == filter }.forEach { s ->
                 FilterChip(selected = filter == s, onClick = { onFilter(s) }, label = { Text(sourceName(s)) }, colors = io.github.excusemi.pulsesquared.ui.design.swChipColors(), modifier = Modifier.padding(end = 6.dp))
             }
             FilterChip(selected = showRaw, onClick = { onShowRaw(!showRaw) }, label = { Text(stringResource(R.string.settings2_raw)) }, colors = io.github.excusemi.pulsesquared.ui.design.swChipColors(), modifier = Modifier.padding(end = 6.dp))

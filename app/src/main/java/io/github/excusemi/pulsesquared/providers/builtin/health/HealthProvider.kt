@@ -112,6 +112,5 @@ class HealthProvider(
         const val PROVIDER_ID = "app:health"
         const val KEY = "health.signals.state."
 
-        fun triggerKey(kind: HealthSignalKind): String = "$PROVIDER_ID/${kind.id}"
     }
 }

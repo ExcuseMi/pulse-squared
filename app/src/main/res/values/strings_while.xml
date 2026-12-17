@@ -58,4 +58,6 @@
     <string name="wr_rule_then">Then</string>
     <string name="wr_rule_more">Another setting</string>
     <string name="wr_rule_remove">Remove this rule</string>
+    <string name="choice_not_between">Not between %1$d and %2$d: pick another value.</string>
+    <string name="choice_not_offered">Not one of the choices: pick another value.</string>
 </resources>

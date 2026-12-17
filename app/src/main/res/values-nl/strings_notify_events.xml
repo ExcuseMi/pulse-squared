@@ -36,5 +36,9 @@
     <string name="notify_how_calls">Oproepen</string>
     <string name="notify_how_notifications">Meldingen</string>
     <string name="notify_how_note">Het patroon bepaalt hoe vaak. Dit bepaalt piepen, trillen of beide.</string>
+    <string name="silent_mode_help">Stille modus op het horloge (houd D 3 seconden ingedrukt, er verschijnt een icoon) gaat hiervoor: meldingen trillen alleen en het licht blijft uit. De app kan dat niet zien.</string>
+    <string name="silent_mode_app">De eigen versie van de app, op een schema: Tijdens Niet storen alleen trillen, of de routine Horlogegeluid.</string>
+    <string name="silent_mode_no_vibration">Piepen en trillen staan allebei uit voor oproepen of meldingen: het horloge licht er alleen voor op. Met stille modus op het horloge zelfs dat niet.</string>
+    <string name="silent_mode_test">Niets gepiept of opgelicht? Kijk op het horloge of het icoon van stille modus er staat.</string>
     <string name="notify_how_note_sound">Het patroon bepaalt hoe vaak. Dit bepaalt of het horloge piept.</string>
 </resources>

@@ -151,7 +151,7 @@ data class RoutineRow(val routine: Routine, val title: String, val group: Group,
 
 /** A group of the page with its rows; [broken]: how many of them do not work (said in the header even when closed). */
 data class RoutineGroup(val group: Group, val rows: List<RoutineRow>) {
-    val broken: Int get() = rows.count { it.health.broken }
+    val broken: Int get() = rows.count { it.health.broken && !it.health.unfinished }
 }
 
 /** The Routines page's list: rows by group in the groups' order, on before off, then by title. Pure. */

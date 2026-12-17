@@ -121,7 +121,9 @@ class LoadStatesScreenshotTest : ScreenshotTest() {
     @Test
     fun aSettingsPageBeingReadShowsTheLineAndNoValue() {
         composeRule.setContent { healthLoading() }
-        composeRule.onNodeWithText(str(R.string.load_reading)).assertExists()
+        // The page's own line, in place of the values (the top bar's work indicator says the same words).
+        composeRule.onNode(androidx.compose.ui.test.hasText(str(R.string.load_reading)) and
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("load-reading")), useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText(str(R.string.not_set)).assertDoesNotExist()
         composeRule.onNodeWithTag("setting:" + settingTitle("step_reminder")).assertDoesNotExist()
     }

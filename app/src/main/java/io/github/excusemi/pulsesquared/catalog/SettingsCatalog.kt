@@ -163,7 +163,7 @@ object SettingsCatalog {
                 coded("step_reminder", "Step reminder", "Reminds you to move after sitting still", Control.Switch),
             )),
             Section("running", "Running goal per month", listOf(
-                coded("monthly_run_km", "Distance", "Kilometres to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km"),
+                coded("monthly_run_km", "Distance", "To run each month, in km on the watch", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km"),
                 coded("monthly_run_hours", "Time", "Hours to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_HOURS, 1), "h"),
             ), note = "0 means no goal. The watch shows the month's progress on its face."),
             Section("breathing", "Breathing exercise", listOf(
@@ -227,7 +227,7 @@ object SettingsCatalog {
                     Control.Choice(WatchSettingRegistry.TEXT_DIRECTIONS, listOf("Left to right", "Right to left (Arabic)"))),
                 coded("notification_off_at_night", "Quiet notifications", "When the watch does not show notifications",
                     Control.Choice(WatchSettingRegistry.QUIET_TIMES, listOf("Never quiet", "During training", "At night", "During training and at night", "Always (notifications off)"))),
-            ), note = "Night is the watch's sleep recording hours: Night starts to Night ends, on the Sleep page."),
+            ), note = "Night is the watch's sleep recording hours, set on the Sleep page."),
             // The tones of the watch's own buttons, beside the alert sounds.
             Section("tones", "Button tones", listOf(
                 classic("classic_button_tone", "Button tone", "A beep on every button press", Control.Switch, ClassicField.BUTTON_TONE, "operation_tone.sound"),

@@ -48,7 +48,8 @@ object FirstRun {
     const val KEY_PENDING = "first_run_pending"
     const val KEY_DONE = "first_run_done"
     const val KEY_PROFILE = "first_run_profile"
-    const val KEY_APPS = "first_run_apps"
+    /** Notifications were asked for after the first pairing (once, allowed or not). */
+    const val KEY_NOTIFICATIONS = "first_run_notifications"
 
     /** Whether the card shows, from what is stored. Pure. */
     fun shows(pending: String?, done: String?): Boolean = pending != null && done == null
@@ -90,7 +91,9 @@ fun FirstRunCard(onOpenProfile: () -> Unit, onOpenApps: () -> Unit, connected: B
     if (!shows) return
     fun visited(k: String) = LocalDataStorage.get(context, k) != null
     val profile = remember(changed) { visited(FirstRun.KEY_PROFILE) }
-    val apps = remember(changed) { visited(FirstRun.KEY_APPS) }
+    // Done once a routine that forwards phone notifications from a picked app is on; opening the step is not enough.
+    val routines = remember { runCatching { io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context) }.getOrNull() }?.all?.collectAsState()?.value.orEmpty()
+    val apps = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.chosenApps(routines).isNotEmpty()
     // Health Connect: turned on here as on its page (what it uses first, then Health Connect's own permission screen).
     val hub = remember { runCatching { context.appEntry().pluginHub() }.getOrNull() }
     val states = hub?.runtime?.states?.collectAsState()?.value.orEmpty()
@@ -104,17 +107,40 @@ fun FirstRunCard(onOpenProfile: () -> Unit, onOpenApps: () -> Unit, connected: B
     FirstRunContent(
         profile, apps, connected = connected,
         onProfile = { LocalDataStorage.put(context, FirstRun.KEY_PROFILE, "true"); changed++; onOpenProfile() },
-        onApps = { LocalDataStorage.put(context, FirstRun.KEY_APPS, "true"); changed++; onOpenApps() },
+        onApps = onOpenApps,
         onFinish = { FirstRun.finish(context); changed++ },
         healthConnectDone = hc,
         onHealthConnect = { if (hub?.accessShown(HealthConnectFeature.ID) == true) turnOn() else asking = true },
     )
     val plugin = hub?.runtime?.plugin(HealthConnectFeature.ID)
     if (asking && plugin != null) FirstOnDialog(plugin, onTurnOn = { asking = false; turnOn() }, onCancel = { asking = false })
+    NotificationsAsk()
 }
 
 /**
- * Stateless, for the pictures: the paired step done (and whether the watch is connected now), the two others done once opened; Skip, or Done when all are.
+ * After the first pairing: Android's notifications permission, asked once with why (the watch link, alarms,
+ * reminders), not at the app's first start.
+ */
+@Composable
+private fun NotificationsAsk() {
+    val context = LocalContext.current
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+    var show by remember {
+        mutableStateOf(LocalDataStorage.get(context, FirstRun.KEY_NOTIFICATIONS) == null &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Notifications permission after pairing: ${if (ok) "allowed" else "denied"}")
+    }
+    if (!show) return
+    val done = { LocalDataStorage.put(context, FirstRun.KEY_NOTIFICATIONS, "true"); show = false }
+    io.github.excusemi.pulsesquared.ui.design.SwDialog(stringResource(R.string.perm_notifications), onDismiss = done,
+        confirm = stringResource(R.string.perm_allow), onConfirm = { done(); launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+        dismiss = stringResource(R.string.device_not_now)) { Text(stringResource(R.string.perm_notifications_why)) }
+}
+
+/**
+ * Stateless, for the pictures: the paired step done (and whether the watch is connected now), the profile done once opened, the apps once a routine forwards from one; Skip, or Done when all are.
  * [healthConnectDone] null: no Health Connect step; else done once its plugin is on (a tap turns it on).
  */
 @Composable

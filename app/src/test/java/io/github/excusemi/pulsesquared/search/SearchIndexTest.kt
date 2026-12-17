@@ -186,8 +186,10 @@ class SearchIndexTest {
     /** #3: Notifications and Alert patterns on the Watch tab, Places, Connections and Plugins in App settings; the Routines tab has the routines. */
     @Test fun everythingIsFoundInItsNewPlace() {
         fun first(q: String) = find(q).first()
-        assertTrue(find("Notifications").any { it.key == "device/notifications" })
-        assertEquals(listOf("Watch", "Messages to the watch"), find("Notifications").first { it.key == "device/notifications" }.path)
+        // Phone notifications are routines: the hit is on the Routines tab, none on the Watch tab without its row.
+        assertTrue(find("Notifications").any { it.key == "routines/phone_notifications" })
+        assertEquals(listOf("Routines"), find("Notifications").first { it.key == "routines/phone_notifications" }.path)
+        assertTrue(find("Notifications").none { it.key == "device/notifications" })
         assertEquals(listOf("Watch", "Messages to the watch"), index().first { it.key == "device/buzz_patterns" }.path)
         assertEquals(listOf("Watch", "Messages to the watch", "Alert patterns"), first("only in the list").path)
         assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/places" }.path)

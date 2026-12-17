@@ -177,7 +177,7 @@ fun WatchAlarmsPage(onBack: () -> Unit) {
 @Composable
 fun WatchAlarmsPageContent(ui: WatchAlarmsUi, events: WatchAlarmsEvents = WatchAlarmsEvents(), onBack: () -> Unit = {}) {
     val title = stringResource(R.string.alarms_on_watch)
-    SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = events.onRefresh, readingLabel = stringResource(R.string.work_reading, title)) {
+    SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = events.onRefresh, readingLabel = stringResource(R.string.load_reading)) {
         WatchAlarmsSection(ui, events)
     }
 }

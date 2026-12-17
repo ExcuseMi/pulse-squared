@@ -47,6 +47,7 @@
     <string name="watches_supported">Supported</string>
     <string name="watches_supported_sub">DW-H5600, GBX-H5600, GM-H5600</string>
     <string name="watches_only">Pulse Squared works only with the DW-H5600, GBX-H5600 and GM-H5600. For other models, use G-Shock Smart Sync.</string>
+    <string name="watches_open_other_app">Open G-Shock Smart Sync</string>
     <string name="device_not_supported">Not supported</string>
     <string name="settings2_licences_all">Licences</string>
     <string name="settings2_licences_all_sub">The notices and licence texts of the app and the parts it is made of</string>

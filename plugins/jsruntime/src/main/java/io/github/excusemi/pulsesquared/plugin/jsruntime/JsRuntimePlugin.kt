@@ -250,7 +250,7 @@ class JsRuntimePlugin internal constructor(
         refreshFolderView()
         catalogFlow.value = catalogFlow.value.copy(entries = cached, ready = true,
             checked = host.storage().get(PluginCatalog.CHECKED_KEY)?.toLongOrNull(), unreachable = host.storage().get(PluginCatalog.FAILED_KEY) != null,
-            installed = s.ids().toSet(), on = officialOn)
+            installed = s.ids().toSet(), on = officialOn, leftOut = host.storage().get(PluginCatalog.LEFT_OUT_KEY)?.toIntOrNull() ?: 0)
         active = this
         activating = null
         // The repositories when the app comes to the front and every few minutes while it is there (each when due).
@@ -273,7 +273,31 @@ class JsRuntimePlugin internal constructor(
 
     private val workoutSeq = java.util.concurrent.atomic.AtomicLong()
 
+    /** The Wake work under way: a Wake while it runs waits for it instead of starting another. */
+    private var wakeWork: kotlinx.coroutines.Deferred<Unit>? = null
+
+    /** The last step of the work for an event (a JS plugin's timer, the calendars), for the line when the app stops waiting. */
+    @Volatile private var step: String? = null
+
+    /**
+     * The work for [event] runs in the runtime's own scope and the callback waits for it: cancelled by the app (its time
+     * limit), the callback ends at once, while what cannot be interrupted (a storage write, a calendar fetch) ends in the
+     * background. A callback held in such a call would have the app turn the whole runtime off as blocked.
+     */
     override suspend fun onEvent(event: WatchEvent) {
+        val s = scope ?: return handle(event)
+        val work = if (event is WatchEvent.Wake) synchronized(this) {
+            wakeWork?.takeIf { it.isActive } ?: s.async { handle(event) }.also { wakeWork = it }
+        } else s.async { handle(event) }
+        try {
+            work.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            if (work.isActive) Timber.tag(RUNTIME_ID).i("${event.javaClass.simpleName}: the app stopped waiting, it ends in the background (last step: ${step ?: "none"})")
+            throw e
+        }
+    }
+
+    private suspend fun handle(event: WatchEvent) {
         if (event is WatchEvent.Wake) { fireDue(); deliverCalendarDue(); calendarTick(); return }
         // A locale event: every JS plugin that listens to it gets it, no permission (nothing personal).
         JsTexts.localeEvent(event, clock())?.let { (kind, json) ->
@@ -315,6 +339,7 @@ class JsRuntimePlugin internal constructor(
             for (r in runners.values.toList()) {
                 // Several watches: an event about a watch reaches the instances of that watch only.
                 if (e.watch != null && r.watch != null && r.watch != e.watch) continue
+                step = "$kind for ${r.manifest.id}"
                 val out = r.handle(kind, json) ?: continue
                 ranLocked(r, kind, out, e.watch, e.id)
             }
@@ -1186,6 +1211,7 @@ class JsRuntimePlugin internal constructor(
     /** The links fetched when due (off the lock: the network never holds events up), then what is due delivered. */
     internal suspend fun calendarTick() {
         val hub = calendars ?: return
+        step = "calendar links" // matched, not shown (log only)
         withContext(Dispatchers.IO) { runCatching { hub.refreshDue() } }
         deliverCalendarDue()
     }
@@ -1325,6 +1351,7 @@ class JsRuntimePlugin internal constructor(
      */
     internal suspend fun deliverCalendarDue() {
         val hub = calendars ?: return
+        step = "calendar reminders" // matched, not shown (log only)
         val now = clock()
         val events = withContext(Dispatchers.IO) {
             runCatching { hub.events(now - CalendarLead.LATE_MS, now + CalendarLead.HORIZON_MS) }
@@ -1432,6 +1459,7 @@ class JsRuntimePlugin internal constructor(
                 JsTimers.Verdict.WAIT -> Unit
                 JsTimers.Verdict.SKIP -> setLastRun(r, t.id, now)
                 JsTimers.Verdict.RUN -> {
+                    step = "timer ${t.id} of ${r.manifest.id}"
                     setLastRun(r, t.id, now)
                     if (r.watch == null && !looked) { watch = runCatching { host?.context()?.connectedWatch() }.getOrNull(); looked = true }
                     val out = r.fire(t.id) ?: continue
@@ -1831,8 +1859,10 @@ class JsRuntimePlugin internal constructor(
         val st = storage ?: return SyncReport(clock())
         catalogFlow.value = catalogFlow.value.copy(busy = true)
         val branch = catalogBranch!!
+        // The cached list holds only the plugins the app of its look could run: another plugin interface reads it again.
+        val lastSha = PluginCatalog.cachedSha(catalogFile(), branch).takeIf { st.get(PluginCatalog.SPI_KEY) == PluginApi.VERSION }
         val read = withContext(Dispatchers.IO) {
-            runCatching { PluginCatalog(f, branch, githubLimit).read(PluginCatalog.cachedSha(catalogFile(), branch)) }.getOrDefault(CatalogRead.Failed())
+            runCatching { PluginCatalog(f, branch, githubLimit).read(lastSha) }.getOrDefault(CatalogRead.Failed())
         }
         val now = clock()
         st.put(PluginCatalog.CHECKED_KEY, now.toString())
@@ -1859,6 +1889,8 @@ class JsRuntimePlugin internal constructor(
             is CatalogRead.Fresh -> {
                 st.putAll(mapOf(PluginCatalog.FAILED_KEY to null, PluginCatalog.RETRY_KEY to null, PluginCatalog.SPI_KEY to PluginApi.VERSION, PluginCatalog.APP_KEY to host?.appVersion))
                 read.errors.forEach { Timber.tag(id).w("Pulse Squared plugins $branch ${read.sha.take(7)}: left out, $it") }
+                if (read.otherInterface.isNotEmpty()) Timber.tag(id).i("Pulse Squared plugins $branch ${read.sha.take(7)}: not for this app (interface ${PluginApi.VERSION}): ${read.otherInterface.joinToString()}")
+                st.put(PluginCatalog.LEFT_OUT_KEY, read.otherInterface.size.toString())
                 if (read.errors.isNotEmpty()) report += SyncReport(now, errors = read.errors, logged = read.errors.toSet())
                 if (!PluginCatalog.save(catalogFile(), branch, read.sha, read.entries)) Timber.tag(id).i("Pulse Squared plugins: list not kept, read again at the next look")
                 Timber.tag(id).i("Pulse Squared plugins $branch ${read.sha.take(7)}: ${read.entries.joinToString { it.id + " " + it.manifest.version }}")
@@ -1868,6 +1900,7 @@ class JsRuntimePlugin internal constructor(
         catalogFlow.value = catalogFlow.value.copy(
             entries = if (read is CatalogRead.Fresh) read.entries else catalogFlow.value.entries.ifEmpty { PluginCatalog.load(catalogFile(), branch) },
             unreachable = read is CatalogRead.Failed, checked = now, busy = false, installed = store?.ids()?.toSet().orEmpty(),
+            leftOut = st.get(PluginCatalog.LEFT_OUT_KEY)?.toIntOrNull() ?: 0,
         )
         return report
     }

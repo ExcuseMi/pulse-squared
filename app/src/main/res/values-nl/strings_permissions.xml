@@ -47,7 +47,7 @@
     <string name="perm_install_apps">Updates installeren</string>
     <string name="perm_install_apps_why">Installeert een nieuwe versie van de app als je op Installeren tikt. Zonder dit kunnen updates niet installeren.</string>
     <string name="start_perm_title">Je horloge verbinden</string>
-    <string name="start_perm_text">%1$s is nodig om het horloge te vinden en te verbinden. Wat Android verder vraagt is optioneel: de app werkt ook zonder, en via Instellingen, Machtigingen sta je het later toe.</string>
+    <string name="start_perm_text">Pulse Squared heeft %1$s nodig om het horloge te vinden en te verbinden. Andere machtigingen worden gevraagd als een functie ze nodig heeft.</string>
     <string name="start_perm_denied">Zonder %1$s kan het horloge niet verbinden. Sta het toe om verder te gaan.</string>
     <string name="start_perm_denied_settings">Android vraagt niet meer om %1$s. Sta het toe op de pagina van de app in de Android-instellingen en kom dan terug.</string>
     <string name="start_perm_open_settings">Android-instellingen openen</string>

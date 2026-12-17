@@ -37,16 +37,6 @@ fun FaceRoutineExtras(conflicts: List<String>) {
     ))
 }
 
-/** The faces a rule may give: the choices of [faceChoices], "Leave as it is", and any face the rules have that is not offered now. */
-fun faceValues(tide: Boolean, rules: ValueRules<Face>): List<Face> {
-    val base = faceChoices(tide) + FaceRules.KEEP
-    return base + (rules.rules.map { it.value } + rules.otherwise).filter { it !in base }.distinct()
-}
-
-/** A rule's face: its name, or "Leave as it is". */
-@Composable
-fun faceValueLabel(f: Face): String = if (f == FaceRules.KEEP) stringResource(R.string.autoface_hold) else faceLabel(f)
-
 /** The faces a moment can show: Time only, Steps, Tide where the watch has it, then the Custom face with each item. */
 fun faceChoices(tide: Boolean): List<Face> {
     val values = (SettingsCatalog.find("watch_face")?.control as? Control.Choice)?.values.orEmpty().map { it.toString() }

@@ -31,7 +31,6 @@ object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.rout
         val p = c.watchTab()
         val reaches = c.watchTab(c.s(R.string.rt_group_reaches))
         return listOf(
-            entry("device/notifications", c.s(R.string.rt_notifications), null, reaches, r, r, icon = SearchIcon.PAGE),
             entry("device/buzz_patterns", c.s(R.string.bz_title), c.s(R.string.bz_sub), reaches, r, r, icon = SearchIcon.PAGE,
                 words = listOf(c.s(R.string.bz_normal), c.s(R.string.bz_important), c.s(R.string.bz_urgent), c.s(R.string.bz_list), c.s(R.string.bz_dnd))),
             entry("device/readiness", c.s(R.string.insight_settings_readiness), c.s(R.string.insight_settings_readiness_sub), reaches, r, r),

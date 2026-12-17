@@ -10,6 +10,9 @@ import io.github.excusemi.pulsesquared.ui.health.HealthState
 import org.avmedia.gshockapi.model.HeartRateSlot
 
 /** What the Steps & HR screen shows. Null is "no value yet", never 0. */
+/** A blood oxygen reading as Today shows it: [percent] and when it was taken (phone's clock). */
+data class Spo2Shown(val percent: Int, val at: LocalDateTime)
+
 data class TodayUi(
     val steps: Int? = null,
     val goal: Int = 8000,
@@ -44,9 +47,10 @@ data class TodayUi(
      */
     val stale: Boolean = false,
     val days: List<DayRow> = emptyList(),
-    /** The latest blood oxygen reading, percent, and when the latest breathing exercise started; null when none. */
-    val spo2: Int? = null,
-    val breathingAt: LocalDateTime? = null,
+    /** The newest blood oxygen reading of the last 24 hours ([TodayModel.spo2]); null when none. */
+    val spo2: Spo2Shown? = null,
+    /** The newest breathing exercise, stored or of the last read; null when none. */
+    val breathing: io.github.excusemi.pulsesquared.history.BreathingShown? = null,
     /** The hours of the last days, for the steps of an average day. */
     val hours: List<io.github.excusemi.pulsesquared.history.HourRow> = emptyList(),
     /** The stored days, nights and workouts were read: before that nothing is known, not even "no data yet". */
@@ -106,6 +110,22 @@ object TodayModel {
     fun stale(readAt: LocalDateTime?, live: Boolean, now: LocalDateTime): Boolean =
         !live || readAt == null || java.time.Duration.between(readAt, now).toMillis() > STALE_MS
 
+    /** A blood oxygen reading older than this is not shown on Today. */
+    const val SPO2_HOURS = 24L
+
+    /**
+     * The newest blood oxygen reading of the last read ([read], phone's clock) and the stored ones ([stored]) that was
+     * taken within [SPO2_HOURS] of [now] (and not more than 5 minutes after it); null when there is none. A value
+     * outside 1 to 100 % is no reading. Readings are filtered first, so a wrong one never hides a good one.
+     */
+    fun spo2(read: List<org.avmedia.gshockapi.model.Spo2Reading>, stored: List<io.github.excusemi.pulsesquared.history.Spo2Row>, now: LocalDateTime): Spo2Shown? {
+        val live = read.map { Spo2Shown(it.percent, it.time) }
+        val kept = stored.mapNotNull { r -> runCatching { LocalDateTime.parse(r.time) }.getOrNull()?.let { Spo2Shown(r.percent, it) } }
+        return (live + kept)
+            .filter { it.percent in 1..100 && it.at.isAfter(now.minusHours(SPO2_HOURS)) && !it.at.isAfter(now.plusMinutes(5)) }
+            .maxByOrNull { it.at }
+    }
+
     /** A heart rate slot this recent counts as "now". */
     const val NOW_MINUTES = 30L
 
@@ -120,6 +140,7 @@ object TodayModel {
         storageRead: Boolean = true,
         connected: Boolean = true,
         zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+        storedSpo2: List<io.github.excusemi.pulsesquared.history.Spo2Row> = emptyList(),
     ): TodayUi {
         val data = health.stepCounterData
         val h = data.h5600
@@ -157,8 +178,8 @@ object TodayModel {
             readingLifeLog = health.lifeLogLoading,
             stale = stale(data.timestamp, data.currentDaySteps != null, now),
             days = days,
-            spo2 = h?.body?.spo2?.lastOrNull()?.percent,
-            breathingAt = h?.body?.breathingSessions?.lastOrNull()?.time,
+            spo2 = spo2(h?.body?.spo2.orEmpty(), storedSpo2, now),
+            breathing = io.github.excusemi.pulsesquared.history.BreathingShown.newest(days, h?.body?.breathingSessions.orEmpty(), now.toLocalDate()),
             hours = hours,
             stored = storageRead,
             connected = connected,

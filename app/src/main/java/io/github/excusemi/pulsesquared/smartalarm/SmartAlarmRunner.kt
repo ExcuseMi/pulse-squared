@@ -177,6 +177,13 @@ object SmartAlarmRunner {
             val managed = i.alarms.isNotEmpty()
             val want = WatchAlarmMapper.want(now.toInstant(), occ, now.zone, managed, WakeUpStore(app).let { io.github.excusemi.pulsesquared.wakeup.AlarmSkip.handled(it.skips(), it.awake) })
             WakeUpRuntime.watchJob(app, want.nextChange)
+            // A watch in a measurement or exercise screen is not read: the check runs when it is free again.
+            if (io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(watch)) {
+                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " +
+                    "not read ($why): ${org.avmedia.gshockapi.io.WatchQuiet.BUSY}, checked when it is free again")
+                io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.held(watch, io.github.excusemi.pulsesquared.catalog.WatchBusyGate.ALARM_CHECK)
+                return@runCatching
+            }
             val st = store(app)
             var s = st.load(watch)
             val reads = managed || s.smart.known != null || s.slot != null

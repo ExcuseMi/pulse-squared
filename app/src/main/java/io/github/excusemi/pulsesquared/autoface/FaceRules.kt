@@ -70,6 +70,22 @@ object FaceRules {
 
 /** The facts the face rules read, kept in [AutoFaceState] between events. Pure. */
 object FaceFacts {
+    /**
+     * The end of the face line when the rules change nothing: "no change", or, while the app's last choice still waits
+     * to be written ([face] and [item] waiting changes of the watch, [busy]: the watch is busy), that it waits: the
+     * watch does not show it yet.
+     */
+    fun noChange(face: Any?, item: Any?, busy: Boolean): String {
+        val parts = listOfNotNull(face?.let { "$it" }, item?.let { "item $it" })
+        if (parts.isEmpty()) return "no change"
+        return "no change in the rules, ${parts.joinToString(" ")} not on the watch yet: it waits " +
+            if (busy) "while the watch is busy (0x28 b8 bit 04)" else "for the watch"
+    }
+
+    /** The line of a face write that went to the queue ([detail]: why it waits) instead of the watch. */
+    fun waitsLine(face: String, item: String?, detail: String?): String =
+        "Automatic watch face: $face${item?.let { " $it" }.orEmpty()} not written yet, it waits (${detail ?: "for the watch"})"
+
     fun nightRead(st: AutoFaceState) = st.sleepDate != null && st.sleepDate != st.sleepBefore
 
     /** The shared judgement ([io.github.excusemi.pulsesquared.autolight.Worn.worn]) on the kept times. */

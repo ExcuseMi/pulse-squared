@@ -159,30 +159,6 @@ object WhenRunner {
         tick(c)
     }
 
-    /**
-     * The step reminder's rules of [watch] changed ([r]): kept and logged, the state starts afresh so the watch gets
-     * what they want now, then the job set and a check.
-     */
-    fun stepReminderChanged(context: Context, watch: String, r: ValueRules<Boolean>) {
-        val c = context.applicationContext
-        if (app == null) app = c
-        StepReminderRules.save(AppStores.watchStore(c), watch, r)
-        store(c).clearState(watch, WhenFeature.STEP_REMINDER)
-        AppLog.log(LogSource.App, "Step reminder ($watch): " + if (StepReminderRules.active(r)) "rules ${StepReminderRules.describe(r)}"
-            else "no rules, set by hand (${StepReminderRules.name(r.otherwise)})")
-        WhenWorker.schedule(c, anyOn(c))
-        scope.launch { check(c) }
-        tick(c)
-    }
-
-    /** The watch sound rules were turned on or changed: the job set and a check now. */
-    fun soundChanged(context: Context) {
-        val c = context.applicationContext
-        if (app == null) app = c
-        WhenWorker.schedule(c, anyOn(c))
-        scope.launch { check(c) }
-    }
-
     /** A rule's conditions in plain English for the App log. */
     fun describe(r: Rule): String = if (r.empty) "no conditions"
         else r.groups.filter { it.isNotEmpty() }.joinToString("; or ") { Reason(ReasonKind.MET, it).logText(true).removePrefix("on: ") }

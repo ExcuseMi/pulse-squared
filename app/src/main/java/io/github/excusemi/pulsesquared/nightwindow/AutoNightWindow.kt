@@ -228,7 +228,8 @@ object AutoNightWindow {
             .filterKeys { !it.isAfter(today) && it.isAfter(today.minusDays(days.toLong() + 1)) }
             .values.mapNotNull { n ->
                 val a = n.fellAsleep?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return@mapNotNull null
-                val b = n.wokeUp?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }?.takeIf { it.isAfter(a) } ?: return@mapNotNull null
+                // Waking up after falling asleep as time passed (a clock change can make the wall time go back).
+                val b = n.wokeUp?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }?.takeIf { n.bedInstants() != null } ?: return@mapNotNull null
                 Night(a, b)
             }
 

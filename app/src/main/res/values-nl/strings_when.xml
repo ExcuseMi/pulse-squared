@@ -25,7 +25,7 @@
     <string name="when_only">Alleen als</string>
     <string name="when_add">Voorwaarde toevoegen</string>
     <string name="when_remove">Verwijderen</string>
-    <string name="when_row_needs">Zet %1$s aan onder Telefoongebeurtenissen</string>
+    <string name="when_row_needs">%1$s staat uit, dus dit wordt nog niet nagekeken</string>
 
     <string name="when_e_time">Tussen twee tijden</string>
     <string name="when_e_days">Op deze dagen</string>
@@ -45,7 +45,7 @@
     <string name="when_v_no_place">Op geen van je plekken</string>
     <string name="when_v_a_place">een plaats</string>
     <string name="when_area_missing">een ontbrekend gebied</string>
-    <string name="when_v_no_places">Stel thuis of een gebied in onder Telefoongebeurtenissen</string>
+    <string name="when_v_no_places">Stel thuis of een gebied in onder Plaatsen en telefoon</string>
 
     <string name="when_g_time">Tijd en dagen</string>
     <string name="when_g_you">Jij en de telefoon</string>

@@ -57,8 +57,17 @@ fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = Readin
         verdict?.let { v ->
             Column(Modifier.testTag("sleep-verdict")) {
                 RecoveryModel.status(v.status)?.let { Metric(stringResource(it), v.score?.let { "$it / 100" } ?: "", style = SwType.medium) }
-                Text(stringResource(if (v.source == VerdictSource.WATCH) R.string.recovery_status_label else R.string.recovery_verdict_app),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The watch's status with its indicator level: where the night stands within the status, 0 to 100.
+                val level = n.rechargeLevel?.takeIf { it in 0..100 && v.source == VerdictSource.WATCH }
+                Text(
+                    when {
+                        level != null -> stringResource(R.string.recovery_status_label_level, level)
+                        v.source == VerdictSource.WATCH -> stringResource(R.string.recovery_status_label)
+                        else -> stringResource(R.string.recovery_verdict_app)
+                    },
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("sleep-verdict-label"),
+                )
             }
         }
         // The readiness's why: the time asleep against the usual and the resting heart rate; or how many nights it still needs.

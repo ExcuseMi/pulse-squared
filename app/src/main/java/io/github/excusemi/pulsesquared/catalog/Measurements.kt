@@ -40,6 +40,4 @@ object Measurements {
 
     fun find(id: String): Measurement? = ALL.firstOrNull { it.id == id }
 
-    /** The measurement holding value key [key], or null. */
-    fun ofValue(key: String): Measurement? = BY_VALUE[key]
 }

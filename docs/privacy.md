@@ -13,22 +13,24 @@ Last changed: 2026-12-10.
 | Data | Used for | Where |
 |---|---|---|
 | Health and fitness from the watch: steps, heart rate, blood oxygen, breathing, sleep, workouts; your watch profile | The app's screens, the watch's own calculations | Phone and watch |
-| Precise location | Phone GPS during a workout, At home and areas (in the background, off by default) | Phone; a route is part of its workout |
+| Precise location | Phone GPS during a workout, Home and places (in the background, Home and places off by default) | Phone; a route is part of its workout |
 | Approximate location (rounded to about 1 km) | Tide, surf and wind where you are | Sent to Open-Meteo, only when those are on |
 | Phone notifications (app, title, text) | Showing them on the watch | Sent to the watch over Bluetooth; the text is not kept, recent sender names are kept on the phone for the filter |
 | Calendar events | Calendar reminders and routines | Phone and watch |
 | SMS | Sending a text when a routine of yours says so; the app never reads SMS | Sent by your phone to the number you chose |
 | Camera | Watch button > Take a photo | The photo is saved on the phone |
-| Physical activity | Driving and sleep detection (off by default) | Phone |
+| Physical activity | Driving and sleep detection (off by default), steps for the wake-up alarm's proof | Phone |
 
 ## What the app contacts by itself
 - GitHub (github.com, api.github.com, raw.githubusercontent.com, codeload.github.com): new versions, the plugin list,
-  watch definitions. No personal data is sent.
+  a check for newer watch definitions. No personal data is sent.
 - Open-Meteo: tide, surf, wind and place search, with a position rounded to about 1 km or the place name you type.
   Only when you turn those on.
 - OpenStreetMap: map tiles for a workout route or an area. The tiles asked for show roughly where the map is.
 - Time servers (time.cloudflare.com, time.google.com, pool.ntp.org): the time for the watch.
 - Google Play services (not in the foss build): location and activity recognition on the phone.
+- Android's place lookup (Geocoder; on most phones a Google service): a position or an address you type, for the
+  address of Home or an area, the town in `{near}` and where the watch was last seen.
 
 Like any internet service, these see your IP address. Their own privacy policies apply.
 

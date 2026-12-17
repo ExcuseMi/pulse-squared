@@ -13,7 +13,7 @@ import org.junit.Test
  */
 class RecentStringsTest {
     private val sources = listOf("log", "phoneevents/PhoneEventText.kt", "ui/settings/PhoneEventsScreen.kt", "ui/recent/ResWords.kt", "catalog/MeasurementHints.kt",
-        "ui/health/history/WorkoutModels.kt", "surf/SurfText.kt", "ui/health/BodyLines.kt", "ui/today/TodayModel.kt",
+        "ui/health/history/WorkoutModels.kt", "surf/SurfText.kt", "ui/today/TodayModel.kt",
         "plugins/ui/PluginDetails.kt", "plugins/AccessGuard.kt", "insights/InsightText.kt")
         .map { File("src/main/java/io/github/excusemi/pulsesquared/$it") }
         .flatMap { f -> if (f.isDirectory) f.listFiles { x -> x.extension == "kt" }!!.toList() else listOf(f) }

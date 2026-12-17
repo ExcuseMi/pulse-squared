@@ -71,18 +71,18 @@ data class PhoneEventsUi(
 
 /**
  * The "Phone" card's rows: each state as the latest event says it, "-" where nothing is known. A build without
- * activity recognition or sleep detection ([caps]) has no Activity or Asleep row.
+ * activity recognition or sleep detection ([caps]) has no Activity or Asleep row; a source that is off ([on]) has none.
  */
-fun phoneRows(s: PhoneStatus, w: Words = Words.English, caps: Set<Sensing> = Sensing.entries.toSet()): List<Pair<String, String?>> {
+fun phoneRows(s: PhoneStatus, w: Words = Words.English, caps: Set<Sensing> = Sensing.entries.toSet(), on: (PhoneSource) -> Boolean = { true }): List<Pair<String, String?>> {
     fun yes(b: Boolean) = if (b) w.t("phone_ev_yes", "Yes") else w.t("phone_ev_no", "No")
     return listOfNotNull(
-        w.t("phone_ev_row_driving", "Driving") to s.driving?.let(::yes),
-        (w.t("phone_ev_row_activity", "Activity") to s.activity?.let { PhoneEventText.activity(it, w) }).takeIf { Sensing.ACTIVITY in caps },
-        (w.t("phone_ev_row_asleep", "Asleep") to s.asleep?.let(::yes)).takeIf { Sensing.SLEEP in caps },
-        w.t("phone_ev_row_home", "At home") to s.atHome?.let(::yes),
-        w.t("phone_ev_row_area", "In an area") to s.areas.takeIf { it.isNotEmpty() }?.joinToString(),
-        w.t("phone_ev_row_dnd", "Do Not Disturb") to s.dnd?.let { PhoneEventText.dnd(it, w) },
-        w.t("phone_ev_row_charging", "Charging") to s.charging?.let { yes(it) + (s.battery?.let { b -> ", $b%" } ?: "") },
+        (w.t("phone_ev_row_driving", "Driving") to s.driving?.let(::yes)).takeIf { on(PhoneSource.DRIVING) },
+        (w.t("phone_ev_row_activity", "Activity") to s.activity?.let { PhoneEventText.activity(it, w) }).takeIf { Sensing.ACTIVITY in caps && on(PhoneSource.DRIVING) },
+        (w.t("phone_ev_row_asleep", "Asleep") to s.asleep?.let(::yes)).takeIf { Sensing.SLEEP in caps && on(PhoneSource.SLEEP) },
+        (w.t("phone_ev_row_home", "At home") to s.atHome?.let(::yes)).takeIf { on(PhoneSource.HOME) },
+        (w.t("phone_ev_row_area", "In an area") to s.areas.takeIf { it.isNotEmpty() }?.joinToString()).takeIf { on(PhoneSource.HOME) },
+        (w.t("phone_ev_row_dnd", "Do Not Disturb") to s.dnd?.let { PhoneEventText.dnd(it, w) }).takeIf { on(PhoneSource.DND) },
+        (w.t("phone_ev_row_charging", "Charging") to s.charging?.let { yes(it) + (s.battery?.let { b -> ", $b%" } ?: "") }).takeIf { on(PhoneSource.CHARGING) },
     )
 }
 
@@ -166,7 +166,9 @@ fun PhoneEventsContent(
                 }
             },
         )
-        GroupCard(title = stringResource(R.string.alarms_phone), rows = phoneRows(ui.status, recentWords(), ui.caps).map { (label, value) ->
+        // Only the states of sources that are on; none on: no card (a list of "Not set" looked broken).
+        val states = phoneRows(ui.status, recentWords(), ui.caps) { ui.sources[it]?.on == true }
+        if (states.isNotEmpty()) GroupCard(title = stringResource(R.string.alarms_phone), rows = states.map { (label, value) ->
             // The words are the lower-case ones of Recent's sentences ("walking"); a value on its own starts with a capital, as "No".
             { SettingRowFrame(RowText(label)) { RowValue(value?.replaceFirstChar { it.uppercase() }) } }
         })

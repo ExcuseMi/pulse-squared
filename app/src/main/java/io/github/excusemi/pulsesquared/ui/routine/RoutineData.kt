@@ -58,7 +58,8 @@ object RoutineData {
         val sources = runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.settings(c) }.getOrNull()
         val off = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filterTo(HashSet()) { s -> sources?.state(s)?.on != true }
         return RoutinePageEnv(LiveRoutines.catalog(c), refs, refs::all, patterns, watches, { id -> providers.firstOrNull { it.id.value == id }?.name }, settings, appNames,
-            off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()))
+            off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()),
+            notificationAccess = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true))
     }
 
     /** Each routine's next moment: the earliest one waiting to fire. */
@@ -111,6 +112,17 @@ object RoutineData {
         save(c, r, env)
         if (s.asks.isNotEmpty()) asks[r.id] = s.asks
         return r.id
+    }
+
+    /**
+     * The routine of the idea "Phone notifications on the watch": the one taken from it before, else a new one taken
+     * now (off, its app picker opens first). Its id.
+     */
+    fun phoneNotifications(c: Context): String? {
+        val key = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.SUGGEST + "/phone"
+        RoutineStore.of(c).all.value.firstOrNull { it.origin == key }?.let { return it.id }
+        val s = LiveRoutines.catalog(c).suggestions().firstOrNull { it.key == key } ?: return null
+        return take(c, s)
     }
 
     /** The suggestions of [provider] (null: all), and the origins already taken. */

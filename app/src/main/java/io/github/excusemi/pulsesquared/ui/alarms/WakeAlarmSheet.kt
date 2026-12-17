@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.alarms
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -133,13 +134,17 @@ fun WakeAlarmEditor(
 ) {
     val is24 = hour24()
     fun time(t: LocalTime) = ClockText.time(t.hour, t.minute, is24)
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    // The title row (with Save on a new alarm) stays in place; the rest scrolls under it.
+    Column(modifier.fillMaxWidth()) {
+    Box(Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.gap)) {
         if (isNew) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.wakealarm_new), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             SwTextButton(stringResource(R.string.cancel), onCancel, Modifier.testTag(WAKEALARM_CANCEL_TAG))
             SwButton(stringResource(R.string.wakealarm_save), onSave, Modifier.testTag(WAKEALARM_SAVE_TAG), kind = ButtonKind.FILLED)
         } else Text(stringResource(R.string.wakealarm_edit), style = MaterialTheme.typography.titleMedium)
+    }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         // First what the alarm does, from its settings; then what happens on its next morning.
         Text(summaryText(a), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(WAKEALARM_SUMMARY_TAG))
         Text(sayText(a, next, a.heavy, ui.phoneMinutes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -231,6 +236,7 @@ fun WakeAlarmEditor(
             SwListRow(stringResource(R.string.wakealarm_delete), icon = Icons.Filled.Delete, iconTint = MaterialTheme.colorScheme.error,
                 onClick = onDelete, trailing = {}, modifier = Modifier.testTag(WAKEALARM_DELETE_TAG))
         })
+    }
     }
 }
 

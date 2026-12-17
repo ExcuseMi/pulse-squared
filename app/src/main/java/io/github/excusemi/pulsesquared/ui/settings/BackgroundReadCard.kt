@@ -9,15 +9,6 @@ import io.github.excusemi.pulsesquared.ui.design.RowText
 import io.github.excusemi.pulsesquared.ui.design.SettingChoiceRow
 import io.github.excusemi.pulsesquared.ui.health.HealthReadScheduler
 
-/**
- * "Background health read": how often the watch is read while it stays connected (5, 15, 30, 60 min or off; 15 by
- * default). General: no plugin is named here except the ones that are on and get the data.
- */
-@Composable
-fun BackgroundReadContent(minutes: Int, receivers: List<String>, onChoose: (Int) -> Unit) {
-    GroupCard(note = backgroundReadNote(minutes), rows = listOf { BackgroundReadRow(minutes, receivers, onChoose) })
-}
-
 /** The line under the card: how often, or that it is off. */
 @Composable
 fun backgroundReadNote(minutes: Int): String =

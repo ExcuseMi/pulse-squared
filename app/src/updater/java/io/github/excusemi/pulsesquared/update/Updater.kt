@@ -25,7 +25,7 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
 /**
- * The built-in updater: checks the build's source ([UpdateSources]: the testing build's update.json channel, the github
+ * The built-in updater: checks the build's source ([UpdateSources]: the testing build's GitHub pre-release "testing", the github
  * build's latest release) at the start, every 6 hours and when the app comes to the front, downloads a newer build, verifies it and shows "Update ready".
  * Nothing installs by itself: the person's tap on Install update installs it ([SelfInstaller], else the system
  * installer). Android itself refuses an APK signed with another key, so only builds signed with the release key

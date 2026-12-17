@@ -41,8 +41,8 @@ class WorldTimeScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun awayDutch() = snap("worldtime_away_nl", false) { WorldTimePage(away) }
     @Test fun connectedLight() = snap("worldtime_connected", false) { WorldTimePage(connected) }
     /** A GBX-H5600: one world city, set through the app but not checked on a watch yet. */
-    private val h5600 = WorldTimeUi(slots = 1, checked = false, names = listOf("UTC"), readAtMs = nowMs, fresh = true, connected = true,
-        shortLink = false, homeZone = "Europe/Brussels", nowMs = nowMs)
+    private val h5600 = WorldTimeUi(slots = 1, checked = false, names = listOf("NEW YORK"), readAtMs = nowMs, fresh = true, connected = true,
+        shortLink = false, homeZone = "Europe/Paris", nowMs = nowMs)
 
     @Test fun h5600Light() = snap("worldtime_h5600", false) { WorldTimePage(h5600) }
     @Test fun h5600Dark() = snap("worldtime_h5600", true) { WorldTimePage(h5600) }

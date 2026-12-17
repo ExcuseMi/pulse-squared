@@ -97,10 +97,8 @@
     <string name="recent_skip_app_rule">the conditions are not met: %1$s</string>
     <string name="recent_what_notification">notification</string>
     <string name="recent_workout">Workout stored: %1$s</string>
-    <string name="recent_latest">Recent</string>
     <string name="recent_all">All</string>
     <string name="recent_latest_empty">Nothing yet. Connections, syncs and plugin actions show here.</string>
-    <string name="recent_title">Recent</string>
     <string name="recent_empty">Nothing yet.</string>
     <string name="recent_family_watch">Watch</string>
     <string name="recent_family_phone">Phone</string>
@@ -113,9 +111,9 @@
         <item quantity="one">%1$s step today</item>
         <item quantity="other">%1$s steps today</item>
     </plurals>
-    <string name="recent_show_all">Show all</string>
     <string name="recent_source_health">Health</string>
     <string name="recent_source_you">by you</string>
+    <string name="recent_source_clock">following the phone</string>
     <string name="recent_notification_holiday">%1$s: quiet for the holiday</string>
     <string name="phone_ev_holiday">Holiday started</string>
     <string name="phone_ev_holiday_until">Holiday started, until %1$s</string>

@@ -5,7 +5,6 @@
     <string name="misc_tab_sleep">Sleep</string>
     <!-- Read after a tab's name when a new night or workout waits there (its dot). -->
     <string name="misc_tab_new">new</string>
-    <string name="misc_tab_tide">Tide</string>
     <string name="misc_tab_device">Watch</string>
     <string name="misc_alarm_failed">Failed to set watch alarm</string>
     <string name="misc_action_failed">Could not run action %1$s. Reason: %2$s</string>

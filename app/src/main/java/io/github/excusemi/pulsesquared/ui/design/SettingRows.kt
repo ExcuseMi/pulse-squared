@@ -136,13 +136,22 @@ fun SettingSwitchRow(text: RowText, checked: Boolean?, onChange: (Boolean) -> Un
     }
 }
 
-/** One of [options]; a tap opens the list. [selected] is the position, null when nothing was read. */
+/**
+ * One of [options]; a tap opens the list. [selected] is the position, null when nothing was read. [unlisted]: the
+ * value held is none of the options ("1 min"): shown as it is, the list opens with nothing picked and a pick replaces it.
+ */
 @Composable
-fun SettingChoiceRow(text: RowText, options: List<String>, selected: Int?, lines: List<String>? = null, onPick: (Int) -> Unit) {
+fun SettingChoiceRow(text: RowText, options: List<String>, selected: Int?, lines: List<String>? = null, unlisted: String? = null, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRowFrame(text, onClick = { if (selected != null) open = true }) { RowValue(selected?.let(options::getOrNull)) }
-    if (open && selected != null) ChoiceDialog(text.title, options, selected, { open = false; onPick(it) }, { open = false }, lines)
+    val at = selected ?: if (unlisted != null) -1 else null
+    SettingRowFrame(text, onClick = { if (at != null) open = true }) { RowValue(selected?.let(options::getOrNull) ?: unlisted) }
+    if (open && at != null) ChoiceDialog(text.title, options, at, { open = false; onPick(it) }, { open = false }, lines)
 }
+
+/** Why a value held is none of a choice's options, as a row says it under its title. */
+@Composable
+fun unlistedProblem(c: io.github.excusemi.pulsesquared.catalog.Control.Choice): String =
+    c.numbers?.let { stringResource(R.string.choice_not_between, it.first, it.last) } ?: stringResource(R.string.choice_not_offered)
 
 /** A whole number changed in [step]s with minus and plus, inside [range]. */
 @Composable
@@ -245,7 +254,10 @@ fun TextDialog(title: String, initial: String, number: Boolean, check: (String) 
 @Composable
 fun SettingDateRow(text: RowText, date: java.time.LocalDate?, onPick: (java.time.LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRowFrame(text, onClick = { if (date != null) open = true }) { RowValue(date?.toString()) }
+    // In the phone's date format ("15 Jun 1990", "Jun 15, 1990"), not the stored 1990-06-15.
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val shown = date?.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+    SettingRowFrame(text, onClick = { if (date != null) open = true }) { RowValue(shown) }
     if (open && date != null) {
         val context = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(Unit) {

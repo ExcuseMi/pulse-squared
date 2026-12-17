@@ -1,16 +1,14 @@
 package io.github.excusemi.pulsesquared.update
 
-import io.github.excusemi.pulsesquared.BuildConfig
-
 /**
- * The testing build's update source: an update.json channel ([ChannelSource]), by default the testing server's
- * (BuildConfig.UPDATE_URL); the person can name another in Settings > About.
+ * The testing build's update source: the rolling pre-release [GitHubReleaseSource.TESTING_TAG] of the app's repository
+ * ([GitHubReleaseSource.testing]); no setting, a channel saved by an older build is not read.
  */
 object UpdateSources {
-    /** The channel can be changed in Settings > About. */
-    const val CHANNEL_SETTING = true
+    /** The source is fixed: no channel row in Settings > About. */
+    const val CHANNEL_SETTING = false
 
-    val defaultChannel: String get() = BuildConfig.UPDATE_URL
+    val defaultChannel: String get() = GitHubReleaseSource.tagUrl(GitHubReleaseSource.REPO, GitHubReleaseSource.TESTING_TAG)
 
-    fun source(channelUrl: String): UpdateSource = ChannelSource(channelUrl)
+    fun source(@Suppress("UNUSED_PARAMETER") channelUrl: String): UpdateSource = GitHubReleaseSource.testing()
 }

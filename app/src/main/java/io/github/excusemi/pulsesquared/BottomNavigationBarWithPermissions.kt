@@ -78,6 +78,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -314,6 +315,8 @@ private fun MainPageBody(
 ) {
     val back: () -> Unit = nav::back
     val open: (String) -> Unit = nav::open
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val openCalendars: () -> Unit = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) }
     when (p.screen) {
         Screens.Today -> TodayScreen(
@@ -325,7 +328,13 @@ private fun MainPageBody(
             onOpenPluginCard = { plugin, card -> open(card.userPlugin?.let { Screens.UserPlugin.route(plugin, it) } ?: Screens.Plugin.route(plugin)) },
             actions = topActions,
             onConnect = onOpenWatchList,
-            onOpenPhoneNotifications = { nav.select(Screens.Routines.route) },
+            // The idea's routine itself (its app picker first), not the Routines list.
+            onOpenPhoneNotifications = {
+                scope.launch {
+                    val id = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.excusemi.pulsesquared.ui.routine.RoutineData.phoneNotifications(context) }.getOrNull() }
+                    if (id != null) open(Screens.Routine.route(id)) else nav.select(Screens.Routines.route)
+                }
+            },
             onOpenAlarms = { nav.openIn(Screens.Device.route, Screens.Alarms.route) },
             onOpenDetail = { open(Screens.Detail.route(it)) },
             onOpenTide = if (caps.tide) ({ open(Screens.Tide.route) }) else null,
@@ -368,7 +377,8 @@ private fun MainPageBody(
                         else -> MeasurementHintSource.categoryOf(k.page)?.let { open(CategoryPages.routeOf(it)) }
                     }
                 },
-                rows = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(open = { open(Screens.Routine.route(it)) }, sent = { open(Screens.RoutinesSent.route) }),
+                rows = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(open = { open(Screens.Routine.route(it)) }, sent = { open(Screens.RoutinesSent.route) },
+                    addPlugin = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.ADD.id)) }),
                 alarms = { open(Screens.Alarms.route) },
             ),
             io.github.excusemi.pulsesquared.providers.ui.RoutineListLinks(openWhile = { open(Screens.WhileRoutine.route(it)) }),
@@ -392,7 +402,7 @@ private fun MainPageBody(
         Screens.WhileRoutine -> io.github.excusemi.pulsesquared.ui.routines.WhileRoutineScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
             onOpenRoutine = { open(Screens.WhileRoutine.route(it)) })
         Screens.Routine -> io.github.excusemi.pulsesquared.ui.routine.RoutinePageScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
-            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back, openRun = { open(Screens.RoutineRun.route(it)) },
+            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back, openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
                 openProvider = { id -> open(providerRoute(id)) }, openPlugins = { open(Screens.Integrations.route) },
                 addNew = { kind ->
                     if (kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) open(Screens.PhoneEvents.route)

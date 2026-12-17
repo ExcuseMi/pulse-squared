@@ -8,7 +8,6 @@
     <string name="recovery_status_5">Good</string>
     <string name="recovery_status_6">Very good</string>
     <string name="recovery_status_label">night recovery</string>
-    <string name="recovery_status_label_level">night recovery, level %1$d of 100</string>
     <string name="recovery_ans">Nervous system</string>
     <string name="recovery_ans_scale">%1$s on a scale of -10 to +10</string>
     <string name="recovery_feedback_1">much below usual</string>
@@ -16,14 +15,14 @@
     <string name="recovery_feedback_3">as usual</string>
     <string name="recovery_feedback_4">above usual</string>
     <string name="recovery_feedback_5">much above usual</string>
-    <string name="recovery_sleep">Sleep</string>
+    <string name="recovery_sleep">Sleep score</string>
     <string name="recovery_hrv">Heart rate variability</string>
     <string name="recovery_beat">Time between beats</string>
     <string name="recovery_breathing">Breathing</string>
     <string name="recovery_heart">Heart rate in the night</string>
     <string name="recovery_usual">usual %1$s</string>
-    <string name="recovery_advice_today">Today\'s advice</string>
-    <string name="recovery_advice_that_day">Advice of that day</string>
+    <string name="recovery_advice_today">The watch\'s advice for today</string>
+    <string name="recovery_advice_that_day">The watch\'s advice for that day</string>
     <string name="recovery_tip_sleep">Sleep</string>
     <string name="recovery_tip_exercise">Exercise</string>
     <string name="recovery_tip_energy">Energy</string>
@@ -99,6 +98,7 @@
     <string name="cardio_feedback_2_text">Enough training to hold your level.</string>
     <string name="cardio_feedback_3_text">You are building up; your fitness should improve.</string>
     <string name="cardio_feedback_4_text">Much more than usual lately; the risk of injury rises.</string>
+    <string name="cardio_none">No cardio load: the watch counts only workouts recorded with heart rate, and there were too few lately.</string>
     <string name="cardio_strain">Strain</string>
     <string name="cardio_tolerance">Tolerance</string>
     <string name="cardio_strain_line">Strain %1$d (daily load, last 7 days), tolerance %2$d (last 28 days)</string>

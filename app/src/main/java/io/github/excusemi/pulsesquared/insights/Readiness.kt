@@ -63,7 +63,7 @@ object Readiness {
     const val AWAKE_ZERO = 75
     const val LOAD_HIGH = 1.3f
     const val LOAD_MAX_PENALTY = 10
-    /** A part below this is worth naming in the why line. */
+    /** A part below this, and below its usual, is worth naming in the why line. */
     const val DRAG_BELOW = 60
 
     fun compute(nights: List<NightRow>, days: List<DayRow>, today: LocalDate): ReadinessResult {
@@ -90,8 +90,17 @@ object Readiness {
         val penalty = loadPenalty(days.firstOrNull { it.date == today.minusDays(1).toString() }?.cardioRatio)
         val score = (parts.sumOf { it.first * it.second }.toDouble() / parts.sumOf { it.first } - penalty).roundToInt().coerceIn(0, 100)
 
+        // A part is named only when it is low and also below its usual: the median of the earlier nights' same part.
+        fun usualOf(d: Drag): Int? = prior.mapNotNull { p ->
+            when (d) {
+                Drag.AWAKE -> p.awakeMin?.let(::awakePart)
+                Drag.STAGES -> stagesPart(p)
+                Drag.SLEEP_SCORE -> p.score?.coerceIn(0, 100)
+                Drag.HEAVY_DAY -> null
+            }
+        }.takeIf { it.isNotEmpty() }?.let(::median)
         val drag = listOfNotNull(awake?.let { Drag.AWAKE to it }, stages?.let { Drag.STAGES to it }, watchScore?.let { Drag.SLEEP_SCORE to it })
-            .filter { it.second < DRAG_BELOW }.minByOrNull { it.second }?.first
+            .filter { (d, v) -> v < DRAG_BELOW && usualOf(d).let { u -> u == null || v < u } }.minByOrNull { it.second }?.first
             ?: Drag.HEAVY_DAY.takeIf { penalty > 0 }
         return ReadinessResult.Score(score, asleep, usual, hr?.first, hr?.second, night.awakeMin, drag)
     }

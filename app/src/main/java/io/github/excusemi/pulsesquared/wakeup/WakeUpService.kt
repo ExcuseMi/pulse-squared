@@ -38,6 +38,13 @@ import timber.log.Timber
  * while ringing). It holds the process in the foreground and a wake lock, both bounded by the state's own limits
  * (the early window, the ringing cap, the 15-minute check). It stops itself when the alarm is idle or snoozed.
  */
+/**
+ * Whether the service's start looks at the phone in use now: a Tick, or a first start with no event in an awake check
+ * not yet asked (the app restarted). Pure.
+ */
+internal fun inUseAtStart(event: WakeEvent?, firstStart: Boolean, state: WakeState): Boolean =
+    event == WakeEvent.Tick || (firstStart && state is WakeState.AwakeCheck && state.asked == null && event == null)
+
 class WakeUpService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var controller: WakeUpController
@@ -68,7 +75,9 @@ class WakeUpService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val event = intent?.let(::eventOf)
-        if (event == WakeEvent.Tick) inUseSign()
+        // Started again in the awake check (the app restarted, an update): the phone in use now is looked at once,
+        // since no unlock was seen while the service was not running.
+        if (inUseAtStart(event, rendered == null, controller.state.value)) inUseSign()
         val state = if (event != null) controller.handle(event) else controller.state.value
         // Started as a foreground service: it must be in the foreground before anything else, also to stop at once.
         foreground(state)
@@ -358,7 +367,7 @@ class WakeUpService : Service() {
                 if (e.kind == EventKind.SLEEP_STARTED) controller.handle(WakeEvent.Asleep)
                 // In the window the phone's asleep ended (phone use, the watch's night read, a watch button, steps, the
                 // Sleep API's night segment): known awake, up on its own.
-                if (e.kind == EventKind.SLEEP_STOPPED && controller.state.value is WakeState.Early) {
+                if (e.kind == EventKind.SLEEP_STOPPED && WakeSigns.sleepStoppedIsSign(controller.state.value)) {
                     val basis = e.fields[io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.BASIS]?.value as? String
                     sign(strong = true, what = WakeSigns.awakeWhat(basis), kind = SignKind.AWAKE, now = true)
                 }
@@ -403,7 +412,7 @@ class WakeUpService : Service() {
         if (s !is WakeState.Checking && s !is WakeState.AwakeCheck && s !is WakeState.Early) return
         val power = getSystemService(android.os.PowerManager::class.java)
         val keyguard = getSystemService(android.app.KeyguardManager::class.java)
-        if (power?.isInteractive == true && keyguard?.isKeyguardLocked == false) sign(strong = true, what = "phone in use", kind = SignKind.PHONE_USE, now = true)
+        if (WakeSigns.phoneInUse(power?.isInteractive == true, keyguard?.isKeyguardLocked != false)) sign(strong = true, what = "phone in use", kind = SignKind.PHONE_USE, now = true)
     }
 
     private fun sign(strong: Boolean, watchButton: Boolean = false, what: String = "", kind: SignKind = SignKind.OTHER, now: Boolean = false) {
@@ -510,11 +519,11 @@ class WakeUpService : Service() {
                 .onFailure { Timber.w(it, "Wake-up: service not started") }.isSuccess
         }
 
-        /** The state needs the service: started when it is not running. */
-        fun ensure(context: Context) {
-            if (running) return
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeUpService::class.java).setAction(ACTION_SHOW)) }
-                .onFailure { Timber.w(it, "Wake-up: service not started") }
+        /** The state needs the service: started when it is not running. False: Android refused the start. */
+        fun ensure(context: Context): Boolean {
+            if (running) return true
+            return runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeUpService::class.java).setAction(ACTION_SHOW)) }
+                .onFailure { Timber.w(it, "Wake-up: service not started") }.isSuccess
         }
     }
 }

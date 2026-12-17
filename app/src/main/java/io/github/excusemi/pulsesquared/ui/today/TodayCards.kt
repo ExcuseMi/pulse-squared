@@ -183,8 +183,6 @@ internal fun HeartCard(
             modifier = Modifier.fillMaxWidth().testTag("today-hr-missed").padding(vertical = 4.dp))
         // The watch's cardio load of the last days, as one row of this card.
         CardioLoadRow(ui.days, today)
-        // The newest breathing exercise, as one row of this card.
-        io.github.excusemi.pulsesquared.ui.stats.BreathingRow(ui.breathing, today)
         // The newest blood oxygen reading of the last 24 hours, as one row of this card.
         io.github.excusemi.pulsesquared.ui.stats.BloodOxygenRow(ui.spo2, today)
     }
@@ -273,4 +271,17 @@ internal fun average(values: List<Float?>, @StringRes text: Int): String {
     val v = values.filterNotNull()
     if (v.isEmpty()) return stringResource(R.string.today_no_data)
     return stringResource(text, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(Math.round(v.average())))
+}
+
+/**
+ * The newest breathing exercise of the last 7 days as its own card, so it is easy to find: when, its length, and the
+ * time in each of the watch's zones. Nothing without one.
+ */
+@Composable
+internal fun BreathingCard(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate, reading: Boolean = false) {
+    b ?: return
+    SwCard(Modifier.testTag("today-breathing-card"), reading = reading) {
+        SectionLabel(stringResource(R.string.body_breathing), dot = Sw.colors.heart)
+        io.github.excusemi.pulsesquared.ui.stats.BreathingRow(b, today)
+    }
 }

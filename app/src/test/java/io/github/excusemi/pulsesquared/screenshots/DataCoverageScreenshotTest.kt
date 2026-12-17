@@ -96,14 +96,16 @@ class DataCoverageScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText("yesterday", substring = true).assertExists()
     }
 
-    // The Sleep tab: the watch's verdict with its Nightly Recharge level.
+    // The Sleep tab: the watch's verdict, without its level byte.
     private val night = NightRow("2026-11-24", score = 78, fellAsleep = "2026-11-23T23:10:00", wokeUp = "2026-11-24T07:00:00", totalMin = 450,
         rechargeStatus = 5, rechargeLevel = 62, ansCharge = 2.4f, ansFeedback = 4, hrv = 41, hrvBaseline = 38)
     private val toVerdict = { composeRule.onNodeWithTag("sleep-verdict").performScrollTo(); Unit }
 
     @Test fun sleepRechargeLevel() {
         snap("coverage_sleep_recharge", false, before = toVerdict) { SleepContent(listOf(night), today) }
-        composeRule.onNodeWithText("night recovery, level 62 of 100").assertExists()
+        // The level byte is not shown: its meaning is not known.
+        composeRule.onNodeWithText("night recovery").assertExists()
+        composeRule.onNodeWithText("level 62", substring = true).assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun sleepRechargeLevelDutch() =

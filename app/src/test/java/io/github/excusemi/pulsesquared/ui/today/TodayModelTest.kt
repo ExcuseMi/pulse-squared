@@ -77,9 +77,20 @@ class TodayModelTest {
             null, emptyList(), null, emptyList(), midnight.plusMinutes(n * 2L))
         // 00:10, five slots: the watch's low still spans the night before.
         assertNull(ui(5).hrMin); assertNull(ui(5).hrMax)
-        assertEquals(44, ui(15).hrMin); assertEquals(120, ui(15).hrMax)
+        // Today's slots with close neighbours give the low.
+        assertEquals(60, ui(15).hrMin); assertEquals(120, ui(15).hrMax)
         // No slots at all (measurement off): as the watch has them.
         assertEquals(44, ui(0).hrMin)
+    }
+
+    @Test fun aLoneDipIsNotTodaysLow() {
+        val t = now.toLocalDate().atTime(9, 0)
+        // Made-up values: 46 between 80 and 81, its only close neighbour untrusted; the watch's own low is that 46.
+        val slots = listOf(80, 46, 50, 81, 66, 64).mapIndexed { i, bpm -> HeartRateSlot(t.plusMinutes(i * 2L), bpm, if (i == 2) 25 else 75) } +
+            (0 until 20).map { HeartRateSlot(now.toLocalDate().atStartOfDay().plusMinutes(it * 2L), 70) }
+        val ui = TodayModel.of(HealthState(stepCounterData = StepCounterData.unavailable().copy(currentDaySteps = 10, h5600 = H5600HealthData(
+            heartRate = org.avmedia.gshockapi.model.HeartRateSummary(120, 46, 60), heartRateSlots = slots))), null, emptyList(), null, emptyList(), now)
+        assertEquals(64, ui.hrMin)
     }
 
     @Test fun lastNightIsTheNewest() {

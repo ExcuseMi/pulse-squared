@@ -53,7 +53,6 @@
     <string name="rules_only_when">Alleen als %1$s</string>
     <string name="rules_always_row">Voorwaarde toevoegen</string>
     <string name="rules_otherwise">Anders</string>
-    <string name="rules_otherwise_mid">anders</string>
     <string name="rules_always_mid">altijd</string>
     <string name="rules_add">Regel toevoegen</string>
     <string name="rules_rule">Regel</string>

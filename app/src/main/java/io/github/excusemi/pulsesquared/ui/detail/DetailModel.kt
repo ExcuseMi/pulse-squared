@@ -35,6 +35,9 @@ enum class Measure(@StringRes val title: Int, @StringRes val unit: Int, val nigh
     NIGHT_BREATHING(R.string.trend_night_breathing, R.string.trend_unit_breaths, nightly = true, lines = true),
     NIGHT_CHARGE(R.string.trend_night_charge, R.string.trend_unit_charge, nightly = true, lines = true);
 
+    /** A counter of the day that runs until midnight: its average leaves today out, as the stats do ([io.github.excusemi.pulsesquared.history.Trends.days]). */
+    val counter: Boolean get() = this == STEPS || this == ACTIVITY || this == ENERGY || this == DISTANCE
+
     @Composable
     fun color(): Color = when (this) {
         STEPS, ACTIVITY, ENERGY, DISTANCE -> Sw.colors.steps
@@ -140,6 +143,28 @@ object DetailModel {
 
     /** The mean of the days with a value; null without one. */
     fun average(v: List<DetailValue>): Float? = v.mapNotNull { it.value }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+
+    /**
+     * The period's average as its Trends card has it: for a day counter ([Measure.counter]) of a period that reaches
+     * [today], without today (its counter is still running, [averagedPeriod]); else of the period's days. Null when
+     * that leaves no day.
+     */
+    fun average(m: Measure, days: List<DayRow>, nights: List<NightRow>, p: DetailPeriod, today: LocalDate, u: DisplayUnits = DisplayUnits()): Float? =
+        averagedPeriod(m, p, today)?.let { average(values(m, days, nights, it, u)) }
+
+    /**
+     * The days [average] is of: [p]; for a day counter reaching [today], a preset range (week, month, ...) as many full
+     * days before today ([fullDays]), a custom range its own days before today. Null when that leaves no day.
+     */
+    fun averagedPeriod(m: Measure, p: DetailPeriod, today: LocalDate): DetailPeriod? = when {
+        !m.counter || p.to.isBefore(today) -> p
+        p.range != DetailRange.CUSTOM -> fullDays(p.days, today)
+        p.from.isBefore(today) -> p.copy(to = today.minusDays(1))
+        else -> null
+    }
+
+    /** The [n] full days before [today]. */
+    fun fullDays(n: Int, today: LocalDate): DetailPeriod = DetailPeriod(DetailRange.CUSTOM, today.minusDays(n.toLong()), today.minusDays(1))
 
     /** The oldest day the store has for [m]; null when it has none. */
     fun oldest(m: Measure, days: List<DayRow>, nights: List<NightRow>): LocalDate? = when {

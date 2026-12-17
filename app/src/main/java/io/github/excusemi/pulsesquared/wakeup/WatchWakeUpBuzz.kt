@@ -101,6 +101,15 @@ object WakeSigns {
 
     fun heartRose(base: Int, now: Int): Boolean = base > 0 && now - base >= HEART_RISE
 
+    /** The phone in use: screen on and unlocked. A screen on over the lock screen (a message lighting it) is no sign. */
+    fun phoneInUse(interactive: Boolean, locked: Boolean): Boolean = interactive && !locked
+
+    /**
+     * The phone's asleep ended (a SLEEP_STOPPED, also the Sleep API's night segment) is a sign only in the early window;
+     * the checks after the alarm wait for a direct sign (an answer, steps, a watch button, the phone in use).
+     */
+    fun sleepStoppedIsSign(s: WakeState): Boolean = s is WakeState.Early
+
     /**
      * The sign of a SLEEP_STOPPED in the early window, by its [basis]: what ended the phone's asleep ([AwakeSign], the
      * Sleep API's night segment or its readings).

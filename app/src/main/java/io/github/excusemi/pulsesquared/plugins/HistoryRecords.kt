@@ -89,6 +89,7 @@ object HistoryRecords {
         return out
     }
 
+    // hrMin stays the watch's raw day low in the raw records, as in the export; the screens' low is HourlyHeart's steady one.
     fun day(r: DayRow): DayRecord? = runCatching { LocalDate.parse(r.date) }.getOrNull()?.let { d ->
         DayRecord(d, r.steps, r.distanceM, r.kcal, r.activeMin, r.walkSec, r.runSec, r.hrRest, r.hrMin, r.hrMax, r.spo2, r.stairsUp, r.stairsDown,
             cycleSec = r.cycleSec, otherSec = r.otherSec)

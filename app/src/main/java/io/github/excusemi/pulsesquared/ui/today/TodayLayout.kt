@@ -43,6 +43,7 @@ data class TodayLayout(val cards: List<CardPlace>) {
 object TodayCards {
     const val STEPS = "steps"
     const val HEART = "heart"
+    const val BREATHING = "breathing"
     const val NIGHT = "night"
     const val DAY = "day"
     const val WORKOUT = "workout"
@@ -52,10 +53,16 @@ object TodayCards {
     const val INSIGHT = "insight"
 
     /** The app's own cards in their standard order: all shown, all full width. */
-    val STANDARD: List<String> = listOf(STEPS, HEART, NIGHT, DAY, WORKOUT, TIDE, TRENDS, TABLE, INSIGHT)
+    val STANDARD: List<String> = listOf(STEPS, HEART, BREATHING, NIGHT, DAY, WORKOUT, TIDE, TRENDS, TABLE, INSIGHT)
 
     /** Cards with a chart or a table that needs the width: never half. */
-    val FULL_ONLY: Set<String> = setOf(STEPS, HEART, DAY, TRENDS, TABLE, INSIGHT)
+    val FULL_ONLY: Set<String> = setOf(STEPS, HEART, BREATHING, DAY, TRENDS, TABLE, INSIGHT)
+
+    /**
+     * Cards that were a part of another card before: a saved layout that does not know one yet gets it right after that
+     * card, shown as that card is, so what was there stays in view. Any other new card waits hidden.
+     */
+    private val SPLIT_FROM: Map<String, String> = mapOf(BREATHING to HEART)
 
     /** The id of a plugin's card: the plugin, the person's own plugin inside it (if any) and the card. */
     fun plugin(plugin: String, userPlugin: String?, card: String): String = "plugin:" + listOfNotNull(plugin, userPlugin, card).joinToString("/")
@@ -77,7 +84,10 @@ object TodayCards {
             val known = base.map { it.id }.toSet()
             return TodayLayout(base + available.filter { it !in known }.distinct().map { CardPlace(it, shown = false) })
         }
-        val base = stored
+        val base = TodayLayout(stored.cards.flatMap { c ->
+            listOf(c) + SPLIT_FROM.filter { (part, from) -> from == c.id && part in available && stored.cards.none { it.id == part } }
+                .map { (part, _) -> CardPlace(part, shown = c.shown) }
+        })
         val known = base.cards.map { it.id }.toSet()
         return TodayLayout(base.cards + available.filter { it !in known }.distinct().map { CardPlace(it, shown = false) })
     }

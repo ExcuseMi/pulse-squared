@@ -97,6 +97,16 @@ sealed interface WakeState {
 val WakeState.inAwakeHour: Boolean get() = this is WakeState.AwakeCheck ||
     (this as? WakeState.Buzzing)?.awakeUntil != null || (this as? WakeState.Ringing)?.awakeUntil != null
 
+/** The service must run for this state: it rings, or watches for signs of being up. */
+val WakeState.needsService: Boolean get() = this is WakeState.Early || this is WakeState.Buzzing || this is WakeState.Ringing ||
+    this is WakeState.Checking || this is WakeState.AwakeCheck
+
+/** What a kept state does when the app starts again with no service running ([WakeUpMachine.resume]). */
+sealed interface Resume {
+    data object None : Resume
+    data object Restart : Resume
+}
+
 /** The state that is kept: what the alarm does now, and the last alarm that rang (it never rings twice). */
 data class Wake(val state: WakeState = WakeState.Idle, val lastFired: Instant? = null)
 
@@ -381,6 +391,24 @@ class WakeUpMachine(
             if (at <= alarm + EXPIRE) return null
             val up = (w.state as? WakeState.Checking)?.firstSign ?: (w.state as? WakeState.AwakeCheck)?.firstSign
             return Step(w.copy(state = WakeState.Idle), WakeUpRecord(alarm, up))
+        }
+
+        /**
+         * A kept state with no service running (a new process after an update, a crash or a reboot): whether its service
+         * starts again to watch for signs of being up ([Resume.Restart]). Only the silent states that watch do: the early
+         * window before the alarm, the check after the watch woke you, and the awake check not yet asked (unless its
+         * deadline passed more than [STALE] ago). Their start shows no ringing, and their next tick at most asks or ends.
+         * Every other state keeps its own alarms (the fire, the snooze, the backup tick) and the [EXPIRE] rule. Pure.
+         */
+        fun resume(w: Wake, running: Boolean, at: Instant): Resume {
+            if (running) return Resume.None
+            val silent = when (val s = w.state) {
+                is WakeState.Early -> at < s.alarm
+                is WakeState.Checking -> s.byWatch
+                is WakeState.AwakeCheck -> s.asked == null && at <= deadline(s)!! + STALE
+                else -> false
+            }
+            return if (silent) Resume.Restart else Resume.None
         }
 
         /** The quiet stretch of [s] ends with room for a whole answer before the hour ends: it may ask. */

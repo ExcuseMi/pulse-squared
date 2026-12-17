@@ -93,9 +93,9 @@ Android weigert een update die met een andere sleutel is ondertekend, ook via Ob
   mag installeren ("Onbekende apps installeren"): sta dat toe. De foss-versie heeft geen eigen updater.
 
 ## Je horloge toevoegen
-1. Tik in Pulse Squared op "Hoe zet je het horloge in koppelmodus" en vul het 4-cijferige modulenummer van de
-   achterkant van het horloge in. Voor de GBX-H5600 toont de app dan de stappen op het horloge; voor elk model opent
-   "Handleiding openen" de handleiding van Casio.
+1. Tik in Pulse Squared op "Hoe zet je het horloge in koppelmodus". De app toont de stappen voor de GBX-H5600. Voor
+   een ander model vul je het 4-cijferige modulenummer van de achterkant van het horloge in en tik je op "Handleiding
+   openen" voor de handleiding van Casio.
 2. Staat het horloge in koppelmodus, tik dan op "Horloge toevoegen" en kies het horloge in de lijst van Android.
 3. Het horloge verbreekt de eerste verbinding één keer. Komt het niet terug, verbind dan één keer vanaf het horloge;
    de app laat zien hoe.

@@ -157,6 +157,15 @@ internal fun cardioWord(feedback: Int?): Int? = when (feedback) {
     else -> null
 }
 
+/**
+ * No cardio load at all: strain and tolerance both 0. The watch counts only workouts recorded with heart rate, so its
+ * word and status say nothing then; one line says so instead.
+ */
+internal fun cardioNone(d: DayRow): Boolean = d.cardioStrain == 0 && d.cardioTolerance == 0
+
+/** The watch's word of [d] as the charts show it: null without a day or without any load ([cardioNone]). */
+internal fun cardioShownFeedback(d: DayRow?): Int? = d?.takeUnless(::cardioNone)?.cardioFeedback
+
 /** The load status with one decimal, at most 9.9. */
 internal fun cardioStatusText(v: Float, locale: java.util.Locale): String = String.format(locale, "%.1f", (kotlin.math.floor(v * 10f + 0.5f) / 10f).coerceAtMost(9.9f))
 
@@ -174,6 +183,15 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
     }
     val label = runCatching { LocalDate.parse(d.date) }.getOrNull()?.takeIf { it != today }
         ?.let { stringResource(R.string.today_cardio_of, StatText.date(it, locale)) } ?: stringResource(R.string.stats_load_title)
+    if (cardioNone(d)) {
+        Column(Modifier.testTag("today-cardio")) {
+            // An earlier day's word still says which day it is.
+            if (d.date != today.toString()) Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("today-cardio-date"))
+            Text(stringResource(R.string.cardio_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     Column(Modifier.testTag("today-cardio")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -190,8 +208,9 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
 }
 
 /**
- * The newest breathing exercise as one row: when, its total time, and under it the time in each of the watch's zones.
- * Nothing when the watch sent none.
+ * The newest breathing exercise as one row of its card ([io.github.excusemi.pulsesquared.ui.today.BreathingCard]): the
+ * day ("Today" or its date), the time, its length, and under it the time in each of the watch's zones. Nothing when the
+ * watch sent none.
  */
 @Composable
 fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate) {
@@ -199,7 +218,7 @@ fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, tod
     val locale = LocalConfiguration.current.locales[0]
     val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(b.at.hour, b.at.minute, hour24(), locale)
     val day = b.at.toLocalDate()
-    val label = if (day == today) stringResource(R.string.body_breathing) else stringResource(R.string.today_breathing_of, StatText.date(day, locale))
+    val label = if (day == today) stringResource(R.string.today) else StatText.date(day, locale)
     fun m(sec: Int?) = io.github.excusemi.pulsesquared.history.BreathingShown.minutes(sec, locale)
     Column(Modifier.testTag("today-breathing")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

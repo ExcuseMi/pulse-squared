@@ -57,7 +57,6 @@
     <string name="rules_only_when">Only when %1$s</string>
     <string name="rules_always_row">Add a condition</string>
     <string name="rules_otherwise">Otherwise</string>
-    <string name="rules_otherwise_mid">otherwise</string>
     <string name="rules_always_mid">always</string>
     <string name="rules_add">Add a rule</string>
     <string name="rules_rule">Rule</string>

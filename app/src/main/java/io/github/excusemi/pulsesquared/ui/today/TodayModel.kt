@@ -164,7 +164,9 @@ object TodayModel {
             hrNow = hrNow,
             hrNowAtMs = sample?.atMs,
             hrRest = h?.heartRate?.restingBpm ?: stored?.hrRest,
-            hrMin = (h?.heartRate?.minBpm ?: stored?.hrMin)?.takeIf { enoughToday },
+            // The day's low: the lowest of today's values that has a close neighbour (a lone dip is a sensor slip), else the watch's.
+            hrMin = (io.github.excusemi.pulsesquared.history.HourlyHeart.steadyLowest(slots.filter { it.time.toLocalDate() == now.toLocalDate() && !it.time.isAfter(now) })?.bpm
+                ?: h?.heartRate?.minBpm ?: stored?.hrMin)?.takeIf { enoughToday },
             hrMax = (h?.heartRate?.maxBpm ?: stored?.hrMax)?.takeIf { enoughToday },
             slots = slots,
             battery = battery?.takeIf { it in 0..100 },

@@ -19,6 +19,7 @@ data class DayRow(
     /** No longer written (the watch's still seconds mean nothing as a time) nor read; the column stays, no migration. */
     val stillSec: Int? = null,
     val hrRest: Int? = null,
+    /** The watch's own day low, raw (a lone dip included); screens and health.hr_curve_min use HourlyHeart's steady low. */
     val hrMin: Int? = null,
     val hrMax: Int? = null,
     val spo2: Int? = null,

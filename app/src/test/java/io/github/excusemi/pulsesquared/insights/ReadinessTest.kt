@@ -93,6 +93,27 @@ class ReadinessTest {
         assertEquals("Slept 7 h 30, resting HR normal, awake 60 min.", InsightText().readinessWhy(r))
     }
 
+    @Test fun aLowScoreAboveTheUsualIsNotNamed() {
+        // Earlier scores around 45: a 57 is under 60 but above the usual, so not called low.
+        val prior = before(today).mapIndexed { i, n -> n.copy(score = 40 + i % 3 * 5) }
+        assertNull(score(prior + night(today, score = 57)).drag)
+    }
+
+    @Test fun aLowScoreBelowTheUsualIsNamed() {
+        // Earlier scores 80: a 57 is low and below the usual.
+        assertEquals(Drag.SLEEP_SCORE, score(before(today) + night(today, score = 57)).drag)
+    }
+
+    @Test fun muchTimeAwakeButLessThanUsualIsNotNamed() {
+        val prior = before(today).map { it.copy(awakeMin = 70) }
+        assertNull(score(prior + night(today, awake = 60)).drag)
+    }
+
+    @Test fun muchTimeAwakeEqualToUsualIsNotNamed() {
+        val prior = before(today).map { it.copy(awakeMin = 60) }
+        assertNull(score(prior + night(today, awake = 60)).drag)
+    }
+
     @Test fun aHeavyDayBeforeTakesOffPoints() {
         val plain = score(before(today) + night(today))
         val heavy = score(before(today) + night(today), listOf(day(today.minusDays(1), cardioRatio = 1.7f)))

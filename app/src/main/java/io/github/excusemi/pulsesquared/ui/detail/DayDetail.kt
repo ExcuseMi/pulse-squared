@@ -43,7 +43,10 @@ internal fun DayDetail(date: LocalDate, days: List<DayRow>, nights: List<NightRo
     val night = NightEvening.byEvening(nights)[date]
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("detail-day-open"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (day == null && night == null) EmptyLine(stringResource(R.string.today_nothing_read_for_day))
-        day?.let { d -> dayLines(d).forEach { (k, v) -> StatRow(k, v) } }
+        // The day's low as on Today: of the values with a close neighbour when the day's samples are stored, else the watch's.
+        val steadyLow = io.github.excusemi.pulsesquared.history.HourlyHeart.dayLow(
+            slots.filter { it.date == date.toString() }.map { io.github.excusemi.pulsesquared.history.HrPoint(it.minute.toLong(), it.bpm, it.reliability) })
+        day?.let { d -> dayLines(d.copy(hrMin = steadyLow ?: d.hrMin)).forEach { (k, v) -> StatRow(k, v) } }
         val dayHours = hours.filter { it.date == date.toString() }
         if (dayHours.any { it.steps != null }) {
             Text(stringResource(R.string.today_steps_per_hour), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

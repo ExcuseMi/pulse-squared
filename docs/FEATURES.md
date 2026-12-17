@@ -35,7 +35,8 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Night recovery and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
 - Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
-- Quiet night: no reads, writes or time sync from the start of the night until the night is read.
+- Quiet night: no reads, writes or time sync from the start of the night until the night is read, except an hourly
+  check of the watch's wake-up alarms.
 
 ## Routines
 <img src="gallery/routines_v2_list.png" alt="Routines" width="260">
@@ -58,7 +59,8 @@ check confirmed or missed, a phone notification, an ntfy message, a new email, h
 plugin triggers (the Weather plugin: rain starts soon).
 
 **Actions:** buzz the watch, send a message to the watch, set watch settings, ring the phone, show a phone notification,
-send a message (see below), Home Assistant and plugin actions.
+send a message (see below), flashlight, play or pause, next or previous track, take a photo, save a waypoint, Home
+Assistant and plugin actions. All are steps of any routine.
 
 **Ideas:** calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
 messages, new email, messages from a plugin; plugins can add their own.
@@ -68,7 +70,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Light: auto light, light duration.
 - Profile and goals: height, weight, birth date, sex, energy unit, wrist, wear detection.
 - Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor always, in workouts or off.
-- Step goal, step reminder, monthly running goal (distance and time), breathing exercise length.
+- Step goal, step reminder, monthly running goal (distance and time), breathing exercise length (2 to 20 min).
 - Workout list on the watch: which sports, in which order.
 - Watch functions: drag to reorder.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
@@ -76,12 +78,14 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
 - Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright), awake check, log of mornings.
 - Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice.
-- Time sync with the phone, accuracy and when it was last set.
+- Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
 - Sunrise and sunset: the phone's place sent at each time sync.
 - Tide: next 30 hours, waves, swell and wind (Open-Meteo); tide ports and mode sent to the watch on the GBX-H5600.
 - Watch button: actions on a press (find phone, routines, plugins).
 - Settings changed while the watch is away wait for its next connection.
+- While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
+  notifications still go through.
 
 ## Messages and notifications
 - Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
@@ -101,17 +105,21 @@ messages, new email, messages from a plugin; plugins can add their own.
 ## Connections and plugins
 <img src="gallery/js_plugins_list.png" alt="Plugins" width="260">
 - Home Assistant: each watch as an MQTT device (sensors, settings as controls, notifications, button trigger), history, dashboard.
-- Health Connect: writes steps, heart rate, sleep with stages, blood oxygen, breathing and workouts with routes.
+- Health Connect: writes steps, heart rate, resting heart rate, sleep with stages, blood oxygen, breathing, workouts
+  with distance, energy and routes, and food entries from plugins.
 - TRMNL: pushes watch values to an e-paper display through a webhook.
 - Tasker: events, states and actions for Tasker, MacroDroid and Automate.
 - Workout routes: the route map on a workout and during one.
-- JavaScript plugins: your own or from public GitHub repositories, each with its own permissions; new ones install off.
+- JavaScript plugins: from the official plugin repository (a switch, on by default) or public GitHub repositories
+  you add, each with its own permissions; new ones install off.
 
 ## Data and privacy
 - Health history, workouts and settings stay on the phone; no account.
 - Export history or workouts as CSV or JSON; one workout as GPX, TCX, FIT or CSV.
-- Back up and restore to a file: history, settings, your plugins; passwords and tokens left out.
-- Android backup leaves out passwords and tokens.
+- Back up and restore to a file: history, settings, your plugins, without passwords and tokens; or a full backup
+  locked with a password that holds them too.
+- Android backup (when on) holds the health history and settings and leaves out passwords and tokens. Private
+  calendar links are in it; the app drops them after a restore.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
 - Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update.
 

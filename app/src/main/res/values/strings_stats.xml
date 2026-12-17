@@ -10,7 +10,7 @@
     </plurals>
     <string name="stats_distance_per_day">Distance per day</string>
     <string name="stats_active_per_day">Active time per day</string>
-    <string name="stats_energy_per_day">Energy per day</string>
+    <string name="stats_energy_per_day">Energy per day (rest included)</string>
     <plurals name="stats_needs_days">
         <item quantity="one">needs %1$d day</item>
         <item quantity="other">needs %1$d days</item>

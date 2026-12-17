@@ -13,6 +13,7 @@
     <string name="wr_leave">Laat zoals het is</string>
     <string name="wr_leave_row">Laat %1$s zoals het is</string>
     <string name="wr_now">Nu: %1$s</string>
+    <string name="wr_now_no_rule">geen regel geldt</string>
     <string name="wr_now_off">Uit: er wordt nu niets gezet</string>
     <string name="wr_now_nothing">Zet nu niets</string>
     <string name="wr_last">Laatst: %1$s</string>

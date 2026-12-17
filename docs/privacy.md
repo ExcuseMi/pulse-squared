@@ -1,13 +1,14 @@
-# Privacy policy (draft)
+# Privacy policy
 
 Pulse Squared (`io.github.excusemi.pulsesquared`), an open-source Android app for Casio H5600 watches.
 Developer: ExcuseMi. Contact: [GitHub issues](https://github.com/ExcuseMi/pulse-squared/issues).
-Last changed: 2026-12-10.
+Last changed: 2026-12-17.
 
 ## In short
 - No account, no ads, no analytics, no crash reporting.
 - The developer receives no data from the app and runs no server for it.
-- Health data, workouts, sleep, settings and phone notifications stay on your phone and your watch.
+- Health data, workouts, sleep, settings and phone notifications stay on your phone and your watch, and in Android's
+  own backup to your Google account when you have that on.
 
 ## What the app handles, and where it stays
 | Data | Used for | Where |
@@ -35,15 +36,16 @@ Last changed: 2026-12-10.
 Like any internet service, these see your IP address. Their own privacy policies apply.
 
 ## Only when you set it up
-Home Assistant, MQTT, ntfy, Telegram, Nextcloud Talk, email, TRMNL, Health Connect, Tasker, private calendar links
-and plugins send or receive only what you configure, to the server or account you enter. Plugins are JavaScript from
-the official plugin repository or a GitHub repository you add; each is off until you turn it on and shows the
-permissions it asks for. An MQTT connection is only encrypted when you choose an ssl:// or wss:// address.
+Home Assistant, MQTT, ntfy, Telegram, Nextcloud Talk, email, web links, TRMNL, Health Connect, Tasker, private
+calendar links and plugins send or receive only what you configure, to the server or account you enter. Plugins are
+JavaScript from the official plugin repository or a GitHub repository you add; each is off until you turn it on and
+shows the permissions it asks for. An MQTT connection is only encrypted when you choose an ssl:// or wss:// address.
 
 ## Storage, backup and deletion
 - Everything is stored in the app's private storage on the phone.
-- Android's own backup and device transfer may copy the app's data to your Google account when you have that on;
-  passwords and tokens are left out.
+- Android's own backup and device transfer may copy the app's data, the health history included, to your Google
+  account when you have that on; passwords and tokens are left out. Private calendar links are in it; the app drops
+  them at the first start after a restore.
 - Export and backup files are made only when you ask, and go where you save them.
 - Delete a watch's data or a plugin's data in the app, or delete everything by clearing the app's storage or
   uninstalling. There is nothing for the developer to delete: the developer holds no data.

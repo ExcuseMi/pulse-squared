@@ -306,7 +306,8 @@ fun TodayContent(
         }
         // The cards as this watch's layout has them: the order, the hidden ones left out, two half cards side by side.
         val pluginsById = pluginCards.associateBy { TodayCards.plugin(it.plugin, it.card.userPlugin, it.card.id) }
-        val available = TodayCards.STANDARD.filter { it != TodayCards.TIDE || tide != null } + pluginsById.keys
+        // Breathing only with an exercise of the last 7 days ([io.github.excusemi.pulsesquared.history.BreathingShown.SHOWN_DAYS]).
+        val available = TodayCards.STANDARD.filter { (it != TodayCards.TIDE || tide != null) && (it != TodayCards.BREATHING || ui.breathing != null) } + pluginsById.keys
         val fullOnly: (String) -> Boolean = { id ->
             id in TodayCards.FULL_ONLY || pluginsById[id]?.card?.blocks?.any { it is io.github.excusemi.pulsesquared.plugin.api.UiBlock.Chart } == true
         }
@@ -324,6 +325,7 @@ fun TodayContent(
                 TodayCards.STEPS -> StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual)
                 TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now, hrSensor?.id), gapBy = hrBy, missed = hrMissed,
                     nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today, reading = ui.readingLifeLog)
+                TodayCards.BREATHING -> BreathingCard(ui.breathing, today, reading = ui.readingLifeLog)
                 TodayCards.NIGHT -> NightTile(ui, today, now, readiness, onOpenSleep, half)
                 TodayCards.DAY -> DayCard(ui.activity)
                 TodayCards.WORKOUT -> LastWorkoutCard(ui, miles, onOpenActivities, half)

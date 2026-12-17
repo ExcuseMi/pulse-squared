@@ -16,6 +16,10 @@
     <string name="rp_unfinished">Niet af: een waarde te kiezen</string>
     <string name="rp_group_broken">%1$s, %2$d werkt niet</string>
     <string name="rp_search">Zoek in routines</string>
+    <plurals name="rp_show_group">
+        <item quantity="one">%1$d routine tonen</item>
+        <item quantity="other">%1$d routines tonen</item>
+    </plurals>
     <string name="rp_new">Nieuwe routine</string>
     <string name="rp_new_sub">Kies wat hem start</string>
     <string name="rp_ideas">Ideeën</string>

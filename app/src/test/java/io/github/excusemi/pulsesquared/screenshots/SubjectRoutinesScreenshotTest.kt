@@ -37,7 +37,9 @@ class SubjectRoutinesScreenshotTest : ScreenshotTest() {
     @Test fun theMovedHeartRateRoutineShowsItsCases() {
         composeRule.setContent { hrPage() }
         composeRule.onAllNodesWithText("Heart rate sensor", substring = true).assertCountEquals(2)
-        composeRule.onAllNodesWithText(str(R.string.rules_otherwise), substring = true, ignoreCase = true).assertCountEquals(2)
+        // The Otherwise row; the Now line says that no rule holds.
+        composeRule.onAllNodesWithText(str(R.string.rules_otherwise), substring = true, ignoreCase = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("(${str(R.string.wr_now_no_rule)})", substring = true).assertCountEquals(1)
     }
 
     /** Each subject's page offers its ready-made ones and its own setting to make one with. */

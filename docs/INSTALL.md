@@ -91,9 +91,9 @@ Android refuses an update that is signed with another key, also through Obtainiu
   apps ("Install unknown apps"): allow it. The foss version has no updater of its own.
 
 ## Add your watch
-1. In Pulse Squared tap "How to put the watch in pairing mode" and enter the 4-digit module number from the back of
-   the watch. For the GBX-H5600 the app then shows the steps on the watch; for every model "Open the manual" opens
-   Casio's manual.
+1. In Pulse Squared tap "How to put the watch in pairing mode". The app shows the steps for the GBX-H5600. For
+   another model, enter the 4-digit module number from the back of the watch and tap "Open the manual" for Casio's
+   manual.
 2. With the watch in pairing mode, tap "Add a watch" and choose the watch in Android's list.
 3. The watch drops its first connection once. If it does not come back, connect once from the watch; the app shows
    how.

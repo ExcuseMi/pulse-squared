@@ -123,7 +123,7 @@ class WakeUpController(
             _state.value = new.state
         }
         val s = new.state
-        if (s is WakeState.Early || s is WakeState.Buzzing || s is WakeState.Ringing || s is WakeState.Checking || s is WakeState.AwakeCheck) port.keepRunning()
+        if (s.needsService) port.keepRunning()
         val oldSnooze = (old.state as? WakeState.Snoozed)?.until
         val newSnooze = (s as? WakeState.Snoozed)?.until
         if (oldSnooze != newSnooze) port.snoozeAlarm(newSnooze)

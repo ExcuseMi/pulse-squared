@@ -86,7 +86,7 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
         val name = say?.group(g.group) ?: g.group.id
         Column(Modifier.testTag(routineGroupTag(g.group.id))) {
             SectionLabel(if (g.broken > 0) stringResource(R.string.rp_group_broken, name, g.broken) else name, Modifier.padding(top = 4.dp, bottom = 8.dp), action = {
-                LabelAction(if (open) stringResource(R.string.hide) else stringResource(R.string.when_show_count, g.rows.size), {
+                LabelAction(if (open) stringResource(R.string.hide) else androidx.compose.ui.res.pluralStringResource(R.plurals.rp_show_group, g.rows.size, g.rows.size), {
                     closed = if (g.group.id in closed) closed - g.group.id else closed + g.group.id
                     RoutineGroupsClosed.write(context, closed)
                 })

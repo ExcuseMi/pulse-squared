@@ -24,6 +24,8 @@
     <string name="today_resting_and_highest_hr">Heart rate: range and resting</string>
     <string name="today_hr_band_legend">Band: lowest to highest. Line: resting.</string>
     <string name="today_average">%1$s avg</string>
+    <!-- A trend with only today's value so far (no full day to average): that value, e.g. "1,200 today". -->
+    <string name="today_value_today">%1$s today</string>
     <string name="today_rest_average">%1$s rest avg</string>
     <string name="today_no_data">no data</string>
     <string name="today_close">Close</string>
@@ -104,7 +106,6 @@
     <string name="today_goal_line">Goal: %1$s in a row, reached on %2$s</string>
     <string name="today_goal_line_row">Goal: %1$s in a row</string>
     <string name="today_goal_line_reached">Goal reached on %1$s</string>
-    <string name="today_breathing_of">Breathing exercise of %1$s</string>
     <string name="today_breathing_zones">Optimal %1$s, very good %2$s, good %3$s</string>
     <string name="today_cardio_of">Cardio load of %1$s</string>
     <string name="today_chip_off">Off</string>
@@ -130,6 +131,7 @@
     <string name="today_card_insight">Week insight</string>
     <string name="today_card_steps_line">Steps, goal and steps per hour</string>
     <string name="today_card_heart_line">Heart rate now and through the day</string>
+    <string name="today_card_breathing_line">Your newest breathing exercise, if there was one in the last 7 days</string>
     <string name="today_card_night_line">Last night\'s sleep and score</string>
     <string name="today_card_day_line">How your day was spent</string>
     <string name="today_card_workout_line">Your newest workout</string>

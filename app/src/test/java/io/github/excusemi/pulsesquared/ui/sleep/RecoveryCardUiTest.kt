@@ -45,7 +45,8 @@ class RecoveryCardUiTest {
         rule.onNodeWithText("41 ms").assertExists()
         rule.onNodeWithText("usual 38 ms").assertExists()
         rule.onNodeWithText("below usual").assertExists()
-        rule.onNodeWithText("TODAY'S ADVICE").assertExists()
+        // The heading says the advice is the watch's (shown in capitals).
+        rule.onNodeWithText("THE WATCH'S ADVICE FOR TODAY").assertExists()
         // The tips show under Advice, no tap needed.
         rule.onNodeWithText("Go to bed a little earlier and keep regular bedtimes.").assertExists()
         rule.onNodeWithText("An excellent day for training.").assertExists()

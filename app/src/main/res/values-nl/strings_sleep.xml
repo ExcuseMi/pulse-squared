@@ -82,8 +82,8 @@
     <string name="sleep_usual_less_sleep">%1$s minder slaap</string>
     <string name="sleep_usual_score_higher">score %1$d hoger</string>
     <string name="sleep_usual_score_lower">score %1$d lager</string>
-    <string name="sleep_usual_mixed_more">Meer slaap dan normaal (%1$s), maar score %2$d lager</string>
-    <string name="sleep_usual_mixed_less">Minder slaap dan normaal (%1$s), maar score %2$d hoger</string>
+    <string name="sleep_usual_mixed_more">%1$s meer slaap dan normaal, maar score %2$d lager</string>
+    <string name="sleep_usual_mixed_less">%1$s minder slaap dan normaal, maar score %2$d hoger</string>
     <!-- Out of bed after the alarm -->
     <string name="sleep_out_of_bed_line">Uit bed %1$s, %2$d min na de wekker</string>
     <plurals name="sleep_out_of_bed_snoozes">

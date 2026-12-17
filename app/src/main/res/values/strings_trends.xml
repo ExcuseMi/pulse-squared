@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="trend_energy_per_day">Energy per day</string>
+    <string name="trend_energy_per_day">Energy per day (rest included)</string>
     <string name="trend_distance_per_day">Distance per day</string>
     <string name="trend_sleep_score_per_night">Sleep score per night</string>
     <string name="trend_night_heart">Heart rate in the night</string>

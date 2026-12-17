@@ -16,6 +16,7 @@ object HistoryExport {
 
     /** Three tables in one file, each led by a "# name" line and its header, a blank line between them. */
     fun csv(days: List<DayRow>, hours: List<HourRow>, nights: List<NightRow>): String = buildString {
+        // hrMin is the watch's raw day low, a lone dip included; the screens show HourlyHeart's steady low.
         table("days", DAY_COLS, days.map { listOf(it.date, it.steps, it.stepGoal, it.distanceM, it.kcal, it.activeMin, it.walkSec, it.runSec, it.cycleSec, it.otherSec, it.hrRest, it.hrMin, it.hrMax, it.spo2, it.stairsUp, it.stairsDown, it.cardioRatio, it.cardioStrain, it.cardioTolerance, it.cardioFeedback, it.stepReminders) })
         append('\n')
         table("hours", HOUR_COLS, hours.map { listOf(it.date, it.hour, it.steps, it.hr, it.kcal) })

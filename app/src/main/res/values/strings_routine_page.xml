@@ -17,6 +17,11 @@
     <string name="rp_unfinished">Not finished: a value to pick</string>
     <string name="rp_group_broken">%1$s, %2$d not working</string>
     <string name="rp_search">Search routines</string>
+    <!-- Link next to a closed group's name: opens the group -->
+    <plurals name="rp_show_group">
+        <item quantity="one">Show %1$d routine</item>
+        <item quantity="other">Show %1$d routines</item>
+    </plurals>
     <string name="rp_new">New routine</string>
     <string name="rp_new_sub">Pick what starts it</string>
     <string name="rp_ideas">Ideas</string>

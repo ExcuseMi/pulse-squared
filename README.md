@@ -6,8 +6,8 @@ Android app for G-Shock H5600 watches: health data, workouts, sleep, routines an
 
 **Watches:** DW-H5600, GBX-H5600, GM-H5600. Other models are refused.
 
-**Status:** still in the testing phase. Things may break or change between versions. Made for my own watch, shared as
-is. No support, no feature requests. Found a bug? Report it in
+**Status:** made for my own watch and shared as is. Things may still change between versions. No support, no feature
+requests. Found a bug? Report it in
 [issues](https://github.com/ExcuseMi/pulse-squared/issues).
 
 **Support the app:** Pulse Squared is for G-Shock watches that track your health and stay connected to your phone
@@ -50,7 +50,8 @@ More: [features](docs/FEATURES.md), [screens](docs/gallery/README.md).
 
 ## Install
 Step by step, with what to do when Android blocks the install: [install guide](docs/INSTALL.md)
-([Nederlands](docs/INSTALL.nl.md)). Needs Android 8 or newer.
+([Nederlands](docs/INSTALL.nl.md)). Needs Android 8 or newer and a phone with Bluetooth LE, an accelerometer and a
+proximity sensor.
 
 - Recommended: [Obtainium](https://obtainium.imranr.dev/); the guide has a one-tap link. It installs and updates.
 - Or download the APK from [Releases](https://github.com/ExcuseMi/pulse-squared/releases) and open it from the Files
@@ -63,18 +64,23 @@ Each release has two APKs with the same key, so you can switch without reinstall
   location comes from Android itself; driving is Android Auto only and sleep detection is not in it.
 
 Signing certificate SHA-256: `eec0c753e1e40a4ed27792936e7056b065db3d8d4c5948c6eed0c4ce9c9cc353`
-([how to check](docs/INSTALL.md#check-that-the-apk-is-genuine)).
+([how to check](docs/INSTALL.md#check-that-the-apk-is-genuine)). The `testing` pre-release has the same package name
+and key, so it installs over a release.
 
 ## Privacy
-No analytics, no crash reporting, no account. Health data stays on the phone. The public build contacts:
+No analytics, no crash reporting, no account. Health data stays on the phone and the watch. Android's own backup
+copies the app's data, the health history included, to your Google account when you have that backup on; passwords and
+tokens are left out. The public build contacts:
 - GitHub: updates, the plugin list, a check for newer watch definitions.
-- Open-Meteo: tide, surf and wind, with your location, only when those are on.
+- Open-Meteo: tide, surf and wind, with your position rounded to about 1 km, and the place name you type when you
+  search a place. Only when those are on.
 - OpenStreetMap: map tiles for workout routes and place maps.
 - Time servers (time.cloudflare.com, time.google.com, pool.ntp.org): the watch's time.
 - Google Play services: location and activity for phone events (not in the foss APK).
 - Android's place lookup (Geocoder, on most phones a Google service): an address you type for Home or an area, the
   town for `{near}` and where the watch was last seen.
-- Only what you set up yourself: Home Assistant, MQTT, ntfy, Telegram, TRMNL, email, plugins.
+- Only what you set up yourself: Home Assistant, MQTT, ntfy, Telegram, Nextcloud Talk, TRMNL, email, web links,
+  calendar links, plugins.
 
 Permissions:
 - Bluetooth and companion device: find the watch and stay connected.
@@ -91,9 +97,18 @@ Permissions:
 - Battery unrestricted: keeps phone GPS workouts and the watch link running with the screen off; offered during a
   phone GPS workout and on the Permissions page.
 - Run Tasker tasks: only for the Tasker plugin's action that starts a Tasker task.
-- Install packages: the built-in updater (not in the foss APK).
+- Install packages: the built-in updater (not in the foss APK). After you tap Install update, Android 12 and newer
+  may install without a second confirm.
+- Storage, on Android 9 and older only: saves the photo of Watch button > Take a photo to the gallery.
+- Given by Android at install, never asked: internet, vibrate, start at boot, change audio settings (the volume of
+  the wake-up alarm and find my phone), set an alarm in the phone's clock app.
+- Do Not Disturb access: in the manifest but never asked. The app only reads whether Do Not Disturb is on, which
+  needs no grant.
 
-More: [Data and privacy](docs/FEATURES.md#data-and-privacy).
+While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
+notifications still go through.
+
+More: [Data and privacy](docs/FEATURES.md#data-and-privacy), [privacy policy](docs/privacy.md).
 
 ## Credits and licence
 Apache License 2.0 ([LICENSE](LICENSE)). Built on Ivo Zivkov's [GShockAPI](https://github.com/izivkov/GShockAPI) (MIT),

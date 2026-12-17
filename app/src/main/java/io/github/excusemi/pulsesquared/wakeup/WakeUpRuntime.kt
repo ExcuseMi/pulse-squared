@@ -11,6 +11,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.format.DateFormat
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.EntryPointAccessors
@@ -71,6 +72,40 @@ object WakeUpRuntime {
         if (c.handle(WakeEvent.Expire) !is WakeState.Idle) return
         AppLog.log(LogSource.App, "Wake-up: ${old::class.simpleName} of the ${old.alarm?.let { clock(app, it) }} alarm was left over, set to idle")
         io.github.excusemi.pulsesquared.hrsensor.HrSensor.apply(app)
+    }
+
+    /** When [resume] last tried to start the service (elapsed realtime): near-simultaneous calls try (and log) once. */
+    private const val RESUME_GAP_MS = 10_000L
+    private var resumedAt = -RESUME_GAP_MS
+    private var resumeNotAllowedLogged = false
+
+    /** Whether [RESUME_GAP_MS] has passed since [last], both elapsed realtime (also right after a boot). Pure. */
+    internal fun resumeDue(elapsedNow: Long, last: Long = -RESUME_GAP_MS): Boolean = elapsedNow - last >= RESUME_GAP_MS
+
+    /**
+     * A new process (an update, a crash, a reboot) with a silent wake-up state under way and no service: the service
+     * starts again to watch for signs of being up ([WakeUpMachine.resume]). At the app's start and at each planning.
+     */
+    fun resume(context: Context) {
+        val app = context.applicationContext
+        val c = controller(app)
+        synchronized(this) {
+            val now = Instant.now()
+            val kept = c.state.value
+            if (WakeUpMachine.resume(Wake(kept), WakeUpService.running, now) != Resume.Restart) return
+            val what = "${kept::class.simpleName} of the ${kept.alarm?.let { clock(app, it) }} alarm"
+            // Android 14+: a SYSTEM_EXEMPTED foreground start needs exact alarms; refused, the service would crash-loop.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !canSchedule(app)) {
+                if (!resumeNotAllowedLogged) AppLog.log(LogSource.App, "Wake-up: $what goes on without its service: exact alarms not allowed")
+                resumeNotAllowedLogged = true
+                return
+            }
+            val elapsed = SystemClock.elapsedRealtime()
+            if (!resumeDue(elapsed, resumedAt)) return
+            resumedAt = elapsed
+            val how = if (WakeUpService.ensure(app)) "its service starts again" else "its service start was refused"
+            AppLog.log(LogSource.App, "Wake-up: $what goes on after the app's restart, $how")
+        }
     }
 
     /** The event a broadcast of the alarm stands for; null: not one of the alarm's own. Pure. */
@@ -190,6 +225,7 @@ object WakeUpRuntime {
         val c = controller(app)
         // While the service runs it owns the state (a heavy sleeper may ring for hours).
         if (!WakeUpService.running) expireStale(app, c)
+        resume(app)
         notePassed(app, now.toInstant())
         val i = inputs(app, now)
         val result = WakeUpScheduler(SchedulerPort(app)).replan(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(app).wake().lastFired, WakeUpStore(app).skipped())
@@ -337,7 +373,7 @@ object WakeUpRuntime {
 
     private class AndroidPort(private val context: Context) : WakeUpController.Port {
         private val manager get() = context.getSystemService(AlarmManager::class.java)
-        override fun keepRunning() = WakeUpService.ensure(context)
+        override fun keepRunning() { WakeUpService.ensure(context) }
 
         override fun snoozeAlarm(at: Instant?) {
             val pending = broadcast(context, 43, ACTION_TICK, null)

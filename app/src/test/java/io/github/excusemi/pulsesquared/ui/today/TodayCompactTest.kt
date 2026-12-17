@@ -75,6 +75,25 @@ class TodayCompactTest {
     }
 
     @Test
+    fun breathingHasItsOwnTitledCard() {
+        // Made-up exercise of this morning: 3 min, zones 1:00, 1:30, 0:30.
+        val b = io.github.excusemi.pulsesquared.history.BreathingShown(LocalDateTime.of(2026, 11, 24, 9, 15), 180, 60, 90, 30)
+        show(TodayUi(steps = 3120, hrNow = 60, breathing = b))
+        rule.onNode(androidx.compose.ui.test.hasText("BREATHING EXERCISE") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("today-breathing-card")),
+            useUnmergedTree = true).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("Optimal 1:00, very good 1:30, good 0:30") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("today-breathing-card")),
+            useUnmergedTree = true).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasTestTag("today-breathing") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("today-heart")),
+            useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun noBreathingNoCard() {
+        show(TodayUi(steps = 3120, hrNow = 60))
+        rule.onNodeWithTag("today-breathing-card", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun oneHeartRateReadingIsNoChart() {
         show(TodayUi(hrNow = 104, slots = listOf(HeartRateSlot(LocalDateTime.of(2026, 11, 24, 9, 0), 104))))
         rule.onNodeWithText("Heart rate history appears after the next sync").assertExists()

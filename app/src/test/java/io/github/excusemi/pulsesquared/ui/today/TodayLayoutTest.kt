@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.ui.today
 
+import io.github.excusemi.pulsesquared.ui.today.TodayCards.BREATHING
 import io.github.excusemi.pulsesquared.ui.today.TodayCards.DAY
 import io.github.excusemi.pulsesquared.ui.today.TodayCards.HEART
 import io.github.excusemi.pulsesquared.ui.today.TodayCards.INSIGHT
@@ -26,7 +27,7 @@ class TodayLayoutTest {
     private fun ids(l: List<CardPlace>) = l.map { it.id }
 
     /** Today as it was before it could be changed: the app's cards, the plugins' cards after Tide, then the trends. */
-    private val before = listOf(STEPS, HEART, NIGHT, DAY, WORKOUT, TIDE, stress, weather, TRENDS, TABLE, INSIGHT)
+    private val before = listOf(STEPS, HEART, BREATHING, NIGHT, DAY, WORKOUT, TIDE, stress, weather, TRENDS, TABLE, INSIGHT)
 
     @Test fun nothingSavedShowsEveryCardOfTodayInItsOrderPluginCardsToo() {
         val l = TodayCards.complete(null, all)
@@ -53,13 +54,28 @@ class TodayLayoutTest {
         assertEquals(listOf("new_card", stress), TodayCards.hidden(l, listOf(STEPS, HEART, "new_card", stress)))
     }
 
+    @Test fun breathingFollowsTheHeartCardInASavedLayoutThatDoesNotKnowIt() {
+        // Saved before breathing had its own card: it comes right after the heart card, shown as that card is.
+        val stored = TodayLayout(listOf(CardPlace(HEART), CardPlace(STEPS)))
+        val there = listOf(STEPS, HEART, BREATHING)
+        assertEquals(listOf(HEART, BREATHING, STEPS), ids(TodayCards.shown(TodayCards.complete(stored, there), there)))
+        val heartHidden = TodayLayout(listOf(CardPlace(STEPS), CardPlace(HEART, shown = false)))
+        assertEquals(listOf(STEPS), ids(TodayCards.shown(TodayCards.complete(heartHidden, there), there)))
+        assertEquals(listOf(HEART, BREATHING), TodayCards.hidden(TodayCards.complete(heartHidden, there), there))
+        // Once saved, its own place and choice hold.
+        val moved = TodayLayout(listOf(CardPlace(BREATHING, shown = false), CardPlace(HEART), CardPlace(STEPS)))
+        assertEquals(listOf(HEART, STEPS), ids(TodayCards.shown(TodayCards.complete(moved, there), there)))
+        // Without an exercise this week the card is not there.
+        assertEquals(listOf(HEART, STEPS), ids(TodayCards.shown(TodayCards.complete(stored, listOf(STEPS, HEART)), listOf(STEPS, HEART))))
+    }
+
     @Test fun aCardNotThereNowIsSkippedAndKeepsItsPlace() {
         val l = TodayCards.complete(null, all)
         val withoutPlugins = TodayCards.STANDARD
         assertEquals(TodayCards.STANDARD, ids(TodayCards.shown(l, withoutPlugins)))
         // Moved while the plugins are off: they keep their places in the layout, the cards that show move around them.
         val moved = TodayCards.move(l, withoutPlugins, INSIGHT, 0)
-        assertEquals(listOf(INSIGHT, STEPS, HEART, NIGHT, DAY, WORKOUT, stress, weather, TIDE, TRENDS, TABLE), ids(TodayCards.shown(moved, all)))
+        assertEquals(listOf(INSIGHT, STEPS, HEART, BREATHING, NIGHT, DAY, WORKOUT, stress, weather, TIDE, TRENDS, TABLE), ids(TodayCards.shown(moved, all)))
         // No tide on this watch: skipped, nothing else changes.
         assertEquals(TodayCards.STANDARD - TIDE, ids(TodayCards.shown(TodayCards.complete(null, TodayCards.STANDARD - TIDE), TodayCards.STANDARD - TIDE)))
     }
@@ -67,7 +83,7 @@ class TodayLayoutTest {
     @Test fun moveAndStep() {
         val l = TodayCards.complete(null, all)
         val down = TodayCards.step(l, all, STEPS, 1)
-        assertEquals(listOf(HEART, STEPS, NIGHT), ids(TodayCards.shown(down, all)).take(3))
+        assertEquals(listOf(HEART, STEPS, BREATHING), ids(TodayCards.shown(down, all)).take(3))
         val up = TodayCards.step(down, all, STEPS, -1)
         assertEquals(before, ids(TodayCards.shown(up, all)))
         // Past the ends nothing moves.

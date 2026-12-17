@@ -83,8 +83,8 @@
     <string name="sleep_usual_less_sleep">%1$s less sleep</string>
     <string name="sleep_usual_score_higher">score %1$d higher</string>
     <string name="sleep_usual_score_lower">score %1$d lower</string>
-    <string name="sleep_usual_mixed_more">More sleep than usual (%1$s), but score %2$d lower</string>
-    <string name="sleep_usual_mixed_less">Less sleep than usual (%1$s), but score %2$d higher</string>
+    <string name="sleep_usual_mixed_more">%1$s more sleep than usual, but score %2$d lower</string>
+    <string name="sleep_usual_mixed_less">%1$s less sleep than usual, but score %2$d higher</string>
     <!-- Out of bed after the alarm: "Out of bed 08:55, 55 min after the alarm" -->
     <string name="sleep_out_of_bed_line">Out of bed %1$s, %2$d min after the alarm</string>
     <!-- After sleep_out_of_bed_line -->

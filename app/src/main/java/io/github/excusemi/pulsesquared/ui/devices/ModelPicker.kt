@@ -85,10 +85,11 @@ private fun VariantCard(v: WatchVariant, form: WatchForm, selected: Boolean, onC
                 modifier = Modifier.padding(top = 8.dp))
             Text(v.nameIn(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
             v.edition?.let {
-                Text(it, style = MaterialTheme.typography.labelSmall, color = colors.primary, textAlign = TextAlign.Center, maxLines = 2,
+                Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurface, textAlign = TextAlign.Center, maxLines = 2,
                     modifier = Modifier.padding(top = 2.dp))
             }
-            if (selected) Text(stringResource(R.string.model_picked), style = MaterialTheme.typography.labelSmall, color = colors.primary)
+            // Text in ink: the picked card's border carries the colour.
+            if (selected) Text(stringResource(R.string.model_picked), style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
         }
     }
 }

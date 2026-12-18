@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +119,9 @@ private fun familyIcon(f: EventFamily): ImageVector = when (f) {
     EventFamily.APP -> Icons.Filled.Apps
 }
 
+/** The kind icon of a row, for tests: "connection" or the kind's name. */
+fun recentIconTag(kind: String) = "recent-icon:$kind"
+
 /** One event: kind icon, the text on at most two lines (a read lists its values), the asker's reason, family mark, time and source. */
 @Composable
 fun RecentRow(e: Event) {
@@ -128,7 +132,9 @@ fun RecentRow(e: Event) {
     val (icon, tint) = if (connection != null && kind == RecentKind.PLUGIN) (io.github.excusemi.pulsesquared.plugins.PluginNames.vectorIcon(connection) ?: io.github.excusemi.pulsesquared.plugins.ui.connectionIcon(connection)) to MaterialTheme.colorScheme.onSurface else kindLook(kind)
     Row(Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(30.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = if (connection != null && kind == RecentKind.PLUGIN) "connection" else kind.name.lowercase(), tint = tint, modifier = Modifier.size(16.dp))
+            // Said by the row's own text; an English word here was read out on a Dutch phone.
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp)
+                .testTag(recentIconTag(if (connection != null && kind == RecentKind.PLUGIN) "connection" else kind.name.lowercase())))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

@@ -112,6 +112,9 @@ fun DeviceOptions(
 
 const val OPTIONS_CONNECTION_TAG = "options-connection"
 
+/** What OK in the rename dialog stores: the typed name, or nothing when it is the one shown. Pure. */
+fun renamed(current: String, typed: String): String? = typed.takeIf { it.trim() != current.trim() }
+
 @Composable
 fun RenameDialog(current: String, onDone: (String?) -> Unit) {
     var text by remember { mutableStateOf(current) }
@@ -119,7 +122,8 @@ fun RenameDialog(current: String, onDone: (String?) -> Unit) {
         onDismissRequest = { onDone(null) },
         title = { Text(stringResource(R.string.device_rename_title)) },
         text = { OutlinedTextField(text, { text = it.take(32) }, singleLine = true, label = { Text(stringResource(R.string.device_name)) }) },
-        confirmButton = { SwTextButton(stringResource(R.string.ok), { onDone(text) }) },
+        // Unchanged: nothing stored (the shown name kept as an alias would hide a later model pick or renumbering).
+        confirmButton = { SwTextButton(stringResource(R.string.ok), { onDone(renamed(current, text)) }) },
         dismissButton = { SwTextButton(stringResource(R.string.cancel), { onDone(null) }) },
     )
 }
@@ -136,6 +140,8 @@ fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) ->
     if (one != null) {
         AlertDialog(
             onDismissRequest = onKeepBoth,
+        // A tap beside it is no answer (it would split one watch's history over two ids); Back still keeps both.
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.device_repair_title, one.name)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,6 +158,8 @@ fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) ->
     val shown = listOfNotNull(likely) + candidates.filter { it != likely }
     AlertDialog(
         onDismissRequest = onKeepBoth,
+        // A tap beside it is no answer (it would split one watch's history over two ids); Back still keeps both.
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
         title = { Text(stringResource(R.string.device_repair_which_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

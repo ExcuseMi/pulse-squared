@@ -5,7 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -119,8 +119,10 @@ class ActivityTest {
         assertNull(io.github.excusemi.pulsesquared.ui.recent.RecentText.connectionOf(jsError))
         assertNull(io.github.excusemi.pulsesquared.ui.recent.RecentText.connectionOf(connected))
         rule.setContent { ActivityContent(all) }
-        rule.onNodeWithContentDescription("connection").assertExists()
-        assertEquals(1, rule.onAllNodesWithContentDescription("plugin").fetchSemanticsNodes().size)
+        rule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.recent.recentIconTag("connection"), useUnmergedTree = true).assertExists()
+        assertEquals(1, rule.onAllNodesWithTag(io.github.excusemi.pulsesquared.ui.recent.recentIconTag("plugin"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // The icon says nothing to a screen reader (an English word on a Dutch phone before): the row's text does.
+        rule.onNodeWithContentDescription("connection").assertDoesNotExist()
     }
 
     /** The real tab host: the route of a "Last:" line opens the Activity page above the tabs with its filter. */

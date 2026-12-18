@@ -466,7 +466,7 @@ object SmartAlarmRunner {
         // Another provider (or nobody) fills this alarm: left as it is, nothing to write.
         if (content is io.github.excusemi.pulsesquared.providers.core.ContentResult.Skipped) return Triple(slot, step.state, true)
         val ok = content.done
-        AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: backup alarm ${slot + 1} " + (if (write.on) "%02d:%02d".format(write.minutes / 60, write.minutes % 60) else "off") +
+        AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: backup alarm ${slot + 1} " + (if (write.on) "%02d:%02d".format(java.util.Locale.ROOT, write.minutes / 60, write.minutes % 60) else "off") +
             when {
                 !ok -> ", not written"
                 // Only queued (the watch asks not to be changed): the setting queue logs the real write.

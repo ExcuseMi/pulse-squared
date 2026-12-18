@@ -64,7 +64,8 @@ fun linkStatusNow(connected: Boolean, watch: String? = null): String {
         LinkOutages.listFor(watch ?: io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context), LinkOutages.firstWatch(context), allOutages, byWatch)
     }
     val kept by KeepConnected.kept.collectAsState()
-    val bluetoothOn = remember(connected) {
+    // Read again as time goes: Bluetooth switched off while not connected is seen.
+    val bluetoothOn = remember(connected, io.github.excusemi.pulsesquared.ui.common.rememberNowMs()) {
         runCatching {
             context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.state?.let { it == android.bluetooth.BluetoothAdapter.STATE_ON }
         }.getOrNull()

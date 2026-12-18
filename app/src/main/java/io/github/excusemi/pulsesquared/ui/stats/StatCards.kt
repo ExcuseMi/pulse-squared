@@ -73,6 +73,15 @@ internal object StatText {
     /** "+12%", "-5%"; null for no change to show. */
     fun percent(p: Int?): String? = p?.takeIf { it != 0 }?.let { "%+d%%".format(Locale.US, it) }
 
+    /**
+     * Whether a trend reads "same": the change rounds to 0 % or to 0 in its own unit. A period before that averaged 0
+     * has no percent: then only an unchanged 0 is "same", anything else says nothing.
+     */
+    fun same(t: Trend): Boolean {
+        val d = t.difference ?: return false
+        return t.percent == 0 || kotlin.math.abs(d) < 0.5
+    }
+
     /** "+2 bpm", "-15 min"; null when the rounded difference is 0. */
     fun signed(difference: Double?, unit: String): String? = difference?.roundToInt()?.takeIf { it != 0 }?.let { "%+d %s".format(Locale.US, it, unit) }
 
@@ -105,7 +114,7 @@ private fun TrendRow(label: String, value: String?, change: String?, needs: Stri
 /** A [Trend] as a [TrendRow]: [value] writes the mean, [change] the difference (null = nothing to show). */
 @Composable
 private fun TrendRow(label: String, t: Trend, length: Int, value: (Double) -> String, change: (Trend) -> String?) =
-    TrendRow(label, t.now?.let { value(it.average) }, change(t), pluralStringResource(R.plurals.stats_needs_days, Trends.minCount(length), Trends.minCount(length)), same = t.before != null)
+    TrendRow(label, t.now?.let { value(it.average) }, change(t), pluralStringResource(R.plurals.stats_needs_days, Trends.minCount(length), Trends.minCount(length)), same = StatText.same(t))
 
 /** Today: the last 7 or 30 full days next to the days before: steps, distance, active time, energy and resting heart rate. */
 @Composable

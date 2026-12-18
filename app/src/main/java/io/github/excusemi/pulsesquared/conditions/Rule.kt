@@ -257,7 +257,7 @@ data class Reason(val kind: ReasonKind, val parts: List<Condition> = emptyList()
         return if (factTrue) what else "not $what"
     }
 
-    private fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+    private fun hm(m: Int) = "%02d:%02d".format(java.util.Locale.ROOT, m / 60, m % 60)
 }
 
 data class Evaluation(val value: Boolean, val reason: Reason) {

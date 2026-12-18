@@ -53,4 +53,10 @@ class RecoveryModelTest {
         assertNull(r.tipSleep)
         assertNull(r.charge)
     }
+
+    /** A breathing baseline of 0 is no baseline yet: not "usual 0.0 /min", and alone it makes no section. */
+    @Test fun aBreathingBaselineOf0IsNone() {
+        assertNull(RecoveryModel.of(NightRow("d", breathingBaseline = 0f)))
+        assertEquals(14.5f, RecoveryModel.of(NightRow("d", breathingBaseline = 14.5f))!!.breathingUsual!!, 0f)
+    }
 }

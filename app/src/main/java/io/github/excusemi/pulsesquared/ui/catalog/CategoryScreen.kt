@@ -261,7 +261,7 @@ private fun SettingControl(s: CatalogSetting, ui: CategoryUi, onChange: (String,
         Control.Date -> io.github.excusemi.pulsesquared.ui.design.SettingDateRow(text, (value as? String)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }) {
             onChange(s.id, it.toString())
         }
-        Control.Time -> SettingTimeRow(text, (value as? String)?.let(::parseTime)) { h, m -> onChange(s.id, "%02d:%02d".format(h, m)) }
+        Control.Time -> SettingTimeRow(text, (value as? String)?.let(::parseTime)) { h, m -> onChange(s.id, "%02d:%02d".format(java.util.Locale.ROOT, h, m)) }
         // A value the watch can measure itself: Automatic or a number of your own.
         is Control.Number if s.id in SettingsCatalog.MEASURED_BY_WATCH -> SettingsCatalog.MEASURED_BY_WATCH.getValue(s.id).let { flag ->
             MeasuredNumberRow(text, (value as? Number)?.toInt(), ui.saver.shown[flag] as? Boolean, c.range, unit, rangeText,

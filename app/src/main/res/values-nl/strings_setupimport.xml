@@ -54,4 +54,5 @@
     <string name="si_paste">Plakken van het klembord</string>
     <string name="si_clipboard_empty">Op het klembord staat geen importbestand of -link.</string>
     <string name="si_part_routine">Routine %1$d</string>
+    <string name="si_unnamed_routine">een routine zonder naam</string>
 </resources>

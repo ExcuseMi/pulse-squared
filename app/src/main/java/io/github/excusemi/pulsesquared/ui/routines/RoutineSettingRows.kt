@@ -88,7 +88,7 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
                 is Control.Slider -> SettingStepperRow(text, raw.toIntOrNull() ?: c.range.first, c.range, { onChange(it.toString()) }, c.step, t.unit(s.unit).orEmpty())
                 is Control.Number -> SettingTextRow(text, raw.ifEmpty { c.range.first.toString() }, { onChange(it.trim()) }, number = true,
                     check = { x -> if (x.trim().toIntOrNull()?.let { it in c.range } == true) null else stringResource0(c.range) }, unit = t.unit(s.unit).orEmpty())
-                Control.Time -> SettingTimeRow(text, parseTime(raw) ?: (0 to 0)) { h, m -> onChange("%02d:%02d".format(h, m)) }
+                Control.Time -> SettingTimeRow(text, parseTime(raw) ?: (0 to 0)) { h, m -> onChange("%02d:%02d".format(java.util.Locale.ROOT, h, m)) }
                 else -> SettingTextRow(text, raw, { onChange(it) })
             }
             // Off again: the value the row shows is kept, never an empty one.

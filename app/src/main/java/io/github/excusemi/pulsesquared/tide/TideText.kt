@@ -24,6 +24,12 @@ object TideText {
     /** Beyond this the sea point is called inland, with its distance. */
     const val INLAND_KM = 10.0
 
+    /** A wind speed's number: km/h, or mph with miles chosen; whole, digits as in every language. */
+    fun windNumber(kmh: Double, miles: Boolean): String = "%.0f".format(java.util.Locale.ROOT, if (miles) kmh / 1.609344 else kmh)
+
+    /** A wind speed with its unit: "18 km/h", "11 mph". */
+    fun wind(kmh: Double, miles: Boolean): String = windNumber(kmh, miles) + if (miles) " mph" else " km/h"
+
     fun age(ms: Long): Age {
         val min = (ms / 60_000).coerceAtLeast(0)
         return when {

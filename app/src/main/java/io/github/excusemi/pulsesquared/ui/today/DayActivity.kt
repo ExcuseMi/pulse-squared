@@ -42,7 +42,8 @@ data class DayActivity(val seconds: Map<DayPart, Int>) {
         }
 
         /**
-         * The watch's own breakdown of today; sitting counts as other. A day read back from the store without cycling and
+         * The watch's own breakdown of today: running, walking, cycling and other add up to its active time; sitting is
+         * not part of it (the library's ActivitySeconds; these watches send 0 for it). A day read back from the store without cycling and
          * other has 0 for both and more active time than walking and running: that rest is other.
          */
         fun of(a: ActivitySeconds): DayActivity? {

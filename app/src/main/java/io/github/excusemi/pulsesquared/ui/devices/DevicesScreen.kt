@@ -176,7 +176,8 @@ fun DevicesScreen(
     // Restore before the first watch: the same file, preview and import as Settings > Your data > Restore.
     val restore = io.github.excusemi.pulsesquared.ui.settings.rememberRestoreFromBackup(onImported = { vm.loadPairedDevices() })
     DevicesContent(
-        DevicesUi(devices, summaries, session, kept, waiting, reading = reading, sessions = cardSessions,
+        // nowMs ticks: "Synced 5 min ago" moves on while the page rests.
+        DevicesUi(devices, summaries, session, kept, waiting, nowMs = io.github.excusemi.pulsesquared.ui.common.rememberNowMs(), reading = reading, sessions = cardSessions,
             roles = devices.associate { d ->
                 d.address.uppercase() to if (io.github.excusemi.pulsesquared.session.WatchRoles.of(d.address) == io.github.excusemi.pulsesquared.session.WatchRoles.Role.ALWAYS_CONNECTED) R.string.multi_role_always else R.string.multi_role_when_asked
             }, removed = removed, deleting = deleting, homeAssistant = removed.isNotEmpty() && vm.homeAssistantOn(), refused = refused,

@@ -73,7 +73,7 @@ object LiveFacts {
 
     fun word(v: Boolean?) = when (v) { true -> "yes"; false -> "no"; null -> "unknown" }
 
-    private fun hm(ms: Long, zone: ZoneId) = Instant.ofEpochMilli(ms).atZone(zone).let { "%02d:%02d".format(it.hour, it.minute) }
+    private fun hm(ms: Long, zone: ZoneId) = Instant.ofEpochMilli(ms).atZone(zone).let { "%02d:%02d".format(java.util.Locale.ROOT, it.hour, it.minute) }
 
     /** A wait until the next fact goes stale, then its change. */
     @Synchronized

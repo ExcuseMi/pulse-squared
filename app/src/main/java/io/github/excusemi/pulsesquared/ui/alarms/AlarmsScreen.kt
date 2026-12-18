@@ -142,7 +142,10 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
         onPauseOrDispose { }
     }
     val holder = remember { WakeUpSettingsHolder(context) }
-    val ui = remember(revision) { alarmsUi(context) }
+    // Read again each minute too: "Next" and "Last" move on while the page stays open (an alarm's time, midnight, a
+    // change by a routine or Watch controls).
+    val minute = io.github.excusemi.pulsesquared.ui.common.rememberNowMs() / 60_000L
+    val ui = remember(revision, minute) { alarmsUi(context) }
     fun saved(alarms: List<WakeAlarm>) {
         WakeUpStore(context).saveAlarms(alarms, WakeAlarmBy.HAND)
         WakeUpRuntime.replan(context, why = "the wake-up alarms changed")
@@ -224,11 +227,15 @@ internal fun wakesFirstText(context: Context, at: ZonedDateTime, a: WakeAlarm, t
 
 private fun alarmsUi(context: Context): AlarmsUi {
     val now = ZonedDateTime.now()
-    val i = WakeUpRuntime.inputs(context, now)
+    // Guarded as nextOf and nextAll are: a calendar that cannot be read leaves out the appointments, not the page.
+    val i = runCatching { WakeUpRuntime.inputs(context, now) }.getOrElse {
+        timber.log.Timber.w(it, "Alarms page: the wake-up inputs could not be read whole")
+        WakeUpRuntime.Inputs(WakeUpRuntime.alarms(context), WakeUpStore(context).oneOffs(now.toLocalDate()), SmartAlarmRunner.freeNow(context, now.toLocalDate()), emptyList())
+    }
     val history = WakeUpStore(context).history()
     val calendars = runCatching { JsRuntimePlugin.appCalendars?.calendars() }.getOrNull().orEmpty()
         .map { CalendarChoice(it.id, it.name) }
-    return AlarmsUi(i.alarms, WakePlanner.nextOf(now, i.alarms, i.oneOffs, i.free, i.appts).mapValues { it.value.at }, i.oneOffs, i.free, now.toLocalDate(),
+    return AlarmsUi(i.alarms, runCatching { WakePlanner.nextOf(now, i.alarms, i.oneOffs, i.free, i.appts).mapValues { it.value.at } }.getOrDefault(emptyMap()), i.oneOffs, i.free, now.toLocalDate(),
         SmartAlarmRunner.state(context).failed, calendars,
         history.lastOrNull()?.let { WakeUpRuntime.recordLine(context, it) }, wakeWeek(history, now),
         WakePlanner.shown(i.oneOffs, now.toLocalDateTime()),

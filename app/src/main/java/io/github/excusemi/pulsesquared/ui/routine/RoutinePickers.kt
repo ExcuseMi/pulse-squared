@@ -119,10 +119,13 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
     when (val t = spec.type) {
         is ParamType.Enum -> if (t.dynamic) {
             val kind = RefKinds.option("$owner/${spec.id}")
-            RefsSheet(spec.label, kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(kind), t.multi, { onDone(Arg.Refs(it)) }, onDismiss)
+            RefsSheet(spec.label, kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
+                allowNone = !spec.required)
         } else if (t.multi) {
             val picked = Params.ids(current).toSet()
-            ToggleSheet(spec.label, t.options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids })) }, onDismiss)
+            // An optional param can go back to none: Done with nothing picked removes the arg.
+            ToggleSheet(spec.label, t.options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids }).takeIf { ids.isNotEmpty() }) }, onDismiss,
+                allowNone = !spec.required)
         } else {
             val ids = t.options.map { it.id }
             ChoiceDialog(spec.label, t.options.map { it.label }, ids.indexOf(Params.ids(current).firstOrNull()), { onDone(Arg.Ids(listOf(ids[it]))) }, onDismiss)
@@ -139,13 +142,13 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
         }, onConfirm = { onDone(Arg.Scalar(it.trim().replace(',', '.'))) }, onDismiss = onDismiss) }
         ParamType.Time -> {
             val m = Params.clock(current) ?: (8 * 60)
-            TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(h, min))) }, onDismiss)
+            TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(java.util.Locale.ROOT, h, min))) }, onDismiss)
         }
         is ParamType.Text -> TextValueDialog(spec.label, Params.text(current).orEmpty(), t, if (t.placeholders) values else emptyList(),
             { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss)
         ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
-        is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it)) }, onDismiss,
-            onAdd = onAddNew?.let { add -> { add(t.kind) } })
+        is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
+            onAdd = onAddNew?.let { add -> { add(t.kind) } }, allowNone = !spec.required)
         ParamType.AlertPattern -> {
             val ids = env.patterns.map { it.id }
             ChoiceDialog(spec.label, env.patterns.map { it.label }, ids.indexOf(Params.text(current)), { onDone(Arg.Scalar(ids[it])) }, onDismiss)
@@ -185,7 +188,7 @@ fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, multi: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
-    add: Pair<String, () -> Unit>? = null, empty: String? = null) {
+    add: Pair<String, () -> Unit>? = null, empty: String? = null, allowNone: Boolean = false) {
     var picked by remember { mutableStateOf(initial) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val shown = items.map { i ->
@@ -206,7 +209,7 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
         } }, startOpen = true, footer = if (!multi) null else ({
             // Done stays in sight under the list, however far it is scrolled.
             SwButton(stringResource(R.string.picker_done), { onDone(picked) }, Modifier.fillMaxWidth().testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED,
-                enabled = picked.isNotEmpty())
+                enabled = picked.isNotEmpty() || allowNone)
         }))
     }
 }
@@ -217,7 +220,7 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
  */
 @Composable
 fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, multi: Boolean, onDone: (List<Ref>) -> Unit, onDismiss: () -> Unit,
-    onAdd: (() -> Unit)? = null) {
+    onAdd: (() -> Unit)? = null, allowNone: Boolean = false) {
     val gone = current.filter { c -> all.none { it.id == c.id } }
     val list = gone + all
     val goneLine = stringResource(R.string.rp_gone_ref)
@@ -230,7 +233,7 @@ fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, m
     ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids ->
         // Kept in the order of the list; a pick keeps its chip settings.
         onDone(list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) })
-    }, onDismiss, add = onAdd?.let { a -> addText to a }, empty = when (kind) {
+    }, onDismiss, add = onAdd?.let { a -> addText to a }, allowNone = allowNone, empty = when (kind) {
         // An empty list is said as such, not as a search that found nothing.
         RefKinds.PLACE -> stringResource(R.string.rp_no_places)
         RefKinds.CALENDAR -> stringResource(R.string.rp_no_calendars)
@@ -264,8 +267,8 @@ fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values
                             val ins = "{${value.id}}"
                             val s = v.selection.min
                             val e = v.selection.max
-                            val text = (v.text.substring(0, s) + ins + v.text.substring(e)).take(type.max)
-                            v = TextFieldValue(text, TextRange((s + ins.length).coerceAtMost(text.length)))
+                            // A value that does not fit whole is not put in (cut, it left half a "{token").
+                            ValueTokens.insert(v.text, s, e, ins, type.max)?.let { text -> v = TextFieldValue(text, TextRange(s + ins.length)) }
                         } }
                     }
                 }

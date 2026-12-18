@@ -67,6 +67,13 @@ private sealed interface DataStep {
  * Settings > Your data: [healthConnect] first (its on/off switch), then Export data writes one file through Android's
  * picker, Import data reads one back.
  */
+/** Whether the document at [uri] is known to hold nothing (size 0); unknown counts as not empty. */
+internal fun emptyDocument(context: android.content.Context, uri: android.net.Uri): Boolean = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+        c.moveToFirst() && !c.isNull(0) && c.getLong(0) == 0L
+    } ?: false
+}.getOrDefault(false)
+
 @Composable
 fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
@@ -79,6 +86,7 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
     val notOurs = stringResource(R.string.data_import_not_ours)
     val imported = stringResource(R.string.data_imported)
     val fullExported = stringResource(R.string.data_full_exported)
+    val passwordGone = stringResource(R.string.data_full_password_gone)
     // The password of the full backup between its dialog and the file picked; cleared once written.
     var fullPassword by remember { mutableStateOf<CharArray?>(null) }
 
@@ -104,6 +112,12 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
         if (uri != null && password != null) run {
             try { AppDataFiles.export(context, uri, password) } finally { password.fill(' ') }
             DataStep.Message(fullExported)
+        } else if (uri != null) {
+            // The app's process was ended while the file was picked (a rotation keeps the password: MainActivity handles
+            // it itself): the password is gone, and it is said. Only a file this left empty goes; a backup picked to be
+            // overwritten keeps its contents.
+            if (emptyDocument(context, uri)) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+            step = DataStep.Message(passwordGone)
         } else password?.fill(' ')
     }
     fun readStep(r: ArchiveRead): DataStep = when (r) {

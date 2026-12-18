@@ -201,12 +201,17 @@ internal fun donutSweeps(values: List<Int>): List<Float> {
 
 internal const val MIN_SWEEP = 5f
 
+/** The slot of [today] among [dates]; -1 when the dates do not hold it (a period stepped back). Pure. */
+internal fun todaySlot(dates: List<LocalDate>, today: LocalDate): Int = dates.indexOf(today)
+
 /**
  * The active time of each day as a stacked bar ([BAR_ORDER]), in minutes, with the axes of the app's other charts; today's
  * slot has a faint band behind it and its label in the text colour. A day without data stays empty.
  */
 @Composable
-internal fun ActiveBars(c: DayCompare, today: LocalDate, modifier: Modifier) {
+internal fun ActiveBars(c: DayCompare, today: LocalDate, modifier: Modifier, realToday: LocalDate = today) {
+    // The band and the ink label only on the real today: a week stepped back has no "today" slot.
+    val todayAt = todaySlot(c.dates, realToday)
     val measurer = rememberTextMeasurer()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val style = SwType.axis.copy(color = muted)
@@ -232,7 +237,7 @@ internal fun ActiveBars(c: DayCompare, today: LocalDate, modifier: Modifier) {
         val n = c.dates.size
         val slot = plotW / n
         // Today: a faint band behind its slot.
-        drawRoundRect(grid.copy(alpha = 0.45f), Offset(left + slot * (n - 1) + slot * 0.06f, top - 2f), Size(slot * 0.88f, plotH + 2f), CornerRadius(3.dp.toPx()))
+        if (todayAt >= 0) drawRoundRect(grid.copy(alpha = 0.45f), Offset(left + slot * todayAt + slot * 0.06f, top - 2f), Size(slot * 0.88f, plotH + 2f), CornerRadius(3.dp.toPx()))
         scale.ticks.forEachIndexed { i, t ->
             val ty = y(t)
             drawLine(grid, Offset(left, ty), Offset(size.width, ty), strokeWidth = if (i == 0) 2f else 1f)
@@ -240,7 +245,7 @@ internal fun ActiveBars(c: DayCompare, today: LocalDate, modifier: Modifier) {
         }
         var lastRight = -1f
         labels.forEachIndexed { i, text ->
-            val isToday = i == n - 1
+            val isToday = i == todayAt
             if (text == null) return@forEachIndexed
             val m = measurer.measure(text, if (isToday) todayStyle else style)
             val x = (left + slot * (i + 0.5f) - m.size.width / 2f).coerceIn(left, (size.width - m.size.width).coerceAtLeast(left))

@@ -182,4 +182,5 @@
     <string name="rp_change_drops">Valt weg: %1$s</string>
     <string name="rp_change_otherwise">Klopt een voorwaarde niet? gaat terug naar wat bij het nieuwe begin hoort.</string>
     <string name="rp_turn">Andersom</string>
+    <string name="rp_mark_problem">Moet aangepast worden</string>
 </resources>

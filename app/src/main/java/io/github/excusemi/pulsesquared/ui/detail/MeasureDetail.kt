@@ -151,7 +151,7 @@ fun MeasureDetailContent(
             when (measure) {
                 Measure.ACTIVITY -> {
                     val c = DayCompare.of(days, period.to, n, null)
-                    ActiveBars(c, period.to, Modifier.fillMaxWidth().height(220.dp))
+                    ActiveBars(c, period.to, Modifier.fillMaxWidth().height(220.dp), realToday = today)
                 }
                 Measure.HEART -> {
                     // Each day's lowest to highest (trusted samples) behind the resting heart rate.
@@ -224,7 +224,7 @@ fun MeasureDetailContent(
                     val b = state.selectedEndDateMillis ?: a
                     if (a != null && b != null) {
                         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        period = DetailPeriod.custom(day(a), minOf(day(b), today))
+                        period = DetailModel.picked(day(a), day(b), today)
                     }
                     picking = false
                 }, Modifier.testTag("detail-pick-ok"))

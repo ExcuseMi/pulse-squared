@@ -190,4 +190,5 @@
     <string name="rp_change_drops">Dropped: %1$s</string>
     <string name="rp_change_otherwise">If a condition is not met goes back to what suits the new start.</string>
     <string name="rp_turn">The other way</string>
+    <string name="rp_mark_problem">Needs a fix</string>
 </resources>

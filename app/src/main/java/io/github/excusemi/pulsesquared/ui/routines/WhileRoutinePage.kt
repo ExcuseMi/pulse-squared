@@ -132,7 +132,8 @@ fun WhileRoutineContent(
             SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)) }
         })
         // A row per rule: when, then what; Otherwise; Add a rule.
-        val keys = r.cases.rules.indices.map { it.toString() }
+        // A key per rule, not per position: after a drop the rows keep their rule while the drag settles.
+        val keys = ruleKeys(r.cases.rules)
         ReorderCard(keys, { from, to -> onChange(r.copy(cases = r.cases.copy(rules = Reorder.moved(r.cases.rules, from, to)))) },
             below = listOf(
                 {
@@ -146,7 +147,9 @@ fun WhileRoutineContent(
                     })
                 },
             )) { k, _, handle ->
-            val i = k.toInt()
+            val i = keys.indexOf(k)
+            // A key from before the list changed (a drop settling): no row for it.
+            if (i < 0) return@ReorderCard
             val (title, short) = caseTitles(ui, i)
             SwListRow(title, Modifier.testTag(whileCaseTag(i)), shortTitle = short, subtitle = whileValues(r, i), subtitleLines = 3,
                 opens = true, onClick = { editing = i }, trailing = if (r.cases.rules.size > 1) handle else null)
@@ -250,8 +253,14 @@ class WhileRoutineViewModel @Inject constructor(@param:ApplicationContext privat
     private val writing = kotlinx.coroutines.sync.Mutex()
     @Volatile private var edits = 0
 
+    /** The routine could not be read (removed meanwhile, opened from an old link): the page goes back. */
+    val gone = MutableStateFlow(false)
+
     fun open(id: String) {
-        viewModelScope.launch { _ui.value = withContext(Dispatchers.IO) { runCatching { read(id) }.getOrNull() } }
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) { runCatching { read(id) }.getOrNull() }
+            if (read == null) { if (_ui.value == null) gone.value = true } else _ui.value = read
+        }
     }
 
     private fun read(id: String): WhileRoutineUi? = WhileRoutines.read(context, io.github.excusemi.pulsesquared.session.ScreenWatch.key(), id)
@@ -421,10 +430,18 @@ object WhileRoutines {
     }
 }
 
+/** A key for each of [rules] that stays with the rule when the order changes: its content, and which one of equal rules. Pure. */
+fun ruleKeys(rules: List<Any>): List<String> {
+    val seen = HashMap<Any, Int>()
+    return rules.map { rule -> val n = seen.merge(rule, 1, Int::plus)!!; "$rule#$n" }
+}
+
 @Composable
 fun WhileRoutineScreen(id: String, onBack: () -> Unit, onOpenRoutine: (String) -> Unit = {}, viewModel: WhileRoutineViewModel = hiltViewModel(key = "while-$id")) {
     LaunchedEffect(id) { viewModel.open(id) }
     val ui by viewModel.ui.collectAsState()
+    val gone by viewModel.gone.collectAsState()
+    if (gone && ui == null) { LaunchedEffect(Unit) { onBack() }; return }
     val u = ui ?: run { SwScreen("", onBack = onBack) {}; return }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     WhileRoutineContent(u, onBack, viewModel::change, { viewModel.delete(onBack) }, onAddCaseTo = { s -> scope.launch { viewModel.addCaseTo(s)?.let(onOpenRoutine) } })

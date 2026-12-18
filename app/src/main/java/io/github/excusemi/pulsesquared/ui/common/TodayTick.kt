@@ -24,3 +24,20 @@ fun rememberToday(): LocalDate = produceState(TodayTick.today()) {
         value = TodayTick.today()
     }
 }.value
+
+/** The clock of [rememberNowMs] (a test seam). */
+object NowTick {
+    @Volatile var nowMs: () -> Long = System::currentTimeMillis
+
+    /** How often "now" moves on: "5 min ago", a pause's end and the like follow within this while a page rests. */
+    const val CHECK_MS = 30_000L
+}
+
+/** The time now, moving on every [NowTick.CHECK_MS] while the page stays open (a value taken at composition stays put). */
+@Composable
+fun rememberNowMs(): Long = produceState(NowTick.nowMs()) {
+    while (true) {
+        delay(NowTick.CHECK_MS)
+        value = NowTick.nowMs()
+    }
+}.value

@@ -168,7 +168,7 @@ class TidePageViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(searching = true, searchProblem = null) }
             val (found, problem) = withContext(Dispatchers.IO) {
-                runCatching { source.search(query) }.fold({ it to (if (it.isEmpty()) context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_none) else null) }, { emptyList<Place>() to (it.message ?: context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_failed)) })
+                runCatching { source.search(query) }.fold({ it to (if (it.isEmpty()) context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_none) else null) }, { timber.log.Timber.w("Tide place search failed: %s", it.javaClass.simpleName); emptyList<Place>() to context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_failed) })
             }
             _ui.update { it.copy(searching = false, results = found, searchProblem = problem) }
         }

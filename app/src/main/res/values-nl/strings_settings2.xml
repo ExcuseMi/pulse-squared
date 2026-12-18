@@ -51,4 +51,11 @@
     <string name="device_not_supported">Niet ondersteund</string>
     <string name="settings2_licences_all">Licenties</string>
     <string name="settings2_licences_all_sub">De vermeldingen en licentieteksten van de app en de onderdelen waaruit ze bestaat</string>
+    <string name="settings2_clear_ask">App-log wissen?</string>
+    <string name="settings2_clear_ask_body">De regels tot nu toe worden hier niet meer getoond.</string>
+    <string name="about_credit_smartsync">Apache License 2.0. De app waaruit deze gegroeid is: github.com/izivkov/CasioGShockSmartSync</string>
+    <string name="about_credit_gshockapi">MIT License. De bibliotheek waarmee de app met het horloge praat.</string>
+    <string name="about_credit_tide">Getijdengegevens</string>
+    <string name="about_credit_weather">Weer- en zeegegevens</string>
+    <string name="about_credit_weather_text">Open-Meteo.com, onder licentie CC BY 4.0.</string>
 </resources>

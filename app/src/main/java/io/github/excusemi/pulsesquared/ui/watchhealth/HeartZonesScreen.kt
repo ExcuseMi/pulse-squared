@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.ui.watchhealth
 
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,6 +134,8 @@ private fun LiveSection(ui: ZonesUi, events: ZonesEvents, pick: (String) -> Unit
     WorkoutRun(ui, events, pick, fromHistory = false)
 }
 
+const val ZONE_LIVE_MARK_TAG = "zone-live-mark"
+
 /**
  * The workout followed from the app: its start, or while it runs the heart rate, the time per zone and Stop.
  * [fromHistory]: the watch has no live heart rate, the heart rate comes from the history read every minute.
@@ -146,9 +149,18 @@ private fun WorkoutRun(ui: ZonesUi, events: ZonesEvents, pick: (String) -> Unit,
             SwButton(stringResource(R.string.zones_start), { pick("start") }, kind = ButtonKind.FILLED)
         } else {
             val name = LibraryNames.activity(ActivityModels.H5600, run.activity)
-            val now = run.bpm?.let { b -> stringResource(R.string.zones_now, b, run.zone ?: 0) } ?: stringResource(R.string.zones_waiting_hr)
+            val zone = run.zone?.takeIf { it in 1..HeartZones.COUNT }
+            val now = run.bpm?.let { b -> if (zone != null) stringResource(R.string.zones_now, b, zone) else stringResource(R.string.zones_now_below, b) }
+                ?: stringResource(R.string.zones_waiting_hr)
             Text(name + (run.target?.let { ", " + stringResource(R.string.zones_target_n, it) } ?: ""), style = MaterialTheme.typography.titleMedium)
-            Text(now, style = SwType.value, color = run.zone?.let { Sw.colors.zone(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant)
+            // The words in ink, the zone's colour on a dot beside them.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (run.bpm != null && zone != null) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(Sw.colors.zone(zone)).testTag(ZONE_LIVE_MARK_TAG))
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(now, style = SwType.value, color = if (run.bpm != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (run.time.total > 0) {
                 ZoneBar(run.time, 12.dp)
                 Text((1..HeartZones.COUNT).joinToString("  ") { "$it: " + ZoneTimes.minutes(run.time.of(it)) }, style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)

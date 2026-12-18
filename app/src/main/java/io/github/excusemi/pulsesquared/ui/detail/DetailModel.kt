@@ -105,6 +105,9 @@ data class DetailValue(val date: LocalDate, val value: Float?)
 
 /** The values of a detail screen. Pure. */
 object DetailModel {
+    /** A picked custom period: both ends at today at the latest, so it never runs into the future. Pure. */
+    fun picked(a: LocalDate, b: LocalDate, today: LocalDate): DetailPeriod = DetailPeriod.custom(minOf(a, today), minOf(b, today))
+
     /** Each day of [p] with the value of [m] in the units of [u]; a night counts on its evening. */
     fun values(m: Measure, days: List<DayRow>, nights: List<NightRow>, p: DetailPeriod, u: DisplayUnits = DisplayUnits()): List<DetailValue> =
         if (m.nightly) {

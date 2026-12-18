@@ -103,6 +103,9 @@ internal fun TimerGroup(smart: CategoryUi, onChange: (String, Any) -> Unit) {
  * no finger on them. [value] in seconds as the watch has it; [confirmed] the value the watch has read back, for the
  * "Set on the watch" line after a change here; [disabledWhy] says why it cannot be set now.
  */
+/** How long a value the watch cannot take (0:00) stays on the timer's wheels unwritten. */
+const val TIMER_PENDING_IDLE_MS = 10_000L
+
 @Composable
 fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, disabledWhy: String? = null, confirmed: Int? = null,
     onSet: (Int) -> Unit) {
@@ -123,6 +126,14 @@ fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, di
         kotlinx.coroutines.delay(TIMER_WRITE_DELAY_MS)
         if (v != current && v in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) set(v)
         picked = null
+    }
+    // A value the watch cannot take (0:00) stays on the wheels, unwritten, so the next pick builds on it (minutes to 0,
+    // then seconds to 30: 0:30). Left alone that long, the wheels go back to the watch's value; leaving the page drops it.
+    LaunchedEffect(local, moving) {
+        val v = local ?: return@LaunchedEffect
+        if (moving || v in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) return@LaunchedEffect
+        kotlinx.coroutines.delay(TIMER_PENDING_IDLE_MS)
+        local = null
     }
     val shown = local ?: value
     Column(modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {

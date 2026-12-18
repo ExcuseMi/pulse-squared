@@ -287,7 +287,8 @@ constructor(
         setDevice(a, name)
         if (restored != null) {
             AppLog.log(LogSource.App, "Watch paired: ${a.uppercase()} joins the watch restored from a backup at ${restored.address.uppercase()} (not linked on this phone); not asked")
-            join(context = appContext, newAddress = a, old = restored)
+            // Its name from the pairing: the store's copy is written by setDevice in a coroutine that may not have run yet.
+            join(context = appContext, newAddress = a, old = restored, newName = name)
             return
         }
         if (candidates.isNotEmpty()) {
@@ -348,9 +349,9 @@ constructor(
      * The watch at [newAddress] is [old]: it takes its id, so its history and values; an old card goes (a restored one
      * has no link on this phone to undo, only its card and its address values go), a removed watch is gone already.
      */
-    private fun join(context: Context, newAddress: String, old: RePairCandidate) {
+    private fun join(context: Context, newAddress: String, old: RePairCandidate, newName: String? = null) {
         val oldAddress = Utils.sanitizeMacAddress(old.address)
-        val name = LocalDataStorage.getDeviceName(appContext, newAddress).orEmpty()
+        val name = newName ?: LocalDataStorage.getDeviceName(appContext, newAddress).orEmpty()
         viewModelScope.launch(Dispatchers.IO) {
             pluginHub.sameWatchAnswered(newAddress, oldAddress)
             io.github.excusemi.pulsesquared.watch.RestoredWatches.clear(AppStores.LocalKeyValueStore(appContext), oldAddress)

@@ -68,6 +68,8 @@ fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss:
     val soundUi by sound.ui.collectAsState()
     val testUi by test.ui.collectAsState()
     val pausedUntil by NotificationPause.until.collectAsState()
+    // A pause that ends while the sheet is open is no longer shown as paused.
+    val nowMs = io.github.excusemi.pulsesquared.ui.common.rememberNowMs()
 
     // The timer: only while the watch is there (no queued write), as on its page.
     val timer = SettingsCatalog.find(TIMER_SETTING)
@@ -114,7 +116,7 @@ fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss:
         hasTimer = hasTimer,
         timer = (ui.saver.shown[TIMER_SETTING] as? Number)?.toInt(),
         alarm = alarm?.first,
-        pausedUntil = pausedUntil?.takeIf { it > System.currentTimeMillis() }?.let { ms ->
+        pausedUntil = pausedUntil?.takeIf { it > maxOf(nowMs, System.currentTimeMillis()) }?.let { ms ->
             Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).let { ClockText.time(it.hour, it.minute, hour24()) }
         },
         sound = ControlSwitch(soundOn, soundHand.line, soundHand.by),

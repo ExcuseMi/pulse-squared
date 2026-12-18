@@ -88,4 +88,14 @@ class DetailModelTest {
         assertEquals(Measure.CARDIO, Measure.of("CARDIO"))
         assertNull(Measure.of("nothing"))
     }
+
+    /** A custom period never runs into the future, also when both picked days are after today. */
+    @Test fun aPickedPeriodEndsTodayAtTheLatest() {
+        val ahead = DetailModel.picked(today.plusDays(3), today.plusDays(8), today)
+        assertEquals(today, ahead.from)
+        assertEquals(today, ahead.to)
+        val across = DetailModel.picked(today.minusDays(4), today.plusDays(2), today)
+        assertEquals(today.minusDays(4), across.from)
+        assertEquals(today, across.to)
+    }
 }

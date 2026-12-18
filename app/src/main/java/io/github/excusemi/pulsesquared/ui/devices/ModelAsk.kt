@@ -56,7 +56,8 @@ fun choiceFor(context: Context, q: ModelQuestion): ModelChoice? {
 /** The picker sheet for [q]; [onClose] after an answer or "Later". */
 @Composable
 fun ModelPickerFor(q: ModelQuestion, onClose: () -> Unit, vm: WatchModelViewModel = hiltViewModel()) {
-    val choice = choiceFor(LocalContext.current, q) ?: run { onClose(); return }
+    // No variants to pick: closed after the frame, never while it is composed.
+    val choice = choiceFor(LocalContext.current, q) ?: run { androidx.compose.runtime.LaunchedEffect(q) { onClose() }; return }
     ModelPickerSheet(choice, onPick = { vm.pick(q, it); onClose() }, onDismiss = onClose)
 }
 

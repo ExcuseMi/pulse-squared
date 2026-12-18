@@ -44,12 +44,16 @@ import io.github.excusemi.pulsesquared.ui.watchhealth.ValueRow
 import org.avmedia.gshockapi.io.TideStations
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 
-/** The credits About shows; the full notices (the app this one grew from, the fonts) are in the NOTICE file, also inside the app as an asset. */
-internal val CREDITS: List<Pair<String, String>> = listOf(
-    "G-Shock Smart Sync by Ivo Zivkov" to "Apache License 2.0. The app this one grew from: github.com/izivkov/CasioGShockSmartSync",
-    "GShockAPI by Ivo Zivkov" to "MIT License. The library the app talks to the watch with.",
-    "Tide data" to TideStations.ATTRIBUTION,
-    "Weather and marine data" to "Open-Meteo.com, licensed CC BY 4.0.",
+/**
+ * The credits About shows, as (title, text) in the app's language; names, licences and the tide data's citation stay as
+ * written. The full notices (the app this one grew from, the fonts) are in the NOTICE file, also inside the app as an asset.
+ */
+@Composable
+internal fun credits(): List<Pair<String, String>> = listOf(
+    "G-Shock Smart Sync by Ivo Zivkov" to stringResource(R.string.about_credit_smartsync),
+    "GShockAPI by Ivo Zivkov" to stringResource(R.string.about_credit_gshockapi),
+    stringResource(R.string.about_credit_tide) to TideStations.ATTRIBUTION,
+    stringResource(R.string.about_credit_weather) to stringResource(R.string.about_credit_weather_text),
 )
 
 /** Settings > About: the version with the updates, the watches and the licences. The App log and the rest for a bug report are under Troubleshooting. */
@@ -129,7 +133,7 @@ internal fun AboutContent(
         WatchesGroup()
         io.github.excusemi.pulsesquared.ui.design.SectionLabel(stringResource(R.string.settings2_licences))
         io.github.excusemi.pulsesquared.ui.design.SwCard {
-            CREDITS.forEach { (title, text) ->
+            credits().forEach { (title, text) ->
                 Column {
                     Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(text, style = MaterialTheme.typography.bodySmall)

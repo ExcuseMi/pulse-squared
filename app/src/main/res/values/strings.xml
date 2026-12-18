@@ -464,4 +464,5 @@
     <string name="location_off_text">Android needs Location turned on to find the watch over Bluetooth. This app does not use your location. Android asks for it.</string>
     <string name="location_off_open">Open settings</string>
     <string name="picker_done">Done</string>
+    <string name="data_full_password_gone">Nothing was saved: the app was closed while the file was picked. Start the full backup again.</string>
 </resources>

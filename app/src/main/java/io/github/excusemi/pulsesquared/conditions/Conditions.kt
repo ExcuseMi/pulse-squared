@@ -67,7 +67,7 @@ data class ConditionsSnapshot(
 
     /** A plain map for JSON (the JS `context().phone` and Remote help). Unknown facts are null. */
     fun toJson(): Map<String, Any?> = linkedMapOf(
-        "time" to "%02d:%02d".format(time.hour, time.minute),
+        "time" to "%02d:%02d".format(java.util.Locale.ROOT, time.hour, time.minute),
         "date" to time.toLocalDate().toString(),
         "day" to day.name.lowercase(),
         "freeDay" to freeDay?.free,

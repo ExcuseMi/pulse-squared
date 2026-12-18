@@ -51,4 +51,11 @@
     <string name="device_not_supported">Not supported</string>
     <string name="settings2_licences_all">Licences</string>
     <string name="settings2_licences_all_sub">The notices and licence texts of the app and the parts it is made of</string>
+    <string name="settings2_clear_ask">Clear the App log?</string>
+    <string name="settings2_clear_ask_body">The lines logged so far are no longer shown here.</string>
+    <string name="about_credit_smartsync">Apache License 2.0. The app this one grew from: github.com/izivkov/CasioGShockSmartSync</string>
+    <string name="about_credit_gshockapi">MIT License. The library the app talks to the watch with.</string>
+    <string name="about_credit_tide">Tide data</string>
+    <string name="about_credit_weather">Weather and marine data</string>
+    <string name="about_credit_weather_text">Open-Meteo.com, licensed CC BY 4.0.</string>
 </resources>

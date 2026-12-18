@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -154,6 +157,9 @@ private fun BlockRow(b: UiBlock, onEvent: ((UiEvent) -> Unit)?) {
         is UiBlock.Toggle -> {
             // Shown as switched at once; the plugin's next blocks say what it is.
             var on by remember(b) { mutableStateOf(b.value) }
+            // A plugin that refuses answers with the same block as before, which no flow passes on as new: without a
+            // new value in time the switch goes back to the plugin's.
+            androidx.compose.runtime.LaunchedEffect(on, b) { if (on != b.value) { kotlinx.coroutines.delay(PLUGIN_TOGGLE_SETTLE_MS); on = b.value } }
             Box(Modifier.testTag("plugin-toggle:${b.id}")) {
                 SettingSwitchRow(RowText(b.label, disabledReason = null), on.takeIf { onEvent != null } ?: b.value) { v -> on = v; onEvent?.invoke(UiEvent.Toggle(b.id, v)) }
             }
@@ -289,6 +295,11 @@ sealed interface FieldCheck {
     data object AboveMax : FieldCheck
 }
 
+const val PLUGIN_TONE_MARK_TAG = "plugin-tone-mark"
+
+/** How long a tapped plugin switch shows the new state without the plugin's answer. */
+const val PLUGIN_TOGGLE_SETTLE_MS = 2_000L
+
 private val UiTone.warns: Boolean get() = this == UiTone.WARN || this == UiTone.BAD
 
 @Composable
@@ -315,7 +326,14 @@ private fun ColumnScope.BlockBody(b: UiBlock, compact: Boolean, cardTitle: Strin
     when (b) {
         is UiBlock.Value -> {
             BlockLabel(b.label, compact, cardTitle)
-            Metric(b.value, b.unit.orEmpty(), toneColor(b.tone), if (compact) SwType.medium else SwType.big)
+            // The number in ink; its tone on a dot beside it (text in ink, colour only on marks).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (b.tone != UiTone.NORMAL) {
+                    Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(toneColor(b.tone)).testTag(PLUGIN_TONE_MARK_TAG))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                }
+                Metric(b.value, b.unit.orEmpty(), style = if (compact) SwType.medium else SwType.big)
+            }
             b.sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
         }
         is UiBlock.Meter -> {

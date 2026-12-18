@@ -166,8 +166,10 @@ fun TidePageContent(ui: TidePageUi, nowMs: Long, on: TidePageActions, actions: @
                 WaveRow(stringResource(R.string.tide_waves), data.report.waves)
                 data.report.swell?.let { WaveRow(stringResource(R.string.tide_swell), it) }
                 data.report.wind?.let { w ->
-                    val gusts = w.gustKmh?.let { " " + stringResource(R.string.tide_gusts, "%.0f".format(it)) } ?: ""
-                    DirectionRow(stringResource(R.string.tide_wind), "%.0f km/h".format(w.speedKmh) + gusts, w.fromDeg) // same in every language
+                    // In mph with miles chosen, as the waves follow the setting in feet.
+                    val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value
+                    val gusts = w.gustKmh?.let { " " + stringResource(R.string.tide_gusts, TideText.windNumber(it, miles)) } ?: ""
+                    DirectionRow(stringResource(R.string.tide_wind), TideText.wind(w.speedKmh, miles) + gusts, w.fromDeg) // same in every language
                 }
             }
             }

@@ -364,7 +364,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     if (otherwiseOpen) {
         val wait = RoutineEdit.otherwise(r, trigger) is Otherwise.Wait
         ChoiceDialog(stringResource(R.string.rp_otherwise), listOf(stringResource(R.string.rp_otherwise_wait), stringResource(R.string.rp_otherwise_skip)),
-            if (wait) 0 else 1, { i -> otherwiseOpen = false; onChange(r.copy(otherwise = if (i == 0) Otherwise.Wait() else Otherwise.Skip)) }, { otherwiseOpen = false })
+            if (wait) 0 else 1, { i -> otherwiseOpen = false; onChange(r.copy(otherwise = RoutineEdit.pickOtherwise(r, trigger, wait = i == 0))) }, { otherwiseOpen = false })
     }
     if (confirmDelete) SwDialog(stringResource(R.string.rp_delete_ask), { confirmDelete = false }, confirm = stringResource(R.string.rp_remove),
         onConfirm = { confirmDelete = false; onDelete() }, dismiss = stringResource(R.string.cancel), destructive = true) {
@@ -569,7 +569,8 @@ private fun Chip(text: String, bad: Boolean, modifier: Modifier = Modifier, icon
         border = BorderStroke(1.dp, if (bad) Sw.colors.signal else MaterialTheme.colorScheme.outline)) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (bad) {
-                Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = Sw.colors.signal, modifier = Modifier.size(16.dp))
+                // Said to a screen reader too: the chip's words are the same as a good one's.
+                Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = Sw.colors.signal, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
             }
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
@@ -608,7 +609,7 @@ private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Pro
                 Text(ValueTokens.shown(text, values, ValueTokens.style()).text, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
             }
-            if (bad) Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = Sw.colors.signal, modifier = Modifier.size(20.dp))
+            if (bad) Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = Sw.colors.signal, modifier = Modifier.size(20.dp))
         }
         return
     }

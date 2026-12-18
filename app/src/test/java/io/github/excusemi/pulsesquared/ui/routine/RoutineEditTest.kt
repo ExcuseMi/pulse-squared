@@ -306,4 +306,29 @@ class RoutineEditTest {
         assertEquals("Als ik aankom bij $UNSET", arrived.subtitle)
         assertTrue(items.none { it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
     }
+
+    /** "Otherwise": OK on Wait keeps a Wait's limit; a switch to Wait takes the trigger's own Wait; Skip is Skip. */
+    @Test fun theOtherwiseDialogKeepsTheWaitLimit() {
+        val r = f.rainRoutine.copy(otherwise = Otherwise.Wait(maxMinutes = 30))
+        assertEquals(Otherwise.Wait(maxMinutes = 30), RoutineEdit.pickOtherwise(r, f.rain, wait = true))
+        assertEquals(Otherwise.Skip, RoutineEdit.pickOtherwise(r, f.rain, wait = false))
+        val trigger = f.rain.copy(defaultOtherwise = Otherwise.Wait(maxMinutes = 90))
+        val skipping = f.rainRoutine.copy(otherwise = Otherwise.Skip)
+        assertEquals(Otherwise.Wait(maxMinutes = 90), RoutineEdit.pickOtherwise(skipping, trigger, wait = true))
+        assertEquals(Otherwise.Wait(), RoutineEdit.pickOtherwise(skipping, f.rain.copy(defaultOtherwise = Otherwise.Skip), wait = true))
+    }
+
+    /** A suggestion's asks go to the first page of the routine made from it, once. */
+    @Test fun aSuggestionsAsksAreTakenOnce() {
+        RoutineData.putAsks("rasks", listOf("trigger.calendars"))
+        assertEquals(listOf("trigger.calendars"), RoutineData.takeAsks("rasks"))
+        assertEquals(emptyList<String>(), RoutineData.takeAsks("rasks"))
+    }
+
+    /** A value chip that does not fit whole is not put in: no half "{token" at the end of a text near its limit. */
+    @Test fun aValueThatDoesNotFitIsNotInserted() {
+        assertEquals("Hi {name}!", ValueTokens.insert("Hi !", 3, 3, "{name}", 20))
+        assertEquals("{name}", ValueTokens.insert("abc", 0, 3, "{name}", 6))
+        assertNull(ValueTokens.insert("Hello there", 11, 11, "{name}", 14))
+    }
 }

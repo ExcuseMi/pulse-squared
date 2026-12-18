@@ -103,6 +103,9 @@ object SetupFormat {
                 block()
             } catch (b: Bad) {
                 skipped += Skipped(kind, index, name?.trim()?.take(60), b.why, b.detail)
+            } catch (e: Exception) {
+                // Any other fault of one part (a value of the wrong JSON type): that part is left out, not the whole file.
+                skipped += Skipped(kind, index, name?.trim()?.take(60), SkipWhy.BAD_VALUE, "")
             }
         }
 

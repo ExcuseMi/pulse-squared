@@ -93,7 +93,7 @@ object SurfAlerts {
             AppLog.log(LogSource.App, "Surf alert: no forecast for the chosen spot (${it.javaClass.simpleName})")
             return@withContext
         }
-        val alert = SurfAlertPlan.next(nowSec, forecast, prefs, state.lastDay) ?: return@withContext
+        val alert = SurfAlertPlan.next(nowSec, forecast, prefs, state.lastDay, phoneOffset) ?: return@withContext
         val hub = WakeUpRuntime.hub(context) ?: return@withContext
         val to = hub.connectedWatchAt(watch)
         if (to == null) {

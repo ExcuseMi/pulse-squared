@@ -50,6 +50,9 @@ object PerWatch {
 
     fun linkDown(address: String) { _live.update { it - address.uppercase() } }
 
+    /** Whether the link [link] of [address] ([PerWatch.link] when it came up) is still the one up now: not dropped, no new one since. */
+    fun sameLink(address: String, link: Int): Boolean = link(address) == link && address.uppercase() in live()
+
     /** Runs [block] as the work of [address]; set by the app (the repository's watch context). */
     @Volatile var onWatch: suspend (address: String, block: suspend () -> Unit) -> Unit = { _, block -> block() }
 

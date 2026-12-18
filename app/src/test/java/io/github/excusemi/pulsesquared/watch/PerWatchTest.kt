@@ -37,6 +37,18 @@ class PerWatchTest {
 
     @After fun tearDown() = setUp()
 
+    // The link-up work of a link that dropped does not run on the next one (a quick drop and return).
+    @Test fun theLinkUpWorkBelongsToItsOwnLink() {
+        PerWatch.linkUp("aa:bb")
+        val first = PerWatch.link("AA:BB")
+        org.junit.Assert.assertTrue(PerWatch.sameLink("aa:bb", first))
+        PerWatch.linkDown("AA:BB")
+        org.junit.Assert.assertFalse("dropped", PerWatch.sameLink("AA:BB", first))
+        PerWatch.linkUp("AA:BB")
+        org.junit.Assert.assertFalse("a new link since", PerWatch.sameLink("AA:BB", first))
+        org.junit.Assert.assertTrue(PerWatch.sameLink("AA:BB", PerWatch.link("AA:BB")))
+    }
+
     @Test fun theFirstWatchKeepsTheStoredValuesOfBeforeAndTheOtherStartsEmpty() {
         val global = Mem().apply { put("autolight.on", "true") }
         val first = PerWatch.Scoped(global, "watch-a", owner = "watch-a")

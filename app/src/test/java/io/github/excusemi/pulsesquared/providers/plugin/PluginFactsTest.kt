@@ -107,4 +107,13 @@ class PluginFactsTest {
         assertEquals("a built-in fact stays", true, store.values()["app:tide/low_within_1h"])
         assertTrue("the off plugin's facts are not offered", registry.conditions().isEmpty())
     }
+
+    // A stored declaration Gson read with a field missing: that condition is left out or named by its id, never an NPE.
+    @Test fun aStoredDeclarationWithAMissingFieldDoesNotThrow() {
+        val gson = com.google.gson.Gson()
+        val noName = gson.fromJson("""{"id":"raining","validMinutes":30}""", PluginConditionSpec::class.java)
+        assertEquals("raining", PluginFacts.spec(noName)?.name)
+        assertNull(PluginFacts.spec(noName)?.description)
+        assertNull(PluginFacts.spec(gson.fromJson("""{"name":"Raining"}""", PluginConditionSpec::class.java)))
+    }
 }

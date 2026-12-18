@@ -117,7 +117,9 @@ class NtfyTest {
         assertEquals(mapOf("Authorization" to "Bearer tk_abc"), NtfyRequest.headers(sub.copy(token = "tk_abc", user = "u")))
         assertEquals(mapOf("Authorization" to "Basic YWxleDpteXBhc3M="), NtfyRequest.headers(sub.copy(user = "alex", password = "mypass")))
         assertEquals("https://ntfy.example.org", NtfyRequest.server(" ntfy.example.org/ "))
-        assertEquals("http://192.168.1.5:8080/ntfy", NtfyRequest.server("http://192.168.1.5:8080/ntfy/"))
+        // Cleartext is off for the whole app: an http:// server could never be reached, so it is refused in the form.
+        org.junit.Assert.assertNull(NtfyRequest.server("http://192.168.1.5:8080/ntfy/"))
+        assertEquals("https://192.168.1.5:8080/ntfy", NtfyRequest.server("192.168.1.5:8080/ntfy/"))
         assertEquals(NtfyRequest.DEFAULT_SERVER, NtfyRequest.server(""))
         assertNull(NtfyRequest.server("ftp://x.org"))
         assertNull(NtfyRequest.server("https://user:pw@x.org"))

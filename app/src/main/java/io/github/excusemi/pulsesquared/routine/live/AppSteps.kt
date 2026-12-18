@@ -105,6 +105,22 @@ object AppSteps {
         return listOfNotNull(io.github.excusemi.pulsesquared.watch.WatchIds.of(last).takeIf { it.isNotBlank() })
     }
 
+    /** What a queued message's send at a new link leaves ([queuedOutcome]): its record and its log words. */
+    internal data class QueuedSend(val outcome: String, val said: String)
+
+    /**
+     * What a queued message's send at a new link leaves. Still queued (tried again at the next link, until its time is
+     * over) only when it surely did not reach the watch: held back before a byte went out, or the link down by the end.
+     * A write that went out unconfirmed is never sent again (it may be on the watch): failed, said as unconfirmed.
+     */
+    internal fun queuedOutcome(out: NotificationSender.Outcome, linkUp: Boolean): QueuedSend = when {
+        out == NotificationSender.Outcome.SENT -> QueuedSend(WatchMessageRecord.SENT, "sent on the new link")
+        out == NotificationSender.Outcome.HELD_TOO_LONG || (out == NotificationSender.Outcome.WRITE_FAILED && !linkUp) ->
+            QueuedSend(WatchMessageRecord.QUEUED, "not sent on the new link (${out.name}); it waits for the next link")
+        out == NotificationSender.Outcome.WRITE_FAILED -> QueuedSend(WatchMessageRecord.FAILED, "unconfirmed on the new link (it may be on the watch); not sent again")
+        else -> QueuedSend(WatchMessageRecord.FAILED, "failed on the new link (${out.name})")
+    }
+
     /** A new link of [watch]: its queued messages that are not over go out, the first alerting and the rest silent. */
     suspend fun sendQueued(c: Context, watch: String, state: RoutineState) {
         val now = System.currentTimeMillis()
@@ -118,9 +134,11 @@ object AppSteps {
         for (m in queued) {
             val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, m.title, m.text), Glance.Kind.ROUTINE, app).copy(key = m.key)
             val out = w.send(n, AppStores.buzzPatterns(c).get(if (first) BuzzPattern.NORMAL else BuzzPattern.LIST), what = "routine", until = m.until)
-            val outcome = if (out == NotificationSender.Outcome.SENT) WatchMessageRecord.SENT else WatchMessageRecord.FAILED
-            state.setOutcome(m.key, watch, outcome, kept(w, m.key) ?: 0)
-            AppLog.log(LogSource.App, "Routine ${m.routine} ${m.run}: message of step ${m.step} $outcome on the new link")
+            val linkUp = out == NotificationSender.Outcome.SENT || runCatching { c.appEntry().repository().isConnectedTo(address) }.getOrDefault(true)
+            val r = queuedOutcome(out, linkUp)
+            AppLog.log(LogSource.App, "Routine ${m.routine} ${m.run}: message of step ${m.step} ${r.said}")
+            if (r.outcome == WatchMessageRecord.QUEUED) continue
+            state.setOutcome(m.key, watch, r.outcome, kept(w, m.key) ?: 0)
             if (out == NotificationSender.Outcome.SENT) first = false
         }
     }

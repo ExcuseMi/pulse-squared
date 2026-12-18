@@ -205,4 +205,11 @@ class EmailPollerTest {
         assertFalse(EmailRules.subjectMatches(emptyList(), "anything"))
         assertEquals(listOf("a@x.org", "y.org", "b@z"), EmailRules.split("a@x.org, y.org; b@z,,a@x.org"))
     }
+
+    // The server's own words in a refused sign-in can hold the address: the log line hides it.
+    @Test fun aRefusedSignInLineHidesTheAddress() {
+        val line = EmailLog.failure("mail", EmailOutcome.AuthFailed("[AUTHENTICATIONFAILED] invalid credentials for sam@example.org"))
+        assertFalse(line, "sam@example.org" in line)
+        assertTrue(line, line.contains("invalid credentials for <address>"))
+    }
 }

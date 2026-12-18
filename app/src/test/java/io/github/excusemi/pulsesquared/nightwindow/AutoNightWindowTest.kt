@@ -256,4 +256,31 @@ class AutoNightWindowTest {
         assertEquals(4, written.size)
         assertTrue(lines.last().startsWith("Automatic night window: kept, the watch is within 15 min; tonight is before a workday"))
     }
+
+    // A write the link let down does not count as today's run: tried again at the next check, 3 writes a day at most;
+    // a refusal ends the day at once.
+    @Test fun aFailureOnTheLinkIsTriedAgainUpToThreeTimesADay() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        AutoNightWindowRunner.log = { lines += it }
+        val afternoon = LocalDateTime.of(2026, 12, 7, 15, 0)
+        store.setOn("w", true)
+        var writes = 0
+        var outcome: WriteOutcome = WriteOutcome.Failed(io.github.excusemi.pulsesquared.watchvalues.SettingReasons.BUSY)
+        val flaky = object : AutoNightWindowRunner.Io by fake {
+            override suspend fun write(values: Map<String, String>): Map<String, WriteOutcome> { writes++; return values.mapValues { outcome } }
+        }
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon, flaky, null))
+        assertTrue(lines.last(), lines.last().endsWith("; tried again at the next check [w]"))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.plusMinutes(2), flaky, null))
+        assertTrue("the third failure ends the day", AutoNightWindowRunner.run(store, "w", afternoon.plusMinutes(4), flaky, null))
+        assertTrue(lines.last(), lines.last().endsWith("; 3 tries today, tried again tomorrow [w]"))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.plusMinutes(6), flaky, null))
+        assertEquals(3, writes)
+        // The next day: a refusal ends the day at once.
+        outcome = WriteOutcome.Failed(io.github.excusemi.pulsesquared.watchvalues.SettingReasons.LIB_REFUSED)
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.plusDays(1), flaky, null))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.plusDays(1).plusMinutes(2), flaky, null))
+        assertEquals(4, writes)
+        AutoNightWindowRunner.resetForTest()
+    }
 }

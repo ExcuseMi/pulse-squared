@@ -145,6 +145,13 @@ object WakeUpRuntime {
         return Inputs(alarms, WakeUpStore(context).oneOffs(now.toLocalDate()), SmartAlarmRunner.freeNow(context, now.toLocalDate()), appts)
     }
 
+    /** What the scheduler plans from at [now], with the wake-up that rang last and the skipped ones ([replan] reads the same). */
+    fun plan(context: Context, now: ZonedDateTime): NextWakeChange.Plan {
+        val i = inputs(context, now)
+        val store = WakeUpStore(context)
+        return NextWakeChange.Plan(i.alarms, i.oneOffs, i.free, i.appts, store.wake().lastFired, store.skipped())
+    }
+
     /**
      * Whether a watch takes the wake-up now: any connected always-connected watch with its wake-up buzz on (each of
      * them buzzes, [WatchWakeUpBuzz]).
@@ -252,7 +259,16 @@ object WakeUpRuntime {
      * (a calendar, the settings, the holiday, the start), for the watch's line in the App log; [watch] false: the caller
      * writes the watch itself. The watch check it asks for is left out when one just ran for the same plan.
      */
-    fun replan(context: Context, now: ZonedDateTime = ZonedDateTime.now(), why: String = "no cause given", watch: Boolean = true): WakeUpScheduler.Result {
+    fun replan(context: Context, now: ZonedDateTime = ZonedDateTime.now(), why: String = "no cause given", watch: Boolean = true): WakeUpScheduler.Result =
+        synchronized(planLock) { replanLocked(context, now, why, watch) }
+
+    /**
+     * One planning at a time (main, the receivers and the half-hourly worker): one that read the last rung alarm before
+     * it rang cannot set that alarm again after a newer planning set the next one.
+     */
+    private val planLock = Any()
+
+    private fun replanLocked(context: Context, now: ZonedDateTime, why: String, watch: Boolean): WakeUpScheduler.Result {
         val app = context.applicationContext
         val c = controller(app)
         // While the service runs it owns the state (a heavy sleeper may ring for hours).

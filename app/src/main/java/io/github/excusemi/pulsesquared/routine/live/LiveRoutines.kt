@@ -67,6 +67,8 @@ object LiveRoutines {
 
     @Volatile private var envRef: Env? = null
 
+    /** Once: two first calls at the same moment make one engine and one set of collectors. */
+    @Synchronized
     fun install(context: Context) {
         if (engineRef != null) return
         val c = context.applicationContext

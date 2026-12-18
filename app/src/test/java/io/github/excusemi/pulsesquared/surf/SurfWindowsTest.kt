@@ -92,4 +92,11 @@ class SurfWindowsTest {
         val h = SurfFixtures.clean(offsetSeconds = 7200)
         assertEquals(LocalDate.of(2026, 6, 2), SurfAlertPlan.next(at(18.5), h, SurfPrefs(), null)?.day)
     }
+
+    @Test fun theTimeToSendIsThePhonesWithASpotInAnotherZone() {
+        // The spot at UTC, the phone at UTC+1: 19:30 at the spot is 20:30 on the phone, time for the evening alert.
+        val p = SurfPrefs(direction = TideDirection.RISING)
+        assertNull(SurfAlertPlan.next(at(19.5), clean, p, null))
+        assertEquals(LocalDate.of(2026, 6, 2), SurfAlertPlan.next(at(19.5), clean, p, null, phoneOffsetSeconds = 3600)?.day)
+    }
 }

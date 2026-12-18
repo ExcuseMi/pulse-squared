@@ -116,8 +116,20 @@ fun BottomNavigationBarWithPermissions(
         ).getApplicationContext()
     }
 
+    // A sheet or dialog (its own window) over the page takes the window focus while the app is in front: its touches
+    // never reach the page's detector, so the timeout waits until it is closed. Not in split screen or a window, where
+    // the other app takes the focus too. (The focus rather than a count kept by each sheet and dialog: many are the
+    // library's own and would be missed.)
+    val pageView = androidx.compose.ui.platform.LocalView.current
+    val pageLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val pageActivity = LocalContext.current.let { c ->
+        generateSequence(c) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity
+    }
     val inactivityHandler = remember {
-        InactivityHandler(timeout = (3 * 60).seconds) {
+        InactivityHandler(timeout = (3 * 60).seconds, paused = {
+            overlayOpen(pageLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED), pageView.hasWindowFocus(),
+                pageActivity?.isInMultiWindowMode == true)
+        }) {
             InactivityTimeout.run(
                 keepsLink = keepsLink(),
                 goHome = { tabNav.home() },
@@ -129,7 +141,11 @@ fun BottomNavigationBarWithPermissions(
 
     DisposableEffect(Unit) {
         inactivityHandler.startMonitoring()
+        // A sheet or dialog closed: the page has the focus again and the 3 minutes start from now.
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { inactivityHandler.pageFocusChanged(it) }
+        pageView.viewTreeObserver.addOnWindowFocusChangeListener(focus)
         onDispose {
+            pageView.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
             inactivityHandler.stopMonitoring()
         }
     }
@@ -527,3 +543,9 @@ private fun AlarmsPage(back: () -> Unit, open: (String) -> Unit) = AlarmsScreen(
     onOpenSetting = { id -> MeasurementHintSource.categoryOf(id)?.let { open(CategoryPages.routeOf(it)) } },
     onOpenCalendars = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) },
 )
+
+/**
+ * A sheet or dialog is open over the page: the app is in front, not beside another app (split screen, a window: that
+ * one takes the focus too), and its page window lost the focus. Pure.
+ */
+internal fun overlayOpen(resumed: Boolean, pageHasFocus: Boolean, multiWindow: Boolean = false): Boolean = resumed && !pageHasFocus && !multiWindow

@@ -117,6 +117,8 @@ class UserPluginStore(
     fun setSource(id: String, source: PluginSource) = storage.put("$id.source", gson.toJson(source))
 
     fun pending(id: String): PendingVersion? = getBig("$id.pending")?.let { runCatching { gson.fromJson(it, PendingVersion::class.java) }.getOrNull() }
+    /** One at a time: the list of waiting ids is read and written as one (a sync's offer and the person's OK). */
+    @Synchronized
     fun setPending(id: String, v: PendingVersion?) {
         val ids = pendingIds().filter { it != id } + listOfNotNull(id.takeIf { v != null })
         storage.putAll(big("$id.pending", v?.let { gson.toJson(it) }) + mapOf(PENDING to ids.joinToString(",").ifEmpty { null }))

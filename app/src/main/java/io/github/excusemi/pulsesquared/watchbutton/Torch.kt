@@ -38,8 +38,8 @@ object TorchRule {
  */
 object Torch {
     @Volatile private var state: TorchNow? = null
-    private var id: String? = null
-    private var first: CompletableDeferred<Unit>? = null
+    @Volatile private var id: String? = null
+    @Volatile private var first: CompletableDeferred<Unit>? = null
 
     /** The watch [target] pressed: switched, or one log line why not and the failure buzz. Throws with why for the press's Recent row. */
     suspend fun press(context: Context, target: String?) {

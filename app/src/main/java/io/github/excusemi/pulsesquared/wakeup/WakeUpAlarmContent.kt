@@ -7,6 +7,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +46,7 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.SwButton
 import io.github.excusemi.pulsesquared.ui.design.SwFrame
+import io.github.excusemi.pulsesquared.ui.design.swBottomInset
 import java.time.ZonedDateTime
 
 /** The ringing screen: the clock, the alarm's time, what the proof still needs, and Snooze while there are snoozes left. */
@@ -53,10 +60,12 @@ fun WakeUpAlarmContent(
     onSnooze: () -> Unit = {},
     onTurnOff: () -> Unit = {},
 ) {
-    // The frame keeps the screen clear of the status bar and the cut-outs.
+    // The frame keeps the screen clear of the status bar and the cut-outs; the page ends above the keyboard (the sum's
+    // answer) and the navigation bar (the safe drawing bottom holds both), and scrolls.
     SwFrame {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().swBottomInset()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -101,8 +110,9 @@ internal fun snoozesAfterThis(snoozesLeft: Int): Int = (snoozesLeft - 1).coerceA
 @Composable
 fun AwakeAskContent(until: String, now: ZonedDateTime? = null, onAwake: () -> Unit = {}, onNoMoreAsks: () -> Unit = {}) {
     SwFrame {
+        // Above the navigation bar, as the ringing screen.
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().swBottomInset().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -174,7 +184,18 @@ private fun ProofPart(proof: WakeUpProof, watchConnected: Boolean, onSum: (Int) 
         is WakeUpProof.Sum -> {
             var answer by remember(proof.a, proof.b) { mutableStateOf("") }
             val submit = { answer.toIntOrNull()?.let(onSum); Unit }
+            // With the keyboard up the answer and Check stay above it: the first tap on Check is never lost under the keyboard.
+            val answerPart = remember { BringIntoViewRequester() }
+            // Keyed on the keyboard's height: it grows over several frames, each step brings them up again, after its layout.
+            val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+            LaunchedEffect(keyboard) {
+                if (keyboard > 0) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    answerPart.bringIntoView()
+                }
+            }
             Text(stringResource(R.string.wakeup_sum, proof.a, proof.b), style = MaterialTheme.typography.headlineSmall)
+            Column(Modifier.fillMaxWidth().bringIntoViewRequester(answerPart), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = answer,
                 onValueChange = { answer = it.filter(Char::isDigit).take(4) },
@@ -187,6 +208,7 @@ private fun ProofPart(proof: WakeUpProof, watchConnected: Boolean, onSum: (Int) 
                 modifier = Modifier.fillMaxWidth().testTag("wakeup:answer"),
             )
             SwButton(stringResource(R.string.wakeup_check_answer), onClick = submit, modifier = Modifier.fillMaxWidth().testTag("wakeup:check"), kind = ButtonKind.FILLED)
+            }
         }
     }
 }

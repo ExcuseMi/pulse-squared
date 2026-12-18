@@ -62,7 +62,10 @@ class PluginRuntimeTest {
         rt.register(listOf(blocked, quick))
         assertTrue(rt.activate("blocked"))
         assertTrue(rt.activate("quick"))
-        repeat(3) { rt.dispatch(WatchEvent.Connected(w, io.github.excusemi.pulsesquared.plugin.api.ConnectionKind.USER)) }
+        // Three events (a second Connected of a watch already told is not sent again).
+        rt.dispatch(WatchEvent.Connected(w, io.github.excusemi.pulsesquared.plugin.api.ConnectionKind.USER))
+        rt.dispatch(WatchEvent.Disconnected(w))
+        rt.dispatch(WatchEvent.Connected(w, io.github.excusemi.pulsesquared.plugin.api.ConnectionKind.USER))
         until("the quick plugin got all three") { quick.seen.size == 3 }
         assertEquals(0, blocked.seen.size)
     }

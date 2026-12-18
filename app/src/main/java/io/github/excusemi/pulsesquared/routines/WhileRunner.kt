@@ -317,6 +317,7 @@ object WhileRunner {
     }
 
     /** Checks again at the next clock edge of any routine's cases (the sun and the rest: every 15 minutes, and at each change). */
+    @Synchronized
     private fun tick(c: Context) {
         timer?.cancel()
         if (!anyOn(c)) return

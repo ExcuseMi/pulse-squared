@@ -217,6 +217,7 @@
         <activity
             android:name=".wakeup.WakeUpActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:showWhenLocked="true"

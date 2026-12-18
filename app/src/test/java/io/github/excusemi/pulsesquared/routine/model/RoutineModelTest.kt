@@ -148,6 +148,19 @@ class RoutineModelTest {
         dir.deleteRecursively()
     }
 
+    // A routines file that does not read is kept aside before a save writes over it.
+    @Test fun anUnreadableFileIsKeptAside() {
+        val dir: File = Files.createTempDirectory("rt").toFile()
+        val f = File(dir, RoutineStore.FILE)
+        f.writeText("{ not json")
+        val s = RoutineStore(f)
+        assertEquals(emptyList<Routine>(), s.all.value)
+        s.put(routine(work))
+        assertEquals("{ not json", File(dir, RoutineStore.FILE + RoutineStore.UNREADABLE).readText())
+        assertEquals(listOf("rabc"), RoutineStore(f).all.value.map { it.id })
+        dir.deleteRecursively()
+    }
+
     @Test fun ids() {
         val a = RoutineIds.routine()
         assertTrue(a.matches(Regex("r[a-z2-9]{10}")))

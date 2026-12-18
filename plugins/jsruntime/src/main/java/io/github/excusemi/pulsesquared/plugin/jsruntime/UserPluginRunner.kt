@@ -528,6 +528,9 @@ class UserPluginRunner(
             null
         } catch (e: JsError) {
             context.close(); JsError(e.failure, mask(e.message.orEmpty()))
+        } catch (e: Throwable) {
+            // Cancelled (or failed otherwise) while loading: the new context is never live, so it is closed here.
+            context.close(); throw e
         }
     }
 

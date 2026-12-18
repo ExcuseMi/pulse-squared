@@ -40,7 +40,7 @@ class CompanionDeviceCoordinator @Inject constructor(
     private val repository: GShockRepository
 ) {
     private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var activeScanAddresses: Set<String>? = null
+    @Volatile private var activeScanAddresses: Set<String>? = null
 
     /** Addresses with an attempt loop running: a second request for the same watch joins the first. */
     private val connecting = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -696,14 +696,30 @@ object CompanionDeviceEventGate {
     private val lastEmittedTime = mutableMapOf<Pair<String, String>, Long>()
     private val cdmLastFiredTime = mutableMapOf<Pair<String, String>, Long>()
 
+    /** The wall clock; a test gives its own. */
+    @Volatile internal var clock: () -> Long = System::currentTimeMillis
+
+    /**
+     * [eventType] of [address] is let through: the other kinds of that watch start over, so a real return right after
+     * a disappearance (appeared, disappeared, appeared within the window) is not taken for a duplicate.
+     */
+    private fun passed(address: String, eventType: String) {
+        lastEmittedTime.keys.removeAll { it.first == address && it.second != eventType }
+        cdmLastFiredTime.keys.removeAll { it.first == address && it.second != eventType }
+    }
+
+    @Synchronized
+    internal fun resetForTest() { lastEmittedTime.clear(); cdmLastFiredTime.clear(); clock = System::currentTimeMillis }
+
     @Synchronized
     fun recordCdmEvent(address: String, eventType: String): Boolean {
         val key = address to eventType
-        val now = System.currentTimeMillis()
+        val now = clock()
         if (now - (lastEmittedTime[key] ?: 0L) < DEDUP_WINDOW_MS) {
             Timber.d("CompanionDeviceEventGate: suppressing duplicate CDM $eventType for $address")
             return false
         }
+        passed(address, eventType)
         lastEmittedTime[key] = now
         cdmLastFiredTime[key] = now
         return true
@@ -712,7 +728,7 @@ object CompanionDeviceEventGate {
     @Synchronized
     fun recordBleEvent(address: String, eventType: String): Boolean {
         val key = address to eventType
-        val now = System.currentTimeMillis()
+        val now = clock()
         if (now - (cdmLastFiredTime[key] ?: 0L) < DEDUP_WINDOW_MS) {
             Timber.d("CompanionDeviceEventGate: suppressing BLE $eventType for $address (CDM already active)")
             return false
@@ -721,6 +737,7 @@ object CompanionDeviceEventGate {
             Timber.d("CompanionDeviceEventGate: suppressing duplicate BLE $eventType for $address")
             return false
         }
+        passed(address, eventType)
         lastEmittedTime[key] = now
         return true
     }

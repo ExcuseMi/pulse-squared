@@ -559,7 +559,7 @@ class JsRuntimePlugin internal constructor(
             val start = clock()
             try {
                 if (scan != null) {
-                    Timber.tag(id).i("bluetooth: tracking ${key.name ?: "a device"}")
+                    Timber.tag(id).i("bluetooth: tracking a device")
                     while (clock() - start < JsBluetooth.TRACK_MAX_MS) {
                         scanWait(JsBluetooth.UPDATE_MS)
                         if (!trackUpdate(r, follower, ended = false, watch, causedBy)) return@launch

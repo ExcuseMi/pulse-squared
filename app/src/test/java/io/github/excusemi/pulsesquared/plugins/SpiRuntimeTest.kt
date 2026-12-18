@@ -351,4 +351,32 @@ class SpiRuntimeTest {
         until("two wake-ups") { p.seen.count { it == WatchEvent.Wake } == 2 }
         assertTrue(q.seen.none { it == WatchEvent.Wake })
     }
+
+    // Turned on while its watch connects: told at its start, the session's own Connected after it is not a second one.
+    @Test fun aPluginToldAtItsStartIsNotToldTwice() = runBlocking {
+        val p = Fake("twice")
+        val rt = runtime()
+        rt.register(listOf(p))
+        assertTrue(rt.activate("twice"))
+        rt.dispatchTo("twice", WatchEvent.Connected(w, ConnectionKind.USER))
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        rt.dispatch(WatchEvent.Disconnected(w))
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.WATCH))
+        until("three events") { p.seen.size == 3 }
+        delay(100)
+        assertEquals(listOf("Connected", "Disconnected", "Connected"), p.seen.map { it.javaClass.simpleName })
+    }
+
+    // A watch whose link went down (its session kept) or whose session ended is told Connected again when it is back.
+    @Test fun aLinkDownLetsTheNextConnectedThrough() = runBlocking {
+        val p = Fake("again")
+        val rt = runtime()
+        rt.register(listOf(p))
+        assertTrue(rt.activate("again"))
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        rt.forgetConnected(w)
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.WATCH))
+        until("two events") { p.seen.size == 2 }
+        assertEquals(ConnectionKind.WATCH, (p.seen.last() as WatchEvent.Connected).kind)
+    }
 }

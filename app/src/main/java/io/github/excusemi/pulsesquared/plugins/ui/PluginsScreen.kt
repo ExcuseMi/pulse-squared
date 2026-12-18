@@ -528,6 +528,8 @@ internal fun localizedReason(reason: String): String {
     val newer = "Needs a newer "
     val permission = "Needs permission: "
     val needs = "Needs "
+    // In the list's "On, needs permission: ..." the reason starts lower case; it is the same reason.
+    val reason = reason.replaceFirstChar { it.uppercaseChar() }.takeIf { r -> listOf(newer, permission, needs).any { r.startsWith(it) } } ?: reason
     return when {
         reason.startsWith(newer) -> stringResource(R.string.plugin_reason_newer, reason.removePrefix(newer))
         reason.startsWith(permission) -> stringResource(R.string.plugin_reason_permission, reason.removePrefix(permission))

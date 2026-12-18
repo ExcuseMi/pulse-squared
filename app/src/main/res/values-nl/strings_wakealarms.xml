@@ -97,7 +97,6 @@
         <item quantity="one">Deze week: gemiddeld %1$d min na de wekker</item>
         <item quantity="other">Deze week: gemiddeld %1$d min na de wekker</item>
     </plurals>
-    <string name="wakealarm_free_mornings">Weekendochtenden: %1$s</string>
     <string name="wakealarm_hr_always">Ziet aan je hartslag en stappen dat je wakker wordt</string>
     <string name="wakealarm_hr_sensor_steps">Alleen stappen (Hartslagsensor: %1$s)</string>
     <string name="wakeup_locked_title">Opstaan %1$s</string>
@@ -135,4 +134,22 @@
     <string name="wakealarm_first_tomorrow">Morgen word je om %1$s gewekt door %2$s</string>
     <string name="wakealarm_first_day">Op %1$s word je om %2$s gewekt door %3$s</string>
     <string name="wakealarm_first_unnamed">de nieuwe wekker</string>
+    <string name="wakealarm_dayoff_today">Vandaag is een vrije dag.</string>
+    <string name="wakealarm_dayoff_tomorrow">Morgen is een vrije dag.</string>
+    <string name="wakealarm_dayoff_today_not">Vandaag is geen vrije dag.</string>
+    <string name="wakealarm_dayoff_tomorrow_not">Morgen is geen vrije dag.</string>
+    <string name="wakealarm_dayoff_next">Volgende vrije dag: %1$s.</string>
+    <string name="wakealarm_dayoff_holiday_until">Vakantie tot %1$s: elke dag is een vrije dag.</string>
+    <string name="wakealarm_dayoff_holiday_open">Vakantie tot je het uitzet: elke dag is een vrije dag.</string>
+    <string name="wakealarm_stays_time">Volgende wekker blijft %1$s; %2$s geldt vanaf %3$s.</string>
+    <string name="wakealarm_stays_off">Volgende wekker blijft %1$s; geen wekker op vrije dagen vanaf %2$s.</string>
+    <string name="wakealarm_moved">%1$s: volgende wekker is nu %2$s (was %3$s).</string>
+    <string name="wakealarm_moved_new">%1$s: volgende wekker is nu %2$s.</string>
+    <string name="wakealarm_moved_none">%1$s: nu geen wekker in de komende twee weken (was %2$s).</string>
+    <string name="holiday_end_title">Vakantie beëindigen</string>
+    <string name="holiday_end_now">Nu beëindigen</string>
+    <string name="holiday_end_after_today">Na vandaag beëindigen</string>
+    <string name="holiday_end_line_at">%1$s vandaag om %2$s</string>
+    <string name="holiday_end_line_none">%1$s: geen wekker vandaag</string>
+    <string name="holiday_ends_after_today">Vakantie eindigt na vandaag.</string>
 </resources>

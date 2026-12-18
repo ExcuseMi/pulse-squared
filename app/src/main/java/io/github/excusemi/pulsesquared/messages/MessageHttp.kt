@@ -28,6 +28,18 @@ fun interface HttpTransport {
     fun send(request: HttpRequest): HttpReply
 }
 
+/** At most [max] characters of [reader]: a large answer (a download) is never read whole into memory. */
+internal fun readAtMost(reader: java.io.Reader, max: Int): String {
+    val out = StringBuilder()
+    val buf = CharArray(8192)
+    while (out.length < max) {
+        val n = reader.read(buf, 0, minOf(buf.size, max - out.length))
+        if (n < 0) break
+        out.append(buf, 0, n)
+    }
+    return out.toString()
+}
+
 /** [HttpTransport] on OkHttp with short timeouts, so a send never hangs the step. */
 class OkHttpTransport(base: OkHttpClient = OkHttpClient()) : HttpTransport {
     private val client = base.newBuilder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).writeTimeout(20, TimeUnit.SECONDS).build()
@@ -36,7 +48,7 @@ class OkHttpTransport(base: OkHttpClient = OkHttpClient()) : HttpTransport {
         val body = request.body?.toRequestBody(request.contentType.toMediaType())
         val r = Request.Builder().url(request.url).method(request.method, body)
             .apply { request.headers.forEach { (k, v) -> header(k, v) } }.header("User-Agent", "PulseSquared").build()
-        client.newCall(r).execute().use { HttpReply(it.code, it.body?.string().orEmpty().take(request.maxReply), contentType = it.header("Content-Type")) }
+        client.newCall(r).execute().use { HttpReply(it.code, it.body?.charStream()?.use { b -> readAtMost(b, request.maxReply) }.orEmpty(), contentType = it.header("Content-Type")) }
     } catch (e: IOException) {
         HttpReply(0, failure = e.javaClass.simpleName)
     } catch (e: IllegalArgumentException) {

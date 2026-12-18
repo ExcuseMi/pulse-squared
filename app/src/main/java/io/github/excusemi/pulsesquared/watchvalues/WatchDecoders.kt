@@ -67,6 +67,12 @@ object WatchDecoders {
         return b[3] and 1 == 1
     }
 
+    /** Whether [raw] is the watch's 0x1F answer for world city [index] (whatever its name bytes). */
+    fun worldCityAnswered(raw: String?, index: Int): Boolean {
+        val b = raw?.let { bytes(it) } ?: return false
+        return b.size >= 2 && b[0] == 0x1F && b[1] == index
+    }
+
     /**
      * World city name from a 0x1F answer ("1F <index> <ASCII name> 00 ..."). Slots without a city return
      * garbage; a name is accepted only when the index matches and every byte is a letter, digit, space or . - '.

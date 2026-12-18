@@ -107,8 +107,12 @@ object SurfAlertPlan {
         }
     }
 
-    fun next(nowSec: Long, h: SurfHourly, p: SurfPrefs, lastDay: LocalDate?): SurfAlert? {
-        val (day, tomorrow) = dueDay(nowSec, h.utcOffsetSeconds, p) ?: return null
+    /**
+     * The alert due now, if any. [phoneOffsetSeconds]: the phone's offset, so the time to send and its day are the
+     * person's (as [dueDay] in the worker), with a spot in another time zone too; null: the spot's.
+     */
+    fun next(nowSec: Long, h: SurfHourly, p: SurfPrefs, lastDay: LocalDate?, phoneOffsetSeconds: Int? = null): SurfAlert? {
+        val (day, tomorrow) = dueDay(nowSec, phoneOffsetSeconds ?: h.utcOffsetSeconds, p) ?: return null
         if (day == lastDay) return null
         val start = SurfWindows.dayStartSec(day, h.utcOffsetSeconds)
         val windows = SurfWindows.find(h, p, maxOf(start, nowSec), start + 86_400 - 1)

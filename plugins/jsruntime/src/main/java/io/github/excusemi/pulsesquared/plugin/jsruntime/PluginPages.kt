@@ -338,12 +338,18 @@ private fun ChangeCard(c: PluginChange, mono: TextStyle, actions: PageActions) {
             if (open) PageBlock {
                 c.diff.forEach { d ->
                     Text(d.file, style = mono, fontWeight = FontWeight.Bold)
+                    // The text in ink; only the + or - mark of a changed line in colour.
+                    val ink = MaterialTheme.colorScheme.onSurface
+                    val added = MaterialTheme.colorScheme.primary
+                    val removed = MaterialTheme.colorScheme.error
                     d.lines.forEach { l ->
-                        Text(l, style = mono, color = when (l.firstOrNull()) {
-                            '+' -> MaterialTheme.colorScheme.primary
-                            '-' -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        })
+                        val mark = when (l.firstOrNull()) { '+' -> added; '-' -> removed; else -> null }
+                        Text(androidx.compose.ui.text.buildAnnotatedString {
+                            if (mark != null) {
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = mark, fontWeight = FontWeight.Bold)); append(l.take(1)); pop()
+                                append(l.drop(1))
+                            } else append(l)
+                        }, style = mono, color = ink)
                     }
                 }
             }

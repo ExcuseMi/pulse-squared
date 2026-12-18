@@ -269,6 +269,8 @@ object AutoNightWindow {
         fun setOn(watch: String, on: Boolean) = if (on) ws.put(watch, ON, "true") else ws.delete(watch, ON)
         fun day(watch: String): String? = ws.get(watch, DAY_KEY)?.value
         fun setDay(watch: String, day: String) = ws.put(watch, DAY_KEY, day)
+        /** The day of the run before ([day] as it was), so the next check runs again today. */
+        fun restoreDay(watch: String, day: String?) = if (day == null) ws.delete(watch, DAY_KEY) else ws.put(watch, DAY_KEY, day)
         fun plan(watch: String): Plan? = Plan.decode(ws.get(watch, PLAN)?.value)
         fun setPlan(watch: String, plan: Plan) = ws.put(watch, PLAN, plan.encode())
 

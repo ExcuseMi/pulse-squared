@@ -237,4 +237,20 @@ class SearchIndexTest {
             assertEquals(q, titles.distinct(), titles)
         }
     }
+
+    // One result per title, except the person's own rows (routines, While routines, places): those named alike are all
+    // found; the app's own pages with one name (Waypoints, under the watch and under Places) stay one.
+    @Test fun ownRowsWithOneNameAreAllFoundTheAppsPagesOnce() {
+        val all = listOf(
+            SearchEntry("s1", "Calendar reminder", route = "settings/a"), SearchEntry("s2", "Calendar reminder", route = "settings/b"),
+            SearchEntry(SearchKeys.routineRow("r1"), "Calendar reminder", route = "routines", icon = SearchIcon.ROUTINE),
+            SearchEntry(SearchKeys.routineRow("r2"), "Calendar reminder", route = "routines", icon = SearchIcon.ROUTINE),
+            SearchEntry(SearchKeys.whileRoutine("w1"), "Calendar reminder", route = "routines", icon = SearchIcon.ROUTINE),
+            SearchEntry(SearchKeys.place("p1"), "Calendar reminder", route = "places", icon = SearchIcon.PLACE),
+        )
+        assertEquals(listOf("place:p1", "routine/r1", "routine/r2", "s1", "while:w1"), SearchIndex.search(all, "calendar reminder").map { it.key }.sorted())
+        val pages = listOf(SearchEntry("device/waypoints", "Waypoints", route = "device", icon = SearchIcon.PLACE),
+            SearchEntry("places/waypoints", "Waypoints", route = "places", icon = SearchIcon.PLACE))
+        assertEquals(1, SearchIndex.search(pages, "waypoints").size)
+    }
 }

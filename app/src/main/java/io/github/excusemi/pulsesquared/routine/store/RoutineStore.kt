@@ -42,17 +42,40 @@ class RoutineStore(internal val file: File) {
     /** Reads the file again (a restore wrote it). */
     fun reload() { _all.value = read() }
 
-    private fun read(): List<Routine> = runCatching { if (file.exists()) RoutineJson.decode(file.readText()) else emptyList() }.getOrDefault(emptyList())
+    /**
+     * The routines in the file; none when there is none. A file that does not read is copied aside first
+     * ([FILE].unreadable), so the next save does not take the only copy of the person's routines.
+     */
+    private fun read(): List<Routine> {
+        if (!file.exists()) return emptyList()
+        val text = runCatching { file.readText() }.getOrNull()
+        val list = text?.let(RoutineJson::decode).orEmpty()
+        // [RoutineJson.decode] gives none for a file it cannot read; only a file that says it has none is empty.
+        if (list.isEmpty() && (text == null || !saysNone(text))) {
+            runCatching { file.copyTo(File(file.parentFile, file.name + UNREADABLE), overwrite = true) }
+            runCatching { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Routines: the routines file did not read; kept aside as ${file.name}$UNREADABLE") }
+        }
+        return list
+    }
+
+    /** [text] is a routines file of this version with no routines in it. */
+    private fun saysNone(text: String): Boolean = runCatching {
+        val o = com.google.gson.JsonParser.parseString(text).asJsonObject
+        o.get("v")?.asInt == RoutineJson.VERSION && (o.get("routines")?.asJsonArray?.size() ?: 0) == 0
+    }.getOrDefault(false) || text.isBlank()
 
     private fun write(text: String) {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(text)
+        // On the disk before the rename: a power loss leaves the old file or the new one, never an empty one.
+        java.io.FileOutputStream(tmp).use { out -> out.write(text.toByteArray(Charsets.UTF_8)); out.fd.sync() }
         if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
     }
 
     companion object {
         const val FILE = "routines.json"
+        /** The suffix of a routines file that did not read, kept aside. */
+        const val UNREADABLE = ".unreadable"
 
         @Volatile private var app: RoutineStore? = null
 

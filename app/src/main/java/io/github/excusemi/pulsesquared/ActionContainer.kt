@@ -393,8 +393,8 @@ constructor(
         }
 
         override suspend fun load(context: Context, actionsStorage: ActionsStorage) {
-            alarmHour = LocalDataStorage.get(context, this.javaClass.simpleName + ".hour", "8")!!.toInt()
-            alarmMinute = LocalDataStorage.get(context, this.javaClass.simpleName + ".minute", "0")!!.toInt()
+            alarmHour = LocalDataStorage.get(context, this.javaClass.simpleName + ".hour", "8")?.toIntOrNull() ?: 8
+            alarmMinute = LocalDataStorage.get(context, this.javaClass.simpleName + ".minute", "0")?.toIntOrNull() ?: 0
             super.load(context, actionsStorage)
         }
     }
@@ -739,11 +739,11 @@ constructor(
                     // For now, mirroring previous behavior but avoiding the custom static
                     // scope.
                     started += CoroutineScope(watchContext + Dispatchers.Main).launch {
-                        println("Running action ASYNC: ${it.title}")
+                        Timber.d("Running action ASYNC: ${it.title}")
                         runItSuspend(it, context)
                     }
                 } else {
-                    println("Running action SYNC: ${it.title}")
+                    Timber.d("Running action SYNC: ${it.title}")
                     runIt(it, context)
                 }
             }

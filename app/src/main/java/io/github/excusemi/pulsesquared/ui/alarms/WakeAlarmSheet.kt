@@ -86,7 +86,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WakeAlarmSheet(alarm: WakeAlarm, isNew: Boolean, ui: AlarmsUi, events: AlarmsEvents, onDelete: (WakeAlarm?) -> Unit, onClose: () -> Unit,
-    onOnce: () -> Unit = {}, onAdd: (WakeAlarm) -> Unit = {}) {
+    onOnce: () -> Unit = {}, onAdd: (WakeAlarm) -> Unit = {}, notice: String? = null) {
     var draft by remember(alarm) { mutableStateOf(alarm) }
     // What the store holds of this alarm.
     var kept by remember(alarm) { mutableStateOf(alarm) }
@@ -100,7 +100,7 @@ internal fun WakeAlarmSheet(alarm: WakeAlarm, isNew: Boolean, ui: AlarmsUi, even
         val next = remember(draft) { events.nextOf(draft) }
         WakeAlarmEditor(draft, isNew, ui, next, { draft = it }, events.onOpenCalendars,
             onDelete = { deleted = true; onDelete(kept); onClose() }, onOnce = { keep(); onOnce() },
-            onSave = { onAdd(draft); onClose() }, onCancel = onClose)
+            onSave = { onAdd(draft); onClose() }, onCancel = onClose, notice = notice)
     }
 }
 
@@ -131,6 +131,8 @@ fun WakeAlarmEditor(
     onSave: () -> Unit = {},
     onCancel: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** The words after the last save ("Next wake-up stays Fri 08:00; 11:00 applies from Sat"), under the days off. */
+    notice: String? = null,
 ) {
     val is24 = hour24()
     fun time(t: LocalTime) = ClockText.time(t.hour, t.minute, is24)
@@ -147,7 +149,8 @@ fun WakeAlarmEditor(
         verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         // First what the alarm does, from its settings; then what happens on its next morning.
         Text(summaryText(a), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(WAKEALARM_SUMMARY_TAG))
-        Text(sayText(a, next, a.heavy, ui.phoneMinutes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // In ink and full size: the one place that says when the next morning really rings.
+        Text(sayText(a, next, a.heavy, ui.phoneMinutes), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("wakealarm-says"))
 
         SectionLabel(stringResource(R.string.wakealarm_q_when))
@@ -177,7 +180,7 @@ fun WakeAlarmEditor(
                 add { FallbackRow(ap.fallback, a.time) { on, t -> onChange(a.copy(time = t, appointment = ap.copy(fallback = on))) } }
             }
             add { DaysRow(a.days) { onChange(a.copy(days = it)) } }
-            // The one-off days (Exceptions on the Alarms page): opens that list, where "Add a day" starts at tomorrow.
+            // The one-off days (Exceptions on the Alarms page): opens that list, where "Add a day" starts at the coming morning.
             // A new alarm gets them once it is saved.
             if (!isNew) add {
                 val first = ui.shownOneOffs.filter { it.alarmId == a.id || it.alarmId == null }.minByOrNull { it.date }
@@ -202,7 +205,8 @@ fun WakeAlarmEditor(
         GroupCard(rows = buildList {
             add { SmartRuleRow(stringResource(R.string.wakealarm_free_row), a.free) { onChange(a.copy(free = it)) } }
             a.holiday?.let { h -> add { HolidayRuleRow(h) { onChange(a.copy(holiday = it)) } } }
-        }, note = weekendMornings(ui))
+        }, note = dayOffNote(ui, a, next))
+        notice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(WAKEALARM_NOTICE_TAG)) }
 
         SectionLabel(stringResource(R.string.wakealarm_q_how))
         GroupCard(rows = buildList {
@@ -319,22 +323,26 @@ const val WAKEALARM_SUMMARY_TAG = "wakealarm-summary"
 const val WAKEALARM_GROUP_CALENDARS_TAG = "wakealarm-group-calendars"
 const val WAKEALARM_GROUP_UP_TAG = "wakealarm-group-up"
 const val WAKEALARM_ONCE_TAG = "wakealarm-once"
+const val WAKEALARM_NOTICE_TAG = "wakealarm-notice"
 
-/** "Weekend mornings: Sat, Sun": the days the weekend covers from start to end, as the planner counts them; null for none. */
+/**
+ * Whether the coming morning (today until the alarm's time today, else tomorrow) is a day off: "Tomorrow is not a day
+ * off. Next day off: Sat", "Today is a day off", "Holiday until Sun 21 Dec: every day is a day off".
+ */
 @Composable
-internal fun weekendMornings(ui: AlarmsUi): String? {
-    val w = ui.free.weekend
-    val locale = LocalConfiguration.current.locales[0]
-    // A week from the region's first day: each day the weekend holds from its first to its last minute.
-    val start = io.github.excusemi.pulsesquared.i18n.WeekDays.startOf(ui.today, io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay)
-    val found = (0L until 7L).map { start.plusDays(it) }
-        .filter { d -> w.contains(d.atStartOfDay()) && w.contains(d.atTime(LocalTime.of(23, 59))) }
-    if (found.isEmpty()) return null
-    // In the order the weekend runs ("Sat, Sun", also where the week starts on Sunday): from its first day after a day without it.
-    val inWeek = found.map { it.dayOfWeek }.toSet()
-    val first = DayOfWeek.entries.firstOrNull { it in inWeek && it.minus(1) !in inWeek } ?: DayOfWeek.MONDAY
-    val days = (0L until 7L).map { first.plus(it) }.filter { it in inWeek }.map { d -> found.first { it.dayOfWeek == d } }
-    return stringResource(R.string.wakealarm_free_mornings, days.joinToString(", ") { it.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).replace(".", "") })
+internal fun dayOffNote(ui: AlarmsUi, a: WakeAlarm, next: ZonedDateTime?): String {
+    val today = ui.now.toLocalDate()
+    val todayAt = next?.takeIf { it.toLocalDate() == today }?.toLocalTime() ?: a.time
+    return when (val n = io.github.excusemi.pulsesquared.wakeup.DayOffNote.of(ui.now, todayAt, ui.free)) {
+        is io.github.excusemi.pulsesquared.wakeup.DayOffNote.Holiday ->
+            n.until?.let { stringResource(R.string.wakealarm_dayoff_holiday_until, dateText(it)) } ?: stringResource(R.string.wakealarm_dayoff_holiday_open)
+        is io.github.excusemi.pulsesquared.wakeup.DayOffNote.Off -> stringResource(if (n.today) R.string.wakealarm_dayoff_today else R.string.wakealarm_dayoff_tomorrow)
+        is io.github.excusemi.pulsesquared.wakeup.DayOffNote.Work -> {
+            val first = stringResource(if (n.today) R.string.wakealarm_dayoff_today_not else R.string.wakealarm_dayoff_tomorrow_not)
+            // Within the week its name; later its date.
+            n.next?.let { d -> first + " " + stringResource(R.string.wakealarm_dayoff_next, if (d <= today.plusDays(6)) dayName(d) else dateText(d)) } ?: first
+        }
+    }
 }
 
 /** The holiday apart from the weekends (kept from older settings): "As weekends" (null) ends that, or same, off, another time. */
@@ -475,7 +483,8 @@ fun OneOffList(ui: AlarmsUi, onChange: (List<OneOff>) -> Unit, modifier: Modifie
             }
         } + listOf<@Composable () -> Unit>({
             SettingRowFrame(RowText(stringResource(R.string.wakeup_once_add)), onClick = {
-                val from = ui.today.plusDays(1)
+                // Today while a wake-up today is still to come (04:31, alarm at 08:00), else tomorrow.
+                val from = io.github.excusemi.pulsesquared.wakeup.OneOffDefault.date(ui.today, ui.next.values)
                 android.app.DatePickerDialog(context, { _, y, m, d -> adding = LocalDate.of(y, m + 1, d) }, from.year, from.monthValue - 1, from.dayOfMonth).apply {
                     datePicker.minDate = ui.today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
                 }.show()

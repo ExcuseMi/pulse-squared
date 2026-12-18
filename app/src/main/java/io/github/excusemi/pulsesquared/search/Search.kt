@@ -153,10 +153,11 @@ object SearchIndex {
 
     /**
      * The entries of [all] that fit [query], best first; at most [limit]. One result per name: of the results with the
-     * same title (a setting found on two pages, "Watch face", "Alarm") only the best is kept.
+     * same title (a setting found on two pages, "Watch face", "Alarm") only the best is kept. The person's own routines
+     * and places are each their own thing: two routines named alike, or one named like a setting, are all found.
      */
     fun search(all: List<SearchEntry>, query: String, limit: Int = 60): List<SearchEntry> =
         all.map { it to score(it, query) }.filter { it.second > 0 }
             .sortedWith(compareByDescending<Pair<SearchEntry, Int>> { it.second }.thenBy { it.first.path.size }.thenBy { it.first.title.length })
-            .map { it.first }.distinctBy { norm(it.title) }.take(limit)
+            .map { it.first }.distinctBy { e -> if (SearchKeys.ownRow(e.key)) e.key else norm(e.title) }.take(limit)
 }

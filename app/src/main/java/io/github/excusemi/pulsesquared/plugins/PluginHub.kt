@@ -438,7 +438,14 @@ class PluginHub @Inject constructor(
     fun sameWatchAnswered(newAddress: String, oldAddress: String?) = applySameWatchAnswer(newAddress, oldAddress)
 
     fun onSessionClosed(watchKey: String) {
-        if (watchKey.isNotBlank()) post { runtime.dispatch(WatchEvent.Disconnected(WatchId(watchKey))) }
+        if (watchKey.isBlank()) return
+        runtime.forgetConnected(WatchId(watchKey))
+        post { runtime.dispatch(WatchEvent.Disconnected(WatchId(watchKey))) }
+    }
+
+    /** The link of [watchKey] went down (its kept session goes on): its next Connected reaches every plugin again. */
+    fun onLinkDown(watchKey: String) {
+        if (watchKey.isNotBlank()) runtime.forgetConnected(WatchId(watchKey))
     }
 
     /**

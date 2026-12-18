@@ -97,7 +97,6 @@
         <item quantity="one">This week: on average %1$d min after the alarm</item>
         <item quantity="other">This week: on average %1$d min after the alarm</item>
     </plurals>
-    <string name="wakealarm_free_mornings">Weekend mornings: %1$s</string>
     <string name="wakealarm_hr_always">Sees you wake from your heart rate and steps</string>
     <string name="wakealarm_hr_sensor_steps">Steps only (Heart rate sensor: %1$s)</string>
     <string name="wakeup_locked_title">Wake-up %1$s</string>
@@ -135,4 +134,22 @@
     <string name="wakealarm_first_tomorrow">Tomorrow you wake at %1$s by %2$s</string>
     <string name="wakealarm_first_day">On %1$s you wake at %2$s by %3$s</string>
     <string name="wakealarm_first_unnamed">the new alarm</string>
+    <string name="wakealarm_dayoff_today">Today is a day off.</string>
+    <string name="wakealarm_dayoff_tomorrow">Tomorrow is a day off.</string>
+    <string name="wakealarm_dayoff_today_not">Today is not a day off.</string>
+    <string name="wakealarm_dayoff_tomorrow_not">Tomorrow is not a day off.</string>
+    <string name="wakealarm_dayoff_next">Next day off: %1$s.</string>
+    <string name="wakealarm_dayoff_holiday_until">Holiday until %1$s: every day is a day off.</string>
+    <string name="wakealarm_dayoff_holiday_open">Holiday until you turn it off: every day is a day off.</string>
+    <string name="wakealarm_stays_time">Next wake-up stays %1$s; %2$s applies from %3$s.</string>
+    <string name="wakealarm_stays_off">Next wake-up stays %1$s; no alarm on days off from %2$s.</string>
+    <string name="wakealarm_moved">%1$s: next wake-up is now %2$s (was %3$s).</string>
+    <string name="wakealarm_moved_new">%1$s: next wake-up is now %2$s.</string>
+    <string name="wakealarm_moved_none">%1$s: no wake-up in the next two weeks now (was %2$s).</string>
+    <string name="holiday_end_title">End the holiday</string>
+    <string name="holiday_end_now">End now</string>
+    <string name="holiday_end_after_today">End after today</string>
+    <string name="holiday_end_line_at">%1$s today at %2$s</string>
+    <string name="holiday_end_line_none">%1$s: no wake-up today</string>
+    <string name="holiday_ends_after_today">Holiday ends after today.</string>
 </resources>

@@ -162,6 +162,7 @@ class MainEventHandler(
                     afterConnectOn(address)
                 } else {
                     io.github.excusemi.pulsesquared.watch.PerWatch.linkDown(address)
+                    runCatching { pluginHub.onLinkDown(key) }
                     // A kept session outlives its link: last seen is the drop, not the session's end.
                     dropped = true
                     AppLog.log(LogSource.App, "Last seen: $name ($address) link dropped on its kept session: its time stored now")
@@ -181,8 +182,12 @@ class MainEventHandler(
         runCatching { context.appEntry().backgroundHealthSync().readIfLeft(address) }
         // Each part after its delay, unless the watch is in a measurement or exercise screen by then (the setup's 0x28
         // says so): then none of it runs on this link, all of it runs when the watch is free again.
+        // Each part belongs to this link: after a drop (and a quick return) the parts of the old link do not run, the
+        // new link has its own.
+        val link = io.github.excusemi.pulsesquared.watch.PerWatch.link(address)
         fun later(ms: Long, block: suspend () -> Unit) = scope.launch(Dispatchers.IO) {
             delay(ms)
+            if (!io.github.excusemi.pulsesquared.watch.PerWatch.sameLink(address, link)) return@launch
             if (linkUpWaits(key)) return@launch
             block()
         }

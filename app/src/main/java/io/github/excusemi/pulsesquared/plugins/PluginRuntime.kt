@@ -264,8 +264,17 @@ class PluginRuntime(
     /** Puts [event] in the queue of every active (or starting) plugin ([WatchEvent.ButtonPressed] only for those that asked). */
     fun dispatch(event: WatchEvent) {
         retryDue()
+        // The watch is gone: every plugin may be told of it again, whether this event reaches it or not.
+        if (event is WatchEvent.Disconnected) forgetConnected(event.watch)
         val targets = synchronized(slots) { slots.values.filter { it.accepting } }
-        for (slot in targets) deliver(slot, event)
+        // A plugin told of the watch already (turned on while it connected: [dispatchTo] at its start) is not told twice.
+        for (slot in targets) if (!(event is WatchEvent.Connected && event.watch in slot.connectedSeen)) deliver(slot, event)
+    }
+
+    /** [watch]'s link went down or its session ended: its next Connected reaches every plugin again. */
+    fun forgetConnected(watch: WatchId) {
+        val all = synchronized(slots) { slots.values.toList() }
+        all.forEach { it.connectedSeen -= watch }
     }
 
     /**

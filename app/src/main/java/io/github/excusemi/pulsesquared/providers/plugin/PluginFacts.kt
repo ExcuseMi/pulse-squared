@@ -22,8 +22,13 @@ import io.github.excusemi.pulsesquared.plugin.api.ConditionSpec as PluginConditi
 object PluginFacts {
     /** A Kotlin plugin's condition as the app keeps it; null for an id that is not one. */
     fun spec(c: PluginConditionSpec): ConditionSpec? {
-        if (!PluginConditionSpec.ID.matches(c.id)) return null
-        return ConditionSpec(c.id, c.name.ifBlank { c.id }, c.description.ifBlank { null }, c.validMinutes?.takeIf { it in 1..PluginConditionSpec.MAX_VALID_MINUTES })
+        // Read from storage by Gson: a field may be null whatever its type says; such a condition is left out, not
+        // every plugin provider with it.
+        val id: String? = c.id
+        if (id == null || !PluginConditionSpec.ID.matches(id)) return null
+        val name: String? = c.name
+        val description: String? = c.description
+        return ConditionSpec(id, name?.takeIf { it.isNotBlank() } ?: id, description?.takeIf { it.isNotBlank() }, c.validMinutes?.takeIf { it in 1..PluginConditionSpec.MAX_VALID_MINUTES })
     }
 
     /**

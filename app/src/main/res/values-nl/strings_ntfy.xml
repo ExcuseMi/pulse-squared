@@ -2,7 +2,7 @@
 <resources>
     <string name="ntfy_add">Abonnement toevoegen</string>
     <string name="ntfy_server">Server</string>
-    <string name="ntfy_server_invalid">Een adres zoals https://ntfy.sh</string>
+    <string name="ntfy_server_invalid">Een https-adres zoals https://ntfy.sh</string>
     <string name="ntfy_signin">Aanmelden</string>
     <string name="ntfy_signin_none">Geen (openbaar topic)</string>
     <string name="ntfy_signin_token">Toegangstoken</string>
@@ -25,6 +25,7 @@
     <string name="ntfy_instant">Direct zolang verbonden</string>
     <string name="ntfy_instant_sub">Luistert doorlopend zolang de app de verbinding met het horloge vasthoudt; anders elke 15 minuten</string>
     <string name="ntfy_save">Toevoegen</string>
+    <string name="ntfy_http_blocked">Deze server gebruikt http, wat Android blokkeert. Verwijder hem en voeg hem opnieuw toe met https.</string>
     <string name="ntfy_secrets_note">Tokens en wachtwoorden blijven op deze telefoon: niet in back-ups, exports of logs.</string>
     <string name="ntfy_remove">Abonnement verwijderen</string>
     <string name="ntfy_remove_q">Dit abonnement verwijderen? De aanmelding wordt van deze telefoon gewist.</string>

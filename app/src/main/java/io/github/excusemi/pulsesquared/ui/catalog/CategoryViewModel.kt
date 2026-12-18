@@ -86,7 +86,7 @@ class CategoryViewModel @Inject constructor(
     @param:dagger.hilt.android.qualifiers.ApplicationContext private val app: android.content.Context,
     private val store: CatalogStore,
     private val features: IWatchFeatureManager,
-    sessions: SessionManager,
+    private val sessions: SessionManager,
 ) : ViewModel(), io.github.excusemi.pulsesquared.ui.device.SheetWrites {
     // A watch setting changed while the watch is away (or busy) waits for it ([io.github.excusemi.pulsesquared.catalog.SettingQueue]).
     private val saver: AutoSaver = AutoSaver(viewModelScope, { id, v ->
@@ -115,7 +115,8 @@ class CategoryViewModel @Inject constructor(
      * while hidden reads once when it shows again: a value changed on the watch meanwhile comes in.
      */
     val reread = io.github.excusemi.pulsesquared.ui.design.ShownReread(
-        viewModelScope, sessions.sessionState.map(::ready), ui.map { opened != null && it.needsRead }, ui.map { it.loading },
+        // The watch counts as back once its setup of the link is done: the reread never goes in front of the setup.
+        viewModelScope, sessions.sessionState.map { it.readsReady }, ui.map { opened != null && it.needsRead }, ui.map { it.loading },
     ) { if (opened != null) refresh() }
 
     init {
@@ -167,6 +168,15 @@ class CategoryViewModel @Inject constructor(
             val caps = capabilities()
             val setBy = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { routinesSetting() }
             local.update { it.copy(capabilities = caps, loading = true, setBy = setBy) }
+            // The watch on its way back (a reconnect, the setup of its link): the read waits for the setup to end, so it
+            // never goes out in front of it. Gone or not connected: read as before (the kept values stay). No page of it
+            // on screen any more (or the wait ran out): no read now, behind Home or at night; the gate reads once a page
+            // shows with the watch there.
+            if (!awaitSetUp()) {
+                local.update { it.copy(loading = false) }
+                reread.ask()
+                return@launch
+            }
             val wanted = local.value.category.settings.filter { io.github.excusemi.pulsesquared.catalog.available(it, caps) }
             // A value not read (the watch away) keeps the one shown: never blanked by a read that gave nothing.
             val read = runCatching { store.read(wanted) }.getOrDefault(emptyMap()).filterValues { it != null }
@@ -199,6 +209,17 @@ class CategoryViewModel @Inject constructor(
     }
 
     private fun ready(session: io.github.excusemi.pulsesquared.session.SessionState) = session.link == LinkState.UP && session.phase is SessionPhase.Ready
+
+    /**
+     * Waits while the watch is on its way back or sets up its link ([io.github.excusemi.pulsesquared.ui.watchhealth.LinkWait]),
+     * as Tide does; false when it gave up: no page of it on screen, or the watch did not come in time.
+     */
+    private suspend fun awaitSetUp(): Boolean {
+        val wait = io.github.excusemi.pulsesquared.ui.watchhealth.TideViewModel
+        val now = io.github.excusemi.pulsesquared.ui.watchhealth.LinkWait.of(sessions.sessionState.value)
+        if (!wait.waits(now)) return true
+        return wait.awaitLink(sessions.sessionState.map(io.github.excusemi.pulsesquared.ui.watchhealth.LinkWait::of), reread.onScreen)
+    }
 
     private fun capabilities(): Set<String> = watchCapabilities(features)
 

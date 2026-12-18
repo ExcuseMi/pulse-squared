@@ -76,17 +76,20 @@ data class TideUi(
 
 /** Where the opened watch's link is, for a read or a change that needs it. */
 internal enum class LinkWait {
-    /** Connected and ready. */
+    /** Connected and ready: the watch's setup of the link is done ([io.github.excusemi.pulsesquared.session.SessionState.readsReady]). */
     UP,
     /** On its way back (the link's gap after a transfer, a reconnect, the setup of a new session): worth a wait. */
     COMING,
+    /** The link is up, the watch's setup of it still runs: a read waits for it (its own budget, [Session.SETUP_WAIT_MS]). */
+    SETTING_UP,
     /** Gone (judged lost, or no session): nothing waits for it. */
     AWAY;
 
     companion object {
         fun of(s: io.github.excusemi.pulsesquared.session.SessionState): LinkWait = when (s.phase) {
             is io.github.excusemi.pulsesquared.session.SessionPhase.Ready -> when (s.link) {
-                io.github.excusemi.pulsesquared.session.LinkState.UP -> UP
+                // Up, but the watch's setup of the link still runs: a read waits for it, never goes in front of it.
+                io.github.excusemi.pulsesquared.session.LinkState.UP -> if (s.watchSetUp) UP else SETTING_UP
                 io.github.excusemi.pulsesquared.session.LinkState.RECONNECTING -> COMING
                 io.github.excusemi.pulsesquared.session.LinkState.LOST -> AWAY
             }
@@ -319,15 +322,36 @@ class TideViewModel @Inject constructor(
         internal fun afterRun(text: String): String? = text.ifBlank { null }
 
         /**
-         * True when the watch is there now or within [waitMs] while it is on its way back ([LinkWait.COMING]); false at
-         * once when it is gone ([LinkWait.AWAY]), and when [visible] (if given) turns false meanwhile.
+         * True when the watch is there now, or within [waitMs] while it is on its way back ([LinkWait.COMING]); once its
+         * link is up the wait for the watch's setup of it ([LinkWait.SETTING_UP]) has a budget of its own, [setupWaitMs],
+         * so a change tapped at a drop never fails as "away" while the watch is connected. False at once when it is gone
+         * ([LinkWait.AWAY]), and when [visible] (if given) turns false meanwhile.
          */
-        internal suspend fun awaitLink(link: StateFlow<LinkWait>, visible: StateFlow<Boolean>? = null, waitMs: Long = LINK_WAIT_MS): Boolean {
-            val shown = visible ?: MutableStateFlow(true)
-            val end = kotlinx.coroutines.withTimeoutOrNull(waitMs) {
-                kotlinx.coroutines.flow.combine(link, shown) { l, v -> l to v }.first { (l, v) -> l != LinkWait.COMING || !v }
-            } ?: return false
-            return end.first == LinkWait.UP && end.second
+        internal suspend fun awaitLink(
+            link: kotlinx.coroutines.flow.Flow<LinkWait>,
+            visible: kotlinx.coroutines.flow.Flow<Boolean>? = null,
+            waitMs: Long = LINK_WAIT_MS,
+            setupWaitMs: Long = SETUP_WAIT_MS,
+        ): Boolean {
+            val both = kotlinx.coroutines.flow.combine(link, visible ?: MutableStateFlow(true)) { l, v -> l to v }
+            var now = both.first()
+            while (true) {
+                val (l, v) = now
+                if (!v) return false
+                val budget = when (l) {
+                    LinkWait.UP -> return true
+                    LinkWait.AWAY -> return false
+                    LinkWait.COMING -> waitMs
+                    LinkWait.SETTING_UP -> setupWaitMs
+                }
+                now = kotlinx.coroutines.withTimeoutOrNull(budget) { both.first { it.first != l || !it.second } } ?: return false
+            }
         }
+
+        /** The wait for the watch's setup of its link: the session's own, with a margin for it to say so. */
+        internal const val SETUP_WAIT_MS = io.github.excusemi.pulsesquared.session.Session.SETUP_WAIT_MS + 5_000L
+
+        /** On its way back or setting up its link: a read or a change waits for it ([awaitLink]). */
+        internal fun waits(l: LinkWait): Boolean = l == LinkWait.COMING || l == LinkWait.SETTING_UP
     }
 }

@@ -164,8 +164,8 @@ fun BottomNavigationBarWithPermissions(
     }
 
     val sessionState by sessionStateFlow.collectAsState()
-    val connected = sessionState.link == LinkState.UP &&
-        sessionState.phase is SessionPhase.Ready
+    // Connected, and the pages may read (the watch's setup of the link done: their rereads never go in front of it).
+    val (connected, readsReady) = sessionState.let { s -> (s.link == LinkState.UP && s.phase is SessionPhase.Ready) to s.readsReady }
     val opened by OpenedWatch.address.collectAsState()
     val kept by KeepConnected.kept.collectAsState()
     val waiting by OpenOnConnect.waiting.collectAsState()
@@ -264,6 +264,7 @@ fun BottomNavigationBarWithPermissions(
     val search = io.github.excusemi.pulsesquared.search.SearchHost({ searchIndex }) { e -> openSearchResult(e, tabs, tabNav) }
     CompositionLocalProvider(LocalTopStatus provides topStatus,
         LocalWatchConnected provides connected,
+        io.github.excusemi.pulsesquared.ui.design.LocalWatchReadsReady provides readsReady,
         io.github.excusemi.pulsesquared.search.LocalSearch provides search,
         io.github.excusemi.pulsesquared.ui.design.LocalShortLink provides io.github.excusemi.pulsesquared.watchkept.ShortLink.of(shownName)) {
         MainTabsHost(tabs, Modifier.detectInactivity(inactivityHandler), navController,

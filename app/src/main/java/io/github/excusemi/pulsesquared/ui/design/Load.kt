@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.currentStateAsState
@@ -55,6 +56,36 @@ enum class Load {
 val LocalWatchConnected = androidx.compose.runtime.compositionLocalOf { true }
 
 /**
+ * True while a page may read from the opened watch: connected and the watch's setup of the link done
+ * ([io.github.excusemi.pulsesquared.session.SessionState.readsReady]). The tabs provide it; a preview or a test counts as ready.
+ */
+val LocalWatchReadsReady = androidx.compose.runtime.compositionLocalOf { true }
+
+/**
+ * One read for one return of the watch: a read of the page that started while the watch was away (it waited for the
+ * watch) and still runs when the watch is back serves that return, so its end reads nothing more. A read or a write that
+ * ran before the watch left (it may have gone out before the drop) does not: its end reads again.
+ */
+internal class AwayRead {
+    private var lastBusy: Boolean? = null
+    private var startedAway = false
+    private var served = false
+
+    /** Notes the page's work; true when the work that runs now started while the watch was away and the watch is back. */
+    fun serves(connected: Boolean, busy: Boolean): Boolean {
+        val before = lastBusy
+        lastBusy = busy
+        if (!busy) { startedAway = false; served = false; return false }
+        // Away again after it served a return: it serves no second return (it may have run before this drop).
+        if (served && !connected) { startedAway = false; served = false }
+        // Started now (not running at the last look; unknown at the first) while the watch is away.
+        if (before == false && !connected) startedAway = true
+        if (startedAway && connected) served = true
+        return startedAway && connected
+    }
+}
+
+/**
  * When a watch setting page reads again after its watch comes back: only once the page has seen the watch away, only
  * while the page is on screen, and only when it shows no values (never read, or the last read failed). Values shown
  * stay: the link's short gap after each transfer is no reason to read everything again. A return while the page is
@@ -62,9 +93,12 @@ val LocalWatchConnected = androidx.compose.runtime.compositionLocalOf { true }
  */
 class ReconnectRead(private val awayState: androidx.compose.runtime.MutableState<Boolean> = androidx.compose.runtime.mutableStateOf(false)) {
     private var away by awayState
+    private val awayRead = AwayRead()
 
     /** The connection, the page's visibility, its values or its work changed: true when the page should read now. */
     fun step(connected: Boolean, visible: Boolean, needsRead: Boolean = true, busy: Boolean = false): Boolean {
+        // A read that waited for the watch while it was away serves its return ([AwayRead]).
+        if (awayRead.serves(connected, busy)) { away = false; return false }
         if (!connected) { away = true; return false }
         if (!away || !visible || busy) return false
         away = false
@@ -80,7 +114,8 @@ class ReconnectRead(private val awayState: androidx.compose.runtime.MutableState
  */
 @Composable
 fun RereadOnReconnect(needsRead: Boolean, busy: Boolean, onReconnect: () -> Unit) {
-    val connected = LocalWatchConnected.current
+    // Back once the watch's setup of the link is done: the reread never goes in front of the setup.
+    val connected = LocalWatchConnected.current && LocalWatchReadsReady.current
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateAsState()
     val visible = state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
@@ -103,9 +138,12 @@ fun RereadOnReconnect(needsRead: Boolean, busy: Boolean, onReconnect: () -> Unit
 class ShownGate {
     private var away = false
     private var missed = false
+    private val awayRead = AwayRead()
 
     /** The connection, the visibility, the values, the work or an asked read changed: true when the page reads now. */
     fun step(connected: Boolean, visible: Boolean, needsRead: Boolean, busy: Boolean = false, asked: Boolean = false): Boolean {
+        // A read that waited for the watch while it was away serves its return ([AwayRead]): one return, one read.
+        if (awayRead.serves(connected, busy)) { away = false; missed = false; return false }
         if (!connected) { away = true; return false }
         if (!visible) {
             if (away) { missed = true; away = false }
@@ -138,6 +176,10 @@ class ShownReread(
             ) { c, v, n, b, a -> gate.step(c, v, n, b, a) }.collect { if (it) { asked.value = false; read() } }
         }
     }
+
+    /** Whether a page of the view model is on screen now: a read that waits for the watch gives up when none is. */
+    val onScreen: kotlinx.coroutines.flow.StateFlow<Boolean> = shown.map { it > 0 }
+        .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
     /** One page that shows the view model's values came on screen ([on]) or left it. */
     fun shown(on: Boolean) { shown.update { (it + if (on) 1 else -1).coerceAtLeast(0) } }

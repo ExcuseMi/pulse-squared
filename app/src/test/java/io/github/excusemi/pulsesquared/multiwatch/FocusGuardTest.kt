@@ -48,7 +48,7 @@ class FocusGuardTest {
         "AppScreenState.kt|activeSession|1",
         "AppScreenState.kt|sessionState|4",
         "BottomNavigationBarWithPermissions.kt|disconnect()|1",
-        "BottomNavigationBarWithPermissions.kt|sessionState|10", // +1: the watch picker falls back to the one session without per-watch cards
+        "BottomNavigationBarWithPermissions.kt|sessionState|9", // +1: the watch picker falls back to the one session without per-watch cards
         "GShockApplication.kt|CurrentWatch|1",
         "MainEventHandler.kt|CurrentWatch|1",
         "catalog/CatalogStore.kt|CurrentWatch|3",

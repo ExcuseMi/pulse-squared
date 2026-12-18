@@ -56,6 +56,12 @@ data class SessionState(
      * ("ConnectionSetupComplete"). Per-connection data can be loaded from then on.
      */
     val isSetupComplete: Boolean = false,
+    /**
+     * The watch's setup of the current link is done ([LinkSetup.done], or the wait for it ran out). False from the start
+     * of each link of the session until then, and while the link is away. A page's read waits for it ([readsReady]),
+     * so it never goes out in front of the setup. Memory only.
+     */
+    val watchSetUp: Boolean = true,
     /** True while actions requested by an always-connected watch are running. */
     val isRunningActions: Boolean = false,
     val pendingSaves: Set<ComponentId> = emptySet(),
@@ -80,6 +86,9 @@ data class SessionState(
 
     /** The link as the screen shows it: [LinkState.UP] (nothing) until the watch has been away long enough. */
     val shownLink: LinkState get() = if (link != LinkState.UP && linkBarShown) link else LinkState.UP
+
+    /** A page may read now: the session is Ready, the link is up and the watch's setup of it is done ([watchSetUp]). */
+    val readsReady: Boolean get() = phase is SessionPhase.Ready && link == LinkState.UP && watchSetUp
 
     fun isPendingSave(component: ComponentId): Boolean = component in pendingSaves
     fun hasPendingSaves(): Boolean = pendingSaves.isNotEmpty()

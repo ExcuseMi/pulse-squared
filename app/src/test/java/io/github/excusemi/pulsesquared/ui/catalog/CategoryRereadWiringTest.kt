@@ -31,4 +31,13 @@ class CategoryRereadWiringTest {
         assertTrue("the queue's read goes through the gate", text.contains("reread.ask()"))
         assertTrue("no refresh on a reconnect outside the gate", !Regex("""distinctUntilChanged\(\)\.drop\(1\)""").containsMatchIn(text))
     }
+
+    /** emu476b: the reread and a read on the watch's way back wait for the watch's setup of the link. */
+    @Test fun theReadsWaitForTheSetupOfTheLink() {
+        val text = File(root, "ui/catalog/CategoryViewModel.kt").readText()
+        assertTrue("the gate's watch is back once set up", Regex("""ShownReread\([\s\S]{0,200}readsReady""").containsMatchIn(text))
+        assertTrue("the wait gives up when no page of it is on screen", text.contains("awaitLink(") && text.contains("reread.onScreen"))
+        assertTrue("a refresh dropped while waiting is read by the gate once a page shows", Regex("""if \(!awaitSetUp\(\)\)[\s\S]{0,200}reread\.ask\(\)""").containsMatchIn(text))
+        assertTrue("refresh waits while the watch is on its way back", Regex("""fun refresh\(\)[\s\S]{0,1200}awaitSetUp\(\)[\s\S]{0,600}store\.read""").containsMatchIn(text))
+    }
 }

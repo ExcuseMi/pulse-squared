@@ -64,7 +64,15 @@ internal fun canSound(): Boolean = true
 
 /** The watch can vibrate (its button vibration flag): without it, the alerts are sound only. */
 @Composable
-internal fun canVibrate(): Boolean = io.github.excusemi.pulsesquared.ui.common.LocalWatchFeatureManager.current.isFeatureSupported("operation_tone.vibrate")
+internal fun canVibrate(): Boolean = io.github.excusemi.pulsesquared.ui.common.LocalWatchFeatureManager.current.let {
+    vibrateOffered(it.getWatchName(), it.isFeatureSupported("operation_tone.vibrate"))
+}
+
+/**
+ * Vibration is offered unless the watch's model is known and has none. The model not known (its link ends and its info
+ * is cleared, so every flag reads false): nothing is taken away, and the page keeps its full title, not "Sound".
+ */
+internal fun vibrateOffered(model: String, vibrate: Boolean): Boolean = model.isBlank() || vibrate
 
 @Composable
 fun NotificationSettingsContent(

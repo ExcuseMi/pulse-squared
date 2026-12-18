@@ -68,6 +68,26 @@ internal fun errorShowsSnackbar(cause: ConnectionCause): Boolean = cause == Conn
 /** The own link of the watch [watch] (address); null without one. */
 private fun linkOf(watch: String?): org.avmedia.gshockapi.WatchApi? = io.github.excusemi.pulsesquared.data.repository.Watches.of(watch)
 
+/** The watch's setup of one link: whether it is done now ([done]); [await] waits for it, looking every [pollMs]. */
+class LinkSetup(val done: () -> Boolean, private val pollMs: Long = 100) {
+    suspend fun await() { while (!done()) delay(pollMs) }
+
+    companion object {
+        /**
+         * The setup of a link is done for the pages' reads: the kind is known and the library's own setup steps have
+         * ended (done, after a deferral or a hold too, or ended by their watchdog), on every kind. Not running is not
+         * enough: before the kind's setup starts, deferred by a transfer or held for a busy watch it does not run either.
+         * The watch's `47 01` counts too, when it comes first; the reads never wait for it (on kinds 13 and 14 it comes
+         * 15 to 16 s after the link, kinds 0 and 10 get none).
+         */
+        fun done(s: org.avmedia.gshockapi.ConnectionSetupState): Boolean = s.done || (s.kind != null && s.ended)
+    }
+}
+
+/** The setup of the current link of the watch [address] ([LinkSetup.done]); null without a link. */
+internal fun linkSetupOf(address: String): LinkSetup? =
+    runCatching { linkOf(address) }.getOrNull()?.let { w -> LinkSetup({ LinkSetup.done(w.connectionSetup) }) }
+
 /**
  * Connection-scoped Session object managing a single active watch connection lifetime.
  * Owns its own [CoroutineScope], connection state, watch snapshot, and component pending save flags.
@@ -91,12 +111,16 @@ class Session(
     private val wall: () -> Long = System::currentTimeMillis,
     /** One watch's own session: an error close lets only its own watch go. */
     private val keyed: Boolean = false,
+    /** The watch's setup of its current link, by address ([linkSetupOf]); a test seam. */
+    private val setupOf: (String) -> LinkSetup? = ::linkSetupOf,
 ) {
     companion object {
         /** How long an always-connected watch may stay away before the session shows "disconnected". */
         const val RECONNECT_WINDOW_MS = 3 * 60 * 1000L
         /** The watch ends the link after every transfer and is back in 2 to 4 s: a drop shorter than this shows no bar. */
         const val LINK_BAR_AFTER_MS = 5_000L
+        /** How long the pages' reads wait for the watch's setup of a link ([SessionState.watchSetUp]) before they go on. */
+        const val SETUP_WAIT_MS = 25_000L
     }
 
     /** The connected device. May be attached after creation, once the library reports it. */
@@ -208,9 +232,10 @@ class Session(
      */
     fun onLinkDropped(): Boolean {
         val applied = updateIfActive {
-            if (it.phase is SessionPhase.Ready && it.link == LinkState.UP) it.copy(link = LinkState.RECONNECTING, linkBarShown = false) else it
+            if (it.phase is SessionPhase.Ready && it.link == LinkState.UP) it.copy(link = LinkState.RECONNECTING, linkBarShown = false, watchSetUp = false) else it
         }
         if (!applied || _state.value.link != LinkState.RECONNECTING) return false
+        setupWait?.cancel()
         linkAwaySince = clock()
         linkTimer?.cancel()
         // A delay does not run while the phone sleeps: the lines say the real time away ([clock] from the drop), and the
@@ -250,6 +275,32 @@ class Session(
                 else -> "Link: back after $away, Reconnecting gone from the header"
             })
         }
+        followWatchSetup()
+    }
+
+    @Volatile private var setupWait: Job? = null
+
+    /**
+     * The link is up ([markSetupComplete], [onLinkRestored]): [SessionState.watchSetUp] is false until the watch's setup
+     * of this link is done ([LinkSetup.done]), at most [SETUP_WAIT_MS]; the pages' reads wait for it ([SessionState.readsReady]),
+     * so a read never goes out in front of the setup. Nothing else waits on it: the setup, the time sync and the
+     * alarm check run as before. No link known (a test, the watch not named yet): nothing to wait for.
+     */
+    private fun followWatchSetup() {
+        setupWait?.cancel()
+        setupWait = null
+        val address = _state.value.watch.address.ifBlank { runCatching { device?.address }.getOrNull().orEmpty() }
+        val setup = address.takeIf { it.isNotBlank() }?.let { runCatching { setupOf(it) }.getOrNull() }
+        if (setup == null || runCatching { setup.done() }.getOrDefault(true)) {
+            updateIfActive { if (it.watchSetUp) it else it.copy(watchSetUp = true) }
+            return
+        }
+        if (!updateIfActive { it.copy(watchSetUp = false) }) return
+        setupWait = sessionScope.launch {
+            val done = kotlinx.coroutines.withTimeoutOrNull(SETUP_WAIT_MS) { setup.await() } != null
+            if (!done && _state.value.link == LinkState.UP) logLinkBar("Link: the watch's setup did not end in ${SETUP_WAIT_MS / 1000} s; the pages read now")
+            updateIfActive { if (it.link == LinkState.UP) it.copy(watchSetUp = true) else it }
+        }
     }
 
     /** How long the watch has been away by [clock], at least [waited] (the time the timer itself waited). */
@@ -269,6 +320,7 @@ class Session(
 
     fun markSetupComplete() {
         updateIfActive { it.copy(isSetupComplete = true) }
+        followWatchSetup()
     }
 
     fun markPendingSave(component: ComponentId) {

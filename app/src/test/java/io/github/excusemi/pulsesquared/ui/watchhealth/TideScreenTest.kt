@@ -194,6 +194,32 @@ class TideScreenTest {
         assertEquals(TideViewModel.LINK_WAIT_MS, testScheduler.currentTime - t2)
     }
 
+    /** Review of emu476b: a change tapped at a drop waits for the link and then for its setup, each with its own budget. */
+    @Test fun theSetupOfTheLinkHasItsOwnBudget() = kotlinx.coroutines.test.runTest {
+        val link = kotlinx.coroutines.flow.MutableStateFlow(LinkWait.COMING)
+        backgroundScope.launch {
+            kotlinx.coroutines.delay(25_000); link.value = LinkWait.SETTING_UP
+            kotlinx.coroutines.delay(20_000); link.value = LinkWait.UP
+        }
+        val start = testScheduler.currentTime
+        assertEquals("back after 25 s, set up 20 s later: the change goes, never \"away\" while connected", true, TideViewModel.awaitLink(link))
+        assertEquals(45_000L, testScheduler.currentTime - start)
+
+        link.value = LinkWait.SETTING_UP
+        val t = testScheduler.currentTime
+        assertEquals("a setup that never ends: gives up after its own budget", false, TideViewModel.awaitLink(link))
+        assertEquals(TideViewModel.SETUP_WAIT_MS, testScheduler.currentTime - t)
+
+        // A drop during the setup wait: back to the link's wait.
+        link.value = LinkWait.SETTING_UP
+        backgroundScope.launch {
+            kotlinx.coroutines.delay(5_000); link.value = LinkWait.COMING
+            kotlinx.coroutines.delay(5_000); link.value = LinkWait.SETTING_UP
+            kotlinx.coroutines.delay(5_000); link.value = LinkWait.UP
+        }
+        assertEquals(true, TideViewModel.awaitLink(link))
+    }
+
     /** A read that waits for the watch gives up when the page leaves the screen (no read behind Home). */
     @Test fun aReadGivesUpWhenThePageLeaves() = kotlinx.coroutines.test.runTest {
         val link = kotlinx.coroutines.flow.MutableStateFlow(LinkWait.COMING)
@@ -206,6 +232,7 @@ class TideScreenTest {
         val ready = io.github.excusemi.pulsesquared.session.SessionState(phase = io.github.excusemi.pulsesquared.session.SessionPhase.Ready())
         assertEquals(LinkWait.UP, LinkWait.of(ready))
         assertEquals(LinkWait.COMING, LinkWait.of(ready.copy(link = io.github.excusemi.pulsesquared.session.LinkState.RECONNECTING)))
+        assertEquals("up, the watch's setup of the link still runs", LinkWait.SETTING_UP, LinkWait.of(ready.copy(watchSetUp = false)))
         assertEquals(LinkWait.AWAY, LinkWait.of(ready.copy(link = io.github.excusemi.pulsesquared.session.LinkState.LOST)))
         assertEquals("a session setting up", LinkWait.COMING, LinkWait.of(ready.copy(phase = io.github.excusemi.pulsesquared.session.SessionPhase.Connecting)))
         assertEquals("no session", LinkWait.AWAY, LinkWait.of(io.github.excusemi.pulsesquared.session.SessionState()))

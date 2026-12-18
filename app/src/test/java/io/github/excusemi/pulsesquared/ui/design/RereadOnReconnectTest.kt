@@ -221,4 +221,74 @@ class RereadOnReconnectTest {
         assertEquals("shown: at once", 2, reads)
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
+
+    /** emu476b: a read that waited for the watch while it was away runs on its return; the page's reread does not follow it. */
+    @Test fun aReadStartedWhileAwayIsTheReturnsOneRead() {
+        val g = ShownGate()
+        assertFalse(g.step(connected = true, visible = true, needsRead = false))
+        assertFalse(g.step(connected = false, visible = true, needsRead = true))
+        assertFalse("a read asked while away waits for the watch", g.step(connected = false, visible = true, needsRead = true, busy = true))
+        assertFalse("back: that read goes out", g.step(connected = true, visible = true, needsRead = true, busy = true))
+        assertFalse("it ended without values: no second read for this return", g.step(connected = true, visible = true, needsRead = true, busy = false))
+        assertFalse(g.step(connected = false, visible = true, needsRead = true))
+        assertTrue("the next return reads", g.step(connected = true, visible = true, needsRead = true))
+
+        val r = ReconnectRead()
+        assertFalse(r.step(connected = true, visible = true, busy = false))
+        assertFalse(r.step(connected = false, visible = true, busy = false))
+        assertFalse(r.step(connected = false, visible = true, busy = true))
+        assertFalse(r.step(connected = true, visible = true, busy = true))
+        assertFalse("one return, one read", r.step(connected = true, visible = true, busy = false))
+    }
+
+    /** Review of emu476b: a read that served one return serves no second one; with no values the second return rereads. */
+    @Test fun aSecondReturnDuringTheSameReadStillRereads() {
+        val g = ShownGate()
+        assertFalse(g.step(connected = true, visible = true, needsRead = false))
+        assertFalse(g.step(connected = false, visible = true, needsRead = true))
+        assertFalse(g.step(connected = false, visible = true, needsRead = true, busy = true))
+        assertFalse("first return: the read serves it", g.step(connected = true, visible = true, needsRead = true, busy = true))
+        assertFalse("away again, the same read runs", g.step(connected = false, visible = true, needsRead = true, busy = true))
+        assertFalse("second return while it runs", g.step(connected = true, visible = true, needsRead = true, busy = true))
+        assertTrue("it ended without values: the second return reads", g.step(connected = true, visible = true, needsRead = true, busy = false))
+
+        val r = ReconnectRead()
+        assertFalse(r.step(connected = true, visible = true))
+        assertFalse(r.step(connected = false, visible = true))
+        assertFalse(r.step(connected = false, visible = true, busy = true))
+        assertFalse(r.step(connected = true, visible = true, busy = true))
+        assertFalse(r.step(connected = false, visible = true, busy = true))
+        assertFalse(r.step(connected = true, visible = true, busy = true))
+        assertTrue(r.step(connected = true, visible = true, busy = false))
+    }
+
+    /** A read that started before the watch left (it may have gone out before the drop) still gets the return's read. */
+    @Test fun aReadFromBeforeTheDropStillGetsTheReturnsRead() {
+        val g = ShownGate()
+        assertFalse(g.step(connected = true, visible = true, needsRead = true, busy = true))
+        assertFalse(g.step(connected = false, visible = true, needsRead = true, busy = true))
+        assertFalse(g.step(connected = true, visible = true, needsRead = true, busy = true))
+        assertTrue(g.step(connected = true, visible = true, needsRead = true, busy = false))
+    }
+
+    /** emu476b: the reread waits for the watch's setup of the link, never goes out in front of it. */
+    @Test fun theRereadWaitsForTheSetupOfTheLink() {
+        val owner = Owner().apply { registry.currentState = Lifecycle.State.RESUMED }
+        val connected = mutableStateOf(false)
+        val setUp = mutableStateOf(false)
+        var reads = 0
+        composeRule.setContent {
+            CompositionLocalProvider(androidx.lifecycle.compose.LocalLifecycleOwner provides owner,
+                LocalWatchConnected provides connected.value, LocalWatchReadsReady provides setUp.value) {
+                RereadOnReconnect(needsRead = true, busy = false) { reads++ }
+            }
+        }
+        composeRule.waitForIdle()
+        connected.value = true
+        composeRule.waitForIdle()
+        assertEquals("the link is up, its setup runs: no read", 0, reads)
+        setUp.value = true
+        composeRule.waitForIdle()
+        assertEquals("set up: the read", 1, reads)
+    }
 }

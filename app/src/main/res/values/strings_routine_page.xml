@@ -47,7 +47,10 @@
     <string name="rp_add_condition">Add a condition</string>
     <string name="rp_add_step">Add a step</string>
     <string name="rp_otherwise">If a condition is not met</string>
-    <string name="rp_otherwise_wait">Do it later, once all are met</string>
+    <plurals name="rp_otherwise_wait_h">
+        <item quantity="one">Do it later, once all are met (%1$d hour at most)</item>
+        <item quantity="other">Do it later, once all are met (%1$d hours at most)</item>
+    </plurals>
     <string name="rp_otherwise_skip">Not this time</string>
     <string name="rp_name">Name</string>
     <string name="rp_name_auto">None: the sentence above</string>
@@ -191,4 +194,10 @@
     <string name="rp_change_otherwise">If a condition is not met goes back to what suits the new start.</string>
     <string name="rp_turn">The other way</string>
     <string name="rp_mark_problem">Needs a fix</string>
+    <string name="rp_otherwise_wait_moment">Do it later, once all are met (until the moment has passed)</string>
+    <string name="rp_otherwise_wait_mirror">Do it later, once all are met (while the notification is there)</string>
+    <string name="rp_pick_every_day">Every day</string>
+    <string name="rp_pick_weekdays">Weekdays</string>
+    <string name="rp_pick_weekend">Weekend</string>
+    <string name="rp_otherwise_wait_plugin">Do it later, once all are met (while it still applies)</string>
 </resources>

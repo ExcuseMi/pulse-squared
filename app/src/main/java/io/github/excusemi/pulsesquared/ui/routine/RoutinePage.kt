@@ -190,6 +190,11 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     }
                 }
             }
+            // How often it fires, where the sentence cannot say it ("Once a day at most, not again within 3 days").
+            trigger?.about?.let { line -> add @Composable {
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_TRIGGER_ABOUT_TAG))
+            } }
             trigger?.let { t -> extraRows(t.params, t.sentence, r.trigger, Part.Trigger, problems, say, { picking = it }) { p, a -> onChange(RoutineEdit.set(r, p, a)) } }?.let(::addAll)
         })
 
@@ -239,7 +244,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
             }
             if (r.conditions.isNotEmpty()) add @Composable {
                 val wait = RoutineEdit.otherwise(r, trigger) is Otherwise.Wait
-                SwListRow(stringResource(R.string.rp_otherwise), subtitle = stringResource(if (wait) R.string.rp_otherwise_wait else R.string.rp_otherwise_skip),
+                SwListRow(stringResource(R.string.rp_otherwise), subtitle = if (wait) otherwiseWaitText(trigger) else stringResource(R.string.rp_otherwise_skip),
                     onClick = { otherwiseOpen = true })
             }
         })
@@ -256,7 +261,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                         }
                     })
                 }
-                d?.params?.forEach { p -> add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } } }
+                // A message step shows only the fields its way of sending uses, "To" in that way's words.
+                d?.params?.let { SendRows.shown(s.call, it, sendWords()) }?.forEach { p -> add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } } }
                 // A settings step: each setting's value, as the While routines set them.
                 d?.params?.firstOrNull { it.type == ParamType.WatchSettings }?.let { p ->
                     val values = settingsOf(Params.of(s.call, p))
@@ -363,7 +369,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     }
     if (otherwiseOpen) {
         val wait = RoutineEdit.otherwise(r, trigger) is Otherwise.Wait
-        ChoiceDialog(stringResource(R.string.rp_otherwise), listOf(stringResource(R.string.rp_otherwise_wait), stringResource(R.string.rp_otherwise_skip)),
+        ChoiceDialog(stringResource(R.string.rp_otherwise), listOf(otherwiseWaitText(trigger), stringResource(R.string.rp_otherwise_skip)),
             if (wait) 0 else 1, { i -> otherwiseOpen = false; onChange(r.copy(otherwise = RoutineEdit.pickOtherwise(r, trigger, wait = i == 0))) }, { otherwiseOpen = false })
     }
     if (confirmDelete) SwDialog(stringResource(R.string.rp_delete_ask), { confirmDelete = false }, confirm = stringResource(R.string.rp_remove),
@@ -589,7 +595,47 @@ private fun extraRows(params: List<ParamSpec>, sentence: String, call: Call, par
     return params.filter { it.id !in named }.map { p -> @Composable { ParamRow(p, call, ArgPath(part, p.id), problems, say, onPick, onSet = onSet) } }
 }
 
-/** One param as a row: its label, its value under it (a switch at its end); a tap opens its picker. */
+/** How long "Do it later" waits for the conditions, as the engine has it for [trigger]. */
+sealed interface WaitLimit {
+    /** A moment: until it has passed. */
+    data object Moment : WaitLimit
+    /** A phone notification: while it is there. */
+    data object Notification : WaitLimit
+    /** At most this many hours (an ntfy message or an email: their runners' deadline; the app's other starts: 12 h). */
+    data class Hours(val hours: Int) : WaitLimit
+    /** A plugin's start: its own deadline when it gives one, else 12 h; not known here. */
+    data object WhileItHolds : WaitLimit
+
+    companion object {
+        private const val HOUR_MS = 3_600_000L
+
+        fun of(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): WaitLimit = when {
+            trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MOMENT -> Moment
+            trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MIRROR -> Notification
+            trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NTFY ->
+                Hours((io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.DEADLINE_MS / HOUR_MS).toInt())
+            trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.EMAIL ->
+                Hours((io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.DEADLINE_MS / HOUR_MS).toInt())
+            trigger != null && trigger.key.startsWith("app:") ->
+                Hours((io.github.excusemi.pulsesquared.routine.engine.RoutineEngine.EVENT_WAIT_MS / HOUR_MS).toInt())
+            else -> WhileItHolds
+        }
+    }
+}
+
+/** "Do it later, once all are met" with how long it waits ([WaitLimit]). */
+@Composable
+internal fun otherwiseWaitText(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): String = when (val w = WaitLimit.of(trigger)) {
+    WaitLimit.Moment -> stringResource(R.string.rp_otherwise_wait_moment)
+    WaitLimit.Notification -> stringResource(R.string.rp_otherwise_wait_mirror)
+    is WaitLimit.Hours -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_h, w.hours, w.hours)
+    WaitLimit.WhileItHolds -> stringResource(R.string.rp_otherwise_wait_plugin)
+}
+
+/** The quiet line under a trigger that says how often it fires. */
+const val ROUTINE_TRIGGER_ABOUT_TAG = "routine-trigger-about"
+
+/** One param as a row: its label, its value under it and its help (a switch at its end); a tap opens its picker. */
 @Composable
 private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
     values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec> = emptyList(), onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit) {
@@ -608,11 +654,36 @@ private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Pro
                 Text(p.label, style = MaterialTheme.typography.bodyLarge)
                 Text(ValueTokens.shown(text, values, ValueTokens.style()).text, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                p.help?.takeIf { it.isNotBlank() }?.let { HelpLine(it) }
             }
             if (bad) Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = Sw.colors.signal, modifier = Modifier.size(20.dp))
         }
         return
     }
     SwListRow(p.label, Modifier.testTag(routineChipTag(path)), subtitle = say.arg(p, a) ?: stringResource(if (p.required) R.string.rp_pick else R.string.not_set), subtitleLines = 3,
-        icon = if (bad) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, onClick = { onPick(path) })
+        icon = if (bad) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, onClick = { onPick(path) },
+        // What the field takes ("Email addresses, separated by commas"), under its value.
+        below = p.help?.takeIf { it.isNotBlank() }?.let { h -> { HelpLine(h) } })
 }
+
+/** A field's help, quiet, under its value. */
+@Composable
+private fun HelpLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).testTag(ROUTINE_HELP_TAG))
+}
+
+/** A field's help line on the routine page. */
+const val ROUTINE_HELP_TAG = "routine-param-help"
+
+/** The words of the message step's "To" per way of sending, in the app's language. */
+@Composable
+private fun sendWords(): SendRows.Words = SendRows.Words(
+    to = mapOf(
+        io.github.excusemi.pulsesquared.messages.ChannelKind.NTFY to (stringResource(R.string.msg_to_ntfy) to stringResource(R.string.msg_to_ntfy_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.HA to (stringResource(R.string.msg_to_ha) to stringResource(R.string.msg_to_ha_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.SMS to (stringResource(R.string.msg_to_sms) to stringResource(R.string.msg_to_sms_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.TELEGRAM to (stringResource(R.string.msg_to_telegram) to stringResource(R.string.msg_to_telegram_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK to (stringResource(R.string.msg_to_talk) to stringResource(R.string.msg_to_talk_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.WEB to (stringResource(R.string.msg_to_web) to stringResource(R.string.msg_to_web_about)),
+    ),
+)

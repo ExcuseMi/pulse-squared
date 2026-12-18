@@ -76,8 +76,8 @@ class DayNightPickScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun theTwoPicksSayTheirValue() {
         composeRule.setContent { ConditionPicker(ui, Rule(emptyList())) }
         search("dag")
-        composeRule.onNodeWithText("Overdag").assertExists()
-        composeRule.onNodeWithText("'s Nachts").assertExists()
+        composeRule.onNodeWithText("Overdag (zon op)").assertExists()
+        composeRule.onNodeWithText("'s Nachts (zon onder)").assertExists()
         composeRule.onNodeWithText("Van zonsopgang tot zonsondergang").assertExists()
     }
 
@@ -107,10 +107,10 @@ class DayNightPickScreenshotTest : ScreenshotTest() {
         var choice by mutableStateOf(WhenChoice(on = true, custom = Rule(listOf(Condition.Dark(Mode.NOT_WHEN)))))
         composeRule.setContent { WhenEditor(ui.copy(choice = choice), onChange = { choice = it }, showNow = false) }
         composeRule.onNodeWithTag(ROW_TAG + "0").assertExists()
-        composeRule.onNodeWithText("Overdag").assertExists()
+        composeRule.onNodeWithText("Overdag (zon op)").assertExists()
         composeRule.onNodeWithTag(DAY_NIGHT_TAG + "0:night", useUnmergedTree = true).performClick()
         assertEquals(listOf(Condition.Dark(Mode.ONLY_WHEN)), choice.custom.conditions)
-        composeRule.onNodeWithText("'s Nachts").assertExists()
+        composeRule.onNodeWithText("'s Nachts (zon onder)").assertExists()
         composeRule.onNodeWithTag(DAY_NIGHT_TAG + "0:day", useUnmergedTree = true).performClick()
         assertEquals(listOf(Condition.Dark(Mode.NOT_WHEN)), choice.custom.conditions)
     }
@@ -128,7 +128,7 @@ class DayNightPickScreenshotTest : ScreenshotTest() {
             assertTrue("$q: $found", BuiltinRoutines.DARK in found && BuiltinRoutines.DARK + DAY_SUFFIX in found)
         }
         assertTrue(Picker.search(items, "werkdag").any { it.id == BuiltinRoutines.FREE_DAY })
-        assertEquals("Overdag", items.first { it.id == BuiltinRoutines.DARK + DAY_SUFFIX }.title)
+        assertEquals("Overdag (zon op)", items.first { it.id == BuiltinRoutines.DARK + DAY_SUFFIX }.title)
     }
 
     /** On the routine page a dark row reads by day or at night, with Day and Night one tap away (night: dark; day: not dark). */
@@ -142,10 +142,10 @@ class DayNightPickScreenshotTest : ScreenshotTest() {
             io.github.excusemi.pulsesquared.ui.routine.RoutinePageContent(io.github.excusemi.pulsesquared.ui.routine.RoutinePageUi(r,
                 io.github.excusemi.pulsesquared.routine.model.RoutineHealth.of(r, env.catalog, env.refs)), env, onChange = { r = it })
         }
-        composeRule.onNodeWithText("Overdag").assertExists()
+        composeRule.onNodeWithText("Overdag", substring = true).assertExists()
         composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_DAY_NIGHT_TAG + "0:night", useUnmergedTree = true).performClick()
         assertEquals(false, r.conditions.single().not)
-        composeRule.onNodeWithText("Nachts").assertExists()
+        composeRule.onNodeWithText("Nachts", substring = true).assertExists()
         composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_DAY_NIGHT_TAG + "0:day", useUnmergedTree = true).performClick()
         assertEquals(true, r.conditions.single().not)
     }

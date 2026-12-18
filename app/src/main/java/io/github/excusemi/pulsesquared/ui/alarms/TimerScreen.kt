@@ -108,6 +108,8 @@ const val TIMER_PENDING_IDLE_MS = 10_000L
 
 @Composable
 fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, disabledWhy: String? = null, confirmed: Int? = null,
+    /** Every position of the chips and wheels at once, 0:00 too (a dialog's OK reads it; [onSet] waits for the wheels to stop). */
+    onMove: ((Int) -> Unit)? = null,
     onSet: (Int) -> Unit) {
     // What was picked here and is shown until the watch's value changes; the wheels' pick waits for them to stop.
     var local by remember { mutableStateOf<Int?>(null) }
@@ -116,6 +118,7 @@ fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, di
     var movingSec by remember { mutableStateOf(false) }
     var lastSet by remember { mutableStateOf<Int?>(null) }
     val setNow by androidx.compose.runtime.rememberUpdatedState(onSet)
+    val moveNow by androidx.compose.runtime.rememberUpdatedState(onMove)
     fun set(v: Int) { lastSet = v; setNow(v) }
     val current by androidx.compose.runtime.rememberUpdatedState(value)
     LaunchedEffect(value) { local = null }
@@ -134,16 +137,17 @@ fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, di
         if (moving || v in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) return@LaunchedEffect
         kotlinx.coroutines.delay(TIMER_PENDING_IDLE_MS)
         local = null
+        moveNow?.invoke(current)
     }
     val shown = local ?: value
     Column(modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-        TimerQuickChips(shown, enabled) { v -> picked = null; local = v; set(v) }
+        TimerQuickChips(shown, enabled) { v -> picked = null; local = v; moveNow?.invoke(v); set(v) }
         androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             TimerWheel(60, shown / 60, enabled, stringResource(R.string.timer_wheel_minutes), TIMER_MINUTES_TAG, { movingMin = it }) { m ->
-                (m * 60 + shown % 60).let { local = it; picked = it } }
+                (m * 60 + shown % 60).let { local = it; picked = it; moveNow?.invoke(it) } }
             Text(":", style = MaterialTheme.typography.headlineMedium)
             TimerWheel(60, shown % 60, enabled, stringResource(R.string.timer_wheel_seconds), TIMER_SECONDS_TAG, { movingSec = it }) { sec ->
-                (shown / 60 * 60 + sec).let { local = it; picked = it } }
+                (shown / 60 * 60 + sec).let { local = it; picked = it; moveNow?.invoke(it) } }
         }
         val done = lastSet
         val line = when {

@@ -18,6 +18,8 @@ object WakeUpNotifications {
     const val ID_SERVICE = 4701
     const val ID_FALLBACK = 4702
     const val ID_INFO = 4703
+    /** The service's second id: each phase that needs the person moves the notification to the other id ([ServiceSlot]). */
+    const val ID_ATTENTION = 4705
     const val RINGING = "wake_up_ringing"
     private const val QUIET = "wake_up_quiet"
     const val INFO = "wake_up_info"
@@ -79,7 +81,7 @@ object WakeUpNotifications {
     )
 
     /** "Are you awake?": heads-up over the lock screen (full screen when allowed) with "I'm awake" and "Don't ask again this morning". */
-    private fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder {
+    internal fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder {
         val text = context.getString(R.string.wakeup_awake_ask_text, WakeUpRuntime.clock(context, asked + WakeUpMachine.ANSWER))
         val b = NotificationCompat.Builder(context, RINGING)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
@@ -90,6 +92,8 @@ object WakeUpNotifications {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            // Shown at once: Android 12+ may hold a new foreground service's notification back up to 10 s.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(screen(context))
             .addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
             .addAction(0, context.getString(R.string.wakeup_awake_no_more), noMoreAsks(context))
@@ -97,7 +101,7 @@ object WakeUpNotifications {
         return b
     }
 
-    private fun ringingBuilder(context: Context, s: WakeState.Ringing, channel: String): NotificationCompat.Builder {
+    internal fun ringingBuilder(context: Context, s: WakeState.Ringing, channel: String): NotificationCompat.Builder {
         channels(context)
         val title = if (s.stillInBed) context.getString(R.string.wakeup_still_in_bed)
             else context.getString(R.string.wakeup_ringing_title, WakeUpRuntime.clock(context, s.alarm))
@@ -109,6 +113,7 @@ object WakeUpNotifications {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(screen(context))
         // Without the full-screen permission it shows as a heads-up notification that opens the alarm screen.
         if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
@@ -157,6 +162,54 @@ object WakeUpNotifications {
             // Not ringing: the alarm screen would close at once, so the tap opens the alarm page.
             .setContentIntent(WakeUpOpen.pending(context, 54))
             .build()
+    }
+
+    /**
+     * What needs the person now and opens the alarm page full screen: a ring (the first, the loud one, "Still in bed?",
+     * the one after a snooze, each stretch) or "Are you awake?". Null: a quiet phase. A new key is a new phase.
+     */
+    fun attentionKey(s: WakeState): Any? = when (s) {
+        is WakeState.Ringing -> WakeUpRing.key(s)
+        is WakeState.AwakeCheck -> WakeUpRing.key(s)
+        else -> null
+    }
+
+    /**
+     * The id the service's notification is posted under. Android opens a full-screen intent only for a new
+     * notification: an update of the one already showing (the quiet "checking" line becoming "Still in bed?", the
+     * buzz becoming the loud ring) stays a notification, the screen off. So each new phase that needs the person moves
+     * to the other id: startForeground with a new id removes the old notification and posts a new one. Updates inside
+     * a phase (the proof counting up) keep the id and do not alert again. The channel has no sound: a new post adds none.
+     */
+    internal class ServiceSlot {
+        var id = ID_SERVICE
+            private set
+        private var shown: Any? = null
+
+        /** The id to post [s] under; [replaced] gets the id it moves from, if it moves. */
+        fun next(s: WakeState, replaced: (Int) -> Unit = {}): Int {
+            val key = attentionKey(s) ?: return id
+            if (key == shown) return id
+            shown = key
+            val old = id
+            id = if (id == ID_SERVICE) ID_ATTENTION else ID_SERVICE
+            replaced(old)
+            return id
+        }
+    }
+
+    /**
+     * [host] in the foreground with its notification for [s], under the id [slot] gives: a phase that needs the
+     * person is a new post (its full screen opens with the screen off); the previous id is cleared.
+     */
+    internal fun foreground(host: android.app.Service, slot: ServiceSlot, s: WakeState, type: Int) {
+        val n = service(host, s)
+        var replaced: Int? = null
+        val id = slot.next(s) { replaced = it }
+        // A new full-screen post with the screen off: the screen it lights is the page's, not the phone in use.
+        if (replaced != null) PageHold.current.posted(n.fullScreenIntent != null, host.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false)
+        androidx.core.app.ServiceCompat.startForeground(host, id, n, type)
+        replaced?.let { old -> runCatching { manager(host)?.cancel(old) } }
     }
 
     /** The service could not start: a notification that rings by itself and opens the alarm screen. */

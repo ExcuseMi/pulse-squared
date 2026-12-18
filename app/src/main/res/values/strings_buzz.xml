@@ -21,9 +21,10 @@
     <string name="bz_dnd_group">Do Not Disturb</string>
     <string name="bz_dnd_vibrate">Vibrate only during Do Not Disturb</string>
     <string name="bz_dnd_vibrate_line">The watch does not beep while your phone is on Do Not Disturb; after it, your sound is back</string>
-    <string name="bz_sent">Tell the watch when sent</string>
-    <string name="bz_failed">Tell the watch when not sent</string>
+    <string name="bz_sent">Tell the watch when it is sent</string>
+    <string name="bz_failed">Tell the watch when it is not sent</string>
     <string name="bz_try">Try on the watch</string>
     <string name="bz_try_away">Connect a watch to try it</string>
     <string name="bz_try_title">Alert pattern</string>
+    <string name="bz_none_tell">Do not tell</string>
 </resources>

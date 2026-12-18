@@ -20,9 +20,10 @@
     <string name="bz_dnd_group">Niet storen</string>
     <string name="bz_dnd_vibrate">Tijdens Niet storen alleen trillen</string>
     <string name="bz_dnd_vibrate_line">Het horloge piept niet zolang je telefoon op Niet storen staat; daarna is je geluid terug</string>
-    <string name="bz_sent">Horloge melden als verstuurd</string>
-    <string name="bz_failed">Horloge melden als niet verstuurd</string>
+    <string name="bz_sent">Op het horloge melden als het verstuurd is</string>
+    <string name="bz_failed">Op het horloge melden als het niet verstuurd is</string>
     <string name="bz_try">Proberen op het horloge</string>
     <string name="bz_try_away">Verbind een horloge om het te proberen</string>
     <string name="bz_try_title">Meldingspatroon</string>
+    <string name="bz_none_tell">Niet melden</string>
 </resources>

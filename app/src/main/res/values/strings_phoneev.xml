@@ -8,7 +8,7 @@
     <string name="phoneev_sleep">Sleep</string>
     <string name="phoneev_sleep_sub">Asleep and awake from Android\'s sleep detection, with the watch\'s heart rate when it is recent</string>
     <string name="phoneev_home">Home and places</string>
-    <string name="phoneev_home_sub">Arriving and leaving home and your areas, on the phone only</string>
+    <string name="phoneev_home_sub">Arriving and leaving home and your places, on the phone only</string>
     <string name="phoneev_dnd">Do Not Disturb</string>
     <string name="phoneev_dnd_sub">When Do Not Disturb turns on or off</string>
     <string name="phoneev_charging">Charging</string>
@@ -32,7 +32,7 @@
     <string name="phoneev_radius_range">%1$d to %2$d m</string>
     <string name="place_no_position">The phone\'s position could not be read: try again outside or enter an address</string>
     <string name="place_not_found">No place found for \"%1$s\"</string>
-    <string name="place_needs_name">An area needs a name</string>
+    <string name="place_needs_name">A place needs a name</string>
     <string name="phoneev_purpose">Lets routines react to your phone: driving, arriving home, charging. Nothing leaves the phone.</string>
     <string name="place_map_hint">Drag the map to move the place. Being inside the circle counts as being there.</string>
     <string name="place_radius">Radius</string>

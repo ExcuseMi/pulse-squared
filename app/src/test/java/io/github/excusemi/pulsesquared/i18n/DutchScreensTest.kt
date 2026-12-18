@@ -48,7 +48,7 @@ class DutchScreensTest {
         val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = mapOf("hr_measurement" to "always", "phone_hr_sensor" to "always", "profile_sex" to "female")),
             TestCaps.H5600_PLAIN, connected = false)
         rule.setContent { PulseSquaredTheme { CategoryContent(ui) } }
-        listOf("Profiel en doelen", "Verbind het horloge om dit te wijzigen", "Hartslagsensor", "Altijd aan", "Vrouw", "Stappendoel")
+        listOf("Profiel en doelen", "Verbind het horloge om dit te wijzigen", "Hartslagsensor", "Altijd aan", "Vrouw", "Stapdoel")
             .forEach { rule.onNodeWithText(it, substring = true).assertExists() }
     }
 

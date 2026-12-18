@@ -204,7 +204,7 @@ fun SettingSliderRow(text: RowText, value: Int?, range: IntRange, onChange: (Int
 fun SettingTimeRow(text: RowText, time: Pair<Int, Int>?, onPick: (Int, Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRowFrame(text, onClick = { if (time != null) open = true }) { RowValue(time?.let { io.github.excusemi.pulsesquared.i18n.ClockText.time(it.first, it.second, io.github.excusemi.pulsesquared.i18n.hour24()) }) }
-    if (open && time != null) TimeDialog(time.first, time.second, { h, m -> open = false; onPick(h, m) }, { open = false })
+    if (open && time != null) TimeDialog(time.first, time.second, { h, m -> open = false; onPick(h, m) }, { open = false }, title = text.title)
 }
 
 /**
@@ -243,7 +243,9 @@ fun SettingTextRow(
 fun TextDialog(title: String, initial: String, number: Boolean, check: (String) -> String?, onConfirm: (String) -> Unit, onDismiss: () -> Unit, placeholder: String? = null, clean: ((String) -> String)? = null,
     maxLength: Int = 64, secret: Boolean = false,
     /** The keyboard, where [number] (digits only) is too strict: a decimal or a negative number. */
-    keyboard: KeyboardType? = null) {
+    keyboard: KeyboardType? = null,
+    /** The unit after the field ("bpm"); [hint]: its quiet line while the value is fine (the range). */
+    suffix: String? = null, hint: String? = null) {
     var value by remember { mutableStateOf(initial) }
     val problem = check(value)
     SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onConfirm(value) }, dismiss = stringResource(R.string.cancel), confirmEnabled = problem == null) {
@@ -256,7 +258,8 @@ fun TextDialog(title: String, initial: String, number: Boolean, check: (String) 
             keyboardOptions = KeyboardOptions(keyboardType = keyboard ?: if (number) KeyboardType.Number else if (secret) KeyboardType.Password else KeyboardType.Text).let {
                 if (clean != null) it.copy(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters) else it
             },
-            supportingText = problem?.let { { Text(it) } },
+            suffix = suffix?.takeIf { it.isNotEmpty() }?.let { u -> { Text(u) } },
+            supportingText = (problem ?: hint)?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
             isError = problem != null,
         )
     }

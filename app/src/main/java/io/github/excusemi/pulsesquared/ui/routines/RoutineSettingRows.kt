@@ -59,7 +59,8 @@ import io.github.excusemi.pulsesquared.ui.design.SwTextButton
 @Composable
 fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, leave: Boolean = false) {
     val t = catalogStrings()
-    val title = t.title(s)
+    // Its name outside its section: a step or rule may hold two settings that are "Time" there (smart alarm, running goal).
+    val title = t.eventTitle(s)
     val text = RowText(title)
     val leaveWord = stringResource(R.string.wr_leave)
     when (val c = s.control) {
@@ -86,8 +87,14 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
             if (!left) when (c) {
                 is Control.Stepper -> SettingStepperRow(text, raw.toIntOrNull() ?: c.range.first, c.range, { onChange(it.toString()) }, c.step, t.unit(s.unit).orEmpty())
                 is Control.Slider -> SettingStepperRow(text, raw.toIntOrNull() ?: c.range.first, c.range, { onChange(it.toString()) }, c.step, t.unit(s.unit).orEmpty())
-                is Control.Number -> SettingTextRow(text, raw.ifEmpty { c.range.first.toString() }, { onChange(it.trim()) }, number = true,
-                    check = { x -> if (x.trim().toIntOrNull()?.let { it in c.range } == true) null else stringResource0(c.range) }, unit = t.unit(s.unit).orEmpty())
+                // The watch's timer: minutes and seconds on its wheels, as the Timer page sets it, never a count of seconds.
+                is Control.Number if s.id == TIMER_ID -> TimerValueRow(text, raw.toIntOrNull() ?: TIMER_DEFAULT_S) { onChange(it.toString()) }
+                is Control.Number -> {
+                    val unit = t.unit(s.unit).orEmpty()
+                    val range = stringResource(R.string.range_from_to, c.range.first, c.range.last).let { if (unit.isEmpty()) it else "$it $unit" }
+                    SettingTextRow(text, raw.ifEmpty { c.range.first.toString() }, { onChange(it.trim()) }, number = true,
+                        check = { x -> if (x.trim().toIntOrNull()?.let { it in c.range } == true) null else range }, unit = unit)
+                }
                 Control.Time -> SettingTimeRow(text, parseTime(raw) ?: (0 to 0)) { h, m -> onChange("%02d:%02d".format(java.util.Locale.ROOT, h, m)) }
                 else -> SettingTextRow(text, raw, { onChange(it) })
             }
@@ -99,7 +106,29 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
     }
 }
 
-private fun stringResource0(range: IntRange) = "${range.first} - ${range.last}"
+/** The watch's countdown timer setting, and the start time a step without a value shows (1:00). */
+private const val TIMER_ID = "countdown_timer"
+private const val TIMER_DEFAULT_S = 60
+
+/** The timer's start time as "10:00"; a tap opens its quick times and wheels (minutes and seconds), kept by OK. */
+@Composable
+private fun TimerValueRow(text: RowText, seconds: Int, onSet: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    io.github.excusemi.pulsesquared.ui.design.SettingRowFrame(text, onClick = { open = true }, modifier = Modifier.testTag(TIMER_ROW_TAG)) {
+        io.github.excusemi.pulsesquared.ui.design.RowValue(io.github.excusemi.pulsesquared.ui.alarms.timerMinSec(seconds))
+    }
+    if (open) {
+        var v by remember { mutableStateOf(seconds) }
+        SwDialog(text.title, { open = false }, confirm = stringResource(R.string.ok), onConfirm = { open = false; onSet(v) }, dismiss = stringResource(R.string.cancel),
+            confirmEnabled = v in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) {
+            // OK takes where the chips and wheels stand now, not the pick written a second after they stop; 0:00 turns OK off.
+            io.github.excusemi.pulsesquared.ui.alarms.TimerControl(seconds, enabled = true, onMove = { v = it }) { v = it }
+        }
+    }
+}
+
+/** The row of the timer's start time in a settings step. */
+const val TIMER_ROW_TAG = "routine-timer-row"
 
 /** A choice with no value kept yet: "Pick a value", and the choices on a tap. */
 @Composable

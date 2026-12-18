@@ -29,7 +29,7 @@ fun rowSentence(c: Condition, ui: WhenUi): String {
         is Condition.Driving -> stringResource(if (only) R.string.when_s_driving else R.string.when_s_not_driving)
         is Condition.Dnd -> stringResource(if (only) R.string.when_s_dnd else R.string.when_s_not_dnd)
         is Condition.Dark -> if (c.offsetMin == 0) stringResource(if (only) R.string.when_s_dark else R.string.when_s_not_dark)
-            else conditionPhrase(c).let { if (only) it else stringResource(R.string.when_s_not_phrase, lowerFirst(it)) }
+            else if (only) conditionPhrase(c) else notPhrase(c)
         is Condition.InArea -> if (c.id == PhonePlaces.HOME_ID) stringResource(if (only) R.string.when_s_home else R.string.when_s_not_home)
             else stringResource(if (only) R.string.when_s_area else R.string.when_s_not_area, placeLabel(c, ui.places))
         is Condition.Away -> stringResource(if (only) R.string.when_s_away else R.string.when_s_not_away)
@@ -37,8 +37,34 @@ fun rowSentence(c: Condition, ui: WhenUi): String {
         is Condition.Fact -> if (ui.facts.none { it.key == c.key } && io.github.excusemi.pulsesquared.providers.core.FactUse.missing(c.key)) stringResource(R.string.when_f_gone)
             else factPhrase(c.key, ui.facts.firstOrNull { it.key == c.key }).let { stringResource(if (only) R.string.when_s_fact else R.string.when_s_not_fact, lowerFirst(it)) }
         is Condition.NightWindow, is Condition.AfterWaking, is Condition.StepGoal, is Condition.NightRead,
-        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> conditionPhrase(c).let { if (only) it else stringResource(R.string.when_s_not_phrase, lowerFirst(it)) }
+        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> if (only) conditionPhrase(c) else notPhrase(c)
     }
+}
+
+/**
+ * The newer kinds turned around, each in its own words ("Outside my sleep hours", "Step goal not reached yet"), never
+ * "Not" before the phrase (that read as a double negative: "Not less than 7 h of sleep left").
+ */
+@Composable
+fun notPhrase(c: Condition): String = when (c) {
+    is Condition.NightWindow -> when {
+        c.beforeMin > 0 && c.afterMin > 0 -> stringResource(R.string.rules_s_not_night_both, durationText(c.beforeMin), durationText(c.afterMin))
+        c.beforeMin > 0 -> stringResource(R.string.rules_s_not_night_before, durationText(c.beforeMin))
+        c.afterMin > 0 -> stringResource(R.string.rules_s_not_night_after, durationText(c.afterMin))
+        else -> stringResource(R.string.rules_s_not_night)
+    }
+    is Condition.AfterWaking -> if (c.minutes > 0) stringResource(R.string.rules_s_not_after_waking, durationText(c.minutes)) else stringResource(R.string.rules_s_not_after_waking_any)
+    is Condition.StepGoal -> stringResource(R.string.rules_s_not_step_goal)
+    is Condition.NightRead -> stringResource(R.string.rules_s_not_night_read)
+    is Condition.HeartRateHigh -> stringResource(R.string.rules_s_not_hr_high)
+    is Condition.NearTidePort -> stringResource(R.string.rules_s_not_tide_port)
+    is Condition.SleepLeft -> stringResource(R.string.rules_s_not_sleep_left, durationText(c.minutes))
+    is Condition.Dark -> when {
+        c.offsetMin > 0 -> stringResource(R.string.rules_s_light_after, durationText(c.offsetMin))
+        c.offsetMin < 0 -> stringResource(R.string.rules_s_light_before, durationText(-c.offsetMin))
+        else -> stringResource(R.string.when_s_not_dark)
+    }
+    else -> stringResource(R.string.when_s_not_phrase, lowerFirst(conditionPhrase(c)))
 }
 
 /** Weekdays, the weekend and every day in words ("on weekdays"); null for other days. */
@@ -73,12 +99,25 @@ fun conditionPhrase(c: Condition): String = when (c) {
     else -> ""
 }
 
-/** "45 min", "1 h", "1 h 30 min". */
+/** "45 min", "1 h", "1 h 30 min", "2 days", "1 day 3 h": [durationText] in [res]. */
+fun durationText(res: android.content.res.Resources, minutes: Int): String {
+    fun hm(m: Int) = when {
+        m < 60 -> res.getString(R.string.when_v_minutes, m)
+        m % 60 == 0 -> res.getString(R.string.rules_v_hours, m / 60)
+        else -> res.getString(R.string.rules_v_hours_minutes, m / 60, m % 60)
+    }
+    val d = minutes / 1440
+    val rest = minutes % 1440
+    if (d <= 0) return hm(minutes)
+    val days = res.getQuantityString(R.plurals.minutes_days, d, d)
+    return if (rest == 0) days else days + " " + hm(rest)
+}
+
+/** "45 min", "1 h", "1 h 30 min"; a day or more in days ("2 days", "1 day 3 h"). */
 @Composable
-fun durationText(minutes: Int): String = when {
-    minutes < 60 -> stringResource(R.string.when_v_minutes, minutes)
-    minutes % 60 == 0 -> stringResource(R.string.rules_v_hours, minutes / 60)
-    else -> stringResource(R.string.rules_v_hours_minutes, minutes / 60, minutes % 60)
+fun durationText(minutes: Int): String {
+    LocalConfiguration.current // read again when the language changes
+    return durationText(androidx.compose.ui.platform.LocalContext.current.resources, minutes)
 }
 
 /**

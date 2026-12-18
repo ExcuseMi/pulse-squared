@@ -204,8 +204,9 @@ const val UNSET = "…"
  */
 fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.catalog.triggers().map { t ->
     val time = t.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TIME_AT
+    // How often it fires, where the sentence cannot say it (health signals: "Once a day at most"), on its own line.
     PickItem(t.key, t.name, say.text(R.string.rp_when).format(say.fill(Sentence.clause(t.sentence), t.params,
-        io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)),
+        io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)) + (t.about?.let { "\n$it" } ?: ""),
         group = if (time) TIME_GROUP else t.group.id, groupName = if (time) say.text(R.string.when_g_time) else say.group(t.group))
 }.sortedBy { groupRank(it.group) }
 

@@ -45,7 +45,10 @@
     <string name="rp_add_condition">Voorwaarde toevoegen</string>
     <string name="rp_add_step">Stap toevoegen</string>
     <string name="rp_otherwise">Klopt een voorwaarde niet?</string>
-    <string name="rp_otherwise_wait">Later alsnog, zodra alles klopt</string>
+    <plurals name="rp_otherwise_wait_h">
+        <item quantity="one">Later alsnog, zodra alles klopt (hooguit %1$d uur)</item>
+        <item quantity="other">Later alsnog, zodra alles klopt (hooguit %1$d uur)</item>
+    </plurals>
     <string name="rp_otherwise_skip">Deze keer niet</string>
     <string name="rp_name">Naam</string>
     <string name="rp_name_auto">Geen: de zin hierboven</string>
@@ -183,4 +186,10 @@
     <string name="rp_change_otherwise">Klopt een voorwaarde niet? gaat terug naar wat bij het nieuwe begin hoort.</string>
     <string name="rp_turn">Andersom</string>
     <string name="rp_mark_problem">Moet aangepast worden</string>
+    <string name="rp_otherwise_wait_moment">Later alsnog, zodra alles klopt (tot het moment voorbij is)</string>
+    <string name="rp_otherwise_wait_mirror">Later alsnog, zodra alles klopt (zolang de melding er is)</string>
+    <string name="rp_pick_every_day">Elke dag</string>
+    <string name="rp_pick_weekdays">Werkdagen</string>
+    <string name="rp_pick_weekend">Weekend</string>
+    <string name="rp_otherwise_wait_plugin">Later alsnog, zodra alles klopt (zolang het nog geldt)</string>
 </resources>

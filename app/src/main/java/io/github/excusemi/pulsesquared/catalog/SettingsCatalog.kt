@@ -163,7 +163,7 @@ object SettingsCatalog {
                 coded("step_reminder", "Step reminder", "Reminds you to move after sitting still", Control.Switch),
             )),
             Section("running", "Running goal per month", listOf(
-                coded("monthly_run_km", "Distance", "To run each month, in km on the watch", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km"),
+                coded("monthly_run_km", "Distance", "To run each month, in km on the watch", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km", eventTitle = "Running distance goal"),
                 coded("monthly_run_hours", "Time", "Hours to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_HOURS, 1), "h", eventTitle = "Running time goal"),
             ), note = "0 means no goal. The watch shows the month's progress on its face."),
             Section("breathing", "Breathing exercise", listOf(

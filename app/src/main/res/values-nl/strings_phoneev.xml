@@ -8,7 +8,7 @@
     <string name="phoneev_sleep">Slaap</string>
     <string name="phoneev_sleep_sub">Slapen en wakker uit de slaapdetectie van Android, met de hartslag van het horloge als die recent is</string>
     <string name="phoneev_home">Thuis en plaatsen</string>
-    <string name="phoneev_home_sub">Thuiskomen en vertrekken, thuis en in je zones, alleen op de telefoon</string>
+    <string name="phoneev_home_sub">Thuiskomen en vertrekken, thuis en bij je plaatsen, alleen op de telefoon</string>
     <string name="phoneev_dnd">Niet storen</string>
     <string name="phoneev_dnd_sub">Wanneer Niet storen aan- of uitgaat</string>
     <string name="phoneev_charging">Opladen</string>
@@ -32,9 +32,9 @@
     <string name="phoneev_radius_range">%1$d tot %2$d m</string>
     <string name="place_no_position">De positie van de telefoon kon niet gelezen worden: probeer het buiten opnieuw of geef een adres in</string>
     <string name="place_not_found">Geen plaats gevonden voor \"%1$s\"</string>
-    <string name="place_needs_name">Een zone heeft een naam nodig</string>
+    <string name="place_needs_name">Een plaats heeft een naam nodig</string>
     <string name="phoneev_purpose">Laat routines reageren op je telefoon: rijden, thuiskomen, opladen. Niets verlaat de telefoon.</string>
-    <string name="place_map_hint">Sleep de kaart om de plaats te verplaatsen. Binnen de cirkel ben je op deze plek.</string>
+    <string name="place_map_hint">Sleep de kaart om de plaats te verplaatsen. Binnen de cirkel ben je bij deze plaats.</string>
     <string name="place_radius">Straal</string>
     <string name="place_here">Mijn huidige locatie gebruiken</string>
     <string name="place_here_sub">Zet het midden waar de telefoon nu is</string>

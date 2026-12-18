@@ -101,8 +101,11 @@ object WakeSigns {
 
     fun heartRose(base: Int, now: Int): Boolean = base > 0 && now - base >= HEART_RISE
 
-    /** The phone in use: screen on and unlocked. A screen on over the lock screen (a message lighting it) is no sign. */
-    fun phoneInUse(interactive: Boolean, locked: Boolean): Boolean = interactive && !locked
+    /**
+     * The phone in use: screen on and unlocked. A screen on over the lock screen (a message lighting it) is no sign, nor
+     * a screen the wake-up page holds ([PageHold]: shown, or lit by its full-screen post and not touched since).
+     */
+    fun phoneInUse(interactive: Boolean, locked: Boolean, pageHolds: Boolean = false): Boolean = interactive && !locked && !pageHolds
 
     /**
      * The phone's asleep ended (a SLEEP_STOPPED, also the Sleep API's night segment) is a sign only in the early window;

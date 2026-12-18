@@ -37,5 +37,42 @@ class MinutesSpecTest {
         assertNull(quarters.parse("10"))
     }
 
+    @Test fun hoursAndMinutesAreTypedTogether() {
+        val sleep = MinutesSpec(60..720, max = 1)
+        assertEquals(540, sleep.parse("9", ""))
+        assertEquals(90, sleep.parse("1", "30"))
+        assertNull(sleep.parse("", ""))
+        assertNull(sleep.parse("13", ""))
+        assertNull(sleep.parse("0", "30"))
+        assertNull(sleep.parse("2", "60"))
+    }
+
+    @Test fun daysHoursAndMinutes() {
+        assertEquals(2880, list.parse("2", "", ""))
+        assertEquals(1440 + 3 * 60 + 15, list.parse("1", "3", "15"))
+        assertEquals(36 * 60, list.parse(null, "36", ""))
+        assertNull(list.parse("1", "24", ""))
+        assertNull(list.parse("", "24", ""))
+        assertEquals(MinutesSpec.Problem.HOURS, list.problem("", "24", ""))
+        assertEquals(MinutesSpec.Problem.MINUTES, list.problem("", "1", "60"))
+        assertEquals(MinutesSpec.Problem.RANGE, list.problem("9", "", ""))
+        // Long digits are out of range, never wrapped round into it.
+        assertNull(list.parse("99999999999", "", ""))
+        assertNull(list.parse(null, "99999999999", ""))
+        assertNull(list.parse("99999999999"))
+        assertEquals(1, list.dayDigits())
+        assertEquals(2, list.hourDigits(true))
+        assertNull(list.parse("8", "", ""))
+        assertEquals(true, list.days())
+        assertEquals(false, MinutesSpec(60..720).days())
+    }
+
+    @Test fun hoursFromTwoHoursOfRangeOrAValueOfAnHour() {
+        assertEquals(true, MinutesSpec(60..720).hours(emptyList()))
+        assertEquals(true, MinutesSpec(5..120).hours(emptyList()))
+        assertEquals(false, MinutesSpec(0..60).hours(listOf(10)))
+        assertEquals(true, MinutesSpec(0..90).hours(listOf(60)))
+    }
+
     @Test fun labelsJoinInOneLine() = assertEquals("10 min before, at the start", joinLabels(listOf("10 min before", "At the start")))
 }

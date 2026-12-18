@@ -168,7 +168,7 @@ fun PickerList(
 private fun PickerRow(item: PickItem, tags: PickerTags, onClick: () -> Unit) {
     Column(Modifier.testTag(tags.pick + item.id)) {
         // A line that says the name again ("Awake": awake) is left out.
-        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, onClick = onClick, trailing = when {
+        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 3, onClick = onClick, trailing = when {
             item.trailing != null -> item.trailing
 
             item.adds -> { { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } }

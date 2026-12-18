@@ -65,6 +65,7 @@ class WakeUpService : Service() {
     private var screenReceiver: BroadcastReceiver? = null
     private val signGate = SignGate(SIGN_EVERY_MS)
     private var inForeground = false
+    private val slot = WakeUpNotifications.ServiceSlot()
 
     override fun onCreate() {
         super.onCreate()
@@ -73,6 +74,8 @@ class WakeUpService : Service() {
         audio = WakeUpAudio(this)
         ring = WakeUpRing(audio, { AppLog.log(LogSource.App, it) })
         sensors = getSystemService(SensorManager::class.java)
+        // A new service is a new ring or check: no hold of an earlier one ([PageHold]).
+        PageHold.current.screenOff()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -100,10 +103,10 @@ class WakeUpService : Service() {
     }
 
     private fun foreground(s: WakeState) {
-        val notification = WakeUpNotifications.service(this, s)
         try {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
-            ServiceCompat.startForeground(this, WakeUpNotifications.ID_SERVICE, notification, type)
+            // A phase that needs the person is a new post under the other id, so its full screen opens with the screen off.
+            WakeUpNotifications.foreground(this, slot, s, type)
             inForeground = true
         } catch (e: Exception) {
             // Still ring: the notification that rings by itself shows the alarm, the sound plays while the process lives.
@@ -120,6 +123,8 @@ class WakeUpService : Service() {
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = false
             // Done: Heart rate sensor (Automatic) may end the night's Always now.
             if (s is WakeState.Idle) io.github.excusemi.pulsesquared.hrsensor.HrSensor.apply(this)
+            // Done or snoozed: the screen off is no longer heard, so no hold is left for the next ring or morning.
+            PageHold.current.screenOff()
             stopAll()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             inForeground = false
@@ -354,11 +359,14 @@ class WakeUpService : Service() {
         register(Sensor.TYPE_STEP_DETECTOR) { _ -> sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) { PageHold.current.screenOff(); return }
+                // The wake-up page lighting the screen (with no lock screen Android also says "user present") is no sign.
+                if (PageHold.current.holds) return
                 val unlocked = intent.action == Intent.ACTION_USER_PRESENT
                 sign(strong = unlocked, what = if (unlocked) "phone unlocked" else "screen on", kind = SignKind.PHONE_USE)
             }
         }
-        val filter = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
+        val filter = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_SCREEN_OFF) }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         screenReceiver = receiver
         watchJob = scope.launch {
@@ -417,14 +425,17 @@ class WakeUpService : Service() {
     /**
      * Using the phone (screen on and unlocked) is a sign of being up: in the check, a phone already unlocked in your
      * hand gives no new unlock or screen-on, so without this "Still in bed?" rang while you used it. In the early
-     * window it is one kind of sign, which needs a second kind.
+     * window it is one kind of sign, which needs a second kind. The wake-up page's own lit screen is none ([PageHold]).
      */
-    private fun inUseSign() {
+    internal fun inUseSign() {
+        val power = getSystemService(android.os.PowerManager::class.java)
+        val interactive = power?.isInteractive == true
+        // The screen off ends a hold in any state, also the buzz's (an unlock after it is the person's).
+        if (!interactive) PageHold.current.screenOff()
         val s = controller.state.value
         if (s !is WakeState.Checking && s !is WakeState.AwakeCheck && s !is WakeState.Early) return
-        val power = getSystemService(android.os.PowerManager::class.java)
         val keyguard = getSystemService(android.app.KeyguardManager::class.java)
-        if (WakeSigns.phoneInUse(power?.isInteractive == true, keyguard?.isKeyguardLocked != false)) sign(strong = true, what = "phone in use", kind = SignKind.PHONE_USE, now = true)
+        if (WakeSigns.phoneInUse(interactive, keyguard?.isKeyguardLocked != false, PageHold.current.holds)) sign(strong = true, what = "phone in use", kind = SignKind.PHONE_USE, now = true)
     }
 
     private fun sign(strong: Boolean, watchButton: Boolean = false, what: String = "", kind: SignKind = SignKind.OTHER, now: Boolean = false) {

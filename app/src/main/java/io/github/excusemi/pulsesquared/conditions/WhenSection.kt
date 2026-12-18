@@ -150,11 +150,11 @@ fun conditionText(c: Condition, met: Boolean, places: List<Place>, facts: List<F
             else stringResource(if (fact) r(R.string.when_c_in, R.string.when_n_in) else r(R.string.when_c_not_in, R.string.when_n_not_in), places.firstOrNull { it.id == c.id }?.name ?: stringResource(R.string.when_area_missing))
         is Condition.Away -> stringResource(if (fact) r(R.string.when_c_away, R.string.when_n_away) else r(R.string.when_c_not_away, R.string.when_n_not_away))
         is Condition.Dark -> if (c.offsetMin == 0) stringResource(if (fact) r(R.string.when_c_dark, R.string.when_n_dark) else r(R.string.when_c_not_dark, R.string.when_n_not_dark))
-            else lowerFirst(conditionPhrase(c)).let { if (fact) it else stringResource(R.string.when_c_not_phrase, it) }
+            else lowerFirst(if (fact) conditionPhrase(c) else notPhrase(c))
         is Condition.Dnd -> stringResource(if (fact) r(R.string.when_c_dnd, R.string.when_n_dnd) else r(R.string.when_c_not_dnd, R.string.when_n_not_dnd))
         is Condition.Fact -> factPhrase(c.key, facts.firstOrNull { it.key == c.key }).let { if (short) lowerFirst(it).let { n -> if (fact) n else stringResource(R.string.when_c_not_phrase, n) } else stringResource(if (fact) R.string.when_c_fact else R.string.when_c_not_fact, lowerFirst(it)) }
         is Condition.NightWindow, is Condition.AfterWaking, is Condition.StepGoal, is Condition.NightRead,
-        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> lowerFirst(conditionPhrase(c)).let { if (fact) it else stringResource(R.string.when_c_not_phrase, it) }
+        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> lowerFirst(if (fact) conditionPhrase(c) else notPhrase(c))
     }
 }
 

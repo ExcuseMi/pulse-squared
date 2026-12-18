@@ -109,6 +109,13 @@ internal const val SAVE_PAUSE_MS = 800L
 const val WAKEALARM_DELETE_TAG = "wakealarm-delete"
 const val WAKEALARM_SAVE_TAG = "wakealarm-save"
 const val WAKEALARM_CANCEL_TAG = "wakealarm-cancel"
+const val WAKEALARM_NAME_TAG = "wakealarm-name"
+
+/** The alarm's name: the field starts with the name itself (empty when there is none); "None" is only its placeholder and the row's value. */
+@Composable
+internal fun WakeAlarmNameRow(name: String, onName: (String) -> Unit) =
+    SettingTextRow(RowText(stringResource(R.string.wakealarm_name)), name, { onName(it.trim()) },
+        placeholder = stringResource(R.string.wakealarm_name_none), modifier = Modifier.testTag(WAKEALARM_NAME_TAG))
 
 /**
  * The three questions of an alarm: when, free days, how it wakes you, all open; on top a sentence of what the alarm
@@ -156,7 +163,7 @@ fun WakeAlarmEditor(
         SectionLabel(stringResource(R.string.wakealarm_q_when))
         val ap = a.appointment
         GroupCard(rows = buildList {
-            add { SettingTextRow(RowText(stringResource(R.string.wakealarm_name)), a.name.ifBlank { stringResource(R.string.wakealarm_name_none) }, { onChange(a.copy(name = it.trim())) }) }
+            add { WakeAlarmNameRow(a.name) { onChange(a.copy(name = it)) } }
             add {
                 val modes = listOf(stringResource(R.string.wakealarm_at_time), stringResource(R.string.wakealarm_before_first))
                 ChoiceRow(stringResource(R.string.wakealarm_rings), modes[if (ap == null) 0 else 1], modes, if (ap == null) 0 else 1) {
@@ -169,10 +176,10 @@ fun WakeAlarmEditor(
                 add {
                     // Any number of minutes: the quick picks, or Other.
                     val title = stringResource(R.string.wakealarm_before)
-                    io.github.excusemi.pulsesquared.ui.design.SettingMinutesRow(RowText(title), minutesText(ap.before)) { close ->
+                    io.github.excusemi.pulsesquared.ui.design.SettingMinutesRow(RowText(title), io.github.excusemi.pulsesquared.conditions.durationText(ap.before)) { close ->
                         io.github.excusemi.pulsesquared.ui.design.MinutesDialog(title, listOf(ap.before),
                             io.github.excusemi.pulsesquared.ui.design.MinutesSpec(WakeAlarm.BEFORE_RANGE, max = 1, quick = WakeAlarm.BEFORE),
-                            { minutesText(it) }, stringResource(R.string.wakealarm_before_pick),
+                            { io.github.excusemi.pulsesquared.conditions.durationText(it) }, stringResource(R.string.wakealarm_before_pick),
                             onConfirm = { list, _ -> close(); list.firstOrNull()?.let { onChange(a.copy(appointment = ap.copy(before = it))) } },
                             onDismiss = close)
                     }
@@ -284,7 +291,7 @@ internal fun summaryText(a: WakeAlarm): String {
         }
         val ap = a.appointment
         parts += if (ap == null) stringResource(R.string.wakealarm_sum_time, t(a.time), days) else
-            stringResource(R.string.wakealarm_sum_appt, minutesText(ap.before), days) + " " +
+            stringResource(R.string.wakealarm_sum_appt, io.github.excusemi.pulsesquared.conditions.durationText(ap.before), days) + " " +
                 (if (ap.fallback) stringResource(R.string.wakealarm_sum_fallback_time, t(a.time)) else stringResource(R.string.wakealarm_sum_fallback_off))
         when (a.free.mode) {
             Mode.OTHER -> parts += stringResource(R.string.wakealarm_sum_free_time, t(a.free))

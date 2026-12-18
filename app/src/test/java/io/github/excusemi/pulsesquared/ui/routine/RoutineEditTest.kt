@@ -199,7 +199,7 @@ class RoutineEditTest {
     @Test fun routinesInEnglishWords() {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
-        assertEquals("When an event in Work starts in 10 min and 1 h", say.trigger(f.calendar, c))
+        assertEquals("When an event in Work starts (10 min and 1 h before)", say.trigger(f.calendar, c))
         assertEquals("I am not asleep", say.condition(f.calendar.conditions[0], c))
         assertEquals("When rain starts within 15 min", say.trigger(f.rainRoutine, c))
         assertEquals("Rain while out", say.title(f.rainRoutine, c))
@@ -223,7 +223,7 @@ class RoutineEditTest {
     @Test fun routinesInDutchWords() {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
-        assertEquals("Als een afspraak in Werk over 10 min en 1 u begint", say.trigger(f.calendar, c))
+        assertEquals("Als een afspraak in Werk begint (10 min en 1 u vooraf)", say.trigger(f.calendar, c))
         assertEquals("Wacht tot ik niet slaap", say.run(f.calendar, f.held(0), c))
         assertEquals(Shape.MOMENT, c.trigger(RoutineFixtures.RAIN)!!.shape)
     }
@@ -250,10 +250,10 @@ class RoutineEditTest {
     @Test fun daysInDutchWords() {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
-        assertEquals("Als het elke dag 07:30 is", say.trigger(timeAt(B.DAY_IDS), c))
-        assertEquals("Als het op werkdagen 07:30 is", say.trigger(timeAt(B.DAY_IDS.take(5)), c))
-        assertEquals("Als het in het weekend 07:30 is", say.trigger(timeAt(B.DAY_IDS.drop(5)), c))
-        assertEquals("Als het op monday of friday 07:30 is", say.trigger(timeAt(listOf("mon", "fri")), c))
+        assertEquals("Als het 07:30 is, elke dag", say.trigger(timeAt(B.DAY_IDS), c))
+        assertEquals("Als het 07:30 is, op werkdagen", say.trigger(timeAt(B.DAY_IDS.take(5)), c))
+        assertEquals("Als het 07:30 is, in het weekend", say.trigger(timeAt(B.DAY_IDS.drop(5)), c))
+        assertEquals("Als het 07:30 is, op monday of friday", say.trigger(timeAt(listOf("mon", "fri")), c))
         assertEquals("het weekend is", say.condition(daysCondition(B.DAY_IDS.drop(5)), c))
     }
 

@@ -31,7 +31,7 @@
     <string name="perm_location">Locatie</string>
     <string name="perm_location_why">Plaatsen, zonsondergang, getijden en waar het horloge laatst was. Zonder dit werken die niet.</string>
     <string name="perm_background_location">Locatie altijd</string>
-    <string name="perm_background_location_why">Merkt aankomst thuis en in je gebieden op als de app dicht is. Zonder dit starten die routines niet.</string>
+    <string name="perm_background_location_why">Merkt aankomst thuis en bij je plaatsen op als de app dicht is. Zonder dit starten die routines niet.</string>
     <string name="perm_battery">Batterij: onbeperkt</string>
     <string name="perm_battery_why">Houdt gps-trainingen van de telefoon en de horlogeverbinding gaande met het scherm uit. Zonder dit kan Android ze pauzeren.</string>
     <string name="perm_health_connect">Toegang tot Health Connect</string>

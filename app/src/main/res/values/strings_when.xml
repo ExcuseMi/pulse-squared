@@ -8,7 +8,7 @@
 
     <string name="when_p_work_hours">Work hours</string>
     <string name="when_p_daytime">Daytime</string>
-    <string name="when_p_not_free_days">Not on free days</string>
+    <string name="when_p_not_free_days">Not on days off</string>
     <string name="when_p_not_asleep">Not while asleep</string>
 
     <string name="when_now_on">On now</string>
@@ -39,15 +39,15 @@
     <string name="when_e_rain">Rain within</string>
     <string name="when_e_cold">Colder than</string>
     <string name="when_e_pollen">Pollen high</string>
-    <string name="when_e_calendar">In an event of</string>
+    <string name="when_e_calendar">Event going on in</string>
     <string name="when_v_minutes">%1$d min</string>
     <string name="when_v_pollen_any">any kind</string>
     <string name="when_v_home">Home</string>
     <string name="when_v_no_place">None of your places</string>
     <string name="when_v_a_place">a place</string>
     <!-- An area a rule names that is not on this phone (removed, or not restored): the rule stays. -->
-    <string name="when_area_missing">a missing area</string>
-    <string name="when_v_no_places">Set your home or an area under Places and phone</string>
+    <string name="when_area_missing">a missing place</string>
+    <string name="when_v_no_places">Set your home or a place under Places and phone</string>
 
     <string name="when_g_time">Time and days</string>
     <string name="when_g_you">You and the phone</string>
@@ -63,7 +63,7 @@
     <string name="when_c_days">it is %1$s</string>
     <string name="when_c_not_days">it is not %1$s</string>
     <string name="when_c_free_day">it is a day off</string>
-    <string name="when_c_not_free_day">it is not a day off</string>
+    <string name="when_c_not_free_day">it is a working day</string>
     <string name="when_c_asleep">you are asleep</string>
     <string name="when_c_not_asleep">you are not asleep</string>
     <string name="when_c_driving">you are driving</string>
@@ -81,7 +81,7 @@
 
     <string name="when_k_time">time</string>
     <string name="when_k_days">day</string>
-    <string name="when_k_free_day">free day</string>
+    <string name="when_k_free_day">day off</string>
     <string name="when_k_asleep">sleep</string>
     <string name="when_k_driving">driving</string>
     <string name="when_k_area">location</string>
@@ -91,7 +91,7 @@
     <string name="when_note">A watch that is away gets the change at its next connection. Your own change holds until the conditions change.</string>
     <string name="when_src_sleep">Sleep</string>
     <string name="when_src_driving">Driving</string>
-    <string name="when_src_places">At home and areas</string>
+    <string name="when_src_places">Home and places</string>
     <string name="when_src_dnd">Do Not Disturb</string>
     <string name="when_conflict">%1$s is set by its rule (Automatically) in the app: this plugin cannot change it while the rule is on.</string>
 
@@ -102,7 +102,7 @@
     <string name="when_no_condition">No condition</string>
     <string name="when_p_always">Always</string>
     <string name="when_k_fact">a condition</string>
-    <string name="when_c_not_fact">%1$s is not so</string>
+    <string name="when_c_not_fact">%1$s does not hold</string>
 
     <string name="when_more">%1$s and %2$d more</string>
     <string name="when_none">No conditions: always</string>
@@ -122,15 +122,15 @@
     <string name="when_s_days">When it is %1$s</string>
     <string name="when_s_not_days">When it is not %1$s</string>
     <string name="when_s_free_day">When it is a day off</string>
-    <string name="when_s_not_free_day">When it is not a day off</string>
+    <string name="when_s_not_free_day">When it is a working day</string>
     <string name="when_s_asleep">While you are asleep</string>
     <string name="when_s_not_asleep">While you are not asleep</string>
     <string name="when_s_driving">While you are driving</string>
     <string name="when_s_not_driving">While you are not driving</string>
     <string name="when_s_dnd">While Do Not Disturb is on</string>
     <string name="when_s_not_dnd">While Do Not Disturb is not on</string>
-    <string name="when_s_dark">At night</string>
-    <string name="when_s_not_dark">By day</string>
+    <string name="when_s_dark">At night (sun down)</string>
+    <string name="when_s_not_dark">By day (sun up)</string>
     <string name="when_dark_day">Day</string>
     <string name="when_dark_night">Night</string>
     <string name="when_l_day">From sunrise to sunset</string>
@@ -141,26 +141,26 @@
     <string name="when_s_not_area">While you are not at %1$s</string>
     <string name="when_s_away">While you are away from your places</string>
     <string name="when_s_not_away">While you are not away from your places</string>
-    <string name="when_s_not_fact">When %1$s is not so</string>
+    <string name="when_s_not_fact">When this does not hold: %1$s</string>
     <string name="when_f_rain">Rain within %1$s</string>
     <string name="when_f_cold">Colder than %1$s</string>
     <string name="when_f_gone">Condition no longer available: pick a new one</string>
     <string name="when_f_pollen">Pollen high: %1$s</string>
-    <string name="when_f_calendar">In an event of %1$s</string>
+    <string name="when_f_calendar">Event going on in %1$s</string>
     <string name="when_g_common">Common</string>
     <string name="when_always_line">Removes all conditions</string>
     <string name="when_and">and %1$s</string>
-    <string name="when_c_fact">%1$s is so</string>
+    <string name="when_c_fact">%1$s holds</string>
     <string name="when_c_not_phrase">not %1$s</string>
-    <string name="when_s_fact">When %1$s is so</string>
+    <string name="when_s_fact">When this holds: %1$s</string>
     <string name="when_s_not_phrase">Not %1$s</string>
     <string name="when_now_why">%1$s, because %2$s</string>
     <string name="when_rule_sentence">%1$s, while %2$s</string>
     <string name="when_n_time">%1$s to %2$s</string>
     <string name="when_n_not_time">outside %1$s to %2$s</string>
     <string name="when_n_not_days">not on %1$s</string>
-    <string name="when_n_free_day">free day</string>
-    <string name="when_n_not_free_day">not a free day</string>
+    <string name="when_n_free_day">day off</string>
+    <string name="when_n_not_free_day">working day</string>
     <string name="when_n_asleep">asleep</string>
     <string name="when_n_not_asleep">awake</string>
     <string name="when_n_driving">driving</string>
@@ -186,4 +186,5 @@
     <string name="when_kw_sleep">sleeping awake bed</string>
     <string name="when_or_title">Or when…</string>
     <string name="when_days_one">Pick at least one day</string>
+    <string name="when_t_same">From and To cannot be the same</string>
 </resources>

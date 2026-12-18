@@ -115,8 +115,9 @@ class MessageSend(
                 "${to.count { !kind.valid(it) }} " + if (kind == ChannelKind.EMAIL) "not an address" else "not valid")
             else -> {
                 var text = params[MessageStep.TEXT].orEmpty().trim()
-                var subject = params[MessageStep.SUBJECT].orEmpty().trim()
-                var body = params[MessageStep.BODY].orEmpty()
+                // A subject or body this way of sending does not use (hidden on the step) asks for no location.
+                var subject = if (kind.subject) params[MessageStep.SUBJECT].orEmpty().trim() else ""
+                var body = if (kind == ChannelKind.WEB) params[MessageStep.BODY].orEmpty() else ""
                 val textHadPlaceholders = MessagePlaceholders.uses(text)
                 // A web body's "{text}" is the message, filled by the web link, not a placeholder.
                 val keepBody = setOf(WebSend.TEXT.removeSurrounding("{", "}"))

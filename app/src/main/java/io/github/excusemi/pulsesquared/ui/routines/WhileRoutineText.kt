@@ -129,9 +129,9 @@ fun caseName(ui: WhileRoutineUi, i: Int): String = ui.routine.cases.rules[i].nam
 @Composable
 private fun caseGroups(ui: WhileRoutineUi, i: Int): List<List<String>> = ui.routine.cases.rules[i].rule.groups.map { g ->
     g.map { c ->
-        if (c is io.github.excusemi.pulsesquared.conditions.Condition.NightRead) stringResource(R.string.rules_t_night_read).let {
-            if (c.mode == io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN) it else stringResource(R.string.when_c_not_phrase, it)
-        } else conditionText(c, met = true, ui.base.places, ui.base.facts, short = true)
+        if (c is io.github.excusemi.pulsesquared.conditions.Condition.NightRead)
+            stringResource(if (c.mode == io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN) R.string.rules_t_night_read else R.string.rules_t_not_night_read)
+        else conditionText(c, met = true, ui.base.places, ui.base.facts, short = true)
     }
 }
 

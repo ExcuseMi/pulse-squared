@@ -58,4 +58,25 @@ class WakeUpActivity : ComponentActivity() {
             }
         }
     }
+
+    // The page shown is no sign of the phone in use ([PageHold]); a touch on it, or leaving it by hand, is the person's.
+    override fun onStart() {
+        super.onStart()
+        PageHold.current.started()
+    }
+
+    override fun onStop() {
+        val timeout = runCatching { android.provider.Settings.System.getLong(contentResolver, android.provider.Settings.System.SCREEN_OFF_TIMEOUT) }.getOrDefault(30_000L)
+        PageHold.current.stopped(
+            screenOff = getSystemService(android.os.PowerManager::class.java)?.isInteractive == false,
+            locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != false,
+            timeoutMs = timeout,
+        )
+        super.onStop()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        PageHold.current.touched()
+    }
 }

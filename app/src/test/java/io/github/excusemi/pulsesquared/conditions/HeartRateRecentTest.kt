@@ -166,14 +166,14 @@ class HeartRateRecentTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
 
     @Test fun englishWords() {
-        assertEquals("Heart rate over 120 (until under 105, within 10 min)", context.getString(R.string.rules_s_hr_high_recent, 120, 105, "10 min"))
-        assertEquals(listOf("Recent reading", "Stops holding when the last reading is older than this", "no recent heart rate reading"),
+        assertEquals("Heart rate over 120 until back under 105 bpm, reading max. 10 min old", context.getString(R.string.rules_s_hr_high_recent, 120, 105, "10 min"))
+        assertEquals(listOf("Reading at most this old", "Stops holding when the last reading is older than this", "no recent heart rate reading"),
             listOf(R.string.rules_t_hr_recent, R.string.rules_t_hr_recent_sub, R.string.autoface_reason_hr_old).map(context::getString))
     }
 
     @Test @Config(qualifiers = "nl") fun dutchWords() {
-        assertEquals("Hartslag boven 120 (tot onder 105, binnen 10 min)", context.getString(R.string.rules_s_hr_high_recent, 120, 105, context.getString(R.string.when_v_minutes, 10)))
-        assertEquals(listOf("Recente meting", "Houdt op als de laatste meting ouder is dan dit", "geen recente hartslagmeting"),
+        assertEquals("Hartslag boven 120 tot weer onder 105 bpm, meting max. 10 min oud", context.getString(R.string.rules_s_hr_high_recent, 120, 105, context.getString(R.string.when_v_minutes, 10)))
+        assertEquals(listOf("Meting hooguit zo oud", "Houdt op als de laatste meting ouder is dan dit", "geen recente hartslagmeting"),
             listOf(R.string.rules_t_hr_recent, R.string.rules_t_hr_recent_sub, R.string.autoface_reason_hr_old).map(context::getString))
     }
 }

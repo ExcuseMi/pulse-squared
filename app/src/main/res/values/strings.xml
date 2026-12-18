@@ -49,6 +49,18 @@
     <string name="off">Off</string>
     <string name="minutes_short">%1$d min</string>
     <string name="minutes_field">Minutes</string>
+    <string name="minutes_hours_field">Hours</string>
+    <string name="minutes_unit_h">h</string>
+    <string name="minutes_unit_min">min</string>
+    <string name="minutes_err_hours">Hours 0 to 23</string>
+    <string name="minutes_err_minutes">Minutes 0 to 59</string>
+    <string name="minutes_days_field">Days</string>
+    <string name="minutes_unit_d">d</string>
+    <plurals name="minutes_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="range_text">%1$s to %2$s</string>
     <string name="minutes_add">Add</string>
     <string name="minutes_other">Other</string>
     <string name="minutes_remove">Remove %1$s</string>
@@ -88,7 +100,7 @@
     <string name="plugins">Plugins</string>
     <string name="plugins_on">%1$d on</string>
     <string name="phone_events">Places and phone</string>
-    <string name="phone_events_line">Home and areas, driving, asleep, Do Not Disturb, charging</string>
+    <string name="phone_events_line">Home and places, driving, asleep, Do Not Disturb, charging</string>
     <string name="about">About</string>
 
     <!-- The settings catalog (CatalogText keys; TranslationsTest checks them against the catalog's English) -->
@@ -465,4 +477,5 @@
     <string name="location_off_open">Open settings</string>
     <string name="picker_done">Done</string>
     <string name="data_full_password_gone">Nothing was saved: the app was closed while the file was picked. Start the full backup again.</string>
+    <string name="catalog_set_monthly_run_km_event_title">Running distance goal</string>
 </resources>

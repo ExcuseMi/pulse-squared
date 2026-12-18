@@ -37,10 +37,10 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(CAL_EVENT, w(R.string.rt_t_cal_event), w(R.string.rt_t_cal_event_s), Group.AGENDA, Shape.MOMENT, lead = BEFORE, lateMinutes = 10,
             params = listOf(
                 calendars(),
-                p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, BuiltinFeeds.MAX_LEAD_MIN, multi = true), default = Arg.Ids(listOf("10"))),
+                p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, BuiltinFeeds.MAX_LEAD_MIN, multi = true, lead = true), default = Arg.Ids(listOf("10"))),
                 p(KINDS, R.string.rt_p_kinds, ParamType.Enum(listOf(Option(TIMED, w(R.string.rt_p_kind_timed)), Option(ALL_DAY, w(R.string.rt_p_kind_all_day))), multi = true),
                     required = false, default = Arg.Ids(listOf(TIMED))),
-                p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false),
+                p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false).copy(help = w(R.string.rt_p_skip_words_help)),
             ),
             values = listOf(v("title", R.string.rt_v_event_title), v("time", R.string.rt_v_time, ValueType.TIME), v("end", R.string.rt_v_end, ValueType.TIME),
                 v("location", R.string.rt_v_location), v("calendar", R.string.rt_v_calendar))),
@@ -60,7 +60,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(AWAKE_MISSED, w(R.string.rt_t_awake_missed), w(R.string.rt_t_awake_missed_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(SLEEP_LEFT, w(R.string.rt_t_sleep_left), w(R.string.rt_t_sleep_left_s), Group.SLEEP, Shape.EVENT,
-            params = listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(listOf(360, 420, 480), 60, 720), default = Arg.Scalar("420")))),
+            params = listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(io.github.excusemi.pulsesquared.sleepleft.SleepLeftTrigger.PICKS, 60, 720), default = Arg.Scalar("420"))
+                .copy(help = w(R.string.rt_p_sleep_left_help)))),
         TriggerDef(NOTIFICATION, w(R.string.rt_t_notification), w(R.string.rt_t_notification_s), Group.PHONE_NOTIFICATIONS, Shape.MIRROR,
             params = listOf(p(APPS, R.string.rt_p_apps, ParamType.Refs(RefKinds.APP))),
             values = listOf(v("app", R.string.rt_v_app), v("title", R.string.rt_v_title), v("text", R.string.rt_v_text))),
@@ -72,20 +73,20 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(EMAIL, w(R.string.rt_t_email), w(R.string.rt_t_email_s), Group.MESSAGES, Shape.EVENT,
             params = listOf(p(ACCOUNTS, R.string.rt_p_accounts, ParamType.Refs(RefKinds.EMAIL))),
             values = listOf(v("from", R.string.rt_v_from_mail), v("subject", R.string.rt_v_subject), v("account", R.string.rt_v_account))),
-        TriggerDef(HEALTH_RHR, w(R.string.healthsrc_rhr), w(R.string.rt_t_health_s_rhr), Group.HEALTH, Shape.EVENT,
+        TriggerDef(HEALTH_RHR, w(R.string.healthsrc_rhr), w(R.string.rt_t_health_s_rhr), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_rhr_sub),
             values = listOf(v("bpm", R.string.rt_v_bpm, ValueType.NUMBER), v("usual", R.string.rt_v_usual, ValueType.NUMBER))),
-        TriggerDef(HEALTH_STILL, w(R.string.healthsrc_still), w(R.string.rt_t_health_s_still), Group.HEALTH, Shape.EVENT,
+        TriggerDef(HEALTH_STILL, w(R.string.healthsrc_still), w(R.string.rt_t_health_s_still), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_still_sub),
             values = listOf(v("from", R.string.rt_v_from, ValueType.TIME), v("to", R.string.rt_v_to, ValueType.TIME), v("steps", R.string.rt_v_steps, ValueType.NUMBER))),
-        TriggerDef(HEALTH_GOAL, w(R.string.healthsrc_goal), w(R.string.rt_t_health_s_goal), Group.HEALTH, Shape.EVENT,
+        TriggerDef(HEALTH_GOAL, w(R.string.healthsrc_goal), w(R.string.rt_t_health_s_goal), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_goal_sub),
             values = listOf(v("steps", R.string.rt_v_steps, ValueType.NUMBER), v("goal", R.string.rt_v_goal, ValueType.NUMBER))),
-        TriggerDef(HEALTH_BATTERY, w(R.string.healthsrc_battery), w(R.string.rt_t_health_s_battery), Group.WATCH, Shape.EVENT,
+        TriggerDef(HEALTH_BATTERY, w(R.string.healthsrc_battery), w(R.string.rt_t_health_s_battery), Group.WATCH, Shape.EVENT, about = w(R.string.healthsrc_battery_sub),
             values = listOf(v("percent", R.string.rt_v_percent, ValueType.NUMBER))),
     )
 
     /** [facts]: the providers' yes/no facts (key to name), each a condition of its own and a trigger's choice. */
     fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT, params = listOf(
         p(FACT_PARAM, R.string.rt_p_fact, ParamType.Enum(facts)),
-        p(TO, R.string.rt_p_turns, ParamType.Enum(listOf(Option(ON, w(R.string.rt_p_on)), Option(OFF, w(R.string.rt_p_off)))), default = Arg.Ids(listOf(ON))),
+        p(TO, R.string.rt_p_turns, ParamType.Enum(listOf(Option(ON, w(R.string.rt_p_fact_on)), Option(OFF, w(R.string.rt_p_fact_off)))), default = Arg.Ids(listOf(ON))),
     ))
 
     private fun c(key: String, name: Int, s: Int, not: Int, group: Group, params: List<ParamSpec> = emptyList(), fact: String? = null,
@@ -118,7 +119,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         c(DARK, R.string.when_e_dark, R.string.rt_c_dark_s, R.string.rt_c_dark_not, Group.OTHER,
             line = R.string.rt_c_dark_l, notLine = R.string.rt_c_dark_l_not),
         c(AFTER_WAKING, R.string.rules_e_after_waking, R.string.rt_c_after_waking_s, R.string.rt_c_after_waking_not, Group.SLEEP,
-            listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(listOf(30, 60, 120), 5, 720), default = Arg.Scalar("60"))),
+            listOf(p(MINUTES, R.string.rt_p_after_waking, ParamType.Duration(listOf(30, 60, 120), 5, 720), default = Arg.Scalar("60"))),
             line = R.string.rt_c_after_waking_l, notLine = R.string.rt_c_after_waking_l_not),
         c(STEP_GOAL, R.string.rules_e_step_goal, R.string.rt_c_step_goal_s, R.string.rt_c_step_goal_not, Group.HEALTH,
             line = R.string.rt_c_step_goal_l, notLine = R.string.rt_c_step_goal_l_not),
@@ -139,9 +140,13 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         Group.MESSAGES, Shape.EVENT, values = listOf(v("title", R.string.rt_v_title), v("text", R.string.rt_v_text)),
     )
 
-    /** A provider's yes/no fact as a condition of its own: its name is the sentence. */
+    /**
+     * A provider's yes/no fact as a condition of its own: its name is the sentence; turned around, after "Only if" it
+     * reads "<name> does not hold", as a row "Not: <name>".
+     */
     fun factCondition(key: String, name: String, group: Group = Group.OTHER): ConditionDef =
-        ConditionDef(key, name, name, w(R.string.rt_c_fact_not).replace("%1\$s", name), group, fact = key)
+        ConditionDef(key, name, name, w(R.string.rt_c_fact_not_s).replace("%1\$s", name), group, fact = key,
+            notLine = w(R.string.rt_c_fact_not).replace("%1\$s", name).replaceFirstChar { it.uppercase() })
 
     /** The steps the app runs itself. The other app steps (buzz, settings, ring, phone notification, send) are [ActionSteps]. */
     fun steps(pattern: ParamType = ParamType.AlertPattern): List<StepDef> = listOf(

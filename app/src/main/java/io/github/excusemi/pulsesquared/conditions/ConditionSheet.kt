@@ -74,9 +74,13 @@ private fun SheetValue(ui: WhenUi, cond: Condition, set: (Condition) -> Unit) {
     val rows = mutableListOf<@Composable () -> Unit>()
     when (cond) {
         is Condition.TimeWindow -> {
+            // From equal to To is refused, and said so under the To row (the row keeps its old time).
+            var same by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             rows += { SettingTimeRow(RowText(stringResource(R.string.when_t_from)), cond.startMinute / 60 to cond.startMinute % 60) { h, m ->
+                same = h * 60 + m == cond.endMinute
                 (h * 60 + m).takeIf { it != cond.endMinute }?.let { set(cond.copy(startMinute = it)) } } }
-            rows += { SettingTimeRow(RowText(stringResource(R.string.when_t_to)), cond.endMinute / 60 to cond.endMinute % 60) { h, m ->
+            rows += { SettingTimeRow(RowText(stringResource(R.string.when_t_to), error = if (same) stringResource(R.string.when_t_same) else null), cond.endMinute / 60 to cond.endMinute % 60) { h, m ->
+                same = h * 60 + m == cond.startMinute
                 (h * 60 + m).takeIf { it != cond.startMinute }?.let { set(cond.copy(endMinute = it)) } } }
         }
         is Condition.Days -> rows += {
@@ -111,14 +115,15 @@ private fun SheetValue(ui: WhenUi, cond: Condition, set: (Condition) -> Unit) {
             }
         }
         is Condition.NightWindow -> {
-            rows += { MinutesRow(R.string.rules_t_before, cond.beforeMin, listOf(0, 30, 60, 90, 120, 180)) { set(cond.copy(beforeMin = it)) } }
-            rows += { MinutesRow(R.string.rules_t_after, cond.afterMin, listOf(0, 30, 60, 120, 180, 240)) { set(cond.copy(afterMin = it)) } }
+            rows += { MinutesRow(R.string.rules_t_before, cond.beforeMin, listOf(0, 30, 60, 90, 120, 180), anyText = stringResource(R.string.rules_v_not_before)) { set(cond.copy(beforeMin = it)) } }
+            rows += { MinutesRow(R.string.rules_t_after, cond.afterMin, listOf(0, 30, 60, 120, 180, 240), anyText = stringResource(R.string.rules_v_not_after)) { set(cond.copy(afterMin = it)) } }
         }
         is Condition.AfterWaking -> rows += {
             MinutesRow(R.string.rules_t_within, cond.minutes, listOf(30, 60, 90, 120, 180, 0), anyText = stringResource(R.string.rules_v_any_time)) { set(cond.copy(minutes = it)) }
         }
         is Condition.SleepLeft -> rows += {
-            MinutesRow(R.string.rules_t_less_than, cond.minutes, io.github.excusemi.pulsesquared.sleepleft.SleepLeftTrigger.CHOICES) { set(cond.copy(minutes = it)) }
+            MinutesRow(R.string.rules_t_less_than, cond.minutes, io.github.excusemi.pulsesquared.sleepleft.SleepLeftTrigger.CHOICES,
+                sub = stringResource(R.string.rt_p_sleep_left_help)) { set(cond.copy(minutes = it)) }
         }
         is Condition.HeartRateHigh -> {
             rows += { io.github.excusemi.pulsesquared.ui.design.SettingStepperRow(RowText(stringResource(R.string.rules_t_hr_high)), cond.high, 80..200, {
@@ -128,7 +133,7 @@ private fun SheetValue(ui: WhenUi, cond: Condition, set: (Condition) -> Unit) {
             rows += {
                 val opts = Condition.HeartRateHigh.RECENT_CHOICES.let { if (cond.recentMin in it) it else (it + cond.recentMin).sorted() }
                 SettingChoiceRow(RowText(stringResource(R.string.rules_t_hr_recent), stringResource(R.string.rules_t_hr_recent_sub)),
-                    opts.map { if (it == 0) stringResource(R.string.when_off) else durationText(it) }, opts.indexOf(cond.recentMin)) { set(cond.copy(recentMin = opts[it])) }
+                    opts.map { if (it == 0) stringResource(R.string.rules_v_any_age) else durationText(it) }, opts.indexOf(cond.recentMin)) { set(cond.copy(recentMin = opts[it])) }
             }
         }
         is Condition.Dark -> if (ui.feature == WhenFeature.AUTO_LIGHT) rows += {
@@ -164,10 +169,10 @@ const val DAYS_ONE_TAG = "when-days-one"
 
 /** A choice of durations; 0 reads [anyText] where given, else "None". */
 @Composable
-private fun MinutesRow(title: Int, value: Int, options: List<Int>, anyText: String? = null, set: (Int) -> Unit) {
+private fun MinutesRow(title: Int, value: Int, options: List<Int>, anyText: String? = null, sub: String? = null, set: (Int) -> Unit) {
     val opts = if (value in options) options else (options + value).sorted()
     val labels = opts.map { if (it == 0) anyText ?: stringResource(R.string.rules_v_none) else durationText(it) }
-    SettingChoiceRow(RowText(stringResource(title)), labels, opts.indexOf(value)) { set(opts[it]) }
+    SettingChoiceRow(RowText(stringResource(title), sub), labels, opts.indexOf(value)) { set(opts[it]) }
 }
 
 /** Day and Night as two chips, [night] the one picked; [onSet] gets the one tapped. Tags "<tag>:day", "<tag>:night". */

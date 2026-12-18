@@ -343,7 +343,7 @@ class RoutineEditorUxTest : ScreenshotTest() {
         assertEquals("Ik slaap", items.getValue(B.ASLEEP).title)
         assertEquals("Ik slaap niet", items.getValue(B.ASLEEP + NOT_SUFFIX).title)
         assertEquals("Ik rijd niet", items.getValue(B.DRIVING + NOT_SUFFIX).title)
-        assertEquals("Mijn ingestelde nachturen", items.getValue(B.NIGHT).subtitle)
+        assertEquals("De uren van de slaapmeting (pagina Slaap)", items.getValue(B.NIGHT).subtitle)
         assertTrue("the While name finds it too", Picker.search(eventItems(), "wakker").any { it.id == B.ASLEEP + NOT_SUFFIX })
     }
 

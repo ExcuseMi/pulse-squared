@@ -18,7 +18,7 @@
     <string name="autoface_reason_hr_old">geen recente hartslagmeting</string>
     <string name="autoface_reason_hr_not_measured">hartslag niet gemeten</string>
     <string name="autoface_reason_hr_measured">hartslag gemeten</string>
-    <string name="autoface_reason_step_goal">stappendoel gehaald</string>
+    <string name="autoface_reason_step_goal">stapdoel gehaald</string>
     <string name="autoface_reason_driving">aan het rijden</string>
     <string name="autoface_reason_drive_over">klaar met rijden</string>
     <string name="autoface_reason_tide_in">bij de getijhaven of zone</string>

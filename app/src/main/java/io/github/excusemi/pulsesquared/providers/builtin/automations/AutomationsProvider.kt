@@ -73,7 +73,7 @@ object AutomationsProvider {
         SETTING -> R.string.bind_act_setting
         PHONE -> R.string.bind_act_phone
         SEND -> R.string.bind_act_send
-        FLASHLIGHT -> R.string.torch_action
+        FLASHLIGHT -> R.string.torch_step
         PLAY_PAUSE -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.PLAY_PAUSE)
         NEXT_TRACK -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.NEXT)
         PREVIOUS_TRACK -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.PREVIOUS)
@@ -92,7 +92,7 @@ object AutomationsProvider {
             F_TITLE -> res.getString(R.string.bind_f_title)
             F_TEXT -> res.getString(R.string.bind_f_text)
             F_PATTERN -> res.getString(R.string.bz_pattern)
-            BuzzPattern.NONE -> res.getString(R.string.bz_none)
+            BuzzPattern.NONE -> res.getString(R.string.bz_none_tell)
             F_SENT_PATTERN, F_TELL_SENT -> res.getString(R.string.bz_sent)
             F_FAILED_PATTERN, F_TELL_FAILED -> res.getString(R.string.bz_failed)
             F_SETTINGS -> res.getString(R.string.bind_f_settings)

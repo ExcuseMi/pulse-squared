@@ -31,7 +31,7 @@
     <string name="perm_location">Location</string>
     <string name="perm_location_why">Places, sunset, tides and where the watch was last seen. Without it these do not work.</string>
     <string name="perm_background_location">Location all the time</string>
-    <string name="perm_background_location_why">Notices arriving at home and your areas while the app is closed. Without it those routines do not start.</string>
+    <string name="perm_background_location_why">Notices arriving at home and your places while the app is closed. Without it those routines do not start.</string>
     <string name="perm_battery">Battery: unrestricted</string>
     <string name="perm_battery_why">Keeps phone GPS workouts and the watch link running with the screen off. Without it Android may pause them.</string>
     <string name="perm_health_connect">Health Connect access</string>

@@ -109,8 +109,13 @@ object SleepLeftTrigger {
     val FIELDS = listOf(F_SLEEP_LEFT, F_WAKE)
     /** Without a sleep goal: 7 hours. */
     const val DEFAULT_MINUTES = 7 * 60
-    /** The thresholds the picker offers: 4 to 10 hours by half hours. */
+    /**
+     * The thresholds offered. The While condition's row has no free entry, so it lists 4 to 10 hours by half hours
+     * ([CHOICES]); the routine trigger's dialog has Other for any value, so it keeps a few one-tap whole hours
+     * ([PICKS], 5 to 10 h).
+     */
     val CHOICES: List<Int> = (4 * 60..10 * 60 step 30).toList()
+    val PICKS: List<Int> = (5..10).map { it * 60 }
     /** Looked at again at least this often while a routine waits. */
     const val CHECK_MS = 5 * 60_000L
 

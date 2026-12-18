@@ -35,8 +35,11 @@ sealed interface ParamType {
     /** Options to pick; [dynamic]: the provider gives them when the page opens, and they are stored as [Ref]s. */
     data class Enum(val options: List<Option>, val multi: Boolean = false, val dynamic: Boolean = false) : ParamType
 
-    /** Minutes, from [picks] or typed within [min]..[max]. */
-    data class Duration(val picks: List<Int>, val min: Int = 0, val max: Int = 7 * 24 * 60, val multi: Boolean = false) : ParamType
+    /**
+     * Minutes, from [picks] or typed within [min]..[max]. [lead]: a time before a start, said "10 min before" and 0 "at
+     * the start" (a calendar event's lead).
+     */
+    data class Duration(val picks: List<Int>, val min: Int = 0, val max: Int = 7 * 24 * 60, val multi: Boolean = false, val lead: Boolean = false) : ParamType
 
     data class Number(val min: Double, val max: Double, val step: Double = 1.0, val unit: String? = null) : ParamType
 
@@ -114,6 +117,8 @@ data class TriggerDef(
     /** Whether the trigger itself is about the watch (connected, button): a routine on it needs no watch step. */
     val watch: Boolean = false,
     val retracts: Boolean = true,
+    /** How often it fires and at what, where the sentence cannot say it ("Once a day at most"); shown under it. */
+    val about: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 }

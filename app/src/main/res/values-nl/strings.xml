@@ -45,6 +45,18 @@
     <string name="off">Uit</string>
     <string name="minutes_short">%1$d min</string>
     <string name="minutes_field">Minuten</string>
+    <string name="minutes_hours_field">Uren</string>
+    <string name="minutes_unit_h">u</string>
+    <string name="minutes_unit_min">min</string>
+    <string name="minutes_err_hours">Uren 0 tot 23</string>
+    <string name="minutes_err_minutes">Minuten 0 tot 59</string>
+    <string name="minutes_days_field">Dagen</string>
+    <string name="minutes_unit_d">d</string>
+    <plurals name="minutes_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagen</item>
+    </plurals>
+    <string name="range_text">%1$s tot %2$s</string>
     <string name="minutes_add">Toevoegen</string>
     <string name="minutes_other">Anders</string>
     <string name="minutes_remove">%1$s verwijderen</string>
@@ -74,7 +86,7 @@
     <string name="plugins">Plug-ins</string>
     <string name="plugins_on">%1$d aan</string>
     <string name="phone_events">Plaatsen en telefoon</string>
-    <string name="phone_events_line">Thuis en gebieden, rijden, slapen, Niet storen, opladen</string>
+    <string name="phone_events_line">Thuis en plaatsen, rijden, slapen, Niet storen, opladen</string>
     <string name="about">Over</string>
     <plurals name="background_read_every">
         <item quantity="one">Elke minuut zolang het horloge verbonden is. Nieuwe gegevens worden in de app bewaard en gedeeld met je koppelingen.</item>
@@ -138,7 +150,7 @@
     <string name="catalog_opt_classic_font_standard">Standaard</string>
     <string name="catalog_opt_classic_font_classic">Klassiek</string>
     <string name="catalog_cat_health_title">Profiel en doelen</string>
-    <string name="catalog_cat_health_subtitle">Profiel, stappendoel en hartslag</string>
+    <string name="catalog_cat_health_subtitle">Profiel, stapdoel en hartslag</string>
     <string name="catalog_sec_health_profile_title">Profiel</string>
     <string name="catalog_sec_health_profile_note">Het horloge gebruikt het profiel voor afstand, calorieën en hartslagzones.</string>
     <string name="catalog_set_profile_height_cm_title">Lengte</string>
@@ -195,7 +207,7 @@
     <string name="catalog_set_night_end_title">Nacht eindigt</string>
     <string name="catalog_set_night_end_subtitle">Het horloge stopt met slaap zoeken</string>
     <string name="catalog_sec_health_steps_title">Stappen</string>
-    <string name="catalog_set_step_goal_title">Stappendoel</string>
+    <string name="catalog_set_step_goal_title">Stapdoel</string>
     <string name="catalog_set_step_goal_subtitle">Stappen per dag</string>
     <string name="catalog_unit_steps">stappen</string>
     <string name="catalog_set_step_reminder_title">Beweegherinnering</string>
@@ -455,4 +467,5 @@
     <string name="location_off_open">Instellingen openen</string>
     <string name="picker_done">Klaar</string>
     <string name="data_full_password_gone">Er is niets bewaard: de app werd gesloten terwijl je het bestand koos. Begin de volledige back-up opnieuw.</string>
+    <string name="catalog_set_monthly_run_km_event_title">Doel loopafstand</string>
 </resources>

@@ -120,10 +120,13 @@ class MainEventHandler(
         // Each always-connected watch's own work runs per watch ([watchFeatures]), and the smart alarm's connected watch
         // is the one its work runs for.
         io.github.excusemi.pulsesquared.flavor.Flavor.support.onWatchReady(context)
+        // A long link drop is a disconnect and its return a connect ([io.github.excusemi.pulsesquared.session.LinkEvents]);
+        // a close while already gone says nothing again.
+        val link = io.github.excusemi.pulsesquared.session.LinkEvents { connected, at -> connection(key, connected, at) }
         try {
-            session.state.first { it.phase is SessionPhase.Closed }
+            link.follow(session.state)
         } finally {
-            connection(key, false)
+            if (!link.gone) connection(key, false)
             LastSeenAndroid.record(context, key, dropped = true)
             pluginHub.onSessionClosed(key)
         }
@@ -216,10 +219,10 @@ class MainEventHandler(
         }
     }
 
-    private fun connection(key: String, connected: Boolean) {
+    private fun connection(key: String, connected: Boolean, at: Long? = null) {
         Events.emit(
             EventKind.WATCH_CONNECTION_CHANGED, Actor.watch(key),
-            mapOf(EventText.CONNECTED to EventField(connected)), watch = key,
+            mapOf(EventText.CONNECTED to EventField(connected)), watch = key, at = at,
         )
     }
 

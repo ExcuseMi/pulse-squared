@@ -65,6 +65,12 @@ data class SessionState(
      * ends the link after every transfer and is back within seconds; that drop shows nothing.
      */
     val linkBarShown: Boolean = false,
+    /**
+     * How often the watch was judged gone on this session ([LinkState.LOST], or back only after the window while the
+     * phone slept), and when the last time was ([System.currentTimeMillis]): the watch's disconnected event ([LinkEvents]).
+     */
+    val lost: Int = 0,
+    val lostAt: Long = 0L,
     /** Who started the connection; fixed when the session is Ready. */
     val cause: ConnectionCause = ConnectionCause.USER
 ) {

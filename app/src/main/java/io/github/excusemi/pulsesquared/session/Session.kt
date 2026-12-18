@@ -85,7 +85,10 @@ class Session(
     private val reconnectWindowMs: Long = RECONNECT_WINDOW_MS,
     /** How long the watch is away before the screen shows it ([SessionState.shownLink]). */
     private val linkBarAfterMs: Long = LINK_BAR_AFTER_MS,
-    private val clock: () -> Long = System::currentTimeMillis,
+    /** Monotonic, counting the phone's sleep too: the time away from a drop. */
+    private val clock: () -> Long = ::elapsed,
+    /** The wall clock, for when the watch was judged gone ([SessionState.lostAt]). */
+    private val wall: () -> Long = System::currentTimeMillis,
     /** One watch's own session: an error close lets only its own watch go. */
     private val keyed: Boolean = false,
 ) {
@@ -207,7 +210,7 @@ class Session(
                 logLinkBar("Link: Reconnecting shown in the header, the watch is away ${seconds(away(barAfter))} (longer than a link change after a transfer)")
             }
             delay(reconnectWindowMs - away(barAfter).coerceAtMost(reconnectWindowMs))
-            updateIfActive { if (it.link == LinkState.RECONNECTING) it.copy(link = LinkState.LOST, linkBarShown = true) else it }
+            updateIfActive { if (it.link == LinkState.RECONNECTING) it.copy(link = LinkState.LOST, linkBarShown = true, lost = it.lost + 1, lostAt = wall()) else it }
             if (_state.value.link == LinkState.LOST) logLinkBar("Link: Watch disconnected bar shown, away ${seconds(away(reconnectWindowMs))}")
         }
         return true
@@ -217,7 +220,15 @@ class Session(
     fun onLinkRestored() {
         linkTimer?.cancel()
         val before = _state.value
-        updateIfActive { if (it.link == LinkState.UP) it else it.copy(link = LinkState.UP, linkBarShown = false) }
+        // Away past the window while the timer could not run (the phone slept): gone all the same, from drop + window.
+        val late = clock() - linkAwaySince - reconnectWindowMs
+        updateIfActive {
+            when {
+                it.link == LinkState.UP -> it
+                it.link == LinkState.RECONNECTING && late >= 0 -> it.copy(link = LinkState.UP, linkBarShown = false, lost = it.lost + 1, lostAt = wall() - late)
+                else -> it.copy(link = LinkState.UP, linkBarShown = false)
+            }
+        }
         if (before.link != LinkState.UP && _state.value.link == LinkState.UP) {
             val away = seconds(clock() - linkAwaySince)
             logLinkBar(when {
@@ -353,3 +364,6 @@ class Session(
         return applied
     }
 }
+
+/** [android.os.SystemClock.elapsedRealtime]; off a device (the unit tests) a monotonic clock of the JVM. */
+private fun elapsed(): Long = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrElse { System.nanoTime() / 1_000_000 }

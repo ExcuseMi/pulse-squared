@@ -84,8 +84,9 @@ object LiveRoutines {
         scope.launch { ProviderRegistry.app.all.drop(1).collect { built = null; replan("providers") } }
         scope.launch {
             RoutineStore.of(c).all.drop(1).collect {
-                publishTimes(c)
-                replan("routines")
+                // A save (in the editor too): one left unfinished between steps is not recorded broken.
+                publishTimes(c, edit = true)
+                replan("routines", edit = true)
                 // What the routines use is worked out only while one that is on needs it.
                 io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
                 RoutineWorker.update(c)
@@ -182,7 +183,7 @@ object LiveRoutines {
     fun poke(why: String) { scope.launch { runCatching { engineRef?.wake() }.onFailure { AppLog.failure(LogSource.App, "Routines: wake ($why) failed", it) } } }
 
     /** The routines or the providers changed. */
-    fun replan(why: String) { scope.launch { runCatching { engineRef?.replan() }.onFailure { AppLog.failure(LogSource.App, "Routines: plan ($why) failed", it) } } }
+    fun replan(why: String, edit: Boolean = false) { scope.launch { runCatching { engineRef?.replan(edit) }.onFailure { AppLog.failure(LogSource.App, "Routines: plan ($why) failed", it) } } }
 
     /** The calendars changed (a link fetched, a plugin published): their events as the calendar trigger's feed. */
     fun calendarsChanged() { val c = app ?: return; scope.launch { publishCalendar(c) } }
@@ -194,8 +195,8 @@ object LiveRoutines {
         engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()))
     }
 
-    private suspend fun publishTimes(c: Context) {
-        engineRef?.publish(B.TIME_AT, BuiltinFeeds.times(RoutineStore.of(c).all.value, System.currentTimeMillis(), ZoneId.systemDefault()))
+    private suspend fun publishTimes(c: Context, edit: Boolean = false) {
+        engineRef?.publish(B.TIME_AT, BuiltinFeeds.times(RoutineStore.of(c).all.value, System.currentTimeMillis(), ZoneId.systemDefault()), edit)
     }
 
     /** The 15-minute safety net: the feeds again, then what is due. */

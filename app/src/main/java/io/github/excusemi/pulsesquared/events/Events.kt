@@ -123,13 +123,15 @@ object Events {
         receivedAt: Long? = null,
         watchTime: Long? = null,
         id: String = newId(),
+        /** When it happened, when that was before now (a disconnect judged late); now by default. */
+        at: Long? = null,
     ): Event? {
         val depth = depthFor(causedBy)
         if (depth > MAX_DEPTH) {
             io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "${kind.name} dropped: a chain of more than $MAX_DEPTH reactions")
             return null
         }
-        val now = clock()
+        val now = at ?: clock()
         val made = EventRedaction.event(
             Event(
                 id = id, kind = kind, actor = actor, createdAt = now, zone = zone(), watch = watch?.takeIf { it.isNotEmpty() },

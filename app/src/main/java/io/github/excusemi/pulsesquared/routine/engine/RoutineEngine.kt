@@ -104,15 +104,21 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     /** Fires of a trigger not declared yet while the providers register: fired again once they are ready. */
     private val early = ArrayList<Pair<String, Fire>>()
 
-    /** A MOMENT trigger's provider published its upcoming moments (replacing the ones before). */
-    suspend fun publish(trigger: String, moments: List<Moment>) = lock.withLock {
+    /**
+     * A MOMENT trigger's provider published its upcoming moments (replacing the ones before). [edit]: published for a
+     * routine saved in the editor ([replan]).
+     */
+    suspend fun publish(trigger: String, moments: List<Moment>, edit: Boolean = false) = lock.withLock {
         state.putFeed(trigger, RoutinePlanner.encodeFeed(moments))
-        replanLocked()
+        replanLocked(edit)
         wakeLocked()
     }
 
-    /** The routines or the providers changed: plan again and fire what is due (a routine turned on inside its late window). */
-    suspend fun replan() = lock.withLock { replanAllLocked() }
+    /**
+     * The routines or the providers changed: plan again and fire what is due (a routine turned on inside its late window).
+     * [edit]: a routine was saved in the editor; one only unfinished then ([Health.unfinished]) is not recorded broken.
+     */
+    suspend fun replan(edit: Boolean = false) = lock.withLock { replanAllLocked(edit) }
 
     /**
      * The providers are registered: [mark] (refresh the registry, mark them ready) runs under the engine's lock, so no
@@ -123,8 +129,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         replanAllLocked()
     }
 
-    private suspend fun replanAllLocked() {
-        replanLocked()
+    private suspend fun replanAllLocked(edit: Boolean = false) {
+        replanLocked(edit)
         wakeLocked()
     }
 
@@ -198,7 +204,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         scheduleLocked()
     }
 
-    private suspend fun replanLocked() {
+    private suspend fun replanLocked(edit: Boolean = false) {
         val now = env.now()
         val routines = env.routines()
         val healthy = HashMap<String, Boolean>()
@@ -206,7 +212,9 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             val h = env.health(r)
             // Broken only until the providers are registered: planned as it was, its open occurrences kept.
             healthy[r.id] = h !is Health.Broken || early(h)
-            if (r.on && h is Health.Broken) broken(r, h, r.watch, now)
+            // A save in the editor leaves a routine unfinished between steps (no value picked, no step yet): not recorded
+            // then; any other plan (a publish, the providers, the safety net) records it.
+            if (r.on && h is Health.Broken && !(edit && h.unfinished)) broken(r, h, r.watch, now)
             if (r.on && (h is Health.Ok || h is Health.Degraded)) worksAgain(r)
         }
         val feeds = state.feeds().mapValues { RoutinePlanner.decodeFeed(it.value) }

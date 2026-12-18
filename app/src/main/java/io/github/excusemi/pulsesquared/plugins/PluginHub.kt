@@ -547,6 +547,12 @@ class PluginHub @Inject constructor(
     /** The address of the watch with plugin id [watch] while its session is Ready (and not held for "Same watch?"); null otherwise. */
     fun addressOf(watch: WatchId): String? = readyAddressOf(sessionManager, watch.key)
 
+    /**
+     * [addressOf], but null while the watch is gone ([io.github.excusemi.pulsesquared.session.LinkState.LOST], its
+     * session kept): a routine's message waits for its return then ([io.github.excusemi.pulsesquared.routine.live.AppSteps.sendQueued]).
+     */
+    fun linkedAddressOf(watch: WatchId): String? = linkedAddressOf(sessionManager, watch.key)
+
     /** The session of [watch] while it is Ready (the phone's ring stops when it ends); null otherwise. */
     fun sessionOfWatch(watch: WatchId): io.github.excusemi.pulsesquared.session.Session? = addressOf(watch)?.let { sessionManager.sessionOf(it) }
 
@@ -731,6 +737,15 @@ class PluginHub @Inject constructor(
             held: (String) -> Boolean = RePairHold::waiting,
         ): String? = sessions.activeAddresses().firstOrNull { a ->
             keyOf(a) == key && !held(a) && sessions.sessionOf(a)?.state?.value?.phase is SessionPhase.Ready
+        }
+
+        /** [readyAddressOf] while the link is not lost (a short drop still counts: the watch is back in seconds). */
+        internal fun linkedAddressOf(
+            sessions: SessionManager, key: String,
+            keyOf: (String) -> String = io.github.excusemi.pulsesquared.watch.WatchIds::of,
+            held: (String) -> Boolean = RePairHold::waiting,
+        ): String? = readyAddressOf(sessions, key, keyOf, held)?.takeIf {
+            sessions.sessionOf(it)?.state?.value?.link != io.github.excusemi.pulsesquared.session.LinkState.LOST
         }
 
         /**

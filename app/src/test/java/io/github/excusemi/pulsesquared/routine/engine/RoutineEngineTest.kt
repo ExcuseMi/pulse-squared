@@ -533,11 +533,61 @@ class RoutineEngineTest {
         e.replan()
         assertEquals(listOf("Routine r1: works again"), env.lines.filter { "works again" in it })
         val r = env.routines.single()
-        env.routines = listOf(r.copy(steps = emptyList()))
+        env.routines = listOf(r.copy(steps = listOf(StepCall("s1", Call("js:gone/x")))))
         e.replan()
         env.routines = listOf(r)
         e.replan()
         assertEquals("a second broken run, a second line", 2, env.lines.count { "works again" in it })
+    }
+
+    /** Editing a routine that is on: each save in between (no value picked, no step yet) adds nothing to its history. */
+    @Test fun anEditInBetweenRecordsNoBrokenRun() = runBlocking {
+        val r = routine("r1", prayer)
+        val (env, e) = engine(r)
+        env.routines = listOf(r.copy(steps = emptyList()))
+        e.publish(prayer.key, listOf(Moment("p", t0 + 60 * min)), edit = true)
+        e.replan(edit = true)
+        env.routines = listOf(r.copy(steps = listOf(StepCall("s1", Call(message.key)), StepCall("s2", Call("js:gone/x")))))
+        e.replan(edit = true)
+        assertEquals("only the real problem (a provider gone) is recorded", listOf("step:s2 provider_missing"), e.state.runs().map { it.why })
+        env.routines = listOf(r)
+        e.replan(edit = true)
+        assertEquals(1, env.recorded.size)
+        assertFalse(env.lines.any { "no_steps" in it })
+    }
+
+    /** Left unfinished after the edit: the next plan that is not a save (a publish, the safety net) records it. */
+    @Test fun anUnfinishedRoutineIsRecordedByTheNextPlanThatIsNotAnEdit() = runBlocking {
+        val (env, e) = engine(routine("r1", prayer, steps = emptyList()))
+        e.replan(edit = true)
+        assertEquals(emptyList<Run>(), e.state.runs())
+        e.publish(prayer.key, listOf(Moment("p", t0 + 60 * min)))
+        assertEquals(listOf("trigger no_steps"), e.state.runs().map { it.why })
+        assertEquals(1, env.recorded.size)
+    }
+
+    /** A MOMENT routine whose value turns bad (a plugin update) is recorded by the publish, not hidden. */
+    @Test fun aMomentRoutineGoingBadOnAPublishIsRecorded() = runBlocking {
+        val r = routine("r1", rain)
+        val (env, e) = engine(r)
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        assertEquals(emptyList<Run>(), e.state.runs())
+        env.routines = listOf(r.copy(trigger = Call(rain.key, mapOf("before" to Arg.Ids(listOf("soon"))))))
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        assertEquals(listOf("trigger param_bad"), e.state.runs().map { it.why })
+        // A bad value is recorded on a save too: it is not an unfinished one.
+        e.replan(edit = true)
+        assertEquals(1, env.recorded.size)
+    }
+
+    /** Still incomplete when it is due: broken then, recorded once. */
+    @Test fun anIncompleteRoutineIsBrokenWhenItIsDue() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived, steps = emptyList()))
+        e.replan(edit = true)
+        assertEquals(emptyList<Run>(), e.state.runs())
+        e.fire(arrived.key, Fire("home", t0))
+        assertEquals(listOf("trigger no_steps"), e.state.runs().map { it.why })
+        assertEquals(1, env.recorded.size)
     }
 
     @Test fun aFailedStepAndStopOnFail() = runBlocking {

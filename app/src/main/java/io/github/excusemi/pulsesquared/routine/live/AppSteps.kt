@@ -70,7 +70,8 @@ object AppSteps {
         var id: Int? = null
         for (w in targets) {
             val record = WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step.id, w, now, WatchMessageRecord.QUEUED, title, text, until)
-            val address = hub.addressOf(WatchId(w))
+            // Not connected, or gone on its kept session: queued, sent when it is back.
+            val address = hub.linkedAddressOf(WatchId(w))
             if (address == null) {
                 state.addMessage(record)
                 codes += "queued_for_link"

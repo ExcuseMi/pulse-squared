@@ -56,7 +56,7 @@ class BuiltInServerAppTest {
         assertEquals("", BuildConfig.LOG_UPLOAD_URL)
         assertEquals("", BuildConfig.LOG_UPLOAD_TOKEN)
         assertEquals("", BuildConfig.BETA_SERVER)
-        assertEquals(io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL, io.github.excusemi.pulsesquared.flavor.Flavor.definitionsUrl)
+        assertEquals(null, io.github.excusemi.pulsesquared.flavor.Flavor.definitionsUrl)
     }
 
     @Test fun withNothingEnteredNothingCanBeSentAndNothingIsCopied() {

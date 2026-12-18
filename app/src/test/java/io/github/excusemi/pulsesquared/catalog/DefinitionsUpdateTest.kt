@@ -117,9 +117,9 @@ class DefinitionsUpdateTest {
     @Test fun aPublishedChannelIsTakenThroughTheAppsFetchPathWithTheOfficialKey() {
         val dir = System.getenv("DEFINITIONS_CHANNEL_DIR")?.let(::File)
         assumeTrue(dir != null)
-        val live = Fetch { u, max -> File(dir, u.removePrefix(DefinitionsUpdate.URL.substringBeforeLast('/') + "/")).takeIf { it.isFile }?.readBytes()?.takeIf { it.size <= max } }
+        val live = Fetch { u, max -> File(dir, u.removePrefix(url.substringBeforeLast('/') + "/")).takeIf { it.isFile }?.readBytes()?.takeIf { it.size <= max } }
         val published = FamilyProfiles.version(File(dir, "index.json").readText().let { Regex("\"url\": \"([^\"]+)\"").find(it)!!.groupValues[1] }.let { File(dir, it).readText() })
-        val r = WatchDefinitions.checkOnce(version(0), official, live)
+        val r = WatchDefinitions.checkOnce(version(0), official, live, url)
         assertEquals(published, (r as DefinitionsCheck.Taken).version)
     }
 }

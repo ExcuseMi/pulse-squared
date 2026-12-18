@@ -158,13 +158,14 @@ object Updater {
         }.onFailure { Timber.w(it, "Update check could not start") }
     }
 
-    /** One check, run by [UpdateWorker]. */
+    /** One check, run by [UpdateWorker]. A local build (no PULSESQUARED_VERSION_CODE) has no channel: it is no release. */
     fun checkOnce(context: Context): CheckResult {
-        val result = check(context).run(UpdateSources.source(channelUrl(context)))
+        val source = if (BuildConfig.LOCAL_BUILD) UpdateSource { _, _ -> SourceAnswer.NoChannel } else UpdateSources.source(channelUrl(context))
+        val result = check(context).run(source)
         // In the app's language and the phone's 12 or 24 hours: the line is shown as it is stored.
         val time = LocalTime.now().let { io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, io.github.excusemi.pulsesquared.utils.AppClock.hour24(context)) }
         val line = when (result) {
-            CheckResult.NoChannel -> context.getString(R.string.update_no_channel)
+            CheckResult.NoChannel -> context.getString(if (BuildConfig.LOCAL_BUILD) R.string.update_local_build else R.string.update_no_channel)
             CheckResult.UpToDate -> context.getString(R.string.update_up_to_date, time)
             is CheckResult.Ready -> context.getString(R.string.update_ready, result.info.versionName)
             is CheckResult.Refused -> context.getString(R.string.update_refused, result.reason, time)

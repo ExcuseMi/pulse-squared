@@ -130,6 +130,7 @@ default). It is for testers and may break; it is published only as the rolling p
 - Tests: `./gradlew :app:testGithubDebugUnitTest`
 - Foss APK: `./gradlew assembleFossDebug`; tests: `./gradlew :app:testFossDebugUnitTest`
 - Release: build `assembleGithubRelease assembleFossRelease` with `PULSESQUARED_VERSION_CODE=<N>` (sets versionCode
-  `N` and versionName `0.1.N`, over the defaults in `app/build.gradle`) and the release key, then
+  `N` and versionName `0.1.N`; without it a build is a local one, versionCode 1 and versionName `local`, whose updater
+  checks nothing) and the release key, then
   `tools/release/publish-github.sh` with both APKs.
   `app/test-debug.keystore` (password `android`) is a public throwaway key for debug builds only.

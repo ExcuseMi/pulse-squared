@@ -163,6 +163,7 @@
     <string name="jsruntime_cal_err_large">groter dan 2 MB</string>
     <string name="jsruntime_cal_err_not_calendar">geen agenda</string>
     <string name="jsruntime_cal_err_offline">geen verbinding</string>
+    <string name="jsruntime_cal_err_too_slow">de agenda antwoordde niet op tijd</string>
     <string name="jsruntime_cal_err_address">geen geldig adres</string>
     <string name="jsruntime_cal_err_address_missing">het adres staat niet op deze telefoon, vul het opnieuw in</string>
     <string name="jsruntime_cal_err_failed">er ging iets mis</string>

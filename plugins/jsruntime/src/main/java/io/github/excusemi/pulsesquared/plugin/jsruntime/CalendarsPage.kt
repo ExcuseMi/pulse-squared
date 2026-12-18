@@ -79,6 +79,7 @@ internal fun calendarErrorWords(code: String): String = when {
     code == "too_large" -> stringResource(R.string.jsruntime_cal_err_large)
     code == "not_calendar" -> stringResource(R.string.jsruntime_cal_err_not_calendar)
     code == "offline" -> stringResource(R.string.jsruntime_cal_err_offline)
+    code == "too_slow" -> stringResource(R.string.jsruntime_cal_err_too_slow)
     code == "address_missing" -> stringResource(R.string.jsruntime_cal_err_address_missing)
     code == "not_an_address" -> stringResource(R.string.jsruntime_cal_err_address)
     else -> stringResource(R.string.jsruntime_cal_err_failed)

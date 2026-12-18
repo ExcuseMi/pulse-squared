@@ -101,6 +101,13 @@ val WakeState.inAwakeHour: Boolean get() = this is WakeState.AwakeCheck ||
 val WakeState.needsService: Boolean get() = this is WakeState.Early || this is WakeState.Buzzing || this is WakeState.Ringing ||
     this is WakeState.Checking || this is WakeState.AwakeCheck
 
+/**
+ * The watch is read every 4 min for signs of waking ([io.github.excusemi.pulsesquared.ui.health.WakeWindowReads]): from
+ * the window until the morning is done. A snooze keeps them: the alarm rings again and its follow-up goes on after it.
+ */
+val WakeState.readsOften: Boolean get() = this is WakeState.Early || this is WakeState.Buzzing || this is WakeState.Ringing ||
+    this is WakeState.Snoozed || (this is WakeState.Checking && (byWatch || afterBuzz)) || this is WakeState.AwakeCheck
+
 /** What a kept state does when the app starts again with no service running ([WakeUpMachine.resume]). */
 sealed interface Resume {
     data object None : Resume

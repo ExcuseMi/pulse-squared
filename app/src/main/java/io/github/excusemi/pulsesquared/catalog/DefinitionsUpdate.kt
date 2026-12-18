@@ -23,7 +23,7 @@ sealed interface DefinitionsCheck {
  */
 class DefinitionsUpdate(
     private val fetch: Fetch,
-    private val url: String = URL,
+    private val url: String,
     private val key: String = Channels.OFFICIAL_KEY,
 ) {
     /** One check against [builtIn] and the official set in use ([current], null when there is none). */
@@ -47,12 +47,7 @@ class DefinitionsUpdate(
     }
 
     companion object {
-        /**
-         * The public channel: a folder of the app's repository on GitHub, read raw (channel/definitions/ on main:
-         * index.json, index.json.sig and the families file; publish.py --definitions --github writes it there to be
-         * committed). The build's own is Flavor.definitionsUrl.
-         */
-        const val URL = "https://raw.githubusercontent.com/ExcuseMi/pulse-squared/main/channel/definitions/index.json"
+        /* The build's channel is Flavor.definitionsUrl: only a testing build with its server has one. */
         const val KIND = "watch-definitions"
         const val MAX_INDEX = 16 * 1024
         const val MAX_FILE = 512 * 1024

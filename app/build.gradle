@@ -36,16 +36,18 @@ android {
         applicationId = "io.github.excusemi.pulsesquared"
         minSdk = 26
         targetSdk = 37
-        // The release's version, kept in the repo (the tag's commit has it). Bump both
-        // for each release. CI and a local release build may set PULSESQUARED_VERSION_CODE (the
-        // CI run number) instead: it overrides both, so every test build is newer than the last (the updater compares it).
-        versionCode = 379
-        versionName = "0.1.379"
+        // Every published build (release and testing) sets PULSESQUARED_VERSION_CODE=<N>: versionCode N,
+        // versionName 0.1.N (the updater compares the code). A build without it is a local build: code 1 and name
+        // "local", so it never claims to be a release, any release installs over it, and its updater checks nothing
+        // (LOCAL_BUILD), so it never offers a release that is not newer than its code.
+        versionCode = 1
+        versionName = "local"
         def envCode = System.getenv("PULSESQUARED_VERSION_CODE")
         if (envCode) {
             versionCode = envCode.toInteger()
             versionName = "0.1.${envCode.toInteger()}"
         }
+        buildConfigField "boolean", "LOCAL_BUILD", envCode ? "false" : "true"
         // Settings > About: the library is the gshockapi submodule (its commit).
         def libRev = providers.exec {
             commandLine 'git', '-C', rootProject.file('gshockapi').path, 'rev-parse', '--short', 'HEAD'

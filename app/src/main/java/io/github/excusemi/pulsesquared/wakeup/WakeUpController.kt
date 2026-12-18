@@ -85,6 +85,12 @@ class WakeUpController(
 
         /** The wake-up proved the person awake ([WakeSleep.proven]): the sleep state becomes awake. */
         fun proven(alarm: Instant, why: String) {}
+
+        /**
+         * Whether the watch is read every 4 min ([WakeState.readsOften]), told at every step: a state the service never
+         * renders (a remote turn off or an expiry during a snooze) still ends the reads. The same value again does nothing.
+         */
+        fun readsOften(on: Boolean) {}
     }
 
     private var wake: Wake = memory.load()
@@ -123,6 +129,7 @@ class WakeUpController(
             _state.value = new.state
         }
         val s = new.state
+        port.readsOften(s.readsOften)
         if (s.needsService) port.keepRunning()
         val oldSnooze = (old.state as? WakeState.Snoozed)?.until
         val newSnooze = (s as? WakeState.Snoozed)?.until

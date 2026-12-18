@@ -375,6 +375,8 @@ object WakeUpRuntime {
         private val manager get() = context.getSystemService(AlarmManager::class.java)
         override fun keepRunning() { WakeUpService.ensure(context) }
 
+        override fun readsOften(on: Boolean) { io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = on }
+
         override fun snoozeAlarm(at: Instant?) {
             val pending = broadcast(context, 43, ACTION_TICK, null)
             if (at == null) manager.cancel(pending)

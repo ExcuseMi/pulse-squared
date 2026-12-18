@@ -113,7 +113,8 @@ class WakeUpService : Service() {
 
     private fun render(s: WakeState) {
         if (s is WakeState.Idle || s is WakeState.Snoozed) {
-            io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = false
+            // A snooze is no end of the wake-up: the 4 min reads go on until it rings again.
+            io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = false
             // Done: Heart rate sensor (Automatic) may end the night's Always now.
             if (s is WakeState.Idle) io.github.excusemi.pulsesquared.hrsensor.HrSensor.apply(this)
@@ -138,8 +139,7 @@ class WakeUpService : Service() {
             ringKey = key
         }
         // From the window's start until the morning is done, the watch is read more often for signs of waking.
-        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s is WakeState.Early || s is WakeState.Buzzing || s is WakeState.Ringing ||
-            (s is WakeState.Checking && (s.byWatch || s.afterBuzz)) || s is WakeState.AwakeCheck
+        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
         io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = s is WakeState.Buzzing || s is WakeState.Ringing
         // The heart rate setting is the person's: the wake-up never changes it (a change inside the watch's sleep window
         // looked to cost the night's sleep record). Set Always for the heart rate signs of waking.

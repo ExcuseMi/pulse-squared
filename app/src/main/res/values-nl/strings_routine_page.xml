@@ -44,11 +44,9 @@
     <string name="rp_section_recent">Laatste keren</string>
     <string name="rp_add_condition">Voorwaarde toevoegen</string>
     <string name="rp_add_step">Stap toevoegen</string>
-    <string name="rp_otherwise">Als een voorwaarde niet klopt</string>
-    <string name="rp_otherwise_wait">Wachten tot het klopt, als het dan nog zin heeft</string>
-    <string name="rp_otherwise_skip">Deze keer overslaan</string>
-    <string name="rp_not">Omgekeerd</string>
-    <string name="rp_more">Meer</string>
+    <string name="rp_otherwise">Klopt een voorwaarde niet?</string>
+    <string name="rp_otherwise_wait">Later alsnog, zodra alles klopt</string>
+    <string name="rp_otherwise_skip">Deze keer niet</string>
     <string name="rp_name">Naam</string>
     <string name="rp_name_auto">Geen: de zin hierboven</string>
     <string name="rp_watch">Horloge</string>
@@ -178,4 +176,10 @@
     <string name="rt_sg_email_about">Wie schreef en het onderwerp, niet terwijl je slaapt</string>
     <string name="rt_sg_plugin">Berichten van %1$s</string>
     <string name="rt_sg_plugin_about">Wat %1$s stuurt, als bericht op het horloge</string>
+    <string name="rp_kind_while_head">Of: iets zo houden</string>
+    <string name="rp_change_trigger_line">Waarden van het oude begin vervallen.</string>
+    <string name="rp_g_app_steps">Horloge en telefoon</string>
+    <string name="rp_change_drops">Valt weg: %1$s</string>
+    <string name="rp_change_otherwise">Klopt een voorwaarde niet? gaat terug naar wat bij het nieuwe begin hoort.</string>
+    <string name="rp_turn">Andersom</string>
 </resources>

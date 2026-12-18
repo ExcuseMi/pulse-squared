@@ -414,7 +414,7 @@
     <string name="load_loading_history">Loading history…</string>
     <!-- A long list to pick from: its search field. -->
     <string name="picker_search">Search</string>
-    <string name="picker_none">Nothing matches</string>
+    <string name="picker_none">Nothing found. Try another word or clear the search.</string>
     <string name="picker_selected">Chosen</string>
     <string name="catalog_set_phone_almanac_location_title">Sunrise and sunset here</string>
     <string name="catalog_set_phone_almanac_location_subtitle">Sends the phone\'s place at each time sync, for sunrise and sunset on the watch</string>
@@ -445,4 +445,5 @@
     <string name="location_off_title">Location is off</string>
     <string name="location_off_text">Android needs Location turned on to find the watch over Bluetooth. This app does not use your location. Android asks for it.</string>
     <string name="location_off_open">Open settings</string>
+    <string name="picker_done">Done</string>
 </resources>

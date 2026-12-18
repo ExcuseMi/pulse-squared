@@ -46,11 +46,9 @@
     <string name="rp_section_recent">Recent</string>
     <string name="rp_add_condition">Add a condition</string>
     <string name="rp_add_step">Add a step</string>
-    <string name="rp_otherwise">If a condition does not hold</string>
-    <string name="rp_otherwise_wait">Wait until it does, if it still makes sense then</string>
-    <string name="rp_otherwise_skip">Skip this time</string>
-    <string name="rp_not">Opposite</string>
-    <string name="rp_more">More</string>
+    <string name="rp_otherwise">If a condition is not met</string>
+    <string name="rp_otherwise_wait">Do it later, once all are met</string>
+    <string name="rp_otherwise_skip">Not this time</string>
     <string name="rp_name">Name</string>
     <string name="rp_name_auto">None: the sentence above</string>
     <string name="rp_watch">Watch</string>
@@ -186,4 +184,10 @@
     <string name="rt_sg_email_text" translatable="false">{subject}</string>
     <string name="rt_sg_plugin">Messages from %1$s</string>
     <string name="rt_sg_plugin_about">What %1$s sends, as a message on the watch</string>
+    <string name="rp_kind_while_head">Or: keep something a certain way</string>
+    <string name="rp_change_trigger_line">The old start\'s values are dropped.</string>
+    <string name="rp_g_app_steps">Watch and phone</string>
+    <string name="rp_change_drops">Dropped: %1$s</string>
+    <string name="rp_change_otherwise">If a condition is not met goes back to what suits the new start.</string>
+    <string name="rp_turn">The other way</string>
 </resources>

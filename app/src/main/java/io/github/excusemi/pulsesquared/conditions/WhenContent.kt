@@ -146,7 +146,9 @@ private data class AddTo(val g: Int?)
  */
 @Composable
 fun WhenEditor(ui: WhenUi, onChange: (WhenChoice) -> Unit = {}, initialRow: Int? = null, showNow: Boolean = true, orLabel: Int = R.string.when_add_or,
-    lead: String? = null) {
+    lead: String? = null,
+    /** What a group without conditions says: "always" for a setting; a While rule's "does nothing yet". */
+    emptyText: Int = R.string.when_none) {
     val f = ui.feature
     val c = ui.choice
     val rule = WhenEdit.rule(f, c)
@@ -162,8 +164,8 @@ fun WhenEditor(ui: WhenUi, onChange: (WhenChoice) -> Unit = {}, initialRow: Int?
                 modifier = Modifier.padding(start = 4.dp, top = 4.dp).testTag(OR_LABEL_TAG + g))
             val rows = mutableListOf<@Composable () -> Unit>()
             if (group.isEmpty()) rows += {
-                Text(stringResource(R.string.when_none), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.inner, vertical = 14.dp))
+                Text(stringResource(emptyText), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Space.inner, vertical = 14.dp).testTag(EMPTY_TAG + g))
             }
             // One flat list joined by "and": a condition with a value opens its sheet, one without has its "not" on the
             // row; the cross removes it.
@@ -176,6 +178,10 @@ fun WhenEditor(ui: WhenUi, onChange: (WhenChoice) -> Unit = {}, initialRow: Int?
                     Box(Modifier.testTag(ROW_TAG + at)) {
                         SwListRow(text, subtitle = need?.let { needText(it, ui) }, onClick = { sheet = g * 1000 + i }, trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Day or night (sun): its two values on the row, one tap to change.
+                                if (cond is Condition.Dark) DayNightChips(cond.mode == Mode.ONLY_WHEN, DAY_NIGHT_TAG + at) { night ->
+                                    onChange(WhenEdit.replace(f, c, i, cond.withMode(if (night) Mode.ONLY_WHEN else Mode.NOT_WHEN), g))
+                                }
                                 IconButton(onClick = { onChange(WhenEdit.remove(f, c, i, g)) }, modifier = Modifier.size(40.dp).testTag(ROW_REMOVE_TAG + at)) {
                                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.when_remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -214,7 +220,7 @@ fun WhenEditor(ui: WhenUi, onChange: (WhenChoice) -> Unit = {}, initialRow: Int?
         val target = Rule(to.g?.let { RuleGroups.group(rule, it) }.orEmpty())
         // The presets replace every condition: offered only for the first group of a rule without alternatives.
         val presets = to.g == 0 && rule.groups.size == 1
-        AddConditionSheet(ui, target, presets, onDismiss = { picking = null }, onPreset = { id ->
+        AddConditionSheet(ui, target, presets, title = stringResource(if (to.g == null) R.string.when_or_title else R.string.when_add), onDismiss = { picking = null }, onPreset = { id ->
             picking = null
             // Replacing conditions that are there asks first.
             if (rule.empty || WhenPresets.of(f).firstOrNull { it.id == id }?.rule?.let { RuleGroups.same(it, rule) } == true) onChange(WhenEdit.preset(c, id))
@@ -263,6 +269,10 @@ const val RULE_SENTENCE_TAG = "when-rule-sentence"
 const val VALUE_TAG = "when-value"
 const val REMOVE_TAG = "when-remove"
 const val ROW_REMOVE_TAG = "when-row-remove:"
+/** A group's line while it has no condition: "<tag><group>". */
+const val EMPTY_TAG = "when-empty:"
+/** A day or night row's two values: "<tag><row>:day", "<tag><row>:night". */
+const val DAY_NIGHT_TAG = "when-day-night:"
 const val NEED_TAG = "when-need:"
 const val ADD_TAG = "when-add"
 const val ADD_OR_TAG = "when-add-or"

@@ -55,6 +55,10 @@ data class PickEntry(
     val provider: String? = null,
     /** A preset of the feature ([PickGroup.COMMON]): its id. */
     val preset: String? = null,
+    /** Day or night (sun) is offered as two entries, by day and at night: true for the night one. */
+    val night: Boolean? = null,
+    /** A yes/no condition offered as two entries ([WhenPicker.TWO_PICKS]): the mode this one adds. */
+    val mode: Mode? = null,
 ) {
     /** The single fact of a fact of its own. */
     val fact: FactRow? get() = if (kind == null && family == null && preset == null) facts.firstOrNull() else null
@@ -70,7 +74,14 @@ object WhenPicker {
         ConditionKind.STEP_GOAL, ConditionKind.HEART_RATE_HIGH, ConditionKind.SLEEP_LEFT)
     private const val PLACE = "place"
 
+    /** Yes/no conditions offered as two picks ("Asleep", "Awake"), so the "not" is chosen with the condition. */
+    val TWO_PICKS = listOf(ConditionKind.FREE_DAY, ConditionKind.ASLEEP, ConditionKind.DRIVING, ConditionKind.DND)
+
     fun kindId(k: ConditionKind) = "kind:" + k.name
+    /** The two picks of a [TWO_PICKS] kind: "only when" is the kind's id, "not when" that with ":not". */
+    fun modeId(k: ConditionKind, mode: Mode) = kindId(k) + if (mode == Mode.NOT_WHEN) ":not" else ""
+    /** The by-day and at-night entries of day or night (sun). */
+    fun darkId(night: Boolean) = kindId(ConditionKind.DARK) + if (night) ":night" else ":day"
     fun familyId(f: FactFamily) = "family:" + f.name
     fun factId(key: String) = "fact:$key"
     fun presetId(id: String) = "preset:$id"
@@ -99,7 +110,13 @@ object WhenPicker {
     fun entries(allowed: Set<ConditionKind>, presets: List<WhenPreset>, facts: List<FactRow>, rule: Rule): List<PickEntry> {
         val used = rule.conditions.map(::entryId).toSet()
         val out = presets.map { PickEntry(presetId(it.id), PickGroup.COMMON, preset = it.id) }.toMutableList()
-        fun kinds(group: PickGroup, ks: List<ConditionKind>) = ks.filter { it in allowed && kindId(it) !in used }.forEach { out += PickEntry(kindId(it), group, kind = it) }
+        fun kinds(group: PickGroup, ks: List<ConditionKind>) = ks.filter { it in allowed && kindId(it) !in used }.forEach {
+            // Day or night (sun): by day and at night as two picks, so the value is chosen with the condition.
+            if (it == ConditionKind.DARK) listOf(false, true).forEach { n -> out += PickEntry(darkId(n), group, kind = it, night = n) }
+            // A yes/no condition: both ways as picks; one in the rule hides both.
+            else if (it in TWO_PICKS) listOf(Mode.ONLY_WHEN, Mode.NOT_WHEN).forEach { m -> out += PickEntry(modeId(it, m), group, kind = it, mode = m) }
+            else out += PickEntry(kindId(it), group, kind = it)
+        }
         kinds(PickGroup.TIME, TIME_KINDS)
         kinds(PickGroup.YOU, YOU_KINDS)
         if (ConditionKind.IN_AREA in allowed || ConditionKind.AWAY in allowed) out += PickEntry(PLACE, PickGroup.PLACE, kind = ConditionKind.IN_AREA)
@@ -132,18 +149,18 @@ object WhenPicker {
         io.github.excusemi.pulsesquared.ui.design.Picker.search(entries, query, texts)
 
     /**
-     * The condition a picked entry adds, with a sensible start: a free day, asleep, driving and Do Not Disturb as "not
-     * when" for a plain rule, as picked ("only when") for a case of value rules ([feature]); 09:00 to 17:00; weekdays; home
-     * (or the first place, or away from all); a family's first value.
+     * The condition a picked entry adds, with a sensible start: a free day, asleep, driving and Do Not Disturb as picked
+     * (without a pick's mode: "not when" for a plain rule, "only when" for a case of value rules ([feature])); 09:00 to 17:00; weekdays; home
+     * (or the first place, or away from all); a family's first value; day or night as picked (by day: not when dark).
      */
     fun make(e: PickEntry, places: List<Place>, feature: WhenFeature? = null): Condition? = if (e.preset != null) null else when (e.kind) {
         ConditionKind.TIME -> Condition.TimeWindow(9 * 60, 17 * 60)
         ConditionKind.DAYS -> Condition.Days(setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY))
-        ConditionKind.FREE_DAY -> Condition.FreeDay(not(feature))
-        ConditionKind.ASLEEP -> Condition.Asleep(not(feature))
-        ConditionKind.DRIVING -> Condition.Driving(not(feature))
-        ConditionKind.DND -> Condition.Dnd(not(feature))
-        ConditionKind.DARK -> Condition.Dark()
+        ConditionKind.FREE_DAY -> Condition.FreeDay(e.mode ?: not(feature))
+        ConditionKind.ASLEEP -> Condition.Asleep(e.mode ?: not(feature))
+        ConditionKind.DRIVING -> Condition.Driving(e.mode ?: not(feature))
+        ConditionKind.DND -> Condition.Dnd(e.mode ?: not(feature))
+        ConditionKind.DARK -> Condition.Dark(if (e.night == false) Mode.NOT_WHEN else Mode.ONLY_WHEN)
         ConditionKind.IN_AREA, ConditionKind.AWAY -> placeChoices(places).first()
         ConditionKind.PROVIDER_FACT -> null
         ConditionKind.NIGHT_WINDOW -> Condition.NightWindow()

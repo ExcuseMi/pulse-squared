@@ -155,6 +155,9 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
     fun title(r: Routine, catalog: RoutineCatalog): String =
         r.name?.takeIf { it.isNotBlank() } ?: trigger(r, catalog) ?: r.summary.ifBlank { res.getString(R.string.rp_title) }
 
+    /** A string of the app in the page's language. */
+    fun text(id: Int): String = res.getString(id)
+
     fun group(g: Group): String = res.getString(when (g) {
         Group.AGENDA -> R.string.rp_g_agenda
         Group.WEATHER -> R.string.rp_g_weather

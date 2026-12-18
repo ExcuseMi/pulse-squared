@@ -92,36 +92,37 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         line: Int? = null, notLine: Int? = null) =
         ConditionDef(key, w(name), w(s), w(not), group, params, fact, line = line?.let(w), notLine = notLine?.let(w))
 
+    /** Their names are the While editor's (one set of names in both editors). */
     fun conditions(): List<ConditionDef> = listOf(
-        c(ASLEEP, R.string.rt_c_asleep, R.string.rt_c_asleep_s, R.string.rt_c_asleep_not, Group.SLEEP,
+        c(ASLEEP, R.string.when_e_asleep, R.string.rt_c_asleep_s, R.string.rt_c_asleep_not, Group.SLEEP,
             line = R.string.rt_c_asleep_l, notLine = R.string.rt_c_asleep_l_not),
         c(NIGHT, R.string.rt_c_night, R.string.rt_c_night_s, R.string.rt_c_night_not, Group.SLEEP,
             line = R.string.rt_c_night_l, notLine = R.string.rt_c_night_l_not),
-        c(DND, R.string.rt_c_dnd, R.string.rt_c_dnd_s, R.string.rt_c_dnd_not, Group.OTHER,
+        c(DND, R.string.when_e_dnd, R.string.rt_c_dnd_s, R.string.rt_c_dnd_not, Group.OTHER,
             line = R.string.rt_c_dnd_l, notLine = R.string.rt_c_dnd_l_not),
-        c(DRIVING, R.string.rt_c_driving, R.string.rt_c_driving_s, R.string.rt_c_driving_not, Group.PLACES,
+        c(DRIVING, R.string.when_e_driving, R.string.rt_c_driving_s, R.string.rt_c_driving_not, Group.PLACES,
             line = R.string.rt_c_driving_l, notLine = R.string.rt_c_driving_l_not),
-        c(AT, R.string.rt_c_at, R.string.rt_c_at_s, R.string.rt_c_at_not, Group.PLACES, listOf(places()),
+        c(AT, R.string.when_e_place, R.string.rt_c_at_s, R.string.rt_c_at_not, Group.PLACES, listOf(places()),
             line = R.string.rt_c_at_l, notLine = R.string.rt_c_at_l_not),
         c(AWAY, R.string.rt_c_away, R.string.rt_c_away_s, R.string.rt_c_away_not, Group.PLACES,
             line = R.string.rt_c_away_l, notLine = R.string.rt_c_away_l_not),
-        c(WINDOW, R.string.rt_c_window, R.string.rt_c_window_s, R.string.rt_c_window_not, Group.OTHER,
+        c(WINDOW, R.string.when_e_time, R.string.rt_c_window_s, R.string.rt_c_window_not, Group.OTHER,
             listOf(p(FROM, R.string.rt_p_from, ParamType.Time), p(TO, R.string.rt_p_to, ParamType.Time)),
             line = R.string.rt_c_window_l, notLine = R.string.rt_c_window_l_not),
-        c(DAYS_C, R.string.rt_c_days, R.string.rt_c_days_s, R.string.rt_c_days_not, Group.OTHER, listOf(p(DAYS, R.string.rt_p_days, days)),
+        c(DAYS_C, R.string.when_e_days, R.string.rt_c_days_s, R.string.rt_c_days_not, Group.OTHER, listOf(p(DAYS, R.string.rt_p_days, days)),
             line = R.string.rt_c_days_l, notLine = R.string.rt_c_days_l_not),
-        c(FREE_DAY, R.string.rt_c_free_day, R.string.rt_c_free_day_s, R.string.rt_c_free_day_not, Group.AGENDA,
+        c(FREE_DAY, R.string.when_e_free_day, R.string.rt_c_free_day_s, R.string.rt_c_free_day_not, Group.AGENDA,
             line = R.string.rt_c_free_day_l, notLine = R.string.rt_c_free_day_l_not),
         c(HOLIDAY, R.string.rt_c_holiday, R.string.rt_c_holiday_s, R.string.rt_c_holiday_not, Group.AGENDA,
             line = R.string.rt_c_holiday_l, notLine = R.string.rt_c_holiday_l_not),
-        c(DARK, R.string.rt_c_dark, R.string.rt_c_dark_s, R.string.rt_c_dark_not, Group.OTHER,
+        c(DARK, R.string.when_e_dark, R.string.rt_c_dark_s, R.string.rt_c_dark_not, Group.OTHER,
             line = R.string.rt_c_dark_l, notLine = R.string.rt_c_dark_l_not),
-        c(AFTER_WAKING, R.string.rt_c_after_waking, R.string.rt_c_after_waking_s, R.string.rt_c_after_waking_not, Group.SLEEP,
+        c(AFTER_WAKING, R.string.rules_e_after_waking, R.string.rt_c_after_waking_s, R.string.rt_c_after_waking_not, Group.SLEEP,
             listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(listOf(30, 60, 120), 5, 720), default = Arg.Scalar("60"))),
             line = R.string.rt_c_after_waking_l, notLine = R.string.rt_c_after_waking_l_not),
-        c(STEP_GOAL, R.string.rt_c_step_goal, R.string.rt_c_step_goal_s, R.string.rt_c_step_goal_not, Group.HEALTH,
+        c(STEP_GOAL, R.string.rules_e_step_goal, R.string.rt_c_step_goal_s, R.string.rt_c_step_goal_not, Group.HEALTH,
             line = R.string.rt_c_step_goal_l, notLine = R.string.rt_c_step_goal_l_not),
-        c(NIGHT_READ, R.string.rt_c_night_read, R.string.rt_c_night_read_s, R.string.rt_c_night_read_not, Group.SLEEP,
+        c(NIGHT_READ, R.string.rules_e_night_read, R.string.rt_c_night_read_s, R.string.rt_c_night_read_not, Group.SLEEP,
             line = R.string.rt_c_night_read_l, notLine = R.string.rt_c_night_read_l_not),
         c(WORN, R.string.rt_c_worn, R.string.rt_c_worn_s, R.string.rt_c_worn_not, Group.WATCH,
             line = R.string.rt_c_worn_l, notLine = R.string.rt_c_worn_l_not),
@@ -275,6 +276,16 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
 
         /** The days' option ids, Monday first. */
         val DAY_IDS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+        /**
+         * The app's conditions in the App log: fixed English names, apart from the names the editor shows (those may
+         * change; the log, its scan and the plugins' log parity read these).
+         */
+        val LOG_NAMES = mapOf(
+            ASLEEP to "Asleep", NIGHT to "Night time", DND to "Do Not Disturb", DRIVING to "Driving", AT to "At a place", AWAY to "Away",
+            WINDOW to "Between times", DAYS_C to "Days", FREE_DAY to "Day off", HOLIDAY to "Holiday", DARK to "Dark", AFTER_WAKING to "After waking up",
+            STEP_GOAL to "Step goal", NIGHT_READ to "Night read", WORN to "Watch worn", IN_EVENT to "In an event",
+        )
 
         /** The place id of home. */
         const val HOME = "home"

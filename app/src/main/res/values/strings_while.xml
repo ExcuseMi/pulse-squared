@@ -62,4 +62,7 @@
     <string name="wr_rule_remove">Remove this rule</string>
     <string name="choice_not_between">Not between %1$d and %2$d: pick another value.</string>
     <string name="choice_not_offered">Not one of the choices: pick another value.</string>
+    <string name="wr_rule_empty">No condition yet: this rule does nothing yet</string>
+    <string name="wr_rule_remove_ask">Remove this rule?</string>
+    <string name="wr_rule_remove_body">Its conditions and values go with it.</string>
 </resources>

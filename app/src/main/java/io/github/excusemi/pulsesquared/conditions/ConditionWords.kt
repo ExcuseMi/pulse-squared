@@ -18,7 +18,8 @@ fun rowSentence(c: Condition, ui: WhenUi): String {
     fun hm(m: Int) = ClockText.time(m / 60, m % 60, h24)
     return when (c) {
         is Condition.TimeWindow -> stringResource(if (only) R.string.when_s_time else R.string.when_s_not_time, hm(c.startMinute), hm(c.endMinute))
-        is Condition.Days -> {
+        // Weekdays, the weekend, every day: in words ("On weekdays", "Not at the weekend").
+        is Condition.Days -> daysWords(c.days)?.let { w -> val t = stringResource(w); if (only) t.replaceFirstChar(Char::uppercase) else stringResource(R.string.when_s_not_phrase, t) } ?: run {
             val locale = LocalConfiguration.current.locales[0]
             stringResource(if (only) R.string.when_s_days else R.string.when_s_not_days,
                 c.days.sorted().joinToString(" ") { it.getDisplayName(TextStyle.SHORT, locale).replace(".", "") })
@@ -38,6 +39,14 @@ fun rowSentence(c: Condition, ui: WhenUi): String {
         is Condition.NightWindow, is Condition.AfterWaking, is Condition.StepGoal, is Condition.NightRead,
         is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> conditionPhrase(c).let { if (only) it else stringResource(R.string.when_s_not_phrase, lowerFirst(it)) }
     }
+}
+
+/** Weekdays, the weekend and every day in words ("on weekdays"); null for other days. */
+fun daysWords(days: Set<java.time.DayOfWeek>): Int? = when (days) {
+    java.time.DayOfWeek.entries.take(5).toSet() -> R.string.rp_days_weekdays
+    setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY) -> R.string.rp_days_weekend
+    java.time.DayOfWeek.entries.toSet() -> R.string.rp_days_every
+    else -> null
 }
 
 /** A condition of the newer kinds as a phrase ("In the night window and up to 3 h after", "Within 1 h after waking up"). */

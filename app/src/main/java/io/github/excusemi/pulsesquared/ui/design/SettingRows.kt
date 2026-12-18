@@ -231,7 +231,9 @@ fun SettingTextRow(
 /** Enter a text; [check] says why it cannot be taken (shown under the field), null when it can. */
 @Composable
 fun TextDialog(title: String, initial: String, number: Boolean, check: (String) -> String?, onConfirm: (String) -> Unit, onDismiss: () -> Unit, placeholder: String? = null, clean: ((String) -> String)? = null,
-    maxLength: Int = 64, secret: Boolean = false) {
+    maxLength: Int = 64, secret: Boolean = false,
+    /** The keyboard, where [number] (digits only) is too strict: a decimal or a negative number. */
+    keyboard: KeyboardType? = null) {
     var value by remember { mutableStateOf(initial) }
     val problem = check(value)
     SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onConfirm(value) }, dismiss = stringResource(R.string.cancel), confirmEnabled = problem == null) {
@@ -241,7 +243,7 @@ fun TextDialog(title: String, initial: String, number: Boolean, check: (String) 
             singleLine = true,
             visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             placeholder = placeholder?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else if (secret) KeyboardType.Password else KeyboardType.Text).let {
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard ?: if (number) KeyboardType.Number else if (secret) KeyboardType.Password else KeyboardType.Text).let {
                 if (clean != null) it.copy(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters) else it
             },
             supportingText = problem?.let { { Text(it) } },

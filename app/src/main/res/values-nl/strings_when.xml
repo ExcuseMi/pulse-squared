@@ -53,7 +53,7 @@
     <string name="when_g_calendar">Agenda</string>
     <string name="when_g_weather">Weer</string>
     <string name="when_search">Zoek: regen, thuis, werk…</string>
-    <string name="when_search_none">Geen voorwaarde gevonden</string>
+    <string name="when_search_none">Niets gevonden. Probeer een ander woord of wis de zoekterm.</string>
     <string name="when_show_count">Toon %1$d</string>
 
     <string name="when_c_time">het tussen %1$s en %2$s is</string>
@@ -131,6 +131,8 @@
     <string name="when_s_not_dark">Overdag</string>
     <string name="when_dark_day">Dag</string>
     <string name="when_dark_night">Nacht</string>
+    <string name="when_l_day">Van zonsopgang tot zonsondergang</string>
+    <string name="when_l_night">Van zonsondergang tot zonsopgang</string>
     <string name="when_s_home">Zolang je thuis bent</string>
     <string name="when_s_not_home">Zolang je niet thuis bent</string>
     <string name="when_s_area">Zolang je in %1$s bent</string>
@@ -171,4 +173,15 @@
     <string name="when_n_not_dark">dag</string>
     <string name="when_n_dnd">Niet storen aan</string>
     <string name="when_n_not_dnd">Niet storen uit</string>
+    <string name="when_two_work_day">Op een werkdag</string>
+    <string name="when_two_awake">Je bent wakker</string>
+    <string name="when_two_not_driving">Je rijdt niet</string>
+    <string name="when_two_dnd_on">Niet storen staat aan</string>
+    <string name="when_two_dnd_off">Niet storen staat uit</string>
+    <string name="when_kw_days">weekend werkdag werkdagen doordeweeks</string>
+    <string name="when_kw_place">thuis werk locatie</string>
+    <string name="when_kw_driving">auto onderweg</string>
+    <string name="when_kw_sleep">slapen wakker bed</string>
+    <string name="when_or_title">Of als…</string>
+    <string name="when_days_one">Kies minstens één dag</string>
 </resources>

@@ -5,6 +5,9 @@ import io.github.excusemi.pulsesquared.routine.model.ConditionCall
 import io.github.excusemi.pulsesquared.routine.model.Health
 import io.github.excusemi.pulsesquared.routine.model.Otherwise
 import io.github.excusemi.pulsesquared.routine.model.Part
+import io.github.excusemi.pulsesquared.routine.model.Problem
+import io.github.excusemi.pulsesquared.routine.model.ProblemKind
+import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
 import io.github.excusemi.pulsesquared.routine.model.RoutineIds
@@ -81,6 +84,12 @@ interface RoutineEnv {
 
     /** How deep in a chain of reactions the event [causedBy] is. */
     fun depth(causedBy: String?): Int = 0
+
+    /**
+     * False while the providers may still be registering (app start): a provider missing or off, or a declaration
+     * gone, is then not yet known to be so, and no broken run is recorded for it.
+     */
+    fun providersReady(): Boolean = true
 }
 
 /**
@@ -92,6 +101,9 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     private val lock = Mutex()
     private val recent = HashMap<String, ArrayDeque<Long>>()
 
+    /** Fires of a trigger not declared yet while the providers register: fired again once they are ready. */
+    private val early = ArrayList<Pair<String, Fire>>()
+
     /** A MOMENT trigger's provider published its upcoming moments (replacing the ones before). */
     suspend fun publish(trigger: String, moments: List<Moment>) = lock.withLock {
         state.putFeed(trigger, RoutinePlanner.encodeFeed(moments))
@@ -100,7 +112,18 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     /** The routines or the providers changed: plan again and fire what is due (a routine turned on inside its late window). */
-    suspend fun replan() = lock.withLock {
+    suspend fun replan() = lock.withLock { replanAllLocked() }
+
+    /**
+     * The providers are registered: [mark] (refresh the registry, mark them ready) runs under the engine's lock, so no
+     * pass judges with the registry before it and the readiness after it; then the routines are judged.
+     */
+    suspend fun providersReady(mark: () -> Unit) = lock.withLock {
+        mark()
+        replanAllLocked()
+    }
+
+    private suspend fun replanAllLocked() {
         replanLocked()
         wakeLocked()
     }
@@ -109,8 +132,14 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     suspend fun wake() = lock.withLock { wakeLocked() }
 
     /** An EVENT happened, or a MIRROR began or changed. */
-    suspend fun fire(trigger: String, f: Fire) = lock.withLock {
-        val def = env.catalog.trigger(trigger) ?: return@withLock
+    suspend fun fire(trigger: String, f: Fire) = lock.withLock { fireLocked(trigger, f) }
+
+    private suspend fun fireLocked(trigger: String, f: Fire, schedule: Boolean = true) {
+        val def = env.catalog.trigger(trigger) ?: run {
+            if (!ready() && early.size < EARLY_MAX) early += trigger to f
+            if (schedule) scheduleLocked()
+            return
+        }
         val now = env.now()
         val batch = Batch()
         for (r in env.routines()) {
@@ -119,18 +148,23 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             if (!RoutinePlanner.matches(def, r.trigger, f.attrs)) continue
             if (!runCatching { env.accepts(r, def, f.attrs, f.values) }.getOrDefault(true)) continue
             val health = env.health(r)
-            if (health is Health.Broken) { broken(r, health, f.watch ?: r.watch, now); continue }
+            // Broken only until the providers are registered: kept as it is, judged by the replan once they are.
+            val hold = early(health)
+            if (health is Health.Broken && !hold) { broken(r, health, f.watch ?: r.watch, now); continue }
             val watch = r.watch
             if (def.shape == Shape.MIRROR) {
                 val before = state.occurrences(r.id).filter { it.source == f.key && it.watch == watch && it.end == null && it.state != OccState.CANCELLED }
                     .maxByOrNull { it.instant }
                 if (before != null) {
                     when (before.state) {
-                        OccState.FIRED -> { update(r, def, before.copy(values = f.values), f); continue }
+                        OccState.FIRED -> {
+                            if (hold) state.put(before.copy(values = f.values)) else update(r, def, before.copy(values = f.values), f)
+                            continue
+                        }
                         OccState.PENDING, OccState.WAITING -> {
                             val o = before.copy(values = f.values, deadline = f.until ?: before.deadline)
                             state.put(o)
-                            process(o, def, batch, f.causedBy)
+                            if (!hold) process(o, def, batch, f.causedBy)
                             continue
                         }
                         // Skipped or expired: a change of the same notification does not try again.
@@ -142,13 +176,14 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             val o = Occurrence(r.id, watch, trigger, f.key, f.at, 0, f.at, deadline, OccState.PENDING, f.values, causedBy = f.causedBy, changedAt = now)
             if (state.occurrence(o.id) != null) continue
             state.put(o)
-            process(o, def, batch, f.causedBy)
+            if (!hold) process(o, def, batch, f.causedBy)
         }
-        scheduleLocked()
+        if (schedule) scheduleLocked()
     }
 
     /** A MIRROR's object is gone (the notification removed), or an EVENT's thing ended: what waits for it stops. */
     suspend fun end(trigger: String, key: String) = lock.withLock {
+        early.removeAll { it.first == trigger && it.second.key == key }
         val now = env.now()
         for (o in state.occurrences().filter { it.trigger == trigger && it.source == key && it.end == null }) {
             when {
@@ -169,7 +204,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         val healthy = HashMap<String, Boolean>()
         for (r in routines) {
             val h = env.health(r)
-            healthy[r.id] = h !is Health.Broken
+            // Broken only until the providers are registered: planned as it was, its open occurrences kept.
+            healthy[r.id] = h !is Health.Broken || early(h)
             if (r.on && h is Health.Broken) broken(r, h, r.watch, now)
             if (r.on && (h is Health.Ok || h is Health.Degraded)) worksAgain(r)
         }
@@ -187,6 +223,12 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     private suspend fun wakeLocked() {
+        // The fires kept while the providers registered, once they are ready (by the replan, the retry or the grace).
+        if (early.isNotEmpty() && ready()) {
+            val kept = early.toList()
+            early.clear()
+            kept.forEach { (trigger, f) -> fireLocked(trigger, f, schedule = false) }
+        }
         val now = env.now()
         val batch = Batch()
         val open = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING)).sortedWith(compareBy({ it.fireAt }, { it.instant }))
@@ -194,6 +236,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             if (o.state == OccState.PENDING && o.fireAt > now) continue
             val def = env.catalog.trigger(o.trigger)
             if (def == null) {
+                if (!ready()) continue
                 state.claim(o.id, setOf(o.state), o.copy(state = OccState.CANCELLED, changedAt = now))
                 continue
             }
@@ -219,6 +262,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         }
         val health = env.health(r)
         if (health is Health.Broken) {
+            if (early(health)) return
             state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.CANCELLED, changedAt = now))
             broken(r, health, o.watch, now)
             return
@@ -293,6 +337,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     private fun broken(r: Routine, h: Health, watch: String, now: Long) {
+        // At start a provider not registered yet looks missing: judged once the providers are there.
+        if (h.problems.any(::startOrder) && !ready()) return
         val why = h.problems.joinToString(",") { it.code }
         val last = state.runs(r.id, 1).firstOrNull()
         if (last?.end == RunEnd.BROKEN && last.why == why) return
@@ -301,6 +347,11 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         env.log("Routine ${r.id} ${run.id}${who(r.id)}: broken ($why)")
         runCatching { env.recorded(run) }
     }
+
+    private fun ready(): Boolean = runCatching { env.providersReady() }.getOrDefault(true)
+
+    /** Broken only by what the providers' registration decides, while they may still be registering. */
+    private fun early(h: Health): Boolean = h is Health.Broken && h.problems.all(::startOrder) && !ready()
 
     /** Its last run was [RunEnd.BROKEN] and it is healthy now: said once per broken run (kept in [state]). */
     private fun worksAgain(r: Routine) {
@@ -329,7 +380,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
 
     /** A condition in a log line: its kind's name ("At a place"), never its args; its key without a name. */
     private fun conditionWords(c: ConditionCall): String =
-        (runCatching { env.conditionKind(c.call.key) }.getOrNull() ?: env.catalog.condition(c.call.key)?.name)
+        (io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.LOG_NAMES[c.call.key]
+            ?: runCatching { env.conditionKind(c.call.key) }.getOrNull() ?: env.catalog.condition(c.call.key)?.name)
             ?.takeIf { it.isNotBlank() }?.let { if (c.not) "not: $it" else it } ?: c.call.key
 
     /** A step in a log line: its name, else its key. */
@@ -337,9 +389,16 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
 
     private fun scheduleLocked() {
         val now = env.now()
-        val open = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING))
         val routines by lazy { env.routines().associateBy { it.id } }
-        val times = open.mapNotNull { o ->
+        // One held while the providers register (its trigger not declared yet, its routine broken only until then) is
+        // judged by the replan once they are, not by an alarm that would wake at once again and again.
+        val notReady = !ready()
+        fun held(o: Occurrence): Boolean = notReady && (env.catalog.trigger(o.trigger) == null || routines[o.routine]?.let { early(env.health(it)) } == true)
+        val all = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING))
+        val open = all.filterNot(::held)
+        // Something held: woken again soon (in Doze nothing else may wake us), until the providers are ready.
+        val retry = if (notReady && (open.size < all.size || early.isNotEmpty())) now + HELD_RETRY_MS else null
+        val times = listOfNotNull(retry) + open.mapNotNull { o ->
             when (o.state) {
                 OccState.PENDING -> o.fireAt
                 else -> {
@@ -364,6 +423,19 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     companion object {
         const val PER_MINUTE = 6
         const val MAX_DEPTH = 5
+
+        /** The problems that depend on the providers being registered ([RoutineEnv.providersReady]). */
+        private val START_ORDER = setOf(ProblemKind.PROVIDER_MISSING, ProblemKind.PROVIDER_OFF, ProblemKind.SPEC_GONE)
+
+        /** A start-order problem: [START_ORDER], or a plugin's calendar gone (listed only while its plugin runs). */
+        private fun startOrder(p: Problem): Boolean = p.kind in START_ORDER ||
+            p.kind == ProblemKind.REF_GONE && p.ref?.kind == RefKinds.CALENDAR && p.ref.id.let { it.startsWith("plugin:") || it.startsWith("js:") }
+
+        /** While something is held for the providers, the engine is woken at least this often. */
+        const val HELD_RETRY_MS = 30_000L
+
+        /** At most this many early fires kept. */
+        private const val EARLY_MAX = 200
 
         /** The broken run whose end was logged ([worksAgain]), by routine. */
         private const val HEALED = "healed:"

@@ -23,6 +23,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -60,7 +62,7 @@ fun ConditionSheet(ui: WhenUi, cond: Condition, onSet: (Condition) -> Unit = {},
         SheetValue(ui, cond, onSet)
         WhenPicker.source(cond.kind)?.takeIf { it in ui.sourcesOff }?.let { Box(Modifier.padding(top = 8.dp)) { NeedLine(it, ui) } }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-            SwTextButton(stringResource(R.string.when_remove), onRemove, Modifier.testTag(REMOVE_TAG), color = MaterialTheme.colorScheme.error)
+            SwTextButton(stringResource(R.string.when_remove), onRemove, Modifier.testTag(REMOVE_TAG), color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -79,13 +81,20 @@ private fun SheetValue(ui: WhenUi, cond: Condition, set: (Condition) -> Unit) {
         }
         is Condition.Days -> rows += {
             val locale = LocalConfiguration.current.locales[0]
-            FlowRow(Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                io.github.excusemi.pulsesquared.i18n.WeekDays.of(io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).forEach { day ->
-                    SwChip(day.getDisplayName(TextStyle.SHORT, locale).replace(".", ""), day in cond.days) {
-                        val next = if (day in cond.days) cond.days - day else cond.days + day
-                        if (next.isNotEmpty()) set(cond.copy(days = next))
+            // Taking off the last day is refused, and said so.
+            var lastDay by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 10.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    io.github.excusemi.pulsesquared.i18n.WeekDays.of(io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).forEach { day ->
+                        SwChip(day.getDisplayName(TextStyle.SHORT, locale).replace(".", ""), day in cond.days) {
+                            val next = if (day in cond.days) cond.days - day else cond.days + day
+                            lastDay = next.isEmpty()
+                            if (next.isNotEmpty()) set(cond.copy(days = next))
+                        }
                     }
                 }
+                if (lastDay) Text(stringResource(R.string.when_days_one), style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 6.dp).testTag(DAYS_ONE_TAG))
             }
         }
         is Condition.InArea, is Condition.Away -> rows += {
@@ -150,12 +159,25 @@ private fun SheetValue(ui: WhenUi, cond: Condition, set: (Condition) -> Unit) {
     Box(Modifier.padding(top = 8.dp).testTag(VALUE_TAG)) { GroupCard(rows = rows) }
 }
 
+/** The line "Pick at least one day" under the days. */
+const val DAYS_ONE_TAG = "when-days-one"
+
 /** A choice of durations; 0 reads [anyText] where given, else "None". */
 @Composable
 private fun MinutesRow(title: Int, value: Int, options: List<Int>, anyText: String? = null, set: (Int) -> Unit) {
     val opts = if (value in options) options else (options + value).sorted()
     val labels = opts.map { if (it == 0) anyText ?: stringResource(R.string.rules_v_none) else durationText(it) }
     SettingChoiceRow(RowText(stringResource(title)), labels, opts.indexOf(value)) { set(opts[it]) }
+}
+
+/** Day and Night as two chips, [night] the one picked; [onSet] gets the one tapped. Tags "<tag>:day", "<tag>:night". */
+@Composable
+fun DayNightChips(night: Boolean, tag: String, onSet: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        listOf(false to R.string.when_dark_day, true to R.string.when_dark_night).forEach { (n, label) ->
+            Box(Modifier.testTag("$tag:" + if (n) "night" else "day")) { SwChip(stringResource(label), night == n) { if (night != n) onSet(n) } }
+        }
+    }
 }
 
 @Composable

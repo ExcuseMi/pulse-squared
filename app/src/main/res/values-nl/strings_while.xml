@@ -60,4 +60,7 @@
     <string name="wr_rule_remove">Regel verwijderen</string>
     <string name="choice_not_between">Niet tussen %1$d en %2$d: kies een andere waarde.</string>
     <string name="choice_not_offered">Niet een van de keuzes: kies een andere waarde.</string>
+    <string name="wr_rule_empty">Nog geen voorwaarde: deze regel doet nog niets</string>
+    <string name="wr_rule_remove_ask">Deze regel verwijderen?</string>
+    <string name="wr_rule_remove_body">De voorwaarden en waarden van deze regel gaan mee.</string>
 </resources>

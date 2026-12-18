@@ -55,7 +55,7 @@
     <string name="when_g_calendar">Calendar</string>
     <string name="when_g_weather">Weather</string>
     <string name="when_search">Search: rain, home, work…</string>
-    <string name="when_search_none">No condition matches</string>
+    <string name="when_search_none">Nothing found. Try another word or clear the search.</string>
     <string name="when_show_count">Show %1$d</string>
 
     <string name="when_c_time">it is between %1$s and %2$s</string>
@@ -133,6 +133,8 @@
     <string name="when_s_not_dark">By day</string>
     <string name="when_dark_day">Day</string>
     <string name="when_dark_night">Night</string>
+    <string name="when_l_day">From sunrise to sunset</string>
+    <string name="when_l_night">From sunset to sunrise</string>
     <string name="when_s_home">While you are at home</string>
     <string name="when_s_not_home">While you are not at home</string>
     <string name="when_s_area">While you are at %1$s</string>
@@ -173,4 +175,15 @@
     <string name="when_n_not_dark">day</string>
     <string name="when_n_dnd">Do Not Disturb on</string>
     <string name="when_n_not_dnd">Do Not Disturb off</string>
+    <string name="when_two_work_day">On a workday</string>
+    <string name="when_two_awake">Awake</string>
+    <string name="when_two_not_driving">Not driving</string>
+    <string name="when_two_dnd_on">Do Not Disturb on</string>
+    <string name="when_two_dnd_off">Do Not Disturb off</string>
+    <string name="when_kw_days">weekend weekday weekdays workday</string>
+    <string name="when_kw_place">home work location</string>
+    <string name="when_kw_driving">car driving</string>
+    <string name="when_kw_sleep">sleeping awake bed</string>
+    <string name="when_or_title">Or when…</string>
+    <string name="when_days_one">Pick at least one day</string>
 </resources>

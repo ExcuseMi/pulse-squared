@@ -54,7 +54,13 @@ object LiveRoutines {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var app: Context? = null
     @Volatile private var engineRef: RoutineEngine? = null
-    @Volatile private var catalogRef: AppRoutineCatalog? = null
+    /** The catalog and the registry's list it was built from, as one. */
+    private class Built(val of: List<io.github.excusemi.pulsesquared.providers.core.Provider>, val catalog: AppRoutineCatalog)
+    @Volatile private var built: Built? = null
+
+    /** Set once the hub started the plugins and the registry was refreshed after it ([awaitProviders]). */
+    @Volatile private var providersReady = false
+    @Volatile private var marking: Job? = null
     @Volatile private var timer: Job? = null
 
     val engine: RoutineEngine? get() = engineRef
@@ -75,7 +81,7 @@ object LiveRoutines {
         AppRefs.Options.attach(db)
         engineRef = RoutineEngine(Env(c), db)
         scope.launch { for ((why, block) in calls) runCatching { block() }.onFailure { AppLog.failure(LogSource.App, "Routines: $why not taken", it) } }
-        scope.launch { ProviderRegistry.app.all.drop(1).collect { catalogRef = null; replan("providers") } }
+        scope.launch { ProviderRegistry.app.all.drop(1).collect { built = null; replan("providers") } }
         scope.launch {
             RoutineStore.of(c).all.drop(1).collect {
                 publishTimes(c)
@@ -93,24 +99,71 @@ object LiveRoutines {
             publishTimes(c)
             engineRef?.replan()
         }
-        // Calendars that never opened: once their wait is over, the routines on them are checked as before.
+        // The plugins' providers are registered once the hub started them: the routines on them are judged then.
+        scope.launch { runCatching { awaitProviders(c, Long.MAX_VALUE) } }
+        // Calendars that never opened, or plugins never started: once their wait is over, the routines are checked as before.
         scope.launch {
             delay(AppRefs.CALENDAR_GRACE_MS)
-            if (io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() == null) replan("calendars not open")
+            if (io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() == null || !providersReady) replan("start grace over")
         }
     }
 
+    /** The providers count as ready: marked ([awaitProviders]), or the start's grace is over. The engine's readiness. */
+    private fun ready(): Boolean = providersReady ||
+        android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() >= AppRefs.CALENDAR_GRACE_MS
+
+    /**
+     * Waits up to [waitMs] for the hub to have started the plugins; the first time it has, the registry is refreshed,
+     * the catalog built again and the providers marked ready under the engine's lock, and the routines judged, in the
+     * routines' own scope (a caller that ends does not stop it). True once ready ([ready]: after the grace, at once).
+     */
+    suspend fun awaitProviders(context: Context, waitMs: Long): Boolean {
+        if (ready()) return true
+        val c = context.applicationContext
+        install(c)
+        val hub = runCatching { c.appEntry().pluginHub() }.getOrNull() ?: return false
+        val until = android.os.SystemClock.elapsedRealtime() + waitMs.coerceAtMost(Long.MAX_VALUE / 2)
+        kotlinx.coroutines.withTimeoutOrNull(waitMs) { hub.ready.await() } ?: return ready()
+        val job = synchronized(this) {
+            marking ?: scope.launch {
+                runCatching {
+                    engineRef?.providersReady {
+                        runCatching { ProviderRegistry.app.refresh() }
+                        built = null
+                        providersReady = true
+                    }
+                }.onFailure { AppLog.failure(LogSource.App, "Routines: plan (providers ready) failed", it) }
+            }.also { marking = it }
+        }
+        kotlinx.coroutines.withTimeoutOrNull((until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0)) { job.join() }
+        return ready()
+    }
+
+    /** The routines' alarm: wait a little for the providers (in the receiver's time), then what is due. */
+    suspend fun alarm(context: Context) {
+        val c = context.applicationContext
+        install(c)
+        awaitProviders(c, RECEIVER_WAIT_MS)
+        engineRef?.wake()
+    }
+
+    /** What a broadcast receiver waits for the providers (its goAsync ends after 10 s; the rest is its work). */
+    const val RECEIVER_WAIT_MS = 3_500L
+
     /** The declarations now, in the app's language. */
-    fun catalog(context: Context): AppRoutineCatalog = catalogRef ?: run {
+    fun catalog(context: Context): AppRoutineCatalog {
+        // Built again as soon as the registry changed, not only once its change reached the collector.
+        val providers = ProviderRegistry.app.all.value
+        built?.takeIf { it.of === providers }?.let { return it.catalog }
         val c = context.applicationContext
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
         val locale = res.configuration.locales[0]
-        AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }) { it.getDisplayName(java.time.format.TextStyle.FULL, locale) }, ProviderRegistry.app.all.value)
-            .also { catalogRef = it }
+        return AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }) { it.getDisplayName(java.time.format.TextStyle.FULL, locale) }, providers)
+            .also { built = Built(providers, it) }
     }
 
     /** The language changed: the declarations are named again. */
-    fun languageChanged() { catalogRef = null }
+    fun languageChanged() { built = null }
 
     /** The plugins' calls, in the order they came (a publish before the fire that follows it). */
     private val calls = kotlinx.coroutines.channels.Channel<Pair<String, suspend () -> Unit>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
@@ -146,9 +199,10 @@ object LiveRoutines {
     }
 
     /** The 15-minute safety net: the feeds again, then what is due. */
-    suspend fun safetyNet(context: Context) {
+    suspend fun safetyNet(context: Context, waitMs: Long = 60_000L) {
         val c = context.applicationContext
         install(c)
+        awaitProviders(c, waitMs)
         publishCalendar(c)
         publishTimes(c)
         engineRef?.wake()
@@ -243,8 +297,11 @@ object LiveRoutines {
             AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }) { it.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.US) }, ProviderRegistry.app.all.value)
         }
 
-        override fun conditionKind(key: String): String? = runCatching { english.condition(key)?.name }.getOrNull()
+        override fun conditionKind(key: String): String? = BuiltinRoutines.LOG_NAMES[key] ?: runCatching { english.condition(key)?.name }.getOrNull()
         override fun depth(causedBy: String?): Int = Events.depthFor(causedBy)
+
+        /** The plugins started and the registry refreshed after it ([awaitProviders]), or the start's grace is over. */
+        override fun providersReady(): Boolean = ready()
     }
 }
 
@@ -271,7 +328,7 @@ class RoutineAlarmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 LiveRoutines.install(context)
-                if (intent.action == RoutineAlarm.ACTION) LiveRoutines.engine?.wake() else LiveRoutines.safetyNet(context)
+                if (intent.action == RoutineAlarm.ACTION) LiveRoutines.alarm(context) else LiveRoutines.safetyNet(context, LiveRoutines.RECEIVER_WAIT_MS)
             } finally { done.finish() }
         }
     }

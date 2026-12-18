@@ -131,7 +131,9 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
             label = { durationText(it) }, addTitle = stringResource(R.string.minutes_add),
             onConfirm = { list, _ -> onDone(if (t.multi) Arg.Ids(list.sorted().map { it.toString() }) else list.firstOrNull()?.let { Arg.Scalar(it.toString()) }) },
             onDismiss = onDismiss)
-        is ParamType.Number -> { val range = stringResource(R.string.range_from_to, t.min.toInt(), t.max.toInt()); TextDialog(spec.label, Params.text(current).orEmpty(), number = false, check = { s ->
+        is ParamType.Number -> { val range = stringResource(R.string.range_from_to, t.min.toInt(), t.max.toInt()); TextDialog(spec.label, Params.text(current).orEmpty(), number = false,
+            // The decimal keyboard may have no minus: a number that can be below 0 gets the full keyboard.
+            keyboard = if (t.min < 0) androidx.compose.ui.text.input.KeyboardType.Text else androidx.compose.ui.text.input.KeyboardType.Decimal, check = { s ->
             if (s.replace(',', '.').trim().toDoubleOrNull()?.let { it in t.min..t.max } == true) null
             else range
         }, onConfirm = { onDone(Arg.Scalar(it.trim().replace(',', '.'))) }, onDismiss = onDismiss) }
@@ -183,16 +185,15 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
         PickerList(title, shown, { item ->
             if (!multi) onDone(setOf(item.id))
             else picked = if (item.id in picked) picked - item.id else picked + item.id
-        }, ROUTINE_PICKER_TAGS, noMatch = empty?.takeIf { items.isEmpty() } ?: stringResource(R.string.picker_none), header = if (!multi && add == null) null else ({
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // A new one is made on its own page; the routine's page takes it in on the way back.
-                add?.let { (text, onAdd) ->
-                    io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
-                        io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = onAdd)
-                    })
-                }
-                if (multi) SwButton(stringResource(R.string.ok), { onDone(picked) }, Modifier.testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
-            }
+        }, ROUTINE_PICKER_TAGS, noMatch = empty?.takeIf { items.isEmpty() } ?: stringResource(R.string.picker_none), header = add?.let { (text, onAdd) -> {
+            // A new one is made on its own page; the routine's page takes it in on the way back.
+            io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
+                io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = onAdd)
+            })
+        } }, startOpen = true, footer = if (!multi) null else ({
+            // Done stays in sight under the list, however far it is scrolled.
+            SwButton(stringResource(R.string.picker_done), { onDone(picked) }, Modifier.fillMaxWidth().testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED,
+                enabled = picked.isNotEmpty())
         }))
     }
 }

@@ -120,12 +120,9 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun phoneAppsNl() = snap("routines_v2_phone_nl", false, content = page(f.phone, runs = false))
     @Test fun appFilter() = screen("routines_v2_app_filter", io.github.excusemi.pulsesquared.ui.routine.appChipTag("org.signal"), content = page(f.phone, runs = false))
     @Test @Config(qualifiers = "+nl") fun appFilterNl() = screen("routines_v2_app_filter_nl", io.github.excusemi.pulsesquared.ui.routine.appChipTag("org.signal"), content = page(f.phone, runs = false))
-    @Test fun changeTriggerMenu() = screen("routines_v2_change_menu", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
-    @Test @Config(qualifiers = "+nl") fun changeTriggerMenuNl() = screen("routines_v2_change_menu_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
-    @Test fun changeTrigger() = screen("routines_v2_change_trigger", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG,
-        io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CHANGE_TRIGGER_TAG, content = page(f.calendar, runs = false))
-    @Test @Config(qualifiers = "+nl") fun changeTriggerNl() = screen("routines_v2_change_trigger_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG,
-        io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CHANGE_TRIGGER_TAG, content = page(f.calendar, runs = false))
+    // The start's button opens "What starts the routine?" at once, with the line that the old start's values go.
+    @Test fun changeTrigger() = screen("routines_v2_change_trigger", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
+    @Test @Config(qualifiers = "+nl") fun changeTriggerNl() = screen("routines_v2_change_trigger_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
     @Test fun textEditor() = screen("routines_v2_text_editor", textTag, content = page(f.calendar, runs = false))
     @Test @Config(qualifiers = "+nl") fun textEditorNl() = screen("routines_v2_text_editor_nl", textTag, content = page(f.calendar, runs = false))
     @Test fun logLinks() = snap("routines_v2_log", false, content = log())

@@ -178,14 +178,11 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
         assertEquals(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.Driving(Mode.ONLY_WHEN)), got!!.custom.conditions)
     }
 
-    @Test fun thePickerFoldsALongGroup() {
+    /** Every group starts open, long ones too: no "Show 5" to tap first. */
+    @Test fun thePickerShowsLongGroupsOpen() {
         var got: Condition? = null
         composeRule.setContent { ConditionPicker(pickerUi(), Rule(emptyList())) { got = it } }
-        // Weather has five entries: closed, with its count.
-        composeRule.onNodeWithTag(PICK_TAG + "family:RAIN").assertDoesNotExist()
-        // Weather and one more group have five entries each: open them.
-        while (composeRule.onAllNodesWithText(str(R.string.when_show_count, 5)).fetchSemanticsNodes().isNotEmpty())
-            composeRule.onAllNodesWithText(str(R.string.when_show_count, 5))[0].performScrollTo().performClick()
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.when_show_count, 5)).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag(PICK_TAG + "family:RAIN").performScrollTo().performClick()
         assertEquals(Condition.Fact("$WEATHER_PLUGIN/rain_within_15"), got)
         composeRule.onNodeWithTag(GROUP_TAG + "other:Home Assistant").assertExists()

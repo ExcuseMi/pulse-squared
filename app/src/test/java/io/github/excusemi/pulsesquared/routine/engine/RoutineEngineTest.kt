@@ -68,7 +68,11 @@ class RoutineEngineTest {
         var refs: RefResolver = RefResolver.ANY
         override fun now() = now
         override fun routines() = routines
-        override val catalog = this@RoutineEngineTest.catalog
+        override var catalog: RoutineCatalog = this@RoutineEngineTest.catalog
+        var ready = true
+        val recorded = mutableListOf<Run>()
+        override fun providersReady() = ready
+        override fun recorded(r: Run) { recorded += r }
         override fun health(r: Routine): Health = RoutineHealth.of(r, catalog, refs)
         override fun holds(call: Call, watch: String) = facts[call.key]
         override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
@@ -279,6 +283,218 @@ class RoutineEngineTest {
         assertEquals(listOf(RunEnd.BROKEN), e.state.runs().map { it.end })
         assertEquals("step:s1 provider_missing", e.state.runs().single().why)
         assertEquals(0, env.sent.size)
+    }
+
+    /** At app start a plugin's provider registers after the first plan: no broken run, and none once it is there. */
+    @Test fun aProviderNotRegisteredYetAtStartIsNotBroken() = runBlocking {
+        val (env, e) = engine(routine("r1", soon))
+        env.ready = false
+        e.replan()
+        e.fire(soon.key, Fire("x", t0))
+        assertEquals(emptyList<Run>(), e.state.runs())
+        assertEquals(emptyList<Run>(), env.recorded)
+        env.catalog = RoutineCatalog.of(listOf(soon), steps = listOf(message))
+        env.ready = true
+        e.replan()
+        assertEquals("the early fire fired once ready", listOf(RunEnd.FIRED), e.state.runs().map { it.end })
+        assertFalse(env.lines.any { "broken" in it || "works again" in it })
+    }
+
+    /** A provider still missing once the providers are registered (plugin removed): broken, recorded. */
+    @Test fun aProviderStillMissingOnceReadyIsBroken() = runBlocking {
+        val (env, e) = engine(routine("r1", soon))
+        env.ready = false
+        e.replan()
+        assertEquals(emptyList<Run>(), e.state.runs())
+        env.ready = true
+        e.replan()
+        assertEquals(listOf(RunEnd.BROKEN), e.state.runs().map { it.end })
+        assertEquals("trigger provider_missing", e.state.runs().single().why)
+        assertEquals(1, env.recorded.size)
+    }
+
+    private val soon = TriggerDef("js:rain/rain_soon", "Rain soon", "", Group.WEATHER, Shape.EVENT)
+    private val withSoon = RoutineCatalog.of(listOf(rain, prayer, clock, arrived, note, agenda, soon), listOf(asleep, atPlace), listOf(message, fail))
+    private val noRain = RoutineCatalog.of(listOf(prayer, clock, arrived, note, agenda), listOf(asleep, atPlace), listOf(message, fail))
+
+    /** An app start (an update) while it waits on a condition: its provider registers late, it waits on, then fires. */
+    @Test fun aWaitingOccurrenceSurvivesAnAppStart() = runBlocking {
+        val (env, e) = engine(routine("r1", soon, conditions = listOf(ConditionCall(Call(asleep.key), not = true)), otherwise = Otherwise.Wait()))
+        env.catalog = withSoon
+        env.facts[asleep.key] = true
+        e.fire(soon.key, Fire("x", t0))
+        assertEquals(1, e.state.occurrences(states = setOf(OccState.WAITING)).size)
+        env.catalog = catalog; env.ready = false; env.now = t0 + min
+        e.replan(); e.wake()
+        assertEquals("still waiting", 1, e.state.occurrences(states = setOf(OccState.WAITING)).size)
+        env.catalog = withSoon; env.ready = true; env.facts[asleep.key] = false
+        e.replan()
+        assertEquals(listOf(RunEnd.FIRED, RunEnd.HELD), e.state.runs().map { it.end }.sortedBy { it.name })
+        assertEquals(1, env.sent.size)
+    }
+
+    /** A fire of a trigger whose provider is not registered yet: fired once the providers are ready. */
+    @Test fun anEventInTheStartWindowFiresAfterReady() = runBlocking {
+        val (env, e) = engine(routine("r1", soon))
+        env.ready = false
+        e.fire(soon.key, Fire("x", t0))
+        assertEquals(0, env.sent.size)
+        env.catalog = withSoon; env.ready = true
+        e.replan()
+        assertEquals(listOf(RunEnd.FIRED), e.state.runs().map { it.end })
+        assertEquals(1, env.sent.size)
+    }
+
+    /** A known trigger, a step's provider not registered yet: kept pending, fired once it is there. */
+    @Test fun aFireWithAStepNotRegisteredYetWaitsForReady() = runBlocking {
+        val late = StepDef("js:late/x", "Late")
+        val (env, e) = engine(routine("r1", arrived, steps = listOf(StepCall("s1", Call(late.key)))))
+        env.ready = false
+        e.fire(arrived.key, Fire("home", t0))
+        assertEquals(emptyList<Run>(), e.state.runs())
+        assertEquals(1, e.state.occurrences(states = setOf(OccState.PENDING)).size)
+        assertEquals("only the retry while held, no busy alarm", t0 + RoutineEngine.HELD_RETRY_MS, env.alarm)
+        env.catalog = RoutineCatalog.of(listOf(arrived), listOf(asleep), listOf(message, late))
+        env.ready = true
+        e.replan()
+        assertEquals(listOf(RunEnd.FIRED), e.state.runs().map { it.end })
+    }
+
+    /** The same, its step's provider still missing once ready: broken then, the occurrence cancelled. */
+    @Test fun aFireWithAStepStillMissingIsBrokenAfterReady() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived, steps = listOf(StepCall("s1", Call("js:late/x")))))
+        env.ready = false
+        e.fire(arrived.key, Fire("home", t0))
+        assertEquals(emptyList<Run>(), e.state.runs())
+        env.ready = true
+        e.replan()
+        assertEquals(listOf(RunEnd.BROKEN), e.state.runs().map { it.end })
+        assertEquals(1, e.state.occurrences(states = setOf(OccState.CANCELLED)).size)
+    }
+
+    /** A timed occurrence whose late window passes while its provider registers: missed once ready, not cancelled. */
+    @Test fun aTimedOccurrencePastItsWindowInTheStartWindowIsMissed() = runBlocking {
+        val (env, e) = engine(routine("r1", rain, mapOf("before" to Arg.Ids(listOf("15")))))
+        e.publish(rain.key, listOf(spell("a", t0 + 30 * min)))
+        assertEquals(1, e.state.occurrences(states = setOf(OccState.PENDING)).size)
+        env.catalog = noRain; env.ready = false; env.now = t0 + 10 * 60 * min
+        e.replan(); e.wake()
+        assertEquals("kept", 1, e.state.occurrences(states = setOf(OccState.PENDING)).size)
+        env.catalog = catalog; env.ready = true
+        e.replan()
+        assertEquals(listOf(RunEnd.MISSED), e.state.runs().map { it.end })
+    }
+
+    /** A plugin's calendar is listed only while its plugin runs: not gone before the providers are ready. */
+    @Test fun aPluginCalendarIsNotGoneBeforeReady() = runBlocking {
+        val plug = Ref(RefKinds.CALENDAR, "js:cal.c1", "Plugin calendar")
+        val (env, e) = engine(routine("r1", agenda, mapOf("calendars" to Arg.Refs(listOf(plug)))))
+        env.refs = RefResolver.of()
+        env.ready = false
+        e.replan()
+        assertEquals(emptyList<Run>(), e.state.runs())
+        env.ready = true
+        e.replan()
+        assertEquals("trigger ref_gone:calendar", e.state.runs().single().why)
+    }
+
+    /** A WAITING one whose wait ended during the start window: no alarm at once (no busy loop), expired once ready. */
+    @Test fun aWaitingOccurrencePastItsWaitSetsNoAlarmBeforeReady() = runBlocking {
+        val (env, e) = engine(routine("r1", soon, conditions = listOf(ConditionCall(Call(asleep.key), not = true)), otherwise = Otherwise.Wait(30)))
+        env.catalog = withSoon
+        env.facts[asleep.key] = true
+        e.fire(soon.key, Fire("x", t0))
+        assertEquals(1, e.state.occurrences(states = setOf(OccState.WAITING)).size)
+        env.catalog = catalog; env.ready = false; env.now = t0 + 60 * min
+        e.replan(); e.wake()
+        assertEquals("only the retry while held, no busy alarm", t0 + 60 * min + RoutineEngine.HELD_RETRY_MS, env.alarm)
+        assertEquals(1, e.state.occurrences(states = setOf(OccState.WAITING)).size)
+        env.catalog = withSoon; env.ready = true
+        e.replan()
+        assertEquals(listOf(RunEnd.EXPIRED, RunEnd.HELD), e.state.runs().map { it.end }.sortedBy { it.name })
+    }
+
+    /** Held during the start window, then turned off or deleted: cancelled once ready, no run. */
+    @Test fun aHeldFireOfARoutineTurnedOffOrDeletedIsCancelled() = runBlocking {
+        for (deleted in listOf(false, true)) {
+            val r = routine("r1", arrived, steps = listOf(StepCall("s1", Call("js:late/x"))))
+            val (env, e) = engine(r)
+            env.ready = false
+            e.fire(arrived.key, Fire("home", t0))
+            assertEquals(1, e.state.occurrences(states = setOf(OccState.PENDING)).size)
+            env.routines = if (deleted) emptyList() else listOf(r.copy(on = false))
+            env.ready = true
+            e.replan()
+            assertEquals(emptyList<Run>(), e.state.runs())
+            assertEquals(1, e.state.occurrences(states = setOf(OccState.CANCELLED)).size)
+            assertEquals(0, env.sent.size)
+        }
+    }
+
+    /** A start-order problem next to a real one: not held as live, not recorded before ready, broken with both after. */
+    @Test fun aMixedStartOrderAndRealProblemIsBrokenOnceReady() = runBlocking {
+        val (env, e) = engine(routine("r1", agenda, mapOf("calendars" to Arg.Refs(listOf(work))), steps = listOf(StepCall("s1", Call("js:late/x")))))
+        env.refs = RefResolver.of()
+        env.ready = false
+        e.publish(agenda.key, listOf(Moment("ev1", t0 + 5 * min, attrs = mapOf("calendars" to listOf("c1")))))
+        assertEquals(emptyList<Run>(), e.state.runs())
+        assertEquals("not planned", 0, e.state.occurrences(states = setOf(OccState.PENDING)).size)
+        env.ready = true
+        e.replan()
+        assertEquals("trigger ref_gone:calendar,step:s1 provider_missing", e.state.runs().single().why)
+    }
+
+    /** An early fire whose thing ended before the providers were ready is not fired after. */
+    @Test fun anEndedEarlyFireIsDropped() = runBlocking {
+        val (env, e) = engine(routine("r1", soon))
+        env.ready = false
+        e.fire(soon.key, Fire("x", t0))
+        e.end(soon.key, "x")
+        env.catalog = withSoon; env.ready = true
+        e.replan()
+        assertEquals(0, env.sent.size)
+    }
+
+    /** Something held: the retry, or a real alarm before it. Once ready (the grace over too): the real alarm alone. */
+    @Test fun theHeldRetryIsTheMinWithRealAlarmsAndEndsAtReady() = runBlocking {
+        val held = routine("r1", arrived, steps = listOf(StepCall("s1", Call("js:late/x"))))
+        val (env, e) = engine(held, routine("r2", prayer))
+        env.ready = false
+        e.fire(arrived.key, Fire("home", t0))
+        e.publish(prayer.key, listOf(Moment("p", t0 + 5 * 60 * min)))
+        assertEquals("the retry before the real alarm", t0 + RoutineEngine.HELD_RETRY_MS, env.alarm)
+        e.publish(prayer.key, listOf(Moment("p", t0 + 5_000)))
+        assertEquals("a real alarm before the retry", t0 + 5_000, env.alarm)
+        e.publish(prayer.key, listOf(Moment("p", t0 + 5 * 60 * min)))
+        // The hub never gets ready: the grace ends it, the held one is judged and the real alarm stays.
+        env.ready = true; env.now = t0 + 3 * min
+        e.wake()
+        assertEquals(t0 + 5 * 60 * min, env.alarm)
+        e.replan()
+        assertEquals(listOf(RunEnd.BROKEN), e.state.runs().map { it.end })
+        assertEquals(t0 + 5 * 60 * min, env.alarm)
+    }
+
+    /** The registry refreshed and ready set in one step under the engine's lock: no broken run from a pass between. */
+    @Test fun providersReadyUnderTheLockJudgesWithTheNewRegistry() = runBlocking {
+        val (env, e) = engine(routine("r1", soon))
+        env.ready = false
+        e.fire(soon.key, Fire("x", t0))
+        e.providersReady { env.catalog = withSoon; env.ready = true }
+        assertEquals(listOf(RunEnd.FIRED), e.state.runs().map { it.end })
+        assertFalse(env.lines.any { "broken" in it })
+    }
+
+    /** A fire kept alone (its trigger not declared yet) sets the retry; at the retry's wake once ready it fires. */
+    @Test fun anEarlyFireAloneSetsTheRetryAndAWakeFiresIt() = runBlocking {
+        val (env, e) = engine(routine("r1", soon))
+        env.ready = false
+        e.fire(soon.key, Fire("x", t0))
+        assertEquals(t0 + RoutineEngine.HELD_RETRY_MS, env.alarm)
+        env.catalog = withSoon; env.ready = true; env.now = t0 + RoutineEngine.HELD_RETRY_MS
+        e.wake()
+        assertEquals(listOf(RunEnd.FIRED), e.state.runs().map { it.end })
+        assertNull(env.alarm)
     }
 
     private val work = Ref(RefKinds.CALENDAR, "c1", "Work")

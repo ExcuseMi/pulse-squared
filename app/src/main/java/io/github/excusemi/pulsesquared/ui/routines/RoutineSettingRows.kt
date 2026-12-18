@@ -184,10 +184,11 @@ fun SettingsPickerContent(
                     modifier = Modifier.weight(1f))
                 SwTextButton(stringResource(R.string.button_add), { often.forEach { onToggle(it.setting.id) } })
             }
-            // A new routine: made with the settings ticked.
-            if (onDone != null) SwButton(stringResource(R.string.nr_next), onDone, Modifier.testTag(SETTINGS_DONE_TAG), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
         }
-    })
+    }, footer = onDone?.let { done -> {
+        // A new routine: made with the settings ticked; the button stays in sight under the list.
+        SwButton(stringResource(R.string.nr_next), done, Modifier.fillMaxWidth().testTag(SETTINGS_DONE_TAG), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
+    } })
 }
 
 /**

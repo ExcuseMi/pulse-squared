@@ -64,9 +64,9 @@ object RoutinePlanner {
         val byRoutine = existing.groupBy { it.routine }
         val live = HashSet<String>()
         for (r in routines) {
-            val def = trigger(r.trigger.key) ?: continue
             if (!r.on || !works(r)) continue
             live += r.id
+            val def = trigger(r.trigger.key) ?: continue
             if (def.shape != Shape.MOMENT) continue
             val feed = feeds[def.key] ?: continue
             val mine = byRoutine[r.id].orEmpty().filter { it.trigger == def.key && it.watch == r.watch }

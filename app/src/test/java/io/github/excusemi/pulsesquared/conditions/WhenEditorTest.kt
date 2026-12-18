@@ -135,14 +135,20 @@ class WhenEditorTest {
 
     @Test fun thePickerOffersOnlyWhatTheFeatureMayUseAndNotTwice() {
         val hourly = WhenPicker.entries(WhenFeature.HOURLY_SIGNAL, weatherRows(), Rule(emptyList()))
-        assertEquals(listOf(ConditionKind.TIME, ConditionKind.DAYS, ConditionKind.FREE_DAY, ConditionKind.ASLEEP, ConditionKind.DND), hourly.filter { it.preset == null }.map { it.kind })
+        // A free day, asleep and Do Not Disturb as two picks each: as it is, and not.
+        assertEquals(listOf(ConditionKind.TIME, ConditionKind.DAYS, ConditionKind.FREE_DAY, ConditionKind.FREE_DAY, ConditionKind.ASLEEP, ConditionKind.ASLEEP,
+            ConditionKind.DND, ConditionKind.DND), hourly.filter { it.preset == null }.map { it.kind })
+        assertEquals(listOf(Mode.ONLY_WHEN, Mode.NOT_WHEN), hourly.filter { it.kind == ConditionKind.ASLEEP }.map { it.mode })
         val light = WhenPicker.entries(WhenFeature.AUTO_LIGHT, weatherRows(), Rule(emptyList()))
-        assertEquals(listOf(ConditionKind.TIME, ConditionKind.DAYS, ConditionKind.FREE_DAY, ConditionKind.DARK, ConditionKind.NIGHT_WINDOW, ConditionKind.ASLEEP,
-            ConditionKind.DRIVING, ConditionKind.IN_AREA), light.filter { it.preset == null }.map { it.kind })
+        // Day or night (sun) as two picks: by day, then at night.
+        assertEquals(listOf(ConditionKind.TIME, ConditionKind.DAYS, ConditionKind.FREE_DAY, ConditionKind.FREE_DAY, ConditionKind.DARK, ConditionKind.DARK, ConditionKind.NIGHT_WINDOW,
+            ConditionKind.ASLEEP, ConditionKind.ASLEEP, ConditionKind.DRIVING, ConditionKind.DRIVING, ConditionKind.IN_AREA), light.filter { it.preset == null }.map { it.kind })
+        assertEquals(listOf(WhenPicker.darkId(false), WhenPicker.darkId(true)), light.filter { it.kind == ConditionKind.DARK }.map { it.id })
         // Asleep and a fact of its own are set already; a place and a family may come again with another value.
         val rule = Rule(listOf(Condition.Asleep(Mode.NOT_WHEN), Condition.InArea("home"), Condition.Fact(rain(30)), Condition.Fact("js:weather/windy")))
         val ids = WhenPicker.entries(WhenFeature.ROUTINE, weatherRows(), rule).map { it.id }
         assertTrue(WhenPicker.kindId(ConditionKind.ASLEEP) !in ids)
+        assertTrue("nor its other way", WhenPicker.modeId(ConditionKind.ASLEEP, Mode.NOT_WHEN) !in ids)
         assertTrue(WhenPicker.factId("js:weather/windy") !in ids)
         assertTrue("place" in ids)
         assertTrue(WhenPicker.familyId(FactFamily.RAIN) in ids)

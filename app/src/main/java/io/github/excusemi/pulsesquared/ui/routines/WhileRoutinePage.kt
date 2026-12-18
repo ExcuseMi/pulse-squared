@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +95,7 @@ const val WHILE_OTHERWISE_TAG = "while-otherwise"
 const val WHILE_RULE_PAGE_TAG = "while-rule-page"
 const val WHILE_RULE_MORE_TAG = "while-rule-more"
 const val WHILE_RULE_REMOVE_TAG = "while-rule-remove"
+const val WHILE_DELETE_TAG = "while-delete"
 fun whileCaseTag(i: Int) = "while-case:$i"
 
 /** Rule [i] of the page open (-1: Otherwise). */
@@ -117,6 +119,7 @@ fun WhileRoutineContent(
     val r = ui.routine
     val t = catalogStrings()
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val switches = r.sets.filter { SettingsCatalog.find(it)?.control == Control.Switch }.toSet()
     SwScreen(io.github.excusemi.pulsesquared.routines.RoutineNames.shown(r, androidx.compose.ui.platform.LocalContext.current.resources), onBack = onBack, modifier = Modifier.testTag(WHILE_PAGE_TAG)) {
         ui.clash?.let { (s, other) ->
@@ -170,8 +173,13 @@ fun WhileRoutineContent(
                 SwListRow(stringResource(R.string.wr_last, io.github.excusemi.pulsesquared.ui.activity.activityTime(last.at)), Modifier.testTag(WHILE_LAST_TAG),
                     subtitle = lastText(ui, last), subtitleLines = 8)
             } },
-            { SwListRow(stringResource(R.string.bind_remove), icon = Icons.Filled.Close, onClick = onDelete) },
+            { SwListRow(stringResource(R.string.bind_remove), Modifier.testTag(WHILE_DELETE_TAG), icon = Icons.Filled.Close, onClick = { confirmDelete = true }) },
         ))
+    }
+    // Removing the routine asks first, as an event routine's Delete does.
+    if (confirmDelete) io.github.excusemi.pulsesquared.ui.design.SwDialog(stringResource(R.string.rp_delete_ask), { confirmDelete = false },
+        confirm = stringResource(R.string.rp_remove), onConfirm = { confirmDelete = false; onDelete() }, dismiss = stringResource(R.string.cancel)) {
+        Text(stringResource(R.string.rp_delete_body), style = MaterialTheme.typography.bodyMedium)
     }
     editing?.let { i ->
         if (i == OTHERWISE || i in r.cases.rules.indices) RulePage(ui, i, switches, onChange, onAddCaseTo) { editing = null }
@@ -187,6 +195,7 @@ private fun RulePage(ui: WhileRoutineUi, i: Int, switches: Set<String>, onChange
     val r = ui.routine
     val other = i == OTHERWISE
     var picking by rememberSaveable { mutableStateOf(false) }
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             SwScreen(if (other) stringResource(R.string.rules_otherwise) else caseName(ui, i), onBack = onBack, modifier = Modifier.testTag(WHILE_RULE_PAGE_TAG)) {
@@ -195,7 +204,7 @@ private fun RulePage(ui: WhileRoutineUi, i: Int, switches: Set<String>, onChange
                     SectionLabel(stringResource(R.string.wr_rule_when))
                     WhenEditor(ui.base.copy(choice = WhenChoice(on = true, custom = case.rule), now = null, state = null), onChange = { c ->
                         onChange(r.copy(cases = r.cases.set(i, case.copy(rule = c.custom ?: case.rule))))
-                    }, showNow = false)
+                    }, showNow = false, emptyText = R.string.wr_rule_empty)
                 }
                 SectionLabel(stringResource(R.string.wr_rule_then))
                 val values = if (other) r.cases.otherwise else r.cases.rules[i].value
@@ -215,13 +224,16 @@ private fun RulePage(ui: WhileRoutineUi, i: Int, switches: Set<String>, onChange
                 })
                 GroupCard(rows = rows)
                 if (!other) GroupCard(Modifier.padding(top = 8.dp), rows = listOf {
-                    SwListRow(stringResource(R.string.wr_rule_remove), Modifier.testTag(WHILE_RULE_REMOVE_TAG), icon = Icons.Filled.Close, onClick = {
-                        onBack()
-                        onChange(r.copy(cases = r.cases.remove(i)))
-                    })
+                    SwListRow(stringResource(R.string.wr_rule_remove), Modifier.testTag(WHILE_RULE_REMOVE_TAG), icon = Icons.Filled.Close, onClick = { confirmRemove = true })
                 })
             }
         }
+    }
+    // Removing a rule asks first; a single condition goes by its cross at once.
+    if (confirmRemove) io.github.excusemi.pulsesquared.ui.design.SwDialog(stringResource(R.string.wr_rule_remove_ask), { confirmRemove = false },
+        confirm = stringResource(R.string.rp_remove), onConfirm = { confirmRemove = false; onBack(); onChange(r.copy(cases = r.cases.remove(i))) },
+        dismiss = stringResource(R.string.cancel)) {
+        Text(stringResource(R.string.wr_rule_remove_body), style = MaterialTheme.typography.bodyMedium)
     }
     // The settings of the whole routine: one ticked here is set by every rule.
     if (picking) SettingsPickerSheet(ui.choices, r.sets, ui.owned, { sets ->

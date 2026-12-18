@@ -3,7 +3,7 @@
     <!-- Alternatives in a rule ("Or when"). -->
     <string name="when_or_join">"; or "</string>
     <string name="when_or_when">Or when</string>
-    <string name="when_add_or">Or in another case</string>
+    <string name="when_add_or">Or when something else holds</string>
     <string name="rules_add_another_when">Add another when</string>
 
     <!-- The newer conditions. -->
@@ -76,4 +76,5 @@
     <string name="rules_light_on">On</string>
     <string name="rules_light_off">Off</string>
     <string name="auto_no_rule">%1$s (no other rule applies)</string>
+    <string name="rules_l_night">When the watch records sleep</string>
 </resources>

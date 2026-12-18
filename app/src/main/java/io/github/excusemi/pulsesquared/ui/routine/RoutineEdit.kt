@@ -81,7 +81,8 @@ object RoutineEdit {
         return a == null || a.texts.all { it.isBlank() }
     }
 
-    fun addCondition(r: Routine, d: ConditionDef): Routine = r.copy(conditions = r.conditions + ConditionCall(Params.defaults(d.key, d.params)))
+    /** [d] added at the end; [not]: turned around (dark picked as by day). */
+    fun addCondition(r: Routine, d: ConditionDef, not: Boolean = false): Routine = r.copy(conditions = r.conditions + ConditionCall(Params.defaults(d.key, d.params), not = not))
 
     fun removeCondition(r: Routine, index: Int): Routine = r.copy(conditions = r.conditions.filterIndexed { i, _ -> i != index })
 

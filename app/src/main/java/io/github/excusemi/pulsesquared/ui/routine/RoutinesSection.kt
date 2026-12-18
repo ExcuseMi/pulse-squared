@@ -64,9 +64,9 @@ val TRIGGER_PICKER_TAGS = PickerTags("routine-triggers")
 val IDEAS_TAGS = PickerTags("routine-ideas")
 
 /**
- * The routines on the Routines page: a search field, the routines by group (a group closes; one that holds a
+ * The routines on the Routines page: a search field, New routine and Ideas, the routines by group (a group closes; one that holds a
  * routine that does not work says so in its header), each row its name or sentence, "Off" and dimmed when off,
- * "Doesn't work" or its next moment; then New routine, Ideas and Sent to the watch. The switch is on the routine's page.
+ * "Doesn't work" or its next moment; then Sent to the watch. The switch is on the routine's page.
  */
 @Composable
 fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: RoutineRowLinks, now: Long = System.currentTimeMillis(),
@@ -81,6 +81,11 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
     if (rows.size > 3) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true,
         placeholder = { Text(stringResource(R.string.rp_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
     if (rows.isEmpty()) InfoNote(stringResource(R.string.rp_none))
+    // New routine and Ideas at the top, under the search: apart from the groups, not part of the last one.
+    GroupCard(rows = listOf(
+        { SwListRow(stringResource(R.string.rp_new), Modifier.testTag(ROUTINES_NEW_TAG), subtitle = stringResource(R.string.rp_new_sub), icon = Icons.Filled.Add, onClick = { newOpen = true }) },
+        { SwListRow(stringResource(R.string.rp_ideas), Modifier.testTag(ROUTINES_IDEAS_TAG), subtitle = stringResource(R.string.rp_ideas_sub), icon = Icons.Filled.Lightbulb, onClick = { ideasOpen = true }) },
+    ))
     RoutineListing.groups(rows, query).forEach { g ->
         val open = query.isNotBlank() || g.group.id !in closed
         val name = say?.group(g.group) ?: g.group.id
@@ -110,8 +115,6 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
         }
     }
     GroupCard(rows = listOf(
-        { SwListRow(stringResource(R.string.rp_new), Modifier.testTag(ROUTINES_NEW_TAG), subtitle = stringResource(R.string.rp_new_sub), icon = Icons.Filled.Add, onClick = { newOpen = true }) },
-        { SwListRow(stringResource(R.string.rp_ideas), Modifier.testTag(ROUTINES_IDEAS_TAG), subtitle = stringResource(R.string.rp_ideas_sub), icon = Icons.Filled.Lightbulb, onClick = { ideasOpen = true }) },
         { SwListRow(stringResource(R.string.rp_sent), Modifier.testTag(ROUTINES_SENT_TAG), subtitle = stringResource(R.string.rp_sent_sub), icon = Icons.Filled.Watch, opens = true, onClick = links.sent) },
     ))
     if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }) { newOpen = false }
@@ -160,21 +163,60 @@ fun NewRoutineSheet(env: RoutinePageEnv, say: RoutineSay, onTrigger: (String) ->
     }
     val items = triggerItems(env, say)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        PickerList(stringResource(R.string.rp_pick_trigger), items, { onTrigger(it.id) }, TRIGGER_PICKER_TAGS, belowSearch = {
-            GroupCard(rows = listOf {
-                SwListRow(stringResource(R.string.rp_kind_while), Modifier.testTag(NEW_WHILE_TAG), subtitle = stringResource(R.string.rp_kind_while_sub), onClick = { settings = true })
-            })
+        val head = stringResource(R.string.rp_kind_while_head)
+        val title = stringResource(R.string.rp_kind_while)
+        val sub = stringResource(R.string.rp_kind_while_sub)
+        TriggerPicker(items, onTrigger, afterGroups = { query ->
+            // The other kind after all the starts, under a heading of its own; while searching only when it matches.
+            if (io.github.excusemi.pulsesquared.ui.design.Picker.search(listOf(PickItem(NEW_WHILE_TAG, title, sub, groupName = head)), query).isNotEmpty()) {
+                SectionLabel(head, Modifier.padding(top = 4.dp))
+                GroupCard(rows = listOf {
+                    SwListRow(title, Modifier.testTag(NEW_WHILE_TAG), subtitle = sub, onClick = { settings = true })
+                })
+            }
         })
     }
+}
+
+/**
+ * "What starts the routine?": the triggers by group, open, searchable; the Pulse Squared plugins not installed that add
+ * triggers after them, each with Get (a search for rain finds the weather plugin). [header]: a line above the search;
+ * [afterGroups]: drawn after them all, with the query.
+ */
+@Composable
+fun TriggerPicker(items: List<PickItem>, onTrigger: (String) -> Unit, header: (@Composable () -> Unit)? = null,
+    afterGroups: (@Composable (String) -> Unit)? = null) {
+    val getter = io.github.excusemi.pulsesquared.plugins.discover.rememberGetter()
+    val plugins = io.github.excusemi.pulsesquared.conditions.discoverItems(io.github.excusemi.pulsesquared.plugins.discover.DiscoverRole.TRIGGERS, getter)
+    PickerList(stringResource(R.string.rp_pick_trigger), items + plugins, { item ->
+        io.github.excusemi.pulsesquared.plugins.discover.Discover.pluginOf(item.id)?.let { getter.get(it); return@PickerList }
+        onTrigger(item.id)
+    }, TRIGGER_PICKER_TAGS, header = header, startOpen = true, afterGroups = afterGroups)
 }
 
 /** What a place without a default reads as in the trigger list ("When I arrive at ..."): nothing is picked there. */
 const val UNSET = "…"
 
-/** Every trigger as a pick: its name, its sentence with the defaults under it ([UNSET] where there is none), by group. */
-fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.catalog.triggers().sortedBy { it.group.ordinal }.map { t ->
-    PickItem(t.key, t.name, say.fill(Sentence.clause(t.sentence), t.params, io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)
-        .replaceFirstChar { it.uppercase() }, group = t.group.id, groupName = say.group(t.group))
+/**
+ * Every trigger as a pick: its name, "When" and its sentence with the defaults under it ([UNSET] where there is none),
+ * by group; a time of day first, under Time and days.
+ */
+fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.catalog.triggers().map { t ->
+    val time = t.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TIME_AT
+    PickItem(t.key, t.name, say.text(R.string.rp_when).format(say.fill(Sentence.clause(t.sentence), t.params,
+        io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)),
+        group = if (time) TIME_GROUP else t.group.id, groupName = if (time) say.text(R.string.when_g_time) else say.group(t.group))
+}.sortedBy { groupRank(it.group) }
+
+/** The pickers' own first groups (not a [io.github.excusemi.pulsesquared.routine.model.Group]): Time and days, You and the phone. */
+const val TIME_GROUP = "pick:time"
+const val YOU_GROUP = "pick:you"
+
+/** Where a picker group comes: Time and days, You and the phone, then the routines' groups in their order. */
+fun groupRank(id: String): Int = when (id) {
+    TIME_GROUP -> -2
+    YOU_GROUP -> -1
+    else -> io.github.excusemi.pulsesquared.routine.model.Group.of(id).ordinal
 }
 
 /**

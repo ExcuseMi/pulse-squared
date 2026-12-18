@@ -303,7 +303,7 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val items = triggerItems(f.env, say)
         val arrived = items.first { it.id == B.ARRIVED }
-        assertEquals("Ik aankom bij $UNSET", arrived.subtitle)
+        assertEquals("Als ik aankom bij $UNSET", arrived.subtitle)
         assertTrue(items.none { it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
     }
 }

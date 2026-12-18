@@ -404,7 +404,7 @@
     <string name="load_loading_history">Geschiedenis laden…</string>
     <!-- A long list to pick from: its search field. -->
     <string name="picker_search">Zoek</string>
-    <string name="picker_none">Niets gevonden</string>
+    <string name="picker_none">Niets gevonden. Probeer een ander woord of wis de zoekterm.</string>
     <string name="picker_selected">Gekozen</string>
     <string name="catalog_set_phone_almanac_location_title">Zonsopkomst en -ondergang hier</string>
     <string name="catalog_set_phone_almanac_location_subtitle">Stuurt bij elke sync de plek van de telefoon naar het horloge</string>
@@ -435,4 +435,5 @@
     <string name="location_off_title">Locatie staat uit</string>
     <string name="location_off_text">Android heeft Locatie nodig om het horloge via Bluetooth te vinden. Deze app gebruikt je locatie niet. Android vraagt erom.</string>
     <string name="location_off_open">Instellingen openen</string>
+    <string name="picker_done">Klaar</string>
 </resources>

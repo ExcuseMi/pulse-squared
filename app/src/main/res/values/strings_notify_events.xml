@@ -35,6 +35,7 @@
     <string name="notify_group_how">How the watch alerts</string>
     <string name="notify_how_calls">Calls</string>
     <string name="notify_how_notifications">Notifications</string>
+    <string name="notify_how_alerts_off">Watch alerts are off on Watch sound and vibration. Turn them on there to change these. Your choices are kept.</string>
     <string name="notify_how_note">The pattern sets how many times. This sets beep, vibration or both.</string>
     <string name="silent_mode_help">Silent mode on the watch (hold D for 3 seconds, an icon shows) overrides this: notifications only vibrate and the light stays off. The app can\'t see it.</string>
     <string name="silent_mode_app">The app\'s own version, on a schedule: Vibrate only during Do Not Disturb, or the Watch sound routine.</string>

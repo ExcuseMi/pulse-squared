@@ -16,6 +16,7 @@
     <string name="link_reconnecting">Opnieuw verbinden met het horloge…</string>
     <string name="link_lost">Horloge niet meer verbonden</string>
     <string name="find_phone_stop">Stop het bellen</string>
+    <string name="find_phone_stopped">Gestopt. De telefoon belt niet meer.</string>
     <string name="when_found_lift_phone_to_stop_ringing">Gevonden? Til de telefoon op om het bellen te stoppen</string>
     <string name="unable_to_get_default_sound_uri">Kan het standaardgeluid niet vinden</string>
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, dit toestel heeft geen Bluetooth. De app sluit…</string>

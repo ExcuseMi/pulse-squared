@@ -82,7 +82,11 @@ class ActionRunner @Inject constructor(
         when (state.button) {
             ConnectionButton.FROM_ACTION -> actionContainer.runActionsForActionButton(context, address)
             ConnectionButton.AUTOMATIC_SYNC -> actionContainer.runActionsForAutoTimeSetting(context, address)
-            ConnectionButton.FIND -> actionContainer.runActionFindPhone(context, address)
+            ConnectionButton.FIND -> {
+                // Waiting before the ring starts, so even a ring that fails at once is seen.
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(session) }
+                actionContainer.runActionFindPhone(context, address)
+            }
             ConnectionButton.NORMAL -> actionContainer.runActionForConnection(context, address)
             ConnectionButton.ALWAYS_CONNECTED -> actionContainer.runActionForAlwaysConnected(context, address)
             null -> Unit
@@ -121,4 +125,16 @@ class ActionRunner @Inject constructor(
             store.save(a, (store.load(a) ?: io.github.excusemi.pulsesquared.ui.time.HomeSnapshot()).copy(batteryLevel = level))
         }
     }
+}
+
+/**
+ * The Find phone screen of [session] (its watch's find phone button) leaves once the ring ends, by any path
+ * ([PhoneFinder.ended]); nothing when the session closes first.
+ */
+internal suspend fun leaveFindPhoneWhenRingEnds(session: Session, ended: kotlinx.coroutines.flow.Flow<Unit> = PhoneFinder.ended) {
+    val rang = kotlinx.coroutines.flow.merge(
+        ended.map { true },
+        session.state.filter { it.phase is SessionPhase.Closed }.map { false },
+    ).first()
+    if (rang) session.leaveFindPhone()
 }

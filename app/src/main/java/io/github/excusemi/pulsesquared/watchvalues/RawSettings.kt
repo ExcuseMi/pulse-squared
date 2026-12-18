@@ -77,6 +77,7 @@ class RawSettingsReader(
 
     suspend fun refresh(raw: RawRequester, codes: List<Int> = RawSettings.CODES) {
         sameWatch()
+        val forWatch = synchronized(hex) { readFor }
         val start = clock()
         for (code in codes) {
             if (busy() || clock() - start > BUDGET_MS) return
@@ -87,6 +88,8 @@ class RawSettingsReader(
             try {
                 val value = raw.request(code, REPLY_TIMEOUT_MS).firstNotNullOfOrNull { WatchDecoders.rawAnswer(it, code) }
                 synchronized(hex) {
+                    // Another watch came while the request waited: its answer is the old watch's, not kept.
+                    if (watch() != forWatch) return
                     if (value != null) {
                         hex[RawSettings.name(code)] = value
                         lastRead = clock()

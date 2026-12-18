@@ -43,9 +43,17 @@ object FolderPick {
  * snooze's, a heavy sleeper's next stretch and a ring again in the awake check alike. No Android in here.
  */
 object FolderRing {
-    /** [entries]: the folder's children, null when they cannot be read ([allowed]: its read permission is still held). */
-    fun pick(entries: List<FolderEntry>?, allowed: Boolean, order: FolderOrder, last: String?, random: Random = Random.Default): WakeUpFolder.Result {
-        if (entries == null) return WakeUpFolder.Result.Failed(if (allowed) WakeUpFolder.Problem.GONE else WakeUpFolder.Problem.NO_PERMISSION)
+    /**
+     * [entries]: the folder's children, null when they cannot be read ([allowed]: its read permission is still held;
+     * [slow]: the folder gave no answer in time).
+     */
+    fun pick(entries: List<FolderEntry>?, allowed: Boolean, order: FolderOrder, last: String?, random: Random = Random.Default,
+             slow: Boolean = false): WakeUpFolder.Result {
+        if (entries == null) return WakeUpFolder.Result.Failed(when {
+            slow -> WakeUpFolder.Problem.SLOW
+            allowed -> WakeUpFolder.Problem.GONE
+            else -> WakeUpFolder.Problem.NO_PERMISSION
+        })
         return FolderPick.choose(entries, order, last, random)?.let { WakeUpFolder.Result.Picked(it) }
             ?: WakeUpFolder.Result.Failed(WakeUpFolder.Problem.EMPTY)
     }
@@ -79,18 +87,23 @@ object FolderRing {
             (if (others > 0) ", nor the $others other " + (if (others == 1) "file" else "files") + " of it" else "") +
             ", " + if (played) "a phone tone plays instead" else "no tone either"
 
-    /** The ring's line when no file of [folder] could be picked. */
-    fun problemLine(folder: String, problem: WakeUpFolder.Problem): String = "Wake-up: the folder $folder " + when (problem) {
+    /** The ring's line when no file of [folder] could be picked ([listMillis]: how long its listing could take). */
+    fun problemLine(folder: String, problem: WakeUpFolder.Problem, listMillis: Long = RingOpen.LIST_MILLIS): String =
+        "Wake-up: the folder $folder " + problemWords(problem, listMillis) + ", a phone tone plays instead"
+
+    /** Why no file of a folder could be picked, after "the folder X". */
+    fun problemWords(problem: WakeUpFolder.Problem, listMillis: Long): String = when (problem) {
         WakeUpFolder.Problem.EMPTY -> "holds no audio files"
         WakeUpFolder.Problem.GONE -> "cannot be read (moved or deleted)"
         WakeUpFolder.Problem.NO_PERMISSION -> "is no longer allowed"
-    } + ", a phone tone plays instead"
+        WakeUpFolder.Problem.SLOW -> "gave no answer within ${(listMillis + 999) / 1_000} s"
+    }
 }
 
 /** The chosen folder as Android gives it (a document tree with a lasting read permission). */
 object WakeUpFolder {
     /** Why no file of the folder could be picked. */
-    enum class Problem { NO_PERMISSION, GONE, EMPTY }
+    enum class Problem { NO_PERMISSION, GONE, EMPTY, SLOW }
 
     sealed interface Result {
         data class Picked(val entry: FolderEntry) : Result

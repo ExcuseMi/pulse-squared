@@ -3,6 +3,7 @@ package io.github.excusemi.pulsesquared.wakeup
 import java.time.Duration
 import java.time.Instant
 import kotlin.random.Random
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -25,7 +26,7 @@ class WakeUpRingTest {
         var playing: String? = null
         var gentle = false
         var full = false
-        override fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): RingPlayer.Started {
+        override suspend fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): RingPlayer.Started {
             stop()
             this.gentle = gentle
             this.full = full
@@ -49,7 +50,7 @@ class WakeUpRingTest {
             if (k == key) return
             ring.stop()
             if (s is WakeState.Ringing) {
-                val r = ring.start(s, WakeUpRing.Sound("content://tree/songs", false, WakeUpRing.Folder("Songs", order, entries, true, last), 0))
+                val r = runBlocking { ring.start(s, WakeUpRing.Sound("content://tree/songs", false, WakeUpRing.Folder("Songs", order, entries, true, last), 0)) }
                 r.folderFile?.let { last = it }
             }
             key = k
@@ -152,7 +153,7 @@ class WakeUpRingTest {
         val player = FakePlayer(broken = setOf("content://media/tone/7"))
         val lines = mutableListOf<String>()
         val ring = WakeUpRing(player, { lines += it })
-        repeat(2) { ring.start(WakeState.Ringing(alarm, min(it.toLong()), sum, 0), WakeUpRing.Sound("content://media/tone/7", false, null, 60)) }
+        repeat(2) { runBlocking { ring.start(WakeState.Ringing(alarm, min(it.toLong()), sum, 0), WakeUpRing.Sound("content://media/tone/7", false, null, 60)) } }
         assertEquals(List(2) { "Wake-up: the chosen sound tone could not be played (IOException: Prepare failed), a phone tone plays instead" }, lines)
         assertFalse(lines.any { it.contains("no tone") })
     }

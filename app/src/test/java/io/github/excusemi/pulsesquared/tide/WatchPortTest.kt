@@ -27,7 +27,7 @@ class WatchPortTest {
         // A beach a few km west of Oostende.
         val near = TidePorts.nearest(51.20, 2.84, stations)!!
         assertEquals("Oostende", near.station.name)
-        assertEquals(Nearest.Station("Oostende", near.km.toInt()), TidePorts.nearestLine(near, 51.28, 3.0))
+        assertEquals(Nearest.Station("Oostende", near.km), TidePorts.nearestLine(near, 51.28, 3.0))
         assertEquals("Zeebrugge", TidePorts.nearest(51.33, 3.18, stations)!!.station.name)
         assertEquals("Dover", TidePorts.nearest(51.12, 1.31, stations)!!.station.name)
     }

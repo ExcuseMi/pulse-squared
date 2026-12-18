@@ -56,6 +56,9 @@ class LcdScreenTest {
     @Test fun batteryGaugeHasTheWatchsSixLevels() {
         // The H5600's steps as kept: HIGH 100, 4 bars 83 .. 1 bar 33, LOW 17, CHG 0 (shown as LOW).
         assertEquals(listOf(0, 0, 1, 2, 3, 4, 5, 5), listOf(null, 100, 83, 67, 50, 33, 17, 0).map { LcdScreens.batteryLevel(it) })
+        // A battery never read is the empty frame, not HIGH.
+        assertEquals(LcdFont.BAT, LcdScreens.batteryMark(null))
+        assertEquals(LcdFont.BATTERY[0], LcdScreens.batteryMark(100))
     }
 
     @Test fun sunTimesAsTheTopRowWritesThem() {

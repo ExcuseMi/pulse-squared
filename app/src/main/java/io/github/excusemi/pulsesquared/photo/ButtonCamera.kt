@@ -59,8 +59,9 @@ object ButtonCamera {
             PhotoPress.NO_PERMISSION -> {
                 AppLog.log(LogSource.App, "Watch button: photo not taken: no camera permission")
                 runCatching {
+                    val r = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
                     io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
-                        c.getString(R.string.photo_buzz_failed), c.getString(R.string.photo_action))
+                        r.getString(R.string.photo_buzz_failed), r.getString(R.string.photo_action))
                 }
                 error("no camera permission")
             }
@@ -93,8 +94,9 @@ object ButtonCamera {
         AppLog.log(LogSource.App, if (ok) "Watch button: photo saved to the gallery" else "Watch button: photo not saved: ${why ?: "unknown"}")
         val t = target ?: return
         runCatching {
+            val r = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c.applicationContext)
             io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c.applicationContext, t, ok,
-                c.getString(if (ok) R.string.photo_buzz_saved else R.string.photo_buzz_failed), c.getString(R.string.photo_action))
+                r.getString(if (ok) R.string.photo_buzz_saved else R.string.photo_buzz_failed), r.getString(R.string.photo_action))
         }
     }
 }

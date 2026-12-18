@@ -32,7 +32,10 @@ object PhoneSilence {
             if (watchReachable) "the watch buzz goes on" else "and no watch is connected: nothing can be heard"
 }
 
-/** Owns the phone sound and vibration for one ringing session. Call on the main thread. */
+/**
+ * Owns the phone sound and vibration for one ringing session. Call on the main thread; the sound itself is opened off
+ * it ([RingOpen]), the vibration starts before.
+ */
 class WakeUpAudio(context: Context) : RingPlayer {
     private val app = context.applicationContext
     private val audio = app.getSystemService(AudioManager::class.java)
@@ -48,6 +51,10 @@ class WakeUpAudio(context: Context) : RingPlayer {
     private var fadeMillis = FADE_MILLIS
     private var gainLimit = 1f
     private var hushed = false
+    /** Counts the starts and stops: a start whose sound opened after a later stop leaves it silent. */
+    private var sessions = 0
+    /** The alarm vibration runs ([vibrate]). */
+    private var vibrating = false
     private var hushedAt = 0L
     private val ramp = object : Runnable {
         override fun run() {
@@ -73,30 +80,41 @@ class WakeUpAudio(context: Context) : RingPlayer {
      * [test]: the sound test on the settings page, the same sound and fallbacks at the alarm volume as it is set, at
      * once, without vibration and without raising the volume.
      */
-    fun start(sound: String?, gentle: Boolean = false, full: Boolean = false, fadeMillis: Long = FADE_MILLIS, test: Boolean = false): Boolean {
+    suspend fun start(sound: String?, gentle: Boolean = false, full: Boolean = false, fadeMillis: Long = FADE_MILLIS, test: Boolean = false): Boolean {
         val started = play(listOfNotNull(sound), gentle, full, fadeMillis, test)
         soundFailed = sound != null && started.sound != sound
         return started.sound != null
     }
 
     /** A ring: the first of [sounds] that can be played (a folder's files in turn), else the phone's alarm tones. */
-    override fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): RingPlayer.Started {
+    override suspend fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): RingPlayer.Started {
         val started = play(sounds, gentle, full, fadeMillis, test = false)
         soundFailed = sounds.isNotEmpty() && started.sound !in sounds
         return started
     }
 
-    private fun play(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long, test: Boolean): RingPlayer.Started {
-        stop()
+    /**
+     * Starts the alarm vibration now, before any sound is opened; nothing when it runs already. [stop] ends it; a hush
+     * does not.
+     */
+    fun vibrate() {
+        if (vibrating) return
+        vibrating = true
+        runCatching { vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 500, 600, 1300), 0), attributes) }
+    }
+
+    private suspend fun play(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long, test: Boolean): RingPlayer.Started {
+        // What sounded stops; a vibration started for this ring ([vibrate]) goes on, the sound test has none.
+        halt(vibration = test)
+        val session = ++sessions
         hushed = false
         soundFailed = false
         this.fadeMillis = if (full || test) 0 else fadeMillis.coerceAtLeast(0)
         gainLimit = if (gentle && !test) GENTLE else 1f
-        if (!test) runCatching { vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 600, 500, 600, 1300), 0), attributes) }
+        if (!test) vibrate()
         val tones = listOfNotNull(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).map { it.toString() }
-        val candidates = (sounds + tones).distinct()
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attributes).setOnAudioFocusChangeListener { }.build()
         runCatching { audio.requestAudioFocus(request) }
@@ -110,29 +128,41 @@ class WakeUpAudio(context: Context) : RingPlayer {
             raisedVolume = floor
             runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, floor, 0) }
         }
-        val failed = linkedMapOf<String, String>()
-        for (uri in candidates) {
-            val candidate = MediaPlayer()
-            try {
-                candidate.setAudioAttributes(attributes)
-                candidate.setDataSource(app, Uri.parse(uri))
-                candidate.isLooping = true
-                candidate.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
-                candidate.prepare()
-                val first = wakeUpGain(0, this.fadeMillis) * gainLimit
-                candidate.setVolume(first, first)
-                candidate.start()
-                player = candidate
-                startedAt = SystemClock.elapsedRealtime()
-                handler.postDelayed(ramp, 1_000)
-                return RingPlayer.Started(uri, failed)
-            } catch (e: Exception) {
-                candidate.release()
-                if (uri in sounds) failed[uri] = (e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")).take(160)
+        // The sounds open off the main thread, each within a deadline, so a slow or cloud file falls back quickly.
+        val opened = RingOpen.first(sounds, tones - sounds.toSet(), open = { uri ->
+            MediaPlayer().also { candidate ->
+                try {
+                    candidate.setAudioAttributes(attributes)
+                    candidate.setDataSource(app, Uri.parse(uri))
+                    candidate.isLooping = true
+                    candidate.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
+                    candidate.prepare()
+                } catch (e: Exception) {
+                    candidate.release()
+                    throw e
+                }
             }
+        }, use = { candidate ->
+            if (session != sessions) return@first
+            // A hush that came while the sound was opening holds: it starts silent.
+            val first = if (hushed) 0f else wakeUpGain(0, this.fadeMillis) * gainLimit
+            candidate.setVolume(first, first)
+            candidate.start()
+        }, release = { it.release() })
+        val candidate = opened.player
+        if (session != sessions) {
+            // Stopped while the sound was opening: it must not play on.
+            candidate?.let { runCatching { it.stop() }; it.release() }
+            return RingPlayer.Started(null, opened.failed)
+        }
+        if (candidate != null && opened.uri != null) {
+            player = candidate
+            startedAt = SystemClock.elapsedRealtime()
+            if (hushed) hushedAt = startedAt else handler.postDelayed(ramp, 1_000)
+            return RingPlayer.Started(opened.uri, opened.failed)
         }
         restoreAudio()
-        return RingPlayer.Started(null, failed)
+        return RingPlayer.Started(null, opened.failed)
     }
 
     companion object {
@@ -147,26 +177,35 @@ class WakeUpAudio(context: Context) : RingPlayer {
      * from there.
      */
     fun hush(on: Boolean) {
-        val active = player ?: return
         if (on == hushed) return
         hushed = on
+        // While the sound is still opening, the hush is kept and the sound starts silent.
+        val active = player
         if (on) {
             handler.removeCallbacks(ramp)
             hushedAt = SystemClock.elapsedRealtime()
-            runCatching { active.setVolume(0f, 0f) }
+            active?.let { runCatching { it.setVolume(0f, 0f) } }
         } else {
+            if (active == null) return
             startedAt += SystemClock.elapsedRealtime() - hushedAt
             handler.removeCallbacks(ramp)
             handler.post(ramp)
         }
     }
 
-    override fun stop() {
+    override fun stop() = halt(vibration = true)
+
+    /** Stops the sound, and the vibration when [vibration]. */
+    private fun halt(vibration: Boolean) {
+        sessions++
         hushed = false
         handler.removeCallbacks(ramp)
         player?.let { runCatching { it.stop() }; it.release() }
         player = null
-        runCatching { vibrator.cancel() }
+        if (vibration) {
+            vibrating = false
+            runCatching { vibrator.cancel() }
+        }
         restoreAudio()
     }
 

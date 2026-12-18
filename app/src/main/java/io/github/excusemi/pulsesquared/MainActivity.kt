@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
             // The watch drawings' LCD shows the phone's time (screenshots and previews leave it unset: a fixed time).
             CompositionLocalProvider(
                 LocalWatchFeatureManager provides watchFeatureManager,
-                io.github.excusemi.pulsesquared.ui.devices.LocalLcdClock provides java.time.Clock.systemDefaultZone(),
+                io.github.excusemi.pulsesquared.ui.devices.LocalLcdClock provides io.github.excusemi.pulsesquared.ui.devices.PhoneClock,
             ) {
                 PulseSquaredTheme {
                     var isInitialized by remember { mutableStateOf(false) }

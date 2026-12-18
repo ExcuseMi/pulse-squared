@@ -232,9 +232,17 @@ class TideViewModel @Inject constructor(
             } catch (t: Throwable) {
                 context.getString(R.string.tide_msg_failed, what, t.message ?: t.javaClass.simpleName)
             }
-            readAll(text)
+            // Nothing done (the watch was busy): no note, and the "talking to the watch" line goes too.
+            val shown = afterRun(text)
+            if (shown == null) _ui.update { it.copy(message = null) }
+            readAll(shown)
         }
     }
 
     private fun nameKey(n: Int) = "tide_point_name_$n"
+
+    companion object {
+        /** The page's note after a run: a blank result (nothing was done) is no note. */
+        internal fun afterRun(text: String): String? = text.ifBlank { null }
+    }
 }

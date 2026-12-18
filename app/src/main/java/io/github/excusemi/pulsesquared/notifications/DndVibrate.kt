@@ -55,6 +55,9 @@ object DndVibrate {
     fun state(store: WatchStore, watch: String): DndVibrateState =
         store.get(watch, STATE)?.value?.let { runCatching { gson.fromJson(it, DndVibrateState::class.java) }.getOrNull() } ?: DndVibrateState()
 
+    /** True while [st] holds the watch's sound Off (written here, put back when Do Not Disturb ends). */
+    fun holdsSoundOff(st: DndVibrateState): Boolean = st.quiet && st.written?.get(SOUND) == WatchSound.OFF
+
     fun saveState(store: WatchStore, watch: String, s: DndVibrateState) {
         if (s == DndVibrateState()) store.delete(watch, STATE) else store.put(watch, STATE, gson.toJson(s))
     }

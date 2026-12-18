@@ -164,8 +164,11 @@ class WatchModesViewModel @Inject constructor(
         _ui.update { it.copy(connected = connected) }
         kept()
         if (connected) refresh()
-        viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting()) } } } }
+        // One collector for the view model's life: open runs again at each reconnect.
+        if (follows == null) follows = viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting()) } } } }
     }
+
+    private var follows: kotlinx.coroutines.Job? = null
 
     fun refresh() = viewModelScope.launch {
         _ui.update { it.copy(reading = true) }

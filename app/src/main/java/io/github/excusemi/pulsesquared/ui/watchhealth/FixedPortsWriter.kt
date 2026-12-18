@@ -85,7 +85,7 @@ class FixedPortsWriter @Inject constructor(
                         if (!port.lastOk) { ok = false; lines += line }
                     }
                 }
-                is SlotWrite.UserPoint -> if (!writePoint(w)) { ok = false; lines += context.getString(R.string.tide_fixed_point_failed, w.n + 1, w.station.name) }
+                is SlotWrite.UserPoint -> if (!writePoint(w)) { ok = false; lines += context.getString(R.string.tide_fixed_point_failed, w.n + 1) }
             }
         }
         if (picks.getOrNull(active - 1) != null) {
@@ -128,7 +128,7 @@ class FixedPortsWriter @Inject constructor(
     suspend fun autoPointsIfDue(here: Place?, stations: List<TideStation>, setting: TideSettingCodec.Setting?): String? {
         if (!autoPointsDue(here, stations, setting) || access.isBusy || nightHolds(auto = true)) return null
         val picks = autoPicks(here, stations)
-        Timber.i("Tide automatic ports: ${picks.mapIndexed { i, s -> "${i + 1} ${s?.name ?: "-"}" }.joinToString()}")
+        Timber.i(autoPortsLog(picks))
         return writePoints(picks, io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_auto_points_what), R.string.tide_auto_points_done, R.string.tide_auto_points_skipped)
     }
 
@@ -148,12 +148,12 @@ class FixedPortsWriter @Inject constructor(
                     io.github.excusemi.pulsesquared.providers.core.ContentRequest(
                         watch, io.github.excusemi.pulsesquared.providers.core.ContentSlot(io.github.excusemi.pulsesquared.providers.core.SlotKind.TIDE_PORT, w.n + 1),
                         io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.TIDE, "Tide", w.station.name,
-                        EventText.whatWords(what, io.github.excusemi.pulsesquared.ui.recent.ResWords(context)), EventText.whatWords(what, io.github.excusemi.pulsesquared.log.Words.English)),
+                        EventText.whatWords(what, io.github.excusemi.pulsesquared.ui.recent.ResWords(context)), EventText.whatWords(what, io.github.excusemi.pulsesquared.log.Words.English), logValue = ""),
                 ) { if (writePoint(w)) io.github.excusemi.pulsesquared.catalog.WriteOutcome.Done else io.github.excusemi.pulsesquared.catalog.WriteOutcome.Failed(io.github.excusemi.pulsesquared.providers.core.ContentWriter.NOT_WRITTEN) }
                 if (r is io.github.excusemi.pulsesquared.providers.core.ContentResult.Skipped) { skipped += w.n + 1; continue }
                 if (r.end != io.github.excusemi.pulsesquared.providers.core.ContentEnd.WRITTEN) ok = false
             }
-            Timber.i("Tide own points: high tides written for ${writes.map { "${it.n + 1} ${it.station.name}" }} (skipped ports $skipped)")
+            Timber.i(ownPointsLog(writes.map { it.n + 1 }, skipped))
             val line = if (skipped.isEmpty()) context.getString(done) else context.getString(skippedText, skipped.joinToString())
             ok to line
         }
@@ -196,5 +196,15 @@ class FixedPortsWriter @Inject constructor(
         }
         request?.let { runCatching { Events.result(it, if (ok) Outcome(OutcomeStatus.OK) else Outcome(OutcomeStatus.FAILED, why = line)) } }
         return line
+    }
+
+    companion object {
+        /** The App log line of the automatic picks: the ports filled, never the stations' names (they place the phone). */
+        internal fun autoPortsLog(picks: List<TideStation?>): String =
+            "Tide automatic ports: ${picks.count { it != null }} picked (ports ${picks.mapIndexedNotNull { i, s -> s?.let { i + 1 } }.joinToString()})" // matched, not shown: the App log line's words
+
+        /** The App log line of the own points written: port numbers only. */
+        internal fun ownPointsLog(written: List<Int>, skipped: List<Int>): String =
+            "Tide own points: high tides written for ports $written (skipped ports $skipped)" // matched, not shown: the App log line's words
     }
 }

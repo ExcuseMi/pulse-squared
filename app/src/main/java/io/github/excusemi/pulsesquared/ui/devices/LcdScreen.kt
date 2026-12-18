@@ -152,6 +152,9 @@ object LcdScreens {
     /** The 3586's six battery levels (the guide's charge table): HIGH, 4 to 1 bars, LOW (CHG shows as LOW), by the watch's own step. */
     fun batteryLevel(percent: Int?): Int = (io.github.excusemi.pulsesquared.battery.BatteryScale.HIGH - io.github.excusemi.pulsesquared.battery.BatteryScale.step(percent ?: 100)).coerceIn(0, 5)
 
+    /** The battery gauge for [percent]; a level never read is the empty frame, not a full gauge. */
+    fun batteryMark(percent: Int?): Mark = if (percent == null) LcdFont.BAT else LcdFont.BATTERY[batteryLevel(percent)]
+
     /** A sun time as the top row writes it: "5:28" (12 hour, with the P mark after noon) or "20:30". */
     fun sunText(t: LocalTime, twelveHour: Boolean): Pair<String, Boolean> {
         val h = if (twelveHour) (t.hour % 12).let { if (it == 0) 12 else it } else t.hour
@@ -199,7 +202,7 @@ object LcdScreens {
         digitsRight(LcdFont.DATE, blank2(a) + blank2(b), intArrayOf(89, 102, 129, 142), 48)
         glyph(LcdFont.DATE.getValue('/'), 106, 48)
         lettersRight(t.weekday3, 139, 65)
-        mark(LcdFont.BATTERY[batteryLevel(info.battery)])
+        mark(batteryMark(info.battery))
         if (info.snooze) mark(LcdFont.SNZ)
         if (info.alarm) mark(LcdFont.ALM)
         if (info.bluetooth) mark(LcdFont.BT)
@@ -226,7 +229,7 @@ object LcdScreens {
         listOf(d[0] to 39, d[1] to 69).forEach { (n, right) -> if (n >= 0) LcdFont.BIG.getValue('0' + n).let { glyph(it, right - 2 * it.w + 1, y, 2) } }
         glyph(LcdFont.COLON.g, 72, y + 10, 2)
         listOf(d[2] to 82, d[3] to 112).forEach { (n, left) -> glyph(LcdFont.BIG.getValue('0' + n), left, y, 2) }
-        glyph(LcdFont.BATTERY[batteryLevel(info.battery)].g, 3, 72)
+        glyph(batteryMark(info.battery).g, 3, 72)
         if (info.snooze) glyph(LcdFont.SNZ.g, 34, 72)
         if (info.alarm) glyph(LcdFont.ALM.g, 34, 78)
         if (info.bluetooth) glyph(LcdFont.BT.g, 55, 73)

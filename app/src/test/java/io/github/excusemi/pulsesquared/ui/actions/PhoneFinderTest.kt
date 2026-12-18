@@ -12,6 +12,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlinx.coroutines.launch
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowMediaPlayer
@@ -50,6 +51,22 @@ class PhoneFinderTest {
         assertFalse(PhoneFinder.hasPlayer)
         // The volume the phone had before the first ring, not the maximum the second one would have found.
         assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    /** Every end of a ring is told (the Find phone screen leaves on it): Stop, and a failed start. */
+    @Test fun theEndOfARingIsTold() = kotlinx.coroutines.runBlocking {
+        val ends = mutableListOf<Unit>()
+        val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { PhoneFinder.ended.collect { ends += it } }
+        PhoneFinder.ring(context)
+        assertEquals(0, ends.size)
+        PhoneFinder.stop(context)
+        kotlinx.coroutines.yield()
+        assertEquals(1, ends.size)
+        PhoneFinder.newPlayer = { object : MediaPlayer() { override fun prepare() { throw java.io.IOException("no sound") } } }
+        assertTrue(PhoneFinder.ring(context).isFailure)
+        kotlinx.coroutines.yield()
+        assertEquals(2, ends.size)
+        job.cancel()
     }
 
     @Test fun afterAStopANewRingStartsAgain() {

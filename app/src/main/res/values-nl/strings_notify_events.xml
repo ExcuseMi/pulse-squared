@@ -35,6 +35,7 @@
     <string name="notify_group_how">Hoe het horloge waarschuwt</string>
     <string name="notify_how_calls">Oproepen</string>
     <string name="notify_how_notifications">Meldingen</string>
+    <string name="notify_how_alerts_off">Waarschuwingen op het horloge staan uit bij Geluid en trillen van het horloge. Zet ze daar aan om dit te wijzigen. Je keuzes blijven bewaard.</string>
     <string name="notify_how_note">Het patroon bepaalt hoe vaak. Dit bepaalt piepen, trillen of beide.</string>
     <string name="silent_mode_help">Stille modus op het horloge (houd D 3 seconden ingedrukt, er verschijnt een icoon) gaat hiervoor: meldingen trillen alleen en het licht blijft uit. De app kan dat niet zien.</string>
     <string name="silent_mode_app">De eigen versie van de app, op een schema: Tijdens Niet storen alleen trillen, of de routine Horlogegeluid.</string>

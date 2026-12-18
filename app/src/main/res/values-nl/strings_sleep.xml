@@ -62,6 +62,9 @@
     </plurals>
     <string name="sleep_auto_window_alarm">De uren eindigen na je wekker van %1$s.</string>
     <string name="sleep_auto_window_row">Automatisch ingesteld</string>
+    <string name="sleep_auto_window_row_kept">Automatisch ingesteld. Het plan voor vannacht is %1$s, dichtbij genoeg: het horloge houdt zijn tijd.</string>
+    <string name="sleep_auto_window_row_not_on_watch">Automatisch ingesteld. Gepland %1$s, nog niet op het horloge.</string>
+    <string name="sleep_auto_window_row_not_read">Automatisch ingesteld. Gepland, nog niet van het horloge gelezen.</string>
     <string name="sleep_auto_window_waiting">Wacht op een middag met minstens 3 bekende nachten</string>
     <string name="sleep_hrv_per_night">Hartslagvariabiliteit per nacht</string>
     <string name="sleep_hrv_status_within">Laatste 7 nachten: binnen je normale bereik</string>

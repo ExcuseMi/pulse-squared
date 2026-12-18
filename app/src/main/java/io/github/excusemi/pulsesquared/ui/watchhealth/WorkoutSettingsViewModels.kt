@@ -283,7 +283,7 @@ class WorkoutActivityViewModel @Inject constructor(
     }
 
     private suspend fun writeName(n: Int, name: String) {
-        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Timer names: timer $n picked \"${name.ifEmpty { TimerNameCodec.default(n) }}\"")
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Timer names: timer $n picked ${TimerNames.logName(n, name)}")
         val was = _ui.value.timerNames[n]
         val out = runCatching { queue.changeValue(TimerNames.queueId(n), name, was) }.getOrElse { WriteOutcome.Failed(it.message ?: "") }
         val back = if (out == WriteOutcome.Waiting) null else TimerNames.read(access, n)

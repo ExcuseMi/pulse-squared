@@ -86,6 +86,17 @@ data class LcdTime(
 }
 
 /**
+ * The phone's clock in the zone the phone has now: [Clock.systemDefaultZone] keeps the zone of the moment it was made,
+ * so a drawing made before a trip would stay in the old zone (review 12-18 slice 13 M3).
+ */
+object PhoneClock : Clock() {
+    override fun getZone(): java.time.ZoneId = java.time.ZoneId.systemDefault()
+    override fun withZone(zone: java.time.ZoneId): Clock = Clock.system(zone)
+    override fun instant(): java.time.Instant = java.time.Instant.now()
+    override fun millis(): Long = System.currentTimeMillis()
+}
+
+/**
  * The clock the LCD of a large drawing reads. Null (the default: previews, screenshots, tests) shows [LcdTime.Sample],
  * still; the app provides the phone's clock, and a test may provide a fixed one.
  */

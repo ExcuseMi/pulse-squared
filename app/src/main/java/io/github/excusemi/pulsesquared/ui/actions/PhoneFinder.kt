@@ -46,6 +46,11 @@ object PhoneFinder {
     /** True while the phone rings (a short-link watch's find phone visit lets the watch go when it stops). */
     val ringing: kotlinx.coroutines.flow.StateFlow<Boolean> = _ringing
 
+    private val _ended = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** Each time a ring ends, by any path (lifted, Stop, 30 seconds, the link, a failed start). No replay. */
+    val ended: kotlinx.coroutines.flow.SharedFlow<Unit> = _ended
+
     /**
      * Rings the phone until it is lifted, 30 seconds pass, or [session] closes.
      *
@@ -266,6 +271,7 @@ object PhoneFinder {
 
         state = State() // Reset state
         _ringing.value = false
+        _ended.tryEmit(Unit)
         Timber.d("PhoneFinder: Ringing stopped and state reset")
     }
 

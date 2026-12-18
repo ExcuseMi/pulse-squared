@@ -176,6 +176,19 @@ class Session(
         }
     }
 
+    /**
+     * The phone stopped ringing: a session the watch's find phone button opened (the Find phone screen) moves on to
+     * the main screens, so neither the app nor a relaunch stays on a finished Find phone screen. Others are unchanged.
+     */
+    fun leaveFindPhone() {
+        updateIfActive {
+            val phase = it.phase
+            if (it.button == ConnectionButton.FIND && phase is SessionPhase.Ready && phase.entryReason == EntryReason.CONTENT_SELECTOR)
+                it.copy(phase = SessionPhase.Ready(EntryReason.NORMAL))
+            else it
+        }
+    }
+
     /** The watch asked the app to run its actions ("RunActions"). Only meaningful while Ready. */
     fun beginRunActions() {
         updateIfActive {

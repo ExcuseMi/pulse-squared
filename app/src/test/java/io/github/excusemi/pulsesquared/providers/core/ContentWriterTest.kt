@@ -111,6 +111,15 @@ class ContentWriterTest {
         assertTrue(log.any { it.contains("tide port 2 steps by Tide: waits: the watch asks not to be changed") })
     }
 
+    @Test fun aValueThatNamesAPlaceIsLeftOutOfTheLog() = runBlocking {
+        val r = ContentRequest(w, ContentSlot(SlotKind.TIDE_PORT, 2), tide.id, tide.name, "Oostende", "nearest", logValue = "")
+        writer.write(r) { WriteOutcome.Done }
+        assertTrue(log.last(), log.last().contains("tide port 2 by Tide: written"))
+        assertFalse(log.any { it.contains("Oostende") })
+        // The slot page keeps the name.
+        assertEquals("Oostende", store.last(w)[r.slot.id]?.value)
+    }
+
     @Test fun aPluginThatSetTheFaceBeforeKeepsDoingSoWhileTheBuiltInIsOff() {
         val legacy = PluginProviders.content(emptyList(), implicit = true)
         assertEquals(setOf(SlotKind.FACE, SlotKind.CUSTOM_ITEM), legacy.single().kinds)

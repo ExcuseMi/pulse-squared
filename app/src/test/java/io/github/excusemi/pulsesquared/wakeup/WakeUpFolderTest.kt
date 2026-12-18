@@ -91,6 +91,8 @@ class WakeUpFolderTest {
         assertEquals(null to "Wake-up: the folder Alarms holds no audio files, a phone tone plays instead", ring(emptyList(), FolderOrder.RANDOM, "x.mp3", Random(1)))
         assertEquals(WakeUpFolder.Result.Failed(WakeUpFolder.Problem.GONE), FolderRing.pick(null, allowed = true, FolderOrder.RANDOM, null))
         assertEquals(WakeUpFolder.Result.Failed(WakeUpFolder.Problem.NO_PERMISSION), FolderRing.pick(null, allowed = false, FolderOrder.RANDOM, null))
+        assertEquals(WakeUpFolder.Result.Failed(WakeUpFolder.Problem.SLOW), FolderRing.pick(null, allowed = true, FolderOrder.RANDOM, null, slow = true))
+        assertEquals("Wake-up: the folder Alarms gave no answer within 4 s, a phone tone plays instead", FolderRing.problemLine("Alarms", WakeUpFolder.Problem.SLOW))
         assertEquals("Wake-up: 'b.ogg' from the folder Alarms could not be played (IOException), nor the 2 other files of it, a phone tone plays instead",
             FolderRing.failedLine("b.ogg", "IOException", 2, "Alarms", played = true))
         assertEquals("Wake-up: 'only.mp3' from the folder Alarms could not be played (IOException), no tone either",

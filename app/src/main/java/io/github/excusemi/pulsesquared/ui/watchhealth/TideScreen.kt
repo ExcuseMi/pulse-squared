@@ -171,7 +171,7 @@ internal fun TideContent(
                         pick == null -> null
                         slot == 1 -> stringResource(R.string.tidew_fixed_exact)
                         else -> ui.points.getOrNull(slot - 2)?.takeUnless(TideUserPointCodec::isFactory)
-                            ?.let { stringResource(R.string.tidew_fixed_estimate, io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, io.github.excusemi.pulsesquared.i18n.hour24())) }
+                            ?.let { FixedPorts.shownHighTideMinute(it) }?.let { m -> stringResource(R.string.tidew_fixed_estimate, io.github.excusemi.pulsesquared.i18n.ClockText.time(m / 60, m % 60, io.github.excusemi.pulsesquared.i18n.hour24())) }
                             ?: stringResource(R.string.tidew_fixed_estimate_plain)
                     }
                     androidx.compose.foundation.layout.Box(Modifier.testTag("fixed-slot-$slot")) {
@@ -191,7 +191,7 @@ internal fun TideContent(
                         pick == null -> null
                         slot == 1 -> stringResource(R.string.tidew_fixed_exact)
                         else -> ui.points.getOrNull(slot - 2)?.takeUnless(TideUserPointCodec::isFactory)
-                            ?.let { stringResource(R.string.tidew_fixed_estimate, io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, io.github.excusemi.pulsesquared.i18n.hour24())) }
+                            ?.let { FixedPorts.shownHighTideMinute(it) }?.let { m -> stringResource(R.string.tidew_fixed_estimate, io.github.excusemi.pulsesquared.i18n.ClockText.time(m / 60, m % 60, io.github.excusemi.pulsesquared.i18n.hour24())) }
                             ?: stringResource(R.string.tidew_fixed_estimate_plain)
                     }
                     androidx.compose.foundation.layout.Box(Modifier.testTag("auto-slot-$slot")) {
@@ -299,9 +299,10 @@ internal fun TideContent(
     }
     if (stationPicker) {
         val all = ui.stations
+        val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value
         ChoiceDialog(
             title = stringResource(R.string.tidew_port),
-            options = all.map { s -> ui.here?.let { "${s.name}, ${io.github.excusemi.pulsesquared.tide.SeaPoint.distanceKm(it.lat, it.lon, s.latitude, s.longitude).toInt()} km" } ?: s.name },
+            options = all.map { s -> stationWithDistance(s.name, ui.here?.let { io.github.excusemi.pulsesquared.tide.SeaPoint.distanceKm(it.lat, it.lon, s.latitude, s.longitude) }, miles) },
             selected = all.indexOfFirst { it.name == ui.sent?.name && ui.method == PortMethod.CHOSEN },
             onPick = { stationPicker = false; on.sendPort(all[it], null) },
             onDismiss = { stationPicker = false },
@@ -395,6 +396,7 @@ private fun StationSearchDialog(slot: Int, ui: TideUi, onDismiss: () -> Unit, on
 internal fun StationSearch(ui: TideUi, onPick: (TideStation) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val found = remember(query, ui.allStations, ui.ownStations, ui.here) { FixedPorts.search(query, ui.here, ui.allStations.ifEmpty { ui.stations }, ui.ownStations) }
+    val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value
     run {
         Column {
             OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(stringResource(R.string.tidew_fixed_search)) }, singleLine = true,
@@ -402,11 +404,14 @@ internal fun StationSearch(ui: TideUi, onPick: (TideStation) -> Unit) {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 if (found.isEmpty()) Text(stringResource(R.string.tidew_fixed_none_found), modifier = Modifier.padding(vertical = 12.dp))
                 found.forEach { s ->
-                    val km = ui.here?.let { ", ${io.github.excusemi.pulsesquared.tide.SeaPoint.distanceKm(it.lat, it.lon, s.latitude, s.longitude).toInt()} km" } ?: ""
-                    Text(s.name + km, style = MaterialTheme.typography.bodyLarge,
+                    Text(stationWithDistance(s.name, ui.here?.let { io.github.excusemi.pulsesquared.tide.SeaPoint.distanceKm(it.lat, it.lon, s.latitude, s.longitude) }, miles), style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth().testTag("fixed-result-${s.name}").clickable { onPick(s) }.padding(vertical = 10.dp))
                 }
             }
         }
     }
 }
+
+/** "Oostende, 5 km": a port with its distance in the person's unit, rounded; the name alone without a place. */
+internal fun stationWithDistance(name: String, km: Double?, miles: Boolean): String =
+    km?.let { "$name, ${io.github.excusemi.pulsesquared.utils.Distance.near(it, miles)}" } ?: name

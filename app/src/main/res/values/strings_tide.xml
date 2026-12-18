@@ -165,7 +165,7 @@
     <string name="tide_fixed_what">tide fixed ports</string>
     <string name="tide_fixed_show_what">tide fixed port %1$d</string>
     <string name="tide_fixed_refresh_what">tide high tides of the fixed ports</string>
-    <string name="tide_fixed_point_failed">Port %1$d (%2$s) was not written.</string>
+    <string name="tide_fixed_point_failed">Port %1$d was not written.</string>
     <string name="tide_fixed_done">Fixed ports written to the watch.</string>
     <string name="tide_fixed_shown">Port %1$d shown on the watch.</string>
     <string name="tide_fixed_refreshed">Today\'s high tides written for the fixed ports.</string>

@@ -172,7 +172,7 @@ object TideHarmonics {
 
 /** Where the page's sea level comes from: a station's constants, or the open-sea estimate of the marine source. */
 sealed interface LevelFrom {
-    data class Station(val name: String, val km: Int) : LevelFrom
+    data class Station(val name: String, val km: Double) : LevelFrom
     data object OpenSea : LevelFrom
 }
 
@@ -190,6 +190,6 @@ object TideSeaLevel {
         val near = pick(d.place.lat, d.place.lon, stations) ?: return d to LevelFrom.OpenSea
         val levels = TideHarmonics.levels(near.station, nowSec - BEFORE_H * 3600, nowSec + AFTER_H * 3600)
         val report = d.report.copy(levels = levels, currentM = TideHarmonics.levelM(near.station, nowSec))
-        return d.copy(report = report) to LevelFrom.Station(near.station.name, near.km.toInt())
+        return d.copy(report = report) to LevelFrom.Station(near.station.name, near.km)
     }
 }

@@ -137,4 +137,18 @@ class RawSettingsReaderTest {
         assertFalse(RawWatchRequest.notSupported("watch refused: status 0A"))
         assertFalse(RawWatchRequest.notSupported(null))
     }
+
+    @Test
+    fun anAnswerThatLandsAfterAWatchChangeIsNotKeptForTheNewWatch() = runBlocking {
+        // Review 12-18 slice 13 L16: the watch changes while a request waits.
+        var watch = "A"
+        val fake = Fake { code -> if (code == RawSettings.CODES.first()) { watch = "B" }; ok(code) }
+        val reader = RawSettingsReader(clock = { 1000L }, watch = { watch })
+        reader.refresh(fake)
+        assertEquals(1, fake.asked.size)
+        assertTrue(reader.values().isEmpty())
+        // The next refresh reads for B.
+        reader.refresh(fake)
+        assertEquals("41 01 02", reader.values()["0x41"])
+    }
 }

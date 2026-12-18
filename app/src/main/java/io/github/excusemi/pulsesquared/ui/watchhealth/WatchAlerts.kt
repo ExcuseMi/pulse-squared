@@ -41,46 +41,61 @@ object WatchAlerts {
 
     /**
      * One event's pick: the masks as shown are written (a part in On or Off becomes its mask), the event's parts set,
-     * and both modes Custom; null leaves that part of the event. A part the watch cannot do keeps its mode and mask.
+     * and the modes Custom; null leaves that part of the event. A part the watch cannot do keeps its mode and mask.
+     * A part that is Off because the app holds it so ([soundHeldOff], [vibrationHeldOff]: vibrate only during Do Not
+     * Disturb) or because Watch alerts are off (every part it can do Off) keeps its mode Off and gets the pick in its
+     * kept mask: a pick then silences nothing else, and whatever puts it back later finds every kept choice.
      */
-    fun withEvent(frame: ByteArray, event: Int, sound: Boolean?, vibration: Boolean?, canSound: Boolean = true, canVibrate: Boolean = true): ByteArray? {
+    fun withEvent(frame: ByteArray, event: Int, sound: Boolean?, vibration: Boolean?, canSound: Boolean = true, canVibrate: Boolean = true,
+        soundHeldOff: Boolean = false, vibrationHeldOff: Boolean = false): ByteArray? {
         val s = NotificationSoundCodec.parse(frame) ?: return null
         if (event !in NotificationSoundCodec.EVENTS.indices) return null
-        var soundMask = effective(s.soundMode, s.soundMask)
-        var vibrationMask = effective(s.vibrationMode, s.vibrationMask)
-        if (sound != null) soundMask = bit(soundMask, event, sound)
-        if (vibration != null) vibrationMask = bit(vibrationMask, event, vibration)
-        return withParts(frame, if (canSound) soundMask else null, if (canVibrate) vibrationMask else null, CUSTOM)
+        val allOff = !shown(s, canSound, canVibrate).on
+        // A part's mask and mode after the pick (mode null: left as it is).
+        fun part(mode: Int, mask: Int, pick: Boolean?, held: Boolean): Pair<Int, Int?> {
+            if (mode == OFF && (allOff || held)) return (pick?.let { bit(mask and ALL, event, it) } ?: (mask and ALL)) to null
+            val m = effective(mode, mask)
+            return (pick?.let { bit(m, event, it) } ?: m) to CUSTOM
+        }
+        val (soundMask, soundMode) = part(s.soundMode, s.soundMask, sound, soundHeldOff)
+        val (vibrationMask, vibrationMode) = part(s.vibrationMode, s.vibrationMask, vibration, vibrationHeldOff)
+        return withParts(frame, soundMask.takeIf { canSound }, vibrationMask.takeIf { canVibrate },
+            soundMode.takeIf { canSound }, vibrationMode.takeIf { canVibrate })
     }
 
     /**
-     * The Watch alerts switch. Off: both modes Off, the masks as shown kept (so on again shows the same). On: the parts
-     * the watch can do in Custom with their kept masks; when none of them has any event, every event gets them.
+     * The Watch alerts switch. Off: both modes Off, the masks as shown kept (so on again shows the same); a part already
+     * Off keeps its mask as it is (vibrate only during Do Not Disturb puts it back later). On: the parts the watch can
+     * do in Custom with their kept masks, but a part the app holds Off stays Off; when none of them has any event, every
+     * event gets them.
      */
-    fun withAlerts(frame: ByteArray, on: Boolean, canSound: Boolean = true, canVibrate: Boolean = true): ByteArray? {
+    fun withAlerts(frame: ByteArray, on: Boolean, canSound: Boolean = true, canVibrate: Boolean = true,
+        soundHeldOff: Boolean = false, vibrationHeldOff: Boolean = false): ByteArray? {
         val s = NotificationSoundCodec.parse(frame) ?: return null
         if (!on) {
-            // Kept as shown: a part in On keeps every event, one already Off keeps its mask (it showed none, it is not changed).
+            // Kept as shown: a part in On keeps every event, one in Custom or Off keeps its mask.
             val sound = if (s.soundMode == ON) ALL else s.soundMask
             val vibration = if (s.vibrationMode == ON) ALL else s.vibrationMask
-            val masks = withParts(frame, sound, vibration, null) ?: return null
+            val masks = withParts(frame, sound, vibration, null, null) ?: return null
             return NotificationSoundCodec.withVibrationMode(NotificationSoundCodec.withSoundMode(masks, OFF) ?: return null, OFF)
         }
         val empty = (!canSound || s.soundMask and ALL == 0) && (!canVibrate || s.vibrationMask and ALL == 0)
+        fun mode(held: Boolean) = if (held) null else CUSTOM
         return withParts(frame,
             if (canSound) (if (empty) ALL else s.soundMask) else null,
-            if (canVibrate) (if (empty) ALL else s.vibrationMask) else null, CUSTOM)
+            if (canVibrate) (if (empty) ALL else s.vibrationMask) else null,
+            if (canSound) mode(soundHeldOff) else null, if (canVibrate) mode(vibrationHeldOff) else null)
     }
 
-    /** [sound] and [vibration] as the masks (null: left), each written part's mode set to [mode] (null: left). */
-    private fun withParts(frame: ByteArray, sound: Int?, vibration: Int?, mode: Int?): ByteArray? {
+    /** [sound] and [vibration] as the masks (null: left), each part's mode set to [soundMode] or [vibrationMode] (null: left). */
+    private fun withParts(frame: ByteArray, sound: Int?, vibration: Int?, soundMode: Int?, vibrationMode: Int?): ByteArray? {
         var f = frame
         for (e in NotificationSoundCodec.EVENTS.indices) {
             if (sound != null) f = NotificationSoundCodec.withSoundEvent(f, e, sound shr e and 1 != 0) ?: return null
             if (vibration != null) f = NotificationSoundCodec.withVibrationEvent(f, e, vibration shr e and 1 != 0) ?: return null
         }
-        if (mode != null && sound != null) f = NotificationSoundCodec.withSoundMode(f, mode) ?: return null
-        if (mode != null && vibration != null) f = NotificationSoundCodec.withVibrationMode(f, mode) ?: return null
+        if (soundMode != null) f = NotificationSoundCodec.withSoundMode(f, soundMode) ?: return null
+        if (vibrationMode != null) f = NotificationSoundCodec.withVibrationMode(f, vibrationMode) ?: return null
         return f
     }
 

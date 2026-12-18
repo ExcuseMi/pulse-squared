@@ -96,10 +96,13 @@ class WorkoutScreensViewModel @Inject constructor(
         _ui.update { it.copy(onWatch = last?.first, readAtMs = last?.second ?: 0L, waiting = waiting(activity)) }
     }
 
+    private var follows: kotlinx.coroutines.Job? = null
+
     fun load(activity: Int, connected: Boolean) {
         if (_ui.value.activity != activity) {
             _ui.value = WorkoutScreensUi(activity = activity)
-            viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting(u.activity)) } } } }
+            // One collector for the view model's life: it reads the activity shown, so a new activity needs no other.
+            if (follows == null) follows = viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting(u.activity)) } } } }
         }
         loadKept()
         if (connected) refresh()

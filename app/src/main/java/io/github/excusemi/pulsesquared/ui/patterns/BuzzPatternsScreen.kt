@@ -94,7 +94,7 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
                 val ui by vm.ui.collectAsState()
                 val canSound = io.github.excusemi.pulsesquared.ui.watchhealth.canSound()
                 val canVibrate = io.github.excusemi.pulsesquared.ui.watchhealth.canVibrate()
-                io.github.excusemi.pulsesquared.ui.watchhealth.PhoneEventAlerts(ui, { e, so, vi -> vm.setEvent(e, so, vi, canSound, canVibrate) }, canSound, canVibrate)
+                io.github.excusemi.pulsesquared.ui.watchhealth.PhoneEventAlerts(ui, { e, so, vi -> vm.setEvent(e, so, vi, canSound, canVibrate) }, canSound, canVibrate, onResume = vm::resumed)
             }
         }
     }

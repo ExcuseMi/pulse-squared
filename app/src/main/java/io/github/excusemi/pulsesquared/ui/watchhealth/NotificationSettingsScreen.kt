@@ -178,11 +178,14 @@ fun NotificationSettingsContent(
 /**
  * Alert patterns' "How the watch alerts" group: Calls and Notifications (events 0 and 1), each sound and vibration,
  * sound only or vibration only (no Off: that is the Watch alerts switch and Quiet). Shown only once the watch's value
- * was read; written as the watch page writes an event ([WatchAlerts.withEvent]).
+ * was read; written as the watch page writes an event ([WatchAlerts.withEvent]). With Watch alerts off the rows wait
+ * for the switch (the kept choices stay as they are).
  */
 @Composable
 fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolean?) -> Unit = { _, _, _ -> }, canSound: Boolean = true,
-    canVibrate: Boolean = true, enabled: Boolean = true) {
+    canVibrate: Boolean = true, enabled: Boolean = true, onResume: () -> Unit = {}) {
+    // Back on the page: Watch alerts may have been turned on or off elsewhere meanwhile, so the rows follow the watch.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { onResume(); onPauseOrDispose { } }
     val sounds = ui.sounds ?: return
     val s = WatchAlerts.shown(sounds, canSound, canVibrate)
     val short = !canSound || !canVibrate
@@ -191,13 +194,14 @@ fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolea
         " " + stringResource(R.string.silent_mode_help), rows = PHONE_EVENTS.map { (event, label) ->
         {
             val now = EventAlert.of(s.soundOn(event), s.vibrationOn(event))
-            EventRow(stringResource(label), now, choices, enabled && !ui.working, short,
+            EventRow(stringResource(label), now, choices, enabled && !ui.working && s.on, short,
                 androidx.compose.ui.Modifier.searchTarget(if (event == 0) "buzz/watch_calls" else "buzz/watch_notifications")) { pick ->
                 if (pick != now) onEvent(event, pick.sound.takeIf { canSound }, pick.vibration.takeIf { canVibrate })
             }
         }
     })
-    SilentModeWarning(s)
+    // Watch alerts off: the rows show what the watch does now (nothing) and wait for the switch on Watch sound.
+    if (s.on) SilentModeWarning(s) else InfoNote(stringResource(R.string.notify_how_alerts_off))
     ui.message?.let { InfoNote(it, signal = true) }
 }
 

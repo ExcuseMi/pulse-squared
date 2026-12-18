@@ -57,6 +57,8 @@ class WakeUpService : Service() {
     private var listenKey: Any? = null
     private var timer: Job? = null
     private var buzz: Job? = null
+    /** The phone sound being opened and started for the current ring. */
+    private var sound: Job? = null
     private var watchJob: Job? = null
     private val sensorListeners = mutableListOf<SensorEventListener>()
     private var stuckJob: kotlinx.coroutines.Job? = null
@@ -190,15 +192,23 @@ class WakeUpService : Service() {
             WakeUpRuntime.note(this, s.alarm, MorningWhat.PHONE_SILENT)
         }
         // Every ring starts the player with a new pick of the folder (or the chosen sound) and logs what plays.
+        // The vibration starts at once: it needs no I/O and is the last resort. The folder is listed and the sound
+        // opened off the main thread ([RingOpen]; a cloud folder may touch the network), each within a deadline, and
+        // a provider that hangs is left behind; the watch buzz below does not wait for it either.
+        audio.vibrate()
         val store = WakeUpStore(this)
         val tree = settings.sound?.takeIf { settings.soundFolder != null }
-        val folder = tree?.let {
-            val uri = android.net.Uri.parse(it)
-            WakeUpRing.Folder(settings.soundFolder!!, settings.folderOrder, WakeUpFolder.list(this, uri), WakeUpFolder.allowed(this, uri), store.folderLast(it)?.first)
+        sound = scope.launch {
+            val folder = tree?.let {
+                val uri = android.net.Uri.parse(it)
+                val app = applicationContext
+                val l = RingOpen.listing({ WakeUpFolder.list(app, uri) }, { WakeUpFolder.allowed(app, uri) })
+                WakeUpRing.Folder(settings.soundFolder!!, settings.folderOrder, l.entries, l.allowed, store.folderLast(it)?.first, l.slow)
+            }
+            val rang = ring.start(s, WakeUpRing.Sound(settings.sound, settings.soundFile != null, folder, settings.fadeSeconds))
+            if (tree != null) rang.folderFile?.let { store.saveFolderLast(tree, it, s.alarm) }
+            if (!rang.played) WakeUpRuntime.note(this@WakeUpService, s.alarm, MorningWhat.NO_TONE)
         }
-        val rang = ring.start(s, WakeUpRing.Sound(settings.sound, settings.soundFile != null, folder, settings.fadeSeconds))
-        if (tree != null) rang.folderFile?.let { store.saveFolderLast(tree, it, s.alarm) }
-        if (!rang.played) WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_TONE)
         if (!s.loud && !s.stillInBed && noWatchFor != s.alarm && !WakeUpRuntime.watchReachable(this)) {
             noWatchFor = s.alarm
             AppLog.log(LogSource.App, "Wake-up: ${WakeUpRuntime.clock(this, s.alarm)}, no watch connected: the phone rings")
@@ -242,6 +252,8 @@ class WakeUpService : Service() {
 
     private fun stopRinging() {
         mainHandler.removeCallbacks(unhush)
+        sound?.cancel()
+        sound = null
         buzz?.cancel()
         buzz = null
         ring.stop()

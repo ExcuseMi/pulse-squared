@@ -122,6 +122,18 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
             }
         }
 
+    @Test fun alertsOffTheRowsWaitWithTheNote() {
+        composeRule.setContent { PhoneEventAlerts(ui(0)) }
+        composeRule.onNodeWithText(str(R.string.notify_how_alerts_off)).assertExists()
+    }
+
+    @Test fun thePageReadsAgainWhenItShows() {
+        var resumed = 0
+        composeRule.setContent { PhoneEventAlerts(ui(NotificationSoundCodec.CUSTOM), onResume = { resumed++ }) }
+        composeRule.waitForIdle()
+        assertEquals(1, resumed)
+    }
+
     @Test fun patternsLight() = snap("buzz_patterns_watch", false) { Patterns() }
     @Test fun patternsDark() = snap("buzz_patterns_watch", true) { Patterns() }
     @Test @Config(qualifiers = "+nl") fun patternsDutch() = snap("buzz_patterns_watch_nl", false) { Patterns() }

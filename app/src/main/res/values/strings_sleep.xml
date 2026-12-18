@@ -63,6 +63,9 @@
     </plurals>
     <string name="sleep_auto_window_alarm">The hours end after your %1$s alarm.</string>
     <string name="sleep_auto_window_row">Set automatically</string>
+    <string name="sleep_auto_window_row_kept">Set automatically. Tonight\'s plan is %1$s, close enough: the watch keeps its time.</string>
+    <string name="sleep_auto_window_row_not_on_watch">Set automatically. Planned %1$s, not on the watch yet.</string>
+    <string name="sleep_auto_window_row_not_read">Set automatically. Planned, not read from the watch yet.</string>
     <string name="sleep_auto_window_waiting">Waits for an afternoon with at least 3 nights known</string>
     <string name="sleep_hrv_per_night">Heart rate variability per night</string>
     <string name="sleep_hrv_status_within">Last 7 nights: within your normal range</string>

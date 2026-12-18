@@ -18,6 +18,7 @@
     <string name="link_reconnecting">Reconnecting to the watch…</string>
     <string name="link_lost">Watch disconnected</string>
     <string name="find_phone_stop">Stop ringing</string>
+    <string name="find_phone_stopped">Stopped. The phone no longer rings.</string>
     <string name="when_found_lift_phone_to_stop_ringing">When found, lift phone to stop ringing</string>
     <string name="unable_to_get_default_sound_uri">Unable to get default sound URI</string>
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, your device does not support Bluetooth. Exiting…</string>

@@ -77,14 +77,28 @@ class NotificationSettingsViewModel @Inject constructor(
      */
     fun setEvent(event: Int, sound: Boolean?, vibration: Boolean?, canSound: Boolean = true, canVibrate: Boolean = true) {
         if (sound == null && vibration == null) return
-        sound(WatchAlerts.logEvent(event, sound, vibration), true) { frame -> WatchAlerts.withEvent(frame, event, sound, vibration, canSound, canVibrate) }
+        sound(WatchAlerts.logEvent(event, sound, vibration), true) { frame ->
+            WatchAlerts.withEvent(frame, event, sound, vibration, canSound, canVibrate, soundHeldOff = soundHeldOff())
+        }
     }
 
     /** The Watch alerts switch ([WatchAlerts.withAlerts]): off silences every event and keeps the choices, on brings them back. */
     fun setAlerts(on: Boolean, canSound: Boolean = true, canVibrate: Boolean = true) =
         sound(null, on) { frame ->
-            WatchAlerts.withAlerts(frame, on, canSound, canVibrate)
+            WatchAlerts.withAlerts(frame, on, canSound, canVibrate, soundHeldOff = soundHeldOff())
         }
+
+    /** Vibrate only during Do Not Disturb holds the sound Off now: a change here keeps it Off, so it is put back as kept. */
+    private fun soundHeldOff(): Boolean = runCatching {
+        val watch = io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context)
+        io.github.excusemi.pulsesquared.notifications.DndVibrate.holdsSoundOff(
+            io.github.excusemi.pulsesquared.notifications.DndVibrate.state(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context), watch))
+    }.getOrDefault(false)
+
+    /** The page shows again: the alerts as the watch has them now (they may have changed on another page). */
+    fun resumed() {
+        if (!_ui.value.working && _ui.value.sounds != null) refresh()
+    }
 
     /** One write of the page, logged: [event] the event's change, or (null) the Watch alerts switch turned [on]. */
     private fun sound(event: String?, on: Boolean, change: (ByteArray) -> ByteArray?) {

@@ -165,7 +165,7 @@
     <string name="tide_fixed_what">vaste getijhavens</string>
     <string name="tide_fixed_show_what">vaste getijhaven %1$d</string>
     <string name="tide_fixed_refresh_what">hoogwatertijden van de vaste havens</string>
-    <string name="tide_fixed_point_failed">Haven %1$d (%2$s) is niet geschreven.</string>
+    <string name="tide_fixed_point_failed">Haven %1$d is niet geschreven.</string>
     <string name="tide_fixed_done">Vaste havens naar het horloge geschreven.</string>
     <string name="tide_fixed_shown">Haven %1$d getoond op het horloge.</string>
     <string name="tide_fixed_refreshed">Hoogwatertijden van vandaag geschreven voor de vaste havens.</string>

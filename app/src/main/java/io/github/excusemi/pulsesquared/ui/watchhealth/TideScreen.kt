@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.ui.watchhealth
 
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.ui.res.stringResource
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.ui.tide.nearestText
@@ -88,8 +89,25 @@ fun TideScreen(
     viewModel: TideViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsState()
+    // Opened while the watch was away: read again once it is back, while the page is on screen.
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh)
+    // A read that waits for the watch gives up when the page leaves the screen (no read behind Home).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val life by lifecycle.currentStateAsState()
+    val shown = life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+    androidx.compose.runtime.DisposableEffect(shown) {
+        viewModel.shown(shown)
+        onDispose { viewModel.shown(false) }
+    }
     TideContent(ui, onBack, TideActions(viewModel::refresh, viewModel::choose, viewModel::select, viewModel::setFeet, viewModel::savePoint, viewModel::sendPort, viewModel::setForm, viewModel::chooseMode, viewModel::pick, viewModel::showSlot))
 }
+
+/**
+ * The page's line with the watch away: the note of a change that failed ([message]) first, then the connect hint. The
+ * note of a failed read ([notRead]) says to connect already, so the hint alone stands for it.
+ */
+internal fun notConnectedLine(message: String?, notRead: String, hint: String): String =
+    message?.takeUnless { it == notRead }?.let { "$it $hint" } ?: hint
 
 /** The value the Port row shows for each method (the choice list shows the full labels). */
 @Composable
@@ -148,7 +166,9 @@ internal fun TideContent(
         // Nothing read yet: one line that says so, no port or unit that the watch never gave.
         val load = io.github.excusemi.pulsesquared.ui.design.watchLoad(setting != null, ui.working)
         if (load != io.github.excusemi.pulsesquared.ui.design.Load.Ready) {
-            io.github.excusemi.pulsesquared.ui.design.LoadLine(load, failed = ui.message ?: stringResource(R.string.tide_msg_not_read), onRetry = on.refresh)
+            // The watch away after a change that failed: that failure first, then how to get the values.
+            io.github.excusemi.pulsesquared.ui.design.LoadLine(load, failed = ui.message ?: stringResource(R.string.tide_msg_not_read), onRetry = on.refresh,
+                notConnected = notConnectedLine(ui.message, stringResource(R.string.tide_msg_not_read), stringResource(R.string.load_not_connected)))
             return@SwScreen
         }
         val fixedMode = ui.mode == TideMode.FIXED
@@ -371,7 +391,7 @@ private fun CustomDialog(onDismiss: () -> Unit, onStation: (TideStation, String)
                 Text(stringResource(R.string.tidew_constants_help), fontSize = 12.sp)
                 OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth())
                 when (result) {
-                    is TideStationParser.Result.Error -> io.github.excusemi.pulsesquared.ui.design.ProblemText(result.message)
+                    is TideStationParser.Result.Error -> io.github.excusemi.pulsesquared.ui.design.ProblemText(TideFailText.parse(androidx.compose.ui.platform.LocalContext.current, result))
                     is TideStationParser.Result.Ok -> {
                         if (result.ignored.isNotEmpty()) Text(stringResource(R.string.tidew_not_used, result.ignored.joinToString()), fontSize = 12.sp)
                         if (TideRecords.z0Approximate(result.station)) Text(stringResource(R.string.tidew_no_z0), fontSize = 12.sp)

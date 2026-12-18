@@ -2,6 +2,10 @@ package io.github.excusemi.pulsesquared.screenshots
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -130,6 +134,63 @@ class RoutineTextsTest : ScreenshotTest() {
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.ok)).performClick()
         composeRule.mainClock.advanceTimeBy(50)
         assertEquals("180", got)
+    }
+
+    /** The wheel's middle value as it shows now (its TalkBack state, "03"). */
+    private fun wheelShows(tag: String): Int = composeRule.onNodeWithTag(tag).fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription].toInt()
+
+    /** Emulator 12-18: OK tapped mid-fling or mid-snap kept the old value; it takes what the wheels show at the tap. */
+    @Test fun timerOkDuringAFlingKeepsWhatTheWheelsShow() {
+        var got: String? = null
+        composeRule.setContent { SettingValueRow(SettingsCatalog.find("countdown_timer")!!, "600", { got = it }) }
+        composeRule.onNodeWithTag(TIMER_ROW_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        val minutes = io.github.excusemi.pulsesquared.ui.alarms.TIMER_MINUTES_TAG
+        composeRule.onNodeWithTag(minutes).performTouchInput { swipeUp(startY = bottom, endY = top, durationMillis = 80) }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        val shown = wheelShows(minutes)
+        org.junit.Assert.assertNotEquals("the fling has moved the wheel", 10, shown)
+        // The tap's own down and up take a frame or two, in which the fling goes on: a few rows on at most, never 10:00.
+        composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.ok)).performClick()
+        val v = got!!.toInt()
+        assertEquals(0, v % 60)
+        assert(v / 60 in shown..shown + 3) { "OK kept $v, the wheel showed $shown min" }
+    }
+
+    /** A slow drag let go: OK during the snap takes the row it snaps to, the one in the middle. */
+    @Test fun timerOkDuringTheSnapKeepsTheNewValue() {
+        var got: String? = null
+        composeRule.setContent { SettingValueRow(SettingsCatalog.find("countdown_timer")!!, "600", { got = it }) }
+        composeRule.onNodeWithTag(TIMER_ROW_TAG).performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        val seconds = io.github.excusemi.pulsesquared.ui.alarms.TIMER_SECONDS_TAG
+        composeRule.onNodeWithTag(seconds).performTouchInput {
+            val row = height / 5f
+            down(center)
+            repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(0f, -row * 3.1f / 20), delayMillis = 40) }
+            // Held still before the lift: no fling, only the snap to the middle row.
+            repeat(5) { moveBy(androidx.compose.ui.geometry.Offset.Zero, delayMillis = 40) }
+            up()
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        assertEquals(3, wheelShows(seconds))
+        composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.ok)).performClick()
+        assertEquals("603", got)
+    }
+
+    /** The settings picker names the two "Tijd" settings as their steps do. */
+    @Test fun settingsPickerNamesBothTimesApart() {
+        val ids = listOf("smart_alarm_time", "monthly_run_hours")
+        val choices = io.github.excusemi.pulsesquared.routines.SettingChoices.any().filter { it.setting.id in ids }
+        assertEquals(2, choices.size)
+        composeRule.setContent { io.github.excusemi.pulsesquared.ui.routines.SettingsPickerContent(choices, ids, emptyMap(), {}, null) }
+        composeRule.onNodeWithText("Tijd slimme wekker").assertExists()
+        composeRule.onNodeWithText("Doel looptijd").assertExists()
+        composeRule.onAllNodesWithText("Tijd").assertCountEquals(0)
     }
 
     @Test fun timerOkIsOffAtZero() {

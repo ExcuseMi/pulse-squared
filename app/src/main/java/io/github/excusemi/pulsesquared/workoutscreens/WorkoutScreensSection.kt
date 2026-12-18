@@ -58,6 +58,8 @@ data class WorkoutScreensUi(
     val kept: Boolean = true,
     val checked: Boolean = WorkoutScreens.CHECKED,
     val reading: Boolean = false,
+    /** The last read on this page gave the screens; false before it, or when the watch did not answer. */
+    val readOk: Boolean = false,
     val saving: Boolean = false,
     /** How the last change ended, in the reader's language; null: none yet. */
     val message: String? = null,
@@ -65,6 +67,9 @@ data class WorkoutScreensUi(
 ) {
     /** The screens shown: the person's change, else the waiting one, else the watch's. */
     val shown: WorkoutScreens.Screens? get() = draft ?: waiting ?: onWatch
+
+    /** No screens shown, or not read from the watch on this page (opened away, or the last read failed): its return reads again. */
+    val needsRead: Boolean get() = onWatch == null || !readOk
 
     /** The page may change something now; also while a write runs, the change goes in one write after it. */
     val canChange: Boolean get() = !reading
@@ -110,9 +115,9 @@ class WorkoutScreensViewModel @Inject constructor(
 
     fun refresh() = viewModelScope.launch {
         _ui.update { it.copy(reading = true) }
-        WorkoutScreens.read(context, access, _ui.value.activity)
+        val read = WorkoutScreens.read(context, access, _ui.value.activity)
         loadKept()
-        _ui.update { it.copy(reading = false, nowMs = System.currentTimeMillis()) }
+        _ui.update { it.copy(reading = false, readOk = read != null, nowMs = System.currentTimeMillis()) }
     }
 
     /** Screen [code] on or off in the list. */

@@ -37,6 +37,7 @@ const val TIMER_SETTING = "countdown_timer"
 fun TimerPage(onBack: () -> Unit, vm: CategoryViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsState()
     LaunchedEffect(Unit) { vm.open(SettingsCatalog.ALARMS.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(vm.reread)
     TimerPageContent(ui, vm::change, onBack, onRefresh = vm::refresh)
 }
 
@@ -117,11 +118,14 @@ fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, di
     var movingMin by remember { mutableStateOf(false) }
     var movingSec by remember { mutableStateOf(false) }
     var lastSet by remember { mutableStateOf<Int?>(null) }
+    // Where each wheel stands while it moves (a finger, fling or snap), before it settles: what [onMove] reports.
+    var liveMin by remember { mutableStateOf<Int?>(null) }
+    var liveSec by remember { mutableStateOf<Int?>(null) }
     val setNow by androidx.compose.runtime.rememberUpdatedState(onSet)
     val moveNow by androidx.compose.runtime.rememberUpdatedState(onMove)
     fun set(v: Int) { lastSet = v; setNow(v) }
     val current by androidx.compose.runtime.rememberUpdatedState(value)
-    LaunchedEffect(value) { local = null }
+    LaunchedEffect(value) { local = null; liveMin = null; liveSec = null }
     val moving = movingMin || movingSec
     LaunchedEffect(picked, moving) {
         val v = picked ?: return@LaunchedEffect
@@ -136,18 +140,21 @@ fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, di
         val v = local ?: return@LaunchedEffect
         if (moving || v in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) return@LaunchedEffect
         kotlinx.coroutines.delay(TIMER_PENDING_IDLE_MS)
-        local = null
+        local = null; liveMin = null; liveSec = null
         moveNow?.invoke(current)
     }
     val shown = local ?: value
+    fun live() = (liveMin ?: (shown / 60)) * 60 + (liveSec ?: (shown % 60))
     Column(modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-        TimerQuickChips(shown, enabled) { v -> picked = null; local = v; moveNow?.invoke(v); set(v) }
+        TimerQuickChips(shown, enabled) { v -> picked = null; local = v; liveMin = null; liveSec = null; moveNow?.invoke(v); set(v) }
         androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TimerWheel(60, shown / 60, enabled, stringResource(R.string.timer_wheel_minutes), TIMER_MINUTES_TAG, { movingMin = it }) { m ->
-                (m * 60 + shown % 60).let { local = it; picked = it; moveNow?.invoke(it) } }
+            TimerWheel(60, shown / 60, enabled, stringResource(R.string.timer_wheel_minutes), TIMER_MINUTES_TAG, { movingMin = it },
+                { liveMin = it; moveNow?.invoke(live()) }) { m ->
+                liveMin = m; (m * 60 + shown % 60).let { local = it; picked = it }; moveNow?.invoke(live()) }
             Text(":", style = MaterialTheme.typography.headlineMedium)
-            TimerWheel(60, shown % 60, enabled, stringResource(R.string.timer_wheel_seconds), TIMER_SECONDS_TAG, { movingSec = it }) { sec ->
-                (shown / 60 * 60 + sec).let { local = it; picked = it; moveNow?.invoke(it) } }
+            TimerWheel(60, shown % 60, enabled, stringResource(R.string.timer_wheel_seconds), TIMER_SECONDS_TAG, { movingSec = it },
+                { liveSec = it; moveNow?.invoke(live()) }) { sec ->
+                liveSec = sec; (shown / 60 * 60 + sec).let { local = it; picked = it }; moveNow?.invoke(live()) }
         }
         val done = lastSet
         val line = when {

@@ -77,7 +77,9 @@ class WatchKeptStore(private val store: KeyValueStore, private val clock: () -> 
     }
 
     private fun save(address: String, kept: WatchKept) {
-        if (address.isNotBlank()) store.put(KEY + KeptIds.of(address), gson.toJson(kept))
+        if (address.isBlank()) return
+        store.put(KEY + KeptIds.of(address), gson.toJson(kept))
+        KeptChanges.changed()
     }
 
     fun alarms(address: String, alarms: List<KeptAlarm>) = update(address) { it.copy(alarms = alarms, alarmsAt = clock()) }

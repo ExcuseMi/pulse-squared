@@ -45,7 +45,10 @@ fun rememberLcdInfo(t: LcdTime): LcdInfo {
     val byWatch by WatchBattery.byWatch.collectAsState()
     val last by WatchBattery.now.collectAsState()
     val hour = t.epochSec / 3600L
-    val stored by produceState<LcdStored?>(null, hour) { value = withContext(Dispatchers.IO) { runCatching { read(context.applicationContext, t.epochSec) }.getOrNull() } }
+    // Read again for another opened watch and whenever kept values change (the last alarm turned off shows at once).
+    val opened by io.github.excusemi.pulsesquared.session.OpenedWatch.address.collectAsState()
+    val kept by io.github.excusemi.pulsesquared.watchkept.KeptChanges.version.collectAsState()
+    val stored by produceState<LcdStored?>(null, hour, opened, kept) { value = withContext(Dispatchers.IO) { runCatching { read(context.applicationContext, t.epochSec) }.getOrNull() } }
     val dayFirst = remember(context) {
         runCatching { String(android.text.format.DateFormat.getDateFormatOrder(context)).let { it.indexOf('d') < it.indexOf('M') } }.getOrDefault(false)
     }
@@ -62,7 +65,7 @@ private fun read(context: Context, nowSec: Long): LcdStored {
     val zone = ZoneId.systemDefault()
     val place = tide?.place?.let { it.lat to it.lon } ?: lastKnownPlace(context)
     val sun = place?.let { (lat, lon) -> LcdSun.times(LocalDate.ofInstant(Instant.ofEpochSecond(nowSec), zone), lat, lon, zone) }
-    val alarm = runCatching { WatchKeptStore(kv).load(CurrentWatch.keyOrLast(context))?.alarms?.any { it.enabled } }.getOrNull() == true
+    val alarm = runCatching { WatchKeptStore(kv).load(io.github.excusemi.pulsesquared.session.ScreenWatch.key().ifBlank { CurrentWatch.keyOrLast(context) })?.alarms?.any { it.enabled } }.getOrNull() == true
     return LcdStored(sun, tide?.report?.levels.orEmpty(), alarm)
 }
 

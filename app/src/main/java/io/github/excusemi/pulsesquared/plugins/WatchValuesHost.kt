@@ -34,6 +34,7 @@ class WatchValuesHost(
         val old = kept(watch)
         val merged = WatchValues(watch, old.values + fresh, old.readAtMillis + fresh.keys.associateWith { now })
         runCatching { store.put(watch.key, KEY, gson.toJson(Kept(merged.values, merged.readAtMillis))) }
+        if (fresh.isNotEmpty()) io.github.excusemi.pulsesquared.watchkept.KeptChanges.changed()
         return WatchEvent.ValuesUpdated(watch, merged, cause, fresh.keys)
     }
 

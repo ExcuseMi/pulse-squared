@@ -18,6 +18,7 @@ import org.avmedia.gshockapi.io.TideSettingCodec
 import org.avmedia.gshockapi.io.TideStations
 import org.avmedia.gshockapi.io.TideUserPointCodec
 import org.junit.Assert.assertEquals
+import kotlinx.coroutines.launch
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -154,5 +155,65 @@ class TideScreenTest {
         rule.onNodeWithText("Metres").performScrollTo().performClick()
         rule.onNodeWithText("Feet").performClick()
         assertEquals(true, feet)
+    }
+
+    /** emu476: a send that failed with the watch away showed only the connect hint; the failure first, the hint too. */
+    @Test fun aFailedSendWithTheWatchAwayShowsTheFailureAndTheHint() {
+        val failed = "Unit failed: the watch is not connected. Connect it and try again."
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected provides false) {
+                TideContent(TideUi(message = failed), {}, TideActions())
+            }
+        }
+        rule.onNodeWithText("$failed Connect the watch to read this.").assertIsDisplayed()
+    }
+
+    @Test fun theNotConnectedLine() {
+        assertEquals("hint", notConnectedLine(null, "not read", "hint"))
+        assertEquals("the failed read says to connect already", "hint", notConnectedLine("not read", "not read", "hint"))
+        assertEquals("Unit failed: x. hint", notConnectedLine("Unit failed: x.", "not read", "hint"))
+    }
+
+    /** A change waits for the watch on its way back (review: returns take 9 to 12 s), fails at once when it is gone (emu476: 80 s "talking"). */
+    @Test fun aChangeWaitsForTheWatchOnItsWayBackOnly() = kotlinx.coroutines.test.runTest {
+        val link = kotlinx.coroutines.flow.MutableStateFlow(LinkWait.COMING)
+        val back = backgroundScope.launch { kotlinx.coroutines.delay(10_000); link.value = LinkWait.UP }
+        val start = testScheduler.currentTime
+        assertEquals("reconnecting, back after 10 s: the change goes", true, TideViewModel.awaitLink(link))
+        assertEquals(10_000L, testScheduler.currentTime - start)
+        back.cancel()
+
+        link.value = LinkWait.AWAY
+        val t = testScheduler.currentTime
+        assertEquals("lost or no session: at once", false, TideViewModel.awaitLink(link))
+        assertEquals(0L, testScheduler.currentTime - t)
+
+        link.value = LinkWait.COMING
+        val t2 = testScheduler.currentTime
+        assertEquals("never back: gives up", false, TideViewModel.awaitLink(link))
+        assertEquals(TideViewModel.LINK_WAIT_MS, testScheduler.currentTime - t2)
+    }
+
+    /** A read that waits for the watch gives up when the page leaves the screen (no read behind Home). */
+    @Test fun aReadGivesUpWhenThePageLeaves() = kotlinx.coroutines.test.runTest {
+        val link = kotlinx.coroutines.flow.MutableStateFlow(LinkWait.COMING)
+        val visible = kotlinx.coroutines.flow.MutableStateFlow(true)
+        backgroundScope.launch { kotlinx.coroutines.delay(3_000); visible.value = false; kotlinx.coroutines.delay(1_000); link.value = LinkWait.UP }
+        assertEquals(false, TideViewModel.awaitLink(link, visible))
+    }
+
+    @Test fun whereTheLinkIs() {
+        val ready = io.github.excusemi.pulsesquared.session.SessionState(phase = io.github.excusemi.pulsesquared.session.SessionPhase.Ready())
+        assertEquals(LinkWait.UP, LinkWait.of(ready))
+        assertEquals(LinkWait.COMING, LinkWait.of(ready.copy(link = io.github.excusemi.pulsesquared.session.LinkState.RECONNECTING)))
+        assertEquals(LinkWait.AWAY, LinkWait.of(ready.copy(link = io.github.excusemi.pulsesquared.session.LinkState.LOST)))
+        assertEquals("a session setting up", LinkWait.COMING, LinkWait.of(ready.copy(phase = io.github.excusemi.pulsesquared.session.SessionPhase.Connecting)))
+        assertEquals("no session", LinkWait.AWAY, LinkWait.of(io.github.excusemi.pulsesquared.session.SessionState()))
+    }
+
+    /** Review: a read-back skipped in the gap after a change marks the page, so the watch's return reads it. */
+    @Test fun aSkippedReadBackIsReadOnTheReturn() {
+        assertEquals(true, onPort.copy(readSkipped = true).needsRead)
+        assertEquals(false, onPort.needsRead)
     }
 }

@@ -94,6 +94,10 @@ class TidePageViewModel @Inject constructor(
                     is Resolved.Missing -> _ui.value.copy(choice = choice, problem = TideText.missing(r.fix), needsPermission = r.fix == PhoneFix.NoPermission)
                     is Resolved.Ok -> {
                         val l = loader.load(r.place)
+                        // Why the source failed is for the App log; the page says only that it did not answer.
+                        (l.problem as? io.github.excusemi.pulsesquared.tide.MarineProblem.SourceDown)?.let {
+                            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Tide: Open-Meteo did not answer: ${it.detail}")
+                        }
                         val stations = port.stations()
                         // A station within 50 km predicts the sea level: the marine source's open-sea cell runs early and low near the coast.
                         val sea = l.data?.let { TideSeaLevel.apply(it, stations, System.currentTimeMillis() / 1000) }

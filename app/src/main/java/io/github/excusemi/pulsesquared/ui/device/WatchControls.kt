@@ -64,8 +64,10 @@ fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss:
     hold(cat); hold(sound)
     val test: io.github.excusemi.pulsesquared.testnotification.TestNotificationViewModel = hiltViewModel(key = WatchControlsKeys.TEST)
     LaunchedEffect(Unit) { cat.open(WATCH_CONTROLS); test.refresh() }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(cat.reread)
     val ui by cat.ui.collectAsState()
     val soundUi by sound.ui.collectAsState()
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(soundUi.needsRead, soundUi.working, sound::refresh)
     val testUi by test.ui.collectAsState()
     val pausedUntil by NotificationPause.until.collectAsState()
     // A pause that ends while the sheet is open is no longer shown as paused.

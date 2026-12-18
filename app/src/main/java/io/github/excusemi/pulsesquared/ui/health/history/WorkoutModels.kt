@@ -55,8 +55,27 @@ data class WorkoutsUi(
 /** The pages of the Workouts tab: the tab itself, every workout, and totals per sport. */
 enum class WorkoutsPage { TAB, ALL, OVERVIEW }
 
-/** A save for [site] wrote [count] files into [folder] (as the person finds it); [failed]: the reason nothing was written. */
-data class UploadNote(val site: UploadSite, val count: Int, val folder: String, val failed: String? = null)
+/** A save for [site] wrote [count] files into [folder] (as the person finds it); [failed]: the kind of error when nothing was written. */
+data class UploadNote(val site: UploadSite, val count: Int, val folder: String, val failed: SaveFailure? = null)
+
+/** Why a save wrote nothing, as the person reads it; the exception itself goes to the App log only. */
+enum class SaveFailure {
+    /** The phone's storage is full. */
+    NO_SPACE,
+    /** The Download folder could not be written. */
+    FOLDER,
+    /** Anything else (a workout that could not be made into a file). */
+    OTHER;
+
+    companion object {
+        fun of(t: Throwable): SaveFailure = when {
+            generateSequence(t) { it.cause }.any { it is android.system.ErrnoException && it.errno == android.system.OsConstants.ENOSPC } ||
+                generateSequence(t) { it.cause }.any { it.message?.contains("ENOSPC") == true || it.message?.contains("No space left", ignoreCase = true) == true } -> NO_SPACE // matched, not shown: the exception's English
+            generateSequence(t) { it.cause }.any { it is java.io.IOException || it is SecurityException } -> FOLDER
+            else -> OTHER
+        }
+    }
+}
 
 /** "Saved for Strava", "Saved for Strava and Garmin Connect": the sites [w] was saved for, in their order. */
 internal fun savedFor(w: io.github.excusemi.pulsesquared.history.WorkoutRow, saved: Map<UploadSite, Set<String>>): List<UploadSite> =

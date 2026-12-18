@@ -24,6 +24,9 @@ data class NotificationSettingsUi(
     /** The last per-event write was saved. */
     val saved: Boolean = false,
 ) {
+    /** No sounds shown (not read, or the last read failed): a return of the watch reads again. */
+    val needsRead: Boolean get() = sounds == null
+
     val save: io.github.excusemi.pulsesquared.ui.design.SaveState
         get() = when {
             working -> io.github.excusemi.pulsesquared.ui.design.SaveState.Saving
@@ -49,13 +52,18 @@ class NotificationSettingsViewModel @Inject constructor(
     private val _ui = MutableStateFlow(NotificationSettingsUi())
     val ui: StateFlow<NotificationSettingsUi> = _ui.asStateFlow()
 
+    /** The note of the last failed read: a read that works clears it (and only it). */
+    private var readNote: String? = null
+
     init {
         refresh()
     }
 
+    /** Reads the watch's sounds again; nothing while a read or write runs (its own read follows it). */
     fun refresh() {
+        if (_ui.value.working) return
+        _ui.update { it.copy(working = true) }
         viewModelScope.launch {
-            _ui.update { it.copy(working = true) }
             readAll()
             _ui.update { it.copy(working = false) }
         }
@@ -63,12 +71,27 @@ class NotificationSettingsViewModel @Inject constructor(
 
     private suspend fun readAll() {
         val sounds = access.read(NotificationSoundCodec.CODE)?.let { NotificationSoundCodec.parse(it) }
+        val note = if (sounds == null) readFailure() else null
         _ui.update {
             it.copy(
                 sounds = sounds,
-                message = if (sounds == null) (access.explain(NotificationSoundCodec.CODE) { CatalogStrings(context).reason(it) ?: it } ?: context.getString(R.string.watchset_no_answer_connect)) else it.message,
+                message = note ?: it.message.takeUnless { m -> m != null && m == readNote },
             )
         }
+        readNote = note
+    }
+
+    /**
+     * Why the read gave nothing, in the app's language: the watch's reasons where each has a text, else that the watch
+     * did not answer. The kept English reasons go to the App log.
+     */
+    private fun readFailure(): String {
+        val code = NotificationSoundCodec.CODE
+        access.explain(code)?.let { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Watch sound: read failed: $it") }
+        val strings = CatalogStrings(context)
+        var unknown = false
+        val shown = access.explain(code) { r -> strings.reasonOrNull(r) ?: r.also { unknown = true } }
+        return shown.takeUnless { unknown } ?: context.getString(R.string.watchset_no_answer_connect)
     }
 
     /**

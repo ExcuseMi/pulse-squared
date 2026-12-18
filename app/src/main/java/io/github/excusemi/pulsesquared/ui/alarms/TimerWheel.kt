@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,30 +55,37 @@ private fun centered(state: LazyListState): Int? {
 /**
  * A vertical wheel of 0 until [count]: flung fast, it snaps to a row; the picked one large in the middle, its
  * neighbours faded. [onSettle] once it stands still (finger up, fling over) on another value than [value]; [onMoving]
- * while a finger or a fling moves it. A new [value] rolls it there. A tap on the middle value lets you type it.
+ * while a finger or a fling moves it; [onCenter] the row in the middle at every step of a finger, fling or snap (not of
+ * its own roll to a new [value]), so a button tapped before it stops takes what it shows. A new [value] rolls it there. A tap on the middle value lets you type it.
  * TalkBack: [label] and the value, adjustable (swipe up or down steps one).
  */
 @Composable
 internal fun TimerWheel(count: Int, value: Int, enabled: Boolean, label: String, tag: String,
-    onMoving: (Boolean) -> Unit = {}, onSettle: (Int) -> Unit) {
+    onMoving: (Boolean) -> Unit = {}, onCenter: (Int) -> Unit = {}, onSettle: (Int) -> Unit) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = value.coerceIn(0, count - 1))
     val scope = rememberCoroutineScope()
     val mid by remember { derivedStateOf { centered(state) ?: state.firstVisibleItemIndex } }
     val current by rememberUpdatedState(value)
     val settle by rememberUpdatedState(onSettle)
     val moving by rememberUpdatedState(onMoving)
+    val center by rememberUpdatedState(onCenter)
     var typing by remember { mutableStateOf(false) }
+    // Its own rolls to a new value (a count, as a new roll can start before the last one's end): the rows they pass are no pick.
+    var rolling by remember { mutableIntStateOf(0) }
     LaunchedEffect(state) {
-        snapshotFlow { state.isScrollInProgress to centered(state) }.collect { (inMotion, c) ->
+        snapshotFlow { Triple(state.isScrollInProgress, centered(state), rolling) }.collect { (inMotion, c, roll) ->
             moving(inMotion)
+            if (inMotion && roll == 0 && c != null) center(c)
             if (!inMotion && c != null && c != current) settle(c)
         }
     }
+    suspend fun roll(i: Int) { rolling++; try { state.animateScrollToItem(i) } finally { rolling-- } }
     // A value from outside (the watch, a quick choice): the wheel rolls there.
     LaunchedEffect(value) {
-        if (!state.isScrollInProgress && centered(state) != value) state.animateScrollToItem(value.coerceIn(0, count - 1))
+        if (!state.isScrollInProgress && centered(state) != value) roll(value.coerceIn(0, count - 1))
     }
-    fun go(i: Int) { scope.launch { state.animateScrollToItem(i.coerceIn(0, count - 1)) } }
+    // Typed or set by TalkBack: the pick is known at once, before the roll there ends.
+    fun go(i: Int) { val to = i.coerceIn(0, count - 1); center(to); scope.launch { roll(to) } }
     LazyColumn(
         state = state,
         flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),

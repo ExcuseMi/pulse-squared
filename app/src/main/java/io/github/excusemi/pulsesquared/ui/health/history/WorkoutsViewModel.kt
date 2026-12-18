@@ -78,7 +78,7 @@ class WorkoutsViewModel @Inject constructor(
                 UploadNote(site, files.size, folder)
             }.getOrElse {
                 AppLog.log(LogSource.Workouts, "Save for ${site.folder}: failed: ${it.javaClass.simpleName} ${it.message}")
-                UploadNote(site, 0, "", failed = it.message ?: it.javaClass.simpleName)
+                UploadNote(site, 0, "", failed = SaveFailure.of(it))
             }
             _ui.update { it.copy(busy = false, uploadNote = note, selection = if (note.failed == null) null else it.selection) }
             if (note.failed == null) {

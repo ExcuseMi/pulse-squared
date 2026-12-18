@@ -88,7 +88,7 @@ class TidePortSender @Inject constructor(
             if (auto && !byUser) autoContent(station) { sendNow(station, form, auto, select) } else sendNow(station, form, auto, select)
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            false to context.getString(R.string.tide_msg_send_failed, portName(), t.message ?: t.javaClass.simpleName)
+            false to context.getString(R.string.tide_msg_send_failed, portName(), TideFailText.reason(context, t, "TidePortSender"))
         }
         request?.let { runCatching { Events.result(it, if (ok) Outcome(OutcomeStatus.OK) else Outcome(OutcomeStatus.FAILED, why = line)) } }
         if (ok && select) runCatching { io.github.excusemi.pulsesquared.plugins.StateFacts.tidePort(watch, request?.actor ?: Actor.app("Tide"), station.name, auto) }

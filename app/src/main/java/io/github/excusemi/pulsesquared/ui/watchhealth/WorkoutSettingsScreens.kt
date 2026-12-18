@@ -71,6 +71,8 @@ fun WorkoutSettingsListScreen(
     val ui by viewModel.ui.collectAsState()
     val waiting by viewModel.waiting.collectAsState()
     val stride by viewModel.stride.collectAsState()
+    // Opened while the watch was away: read again once it is back, while the page is on screen.
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh)
     val miles by io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var allowed by remember { mutableStateOf(true) }
@@ -189,13 +191,17 @@ fun WorkoutActivityScreen(
 ) {
     LaunchedEffect(activity) { viewModel.load(activity) }
     val ui by viewModel.ui.collectAsState()
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh)
     val waiting by viewModel.waiting.collectAsState()
     // The workout's screens on the watch: only a watch whose driver has them.
     val offered = remember { io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreens.offered(io.github.excusemi.pulsesquared.data.repository.Watches.name()) }
     val screensVm: io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreensViewModel = hiltViewModel()
     val connected = io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected.current
-    if (offered) LaunchedEffect(activity, connected) { screensVm.load(activity, connected) }
+    // Read when the page opens with the watch there; after that only the watch's return to a page that shows no
+    // screens (or whose last read failed) reads again, never the link's short gap after each transfer.
+    if (offered) LaunchedEffect(activity) { screensVm.load(activity, connected) }
     val screensUi by screensVm.ui.collectAsState()
+    if (offered) io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(screensUi.needsRead, screensUi.reading, { screensVm.refresh() })
     WorkoutActivityContent(ui, onBack, viewModel, waiting, screens = if (offered) ({
         io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreensGroups(screensUi, onShow = screensVm::show, onItem = screensVm::setItem, onCancel = screensVm::cancel)
     }) else null, onRefreshScreens = { if (offered) screensVm.refresh() },

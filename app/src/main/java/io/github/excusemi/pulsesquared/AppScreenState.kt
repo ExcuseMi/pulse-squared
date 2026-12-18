@@ -52,7 +52,7 @@ data class AppNavigationState(
  */
 @Singleton
 class AppScreenState @Inject constructor(
-    sessionManager: SessionManager,
+    private val sessionManager: SessionManager,
     pluginScreenState: PluginScreenState,
     @ApplicationContext appContext: Context
 ) {
@@ -73,6 +73,9 @@ class AppScreenState @Inject constructor(
                     WatchList.open.value, OpenedWatch.address.value != null
                 )
             )
+
+    /** The watch this class opened by itself ([pinStep]); null: none, or the person opened one. */
+    private var pinned: String? = null
 
     init {
         // An always-connected watch that connects, or is connected, while the app is in front on the first
@@ -95,9 +98,17 @@ class AppScreenState @Inject constructor(
 
     init {
         // A waited watch that opened its screens by itself (a button connection) is no longer waited for.
+        // The main screens shown by the session alone (after an app start or update no watch is opened: the watch
+        // reconnected in front, or a button connection) keep that watch opened while the person sees them, as a tap
+        // on its card does: a drop that ends the session no longer throws the app back to the watch list without the
+        // tabs. Released when its session closed and another watch is connected, so the focus moves to that one.
         scope.launch {
-            combine(sessionManager.sessionState, OpenOnConnect.waiting) { session, waiting -> session to waiting }
-                .collect { (session, waiting) ->
+            combine(
+                combine(sessionManager.sessionState, OpenOnConnect.waiting) { session, waiting -> session to waiting },
+                state, AppForeground.inFront, OpenedWatch.address, sessionManager.sessions,
+            ) { (session, waiting), nav, inFront, opened, _ -> PinInput(session, waiting, nav.screen, inFront, opened) }
+                .collect { (session, waiting, screen, inFront, opened) ->
+                    pin(session, screen, inFront, opened)
                     val phase = session.phase
                     if (phase is SessionPhase.Ready && phase.entryReason != EntryReason.BACKGROUND &&
                         OpenOnConnect.sameAddress(waiting, session.watch.address)
@@ -106,7 +117,44 @@ class AppScreenState @Inject constructor(
         }
     }
 
+    private data class PinInput(val session: SessionState, val waiting: String?, val screen: AppScreen, val inFront: Boolean, val opened: String?)
+
+    private fun pin(session: SessionState, screen: AppScreen, inFront: Boolean, opened: String?) {
+        if (opened == null || !OpenOnConnect.sameAddress(opened, pinned)) pinned = null
+        val held = pinned
+        val pinnedActive = held != null && sessionManager.sessionOf(held)?.isActive == true
+        val others = sessionManager.activeAddresses().any { !OpenOnConnect.sameAddress(it, held) }
+        val shown = session.watch.address.takeIf { session.phase is SessionPhase.Ready }
+        when (val step = pinStep(screen, inFront, opened, held, shown, pinnedActive, others)) {
+            is Pin.Open -> { pinned = step.address.uppercase(); OpenedWatch.open(step.address) }
+            Pin.Release -> { pinned = null; OpenedWatch.close() }
+            Pin.Keep -> Unit
+        }
+    }
+
     companion object {
+        /** What the auto-open does now. */
+        internal sealed interface Pin {
+            data class Open(val address: String) : Pin
+            data object Release : Pin
+            data object Keep : Pin
+        }
+
+        /**
+         * [shown]: the one ready watch the main screens show without an opened watch. Opens it only while the app is
+         * in front on the main screens and no watch is opened; releases the watch it opened itself ([pinned]) once
+         * its session is closed and another watch is connected. Never in the background, on the watch list or a
+         * button's own screen.
+         */
+        internal fun pinStep(
+            screen: AppScreen, inFront: Boolean, opened: String?, pinned: String?, shown: String?,
+            pinnedActive: Boolean, othersActive: Boolean,
+        ): Pin = when {
+            pinned != null && OpenOnConnect.sameAddress(opened, pinned) && !pinnedActive && othersActive -> Pin.Release
+            opened == null && inFront && screen == AppScreen.MAIN_NAVIGATION && !shown.isNullOrBlank() -> Pin.Open(shown)
+            else -> Pin.Keep
+        }
+
         internal fun navigationFor(
             session: SessionState,
             pluginOpen: Boolean = false,

@@ -195,7 +195,7 @@ fun SettingsPickerContent(
         val owner = owned[c.setting.id]
         val on = c.setting.id in picked && owner == null
         // More than one at once: a box per setting, ticked when picked (a setting another routine sets keeps its arrow: it asks).
-        PickItem(c.setting.id, t.title(c.setting), owner?.let { stringResource(R.string.wr_owned, it) } ?: t.subtitle(c.setting),
+        PickItem(c.setting.id, t.eventTitle(c.setting), owner?.let { stringResource(R.string.wr_owned, it) } ?: t.subtitle(c.setting),
             // By Watch settings page: a page with more than 4 starts closed with its count, unless one of it is picked.
             group = c.category.id, groupName = t.title(c.category), selected = on,
             trailing = if (owner != null) null else ({

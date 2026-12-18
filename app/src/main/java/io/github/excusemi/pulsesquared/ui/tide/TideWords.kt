@@ -29,7 +29,7 @@ fun ageText(a: Age): String = when (a.unit) {
 @Composable
 fun noticeText(n: TideNotice): String = when (n) {
     is TideNotice.NoNetwork -> n.kept?.let { stringResource(R.string.tide_no_network_kept, ageText(it)) } ?: stringResource(R.string.tide_no_network)
-    is TideNotice.SourceDown -> stringResource(R.string.tide_source_down, n.detail) + " " +
+    is TideNotice.SourceDown -> stringResource(R.string.tide_source_down) + " " +
         (n.kept?.let { stringResource(R.string.tide_showing_kept, ageText(it)) } ?: stringResource(R.string.tide_try_later))
     is TideNotice.NoSeaNearby -> stringResource(R.string.tide_no_sea, io.github.excusemi.pulsesquared.utils.Distance.whole(n.km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value))
     TideNotice.NoPermission -> stringResource(R.string.tide_no_permission)

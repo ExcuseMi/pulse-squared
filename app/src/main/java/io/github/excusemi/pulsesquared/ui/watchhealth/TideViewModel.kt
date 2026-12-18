@@ -9,6 +9,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import io.github.excusemi.pulsesquared.R
@@ -58,11 +62,38 @@ data class TideUi(
     val foreign: List<Int> = emptyList(),
     /** Automatic: the nearest four ports (null where there is none within reach), port 1 the one sent. */
     val autoPicks: List<TideStation?> = List(FixedPorts.SLOTS) { null },
+    /** The last read (or the read-back after a change) did not run, the watch away: the values shown may be old. */
+    val readSkipped: Boolean = false,
 ) {
     val method: PortMethod? get() = WatchPortRules.method(setting, sent)
 
     /** The fixed port the watch shows now (read back), or null (a preset port, not read). */
     val activeSlot: Int? get() = FixedPorts.slotOf(setting?.source)
+
+    /** The setting not shown (not read, or the last read failed or was skipped): a return of the watch reads again. */
+    val needsRead: Boolean get() = setting == null || readSkipped
+}
+
+/** Where the opened watch's link is, for a read or a change that needs it. */
+internal enum class LinkWait {
+    /** Connected and ready. */
+    UP,
+    /** On its way back (the link's gap after a transfer, a reconnect, the setup of a new session): worth a wait. */
+    COMING,
+    /** Gone (judged lost, or no session): nothing waits for it. */
+    AWAY;
+
+    companion object {
+        fun of(s: io.github.excusemi.pulsesquared.session.SessionState): LinkWait = when (s.phase) {
+            is io.github.excusemi.pulsesquared.session.SessionPhase.Ready -> when (s.link) {
+                io.github.excusemi.pulsesquared.session.LinkState.UP -> UP
+                io.github.excusemi.pulsesquared.session.LinkState.RECONNECTING -> COMING
+                io.github.excusemi.pulsesquared.session.LinkState.LOST -> AWAY
+            }
+            io.github.excusemi.pulsesquared.session.SessionPhase.Connecting -> COMING
+            else -> AWAY
+        }
+    }
 }
 
 /** Tide on the watch: the 0x2E setting (unit 2), the three own points (units 3 to 5) and a port sent with the 0x23 transfer. */
@@ -72,7 +103,15 @@ class TideViewModel @Inject constructor(
     private val port: TidePortSender,
     private val fixed: FixedPortsWriter,
     @ApplicationContext private val context: Context,
+    sessions: io.github.excusemi.pulsesquared.session.SessionManager,
 ) : ViewModel() {
+    /** Where the opened watch's link is ([LinkWait]). */
+    private val link: StateFlow<LinkWait> = sessions.sessionState.map(LinkWait::of)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, LinkWait.of(sessions.sessionState.value))
+
+    /** The page on screen (at least STARTED): a read that waits for the watch gives up when it leaves. */
+    private val visible = MutableStateFlow(true)
+
     private val _ui = MutableStateFlow(TideUi(names = (1..TideUserPointCodec.POINTS).map { LocalDataStorage.get(context, nameKey(it), "") ?: "" }))
     val ui: StateFlow<TideUi> = _ui.asStateFlow()
 
@@ -80,18 +119,42 @@ class TideViewModel @Inject constructor(
         refresh()
     }
 
+    /** The page came on screen or left it. */
+    fun shown(on: Boolean) { visible.value = on }
+
     fun refresh() {
         if (_ui.value.working) return
+        // The watch gone: no read waits for it (it would run later, also behind Home or at night). Its return reads
+        // while the page is on screen ([io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect]).
+        if (link.value == LinkWait.AWAY) {
+            notConnected()
+            return
+        }
+        _ui.update { it.copy(working = true) }
         viewModelScope.launch {
-            _ui.update { it.copy(working = true) }
+            // On its way back (the gap after a transfer, a reconnect): the read waits for it while the page shows,
+            // and gives up when the page leaves, so it never runs behind Home.
+            if (!awaitLink(link, visible)) {
+                _ui.update { it.copy(working = false) }
+                notConnected()
+                return@launch
+            }
             readAll(null)
             autoUpdate()
         }
     }
 
-    private suspend fun readAll(message: String?) {
-        val setting = port.readSetting()
-        val points = (1..TideUserPointCodec.POINTS).map { n -> access.readTide(TideUserPointCodec.unit(n))?.let { TideUserPointCodec.parse(it, n) } }
+    /** No read now: the values shown stay, marked to be read on the watch's return; with values the page says why. */
+    private fun notConnected() =
+        _ui.update { it.copy(readSkipped = true, message = if (it.setting != null) context.getString(R.string.load_not_connected) else it.message) }
+
+    /** [waitLink]: wait for the watch on its way back (the read-back after a change), else read only when it is there. */
+    private suspend fun readAll(message: String?, waitLink: Boolean = false) {
+        // The watch gone (a send that failed for it): what is shown stays, with the failure, marked to be read on its
+        // return; nothing waits a minute for the link.
+        val up = if (waitLink) awaitLink(link) else link.value == LinkWait.UP
+        val setting = if (up) port.readSetting() else _ui.value.setting
+        val points = if (up) (1..TideUserPointCodec.POINTS).map { n -> access.readTide(TideUserPointCodec.unit(n))?.let { TideUserPointCodec.parse(it, n) } } else _ui.value.points
         // The first call reads the station asset (some 3400 gauges): never on the main thread.
         val stations = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { port.stations() }
         // Only a position the phone already allows: this screen never asks for the permission itself.
@@ -101,10 +164,12 @@ class TideViewModel @Inject constructor(
         val own = port.customStations()
         _ui.update {
             it.copy(
-                working = false, setting = setting, points = points, sent = port.sent(), near = near, here = here, stations = TidePorts.pickList(here, stations, own), form = port.form,
+                working = false, readSkipped = !up, setting = setting, points = points, sent = port.sent(), near = near, here = here, stations = TidePorts.pickList(here, stations, own), form = port.form,
                 mode = fixed.mode(), picks = fixed.picks(stations), allStations = stations, ownStations = own, foreign = fixed.foreign(points),
                 autoPicks = fixed.autoPicks(here, stations),
-                message = message ?: if (setting == null) context.getString(R.string.tide_msg_not_read) else it.message,
+                // A read that works clears the note of a failed one (and only that note).
+                message = message ?: if (setting == null) context.getString(R.string.tide_msg_not_read)
+                    else it.message.takeUnless { m -> up && (m == context.getString(R.string.tide_msg_not_read) || m == context.getString(R.string.load_not_connected)) },
             )
         }
     }
@@ -227,22 +292,42 @@ class TideViewModel @Inject constructor(
         if (_ui.value.working) return
         viewModelScope.launch {
             _ui.update { it.copy(working = true, message = context.getString(R.string.tide_msg_talking, what)) }
+            // The watch on its way back (the gap after a transfer, a reconnect of 9 to 12 s): the change waits for it up
+            // to LINK_WAIT_MS; gone (lost, no session): the failure at once, never a minute of reads that wait for it.
+            val linkOk = awaitLink(link)
             val text = try {
-                block()
+                if (!linkOk) context.getString(R.string.tide_msg_failed, what, context.getString(R.string.tide_fail_reason_away))
+                else block()
             } catch (t: Throwable) {
-                context.getString(R.string.tide_msg_failed, what, t.message ?: t.javaClass.simpleName)
+                context.getString(R.string.tide_msg_failed, what, TideFailText.reason(context, t, "TideViewModel"))
             }
             // Nothing done (the watch was busy): no note, and the "talking to the watch" line goes too.
             val shown = afterRun(text)
             if (shown == null) _ui.update { it.copy(message = null) }
-            readAll(shown)
+            // The read-back waits for the link's gap after the transfer, so the page never keeps the old value.
+            readAll(shown, waitLink = linkOk)
         }
     }
 
     private fun nameKey(n: Int) = "tide_point_name_$n"
 
     companion object {
+        /** How long a read or a change waits for the watch on its way back: its returns often take 9 to 12 s. */
+        internal const val LINK_WAIT_MS = 30_000L
+
         /** The page's note after a run: a blank result (nothing was done) is no note. */
         internal fun afterRun(text: String): String? = text.ifBlank { null }
+
+        /**
+         * True when the watch is there now or within [waitMs] while it is on its way back ([LinkWait.COMING]); false at
+         * once when it is gone ([LinkWait.AWAY]), and when [visible] (if given) turns false meanwhile.
+         */
+        internal suspend fun awaitLink(link: StateFlow<LinkWait>, visible: StateFlow<Boolean>? = null, waitMs: Long = LINK_WAIT_MS): Boolean {
+            val shown = visible ?: MutableStateFlow(true)
+            val end = kotlinx.coroutines.withTimeoutOrNull(waitMs) {
+                kotlinx.coroutines.flow.combine(link, shown) { l, v -> l to v }.first { (l, v) -> l != LinkWait.COMING || !v }
+            } ?: return false
+            return end.first == LinkWait.UP && end.second
+        }
     }
 }

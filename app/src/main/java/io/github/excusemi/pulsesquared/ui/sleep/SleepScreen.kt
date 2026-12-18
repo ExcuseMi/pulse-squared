@@ -73,6 +73,7 @@ fun SleepScreen(actions: @Composable RowScope.() -> Unit, onOpenDetail: (io.gith
     // Night starts and Night ends of Profile and goals, on their own card here.
     val windowVm: io.github.excusemi.pulsesquared.ui.catalog.CategoryViewModel = hiltViewModel(key = "sleep-window")
     androidx.compose.runtime.LaunchedEffect(Unit) { windowVm.open(io.github.excusemi.pulsesquared.catalog.SettingsCatalog.HEALTH.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(windowVm.reread)
     val window by windowVm.ui.collectAsState()
     // The automatic night window of the opened watch (off by default).
     val autoStore = remember { io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Store.of(context) }

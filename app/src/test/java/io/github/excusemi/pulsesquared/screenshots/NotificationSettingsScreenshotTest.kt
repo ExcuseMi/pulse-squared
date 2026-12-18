@@ -168,4 +168,21 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
         composeRule.onAllNodesWithText("Sound and vibration").onLast().performClick()
         assertEquals(listOf(Triple(1, true, true)), sent)
     }
+
+    /** emu476: with the watch's value not read the group was just gone; it says why in its place. */
+    @Test fun notReadTheGroupSaysWhy() {
+        val note = str(R.string.watchset_no_answer_connect)
+        composeRule.setContent { PhoneEventAlerts(io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsUi(message = note)) }
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.watchhealth.PHONE_ALERTS_NOT_READ_TAG).assertExists()
+        composeRule.onNodeWithText(note).assertExists()
+    }
+
+    @Test fun notReadWithTheWatchAwaySaysToConnect() {
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected provides false) {
+                PhoneEventAlerts(io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsUi())
+            }
+        }
+        composeRule.onNodeWithText(str(R.string.load_not_connected)).assertExists()
+    }
 }

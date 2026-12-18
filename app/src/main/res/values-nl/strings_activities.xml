@@ -48,7 +48,9 @@
         <item quantity="one">%1$d bestand staat in %2$s. Kies het op de uploadpagina van %3$s.</item>
         <item quantity="other">%1$d bestanden staan in %2$s. Kies ze op de uploadpagina van %3$s.</item>
     </plurals>
-    <string name="workout_save_failed">De bestanden konden niet worden geschreven: %1$s</string>
+    <string name="workout_save_failed_space">De bestanden konden niet worden geschreven: de opslag van de telefoon is vol.</string>
+    <string name="workout_save_failed_folder">De bestanden konden niet in de map Download worden geschreven.</string>
+    <string name="workout_save_failed_other">De bestanden konden niet worden gemaakt. Het App-logboek heeft de details.</string>
     <string name="workout_share">Delen</string>
     <string name="workout_as_file">Als bestand</string>
     <plurals name="activities_all_laps">

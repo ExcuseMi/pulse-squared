@@ -45,6 +45,8 @@ data class CategoryUi(
     val cachedAt: Long? = null,
     /** This page's read gave values: what it shows is the watch's now, not the kept ones. */
     val fresh: Boolean = false,
+    /** The last read gave none of the category's watch settings (the watch away or not answering). */
+    val failed: Boolean = false,
     /** The settings shown from the kept values of an earlier read when the page opened. */
     val cachedIds: Set<String> = emptySet(),
     /** The settings the watch gave since the page opened (a read, or the read-back after a change). */
@@ -69,6 +71,9 @@ data class CategoryUi(
             val has = fromWatch.any { saver.shown[it.id] != null } || (fromWatch.isEmpty() && (read || category.settings.any { saver.shown[it.id] != null }))
             return io.github.excusemi.pulsesquared.ui.design.Load.of(has, loading || !read, connected)
         }
+
+    /** No values shown, or the last read failed: the watch's return reads again ([io.github.excusemi.pulsesquared.ui.design.ShownReread]). */
+    val needsRead: Boolean get() = load != io.github.excusemi.pulsesquared.ui.design.Load.Ready || failed
 
     /** What the conditions see: the values as shown, so a change shows its effect at once. */
     val context: CondContext
@@ -103,6 +108,16 @@ class CategoryViewModel @Inject constructor(
 
     private var opened: String? = null
 
+    /**
+     * The watch's return reads the category again only while one of its pages is on screen ([io.github.excusemi.pulsesquared.ui.design.WhileShown])
+     * and only when it shows no values or its last read failed: the link's short gap after each transfer reads
+     * nothing, and a page in the back stack or behind Home never reads (the quiet night). A return the page missed
+     * while hidden reads once when it shows again: a value changed on the watch meanwhile comes in.
+     */
+    val reread = io.github.excusemi.pulsesquared.ui.design.ShownReread(
+        viewModelScope, sessions.sessionState.map(::ready), ui.map { opened != null && it.needsRead }, ui.map { it.loading },
+    ) { if (opened != null) refresh() }
+
     init {
         // The changes that wait for the watch: shown with their mark; one written or dropped meanwhile is read again.
         viewModelScope.launch {
@@ -110,7 +125,8 @@ class CategoryViewModel @Inject constructor(
                 val before = saver.state.value.waiting
                 val now = store.queue.of().mapValues { it.value.value }
                 saver.waiting(now)
-                if ((before - now.keys).isNotEmpty() && opened != null && ready(sessions.sessionState.value)) refresh()
+                // Only while a page of it shows (else when one does): no read behind Home or in the back stack.
+                if ((before - now.keys).isNotEmpty() && opened != null && ready(sessions.sessionState.value)) reread.ask()
             }
         }
         // The read-back after a write: its mark while it waits, and a value the watch did not keep goes back.
@@ -129,12 +145,6 @@ class CategoryViewModel @Inject constructor(
                 if (m.watch.isNotBlank() && sessions.connectedAddress()?.equals(m.watch, ignoreCase = true) == false) return@collect
                 SettingsCatalog.idOfCoded(m.key)?.let { saver.rejected(it, m.onWatch, m.reason) }
             }
-        }
-        // A page that stays open (the Activities tab) reads again when the watch comes back; the first state is the
-        // one open() already reads in, so it is skipped.
-        viewModelScope.launch {
-            sessions.sessionState.map(::ready).distinctUntilChanged().drop(1)
-                .collect { ready -> if (ready && opened != null) refresh() }
         }
     }
 
@@ -161,7 +171,8 @@ class CategoryViewModel @Inject constructor(
             // A value not read (the watch away) keeps the one shown: never blanked by a read that gave nothing.
             val read = runCatching { store.read(wanted) }.getOrDefault(emptyMap()).filterValues { it != null }
             saver.loaded(read)
-            local.update { it.copy(loading = false, read = true, fresh = it.fresh || read.isNotEmpty(), readIds = it.readIds + read.keys) }
+            val failed = readFailed(wanted, read.keys)
+            local.update { it.copy(loading = false, read = true, fresh = it.fresh || read.isNotEmpty(), readIds = it.readIds + read.keys, failed = failed) }
         }
     }
 
@@ -178,6 +189,14 @@ class CategoryViewModel @Inject constructor(
 
     /** Values a page wrote itself (the watch's sound modes, written with the per-event alerts): shown as the watch has them now. */
     fun loaded(values: Map<String, Any?>) = saver.loaded(values)
+
+    internal companion object {
+        /** A read that gave none of the [wanted] settings the watch keeps (phone settings answer by themselves). */
+        fun readFailed(wanted: List<io.github.excusemi.pulsesquared.catalog.CatalogSetting>, got: Set<String>): Boolean {
+            val fromWatch = wanted.filter { it.source !is io.github.excusemi.pulsesquared.catalog.Source.Phone }.map { it.id }
+            return fromWatch.isNotEmpty() && fromWatch.none { it in got }
+        }
+    }
 
     private fun ready(session: io.github.excusemi.pulsesquared.session.SessionState) = session.link == LinkState.UP && session.phase is SessionPhase.Ready
 

@@ -40,7 +40,10 @@ fun NotificationSettingsScreen(
     alarms: io.github.excusemi.pulsesquared.ui.alarms.AlarmViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { catalog.open(SettingsCatalog.NOTIFICATIONS.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(catalog.reread)
     val ui by viewModel.ui.collectAsState()
+    // Opened while the watch was away: read again once it is back, while the page is on screen.
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh)
     val cat by catalog.ui.collectAsState()
     val list by alarms.alarms.collectAsState()
     // The modes this page wrote with the masks: the catalog shows them as the watch has them (the beep style's rule).
@@ -186,7 +189,21 @@ fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolea
     canVibrate: Boolean = true, enabled: Boolean = true, onResume: () -> Unit = {}) {
     // Back on the page: Watch alerts may have been turned on or off elsewhere meanwhile, so the rows follow the watch.
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { onResume(); onPauseOrDispose { } }
-    val sounds = ui.sounds ?: return
+    val sounds = ui.sounds
+    if (sounds == null) {
+        // Not read (the watch away, or no answer): the group says so in place of its rows, never just gone.
+        val connected = io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected.current
+        val line = when {
+            ui.working -> stringResource(R.string.load_reading)
+            // The failed read's note (it says to connect the watch where that is the reason).
+            ui.message != null -> ui.message
+            !connected -> stringResource(R.string.load_not_connected)
+            else -> stringResource(R.string.load_failed)
+        }
+        GroupCard(androidx.compose.ui.Modifier.testTag(PHONE_ALERTS_NOT_READ_TAG), title = stringResource(R.string.notify_group_how), reading = ui.working,
+            rows = listOf { io.github.excusemi.pulsesquared.ui.design.EmptyLine(line) })
+        return
+    }
     val s = WatchAlerts.shown(sounds, canSound, canVibrate)
     val short = !canSound || !canVibrate
     val choices = eventChoices(if (canSound) null else false, if (canVibrate) null else false) - EventAlert.OFF
@@ -217,6 +234,9 @@ private fun SilentModeWarning(s: WatchAlerts.Shown) {
 }
 
 const val SILENT_WARNING_TAG = "notify-silent-warning"
+
+/** Alert patterns' "How the watch alerts" group while the watch's value is not read. */
+const val PHONE_ALERTS_NOT_READ_TAG = "phone-alerts-not-read"
 
 /** Calls and other notifications (events 0 and 1): on Alert patterns, beside how many times. */
 internal val PHONE_EVENTS: List<Pair<Int, Int>> = listOf(0 to R.string.notify_how_calls, 1 to R.string.notify_how_notifications)

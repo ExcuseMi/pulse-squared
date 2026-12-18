@@ -48,7 +48,9 @@
         <item quantity="one">%1$d file is in %2$s. Choose it on %3$s\'s upload page.</item>
         <item quantity="other">%1$d files are in %2$s. Choose them on %3$s\'s upload page.</item>
     </plurals>
-    <string name="workout_save_failed">The files could not be written: %1$s</string>
+    <string name="workout_save_failed_space">The files could not be written: the phone\'s storage is full.</string>
+    <string name="workout_save_failed_folder">The files could not be written to the Download folder.</string>
+    <string name="workout_save_failed_other">The files could not be made. The App log has the details.</string>
     <string name="workout_share">Share</string>
     <string name="workout_as_file">As a file</string>
     <plurals name="activities_all_laps">

@@ -192,7 +192,7 @@ class FixedPortsWriter @Inject constructor(
             block()
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            false to context.getString(R.string.tide_msg_failed, EventText.whatWords(what, io.github.excusemi.pulsesquared.ui.recent.ResWords(context)), t.message ?: t.javaClass.simpleName)
+            false to context.getString(R.string.tide_msg_failed, EventText.whatWords(what, io.github.excusemi.pulsesquared.ui.recent.ResWords(context)), TideFailText.reason(context, t, "FixedPortsWriter"))
         }
         request?.let { runCatching { Events.result(it, if (ok) Outcome(OutcomeStatus.OK) else Outcome(OutcomeStatus.FAILED, why = line)) } }
         return line

@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.devices
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +97,15 @@ object PhoneClock : Clock() {
     override fun millis(): Long = System.currentTimeMillis()
 }
 
+/** The weekday language the LCD shows: the watch's, as last read (either of its two settings); null when never read. */
+internal object LcdLanguage {
+    /** A test seam; the app reads the kept values. */
+    @Volatile var read: (android.content.Context) -> String? = { context ->
+        (io.github.excusemi.pulsesquared.catalog.KeptSetting.value(context, "weekday_language")
+            ?: io.github.excusemi.pulsesquared.catalog.KeptSetting.value(context, "classic_language"))?.toString()
+    }
+}
+
 /**
  * The clock the LCD of a large drawing reads. Null (the default: previews, screenshots, tests) shows [LcdTime.Sample],
  * still; the app provides the phone's clock, and a test may provide a fixed one.
@@ -112,9 +122,12 @@ fun rememberLcdTime(ticking: Boolean): LcdTime {
     if (clock == null || LocalInspectionMode.current) return LcdTime.Sample
     val context = androidx.compose.ui.platform.LocalContext.current
     // The weekday in the watch's own language, as last read (either of its two settings); English when never read.
-    val language = remember(context) {
-        (io.github.excusemi.pulsesquared.catalog.KeptSetting.value(context, "weekday_language")
-            ?: io.github.excusemi.pulsesquared.catalog.KeptSetting.value(context, "classic_language"))?.toString()
+    // Again for another opened watch and on each change of the kept values (a new language shows at once).
+    val opened by io.github.excusemi.pulsesquared.session.OpenedWatch.address.collectAsState()
+    val kept by io.github.excusemi.pulsesquared.watchkept.KeptChanges.version.collectAsState()
+    // Read off the composition (the kept values are a store read), on IO; the last one stays while it reads.
+    val language by androidx.compose.runtime.produceState<String?>(null, context, opened, kept) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { LcdLanguage.read(context.applicationContext) }.getOrNull() }
     }
     val twentyFour = io.github.excusemi.pulsesquared.i18n.hour24()
     var now by remember(clock, twentyFour) { mutableStateOf(LcdTime.of(clock, twentyFour)) }

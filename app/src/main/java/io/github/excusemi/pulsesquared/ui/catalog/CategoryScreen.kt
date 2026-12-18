@@ -53,6 +53,7 @@ fun CategoryScreen(
     viewModel: CategoryViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(categoryId) { viewModel.open(categoryId) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(viewModel.reread)
     val ui by viewModel.ui.collectAsState()
     CategoryContent(ui, onBack, viewModel::change, viewModel::refresh, footer, afterSection, onRetrySave = viewModel::retrySave)
 }

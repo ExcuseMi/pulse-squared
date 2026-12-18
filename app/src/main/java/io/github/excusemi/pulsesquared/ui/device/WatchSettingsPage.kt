@@ -83,6 +83,8 @@ fun WatchSettingsScreen(onBack: () -> Unit, links: WatchSettingsLinks, caps: Tab
     val face: CategoryViewModel = hiltViewModel(key = "watch-settings:" + SettingsCatalog.FACES.id)
     LaunchedEffect(Unit) { light.open(SettingsCatalog.WATCH.id) }
     if (caps.health) LaunchedEffect(Unit) { face.open(SettingsCatalog.FACES.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(light.reread)
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(face.reread)
     val lightUi by light.ui.collectAsState()
     val faceUi by face.ui.collectAsState()
     val context = LocalContext.current

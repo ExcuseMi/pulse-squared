@@ -127,6 +127,8 @@ object SmartAlarmRunner {
         @Volatile var writing = false
         /** The smart alarm's read got no answer in time. */
         @Volatile var noAnswer = false
+        /** The backup is wanted on and every alarm of the watch is in use. */
+        @Volatile var noFreeAlarm = false
     }
 
     /**
@@ -196,6 +198,16 @@ object SmartAlarmRunner {
                 AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: not read ($why): the quiet night, and the watch already holds the plan")
                 return@runCatching
             }
+            // A write the watch did not take waits for its own retry time: a plan made again with the same content (the
+            // Alarms page opened, an edit that changes nothing on the watch, the link's own check queued behind) does not
+            // write it again at once. A new content or a new link goes now.
+            val plan = planOf(want)
+            val p = pending[watch]
+            WakeWriteRetry.waitLeft(p?.due, plan, linkNow(), monotonicMs())?.let { left ->
+                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " +
+                    WakeWriteRetry.waitLine(why, left, p!!.attempts))
+                return@runCatching
+            }
             val last = lastCheck[watch]
             if (reads && coalesce && WatchAlarmMapper.planCheckCovered(last?.first, last?.second, now.toInstant(), want, s.failed, left.isNotEmpty())) {
                 val ago = java.time.Duration.between(last!!.first, now.toInstant()).seconds.coerceAtLeast(0)
@@ -218,7 +230,7 @@ object SmartAlarmRunner {
                 val (slot, h, ok) = backup(app, e, want.backup, s.slot, s.backup, left, WatchAlarmMapper.backupMinutes(i.alarms, occ), diffs, !quiet, run)
                 s = s.copy(slot = slot, backup = h)
                 failed = failed || !ok
-                if (!ok) miss = WakeWriteRetry.Miss.NOT_WRITTEN
+                if (!ok) miss = WakeWriteRetry.withBackup(miss, if (run.noFreeAlarm) WakeWriteRetry.Miss.NO_FREE_ALARM else WakeWriteRetry.Miss.NOT_WRITTEN)
             }
             if (reads) {
                 // A check that did not go through in full stays due (and is retried as a failed write).
@@ -228,7 +240,7 @@ object SmartAlarmRunner {
                 if (ended == null) lastCheck.remove(watch) else lastCheck[watch] = ended
                 AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " + WatchAlarmMapper.checkLine(diffs, !failed))
             }
-            pending(app, watch, miss.takeIf { failed }, s.failed, "${want.smart}|${want.backup}")
+            pending(app, watch, miss.takeIf { failed }, s.failed, plan)
             // The morning the write was for keeps it, until a later write goes through.
             occ.firstOrNull()?.instant?.let { at ->
                 if (failed) io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.note(app, at, io.github.excusemi.pulsesquared.wakeup.MorningWhat.NOT_WRITTEN)
@@ -251,8 +263,21 @@ object SmartAlarmRunner {
         }
     }
 
-    /** A write the watch did not take, per watch key: its failed attempts, the plan it was for, the timed retry. */
-    private class Pending(val attempts: Int, val plan: String, val miss: WakeWriteRetry.Miss, @Volatile var job: kotlinx.coroutines.Job? = null)
+    /**
+     * A write the watch did not take, per watch key: its failed attempts, the plan it was for, the timed retry and,
+     * for a timed one, when it is due on which link ([due]: nothing of the same plan goes before it on that link).
+     */
+    private class Pending(val attempts: Int, val plan: String, val miss: WakeWriteRetry.Miss, @Volatile var job: kotlinx.coroutines.Job? = null, val due: WakeWriteRetry.Due? = null)
+
+    /** What a check writes, as compared by [WakeWriteRetry.waitLeft]: the smart alarm and the backup wanted. */
+    internal fun planOf(want: io.github.excusemi.pulsesquared.wakeup.WatchWant): String = "${want.smart}|${want.backup}"
+
+    /** The link of the watch this check runs for ([io.github.excusemi.pulsesquared.watch.PerWatch.link]); 0 without one. */
+    private fun linkNow(): Int = (io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.watch.PerWatch.live().singleOrNull())
+        ?.let(io.github.excusemi.pulsesquared.watch.PerWatch::link) ?: 0
+
+    /** A monotonic clock for the retry times; a test seam. */
+    @Volatile internal var monotonicMs: () -> Long = { System.nanoTime() / 1_000_000 }
 
     private val pending = java.util.concurrent.ConcurrentHashMap<String, Pending>()
 
@@ -276,11 +301,14 @@ object SmartAlarmRunner {
         }
         val n = WakeWriteRetry.attempts(before?.attempts, before?.plan == plan)
         val wait = WakeWriteRetry.delayAfter(n)
-        val address = io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.watch.PerWatch.live().singleOrNull()
+        // No free alarm: a timer cannot change that (it read the watch every 10 min, day and night, for ever).
+        val address = if (!WakeWriteRetry.timed(miss)) null
+            else io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.watch.PerWatch.live().singleOrNull()
         val waits = queued.get() > 0
-        val line = label + WakeWriteRetry.missLine(miss, n, wait, timed = address != null, queued = waits)
+        // A check that waits runs first only without a timed retry: with one, the same plan waits for it ([WakeWriteRetry.waitLeft]).
+        val line = label + WakeWriteRetry.missLine(miss, n, wait, timed = address != null, queued = waits && address == null)
         if (WakeWriteRetry.warns(miss, n)) AppLog.failure(LogSource.App, line) else AppLog.log(LogSource.App, line)
-        val p = Pending(n, plan, miss)
+        val p = Pending(n, plan, miss, due = address?.let { WakeWriteRetry.Due(plan, io.github.excusemi.pulsesquared.watch.PerWatch.link(it), monotonicMs() + wait.toMillis()) })
         pending[watch] = p
         // Not on the watch 30 min before the wake-up: the person is told (the evening check's alarm).
         if (WakeWriteRetry.plansEveningCheck(miss, n, retrySoon = waits || address != null)) io.github.excusemi.pulsesquared.services.EveningCheck.plan(app)
@@ -345,7 +373,7 @@ object SmartAlarmRunner {
         val window = SettingsCatalog.find("smart_alarm_window_min") ?: return false
         if (v.on) {
             if (held.window != v.window && !sent(catalog.write(window, v.window))) return false
-            if (held.minutes != v.minutes && !sent(catalog.write(time, "%02d:%02d".format(v.minutes / 60, v.minutes % 60)))) return false
+            if (held.minutes != v.minutes && !sent(catalog.write(time, "%02d:%02d".format(java.util.Locale.ROOT, v.minutes / 60, v.minutes % 60)))) return false
             if (!held.on && !sent(catalog.write(on, true))) return false
         } else if (held.on) {
             if (!sent(catalog.write(on, false))) return false
@@ -408,7 +436,10 @@ object SmartAlarmRunner {
         // Off now, or changed by the person since (theirs then): nothing of it is left to look after.
         if (left.isNotEmpty()) LeftBackups(AppStores.watchStore(context).kv).forget(left.map { it.watch })
         if (slot == null) {
-            if (want?.on == true) AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: no free alarm on the watch for the backup")
+            if (want?.on == true) {
+                run.noFreeAlarm = true
+                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: no free alarm on the watch for the backup")
+            }
             return Triple(null, Held(), writtenWithout(want?.on))
         }
         val a = alarms[slot]
@@ -422,7 +453,7 @@ object SmartAlarmRunner {
         list[slot] = if (write.on) a.copy(hour = write.minutes / 60, minute = write.minutes % 60, enabled = true) else a.copy(enabled = false)
         val named = list.map { if (it.name == null) it.copy(name = "") else it }
         // Watch content of provider app:wakeup (alarm slot + 1): only while it fills that slot (Watch tab > On the watch).
-        val value = if (write.on) "%02d:%02d".format(write.minutes / 60, write.minutes % 60) else "off"
+        val value = if (write.on) "%02d:%02d".format(java.util.Locale.ROOT, write.minutes / 60, write.minutes % 60) else "off"
         val content = io.github.excusemi.pulsesquared.providers.builtin.content.LiveContent.write(
             io.github.excusemi.pulsesquared.providers.core.ContentRequest(
                 connectedKey(live, watchKey(context)), io.github.excusemi.pulsesquared.providers.core.ContentSlot(io.github.excusemi.pulsesquared.providers.core.SlotKind.ALARM, slot + 1),

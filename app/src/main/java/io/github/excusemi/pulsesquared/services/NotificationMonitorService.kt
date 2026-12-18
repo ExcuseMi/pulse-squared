@@ -95,8 +95,9 @@ class NotificationMonitorService : NotificationListenerService() {
                 // Android's verdict under Do Not Disturb: one it silenced plays its pattern's Do Not Disturb pattern.
                 val dnd = io.github.excusemi.pulsesquared.notifications.DndWay.phone(sbn.notification.category == Notification.CATEGORY_CALL, letThrough(sbn))
                 io.github.excusemi.pulsesquared.routine.live.PhoneMirror.post(sbn.key, io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Posted(n, shown, dnd, sbn.postTime))
-                // The routines on "Notification from [apps]" decide; one that forwards it hands it to the watches.
-                routineScope.launch {
+                // The routines on "Notification from [apps]" decide; one that forwards it hands it to the watches. In order
+                // with its removal (and the next post of its key): one queue for both.
+                io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification posted") {
                     io.github.excusemi.pulsesquared.routine.live.LiveRoutines.fire(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION,
                         io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.fire(sbn.key, sbn.postTime, sbn.packageName, appName, n.title, n.text, who, channel = sbn.notification.channelId))
                     // A forwarded one is a row in Recent and Activity, as before the routines.
@@ -109,7 +110,6 @@ class NotificationMonitorService : NotificationListenerService() {
             }
     }
 
-    private val routineScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     /**
      * The connected watches [posted] does not go to now (their filter, Not while I use the phone, an Only-when rule):
@@ -148,7 +148,7 @@ class NotificationMonitorService : NotificationListenerService() {
         // A dismissal works whatever the routines are now: straight to the mirror layer.
         io.github.excusemi.pulsesquared.notifications.WatchNotifications.removedOnPhone(sbn.key)
         io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(sbn.key)
-        routineScope.launch {
+        io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification removed") {
             io.github.excusemi.pulsesquared.routine.live.LiveRoutines.end(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION, sbn.key)
         }
     }

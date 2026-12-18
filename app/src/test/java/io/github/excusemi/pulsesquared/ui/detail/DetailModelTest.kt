@@ -77,6 +77,13 @@ class DetailModelTest {
         assertEquals("+3.4", Measure.NIGHT_CHARGE.text(3.4f, java.util.Locale.US))
     }
 
+    /** Sleep in hours in the app's language: "7,5 u" in Dutch, "7.5 h" in English; the per-hour chart's labels too. */
+    @Test fun hoursInTheAppsLanguage() {
+        assertEquals("7,5 u", Measure.SLEEP.text(7.5f, java.util.Locale.forLanguageTag("nl"), DisplayUnits(hours = "u")))
+        assertEquals("7.5 h", Measure.SLEEP.text(7.5f, java.util.Locale.US))
+        assertEquals(listOf("0u", "6u", "12u", "18u"), io.github.excusemi.pulsesquared.ui.health.history.ChartLabels.hours(unit = "u").filterNotNull())
+    }
+
     @Test fun aMeasureByItsRouteName() {
         assertEquals(Measure.CARDIO, Measure.of("CARDIO"))
         assertNull(Measure.of("nothing"))

@@ -93,4 +93,17 @@ class CrashLogTest {
         val crash = listOf("2026-11-25 19:34:05.000  0  0 E App: crash")
         assertEquals(listOf(logcat[0], crash[0], logcat[1]), CrashLog.merge(logcat, crash))
     }
+
+    /** Review 12-18 05-M5: the uploaded log gets the crash by class only; the phone's own crash file keeps the messages. */
+    @Test fun theUploadedLogHasNoExceptionMessages() {
+        val store = LogStore(tmp.newFolder("applog"))
+        LogStore.current = store
+        try {
+            CrashLog.record(tmp.root, "9.8.7", "main", NumberFormatException("For input string: \"+32470123456\""), at)
+        } finally { LogStore.current = null }
+        val uploaded = store.since(0).joinToString("\n") { it.toString() }
+        assertTrue(uploaded, "java.lang.NumberFormatException" in uploaded)
+        assertFalse(uploaded, "470123456" in uploaded || "For input string" in uploaded)
+        assertTrue(CrashLog.lines(tmp.root).any { "For input string" in it })
+    }
 }

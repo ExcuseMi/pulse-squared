@@ -35,7 +35,18 @@ object PerWatch {
 
     fun visitEnded(address: String) { _visiting.update { it - address.uppercase() } }
 
-    fun linkUp(address: String) { _live.update { it + address.uppercase() } }
+    /** The links each watch had in this process (address, upper case), counted when one comes up. */
+    private val links = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun linkUp(address: String) {
+        val a = address.uppercase()
+        var added = false
+        _live.update { added = a !in it; it + a }
+        if (added) links.merge(a, 1, Int::plus)
+    }
+
+    /** Which link of [address] is up now (or was last): a new link counts one more. 0 before the first. */
+    fun link(address: String): Int = links[address.uppercase()] ?: 0
 
     fun linkDown(address: String) { _live.update { it - address.uppercase() } }
 
@@ -142,6 +153,7 @@ object PerWatch {
     internal fun resetForTest() {
         _live.value = emptySet()
         _visiting.value = emptySet()
+        links.clear()
         onWatch = { _, block -> block() }
     }
 }

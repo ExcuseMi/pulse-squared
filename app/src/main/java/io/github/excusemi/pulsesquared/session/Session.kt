@@ -302,6 +302,8 @@ class Session(
         deviceHint: BluetoothDevice? = null,
         isError: Boolean = false,
         cause: String = "",
+        /** The watch the closing event named (its key), for an error close of a session that does not know it. */
+        address: String? = null,
     ) {
         var alreadyClosed = false
         _state.update {
@@ -329,7 +331,8 @@ class Session(
 
         if (isError) {
             // An error close has no device payload: release the connection itself.
-            val own = if (keyed) _state.value.watch.address.ifBlank { (device ?: deviceHint)?.address.orEmpty() }.takeIf { it.isNotBlank() } else null
+            // Its own watch's link (also for a session not made keyed): the library's single link only when no watch is known.
+            val own = _state.value.watch.address.ifBlank { address ?: (device ?: deviceHint)?.address.orEmpty() }.takeIf { it.isNotBlank() }
             runCatching { if (own != null) repository.disconnect(own) else repository.disconnect() }
                 .onFailure { e -> Timber.e(e, "Error disconnecting GShockAPI in Session") }
         }

@@ -1,0 +1,105 @@
+package io.github.excusemi.pulsesquared.ui.actions
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
+
+/** Find phone: a second trigger while the phone rings starts no second player; Stop ends it and gives the volume back. */
+@RunWith(RobolectricTestRunner::class)
+class PhoneFinderTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val sound = Uri.parse("content://media/internal/audio/media/7")
+    private val players = mutableListOf<MediaPlayer>()
+
+    @Before fun setUp() {
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(context, sound), ShadowMediaPlayer.MediaInfo(60_000, 0))
+        PhoneFinder.alarmUri = { sound }
+        PhoneFinder.newPlayer = { MediaPlayer().also { players += it } }
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 2, 0)
+    }
+
+    @After fun tearDown() {
+        PhoneFinder.stop(context)
+    }
+
+    @Test fun aSecondRingKeepsTheFirstPlayerAndStopRestoresTheVolume() {
+        assertTrue(PhoneFinder.ring(context).isSuccess)
+        assertTrue(PhoneFinder.ringing.value)
+        assertEquals(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        // The watch button again, or a routine: the same ring goes on.
+        assertTrue(PhoneFinder.ring(context).isSuccess)
+        assertEquals(1, players.size)
+        assertTrue(players.single().isPlaying)
+
+        PhoneFinder.stop(context)
+        assertFalse(PhoneFinder.ringing.value)
+        assertFalse(PhoneFinder.hasPlayer)
+        // The volume the phone had before the first ring, not the maximum the second one would have found.
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+    }
+
+    @Test fun afterAStopANewRingStartsAgain() {
+        PhoneFinder.ring(context)
+        PhoneFinder.stop(context)
+        PhoneFinder.ring(context)
+        assertEquals(2, players.size)
+        assertTrue(PhoneFinder.ringing.value)
+    }
+
+    /** The sound does not load (prepare throws): the volume is back, the focus let go, the player released. */
+    @Test fun aRingThatFailsToStartUndoesEverything() {
+        var released = false
+        PhoneFinder.newPlayer = {
+            object : MediaPlayer() {
+                override fun prepare() { throw java.io.IOException("no sound") }
+                override fun release() { released = true; super.release() }
+            }
+        }
+        assertTrue(PhoneFinder.ring(context).isFailure)
+        assertFalse(PhoneFinder.ringing.value)
+        assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertTrue(released)
+        assertNotNull(org.robolectric.Shadows.shadowOf(audio).lastAbandonedAudioFocusRequest)
+        assertFalse(PhoneFinder.hasPlayer)
+    }
+
+    /** Killed while ringing at full volume: the next start puts the volume it found back, once. */
+    @Test fun theNextStartRestoresTheVolumeOfACutRing() {
+        PhoneFinder.ring(context)
+        val kept = context.getSharedPreferences("phone_finder", Context.MODE_PRIVATE)
+        assertEquals(2, kept.getInt("alarm_volume_before", -1))
+        PhoneFinder.stop(context)
+        assertFalse("a ring that ended keeps nothing", kept.contains("alarm_volume_before"))
+        // As a ring cut by the process ending leaves it.
+        kept.edit().putInt("alarm_volume_before", 3).commit()
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        PhoneFinder.restoreIfCut(context)
+        assertEquals(3, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertFalse(kept.contains("alarm_volume_before"))
+    }
+
+    /** The watch's ring, then a routine's (no link): the ring still stops when the watch's link closes. */
+    @Test fun aSecondTriggerWithoutALinkKeepsTheFirstRingsHook() {
+        val hook = io.mockk.mockk<AutoCloseable>(relaxed = true)
+        val session = io.mockk.mockk<io.github.excusemi.pulsesquared.session.Session>(relaxed = true)
+        io.mockk.every { session.registerCloseHook(any()) } returns hook
+        PhoneFinder.ring(context, session)
+        PhoneFinder.ring(context, null)
+        assertTrue(PhoneFinder.hasSessionHook)
+        io.mockk.verify(exactly = 0) { hook.close() }
+    }
+}

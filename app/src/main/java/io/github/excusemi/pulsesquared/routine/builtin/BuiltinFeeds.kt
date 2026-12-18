@@ -13,6 +13,22 @@ object BuiltinFeeds {
     /** How far ahead the feeds reach. */
     const val HORIZON_MS = 3 * 24 * 3_600_000L
 
+    /** The longest "before" of a calendar routine (minutes). */
+    const val MAX_LEAD_MIN = 7 * 24 * 60
+
+    /**
+     * How far ahead the calendar feed reaches: the longest lead and a day, so an event is in the feed before its
+     * reminder is due (with 3 days a "5 days before" fired when the event entered the feed).
+     */
+    const val CALENDAR_HORIZON_MS = MAX_LEAD_MIN * 60_000L + 24 * 3_600_000L
+
+    /**
+     * [minute] after the start of [day] on the wall clock in [zone] (1440 is the next day's midnight): on the days the
+     * clock changes "08:00" stays 08:00 (adding minutes to midnight's instant gave 09:00 or 07:00).
+     */
+    fun wallClock(day: java.time.LocalDate, minute: Int, zone: ZoneId): Long =
+        day.plusDays((minute / 1440).toLong()).atTime(java.time.LocalTime.ofSecondOfDay((minute % 1440) * 60L)).atZone(zone).toInstant().toEpochMilli()
+
     /**
      * Each event as a moment: its key the calendar and the event's id, its instant the start (an all-day event's
      * day at midnight in [zone]), tagged with its calendar and kind. One moment per event: two at the same minute give
@@ -55,7 +71,7 @@ object BuiltinFeeds {
         return (-1..3).flatMap { d ->
             val day = today.plusDays(d.toLong())
             asked.map { (raw, minute) ->
-                val at = day.atStartOfDay(zone).plusMinutes(minute.toLong()).toInstant().toEpochMilli()
+                val at = wallClock(day, minute, zone)
                 Moment("time:$raw:$day", at, attrs = mapOf(B.TIME to listOf(raw), B.DAYS to listOf(B.DAY_IDS[day.dayOfWeek.ordinal])))
             }
         }.filter { it.at in (now - 24 * 3_600_000L)..(now + HORIZON_MS) }

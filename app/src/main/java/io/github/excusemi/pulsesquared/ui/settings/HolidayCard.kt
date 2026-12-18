@@ -66,8 +66,10 @@ fun HolidayCardContent(holiday: Holiday?, today: LocalDate, onChange: (Holiday?)
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()
     fun day(d: LocalDate) = HolidayText.day(d, locale)
-    fun pick(from: LocalDate, set: (LocalDate) -> Unit) =
-        android.app.DatePickerDialog(context, { _, y, m, d -> set(LocalDate.of(y, m + 1, d)) }, from.year, from.monthValue - 1, from.dayOfMonth).show()
+    fun pick(from: LocalDate, min: LocalDate? = null, set: (LocalDate) -> Unit) =
+        android.app.DatePickerDialog(context, { _, y, m, d -> set(LocalDate.of(y, m + 1, d)) }, from.year, from.monthValue - 1, from.dayOfMonth).apply {
+            min?.let { datePicker.minDate = it.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        }.show()
     GroupCard(rows = buildList {
         add {
             SettingSwitchRow(RowText(stringResource(R.string.holiday_title), holidayWords(holiday, today)), holiday != null) { on ->
@@ -77,12 +79,12 @@ fun HolidayCardContent(holiday: Holiday?, today: LocalDate, onChange: (Holiday?)
         if (holiday != null) {
             add {
                 SwListRow(stringResource(R.string.holiday_first_day), modifier = Modifier.testTag("holiday-first"),
-                    onClick = { pick(holiday.from) { d -> onChange(holiday.copy(from = d, until = holiday.until?.let { u -> if (u.isBefore(d)) d else u })) } },
+                    onClick = { pick(holiday.from) { d -> onChange(HolidayPick.first(holiday, d)) } },
                     trailing = { Text(day(holiday.from)) })
             }
             if (holiday.until != null) add {
                 SwListRow(stringResource(R.string.holiday_last_day), modifier = Modifier.testTag("holiday-last"),
-                    onClick = { pick(holiday.until) { d -> onChange(holiday.copy(until = d)) } }, trailing = { Text(day(holiday.until)) })
+                    onClick = { pick(holiday.until, min = today) { d -> onChange(HolidayPick.last(holiday, d)) } }, trailing = { Text(day(holiday.until)) })
             }
             add {
                 SettingSwitchRow(RowText(stringResource(R.string.holiday_open)), holiday.until == null) { open ->
@@ -91,4 +93,16 @@ fun HolidayCardContent(holiday: Holiday?, today: LocalDate, onChange: (Holiday?)
             }
         }
     })
+}
+
+/** The holiday after a day picked. Pure. */
+object HolidayPick {
+    /** A new first day: a last day before it moves along to it. */
+    fun first(h: Holiday, d: LocalDate): Holiday = h.copy(from = d, until = h.until?.let { u -> if (u.isBefore(d)) d else u })
+
+    /**
+     * A new last day: one before the first day moves the first day back to it (20 to 26 Dec, last day 18 Dec picked first
+     * on the way to 15 to 18: the holiday stays, 18 to 18), never an end before the start that would delete the holiday.
+     */
+    fun last(h: Holiday, d: LocalDate): Holiday = h.copy(from = if (d.isBefore(h.from)) d else h.from, until = d)
 }

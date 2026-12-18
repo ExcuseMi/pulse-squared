@@ -73,6 +73,7 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf<DataStep>(DataStep.Idle) }
     val exported = stringResource(R.string.data_exported)
+    val exportedSensitive = stringResource(R.string.data_exported_routines_sensitive)
     val failed = stringResource(R.string.data_failed)
     val newer = stringResource(R.string.data_import_newer)
     val notOurs = stringResource(R.string.data_import_not_ours)
@@ -94,7 +95,8 @@ fun DataTransferGroup(healthConnect: (@Composable () -> Unit)? = null) {
     }
 
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AppDataArchive.MIME)) { uri ->
-        if (uri != null) run { AppDataFiles.export(context, uri); DataStep.Message(exported) }
+        // Recipients or keyed links in the routines: said with the result, so the file is shared with care.
+        if (uri != null) run { val m = AppDataFiles.export(context, uri); DataStep.Message(if (io.github.excusemi.pulsesquared.backup.RoutineRestore.INCLUDED in m.leftOut) "$exported\n\n$exportedSensitive" else exported) }
     }
     val createFull = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(io.github.excusemi.pulsesquared.backup.FullBackup.MIME)) { uri ->
         val password = fullPassword
@@ -383,12 +385,31 @@ internal fun ImportPreviewDialog(content: AppDataContent, onCancel: () -> Unit, 
                 pluralStringResource(R.plurals.data_import_js_plugins, m.jsPlugins, m.jsPlugins)), style = MaterialTheme.typography.bodySmall)
             if (content.full) Text(stringResource(R.string.data_full_import_note), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("full-import-note"))
             if (m.food > 0) Text(pluralStringResource(R.plurals.data_import_food, m.food, m.food), style = MaterialTheme.typography.bodySmall)
-            if (m.leftOut.isNotEmpty()) {
+            RoutinesPreview(content)
+            val reenter = io.github.excusemi.pulsesquared.backup.RoutineRestore.reenter(m.leftOut)
+            if (reenter.isNotEmpty()) {
                 val names = androidx.compose.runtime.remember { io.github.excusemi.pulsesquared.plugins.PluginNames.all() }
-                Text(stringResource(R.string.data_import_reenter, m.leftOut.joinToString(", ") { leftOutLine(it, names) }), style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.data_import_reenter, reenter.joinToString(", ") { leftOutLine(it, names) }), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** The file's routines: how many take the place of the ones here, those left out, a format that keeps the ones here, recipients in them. */
+@Composable
+internal fun RoutinesPreview(content: AppDataContent) {
+    val plan = remember(content) { io.github.excusemi.pulsesquared.backup.RoutineRestore.plan(content.routines) } ?: return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val here = remember(content) { runCatching { io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context.applicationContext).all.value.size }.getOrDefault(0) }
+    Column(Modifier.testTag("import-routines"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (plan.keepHere) {
+            WarningLine(pluralStringResource(R.plurals.data_import_routines_kept, plan.inFile, plan.inFile))
+            return@Column
+        }
+        Text(pluralStringResource(R.plurals.data_import_routines, plan.read.size, plan.read.size, here), style = MaterialTheme.typography.bodySmall)
+        if (plan.unread > 0) WarningLine(pluralStringResource(R.plurals.data_import_routines_unread, plan.unread, plan.unread))
+        if (plan.sensitive) WarningLine(stringResource(R.string.data_import_routines_sensitive))
     }
 }
 

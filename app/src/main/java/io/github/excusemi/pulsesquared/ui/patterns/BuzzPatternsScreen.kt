@@ -48,6 +48,16 @@ class PatternActions(
     val setVibrateOnly: (Boolean) -> Unit = {},
 )
 
+/**
+ * "Vibrate only during Do Not Disturb" changed: kept first, then the connected watches checked, so the check reads the
+ * new value (it ran in another scope before and could read the old one). The App log line.
+ */
+internal fun vibrateOnlyChange(on: Boolean, set: () -> Unit, check: () -> Unit): String {
+    set()
+    check()
+    return "Alert patterns: vibrate only during Do Not Disturb ${if (on) "on" else "off"}"
+}
+
 /** Alert patterns: the four, app-wide, each with its pattern during Do Not Disturb. Each change is kept at once. */
 @Composable
 fun BuzzPatternsScreen(onBack: () -> Unit) {
@@ -75,8 +85,7 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
             connected = connected,
             vibrateOnly = vibrateOnly,
             setVibrateOnly = { on ->
-                write { store.setVibrateOnlyInDnd(on); "Alert patterns: vibrate only during Do Not Disturb ${if (on) "on" else "off"}" }
-                io.github.excusemi.pulsesquared.notifications.DndVibrate.changed(context)
+                write { vibrateOnlyChange(on, set = { store.setVibrateOnlyInDnd(on) }, check = { io.github.excusemi.pulsesquared.notifications.DndVibrate.changed(context) }) }
             },
         )) {
             // How the shown watch alerts for calls and notifications (0x42): only a watch with coded settings has it.

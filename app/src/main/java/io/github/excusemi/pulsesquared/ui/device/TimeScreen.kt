@@ -64,7 +64,8 @@ fun TimeScreen(onBack: () -> Unit) {
             value = watchTime.reference(extraMs)
         }
     }
-    TimeContent(timeSource, lastSync, s.isSendingTime, onBack, onSendTime = { time.onAction(TimeAction.SendTimeToWatch) }, onTimeSource = { chosen ->
+    TimeContent(timeSource, lastSync, s.isSendingTime, onBack, connected = io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected.current,
+        onSendTime = { time.onAction(TimeAction.SendTimeToWatch) }, onTimeSource = { chosen ->
         timeSource = chosen
         TimeSourceChoice.changed.value = chosen
         scope.launch { LocalDataStorage.setTimeSource(context, chosen) }
@@ -82,6 +83,8 @@ fun TimeContent(
     last: TimeSyncRecord?,
     sending: Boolean = false,
     onBack: () -> Unit = {},
+    /** The watch is connected: without it "Send time now" is off and says why. */
+    connected: Boolean = true,
     onSendTime: () -> Unit = {},
     onTimeSource: (TimeSourceSettings) -> Unit = {},
     /** The clock to hold the watch next to. */
@@ -94,8 +97,12 @@ fun TimeContent(
         GroupCard(rows = listOf({ CardBlock { ReferenceClockBlock(reference, nowMs) } }, { CardBlock {
             Text(stringResource(if (internet) R.string.device_time_note_internet else R.string.device_time_note), style = MaterialTheme.typography.bodyMedium)
         } }, {
-            SwListRow(stringResource(R.string.device_send_time), subtitle = if (sending) stringResource(R.string.device_sending) else null,
-                icon = Icons.Filled.Schedule, onClick = onSendTime.takeIf { !sending }, modifier = Modifier.testTag(SEND_TIME_TAG))
+            SwListRow(stringResource(R.string.device_send_time), subtitle = when {
+                    sending -> stringResource(R.string.device_sending)
+                    !connected -> stringResource(R.string.device_send_time_away)
+                    else -> null
+                },
+                icon = Icons.Filled.Schedule, onClick = onSendTime.takeIf { !sending && connected }, modifier = Modifier.testTag(SEND_TIME_TAG))
         }))
         AccuracyGroup(last)
         // Where the time comes from, shown plainly: internet time or the phone, a server of one's own, and the

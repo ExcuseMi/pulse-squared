@@ -81,6 +81,8 @@ fun ActivitiesScreen(actions: @Composable RowScope.() -> Unit, onWatch: (() -> U
     onOpenPlugin: ((String) -> Unit)? = null) {
     val vm: WorkoutsViewModel = hiltViewModel()
     val ui by vm.ui.collectAsState()
+    // The app kept alive for days: "This month" and "last 30 days" follow the date when the tab shows again.
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.resumed(); onPauseOrDispose { } }
     val miles by AppUnits.miles.collectAsState()
     if (ui.selected != null) BackHandler { vm.events.onSelect(null) }
     else if (ui.selection != null) BackHandler { vm.events.onCloseSelection() }

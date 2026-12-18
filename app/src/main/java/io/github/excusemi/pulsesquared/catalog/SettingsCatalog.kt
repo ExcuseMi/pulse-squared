@@ -22,9 +22,9 @@ import io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.word
 object SettingsCatalog {
     private fun coded(
         key: String, title: String, subtitle: String, control: Control, unit: String? = null,
-        rules: List<Rule> = emptyList(), allowed: List<AllowedWhen> = emptyList(), onPage: Boolean = true,
+        rules: List<Rule> = emptyList(), allowed: List<AllowedWhen> = emptyList(), onPage: Boolean = true, eventTitle: String? = null,
     ) = CatalogSetting(key, title, subtitle, control, Source.Coded(key), unit, capability = CODED_SETTINGS, rules = rules, allowed = allowed, onPage = onPage,
-        driverKey = WatchSettingRegistry.find(key)?.driverKey?.id)
+        driverKey = WatchSettingRegistry.find(key)?.driverKey?.id, eventTitle = eventTitle)
 
     private fun classic(
         id: String, title: String, subtitle: String, control: Control, field: ClassicField, capability: String,
@@ -164,7 +164,7 @@ object SettingsCatalog {
             )),
             Section("running", "Running goal per month", listOf(
                 coded("monthly_run_km", "Distance", "To run each month, in km on the watch", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km"),
-                coded("monthly_run_hours", "Time", "Hours to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_HOURS, 1), "h"),
+                coded("monthly_run_hours", "Time", "Hours to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_HOURS, 1), "h", eventTitle = "Running time goal"),
             ), note = "0 means no goal. The watch shows the month's progress on its face."),
             Section("breathing", "Breathing exercise", listOf(
                 coded("breathing_minutes", "Length", "How long one breathing exercise lasts",
@@ -201,7 +201,7 @@ object SettingsCatalog {
         "alarms", "Alarms", "Alarms and the smart alarm", CategoryIcon.ALARM, "sleep", listOf(
             Section("smart", "Smart alarm", listOf(
                 coded("smart_alarm", "Smart alarm", "Wakes you in light sleep before the time", Control.Switch),
-                coded("smart_alarm_time", "Time", "The latest time it wakes you", Control.Time, rules = listOf(smartAlarmOff)),
+                coded("smart_alarm_time", "Time", "The latest time it wakes you", Control.Time, rules = listOf(smartAlarmOff), eventTitle = "Smart alarm time"),
                 coded("smart_alarm_window_min", "Smart alarm range", "How early it may wake you",
                     Control.Choice(SmartAlarmCodec.WINDOWS, SmartAlarmCodec.WINDOWS.map { "$it min" }), "min", rules = listOf(smartAlarmOff)),
                 coded("smart_alarm_snooze", "Snooze", "Rings again after a few minutes", Control.Switch, rules = listOf(smartAlarmOff)),

@@ -57,6 +57,18 @@ class ErrorClosesItsOwnWatchTest {
         assertTrue(m.currentSession.value === sa)
     }
 
+    /** 12-18 04:31:18: the Alarms page left during its read ("Job was cancelled") closed the session as an error and ended the link. */
+    @Test fun aCancelledReadIsNoErrorAndKeepsTheSession() {
+        val m = SessionManager(mockk<GShockRepository>(relaxed = true))
+        m.onConnecting(devA, a); m.onSetupComplete(devA, a)
+        val sa = m.onConnected(address = a)
+        m.onError(address = a, error = kotlinx.coroutines.CancellationException("Job was cancelled"))
+        assertTrue(sa.isActive)
+        assertFalse(sa.state.value.phase is SessionPhase.Closed)
+        val alarms = File("src/main/java/io/github/excusemi/pulsesquared/ui/alarms/AlarmViewModel.kt").readText()
+        assertTrue("if (it is kotlinx.coroutines.CancellationException) throw it" in alarms)
+    }
+
     @Test fun theBridgeAndTheAlarmsPageNameTheirWatch() {
         val bridge = File("src/main/java/io/github/excusemi/pulsesquared/session/SessionEventBridge.kt").readText()
         assertTrue("sessionManager.onError(errorMsg, ProgressEvents.getAddress(\"Error\"))" in bridge)

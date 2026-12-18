@@ -56,10 +56,12 @@ internal val WATCH_CONTROLS = Category("watch_controls", "", "", CategoryIcon.WA
  * and written at once through its own page's way. Its view models live while it is open.
  */
 @Composable
-fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss: () -> Unit) = SheetViewModels {
+fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss: () -> Unit) = SheetViewModels { hold ->
     val context = LocalContext.current
     val cat: CategoryViewModel = hiltViewModel(key = WatchControlsKeys.CATEGORY)
     val sound: io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsViewModel = hiltViewModel(key = WatchControlsKeys.SOUND)
+    // Their writes outlive the sheet: closed right after a tap, the write still reaches the watch.
+    hold(cat); hold(sound)
     val test: io.github.excusemi.pulsesquared.testnotification.TestNotificationViewModel = hiltViewModel(key = WatchControlsKeys.TEST)
     LaunchedEffect(Unit) { cat.open(WATCH_CONTROLS); test.refresh() }
     val ui by cat.ui.collectAsState()
@@ -157,13 +159,17 @@ fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss:
     WatchControlsModal(state, events, onDismiss)
 }
 
-/** View models that live only while [content] shows: closed, the sheet keeps nothing running. */
+/**
+ * View models that live only while [content] shows: closed, the sheet keeps nothing running once the writes of the
+ * view models [content] holds ([SheetHolds]) have ended.
+ */
 @Composable
-private fun SheetViewModels(content: @Composable () -> Unit) {
+private fun SheetViewModels(content: @Composable (hold: (SheetWrites) -> Unit) -> Unit) {
     val parent = checkNotNull(LocalViewModelStoreOwner.current)
     val owner = remember(parent) { SheetStore(parent) }
-    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
-    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
+    val holds = remember(owner) { SheetHolds() }
+    DisposableEffect(owner) { onDispose { holds.closed { owner.viewModelStore.clear() } } }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content(holds::hold) }
 }
 
 private class SheetStore(parent: ViewModelStoreOwner) : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {

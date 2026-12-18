@@ -248,6 +248,19 @@ class RoutineEngineTest {
         assertEquals(listOf(RunEnd.EXPIRED, RunEnd.HELD), e.state.runs().map { it.end })
     }
 
+    /** Review 12-18 slice 03 M3: a waiting occurrence first looked at after its wait (the phone was off) expires, not fires late. */
+    @Test fun aWaitingOneLookedAtAfterItsWaitExpires() = runBlocking {
+        val (env, e) = engine(routine("r1", arrived, conditions = listOf(ConditionCall(Call(asleep.key))), otherwise = Otherwise.Wait(30)))
+        env.facts[asleep.key] = false
+        e.fire(arrived.key, Fire("home", t0))
+        // The phone was off at the deadline; at its next look nothing holds it back any more.
+        env.facts[asleep.key] = true
+        env.now = t0 + 8 * 60 * min; e.wake()
+        assertEquals(0, env.sent.size)
+        assertEquals(listOf(RunEnd.EXPIRED, RunEnd.HELD), e.state.runs().map { it.end })
+        assertEquals("late", e.state.runs().first().why)
+    }
+
     @Test fun mirrorUpdatesInPlaceAndEndsWhatWaits() = runBlocking {
         val (env, e) = engine(routine("r1", note), routine("r2", note, conditions = listOf(ConditionCall(Call(asleep.key), not = true)), otherwise = Otherwise.Wait()))
         env.facts[asleep.key] = true

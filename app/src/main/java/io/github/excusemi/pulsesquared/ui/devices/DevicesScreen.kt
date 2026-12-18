@@ -27,8 +27,6 @@ import androidx.compose.ui.res.stringResource
 import io.github.excusemi.pulsesquared.R
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.excusemi.pulsesquared.pairing.CompanionDeviceHelper
 import io.github.excusemi.pulsesquared.session.WatchList
@@ -64,12 +62,17 @@ fun DevicesScreen(
     val refused by vm.refused.collectAsState()
     var optionsFor by remember { mutableStateOf<DeviceItem?>(null) }
     val pluginsVm: io.github.excusemi.pulsesquared.plugins.ui.PluginsViewModel = hiltViewModel()
-    val timeoutJob = remember { mutableStateOf<Job?>(null) }
+    val timeout = remember(scope) { io.github.excusemi.pulsesquared.pairing.PairingTimeout(scope, PAIRING_TIMEOUT_MS) }
 
-    val paired = { device: BluetoothDevice ->
-        timeoutJob.value?.cancel()
+    val paired = { device: BluetoothDevice, fromBond: Boolean ->
+        if (!fromBond) timeout.cancel()
         Timber.i("Pairing success detected: ${CompanionDeviceHelper.createDeviceLog(device)}")
-        vm.onPaired(device.address, device.name ?: "")
+        vm.onPaired(device.address, device.name ?: "", fromBond)
+    }
+    val ended = {
+        timeout.cancel()
+        vm.pairingEnded()
+        WatchList.pairingEnded()
     }
 
     // Some ROMs (IodeOS) return no device in the CDM result: the bond broadcast reports it.
@@ -86,11 +89,12 @@ fun DevicesScreen(
                 val previous = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.BOND_NONE)
                 if (device == null) return
                 when (bond) {
-                    BluetoothDevice.BOND_BONDED -> paired(device)
-                    BluetoothDevice.BOND_NONE -> if (previous == BluetoothDevice.BOND_BONDING) {
-                        timeoutJob.value?.cancel()
-                        WatchList.pairingEnded()
+                    BluetoothDevice.BOND_BONDED -> {
+                        // The bond the chooser's pairing asked for ends its timeout, also when the broadcast is no new pairing.
+                        timeout.bonded(device.address)
+                        if (vm.bondCounts()) paired(device, true)
                     }
+                    BluetoothDevice.BOND_NONE -> if (previous == BluetoothDevice.BOND_BONDING) ended()
                 }
             }
         }
@@ -102,7 +106,8 @@ fun DevicesScreen(
         }
         onDispose {
             context.unregisterReceiver(receiver)
-            timeoutJob.value?.cancel()
+            timeout.cancel()
+            vm.pairingEnded()
         }
     }
 
@@ -110,29 +115,29 @@ fun DevicesScreen(
         val ok = result.resultCode == Activity.RESULT_OK
         val device = if (ok) CompanionDeviceHelper.extractDevice(result.data) else null
         // CDM has created the association: keep it now, the bond broadcast is not delivered on every build.
-        val handed = AssociationResult.handle(ok, device?.address, device?.name, onPaired = { _, _ -> device?.let(paired) }, onCancelled = {
+        val handed = AssociationResult.handle(ok, device?.address, device?.name, onPaired = { _, _ -> device?.let { paired(it, false) } }, onCancelled = {
             Timber.i("CDM Association cancelled by user")
-            WatchList.pairingEnded()
+            ended()
         })
         // Another model was refused ([DevicesViewModel.admitsPairing]): no bond is asked for it.
         if (handed && device != null && io.github.excusemi.pulsesquared.watch.WatchSupport.allows(device.name) && device.bondState != BluetoothDevice.BOND_BONDED) {
             Timber.i("Starting OS pairing (createBond) for ${device.address}")
             Timber.i("OS pairing request for ${device.address} accepted=${device.createBond()}")
-            timeoutJob.value?.cancel()
-            timeoutJob.value = scope.launch {
-                delay(PAIRING_TIMEOUT_MS)
+            timeout.start(device.address) {
                 Timber.w("Pairing timed out")
-                WatchList.pairingEnded()
+                ended()
             }
         }
     }
 
     val startPairing = {
+        // An earlier pairing's timeout never ends this one.
+        timeout.cancel()
         vm.clearRefused()
         WatchList.pairingStarted()
         vm.associateWithUi(context, onChooser = { launcher.launch(IntentSenderRequest.Builder(it).build()) }, onError = {
             Timber.i(it)
-            WatchList.pairingEnded()
+            ended()
         })
     }
 

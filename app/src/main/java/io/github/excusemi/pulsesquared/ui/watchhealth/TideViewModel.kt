@@ -111,6 +111,8 @@ class TideViewModel @Inject constructor(
 
     /** Automatic: the nearest station changed (another coast), at most once a day. Fixed ports: today's high tides, once a day. */
     private fun autoUpdate() {
+        // The quiet night: nothing is written, so no "talking to the watch" line either; the morning's visit does it.
+        if (port.quietNight(port.watch)) return
         val u = _ui.value
         if (u.mode == TideMode.FIXED) {
             if (u.setting != null && fixed.refreshDue(u.allStations)) run(context.getString(R.string.tide_fixed_refresh_what)) { fixed.refreshIfDue(u.allStations) ?: "" }

@@ -60,16 +60,20 @@ object AutomationSetting {
         AppPluginHost.refusedAtRun(now.keys, w)?.let { return StepResult.failed(it.message) }
         if (now.keys.any { it in FacePin.KEYS } && FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return StepResult.failed(io.github.excusemi.pulsesquared.log.StepReasons.FACE_PINNED)
         val keys = now.keys.sorted().joinToString("+")
+        val sent = java.util.concurrent.atomic.AtomicReference<Map<String, Any>>(emptyMap())
         val r = hub.scheduler.submit(CommandScheduler.HOST, watch, Delivery.NextConnection(key = "automation.setting.$keys"), "settings $keys", timeoutMs = 60_000,
             request = EventKind.WATCH_SETTING_CHANGE_REQUESTED, fields = RecentWords.settingFields(now),
             reason = "Routine ${ctx.routine}", causedBy = ctx.causedBy, actor = Actor.app("Automations"),
-            after = { res, req -> if (res is PluginResult.Ok) WatchFacts.settingsWritten(w, now, req?.id) }) {
+            // Only what reached the watch now is its new value: not one kept for the next connection, held for the night or by a busy watch.
+            after = { res, req -> sent.get().takeIf { WatchFacts.writtenNow(res) && it.isNotEmpty() }?.let { WatchFacts.settingsWritten(w, it, req?.id) } }) {
             // Sent at a next connection that falls in the quiet night: the sleep-hours ones are held then too.
             val later = NightHold.of(now, w)
             if (later.isNotEmpty()) NightHold.hold(c, w, later)
             val rest = now - later.keys
+            sent.set(emptyMap())
             if (rest.isEmpty()) PluginResult.Ok(io.github.excusemi.pulsesquared.plugin.api.Delivered.NOW)
-            else AppPluginHost.refusedAtRun(rest.keys, w) ?: SettingWrites.during(rest.keys) { hub.writeSettings("Automations", watch, rest) }
+            else (AppPluginHost.refusedAtRun(rest.keys, w) ?: SettingWrites.during(rest.keys) { hub.writeSettings("Automations", watch, rest) })
+                .also { if (WatchFacts.writtenNow(it)) sent.set(rest) }
         }
         return when (r) {
             is PluginResult.Ok -> StepResult.done(io.github.excusemi.pulsesquared.routines.SettingValue.group(values.filterKeys { it in now }) + " (stays)" +

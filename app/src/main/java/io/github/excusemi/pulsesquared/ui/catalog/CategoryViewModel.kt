@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -81,7 +82,7 @@ class CategoryViewModel @Inject constructor(
     private val store: CatalogStore,
     private val features: IWatchFeatureManager,
     sessions: SessionManager,
-) : ViewModel() {
+) : ViewModel(), io.github.excusemi.pulsesquared.ui.device.SheetWrites {
     // A watch setting changed while the watch is away (or busy) waits for it ([io.github.excusemi.pulsesquared.catalog.SettingQueue]).
     private val saver: AutoSaver = AutoSaver(viewModelScope, { id, v ->
         SettingsCatalog.find(id)?.let { store.queue.change(it, v, saver.state.value.confirmed[id]) }
@@ -91,6 +92,9 @@ class CategoryViewModel @Inject constructor(
 
     /** Every minute: the night window starts and ends while the page is open. */
     private val minutes = kotlinx.coroutines.flow.flow { while (true) { emit(Unit); kotlinx.coroutines.delay(60_000L) } }
+
+    /** No change in its debounce or on its way to the watch ([io.github.excusemi.pulsesquared.ui.device.SheetHolds]). */
+    override suspend fun settled() { saver.state.first { it.saving.isEmpty() } }
 
     val ui: StateFlow<CategoryUi> = combine(local, saver.state, sessions.sessionState, minutes) { l, s, session, _ ->
         val night = if (l.category.settings.any { it.id == io.github.excusemi.pulsesquared.utils.NightGuard.SETTING }) io.github.excusemi.pulsesquared.utils.NightGuard.insideNow(s.shown) else null

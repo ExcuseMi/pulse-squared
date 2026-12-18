@@ -115,15 +115,29 @@ class TidePageViewModel @Inject constructor(
     private fun readWatch(autoAllowed: Boolean) {
         if (watchJob?.isActive == true) return
         watchJob = viewModelScope.launch {
-            val setting = withContext(Dispatchers.IO) { runCatching { port.readSetting() }.getOrNull() }
-            val sent = port.sent()
+            val setting = showWatch()
             val near = _ui.value.near
-            _ui.update { it.copy(onWatch = WatchPortRules.onWatch(setting, sent, emptyList()), setTo = near?.station?.takeIf { WatchPortRules.offerSet(setting, sent, near) }) }
-            // Automatic follows the phone only: a preset place on this page does not move the watch's port.
-            if (autoAllowed && _ui.value.choice == TideLocation.Automatic && WatchPortRules.autoSendDue(setting, sent, near, System.currentTimeMillis())) {
-                send(near!!.station, auto = true)
+            // Automatic follows the phone only: a preset place on this page does not move the watch's port. Opening the
+            // page is no tap: the app's own send (the watch content gate, not in the quiet night), never as the person's.
+            if (autoAllowed && near != null && _ui.value.choice == TideLocation.Automatic && WatchPortRules.autoSendDue(setting, port.sent(), near, System.currentTimeMillis())) {
+                if (port.quietNight(port.watch)) return@launch
+                val before = _ui.value.watchMessage
+                _ui.update { it.copy(sending = true, watchMessage = context.getString(io.github.excusemi.pulsesquared.R.string.tide_msg_sending, near.station.name)) }
+                val line = withContext(Dispatchers.IO) { port.autoSendIfDue(setting, near) }
+                // Nothing went (no longer due): the line before stays.
+                _ui.update { it.copy(sending = false, watchMessage = line ?: before) }
+                if (line != null) showWatch()
             }
         }
+    }
+
+    /** Reads the watch's tide setting and shows what it holds; the setting read (null when it could not be read). */
+    private suspend fun showWatch(): org.avmedia.gshockapi.io.TideSettingCodec.Setting? {
+        val setting = withContext(Dispatchers.IO) { runCatching { port.readSetting() }.getOrNull() }
+        val sent = port.sent()
+        val near = _ui.value.near
+        _ui.update { it.copy(onWatch = WatchPortRules.onWatch(setting, sent, emptyList()), setTo = near?.station?.takeIf { WatchPortRules.offerSet(setting, sent, near) }) }
+        return setting
     }
 
     /** "Set watch to <nearest>": sends it (a job on the link); from the phone's position it becomes the automatic port. */
@@ -133,6 +147,7 @@ class TidePageViewModel @Inject constructor(
         viewModelScope.launch { send(station, auto = _ui.value.choice == TideLocation.Automatic) }
     }
 
+    /** The person's tap: sent as theirs. */
     private suspend fun send(station: TideStation, auto: Boolean) {
         _ui.update { it.copy(sending = true, watchMessage = context.getString(io.github.excusemi.pulsesquared.R.string.tide_msg_sending, station.name)) }
         val line = withContext(Dispatchers.IO) { port.send(station, auto, byUser = true) }

@@ -16,7 +16,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** The units a value is shown in: energy in kJ ([kj]) or kcal, distance in miles ([miles]) or km. */
-data class DisplayUnits(val kj: Boolean = false, val miles: Boolean = false)
+data class DisplayUnits(val kj: Boolean = false, val miles: Boolean = false, /** The hour unit of the app's language ("h", "u" in Dutch). */ val hours: String = "h")
 
 /**
  * A measure with a detail screen: the charts of Today's trends and of Sleep's nights. [nightly]: one value per night
@@ -58,7 +58,7 @@ enum class Measure(@StringRes val title: Int, @StringRes val unit: Int, val nigh
         HEART, NIGHT_HEART -> "${Math.round(v)} bpm"
         CARDIO -> String.format(locale, "%.1f", v)
         ACTIVITY -> "${Math.round(v)} min"
-        SLEEP -> String.format(locale, "%.1f h", v)
+        SLEEP -> String.format(locale, "%.1f %s", v, u.hours)
         ENERGY -> NumberFormat.getIntegerInstance(locale).format(Math.round(v)) + " " + io.github.excusemi.pulsesquared.utils.Energy.unit(u.kj)
         DISTANCE -> String.format(locale, "%.2f %s", v, io.github.excusemi.pulsesquared.utils.Distance.unit(u.miles))
         SLEEP_SCORE -> "${Math.round(v)}"

@@ -77,7 +77,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                 activeScanAddresses.orEmpty().forEach { address ->
                     val name = LocalDataStorage.getDeviceName(context, address)?.takeIf { it.isNotBlank() }
                         ?: return@forEach
-                    if (io.github.excusemi.pulsesquared.session.WatchModelOverride.isAlwaysConnected(name)) {
+                    if (io.github.excusemi.pulsesquared.session.WatchModelOverride.isAlwaysConnected(name) && !KeepConnected.keeps(name, address)) {
                         BackgroundReadPermission.arm(address, BACKGROUND_WINDOW_MS)
                     }
                 }
@@ -99,7 +99,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                         // No screen may have run in this process (reboot, killed app): the stored setting decides.
                         KeepConnected.ensureLoaded(context)
                         val name = LocalDataStorage.getDeviceName(context, normalizedAddress).orEmpty()
-                        val background = BackgroundReadPermission.consume(normalizedAddress)
+                        val background = backgroundRead(BackgroundReadPermission.consume(normalizedAddress), name, normalizedAddress)
                         // Not a supported model: its presence does nothing, not even a visit.
                         if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allows(name)) {
                             Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): not a supported watch")
@@ -254,7 +254,7 @@ class CompanionDeviceCoordinator @Inject constructor(
      * The redial's alarm went off ([RedialAlarm]): the waiting redial tries now. A process started anew has none: it
      * takes the redial up where a long outage is (its later gaps), with a try now.
      */
-    fun onRedialAlarm(address: String) {
+    fun onRedialAlarm(address: String, afterUpdate: Boolean = false) {
         val a = address.uppercase()
         if (redials[a]?.isActive == true) {
             pokes[a]?.trySend(Unit)
@@ -266,8 +266,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             return
         }
         val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: System.currentTimeMillis()
-        AppLog.log(LogSource.App, "Reconnect: the app started again while the watch was down since " +
-            "${LinkRedial.downText(System.currentTimeMillis() - since)} ago: the tries go on")
+        AppLog.log(LogSource.App, redialLine(afterUpdate, LinkRedial.downText(System.currentTimeMillis() - since)))
         startRedial(a, since, firstTry = LinkRedial.GAPS_MIN.size, now = true)
     }
 
@@ -515,12 +514,8 @@ class CompanionDeviceCoordinator @Inject constructor(
 
         recordPresence(activeAddresses)
 
-        if (!isLocationEnabled()) {
-            Timber.w("Location Services disabled, notifying the user.")
-            ProgressEvents.onNext("LocationServicesDisabled")
-            return
-        }
-
+        // Companion presence (Android 12+) needs no location: it is observed whatever the Location setting; only the
+        // fallback scans below need it.
         val cdm = context.getSystemService(android.companion.CompanionDeviceManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             cdm.myAssociations.forEach { associationInfo ->
@@ -552,6 +547,11 @@ class CompanionDeviceCoordinator @Inject constructor(
             Timber.i("CDM presence observation not available on API ${Build.VERSION.SDK_INT}, relying on fallback scan")
         }
 
+        if (!isLocationEnabled()) {
+            Timber.w("Location Services disabled, notifying the user.")
+            ProgressEvents.onNext("LocationServicesDisabled")
+            return
+        }
         startFallbackScan(activeAddresses.toList())
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             startForegroundScan(activeAddresses)
@@ -667,6 +667,17 @@ class CompanionDeviceCoordinator @Inject constructor(
          * name, else the model kept at its last connection, else the person's choice); a watch whose role is not known
          * is never a visit.
          */
+        /**
+         * Whether a presence event of [address] is a background read: inside an armed window ([armed]) and not a watch
+         * Keep connected holds (its return is a normal one, never "a background read").
+         */
+        /** The line of a redial alarm that starts the tries in a new process; [down]: how long the link is down. */
+        internal fun redialLine(afterUpdate: Boolean, down: String): String =
+            if (afterUpdate) "Reconnect: after the update the watch is not back yet: the tries go on"
+            else "Reconnect: the app started again while the watch was down since $down ago: the tries go on"
+
+        internal fun backgroundRead(armed: Boolean, name: String, address: String): Boolean = armed && !KeepConnected.keeps(name, address)
+
         internal fun onAppeared(address: String, name: String, background: Boolean, now: Long, connected: (String) -> Boolean): Appeared = when {
             io.github.excusemi.pulsesquared.session.WatchRoles.isSync(address) -> when {
                 !io.github.excusemi.pulsesquared.sync.SyncVisits.due(address, now) -> Appeared.VISITED_RECENTLY

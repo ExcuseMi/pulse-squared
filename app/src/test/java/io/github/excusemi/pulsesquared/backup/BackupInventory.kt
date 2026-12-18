@@ -44,6 +44,7 @@ internal object BackupInventory {
         Store("prefs/email_secrets/", "Email users and app passwords"),
         Store("prefs/message_secrets/", "the Messages accounts: Telegram bot token, Nextcloud Talk server, user, password"),
         Store("prefs/remote_help_secrets/", "Remote help's wake topic (testing build)"),
+        Store("prefs/phone_finder/", "Find phone: the alarm volume before a ring, while it rings"),
         Store("prefs/routines_ui/", "Which routine groups are closed"),
         Store("prefs/platform_sensing/", "the areas the platform watches (foss build)"),
         Store("locked-prefs/wake_up_boot/", "the next alarm's copy for a locked phone after a restart"),

@@ -156,7 +156,7 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
         every { hub.buttonPressed(any<String>()) } answers { recorder.add(firstArg<String?>(), Kind.PLUGIN, "ButtonPressed") }
         every { actions.runActionForConnection(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "connection") }
         every { actions.runActionForAlwaysConnected(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "always connected") }
-        every { actions.runActionsForActionButton(any(), any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "action button"); thirdArg<() -> Unit>().invoke() }
+        every { actions.runActionsForActionButton(any(), any(), any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "action button"); thirdArg<() -> Unit>().invoke() }
         every { actions.runActionsForAutoTimeSetting(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "auto time") }
         every { actions.runActionFindPhone(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "find phone") }
         every { actions.runForVisit(any(), any(), any(), any(), any()) } answers {

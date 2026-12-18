@@ -53,7 +53,7 @@ internal fun DayDetail(date: LocalDate, days: List<DayRow>, nights: List<NightRo
             Text(stringResource(R.string.today_steps_per_hour), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HistoryChart(
                 listOf(ChartSeries(List(24) { h -> dayHours.firstOrNull { it.hour == h }?.steps?.toFloat() }, Sw.colors.steps)), ChartKind.BARS,
-                ChartAxes(stringResource(R.string.today_unit_steps), ChartLabels.hours()),
+                ChartAxes(stringResource(R.string.today_unit_steps), ChartLabels.hours(unit = stringResource(R.string.sleep_unit_hours))),
                 grid = MaterialTheme.colorScheme.outline, gapColor = MaterialTheme.colorScheme.outline, height = 120.dp,
             )
         }
@@ -63,7 +63,7 @@ internal fun DayDetail(date: LocalDate, days: List<DayRow>, nights: List<NightRo
             Text(stringResource(R.string.trend_energy_per_hour), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HistoryChart(
                 listOf(ChartSeries(List(24) { h -> dayHours.firstOrNull { it.hour == h }?.kcal?.let { io.github.excusemi.pulsesquared.utils.Energy.value(it.toDouble(), units.kj).toFloat() } }, Sw.colors.steps)),
-                ChartKind.BARS, ChartAxes(Measure.ENERGY.axisUnit("", units), ChartLabels.hours()), Modifier.testTag("detail-day-energy"),
+                ChartKind.BARS, ChartAxes(Measure.ENERGY.axisUnit("", units), ChartLabels.hours(unit = stringResource(R.string.sleep_unit_hours))), Modifier.testTag("detail-day-energy"),
                 grid = MaterialTheme.colorScheme.outline, gapColor = MaterialTheme.colorScheme.outline, height = 120.dp,
             )
         }

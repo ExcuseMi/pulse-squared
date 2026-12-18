@@ -30,6 +30,9 @@ class CatalogStrings(private val context: Context) {
     fun note(c: Category, s: Section) = s.note?.let { get(CatalogText.sectionNote(c, s), it) }
     fun title(s: CatalogSetting) = get(CatalogText.title(s), s.title)
     fun subtitle(s: CatalogSetting) = get(CatalogText.subtitle(s), s.subtitle)
+
+    /** Its name outside its section (Recent, the App log): [CatalogSetting.eventTitle], else its title. */
+    fun eventTitle(s: CatalogSetting) = s.eventTitle?.let { get(CatalogText.eventTitle(s), it) } ?: title(s)
     fun reason(text: String?) = text?.takeIf { it.isNotBlank() }?.let { get(CatalogText.reason(it), it) } ?: text
     fun unit(unit: String?) = unit?.let { if (it in CatalogText.SAME_UNITS) it else get(CatalogText.unit(it), it) }
     fun measurement(m: Measurement) = get(CatalogText.measurement(m), m.title)

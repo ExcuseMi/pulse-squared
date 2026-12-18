@@ -107,7 +107,7 @@ object BuiltinConditions {
         if (minutes.isEmpty()) return null
         val t = Instant.ofEpochMilli(now).atZone(zone)
         val today = t.toLocalDate()
-        return (0..1).flatMap { d -> minutes.map { m -> today.plusDays(d.toLong()).atStartOfDay(zone).plusMinutes(m.toLong()).toInstant().toEpochMilli() } }
+        return (0..1).flatMap { d -> minutes.map { m -> BuiltinFeeds.wallClock(today.plusDays(d.toLong()), m, zone) } }
             .filter { it > now }.minOrNull()
     }
 }

@@ -51,11 +51,20 @@ class SurfViewModel @Inject constructor(@param:ApplicationContext private val co
     private val store = SurfAlerts.store(context)
     private val _ui = MutableStateFlow(SurfUi())
     val ui: StateFlow<SurfUi> = _ui.asStateFlow()
-    private var forecast: Pair<String, SurfHourly>? = null
+    private var forecast: Kept? = null
+
+    /** A forecast kept for a spot and when it was read. */
+    private class Kept(val key: String, val atMs: Long, val hourly: SurfHourly)
 
     val actions = SurfActions(::setOn, ::setPrefs)
 
     /** The Tide tab shows [place]: its settings and windows are shown. */
+    /** The card shows again: the windows from a fresh forecast when the kept one is old. */
+    fun resumed() {
+        if (_ui.value.spot == null) return
+        viewModelScope.launch { windows() }
+    }
+
     fun show(place: Place?) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
@@ -88,15 +97,27 @@ class SurfViewModel @Inject constructor(@param:ApplicationContext private val co
         }
     }
 
-    /** The windows of the next days from the forecast (asked once per spot while the page lives). */
+    /**
+     * The windows of the next days from the forecast: asked once per spot, and again once it is older than
+     * [FORECAST_MS] (the app lives for days: Wednesday no longer plans from Monday's forecast).
+     */
     private suspend fun windows() {
         val spot = _ui.value.spot ?: return
         val key = SurfStore.key(spot)
-        val h = forecast?.takeIf { it.first == key }?.second ?: withContext(Dispatchers.IO) {
+        val nowMs = System.currentTimeMillis()
+        val h = forecast?.takeIf { it.key == key && fresh(it.atMs, nowMs) }?.hourly ?: withContext(Dispatchers.IO) {
             runCatching { SurfSource(OkHttpGet()).forecast(spot.lat, spot.lon) }.getOrNull()
-        }?.also { forecast = key to it } ?: return
+        }?.also { forecast = Kept(key, nowMs, it) } ?: return
         val now = System.currentTimeMillis() / 1000
         val list = SurfWindows.find(h, _ui.value.prefs, now, h.hours.lastOrNull()?.atSec ?: now)
         _ui.update { it.copy(next = list, offsetSeconds = h.utcOffsetSeconds) }
+    }
+
+    companion object {
+        /** A kept forecast is read again after this long (the tide page's own data is read every 30 minutes). */
+        const val FORECAST_MS = 3 * 3_600_000L
+
+        /** Whether a forecast read at [atMs] is still used at [nowMs]. Pure. */
+        fun fresh(atMs: Long, nowMs: Long): Boolean = nowMs - atMs in 0 until FORECAST_MS
     }
 }

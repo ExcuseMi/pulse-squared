@@ -8,6 +8,7 @@
     <string name="alarms_copy">Naar de klok van de telefoon kopiëren</string>
     <string name="alarms_copy_sub">De wekkers die aan staan, op de telefoon</string>
     <string name="alarms_daily_n">Wekker %1$d, dagelijks</string>
+    <string name="alarms_no_clock_app">Geen klok-app op deze telefoon nam het alarm aan.</string>
     <string name="time_watch_error">Het horloge antwoordde niet.</string>
     <string name="alarms_connect">Verbind het horloge om de wekkers te lezen.</string>
     <string name="alarms_failed">De wekkers konden niet van het horloge worden gelezen.</string>

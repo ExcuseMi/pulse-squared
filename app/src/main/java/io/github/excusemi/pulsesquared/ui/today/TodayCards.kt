@@ -160,8 +160,9 @@ internal fun HeartCard(
             Column(Modifier.weight(1f)) {
                 Metric(ui.hrNow?.toString() ?: "--", "bpm")
                 // The value is the newest 2-minute slot: its age, not "now", when it is known.
-                val age = ui.hrNowAtMs?.let { ageMinutesText(nowMs - it) } ?: stringResource(R.string.today_now)
-                Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
+                // No value: no age line ("--" with "now" under it said nothing true).
+                val age = ui.hrNowAtMs?.let { ageMinutesText(nowMs - it) } ?: if (ui.hrNow != null) stringResource(R.string.today_now) else ""
+                if (age.isNotEmpty()) Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 MiniStat(stringResource(R.string.today_rest), ui.hrRest)

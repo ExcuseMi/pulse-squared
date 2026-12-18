@@ -290,7 +290,7 @@ class AppPluginHost(
                 reason = reasonOf(context), causedBy = context.causedBy, actor = writer,
                 // The settings' state now, after this request.
                 after = { r, req ->
-                    if (r is PluginResult.Ok) WatchFacts.settingsWritten(watch.key, c.values, req?.id)
+                    if (WatchFacts.writtenNow(r)) WatchFacts.settingsWritten(watch.key, c.values, req?.id)
                     if (r is PluginResult.Ok && !viaContent) runCatching {
                         io.github.excusemi.pulsesquared.providers.builtin.content.LiveContent.written(providerId, name, watch.key, c.values, reasonOf(context), r.value == Delivered.AT_NEXT_CONNECTION)
                     }

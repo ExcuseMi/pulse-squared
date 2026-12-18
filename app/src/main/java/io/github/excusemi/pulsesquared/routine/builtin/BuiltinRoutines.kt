@@ -37,7 +37,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(CAL_EVENT, w(R.string.rt_t_cal_event), w(R.string.rt_t_cal_event_s), Group.AGENDA, Shape.MOMENT, lead = BEFORE, lateMinutes = 10,
             params = listOf(
                 calendars(),
-                p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, 7 * 24 * 60, multi = true), default = Arg.Ids(listOf("10"))),
+                p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, BuiltinFeeds.MAX_LEAD_MIN, multi = true), default = Arg.Ids(listOf("10"))),
                 p(KINDS, R.string.rt_p_kinds, ParamType.Enum(listOf(Option(TIMED, w(R.string.rt_p_kind_timed)), Option(ALL_DAY, w(R.string.rt_p_kind_all_day))), multi = true),
                     required = false, default = Arg.Ids(listOf(TIMED))),
                 p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false),

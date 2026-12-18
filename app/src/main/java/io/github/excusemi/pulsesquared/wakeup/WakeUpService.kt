@@ -61,7 +61,7 @@ class WakeUpService : Service() {
     private val sensorListeners = mutableListOf<SensorEventListener>()
     private var stuckJob: kotlinx.coroutines.Job? = null
     private var screenReceiver: BroadcastReceiver? = null
-    private var lastSignMs = 0L
+    private val signGate = SignGate(SIGN_EVERY_MS)
     private var inForeground = false
 
     override fun onCreate() {
@@ -105,7 +105,7 @@ class WakeUpService : Service() {
             inForeground = true
         } catch (e: Exception) {
             // Still ring: the notification that rings by itself shows the alarm, the sound plays while the process lives.
-            AppLog.log(LogSource.App, "Wake-up: foreground refused, notification instead")
+            if (!refused(e)) AppLog.log(LogSource.App, "Wake-up: foreground refused, notification instead")
             Timber.w(e, "Wake-up: startForeground failed")
             if (s is WakeState.Ringing) WakeUpNotifications.fallback(this, s)
         }
@@ -421,8 +421,8 @@ class WakeUpService : Service() {
         val early = state is WakeState.Early
         // In the window and the awake check only a strong sign counts; a screen lighting up must not hold back the unlock after it.
         if ((early || state is WakeState.AwakeCheck) && !strong) return
-        if (!now && !early && ms - lastSignMs < SIGN_EVERY_MS) return
-        lastSignMs = ms
+        if (!now && !early && !signGate.pass(ms, strong)) return
+        if (now || early) signGate.mark(ms, strong)
         if (early) {
             val last = (state as WakeState.Early).seen
             // The same kind again within SIGN_EVERY_MS changes nothing (a walk gives a step a second).
@@ -504,6 +504,34 @@ class WakeUpService : Service() {
         @Volatile var running = false
             private set
 
+        /** How the service is started; a test gives its own. */
+        @Volatile internal var startService: (Context, Intent) -> Unit = { c, i -> ContextCompat.startForegroundService(c, i) }
+
+        @Volatile private var refusedLogged = false
+
+        /**
+         * Starts the service with [intent]: false when Android refused the foreground start (not allowed from the
+         * background, or its SYSTEM_EXEMPTED type refused without exact alarms on Android 14+): the caller falls back
+         * to the notification path. The refusal is one App log line per process.
+         */
+        internal fun tryStart(context: Context, intent: Intent): Boolean = try {
+            startService(context, intent)
+            true
+        } catch (e: Exception) {
+            if (!refused(e)) Timber.w(e, "Wake-up: service not started")
+            false
+        }
+
+        /** Logs a refused foreground start once; true when [e] is such a refusal. */
+        internal fun refused(e: Throwable): Boolean {
+            val refusal = e is SecurityException ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is android.app.ForegroundServiceStartNotAllowedException)
+            if (!refusal) return false
+            if (!refusedLogged) AppLog.log(LogSource.App, "Wake-up: Android refused the service's foreground start (${e.javaClass.simpleName}); notifications instead")
+            refusedLogged = true
+            return true
+        }
+
         /** Starts the service for an alarm broadcast; false when Android refused (the caller falls back). */
         fun start(context: Context, event: WakeEvent): Boolean {
             val (kind, alarm) = when (event) {
@@ -515,15 +543,35 @@ class WakeUpService : Service() {
             val phone = (event as? WakeEvent.Fire)?.phone ?: (event as? WakeEvent.Window)?.phone ?: true
             val intent = Intent(context, WakeUpService::class.java).setAction(ACTION_EVENT).putExtra(EXTRA_KIND, kind).putExtra(WakeUpRuntime.EXTRA_ALARM, alarm)
                 .putExtra(WakeUpRuntime.EXTRA_PHONE, phone)
-            return runCatching { ContextCompat.startForegroundService(context, intent) }
-                .onFailure { Timber.w(it, "Wake-up: service not started") }.isSuccess
+            return tryStart(context, intent)
         }
 
         /** The state needs the service: started when it is not running. False: Android refused the start. */
         fun ensure(context: Context): Boolean {
             if (running) return true
-            return runCatching { ContextCompat.startForegroundService(context, Intent(context, WakeUpService::class.java).setAction(ACTION_SHOW)) }
-                .onFailure { Timber.w(it, "Wake-up: service not started") }.isSuccess
+            return tryStart(context, Intent(context, WakeUpService::class.java).setAction(ACTION_SHOW))
         }
+    }
+}
+
+/**
+ * The throttle of the phone's signs: one per [everyMs], but a weak sign (a screen lighting up) never holds back a
+ * strong one (the unlock a second after it): in the buzz and the check after it only the strong one counts.
+ */
+internal class SignGate(private val everyMs: Long) {
+    private var strongAt = Long.MIN_VALUE / 2
+    private var anyAt = Long.MIN_VALUE / 2
+
+    /** Whether a sign at [ms] goes through; if so it is marked. */
+    fun pass(ms: Long, strong: Boolean): Boolean {
+        val last = if (strong) strongAt else anyAt
+        if (ms - last < everyMs) return false
+        mark(ms, strong)
+        return true
+    }
+
+    fun mark(ms: Long, strong: Boolean) {
+        anyAt = ms
+        if (strong) strongAt = ms
     }
 }

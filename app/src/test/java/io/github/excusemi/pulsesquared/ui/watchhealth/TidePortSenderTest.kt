@@ -35,7 +35,9 @@ class TidePortSenderTest {
     }
 
     private val watch = FakeWatch()
-    private val sender = TidePortSender(WatchSettingsAccess().apply { busyCheck = { false } }, ApplicationProvider.getApplicationContext()).apply { val key = "gshock-" + java.util.UUID.randomUUID(); watchKey = { key } }
+    private val key = "gshock-" + java.util.UUID.randomUUID()
+    private var night = false
+    private val sender = TidePortSender(WatchSettingsAccess().apply { busyCheck = { false } }, ApplicationProvider.getApplicationContext()).apply { watchKey = { key }; quietNight = { night } }
     private val oostende = TideStations.ALL.first { it.name == "Oostende" }
 
     @Before fun install() {
@@ -71,5 +73,32 @@ class TidePortSenderTest {
         val r = lastResult()
         assertEquals(EventKind.WATCH_COMMAND_FAILED, r.kind)
         assertEquals(line, r.outcome?.why)
+    }
+
+    /** Automatic, the phone near another station a day later: due. */
+    private fun dueNearOther(): io.github.excusemi.pulsesquared.tide.NearPort = runBlocking {
+        sender.transfer = { null }
+        sender.send(oostende, auto = true, byUser = true)
+        val store = io.github.excusemi.pulsesquared.tide.SentPortStore(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(ApplicationProvider.getApplicationContext()))
+        store.set(key, store.get(key)!!.copy(atMs = System.currentTimeMillis() - 2 * 24 * 3_600_000L))
+        Events.clear()
+        val other = TideStations.ALL.first { it.name != "Oostende" }
+        io.github.excusemi.pulsesquared.tide.NearPort(other, 3.0).also { assertEquals(true, sender.autoSendDue(sender.readSetting(), it)) }
+    }
+
+    /** Opening the Tide page sends the automatic port as the app's, never as the person's tap. */
+    @Test fun theAutomaticSendIsTheAppsNotThePersons() = runBlocking {
+        val near = dueNearOther()
+        sender.autoSendIfDue(sender.readSetting(), near)
+        val asked = Events.query(EventFilter()).first { it.kind == EventKind.WATCH_COMMAND_REQUESTED }
+        assertEquals(io.github.excusemi.pulsesquared.plugin.api.ActorType.APP, asked.actor.type)
+    }
+
+    /** The page opened in the quiet night: nothing is written. */
+    @Test fun noAutomaticSendInTheQuietNight() = runBlocking {
+        val near = dueNearOther()
+        night = true
+        assertNull(sender.autoSendIfDue(sender.readSetting(), near))
+        assertEquals(emptyList<Any>(), Events.query(EventFilter()).filter { it.kind == EventKind.WATCH_COMMAND_REQUESTED })
     }
 }

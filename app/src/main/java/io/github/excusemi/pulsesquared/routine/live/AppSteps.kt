@@ -26,7 +26,6 @@ import io.github.excusemi.pulsesquared.routine.model.StepCall
 import io.github.excusemi.pulsesquared.routine.model.StepDef
 import io.github.excusemi.pulsesquared.watch.AppStores
 import org.avmedia.gshockapi.casio.NotificationSender
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The steps in the app: a message on the watch (queued for the link while the watch is away, until its deadline),
@@ -139,20 +138,22 @@ object AppSteps {
         }
     }
 
-    /** The phone notifications forwarded lately, by key: the strongest pattern wins when two routines forward one. */
-    private val forwarded = ConcurrentHashMap<String, Pair<Long, Int>>()
+    /** The phone notifications forwarded lately, by key and watch: the strongest pattern wins when two routines forward one to a watch. */
+    private val forwarded = ForwardGuard()
 
     private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
         val key = ctx.occurrence.source
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
         val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL)
         val now = System.currentTimeMillis()
-        val before = forwarded[key]
-        if (!ctx.update && before != null && now - before.first < 10_000 && before.second >= pattern.count) return StepOutcome.done("already_forwarded")
-        forwarded[key] = now to pattern.count
-        forwarded.entries.removeIf { now - it.value.first > 60_000 }
+        val all = posted.routed(pattern, ctx.watch)
+        // Only the watches that did not get it lately with this pattern or a stronger one: a routine for watch B still
+        // forwards what a routine for watch A just sent there. None connected: guarded by the routine's watch.
+        val targets = all.to.ifEmpty { listOf(ForwardGuard.later(ctx.watch)) }
+        val fresh = forwarded.take(key, targets, pattern.count, now, ctx.update)
+        if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
         PhoneMirror.forwarded(key)
-        val routed = posted.routed(pattern, ctx.watch)
+        val routed = if (all.to.isEmpty()) all else all.copy(to = all.to.filter { it in fresh }, patterns = all.patterns.filterKeys { k -> fresh.any { it.uppercase() == k } })
         org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
         // Recorded as a message of this run, so "Sent to the watch" lists it and its why page opens; an update is the same entry.
         if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now).forEach(state::addMessage)
@@ -184,11 +185,23 @@ object AppSteps {
                 is Arg.Refs -> a.v.joinToString(",") { it.id }
             }
         }
-        val texts = params.mapValues { (_, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c)) }
+        // The action fills the app's values itself ({near}, {distance}: the message asks for the location), and a web
+        // body's {text} is the message: neither is removed here.
+        val texts = params.mapValues { (k, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c), keep = keepOf(actionKey), keepAlways = keepAlwaysOf(actionKey, k)) }
         val r = AppActions.run(c, texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
         if (!r.ok) io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, "Routine ${ctx.routine.id} ${ctx.run}: step ${step.id} failed: ${r.text}")
         return if (r.ok) StepOutcome.done("done") else StepOutcome.failed("failed")
     }
+
+    private val SEND_KEY get() = io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(
+        io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.SEND)
+
+    /** The placeholders the action [actionKey] fills itself: only Send a message ({near}, {distance}). */
+    internal fun keepOf(actionKey: String): Set<String> = if (actionKey == SEND_KEY) RoutineText.APP_VALUES else emptySet()
+
+    /** Send a message's web body keeps its {text} (the message); any other action's param is filled as it is. */
+    internal fun keepAlwaysOf(actionKey: String, param: String): Set<String> =
+        if (actionKey == SEND_KEY && param == io.github.excusemi.pulsesquared.messages.MessageStep.BODY) RoutineText.BODY_KEEP else emptySet()
 
     /** Times as the app shows them (its 12/24 h setting), distances in km. */
     fun format(c: Context): RoutineText.Format = object : RoutineText.Format {

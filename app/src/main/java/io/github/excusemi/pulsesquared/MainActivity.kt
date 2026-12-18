@@ -29,8 +29,6 @@ import io.github.excusemi.pulsesquared.ui.common.PopupMessageReceiver
 import io.github.excusemi.pulsesquared.utils.BluetoothHelper
 import io.github.excusemi.pulsesquared.utils.CheckPermissions
 import timber.log.Timber
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -128,8 +126,7 @@ class MainActivity : ComponentActivity() {
                 onBluetoothEnabled = {},
                 onBluetoothNotEnabled = {
                     AppSnackbar(getString(R.string.bluetooth_is_not_enabled))
-                    Executors.newSingleThreadScheduledExecutor()
-                        .schedule({ finish() }, 3L, TimeUnit.SECONDS)
+                    lifecycleScope.launch { kotlinx.coroutines.delay(3_000L); finish() }
                 }
             )
 
@@ -174,20 +171,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setupGlobalExceptionHandler() {
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+    companion object {
+        /** The uncaught-exception handler is installed once per process. */
+        internal val handlerInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
-                Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to log uncaught exception")
-            } finally {
-                defaultHandler?.uncaughtException(thread, throwable)
+        internal fun setupGlobalExceptionHandler() {
+            // Once per process: each new activity wrapped the handler again (the chain grew, every error logged again).
+            if (!handlerInstalled.compareAndSet(false, true)) return
+            val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                try {
+                    Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to log uncaught exception")
+                } finally {
+                    defaultHandler?.uncaughtException(thread, throwable)
+                }
             }
-        }
 
-        Timber.i("Global exception handler installed")
+            Timber.i("Global exception handler installed")
+        }
     }
 }

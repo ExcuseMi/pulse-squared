@@ -6,7 +6,9 @@
    still in it (private calendar links) and this phone's ids (the log upload's and
    remote help's device id) cannot be left out here: the first start of a restored app drops them (RestoreCleanup,
    told by its marker in no_backup, which is never backed up), so a transferred phone gets a new device id. The
-   crash log, the testing build's own App log (applog), the late-alarm note and the start line of this phone stay here too, and so do the names seen in phone notifications (notification_names).
+   crash log, the testing build's own App log (applog), the late-alarm note and the start line of this phone stay here too, and so do the names seen in phone notifications (notification_names), the routines' runtime state with the titles,
+   texts and senders of forwarded notifications (routine_state.db; the routines themselves are backed up) and the last
+   known position (location_provider_cache).
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -20,6 +22,11 @@
         <exclude domain="sharedpref" path="wake_up_notice.xml"/>
         <exclude domain="sharedpref" path="startup_line.xml"/>
         <exclude domain="sharedpref" path="notification_names.xml"/>
+        <exclude domain="database" path="routine_state.db"/>
+        <exclude domain="database" path="routine_state.db-journal"/>
+        <exclude domain="database" path="routine_state.db-wal"/>
+        <exclude domain="database" path="routine_state.db-shm"/>
+        <exclude domain="sharedpref" path="location_provider_cache.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="ntfy_secrets.xml"/>
@@ -32,5 +39,10 @@
         <exclude domain="sharedpref" path="wake_up_notice.xml"/>
         <exclude domain="sharedpref" path="startup_line.xml"/>
         <exclude domain="sharedpref" path="notification_names.xml"/>
+        <exclude domain="database" path="routine_state.db"/>
+        <exclude domain="database" path="routine_state.db-journal"/>
+        <exclude domain="database" path="routine_state.db-wal"/>
+        <exclude domain="database" path="routine_state.db-shm"/>
+        <exclude domain="sharedpref" path="location_provider_cache.xml"/>
     </device-transfer>
 </data-extraction-rules>

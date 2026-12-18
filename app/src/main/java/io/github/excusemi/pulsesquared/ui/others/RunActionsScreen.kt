@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -48,8 +50,8 @@ object ActionNameHandler {
 
         val eventActions = arrayOf(
             EventAction("ActionNames") {
-                val actionNamesResult = ProgressEvents.getPayload("ActionNames") as ArrayList<*>
-                val cleanedNames = actionNamesResult.map { "\u2192 " + format(it as String) }
+                val actionNamesResult = ProgressEvents.getPayload("ActionNames") as? ArrayList<*> ?: return@EventAction
+                val cleanedNames = actionNamesResult.filterIsInstance<String>().map { "\u2192 " + format(it) }
                 actionNames.clear()
                 actionNames.addAll(cleanedNames)
                 actionNamesText.value = actionNames.joinToString(separator = "\n")
@@ -114,12 +116,16 @@ fun RunActionsScreen() {
 fun RunFindPhoneScreen() {
     val title = stringResource(R.string.find_phone)
     val instruction = stringResource(R.string.when_found_lift_phone_to_stop_ringing)
-    FindPhoneContent(title, instruction)
+    val context = LocalContext.current
+    val ringing by io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.ringing.collectAsState()
+    FindPhoneContent(title, instruction, onStop = { io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.stop(context) }.takeIf { ringing })
 }
 
-/** The screen while the watch makes the phone ring: a large phone mark, the title, what to do. */
+const val FIND_PHONE_STOP_TAG = "find-phone-stop"
+
+/** The screen while the watch makes the phone ring: a large phone mark, the title, what to do, and Stop while it rings. */
 @Composable
-fun FindPhoneContent(title: String, instruction: String) {
+fun FindPhoneContent(title: String, instruction: String, onStop: (() -> Unit)? = null) {
     io.github.excusemi.pulsesquared.ui.design.SwScreen(title, scroll = false) {
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -132,6 +138,10 @@ fun FindPhoneContent(title: String, instruction: String) {
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
         androidx.compose.material3.Text(instruction, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+        if (onStop != null) Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
+            io.github.excusemi.pulsesquared.ui.design.SwButton(stringResource(R.string.find_phone_stop), onStop,
+                Modifier.testTag(FIND_PHONE_STOP_TAG), kind = io.github.excusemi.pulsesquared.ui.design.ButtonKind.FILLED)
+        }
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1.4f))
     }
 }

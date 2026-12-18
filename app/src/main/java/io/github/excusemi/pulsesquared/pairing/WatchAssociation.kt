@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.pairing
 
+import kotlinx.coroutines.launch
 import android.companion.AssociationRequest
 import android.companion.BluetoothDeviceFilter
 import android.companion.CompanionDeviceManager
@@ -73,11 +74,50 @@ object AssociationResult {
  * One pairing reports its watch twice: the chooser's answer, then the bond broadcast (the only report on some ROMs).
  * Only the first report of an address goes on, so one new pairing asks "Which watch is this?" once; [newPairing]
  * (Add a watch tapped) lets the next pairing through again.
+ *
+ * A bond broadcast counts only while a pairing started on the page is under way ([bondCounts]): from [newPairing]
+ * until its first report, a cancel, the timeout or the page going ([ended]). Earbuds paired from the quick settings,
+ * or a known watch bonding again, while the Devices page shows are no watch pairing.
  */
 class PairingReports {
     private val seen = mutableSetOf<String>()
+    private var open = false
 
     @Synchronized fun first(address: String): Boolean = seen.add(address.uppercase())
 
-    @Synchronized fun newPairing() = seen.clear()
+    @Synchronized fun newPairing() { seen.clear(); open = true }
+
+    /** Whether a bond broadcast may be taken as this page's pairing now. */
+    @Synchronized fun bondCounts(): Boolean = open
+
+    /** The pairing ended (its watch reported, cancelled, timed out, the page left): later bonds are not it. */
+    @Synchronized fun ended() { open = false }
+}
+
+/**
+ * The 60 seconds Android's pairing gets after the chooser ([start], at createBond). The bond of the address being
+ * bonded cancels it ([bonded]) whether or not its broadcast still counts as this page's pairing (after the chooser's
+ * own report it does not); a new "Add a watch" cancels it too, so an old timeout never ends a newer pairing.
+ */
+class PairingTimeout(private val scope: kotlinx.coroutines.CoroutineScope, private val ms: Long) {
+    private var job: kotlinx.coroutines.Job? = null
+    private var address: String? = null
+
+    @Synchronized fun start(address: String, onTimeout: () -> Unit) {
+        job?.cancel()
+        this.address = address.uppercase()
+        job = scope.launch {
+            kotlinx.coroutines.delay(ms)
+            synchronized(this@PairingTimeout) { job = null; this@PairingTimeout.address = null }
+            onTimeout()
+        }
+    }
+
+    /** [address] bonded: the timeout of its pairing is over. */
+    @Synchronized fun bonded(address: String) { if (address.equals(this.address, ignoreCase = true)) cancel() }
+
+    @Synchronized fun cancel() { job?.cancel(); job = null; address = null }
+
+    /** Whether a timeout runs now (for tests). */
+    @get:Synchronized val running: Boolean get() = job?.isActive == true
 }

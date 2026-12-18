@@ -19,6 +19,7 @@
     <string name="device_time_note">The watch follows the phone\'s time.</string>
     <string name="device_time_note_internet">The watch follows internet time, and the phone\'s time when there is none.</string>
     <string name="device_sending">Sending...</string>
+    <string name="device_send_time_away">Connect the watch to send the time.</string>
     <string name="device_send_time">Send time now</string>
     <string name="device_about_watch">About this watch</string>
     <string name="device_manual_module">Manual (module %1$s)</string>

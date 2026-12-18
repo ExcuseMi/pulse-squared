@@ -27,7 +27,6 @@ import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.notifications.PhoneNotificationDelivery
 import io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner
-import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.RowText
@@ -164,7 +163,8 @@ private fun Field(label: String, value: String, max: Int?, single: Boolean = tru
     OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = single, maxLines = if (single) 1 else 4,
         isError = over,
-        supportingText = if (over) ({ Text(stringResource(R.string.testnotif_too_long), color = Sw.colors.signal) }) else null,
+        // The field's error state is the mark; the words stay in ink.
+        supportingText = if (over) ({ Text(stringResource(R.string.testnotif_too_long), color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }

@@ -17,6 +17,7 @@
     <string name="disconnected_due_to_inactivity">Disconnected due to inactivity.</string>
     <string name="link_reconnecting">Reconnecting to the watch…</string>
     <string name="link_lost">Watch disconnected</string>
+    <string name="find_phone_stop">Stop ringing</string>
     <string name="when_found_lift_phone_to_stop_ringing">When found, lift phone to stop ringing</string>
     <string name="unable_to_get_default_sound_uri">Unable to get default sound URI</string>
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, your device does not support Bluetooth. Exiting…</string>
@@ -251,6 +252,7 @@
     <string name="catalog_set_smart_alarm_title">Smart alarm</string>
     <string name="catalog_set_smart_alarm_subtitle">Wakes you in light sleep before the time</string>
     <string name="catalog_set_smart_alarm_time_title">Time</string>
+    <string name="catalog_set_smart_alarm_time_event_title">Smart alarm time</string>
     <string name="catalog_set_smart_alarm_time_subtitle">The latest time it wakes you</string>
     <string name="catalog_reason_the_smart_alarm_is_off">The smart alarm is off</string>
     <string name="catalog_set_smart_alarm_window_min_title">Smart alarm range</string>
@@ -334,6 +336,7 @@
     <string name="data_import">Restore</string>
     <string name="data_import_line">From a file made with \"Back up\"</string>
     <string name="data_exported">Backed up. Passwords, tokens and webhook addresses are not in the file.</string>
+    <string name="data_exported_routines_sensitive">The routines\' message recipients (phone numbers, e-mail addresses, chat ids) and web links with keys are in the file, so their steps keep working. Share this file with care.</string>
     <string name="data_failed">That did not work (%1$s).</string>
     <string name="data_import_newer">This file comes from a newer Pulse Squared (format %1$d). Update the app, then import it again.</string>
     <string name="data_import_not_ours">This is not a Pulse Squared backup, or the file is damaged.</string>
@@ -367,6 +370,19 @@
         <item quantity="one">%1$d food entry, added to the ones here</item>
         <item quantity="other">%1$d food entries, added to the ones here</item>
     </plurals>
+    <plurals name="data_import_routines">
+        <item quantity="one">%1$d routine. It takes the place of the routines on this phone (now %2$d).</item>
+        <item quantity="other">%1$d routines. They take the place of the routines on this phone (now %2$d).</item>
+    </plurals>
+    <plurals name="data_import_routines_unread">
+        <item quantity="one">%1$d routine in the file cannot be read and is left out.</item>
+        <item quantity="other">%1$d routines in the file cannot be read and are left out.</item>
+    </plurals>
+    <plurals name="data_import_routines_kept">
+        <item quantity="one">The file\'s %1$d routine is of another format and cannot be read: the routines on this phone stay as they are.</item>
+        <item quantity="other">The file\'s %1$d routines are of another format and cannot be read: the routines on this phone stay as they are.</item>
+    </plurals>
+    <string name="data_import_routines_sensitive">The routines hold message recipients (phone numbers, e-mail addresses, chat ids) or web links with keys. They come along so the steps keep working; share this file with care.</string>
     <string name="data_import_reenter">Enter again after the import: %1$s</string>
     <string name="data_merge">Merge</string>
     <string name="data_replace">Replace</string>
@@ -423,6 +439,7 @@
     <string name="catalog_set_monthly_run_km_title">Distance</string>
     <string name="catalog_set_monthly_run_km_subtitle">To run each month, in km on the watch</string>
     <string name="catalog_set_monthly_run_hours_title">Time</string>
+    <string name="catalog_set_monthly_run_hours_event_title">Running time goal</string>
     <string name="catalog_set_monthly_run_hours_subtitle">Hours to run each month</string>
     <string name="catalog_unit_km">km</string>
     <string name="catalog_unit_h">h</string>

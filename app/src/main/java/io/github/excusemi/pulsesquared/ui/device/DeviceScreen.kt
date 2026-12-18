@@ -175,8 +175,11 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
     val s by time.state.collectAsState()
     val events by Events.events.collectAsState()
     val context = LocalContext.current
+    // Several watches: the opened one picked in the chip's sheet while this tab shows. Everything below follows it.
+    val opened by io.github.excusemi.pulsesquared.session.OpenedWatch.address.collectAsState()
+    LaunchedEffect(opened) { time.watchOpened() }
     val seenVersion by io.github.excusemi.pulsesquared.watch.LastSeenAndroid.changed.collectAsState()
-    val lastSeen = remember(connected, seenVersion) {
+    val lastSeen = remember(connected, opened, seenVersion) {
         runCatching { LastSeenAndroid.store(context).last(CurrentWatch.keyOrLast(context)) }.getOrNull()
     }
     // The source as stored, or as just chosen on the Time page.
@@ -186,7 +189,7 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
     val lastByWatch by TimeSyncStatus.byWatch.collectAsState()
     val lastSync = TimeSyncStatus.shown(lastByWatch, lastAll)
     LaunchedEffect(Unit) { TimeSyncStatus.load(context) }
-    val key = remember(connected) { runCatching { CurrentWatch.keyOrLast(context) }.getOrDefault("") }
+    val key = remember(connected, opened) { runCatching { CurrentWatch.keyOrLast(context) }.getOrDefault("") }
     val picks by WatchModelAndroid.changes.collectAsState()
     // One lookup for the model line and the drawing's colour version, so the header never shows another version than the Model row.
     // No read and no snapshot yet (a link away, a restore): the name the watch is stored with, never the bare "Watch".
@@ -210,9 +213,9 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
     val syncsByWatch by io.github.excusemi.pulsesquared.session.Syncs.byWatch.collectAsState()
     val syncs = io.github.excusemi.pulsesquared.session.Syncs.shown(syncsByWatch, allSyncs)
     LaunchedEffect(connected) { io.github.excusemi.pulsesquared.session.Syncs.refresh() }
-    val holiday = remember(connected) { runCatching { AppStores.holiday(context).active(LocalDate.now()) }.getOrNull() }
+    val holiday = remember(connected, opened) { runCatching { AppStores.holiday(context).active(LocalDate.now()) }.getOrNull() }
     val features = LocalWatchFeatureManager.current
-    val sections = remember(connected, s.watchName) {
+    val sections = remember(connected, opened, s.watchName) {
         displaySections(runCatching { watchCapabilities(features) }.getOrDefault(emptySet()))
     }
     val waypointVersion by io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.version.collectAsState()

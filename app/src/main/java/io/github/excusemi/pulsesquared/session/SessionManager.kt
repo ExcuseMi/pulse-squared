@@ -349,6 +349,11 @@ class SessionManager @Inject constructor(
      * broadcasting an "Error" event. [error]: what failed, named in the App log (not on screen).
      */
     fun onError(reason: String = "", address: String? = null, error: Throwable? = null) {
+        // A cancelled job (a page left during its read) is no failure of the watch: the session and its link stay.
+        if (error is kotlinx.coroutines.CancellationException) {
+            AppLog.log(LogSource.App, "Session: ${WatchLabel.of(address) ?: "the watch"}: ${errorText(error)}, no error; the session stays")
+            return
+        }
         val cause = errorText(error)
         if (!address.isNullOrBlank()) AppLog.log(LogSource.App, "Session: ${WatchLabel.of(address)} error (${closeWhy(reason, cause)})")
         onDisconnected(reason = reason, isError = true, address = address, cause = cause)
@@ -374,7 +379,18 @@ class SessionManager @Inject constructor(
 
     /** [onDisconnected] of one watch: the other watches' sessions stay. */
     private fun onWatchDisconnected(key: String, device: BluetoothDevice?, reason: String, isError: Boolean, cause: String = "") {
-        val session = _sessions.value[key] ?: activeOf(key)
+        // Its active session first, not a closed one kept under its key; an unkeyed one only when its address is known
+        // and is this watch's (another watch's session, or one whose watch is not known yet, is never adopted here).
+        val own = _sessions.value[key]
+        val session = when {
+            own == null -> activeOf(key)
+            own.isActive -> own
+            else -> {
+                val current = _currentSession.value
+                val unkeyedOfThis = current != null && current.isActive && _sessions.value.values.none { it === current } && addressOf(current) == key
+                if (unkeyedOfThis) activeOf(key) else own
+            }
+        }
         if (session == null) {
             // No session yet: one is made and closed, so the failure reason is still observable.
             Session(id = UUID.randomUUID().toString(), repository = repository, device = device, keyed = true).also {
@@ -398,7 +414,7 @@ class SessionManager @Inject constructor(
         }
         AppLog.log(LogSource.App, "Session: ${WatchLabel.of(key)} ended (${closeWhy(reason, cause)})" +
             if (io.github.excusemi.pulsesquared.sync.HeldVisits.holds(key)) "; it was held, its next appearance is a new visit" else "")
-        session.close(reason, device, isError, cause)
+        session.close(reason, device, isError, cause, address = key)
         refocus()
     }
 

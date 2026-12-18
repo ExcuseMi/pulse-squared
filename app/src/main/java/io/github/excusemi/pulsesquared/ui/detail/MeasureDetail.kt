@@ -78,7 +78,7 @@ import io.github.excusemi.pulsesquared.i18n.DateText
 fun MeasureDetailScreen(measure: Measure, onBack: () -> Unit) {
     val vm: HistoryViewModel = hiltViewModel()
     val ui by vm.ui.collectAsState()
-    MeasureDetailContent(measure, ui.days, ui.nights, ui.today, onBack = onBack, selectedHours = ui.selectedHours,
+    MeasureDetailContent(measure, ui.days, ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), onBack = onBack, selectedHours = ui.selectedHours,
         onSelectDay = { vm.events.onSelect(it) }, loading = !ui.loaded, hrRanges = ui.hrRanges, selectedSlots = ui.selectedSlots)
 }
 
@@ -241,6 +241,7 @@ fun MeasureDetailContent(
 fun displayUnits(): DisplayUnits = DisplayUnits(
     kj = io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(),
     miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value,
+    hours = stringResource(R.string.sleep_unit_hours),
 )
 
 /** The y-axis numbers of a measure: whole numbers, or one decimal with the decimal sign of [locale] for a step under 1. */

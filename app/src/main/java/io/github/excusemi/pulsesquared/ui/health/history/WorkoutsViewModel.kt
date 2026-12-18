@@ -122,6 +122,12 @@ class WorkoutsViewModel @Inject constructor(
         }
     }
 
+    /** The clock for "this month" and "the last 30 days" (a test seam). */
+    internal var clock: () -> Long = System::currentTimeMillis
+
+    /** The tab shows again: "this month" and "the last 30 days" are counted from now, not from when the tab was made. */
+    fun resumed() = _ui.update { it.copy(nowMs = clock(), zone = java.time.ZoneId.systemDefault()) }
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             WorkoutUploadMarks.flow(context).collect { m -> if (m != null) _ui.update { it.copy(saved = m) } }
@@ -134,7 +140,7 @@ class WorkoutsViewModel @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.IO) {
             key.flatMapLatest { ShownHistory.dao(context, it).watchWorkouts() }.collect { list ->
-                _ui.update { it.copy(workouts = list, loaded = true) }
+                _ui.update { it.copy(workouts = list, loaded = true, nowMs = clock()) }
                 // The newest workout's samples and route for the tab's first card.
                 val newest = list.firstOrNull()
                 if (newest != null && _ui.value.last?.workout != newest) {

@@ -247,11 +247,23 @@ constructor(
 
     private val pairingReports = io.github.excusemi.pulsesquared.pairing.PairingReports()
 
+    /** The pairing started on the page ended without its watch (cancelled, failed, timed out, the page left). */
+    fun pairingEnded() = pairingReports.ended()
+
+    /** Whether a bond broadcast is this page's pairing ([io.github.excusemi.pulsesquared.pairing.PairingReports.bondCounts]). */
+    fun bondCounts(): Boolean = pairingReports.bondCounts()
+
     /**
      * A pairing succeeded: the watch connects at once and its screens open ([WatchPairing]). The chooser's answer and
      * the bond broadcast both report it; only the first goes on ([io.github.excusemi.pulsesquared.pairing.PairingReports]).
      */
-    fun onPaired(address: String, name: String) {
+    fun onPaired(address: String, name: String, fromBond: Boolean = false) {
+        // A bond made outside "Add a watch" (earbuds from the quick settings, a watch bonding again) is no pairing here.
+        if (fromBond && !pairingReports.bondCounts()) {
+            Timber.i("A bond while no pairing runs: not a watch pairing")
+            return
+        }
+        pairingReports.ended()
         if (!pairingReports.first(Utils.sanitizeMacAddress(address))) {
             Timber.i("Pairing of $address reported again; already handled")
             return

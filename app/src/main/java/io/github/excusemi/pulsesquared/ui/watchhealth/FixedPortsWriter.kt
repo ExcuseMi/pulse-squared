@@ -46,6 +46,14 @@ class FixedPortsWriter @Inject constructor(
 
     private val watch get() = port.watch
 
+    /** The quiet night holds for [watch]: the daily own points wait for the morning (a test seam). */
+    internal var quietNight: (watch: String) -> Boolean = { io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(it) }
+
+    /** Not at night: the daily refresh is no one's tap, the morning's first connection or visit does it. */
+    private fun nightHolds(auto: Boolean): Boolean = quietNight(watch).also {
+        if (it) Timber.i("Tide ${if (auto) "automatic ports" else "fixed ports refresh"}: held for the quiet night, written after it")
+    }
+
     fun mode(): TideMode = store.mode(watch)
     fun setMode(mode: TideMode) = store.setMode(watch, mode)
     fun active(): Int = store.active(watch)
@@ -102,7 +110,7 @@ class FixedPortsWriter @Inject constructor(
      * slot that now holds a point the person set (it is skipped, the log says so). Null when nothing was due.
      */
     suspend fun refreshIfDue(stations: List<TideStation>): String? {
-        if (!refreshDue(stations) || access.isBusy) return null
+        if (!refreshDue(stations) || access.isBusy || nightHolds(auto = false)) return null
         return writePoints(picks(stations), io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_fixed_refresh_what), R.string.tide_fixed_refreshed, R.string.tide_fixed_refresh_skipped)
     }
 
@@ -118,7 +126,7 @@ class FixedPortsWriter @Inject constructor(
      * place the person entered, and the slot shown stays. Null when nothing was due.
      */
     suspend fun autoPointsIfDue(here: Place?, stations: List<TideStation>, setting: TideSettingCodec.Setting?): String? {
-        if (!autoPointsDue(here, stations, setting) || access.isBusy) return null
+        if (!autoPointsDue(here, stations, setting) || access.isBusy || nightHolds(auto = true)) return null
         val picks = autoPicks(here, stations)
         Timber.i("Tide automatic ports: ${picks.mapIndexed { i, s -> "${i + 1} ${s?.name ?: "-"}" }.joinToString()}")
         return writePoints(picks, io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_auto_points_what), R.string.tide_auto_points_done, R.string.tide_auto_points_skipped)

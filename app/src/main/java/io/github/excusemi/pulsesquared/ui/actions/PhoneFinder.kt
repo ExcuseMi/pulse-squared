@@ -28,6 +28,7 @@ object PhoneFinder {
     private const val CHANNEL_ID = "phone_finder_channel"
     private const val WAKE_LOCK_TAG = "pulsesquared:PhoneFinderWakeLock"
     private const val WAKE_LOCK_TIMEOUT_MS = 35_000L
+    private const val RING_MS = 30_000L
 
     private data class State(
         val mediaPlayer: MediaPlayer? = null,
@@ -51,10 +52,20 @@ object PhoneFinder {
      * @param session the live watch connection to tie the ring to, or null when the watch is not
      * connected (e.g. started by voice), in which case only lifting and the timeout stop it.
      */
+    @Synchronized
     fun ring(context: Context, session: Session? = null): Result<Unit> = runCatching {
         Timber.d("PhoneFinder: ring() called")
+        // Already ringing (the watch button again, a routine, both): the ring that runs goes on, with its own player and
+        // the alarm volume it found; only its 30 seconds start again and it follows the newest link.
+        if (_ringing.value && state.mediaPlayer != null) {
+            Timber.i("PhoneFinder: already ringing, the ring goes on")
+            state.wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+            RingCanceler.schedule(RING_MS) { stopRing(context, StopReason.TIMEOUT) }
+            bindToSession(context, session)
+            return@runCatching
+        }
         acquireWakeLock(context)
-        getAlarmUri(context)?.let { uri ->
+        alarmUri(context)?.let { uri ->
             startAudio(context, uri)
             detectPhoneLifting(context, session)
             _ringing.value = true
@@ -85,12 +96,6 @@ object PhoneFinder {
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val previousVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
 
-        audioManager.setStreamVolume(
-            AudioManager.STREAM_ALARM,
-            audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
-            AudioManager.FLAG_PLAY_SOUND
-        )
-
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -103,10 +108,28 @@ object PhoneFinder {
             .setOnAudioFocusChangeListener { } // Required for delayed focus gain
             .build()
 
+        // What undoes the ring is kept before anything changes: any failure below (the sound that does not load) puts
+        // the volume back and lets the focus go ([stopRing]). The volume is also kept on the phone, for a ring cut by
+        // the app's process ending ([restoreIfCut]).
+        KeptVolume.save(context, previousVolume)
+        state = state.copy(audioFocusRequest = focusRequest, resetVolume = {
+            runCatching { audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previousVolume, 0) }
+            runCatching { audioManager.abandonAudioFocusRequest(focusRequest) }
+            KeptVolume.clear(context)
+        })
+
+        audioManager.setStreamVolume(
+            AudioManager.STREAM_ALARM,
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM),
+            AudioManager.FLAG_PLAY_SOUND
+        )
         val focusResult = audioManager.requestAudioFocus(focusRequest)
         Timber.d("PhoneFinder: Audio focus request result: $focusResult")
 
-        val mediaPlayer = MediaPlayer().apply {
+        // Kept before it is set up, so a failed setup still releases it.
+        val mediaPlayer = newPlayer()
+        state = state.copy(mediaPlayer = mediaPlayer)
+        mediaPlayer.apply {
             setAudioAttributes(audioAttributes)
             setDataSource(context, alarmUri)
             isLooping = true
@@ -114,19 +137,38 @@ object PhoneFinder {
             prepare()
             start()
         }
-
-        val resetVolume: () -> Unit = {
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previousVolume, 0)
-            audioManager.abandonAudioFocusRequest(focusRequest)
-        }
-
-        state = state.copy(
-            mediaPlayer = mediaPlayer,
-            audioFocusRequest = focusRequest,
-            resetVolume = resetVolume
-        )
         Timber.d("PhoneFinder: MediaPlayer started. isPlaying=${mediaPlayer.isPlaying}")
     }
+
+    /**
+     * App start: a ring cut by the process ending (killed while ringing) left the alarm volume at its maximum; the
+     * volume it found is put back. Nothing when no ring was cut.
+     */
+    @Synchronized
+    fun restoreIfCut(context: Context) {
+        if (_ringing.value) return
+        val before = KeptVolume.get(context) ?: return
+        runCatching {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, before, 0)
+            Timber.i("PhoneFinder: the alarm volume of a ring that was cut is back")
+        }
+        KeptVolume.clear(context)
+    }
+
+    /** The alarm volume before a ring, kept on the phone while it rings. */
+    private object KeptVolume {
+        private const val PREFS = "phone_finder"
+        private const val KEY = "alarm_volume_before"
+        private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        fun save(c: Context, v: Int) = prefs(c).edit().putInt(KEY, v).commit()
+        fun get(c: Context): Int? = prefs(c).takeIf { it.contains(KEY) }?.getInt(KEY, 0)
+        fun clear(c: Context) { prefs(c).edit().remove(KEY).commit() }
+    }
+
+    /** Test seams: the sound to ring and the player. */
+    internal var alarmUri: (Context) -> android.net.Uri? = ::getAlarmUri
+    internal var newPlayer: () -> MediaPlayer = ::MediaPlayer
 
     private fun getAlarmUri(context: Context): android.net.Uri? {
         val candidates = listOf(
@@ -166,25 +208,40 @@ object PhoneFinder {
         state.sensorHandler?.startListening()
 
         // Auto-stop ringing after 30 seconds
-        RingCanceler.schedule(30000) {
+        RingCanceler.schedule(RING_MS) {
             stopRing(context, StopReason.TIMEOUT)
         }
 
         bindToSession(context, session)
     }
 
-    /** Stops the ring when [session] closes. Replaces any hook left by an earlier ring. */
+    /**
+     * Stops the ring when [session] closes. Replaces the hook of an earlier link; a trigger without a link (by voice, a
+     * routine) keeps the hook the ring has.
+     */
     private fun bindToSession(context: Context, session: Session?) {
+        if (session == null) return
         state.sessionHook?.close()
         val hook = session?.registerCloseHook { stopRing(context, StopReason.DISCONNECTED) }
         state = state.copy(sessionHook = hook)
     }
 
     /** Why the ring stopped, for the log. */
-    private enum class StopReason { FAILURE, LIFTED, TIMEOUT, DISCONNECTED }
+    private enum class StopReason { FAILURE, LIFTED, TIMEOUT, DISCONNECTED, STOP_TAPPED }
 
+    /** The Find phone screen's Stop: the ring ends and the alarm volume is what it was before. */
+    fun stop(context: Context) = stopRing(context, StopReason.STOP_TAPPED)
+
+    /** Whether a player is kept now, and a link's close hook (for tests). */
+    internal val hasPlayer: Boolean get() = state.mediaPlayer != null
+    internal val hasSessionHook: Boolean get() = state.sessionHook != null
+
+    // From the sensor thread, the timer thread, the session's close hook and the screen: one at a time.
+    @Synchronized
     private fun stopRing(context: Context, reason: StopReason) {
         Timber.d("PhoneFinder: stopRing() called. Reason: $reason")
+        // The 30 seconds' timer is not needed any more (it is the one that runs this at TIMEOUT: left to end by itself).
+        if (reason != StopReason.TIMEOUT) RingCanceler.cancel()
         state.sessionHook?.close()
         state.mediaPlayer?.let {
             try {

@@ -108,7 +108,7 @@ fun rememberWatchAlarms(managed: Boolean, alarms: AlarmViewModel = hiltViewModel
     }
     val waiting by alarms.waiting.collectAsState()
     val ui = WatchAlarmsUi(list, save, error, smartUi.takeIf { showSmart }, loading, LocalWatchConnected.current, managed, backupSlot, waiting)
-    return ui to WatchAlarmsEvents(alarms::toggleAlarm, alarms::onTimeChanged, { id, v -> smart.change(id, v) }, alarms::sendAlarmsToPhone,
+    return ui to WatchAlarmsEvents(alarms::toggleAlarm, alarms::onTimeChanged, { id, v -> smart.change(id, v) }, { alarms.sendAlarmsToPhone(backupSlot.takeIf { managed }) },
         onRefresh = { alarms.refresh(); if (showSmart) smart.refresh() })
 }
 

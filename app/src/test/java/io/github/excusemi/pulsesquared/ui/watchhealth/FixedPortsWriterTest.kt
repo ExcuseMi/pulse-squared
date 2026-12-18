@@ -48,7 +48,8 @@ class FixedPortsWriterTest {
     private val sender = TidePortSender(access, ApplicationProvider.getApplicationContext()).apply { watchKey = { key }; transfer = { log += "record"; null } }
     private val brussels = ZoneId.of("Europe/Brussels")
     private var clock = ZonedDateTime.of(2026, 11, 29, 9, 0, 0, 0, brussels).toInstant()
-    private val writer = FixedPortsWriter(access, sender, ApplicationProvider.getApplicationContext()).apply { now = { clock }; zone = { brussels } }
+    private var night = false
+    private val writer = FixedPortsWriter(access, sender, ApplicationProvider.getApplicationContext()).apply { now = { clock }; zone = { brussels }; quietNight = { night } }
     // The app's own list (the asset and the person's stations), as the screen and the refresh use it.
     private val stations = sender.stations().filter(io.github.excusemi.pulsesquared.tide.TideHarmonics::canPredict)
     private val oostende = stations.firstOrNull { it.name.startsWith("Oostende") } ?: stations[0]
@@ -110,6 +111,20 @@ class FixedPortsWriterTest {
         assertNull(writer.refreshOnConnect())
         assertEquals(emptyList<String>(), log)
         clock = clock.plusSeconds(24 * 3600)
+        writer.refreshOnConnect()
+        assertEquals(listOf("2E 03", "2E 04"), log)
+    }
+
+    /** A link back at 00:40 in the quiet night: the day's own points wait for the morning, then go once. */
+    @Test fun theDailyRefreshWaitsForTheEndOfTheQuietNight() = runBlocking {
+        writer.setMode(TideMode.FIXED)
+        writer.setPicks(listOf(oostende, a, b, null))
+        night = true
+        assertNull(writer.refreshOnConnect())
+        assertNull(writer.refreshIfDue(stations))
+        assertEquals(emptyList<String>(), log)
+        assertTrue(writer.refreshDue(stations))
+        night = false
         writer.refreshOnConnect()
         assertEquals(listOf("2E 03", "2E 04"), log)
     }

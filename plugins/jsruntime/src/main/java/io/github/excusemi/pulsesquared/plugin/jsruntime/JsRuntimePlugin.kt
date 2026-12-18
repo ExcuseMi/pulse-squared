@@ -721,7 +721,7 @@ class JsRuntimePlugin internal constructor(
         }
         // A required setting empty (an older version without it, a file put in place): off, with which one.
         missingLocked(p, m)?.let { why ->
-            Timber.tag(p.id).i("off: $why")
+            Timber.tag(p.id).i("off: ${words.english(why)}")
             show(p.copy(on = false), offLine(why)); store?.save(p.copy(on = false)); return
         }
         val watches = instanceWatches(p.id)
@@ -1157,7 +1157,7 @@ class JsRuntimePlugin internal constructor(
         affected.forEach { q ->
             val why = if (q.on) missingLocked(q) else null
             if (why != null) {
-                Timber.tag(q.id).i("stopped: $why")
+                Timber.tag(q.id).i("stopped: ${words.english(why)}")
                 stopLocked(q.copy(on = false), offLine(why)); resubscribeLocked()
             } else show(q)
         }
@@ -1620,7 +1620,7 @@ class JsRuntimePlugin internal constructor(
     internal suspend fun setOn(id: String, on: Boolean): Unit = lock.withLock {
         val p = store?.load(id) ?: return@withLock
         // A required setting empty: it stays off and says which one (its page shows the switch disabled already).
-        if (on) missingLocked(p)?.let { why -> Timber.tag(p.id).i("not turned on: $why"); show(p.copy(on = false), offLine(why)); return@withLock }
+        if (on) missingLocked(p)?.let { why -> Timber.tag(p.id).i("not turned on: ${words.english(why)}"); show(p.copy(on = false), offLine(why)); return@withLock }
         // Not approved (after a restore): the page asks first ([approveAndTurnOn]); the switch alone never starts it.
         if (on && !accessSeen(p, manifestOf(p))) { Timber.tag(p.id).i("not turned on: waits for approval"); show(p.copy(on = false)); return@withLock }
         if (on) { store?.save(p.copy(on = true)); startLocked(p.copy(on = true)) } else stopLocked(p.copy(on = false))
@@ -2228,7 +2228,8 @@ class JsRuntimePlugin internal constructor(
          */
         suspend fun runAction(id: String, actionId: String, params: Map<String, String>, watch: WatchId?, trigger: String, binding: String,
             timeoutMs: Long = io.github.excusemi.pulsesquared.plugin.api.ActionSpec.TIMEOUT_MS): Result<String> =
-            active?.runActionOf(id, actionId, params, watch, trigger, binding, timeoutMs) ?: Result.failure(IllegalStateException(JsActions.OFF))
+            // While the runtime starts its plugins (a start handler fired a trigger) the call waits for the start, not "off".
+            (active ?: activating)?.runActionOf(id, actionId, params, watch, trigger, binding, timeoutMs) ?: Result.failure(IllegalStateException(JsActions.OFF))
 
         /** The id of the runtime's own plugin (its writes for a JS plugin are the runtime's, by that plugin). */
         const val RUNTIME_ID = "jsruntime"

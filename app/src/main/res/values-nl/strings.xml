@@ -15,6 +15,7 @@
     <string name="disconnected_due_to_inactivity">Verbinding verbroken wegens inactiviteit.</string>
     <string name="link_reconnecting">Opnieuw verbinden met het horloge…</string>
     <string name="link_lost">Horloge niet meer verbonden</string>
+    <string name="find_phone_stop">Stop het bellen</string>
     <string name="when_found_lift_phone_to_stop_ringing">Gevonden? Til de telefoon op om het bellen te stoppen</string>
     <string name="unable_to_get_default_sound_uri">Kan het standaardgeluid niet vinden</string>
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, dit toestel heeft geen Bluetooth. De app sluit…</string>
@@ -241,6 +242,7 @@
     <string name="catalog_set_smart_alarm_title">Slimme wekker</string>
     <string name="catalog_set_smart_alarm_subtitle">Wekt je in lichte slaap voor de tijd</string>
     <string name="catalog_set_smart_alarm_time_title">Tijd</string>
+    <string name="catalog_set_smart_alarm_time_event_title">Tijd slimme wekker</string>
     <string name="catalog_set_smart_alarm_time_subtitle">De laatste tijd waarop het je wekt</string>
     <string name="catalog_reason_the_smart_alarm_is_off">De slimme wekker staat uit</string>
     <string name="catalog_set_smart_alarm_window_min_title">Bereik slimme wekker</string>
@@ -324,6 +326,7 @@
     <string name="data_import">Terugzetten</string>
     <string name="data_import_line">Uit een bestand van \"Back-up maken\"</string>
     <string name="data_exported">Back-up gemaakt. Wachtwoorden, tokens en webhookadressen staan niet in het bestand.</string>
+    <string name="data_exported_routines_sensitive">De ontvangers van berichten in de routines (telefoonnummers, e-mailadressen, chat-id\'s) en weblinks met sleutels staan wel in het bestand, zodat hun stappen blijven werken. Deel dit bestand voorzichtig.</string>
     <string name="data_failed">Dat lukte niet (%1$s).</string>
     <string name="data_import_newer">Dit bestand komt van een nieuwere Pulse Squared (formaat %1$d). Werk de app bij en importeer het opnieuw.</string>
     <string name="data_import_not_ours">Dit is geen back-up van Pulse Squared, of het bestand is beschadigd.</string>
@@ -357,6 +360,19 @@
         <item quantity="one">%1$d voedingsregel, bij die van hier</item>
         <item quantity="other">%1$d voedingsregels, bij die van hier</item>
     </plurals>
+    <plurals name="data_import_routines">
+        <item quantity="one">%1$d routine. Die komt in de plaats van de routines op deze telefoon (nu %2$d).</item>
+        <item quantity="other">%1$d routines. Die komen in de plaats van de routines op deze telefoon (nu %2$d).</item>
+    </plurals>
+    <plurals name="data_import_routines_unread">
+        <item quantity="one">%1$d routine in het bestand is niet te lezen en blijft weg.</item>
+        <item quantity="other">%1$d routines in het bestand zijn niet te lezen en blijven weg.</item>
+    </plurals>
+    <plurals name="data_import_routines_kept">
+        <item quantity="one">De %1$d routine in het bestand heeft een ander formaat en is niet te lezen: de routines op deze telefoon blijven zoals ze zijn.</item>
+        <item quantity="other">De %1$d routines in het bestand hebben een ander formaat en zijn niet te lezen: de routines op deze telefoon blijven zoals ze zijn.</item>
+    </plurals>
+    <string name="data_import_routines_sensitive">De routines bevatten ontvangers van berichten (telefoonnummers, e-mailadressen, chat-id\'s) of weblinks met sleutels. Ze komen mee zodat de stappen blijven werken; deel dit bestand voorzichtig.</string>
     <string name="data_import_reenter">Na het importeren opnieuw invullen: %1$s</string>
     <string name="data_merge">Samenvoegen</string>
     <string name="data_replace">Vervangen</string>
@@ -413,6 +429,7 @@
     <string name="catalog_set_monthly_run_km_title">Afstand</string>
     <string name="catalog_set_monthly_run_km_subtitle">Per maand, in km op het horloge</string>
     <string name="catalog_set_monthly_run_hours_title">Tijd</string>
+    <string name="catalog_set_monthly_run_hours_event_title">Doel looptijd</string>
     <string name="catalog_set_monthly_run_hours_subtitle">Uren hardlopen per maand</string>
     <string name="catalog_unit_km">km</string>
     <string name="catalog_unit_h">u</string>

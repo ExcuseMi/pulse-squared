@@ -86,7 +86,7 @@ fun SleepScreen(actions: @Composable RowScope.() -> Unit, onOpenDetail: (io.gith
     val outOfBed by androidx.compose.runtime.produceState(emptyList<io.github.excusemi.pulsesquared.wakeup.OutOfBedDay>(), ui.nights) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpStore(context).outOfBed() }.getOrDefault(emptyList()) }
     }
-    SleepContent(ui.nights, ui.today, actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded, outOfBed = outOfBed,
+    SleepContent(ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded, outOfBed = outOfBed,
         sleepWindow = {
             SleepWindowCard(window, auto, onAuto = { on ->
                 auto = auto?.copy(on = on)

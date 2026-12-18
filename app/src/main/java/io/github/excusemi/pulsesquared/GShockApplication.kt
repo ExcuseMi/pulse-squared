@@ -122,6 +122,8 @@ class GShockApplication : Application() {
             .forEach { it.get() }
         // First: a crash from here on is kept for the App log and told at the next start.
         CrashLog.install(File(filesDir, "crash"), BuildConfig.VERSION_NAME)
+        // A find phone ring cut by the process ending: the alarm volume it found is put back.
+        runCatching { io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.restoreIfCut(this) }
         // A pause of notifications to the watch (Watch controls) holds over a restart.
         io.github.excusemi.pulsesquared.notifications.NotificationPause.init(this)
         // Only a supported watch's screens open; for another model a supported watch's, else none.

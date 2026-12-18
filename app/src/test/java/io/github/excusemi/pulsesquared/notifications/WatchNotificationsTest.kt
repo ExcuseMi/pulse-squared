@@ -112,6 +112,57 @@ class WatchNotificationsTest {
         assertEquals(firstIds, deleted)
     }
 
+    /** Review 12-18 05-I2: a send held by a pause of the watch was sent again by a start command meanwhile, under a new id. */
+    @Test
+    fun aSendOnItsWayIsNotSentAgainByAStartCommand(): Unit = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val raw = mutableListOf<AppNotification>()
+        val w = WatchNotifications(
+            WatchNotificationList(mem), sendRaw = { if (it.title == "chat" && raw.none { r -> r.title == "chat" }) { raw += it; gate.await() } else raw += it; NotificationSender.Outcome.SENT },
+            deleteRaw = { NotificationSender.Outcome.SENT }, connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
+            phoneNow = { phone }, ready = { ready },
+        )
+        val posted = p("chat", at(9))
+        phone = listOf(posted)
+        val held = launch { w.send(posted.notification.copy(key = posted.key)) }
+        while (raw.isEmpty()) kotlinx.coroutines.yield()
+        // The watch's start command while the send waits: the chat is on its way, not sent again.
+        w.linkEnded()
+        w.start()
+        gate.complete(Unit)
+        held.join()
+        assertEquals(1, raw.count { it.title == "chat" })
+    }
+
+    /** Review 12-18 05-I2 follow-up: the send a start command left alone failed; the resync runs again for it, it is not lost. */
+    @Test
+    fun aSendLeftToItselfThatFailsIsSentAgainByTheResync(): Unit = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val raw = mutableListOf<AppNotification>()
+        val w = WatchNotifications(
+            WatchNotificationList(mem), sendRaw = {
+                raw += it
+                if (it.title == "chat" && raw.count { r -> r.title == "chat" } == 1) { gate.await(); NotificationSender.Outcome.HELD_TOO_LONG }
+                else NotificationSender.Outcome.SENT
+            },
+            deleteRaw = { NotificationSender.Outcome.SENT }, connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
+            buzzScope = this, phoneNow = { phone }, ready = { ready },
+        )
+        val posted = p("chat", at(9))
+        phone = listOf(posted)
+        val held = launch { w.send(posted.notification.copy(key = posted.key)) }
+        while (raw.isEmpty()) kotlinx.coroutines.yield()
+        w.linkEnded()
+        w.start()
+        assertEquals(1, raw.count { it.title == "chat" })
+        gate.complete(Unit)
+        held.join()
+        kotlinx.coroutines.withTimeout(2_000) { while (raw.count { it.title == "chat" } < 2) kotlinx.coroutines.delay(10) }
+        assertEquals(2, raw.count { it.title == "chat" })
+        assertTrue(lines.any { "was not sent (HELD_TOO_LONG): sent again with the resync" in it })
+        assertEquals(listOf(posted.key), w.keys())
+    }
+
     @Test
     fun oneWhoseMomentPassedIsNotSentAgain(): Unit = runBlocking {
         val w = watch()

@@ -1,3 +1,8 @@
+# Every release keeps the app's own classes whole: Gson reads stored settings by field name, Room and WorkManager create
+# classes by name (queued jobs of installed apps), Hilt generates classes in the app package. Also in
+# proguard-test-rules.pro; this copy keeps a release working if that file is dropped from the release block.
+-keep class io.github.excusemi.pulsesquared.** { *; }
+
 # Preserve names for reflection-based logic in Scratchpad and Actions
 -keep class * implements io.github.excusemi.pulsesquared.scratchpad.ScratchpadClient { *; }
 -keep class io.github.excusemi.pulsesquared.ActionContainer$Action { *; }

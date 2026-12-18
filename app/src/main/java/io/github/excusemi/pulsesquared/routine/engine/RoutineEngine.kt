@@ -301,6 +301,14 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             }
             return
         }
+        // Past its wait (the phone could not run at its deadline): expired, never fired late, now that nothing holds it back.
+        if (o.state == OccState.WAITING) {
+            val until = waitDeadline(o, r.otherwise ?: def.defaultOtherwise)
+            if (until != null && now > until) {
+                if (state.claim(o.id, setOf(OccState.WAITING), o.copy(state = OccState.EXPIRED, changedAt = now))) record(o, RunEnd.EXPIRED, null, "late", now)
+                return
+            }
+        }
         if (def.shape != Shape.MIRROR && !take(r.id, now)) {
             if (state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.RATE, null, "rate", now)
             return

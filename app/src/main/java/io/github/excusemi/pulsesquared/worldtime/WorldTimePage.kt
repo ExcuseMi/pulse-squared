@@ -108,6 +108,14 @@ data class WorldTimeUi(
     /** The names shown were kept from an earlier read. */
     val stale: Boolean get() = names != null && !fresh
 
+    /** The same page at [ms] in the phone's zone [zone]: the city times, the home offset and the "read at" note follow now. */
+    fun at(ms: Long, zone: String = ZoneId.systemDefault().id): WorldTimeUi = copy(nowMs = ms, homeZone = zone)
+
+    companion object {
+        /** Milliseconds from [ms] to the start of the next minute (at least 1). */
+        fun toNextMinute(ms: Long): Long = 60_000L - Math.floorMod(ms, 60_000L)
+    }
+
     /** The cities the watch shows, a waiting pick in its slot ("Tokyo, London"); "" for none; null when never read and none waits. */
     fun citiesLine(zones: WorldZones, locale: Locale): String? {
         if (names == null && waiting.isEmpty()) return null
@@ -153,7 +161,11 @@ class WorldTimeViewModel @Inject constructor(
 
     private fun waiting(): List<WorldCity> = waitingCities(context)
 
+    /** Now and the phone's zone again: a kept page shows the time of now, not of when it was opened. */
+    fun tick() = _ui.update { it.at(System.currentTimeMillis()) }
+
     fun open(name: String, connected: Boolean) {
+        tick()
         _ui.update { it.copy(slots = WorldTime.slots(name), checked = WorldTime.checked(name), model = name, connected = connected, shortLink = io.github.excusemi.pulsesquared.watchkept.ShortLink.of(name), waiting = waiting()) }
         kept()
         if (connected && _ui.value.slots > 0) refresh()
@@ -164,7 +176,7 @@ class WorldTimeViewModel @Inject constructor(
         _ui.update { it.copy(reading = true) }
         val names = WorldTime.readBack(context, api)
         kept()
-        _ui.update { it.copy(reading = false, fresh = names.isNotEmpty() || it.fresh) }
+        _ui.update { it.copy(reading = false, fresh = names.isNotEmpty() || it.fresh).at(System.currentTimeMillis()) }
     }
 
     /** [choice] for [slot]: written now when the watch is there, else it waits for it. */
@@ -188,6 +200,7 @@ class WorldTimeViewModel @Inject constructor(
             else -> WriteOutcome.Failed(written.detail.orEmpty())
         }
         kept()
+        tick()
         _ui.update {
             it.copy(
                 waiting = waiting(),
@@ -212,6 +225,13 @@ class WorldTimeViewModel @Inject constructor(
 fun WorldTimeScreen(watchName: String, onBack: () -> Unit, vm: WorldTimeViewModel = hiltViewModel()) {
     val connected = LocalWatchConnected.current
     LaunchedEffect(watchName, connected) { vm.open(watchName, connected) }
+    // The times tick while the page is shown: once a minute, on the minute.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(WorldTimeUi.toNextMinute(System.currentTimeMillis()))
+            vm.tick()
+        }
+    }
     val ui by vm.ui.collectAsState()
     WorldTimePage(ui, onBack = onBack, onPick = vm::pick, onCancel = vm::cancel, onRefresh = vm::refresh)
 }

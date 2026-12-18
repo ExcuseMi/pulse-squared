@@ -78,7 +78,8 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
     var newOpen by rememberSaveable { mutableStateOf(false) }
     var ideasOpen by rememberSaveable { mutableStateOf(false) }
     val say = env?.let { rememberSay(it) }
-    if (rows.size > 3) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true,
+    // Shown while a query still filters too: 3 rows left after a delete, the field (and a way to clear it) stays.
+    if (showSearch(rows.size, query)) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true,
         placeholder = { Text(stringResource(R.string.rp_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
     if (rows.isEmpty()) InfoNote(stringResource(R.string.rp_none))
     // New routine and Ideas at the top, under the search: apart from the groups, not part of the last one.
@@ -243,3 +244,6 @@ fun SuggestionsList(title: String, suggestions: List<SuggestionDef>, taken: Set<
     PickerList(title, items, { item -> suggestions.firstOrNull { it.key == item.id }?.let(onPick) }, IDEAS_TAGS, startOpen = true,
         header = { InfoNote(stringResource(R.string.rp_ideas_off)) }, belowSearch = plugins)
 }
+
+/** The routines' search field: with more than 3 routines, or while a query is typed. Pure. */
+fun showSearch(rows: Int, query: String): Boolean = rows > 3 || query.isNotBlank()

@@ -117,4 +117,39 @@ class TodayModelTest {
         // Today's stored row (no live read): stale however recent.
         assertEquals(true, TodayModel.stale(now, live = false, now = now))
     }
+
+    /**
+     * Last read 21:50 with 11,240 steps, no read in the quiet night: at 07:30 Today shows today's stored row or "--",
+     * never yesterday's steps, distance, energy, active minutes, low and high as today's.
+     */
+    @Test fun aReadOfYesterdayIsNotToday() {
+        val morning = LocalDateTime.of(2026, 11, 25, 7, 30)
+        val yesterday = HealthState(stepCounterData = StepCounterData.unavailable().copy(
+            timestamp = LocalDateTime.of(2026, 11, 24, 21, 50), currentDaySteps = 11_240, distanceMeters = 8_100,
+            h5600 = H5600HealthData(energyKcal = 640, heartRate = org.avmedia.gshockapi.model.HeartRateSummary(150, 48, 55),
+                recentHeartRate = HeartRateSamples(3, 60, 70, 66),
+                activity = org.avmedia.gshockapi.model.ActivitySeconds(0, 1800, 0, 0, 0, 0, 3600))),
+            distanceKm = 8.1f)
+        val ui = TodayModel.of(yesterday, null, emptyList(), null, emptyList(), morning)
+        assertNull(ui.steps); assertNull(ui.distanceKm); assertNull(ui.kcal); assertNull(ui.activeMin)
+        assertNull(ui.hrMin); assertNull(ui.hrMax); assertNull(ui.hrNow)
+        assertEquals(true, ui.stale)
+        // Today's stored row when there is one.
+        val today = listOf(io.github.excusemi.pulsesquared.history.DayRow("2026-11-25", steps = 320, kcal = 40, activeMin = 2))
+        val withRow = TodayModel.of(yesterday, null, emptyList(), null, today, morning)
+        assertEquals(320, withRow.steps); assertEquals(40, withRow.kcal); assertEquals(2, withRow.activeMin)
+        // The same read on its own day is shown as it is.
+        assertEquals(11_240, TodayModel.of(yesterday, null, emptyList(), null, emptyList(), LocalDateTime.of(2026, 11, 24, 22, 0)).steps)
+    }
+
+    /** The watch's recent average (no recent slot) is as old as the read: its age is said, never "now". */
+    @Test fun theRecentAverageCarriesTheAgeOfTheRead() {
+        val z = java.time.ZoneOffset.UTC
+        val at = now.minusHours(3)
+        val old = HealthState(stepCounterData = StepCounterData.unavailable().copy(timestamp = at, currentDaySteps = 10,
+            h5600 = H5600HealthData(heartRateSlots = listOf(HeartRateSlot(now.minusHours(4), 71)), recentHeartRate = HeartRateSamples(3, 60, 66, 63))))
+        val ui = TodayModel.of(old, 50, emptyList(), null, emptyList(), now, zone = z)
+        assertEquals(63, ui.hrNow)
+        assertEquals(at.toInstant(z).toEpochMilli(), ui.hrNowAtMs)
+    }
 }

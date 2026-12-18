@@ -42,6 +42,7 @@ prefs/ntfy_secrets/* secret: ntfy tokens, users and passwords
 prefs/email_secrets/* secret: Email users and app passwords
 prefs/message_secrets/* secret: the Telegram bot token and the Nextcloud Talk account
 prefs/remote_help_secrets/* phone only: Remote help's wake topic, this install's own, made again (not in a full backup either)
+prefs/phone_finder/* phone only: the alarm volume before a find phone ring, kept only while it rings (put back at the next start of this install)
 prefs/routines_ui/* phone only: which routine groups are closed; they are open again after a restore
 prefs/wake_up/state phone only: the alarm running now
 prefs/wake_up/awake phone only: the alarm running now

@@ -132,5 +132,7 @@ default). It is for testers and may break; it is published only as the rolling p
 - Release: build `assembleGithubRelease assembleFossRelease` with `PULSESQUARED_VERSION_CODE=<N>` (sets versionCode
   `N` and versionName `0.1.N`; without it a build is a local one, versionCode 1 and versionName `local`, whose updater
   checks nothing) and the release key, then
-  `tools/release/publish-github.sh` with both APKs.
+  `tools/release/publish-github.sh` with both APKs and the public snapshot commit they were built from (the tag is made
+  on it). Both publish scripts refuse a debuggable APK, any key but the release key and an APK that holds a private
+  value (`tools/release/release-checks.sh`).
   `app/test-debug.keystore` (password `android`) is a public throwaway key for debug builds only.

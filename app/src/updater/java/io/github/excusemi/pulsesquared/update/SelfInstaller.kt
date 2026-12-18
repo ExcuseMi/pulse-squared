@@ -17,7 +17,8 @@ import timber.log.Timber
 import java.io.File
 
 /**
- * Installs a verified download through an install session, without the person (Android 12 and later): the app asks
+ * Installs a verified download through an install session after the tap on Install update, with no second confirm by
+ * Android (Android 12 and later; it only ever starts from that tap, [Updater.install]): the app asks
  * for no user action and holds UPDATE_PACKAGES_WITHOUT_USER_ACTION, and it updates itself, which Android allows
  * without a tap when its target SDK is recent enough. When Android still asks (STATUS_PENDING_USER_ACTION), its
  * confirm screen opens at once from the app, else from a notification. Any failure leaves the one-tap install

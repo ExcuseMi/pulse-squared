@@ -224,6 +224,7 @@ class BackupCompletenessTest {
         prefs(app, "full_screen_watch", "allowed" to true)
         prefs(app, "plugin_exact_alarm", "at" to 1_764_000_000_000L)
         prefs(app, "remote_help_secrets", "wake_topic" to "ps-0123456789abcdef")
+        prefs(app, "phone_finder", "alarm_volume_before" to 3)
         prefs(app, "routines_ui", "collapsed" to "watch")
         prefs(app, "platform_sensing", "watched" to setOf(work.id))
         prefs(locked, "wake_up_boot", "next" to "1764000000000|a1", "log_lines" to "line", "rang" to 1_764_000_000_000L)

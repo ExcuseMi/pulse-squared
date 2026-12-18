@@ -19,6 +19,7 @@
     <string name="device_time_note">Het horloge volgt de tijd van de telefoon.</string>
     <string name="device_time_note_internet">Het horloge volgt internettijd, en de tijd van de telefoon als die er niet is.</string>
     <string name="device_sending">Versturen...</string>
+    <string name="device_send_time_away">Verbind het horloge om de tijd te sturen.</string>
     <string name="device_send_time">Tijd nu versturen</string>
     <string name="device_about_watch">Over dit horloge</string>
     <string name="device_manual_module">Handleiding (module %1$s)</string>

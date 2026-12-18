@@ -21,22 +21,24 @@ import timber.log.Timber
 object RedialAlarm {
     const val ACTION = "io.github.excusemi.pulsesquared.REDIAL"
     const val EXTRA_ADDRESS = "address"
+    /** Set by the backstop after an app update: its own log line. */
+    const val EXTRA_AFTER_UPDATE = "after_update"
     /** How long a try keeps the phone awake: the connect window and its setup. */
     const val HOLD_MS = 45_000L
 
     /** One alarm per watch: its address in the intent's data keeps two watches' alarms apart (one request code). */
-    internal fun intent(context: Context, address: String): Intent =
+    internal fun intent(context: Context, address: String, afterUpdate: Boolean = false): Intent =
         Intent(context, RedialAlarmReceiver::class.java).setAction(ACTION).setData(android.net.Uri.parse("pulsesquared://redial/" + address.uppercase()))
-            .putExtra(EXTRA_ADDRESS, address.uppercase())
+            .putExtra(EXTRA_ADDRESS, address.uppercase()).putExtra(EXTRA_AFTER_UPDATE, afterUpdate)
 
-    private fun pending(context: Context, address: String, flags: Int): PendingIntent? =
-        PendingIntent.getBroadcast(context, REQUEST, intent(context, address), flags or PendingIntent.FLAG_IMMUTABLE)
+    private fun pending(context: Context, address: String, flags: Int, afterUpdate: Boolean = false): PendingIntent? =
+        PendingIntent.getBroadcast(context, REQUEST, intent(context, address, afterUpdate), flags or PendingIntent.FLAG_IMMUTABLE)
 
     private const val REQUEST = 0x52_00
 
-    fun set(context: Context, address: String, atMs: Long) {
+    fun set(context: Context, address: String, atMs: Long, afterUpdate: Boolean = false) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
-        val p = pending(context, address, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+        val p = pending(context, address, PendingIntent.FLAG_UPDATE_CURRENT, afterUpdate) ?: return
         runCatching {
             val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
             if (exact) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
@@ -76,6 +78,6 @@ class RedialAlarmReceiver : BroadcastReceiver() {
         if (intent.action != RedialAlarm.ACTION) return
         val address = intent.getStringExtra(RedialAlarm.EXTRA_ADDRESS)?.takeIf { it.isNotBlank() } ?: return
         RedialAlarm.hold(context)
-        RedialAlarm.coordinator(context)?.onRedialAlarm(address)
+        RedialAlarm.coordinator(context)?.onRedialAlarm(address, afterUpdate = intent.getBooleanExtra(RedialAlarm.EXTRA_AFTER_UPDATE, false))
     }
 }

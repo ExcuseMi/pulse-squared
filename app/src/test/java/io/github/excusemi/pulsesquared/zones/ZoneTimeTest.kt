@@ -46,6 +46,19 @@ class ZoneTimeTest {
         assertEquals("12 min", ZoneTimes.minutes(12 * 60 + 10))
         assertEquals("1 h 05", ZoneTimes.minutes(3600 + 5 * 60))
     }
+
+    @Test fun minutesRoundOnceAcrossTheHour() {
+        // Review 12-18 06-M4: the hours were not rounded with the minutes.
+        assertEquals("2 h 00", ZoneTimes.minutes(7180))
+        assertEquals("1 h 00", ZoneTimes.minutes(3570))
+        assertEquals("59 min", ZoneTimes.minutes(3569))
+        assertEquals("1 h 59", ZoneTimes.minutes(7169))
+    }
+
+    @Test fun zoneAlertLogLineIsEnglish() {
+        assertEquals("Zones: 172 bpm, zone 5: above target zone 3", ZoneAlert.TOO_HIGH.logLine(172, 5, 3))
+        assertEquals("Zones: 100 bpm, zone 1: below target zone 3", ZoneAlert.TOO_LOW.logLine(100, 1, 3))
+    }
 }
 
 class ZoneAlertsTest {

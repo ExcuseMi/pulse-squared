@@ -17,6 +17,7 @@ object CatalogText {
     fun sectionNote(c: Category, s: Section) = "catalog_sec_${c.id}_${s.id}_note"
     fun title(s: CatalogSetting) = "catalog_set_${s.id}_title"
     fun subtitle(s: CatalogSetting) = "catalog_set_${s.id}_subtitle"
+    fun eventTitle(s: CatalogSetting) = "catalog_set_${s.id}_event_title"
     fun option(s: CatalogSetting, value: Any) = "catalog_opt_${s.id}_${slug(value.toString(), 24)}"
     fun unit(unit: String) = "catalog_unit_${slug(unit, 16).ifEmpty { "percent" }}"
     fun reason(text: String) = "catalog_reason_${slug(text)}"
@@ -49,6 +50,7 @@ object CatalogText {
                 for (s in sec.settings) {
                     put(title(s), s.title)
                     put(subtitle(s), s.subtitle)
+                    s.eventTitle?.let { put(eventTitle(s), it) }
                     (s.control as? Control.Choice)?.let { ch ->
                         ch.values.forEach { v -> if (optionTranslated(s, v)) put(option(s, v), ch.label(v) ?: v.toString()) }
                     }

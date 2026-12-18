@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.plugin.jsruntime
 
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,6 +74,26 @@ class ActionsServiceTest {
         assertEquals("done", rt.runActionOf("lights", "greet", emptyMap(), w, "t", "b", 5_000).getOrThrow())
         assertTrue(rt.runActionOf("lights", "later", emptyMap(), w, "t", "b", 5_000).exceptionOrNull()?.message.orEmpty().contains("no handler"))
         assertTrue(rt.runActionOf("other", "greet", emptyMap(), w, "t", "b", 5_000).exceptionOrNull()?.message.orEmpty().contains("not running"))
+        rt.deactivate()
+    }
+
+    /** Review 12-18 04-M6: an action asked while the runtime starts its plugins failed as "off"; it waits for the start. */
+    @Test fun anActionAskedWhileTheRuntimeStartsRunsAfterTheStart() = runBlocking {
+        val base = FakeHost()
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // The start is slow after the plugins started (the subscription comes before the runtime is active).
+        val host = object : io.github.excusemi.pulsesquared.plugin.api.PluginHost by base {
+            override fun subscribe(query: io.github.excusemi.pulsesquared.plugin.api.EventQuery?) {
+                entered.complete(Unit); Thread.sleep(800); base.subscribe(query)
+            }
+        }
+        UserPluginStore(base.storage()).save(StoredPlugin("lights", PluginFiles(mapOf(Manifest.FILE to manifest, "index.js" to "actions.on('greet', () => 'hi');")), on = true, approved = emptySet()))
+        val rt = JsRuntimePlugin(QuickJsEngine()) { 5_000L }
+        val start = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { rt.activate(host) }
+        kotlinx.coroutines.withTimeout(5_000) { entered.await() }
+        val r = JsRuntimePlugin.runAction("lights", "greet", emptyMap(), w, "Plugin started", "b1", 10_000)
+        assertEquals("hi", r.getOrThrow())
+        start.join()
         rt.deactivate()
     }
 

@@ -11,6 +11,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.io.NotificationSoundCodec
@@ -41,7 +42,10 @@ data class NotificationSettingsUi(
 class NotificationSettingsViewModel @Inject constructor(
     private val access: WatchSettingsAccess,
     @ApplicationContext private val context: Context,
-) : ViewModel() {
+) : ViewModel(), io.github.excusemi.pulsesquared.ui.device.SheetWrites {
+    /** No sound or vibration write on its way ([io.github.excusemi.pulsesquared.ui.device.SheetHolds]). */
+    override suspend fun settled() { ui.first { !it.working } }
+
     private val _ui = MutableStateFlow(NotificationSettingsUi())
     val ui: StateFlow<NotificationSettingsUi> = _ui.asStateFlow()
 

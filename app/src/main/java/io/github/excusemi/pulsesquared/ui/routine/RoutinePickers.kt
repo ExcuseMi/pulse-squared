@@ -152,8 +152,13 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
         }
         ParamType.WatchSettings -> {
             val now = settingsOf(current)
+            val context = androidx.compose.ui.platform.LocalContext.current
             io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, now.keys.toList(), emptyMap(), onDone = { picked ->
-                onDone(Arg.Scalar(settingsJson(picked.associateWith { now[it].orEmpty() })))
+                // A newly ticked setting starts from a real value: a switch the other way than the watch has it, the
+                // rest as the watch has them, else the row's own first value ([io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.changed]).
+                val fresh = picked.filter { now[it].isNullOrEmpty() }
+                val seed = if (fresh.isEmpty()) emptyMap() else io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.changed(context, fresh)
+                onDone(Arg.Scalar(settingsJson(settingsPicked(picked, now, seed))))
             }, onDismiss = onDismiss)
         }
     }
@@ -162,6 +167,14 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
 /** A settings step's settings and values (catalog id to the value as kept). */
 fun settingsOf(a: Arg?): Map<String, String> = io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.values(
     mapOf(io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.F_SETTINGS to Params.text(a).orEmpty()))
+
+/**
+ * The settings a step keeps after a pick: a setting it had keeps its value, a new one takes its [seed] value. A setting
+ * with no value at all (none known and none to start from) is left out: never an empty value kept, which would make
+ * every run of the step fail. Pure.
+ */
+fun settingsPicked(picked: List<String>, now: Map<String, String>, seed: Map<String, String>): Map<String, String> =
+    picked.mapNotNull { id -> (now[id]?.takeIf { it.isNotEmpty() } ?: seed[id]?.takeIf { it.isNotEmpty() })?.let { id to it } }.toMap()
 
 fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().apply { m.forEach { (k, v) -> addProperty(k, v) } }.toString()
 

@@ -65,6 +65,8 @@ object LiveRoutines {
 
     val engine: RoutineEngine? get() = engineRef
 
+    @Volatile private var envRef: Env? = null
+
     fun install(context: Context) {
         if (engineRef != null) return
         val c = context.applicationContext
@@ -79,7 +81,7 @@ object LiveRoutines {
         val db = io.github.excusemi.pulsesquared.routine.engine.RoutineStateDb(c)
         FactValues.attach(db)
         AppRefs.Options.attach(db)
-        engineRef = RoutineEngine(Env(c), db)
+        engineRef = RoutineEngine(Env(c).also { envRef = it }, db)
         scope.launch { for ((why, block) in calls) runCatching { block() }.onFailure { AppLog.failure(LogSource.App, "Routines: $why not taken", it) } }
         scope.launch { ProviderRegistry.app.all.drop(1).collect { built = null; replan("providers") } }
         scope.launch {
@@ -191,8 +193,17 @@ object LiveRoutines {
     private suspend fun publishCalendar(c: Context) {
         val cal = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() ?: return
         val now = System.currentTimeMillis()
-        val events = runCatching { cal.events(now - 24 * 3_600_000L, now + BuiltinFeeds.HORIZON_MS) }.getOrDefault(emptyList())
+        // A read that failed publishes nothing: an empty feed took every fired reminder off the watch, and the next
+        // read sent them again.
+        val events = calendarEvents { cal.events(now - 24 * 3_600_000L, now + BuiltinFeeds.CALENDAR_HORIZON_MS) } ?: return
         engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()))
+    }
+
+    /** The calendars' events, or null when the read failed (logged once per failure). */
+    internal fun <T> calendarEvents(read: () -> List<T>): List<T>? = runCatching(read).getOrElse {
+        if (it is kotlinx.coroutines.CancellationException) throw it
+        AppLog.log(LogSource.App, "Routines: the calendars could not be read (${it.javaClass.simpleName}); the calendar feed is kept as it was")
+        null
     }
 
     private suspend fun publishTimes(c: Context, edit: Boolean = false) {
@@ -223,6 +234,8 @@ object LiveRoutines {
     )
 
     private suspend fun onEvent(c: Context, e: Event) {
+        // A fact may have changed: the next condition check reads it anew, not the snapshot of up to 2 s before.
+        envRef?.forget()
         val f = RoutineEvents.of(e, places = { name -> runCatching { io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.of(c).areas() }.getOrDefault(emptyList())
             .firstOrNull { it.name.equals(name, ignoreCase = true) }?.id },
             values = { LiveTriggers.values(it) })
@@ -230,8 +243,21 @@ object LiveRoutines {
         if (e.kind == EventKind.WATCH_CONNECTION_CHANGED && e.fields[RoutineEvents.CONNECTED]?.value == true) e.watch?.takeIf { it.isNotBlank() }?.let { w ->
             AppSteps.sendQueued(c, w, engineRef?.state ?: return@let)
         }
-        if (f == null || e.kind in RECHECK || e.kind == EventKind.CONDITION_CHANGED) engineRef?.wake()
+        if (wakes(e.kind, fired = f != null)) engineRef?.wake()
     }
+
+    /**
+     * The events that change a fact a condition reads (asleep, at a place, the watch connected): also when they fired
+     * a trigger, what waits on them is checked again.
+     */
+    private val FACTS = setOf(
+        EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED, EventKind.HOME_ENTERED, EventKind.HOME_LEFT,
+        EventKind.AREA_ENTERED, EventKind.AREA_LEFT, EventKind.WATCH_CONNECTION_CHANGED,
+    )
+
+    /** Whether an event of [kind] ([fired]: it fired a trigger) checks the waiting occurrences again. */
+    internal fun wakes(kind: EventKind, fired: Boolean): Boolean =
+        !fired || kind in RECHECK || kind in FACTS || kind == EventKind.CONDITION_CHANGED
 
     private class Env(private val c: Context) : RoutineEnv {
         private val refs = AppRefs(c)
@@ -251,6 +277,9 @@ object LiveRoutines {
             )
             return BuiltinConditions.holds(call, catalog.condition(call.key), s, extra)
         }
+
+        /** The kept snapshots are dropped: an event may have changed a fact. */
+        @Synchronized fun forget() = snapshots.clear()
 
         @Synchronized private fun snapshot(watch: String): ConditionsSnapshot {
             val w = if (watch == Routine.ALL) runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(c) }.getOrDefault("") else watch

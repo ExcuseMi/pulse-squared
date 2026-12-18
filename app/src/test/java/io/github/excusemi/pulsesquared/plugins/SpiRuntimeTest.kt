@@ -138,12 +138,12 @@ class SpiRuntimeTest {
         assertTrue("started again by hand", rt.activate("stuck"))
     }
 
-    // A built-in runtime has no switch: blocked once, it starts again after its callback ended; a second block turns it off.
+    // A built-in runtime has no switch: blocked, it starts again after its callback ended; past its budget a block turns it off.
     @Test fun aRestartableRuntimeStartsAgainAfterOneBlock() = runBlocking {
         lateinit var p: Fake
         var starts = 0
         p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(500) } finally { p.running = false } })
-        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100), restartable = setOf("runtime"))
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100, restartsPerWindow = 1), restartable = setOf("runtime"))
         rt.register(listOf(p))
         rt.activate("runtime")
         rt.dispatch(WatchEvent.Disconnected(w))
@@ -153,6 +153,56 @@ class SpiRuntimeTest {
         rt.dispatch(WatchEvent.Disconnected(w))
         until("turned off the second time") { rt.state("runtime") is PluginState.Failed }
         assertEquals(2, starts)
+    }
+
+    // Review 12-18 04-M3: the one restart was never given back; within the budget a second block starts it again too.
+    @Test fun aRestartableRuntimeStartsAgainWithinItsBudget() = runBlocking {
+        lateinit var p: Fake
+        var starts = 0
+        p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(300) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100, restartsPerWindow = 2), restartable = setOf("runtime"))
+        rt.register(listOf(p))
+        rt.activate("runtime")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started again") { starts == 2 && rt.state("runtime") == PluginState.Active }
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started a third time") { starts == 3 && rt.state("runtime") == PluginState.Active }
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("turned off past the budget") { rt.state("runtime") is PluginState.Failed }
+    }
+
+    // Review 12-18 04-M3 follow-up: past its budget the runtime was off until the process ended; after the window its next event starts it.
+    @Test fun aRestartableRuntimePastItsBudgetStartsAgainAfterTheWindow() = runBlocking {
+        lateinit var p: Fake
+        var starts = 0
+        p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(300) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100, restartsPerWindow = 1, restartWindowMs = 1_500), restartable = setOf("runtime"))
+        rt.register(listOf(p))
+        rt.activate("runtime")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started again") { starts == 2 && rt.state("runtime") == PluginState.Active }
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("off past the budget") { rt.state("runtime") is PluginState.Failed }
+        // Within the window an event does not start it.
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        delay(200)
+        assertTrue(rt.state("runtime") is PluginState.Failed)
+        delay(1_500)
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        until("started after the window") { starts == 3 && rt.state("runtime") == PluginState.Active }
+        assertTrue(lines.toString(), lines.any { it.contains("started again: the hour after its blocks passed") })
+    }
+
+    @Test fun theRestartBudgetComesBackAfterItsWindow() {
+        val b = RestartBudget(max = 2, windowMs = 1_000)
+        assertTrue(b.take(0))
+        assertTrue(b.take(100))
+        assertFalse(b.take(500))
+        assertTrue(b.take(1_000))
+        assertFalse(b.take(1_050))
+        assertTrue(b.take(5_000))
+        assertEquals(6_000L, RestartBudget(max = 1, windowMs = 1_000).also { it.take(5_000) }.freeAt(5_500))
+        assertEquals(null, RestartBudget(max = 1, windowMs = 1_000).also { it.take(5_000) }.freeAt(6_000))
     }
 
     // The plugin's own CancellationException is a failure, not the end of its queue.

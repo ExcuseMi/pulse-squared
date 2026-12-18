@@ -195,24 +195,25 @@ object LocalDataStorage {
     fun getDeviceAddresses(context: Context): List<String> =
         io.github.excusemi.pulsesquared.watch.DeviceAddressList.parse(get(context, io.github.excusemi.pulsesquared.watch.DeviceAddressList.KEY, ""))
 
-    // The read-modify-write happens inside a single edit {}, which DataStore runs atomically. Another spelling of an
-    // address already listed ("aa:bb:..." for "AA:BB:...") is the same watch: never a second entry.
+    // Through [change] like every other write: the copy changes under the lock and the disk edit is queued after the
+    // writes before it, so no queued put drops out of the copy. The list logic runs on the copy and again in the edit.
+    // Another spelling of an address already listed ("aa:bb:..." for "AA:BB:...") is the same watch: never a second entry.
     suspend fun addDeviceAddress(context: Context, address: String) {
         val key = stringPreferencesKey(io.github.excusemi.pulsesquared.watch.DeviceAddressList.KEY)
-        cache = context.dataStore.edit { preferences ->
+        change(context) { preferences ->
             io.github.excusemi.pulsesquared.watch.DeviceAddressList.add(preferences[key], address)?.let { preferences[key] = it }
-        }
+        }.await()
     }
 
     /** Removes [address] from the watch list in every spelling, with its name. */
     suspend fun removeDeviceAddress(context: Context, address: String) {
         val addressesKey = stringPreferencesKey(io.github.excusemi.pulsesquared.watch.DeviceAddressList.KEY)
-        cache = context.dataStore.edit { preferences ->
-            val next = io.github.excusemi.pulsesquared.watch.DeviceAddressList.remove(preferences[addressesKey], address) ?: return@edit
+        change(context) { preferences ->
+            val next = io.github.excusemi.pulsesquared.watch.DeviceAddressList.remove(preferences[addressesKey], address) ?: return@change
             preferences[addressesKey] = next
             preferences.remove(stringPreferencesKey("DeviceName_$address"))
             preferences.remove(stringPreferencesKey("DeviceName_${address.trim().uppercase()}"))
-        }
+        }.await()
     }
 
     fun getDeviceName(context: Context, address: String): String? {

@@ -45,6 +45,8 @@ import io.github.excusemi.pulsesquared.i18n.DateText
 fun SurfSection(place: Place?, viewModel: SurfViewModel = hiltViewModel()) {
     val ui by viewModel.ui.collectAsState()
     LaunchedEffect(place) { viewModel.show(place) }
+    // Shown again (back to the tab, the app in front): an old forecast is read again ([SurfViewModel.FORECAST_MS]).
+    androidx.lifecycle.compose.LifecycleResumeEffect(place) { viewModel.resumed(); onPauseOrDispose { } }
     if (place != null) SurfSectionContent(ui, viewModel.actions)
 }
 

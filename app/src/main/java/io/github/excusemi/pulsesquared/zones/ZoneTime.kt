@@ -46,10 +46,11 @@ object ZoneTimes {
     }
 
     /** "12 min", "1 h 05", "40 s" (under a minute). */
-    fun minutes(sec: Int): String = when {
-        sec < 60 -> "$sec s"
-        sec < 3600 -> "${(sec + 30) / 60} min"
-        else -> "%d h %02d".format(java.util.Locale.US, sec / 3600, (sec + 30) / 60 % 60)
+    fun minutes(sec: Int): String {
+        if (sec < 60) return "$sec s"
+        // Rounded once to whole minutes, then split: 1 h 59 min 40 s is "2 h 00", 59 min 40 s is "1 h 00".
+        val m = (sec + 30) / 60
+        return if (m < 60) "$m min" else "%d h %02d".format(java.util.Locale.US, m / 60, m % 60)
     }
 }
 
@@ -91,7 +92,13 @@ class ZoneClock(private val zones: Zones) {
 }
 
 /** Which way a heart rate left the target zone. */
-enum class ZoneAlert { TOO_HIGH, TOO_LOW }
+enum class ZoneAlert {
+    TOO_HIGH, TOO_LOW;
+
+    /** The App log line, always English whatever the app language ("Zones: 172 bpm, zone 5: above target zone 3"). */
+    fun logLine(bpm: Int, zone: Int, target: Int): String =
+        "Zones: $bpm bpm, zone $zone: ${if (this == TOO_HIGH) "above" else "below"} target zone $target"
+}
 
 /**
  * Tells when the heart rate has been out of the [target] zone for more than [outMs] without a break, and which way;

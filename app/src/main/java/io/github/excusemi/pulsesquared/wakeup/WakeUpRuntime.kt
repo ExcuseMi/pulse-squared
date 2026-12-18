@@ -40,6 +40,8 @@ object WakeUpRuntime {
     const val ACTION_TICK = "io.github.excusemi.pulsesquared.WAKE_UP_TICK"
     /** The watch's alarms are due to change ([WatchAlarmMapper]'s next change). */
     const val ACTION_WATCH = "io.github.excusemi.pulsesquared.WAKE_UP_WATCH"
+    /** A skipped alarm's look whether you are asleep again ([AlarmSkip.recheckAt]): the 2 min loop stops in Doze. */
+    const val ACTION_UP_CHECK = "io.github.excusemi.pulsesquared.WAKE_UP_UP_CHECK"
     const val EXTRA_ALARM = "alarm"
     /** The alarm is "Watch, then phone". */
     const val EXTRA_PHONE = "phone"
@@ -176,6 +178,36 @@ object WakeUpRuntime {
     /** What the status bar's alarm icon opens: the Alarms page of the app. */
     internal fun show(context: Context): PendingIntent = WakeUpOpen.pending(context, 40)
 
+    /**
+     * The snooze's end ([at]; null: none). The alarm clock, else (exact alarms not allowed: it throws) the inexact
+     * alarm, so a snooze always rings again: the backup alarm is off while snoozed.
+     */
+    internal fun setSnoozeAlarm(context: Context, at: Instant?, manager: AlarmManager? = context.getSystemService(AlarmManager::class.java)) {
+        manager ?: return
+        val pending = broadcast(context, 43, ACTION_TICK, null)
+        if (at == null) { manager.cancel(pending); return }
+        runCatching { manager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), show(context)), pending) }
+            .recoverCatching {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+                AppLog.log(LogSource.App, "Wake-up: the snooze's end set as an inexact alarm (exact alarms not allowed), it may ring late")
+            }
+            .onFailure {
+                Timber.w(it, "Wake-up: snooze alarm not set")
+                AppLog.log(LogSource.App, "Wake-up: the snooze's end could not be set (${it.javaClass.simpleName})")
+            }
+    }
+
+    /** The alarm that runs [checkUp] at [at] (null cancels it), so a skipped alarm comes back on while the phone sleeps. */
+    fun upCheckAlarm(context: Context, at: Instant?) {
+        val manager = context.getSystemService(AlarmManager::class.java) ?: return
+        val pending = broadcast(context, 49, ACTION_UP_CHECK, null)
+        if (at == null) { manager.cancel(pending); return }
+        runCatching {
+            if (canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+        }.onFailure { Timber.w(it, "Wake-up: up check alarm not set") }
+    }
+
     /** The exact job that writes the watch's alarms at [at] (null cancels it). */
     fun watchJob(context: Context, at: Instant?) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -298,7 +330,20 @@ object WakeUpRuntime {
      * asleep again. Plans the phone and the watch again on a change. Run at each sleep event, after a health read and
      * every 2 minutes while the app runs.
      */
-    fun checkUp(context: Context, now: ZonedDateTime = ZonedDateTime.now()) {
+    fun checkUp(context: Context, now: ZonedDateTime = ZonedDateTime.now()) = synchronized(upLock) { checkUpLocked(context, now) }
+
+    /** One [checkUp] at a time (the events, the 2 min loop and the alarm): no skip or back on said twice. */
+    private val upLock = Any()
+
+    /** [checkUp] for the up check alarm: off the main thread, on the scope of the other callers; [done] after it. */
+    fun checkUpLater(context: Context, done: () -> Unit = {}) {
+        val app = context.applicationContext
+        upScope.launch {
+            try { runCatching { checkUp(app) }.onFailure { Timber.w(it, "Wake-up: up check failed") } } finally { done() }
+        }
+    }
+
+    private fun checkUpLocked(context: Context, now: ZonedDateTime) {
         val app = context.applicationContext
         val store = WakeUpStore(app)
         val i = inputs(app, now)
@@ -309,6 +354,8 @@ object WakeUpRuntime {
         val step = AlarmSkip.step(now.toInstant(), next, marks, nightOverAt(app, now.zone), woke, asleep, now.zone, activeAt())
         val kept = AlarmSkip.apply(marks, step, now.toInstant())
         if (kept != marks) store.saveSkips(kept)
+        // A skipped alarm while you lie asleep again: looked at again once asleep long enough, also in Doze.
+        upCheckAlarm(app, if (step is SkipStep.None) AlarmSkip.recheckAt(now.toInstant(), kept, asleep) else null)
         val line = when (step) {
             is SkipStep.Skip -> "Alarm of ${clock(app, step.alarm)} skipped: you were up at ${clock(app, step.upAt)}" to
                 app.getString(R.string.wakeup_skip_line, clock(app, step.alarm), clock(app, step.upAt))
@@ -377,12 +424,7 @@ object WakeUpRuntime {
 
         override fun readsOften(on: Boolean) { io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = on }
 
-        override fun snoozeAlarm(at: Instant?) {
-            val pending = broadcast(context, 43, ACTION_TICK, null)
-            if (at == null) manager.cancel(pending)
-            else runCatching { manager.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), show(context)), pending) }
-                .onFailure { Timber.w(it, "Wake-up: snooze alarm not set") }
-        }
+        override fun snoozeAlarm(at: Instant?) = setSnoozeAlarm(context, at)
 
         override fun backupAlarm(at: Instant?) {
             val pending = broadcast(context, 44, ACTION_TICK, null)
@@ -434,7 +476,7 @@ object WakeUpRuntime {
             }
             val at = alarm.atZone(ZoneId.systemDefault())
             val fields = buildMap {
-                put("alarm", EventField("%02d:%02d".format(at.hour, at.minute)))
+                put("alarm", EventField("%02d:%02d".format(java.util.Locale.ROOT, at.hour, at.minute)))
                 if (t == WakeTransition.ALARM_STOPPED) put("how", EventField(how))
             }
             AppLog.log(LogSource.App, "Wake-up: ${t.name.lowercase().replace('_', ' ')} for ${clock(context, alarm)} ($how), an event for Automations")

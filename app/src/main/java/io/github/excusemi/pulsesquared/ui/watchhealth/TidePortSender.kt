@@ -120,9 +120,19 @@ class TidePortSender @Inject constructor(
     /** Sends the nearest station as the automatic port. */
     suspend fun sendNearest(near: NearPort): String = send(near.station, auto = true)
 
-    /** The Tide page's automatic update, for callers without a page: sends [near] when due; null when nothing was due. */
-    suspend fun autoSendIfDue(setting: TideSettingCodec.Setting?, near: NearPort?): String? =
-        if (near != null && autoSendDue(setting, near)) sendNearest(near) else null
+    /**
+     * The Tide page's automatic update (also for callers without a page): sends [near] when due; null when nothing was
+     * due. No one's tap: it goes as the app's (watch content of app:tide, skipped while another provider fills port 1),
+     * and not in the quiet night (the page opened at night writes nothing; a visit by day sends it).
+     */
+    suspend fun autoSendIfDue(setting: TideSettingCodec.Setting?, near: NearPort?): String? {
+        if (near == null || !autoSendDue(setting, near)) return null
+        if (quietNight(watch)) { timber.log.Timber.i("Tide: the automatic port waits, quiet night"); return null }
+        return sendNearest(near)
+    }
+
+    /** The quiet night holds for a watch (a test seam). */
+    internal var quietNight: (watch: String) -> Boolean = { io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(it) }
 
     /** Whether the last [send] got the record onto the watch and its id into the setting. */
     @Volatile var lastOk: Boolean = false

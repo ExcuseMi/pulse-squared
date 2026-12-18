@@ -105,6 +105,11 @@ data class CatalogSetting(
     val allowed: List<AllowedWhen> = emptyList(),
     /** False: not a row on the watch's pages (another setting of the app sets it), still there for plugins and Home Assistant. */
     val onPage: Boolean = true,
+    /**
+     * Its name outside its section, in the Recent lines and the App log, when [title] alone says too little there
+     * ("Time" of the smart alarm: "Smart alarm time"); null: [title].
+     */
+    val eventTitle: String? = null,
 )
 
 /**

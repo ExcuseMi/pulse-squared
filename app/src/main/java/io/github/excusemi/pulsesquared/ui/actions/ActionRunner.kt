@@ -74,6 +74,8 @@ class ActionRunner @Inject constructor(
                 io.github.excusemi.pulsesquared.hrsensor.HrSensor.atConnection(context)
                 // The watch shows 12 or 24 hours as the phone does.
                 io.github.excusemi.pulsesquared.ui.settings.WatchClock.followNow(context)
+                // A Units change made while the watch was away.
+                io.github.excusemi.pulsesquared.ui.settings.WatchUnits.followNow(context)
             }
         }
 
@@ -101,7 +103,7 @@ class ActionRunner @Inject constructor(
             .collect {
                 val address = watchOf(session)
                 backgroundHealthSync.onConnection(address)
-                actionContainer.runActionsForActionButton(context, address) { session.endRunActions() }
+                actionContainer.runActionsForActionButton(context, address, afterRun = { session.endRunActions() }, notRun = { session.endRunActions() })
             }
     }
 

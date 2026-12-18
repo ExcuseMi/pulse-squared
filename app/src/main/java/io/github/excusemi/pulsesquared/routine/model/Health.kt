@@ -114,6 +114,7 @@ object RoutineHealth {
                     continue
                 }
                 if (!Params.valid(p.type, a)) { broken += Problem(part, ProblemKind.PARAM_BAD, p.id); continue }
+                if (p.type == ParamType.WatchSettings && Params.hasEmptySetting(a)) degraded += Problem(part, ProblemKind.PARAM_MISSING, p.id)
                 if (a is Arg.Refs) {
                     val known = a.v.filter { refs.ready(it.kind) }
                     if (known.size < a.v.size) waiting = true

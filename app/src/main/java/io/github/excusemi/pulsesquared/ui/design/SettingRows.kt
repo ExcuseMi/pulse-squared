@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -69,17 +71,25 @@ fun SettingRowFrame(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
+    /** False: the row is shown disabled (dimmed, no tap, disabled for TalkBack) without a [RowText.disabledReason] line. */
+    enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val on = enabled && text.enabled
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null && text.enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(when {
+                onClick == null -> Modifier
+                on -> Modifier.clickable(onClick = onClick)
+                // A row that taps when it can: one node TalkBack reads as disabled.
+                else -> Modifier.semantics(mergeDescendants = true) { disabled() }
+            })
             .padding(horizontal = Space.inner, vertical = 12.dp)
             .testTag("setting:" + text.title),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).alpha(if (text.enabled) 1f else 0.55f)) {
+            Column(Modifier.weight(1f).alpha(if (on) 1f else 0.55f)) {
                 Text(text.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val line = text.disabledReason ?: text.subtitle
                 if (line != null) {
@@ -100,7 +110,7 @@ fun SettingRowFrame(
                 Spacer(Modifier.width(12.dp))
                 // A value kept from an earlier read: the clock before it (a switch keeps its colours, the clock says it).
                 if (text.stale) { StaleMark(); Spacer(Modifier.width(6.dp)) }
-                Box(Modifier.alpha(if (text.enabled) 1f else 0.55f)) { StaleInk(text.stale) { trailing() } }
+                Box(Modifier.alpha(if (on) 1f else 0.55f)) { StaleInk(text.stale) { trailing() } }
             }
         }
         if (below != null) StaleInk(text.stale) { Column { below() } }

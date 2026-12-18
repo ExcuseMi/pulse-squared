@@ -134,6 +134,15 @@
     <string name="tide_msg_send_failed">%1$s versturen mislukt: %2$s</string>
     <string name="tide_msg_too_few">%1$s heeft te weinig constanten voor deze vorm. Er is niets verstuurd.</string>
     <string name="tide_msg_busy">Het horloge stuurt gezondheidsdata. Probeer het over een minuut opnieuw.</string>
+    <string name="tide_fail_no_watch">Het horloge antwoordde niet.</string>
+    <string name="tide_fail_no_start">Het horloge antwoordde niet op het begin van de overdracht.</string>
+    <string name="tide_fail_refused">Het horloge weigerde de getijdata.</string>
+    <string name="tide_fail_piece_size">Het horloge zei niet hoe de getijdata verdeeld moest worden.</string>
+    <string name="tide_fail_piece">Een stuk van de getijdata kon niet worden verstuurd.</string>
+    <string name="tide_fail_no_end">Het horloge bevestigde het einde van de overdracht niet.</string>
+    <string name="tide_fail_aborted">Het horloge stopte de overdracht.</string>
+    <string name="tide_fail_ended">De overdracht brak af.</string>
+    <string name="tide_fail_other">De getijdata versturen mislukte.</string>
     <string name="tide_msg_transfer_failed">%1$s Er is niets veranderd aan de getij-instelling.</string>
     <string name="tide_msg_select_failed">%1$s is verstuurd, maar kiezen lukte niet: %2$s</string>
     <string name="tide_msg_sent">%1$s naar het horloge verstuurd en gekozen.</string>

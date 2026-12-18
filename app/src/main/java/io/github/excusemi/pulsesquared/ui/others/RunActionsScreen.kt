@@ -119,8 +119,8 @@ fun RunFindPhoneScreen(onBack: () -> Unit = {}) {
     val ringing by io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.ringing.collectAsState()
     // Once it rang here and stopped, the screen says so (the session moves on to the main screens meanwhile).
     var rang by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (ringing) rang = true
-    // The back gesture leaves the screen too, ringing or not (the ring goes on; it has its own notification).
+    androidx.compose.runtime.LaunchedEffect(ringing) { if (ringing) rang = true }
+    // The back gesture leaves the screen too, ringing or not (the ring goes on: lifting the phone or its 30 seconds end it).
     androidx.activity.compose.BackHandler(onBack = onBack)
     FindPhoneContent(
         title,

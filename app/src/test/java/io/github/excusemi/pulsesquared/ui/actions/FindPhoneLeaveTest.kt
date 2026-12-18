@@ -13,7 +13,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -30,7 +30,7 @@ import org.junit.Test
 class FindPhoneLeaveTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val watch = mockk<BluetoothDevice> { every { address } returns "AA:BB" }
-    private val ended = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val ended = MutableStateFlow(4L)
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
@@ -51,19 +51,38 @@ class FindPhoneLeaveTest {
     @Test fun theRingEndsAndTheScreenLeaves() = runTest(dispatcher) {
         val (m, s) = session(ConnectionButton.FIND)
         assertEquals(AppScreen.FIND_PHONE, shown(m))
-        val job = launch(start = CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(s, ended) }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(s, 5, ended) }
         assertEquals(AppScreen.FIND_PHONE, shown(m))
-        ended.emit(Unit)
+        ended.value = 5
         assertEquals(AppScreen.MAIN_NAVIGATION, shown(m))
         assertTrue(job.isCompleted)
     }
 
     @Test fun aSessionThatClosesFirstStopsWaiting() = runTest(dispatcher) {
         val (m, s) = session(ConnectionButton.FIND)
-        val job = launch(start = CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(s, ended) }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(s, 5, ended) }
         s.close("Watch Disconnected")
         assertTrue(job.isCompleted)
         assertEquals(AppScreen.INITIAL, shown(m))
+    }
+
+    /** The ring ended before the waiter looked (a failed start): it is still seen. */
+    @Test fun anEndBeforeTheWaiterIsSeen() = runTest(dispatcher) {
+        val (m, s) = session(ConnectionButton.FIND)
+        ended.value = 5
+        leaveFindPhoneWhenRingEnds(s, 5, ended)
+        assertEquals(AppScreen.MAIN_NAVIGATION, shown(m))
+    }
+
+    /** An earlier ring (a routine's, by voice) that ends does not move the session waiting for its own. */
+    @Test fun anotherRingsEndDoesNotLeave() = runTest(dispatcher) {
+        val (m, s) = session(ConnectionButton.FIND)
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(s, 6, ended) }
+        ended.value = 5
+        assertEquals(AppScreen.FIND_PHONE, shown(m))
+        ended.value = 6
+        assertEquals(AppScreen.MAIN_NAVIGATION, shown(m))
+        assertTrue(job.isCompleted)
     }
 
     @Test fun onlyTheFindPhoneEntryLeaves() {

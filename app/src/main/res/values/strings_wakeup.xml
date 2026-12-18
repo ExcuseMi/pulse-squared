@@ -25,9 +25,10 @@
     <string name="wakeup_check_answer">Check</string>
     <string name="wakeup_sum_wrong">Not right, try again</string>
     <plurals name="wakeup_snooze_left">
-        <item quantity="one">Snooze %1$d min (%2$d left)</item>
-        <item quantity="other">Snooze %1$d min (%2$d left)</item>
+        <item quantity="one">Snooze %1$d min (%2$d more after this)</item>
+        <item quantity="other">Snooze %1$d min (%2$d more after this)</item>
     </plurals>
+    <string name="wakeup_snooze_last">Snooze %1$d min (last time)</string>
     <string name="wakeup_snooze_short">Snooze</string>
     <string name="wakeup_no_snooze">No snoozes left</string>
 

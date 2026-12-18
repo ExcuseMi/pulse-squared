@@ -9,6 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -115,17 +119,30 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
     @Test fun noVibrationDialog() = assertEquals(listOf(Triple(4, false, null)), dialog("notification_settings_choice_no_vibration", "Off", canVibrate = false))
 
     // Alert patterns with "How the watch alerts".
-    @Composable private fun Patterns(canVibrate: Boolean = true, onEvent: (Int, Boolean?, Boolean?) -> Unit = { _, _, _ -> }) =
+    @Composable private fun Patterns(canVibrate: Boolean = true, mode: Int = NotificationSoundCodec.CUSTOM, onEvent: (Int, Boolean?, Boolean?) -> Unit = { _, _, _ -> }) =
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             BuzzPatternsContent(io.github.excusemi.pulsesquared.notifications.BuzzPattern.DEFAULTS) {
-                PhoneEventAlerts(ui(NotificationSoundCodec.CUSTOM), onEvent, canVibrate = canVibrate)
+                PhoneEventAlerts(ui(mode), onEvent, canVibrate = canVibrate)
             }
         }
 
     @Test fun alertsOffTheRowsWaitWithTheNote() {
         composeRule.setContent { PhoneEventAlerts(ui(0)) }
         composeRule.onNodeWithText(str(R.string.notify_how_alerts_off)).assertExists()
+        // Shown disabled: TalkBack reads them as disabled, and a tap does nothing.
+        for (row in listOf(R.string.notify_how_calls, R.string.notify_how_notifications)) {
+            composeRule.onNodeWithTag("setting:" + str(row)).assertIsNotEnabled().assertHasNoClickAction()
+        }
     }
+
+    @Test fun alertsOnTheRowsAreEnabled() {
+        composeRule.setContent { PhoneEventAlerts(ui(NotificationSoundCodec.CUSTOM)) }
+        for (row in listOf(R.string.notify_how_calls, R.string.notify_how_notifications)) {
+            composeRule.onNodeWithTag("setting:" + str(row)).assertIsEnabled().assertHasClickAction()
+        }
+    }
+
+    @Test fun patternsAlertsOffLight() = snap("buzz_patterns_watch_alerts_off", false) { Patterns(mode = 0) }
 
     @Test fun thePageReadsAgainWhenItShows() {
         var resumed = 0

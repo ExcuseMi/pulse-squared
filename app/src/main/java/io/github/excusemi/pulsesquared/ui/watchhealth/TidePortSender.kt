@@ -145,7 +145,11 @@ class TidePortSender @Inject constructor(
         val id = if (form == TideForm.FOUR) TideRecords.FORM4_ID else TideRecords.FORM60_ID
         if (record == null) return false to context.getString(R.string.tide_msg_too_few, portName())
         if (access.isBusy) return false to context.getString(R.string.tide_msg_busy)
-        transfer(record)?.let { return false to context.getString(R.string.tide_msg_transfer_failed, it) }
+        transfer(record)?.let { reason ->
+            // The library's reason is English and names no station: the log keeps it, the line says it in the app's language.
+            timber.log.Timber.w("Tide: port $APP_PORT transfer failed: $reason")
+            return false to context.getString(R.string.tide_msg_transfer_failed, context.getString(io.github.excusemi.pulsesquared.tide.TideTransferReasons.text(reason)))
+        }
         // [select] false (a fixed port in the app slot while another slot is shown): only the port id, the shown slot stays.
         val touched = if (select) TideSettingCodec.SOURCE_BYTES + TideSettingCodec.APP_PORT_BYTES else TideSettingCodec.APP_PORT_BYTES
         val result = access.updateTide(TideSettingCodec.UNIT, touched) { frame ->

@@ -25,9 +25,10 @@
     <string name="wakeup_check_answer">Controleren</string>
     <string name="wakeup_sum_wrong">Niet juist, probeer opnieuw</string>
     <plurals name="wakeup_snooze_left">
-        <item quantity="one">%1$d min sluimeren (nog %2$d keer)</item>
-        <item quantity="other">%1$d min sluimeren (nog %2$d keer)</item>
+        <item quantity="one">%1$d min sluimeren (daarna nog %2$d keer)</item>
+        <item quantity="other">%1$d min sluimeren (daarna nog %2$d keer)</item>
     </plurals>
+    <string name="wakeup_snooze_last">%1$d min sluimeren (laatste keer)</string>
     <string name="wakeup_snooze_short">Sluimeren</string>
     <string name="wakeup_no_snooze">Niet meer sluimeren</string>
 

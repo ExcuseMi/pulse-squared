@@ -83,9 +83,12 @@ class ActionRunner @Inject constructor(
             ConnectionButton.FROM_ACTION -> actionContainer.runActionsForActionButton(context, address)
             ConnectionButton.AUTOMATIC_SYNC -> actionContainer.runActionsForAutoTimeSetting(context, address)
             ConnectionButton.FIND -> {
-                // Waiting before the ring starts, so even a ring that fails at once is seen.
-                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { leaveFindPhoneWhenRingEnds(session) }
-                actionContainer.runActionFindPhone(context, address)
+                // The session waits for the ring its button really started or joined (by its id, maybe after a read
+                // retry): its end is seen even when it fails at once, another ring's end does not move it. No ring
+                // started (actions not read, no link): the screen leaves at once.
+                actionContainer.runActionFindPhone(context, address,
+                    onRing = { ring -> scope.launch { leaveFindPhoneWhenRingEnds(session, ring) } },
+                    notRun = { session.leaveFindPhone() })
             }
             ConnectionButton.NORMAL -> actionContainer.runActionForConnection(context, address)
             ConnectionButton.ALWAYS_CONNECTED -> actionContainer.runActionForAlwaysConnected(context, address)
@@ -128,12 +131,13 @@ class ActionRunner @Inject constructor(
 }
 
 /**
- * The Find phone screen of [session] (its watch's find phone button) leaves once the ring ends, by any path
- * ([PhoneFinder.ended]); nothing when the session closes first.
+ * The Find phone screen of [session] (its watch's find phone button) leaves once its [ring] ended, by any path
+ * ([PhoneFinder.endedRing], also an end before this looks); nothing when the session closes first.
  */
-internal suspend fun leaveFindPhoneWhenRingEnds(session: Session, ended: kotlinx.coroutines.flow.Flow<Unit> = PhoneFinder.ended) {
+internal suspend fun leaveFindPhoneWhenRingEnds(session: Session, ring: Long,
+    ended: kotlinx.coroutines.flow.StateFlow<Long> = PhoneFinder.endedRing) {
     val rang = kotlinx.coroutines.flow.merge(
-        ended.map { true },
+        ended.filter { it >= ring }.map { true },
         session.state.filter { it.phase is SessionPhase.Closed }.map { false },
     ).first()
     if (rang) session.leaveFindPhone()

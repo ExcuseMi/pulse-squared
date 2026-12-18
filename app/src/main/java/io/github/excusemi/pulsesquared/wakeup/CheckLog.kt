@@ -80,7 +80,7 @@ object CheckLog {
                     "Wake-up: no sign of being up for $q min; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), the check ends"
                 else "Wake-up: the check ended at ${clock(at)}, up since ${clock(old.firstSign ?: old.dismissed)} (last sign of being up ${clock(old.lastSign)})"
             new is WakeState.Snoozed && old !is WakeState.Snoozed ->
-                "Wake-up: snoozed until ${clock(new.until)}, ${new.snoozesLeft} snooze${if (new.snoozesLeft == 1) "" else "s"} left"
+                "Wake-up: snoozed until ${clock(new.until)}, ${new.snoozesLeft} more snooze${if (new.snoozesLeft == 1) "" else "s"} after this one"
             old is WakeState.Snoozed && new is WakeState.Ringing -> "Wake-up: snooze over, the phone rings again"
             else -> null
         }

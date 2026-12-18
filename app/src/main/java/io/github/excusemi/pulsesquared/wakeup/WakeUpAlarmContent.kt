@@ -78,8 +78,11 @@ fun WakeUpAlarmContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) { ProofPart(state.proof, watchConnected, onSum) }
             if (!state.stillInBed && state.snoozesLeft > 0) {
+                // The count after this snooze: the same number the log gives once it is taken ([CheckLog]).
+                val after = snoozesAfterThis(state.snoozesLeft)
                 SwButton(
-                    pluralStringResource(R.plurals.wakeup_snooze_left, state.snoozesLeft, WakeUpMachine.SNOOZE.toMinutes(), state.snoozesLeft),
+                    if (after == 0) stringResource(R.string.wakeup_snooze_last, WakeUpMachine.SNOOZE.toMinutes())
+                    else pluralStringResource(R.plurals.wakeup_snooze_left, after, WakeUpMachine.SNOOZE.toMinutes(), after),
                     onClick = onSnooze, modifier = Modifier.fillMaxWidth().testTag("wakeup:snooze"),
                 )
             } else if (!state.stillInBed) {
@@ -90,6 +93,9 @@ fun WakeUpAlarmContent(
         }
     }
 }
+
+/** How many snoozes are left once the one on the button is taken (the machine counts the one about to be used). */
+internal fun snoozesAfterThis(snoozesLeft: Int): Int = (snoozesLeft - 1).coerceAtLeast(0)
 
 /** The awake check's question under the clock: "Are you awake?" with one button; the alarm starts again at [until] without an answer. */
 @Composable

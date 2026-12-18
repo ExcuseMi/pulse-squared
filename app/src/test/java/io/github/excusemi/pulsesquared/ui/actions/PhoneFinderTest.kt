@@ -53,20 +53,40 @@ class PhoneFinderTest {
         assertEquals(2, audio.getStreamVolume(AudioManager.STREAM_ALARM))
     }
 
-    /** Every end of a ring is told (the Find phone screen leaves on it): Stop, and a failed start. */
-    @Test fun theEndOfARingIsTold() = kotlinx.coroutines.runBlocking {
-        val ends = mutableListOf<Unit>()
-        val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { PhoneFinder.ended.collect { ends += it } }
-        PhoneFinder.ring(context)
-        assertEquals(0, ends.size)
+    /** Every end of a ring is kept (the Find phone screen leaves on it): Stop, and a failed start; a joined ring keeps its id. */
+    @Test fun theEndOfARingIsKept() {
+        val ids = mutableListOf<Long>()
+        PhoneFinder.ring(context) { ids += it }
+        PhoneFinder.ring(context) { ids += it }
+        assertEquals("the second call joins the first ring", ids[0], ids[1])
+        assertTrue(PhoneFinder.endedRing.value < ids[0])
         PhoneFinder.stop(context)
-        kotlinx.coroutines.yield()
-        assertEquals(1, ends.size)
+        assertEquals(ids[0], PhoneFinder.endedRing.value)
         PhoneFinder.newPlayer = { object : MediaPlayer() { override fun prepare() { throw java.io.IOException("no sound") } } }
-        assertTrue(PhoneFinder.ring(context).isFailure)
-        kotlinx.coroutines.yield()
-        assertEquals(2, ends.size)
-        job.cancel()
+        assertTrue(PhoneFinder.ring(context) { ids += it }.isFailure)
+        assertEquals(ids[0] + 1, ids[2])
+        assertEquals(ids[2], PhoneFinder.endedRing.value)
+    }
+
+    /**
+     * The real ring of the watch's find phone button fails at once (no sound): the Find phone screen still leaves, and
+     * no waiter is left for a later ring.
+     */
+    @Test fun aRingThatFailsAtOnceLeavesTheScreen() = kotlinx.coroutines.runBlocking {
+        val m = io.github.excusemi.pulsesquared.session.SessionManager(io.mockk.mockk<io.github.excusemi.pulsesquared.data.repository.GShockRepository>(relaxed = true))
+        val s = m.onConnecting(io.mockk.mockk<android.bluetooth.BluetoothDevice> { io.mockk.every { address } returns "AA:BB" })
+        s.setReady(button = io.github.excusemi.pulsesquared.session.ConnectionButton.FIND)
+        fun shown(): io.github.excusemi.pulsesquared.AppScreen = m.sessionState.value.let {
+            io.github.excusemi.pulsesquared.mainOrScreen(io.github.excusemi.pulsesquared.AppScreenState.navigationFor(it).screen, it.button)
+        }
+        assertEquals(io.github.excusemi.pulsesquared.AppScreen.FIND_PHONE, shown())
+        PhoneFinder.alarmUri = { null }
+        // As the action runner does: the ring hands its id (and fails at once), then the waiter looks.
+        var ring = -1L
+        assertTrue(PhoneFinder.ring(context) { ring = it }.isFailure)
+        val job = launch { leaveFindPhoneWhenRingEnds(s, ring) }
+        kotlinx.coroutines.withTimeout(5_000) { job.join() }
+        assertEquals(io.github.excusemi.pulsesquared.AppScreen.MAIN_NAVIGATION, shown())
     }
 
     @Test fun afterAStopANewRingStartsAgain() {

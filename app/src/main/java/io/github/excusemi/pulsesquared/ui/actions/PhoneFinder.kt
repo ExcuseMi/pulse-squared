@@ -46,29 +46,40 @@ object PhoneFinder {
     /** True while the phone rings (a short-link watch's find phone visit lets the watch go when it stops). */
     val ringing: kotlinx.coroutines.flow.StateFlow<Boolean> = _ringing
 
-    private val _ended = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    /** The id of the last ring started (a ring that joins one that runs keeps its id). */
+    private var ringId = 0L
 
-    /** Each time a ring ends, by any path (lifted, Stop, 30 seconds, the link, a failed start). No replay. */
-    val ended: kotlinx.coroutines.flow.SharedFlow<Unit> = _ended
+    private val _endedRing = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /**
+     * The id of the last ring that ended, by any path (lifted, Stop, 30 seconds, the link, a failed start). A state, so
+     * an end before anyone looks is not lost: compare it with the id [ring] gave.
+     */
+    val endedRing: kotlinx.coroutines.flow.StateFlow<Long> = _endedRing
 
     /**
      * Rings the phone until it is lifted, 30 seconds pass, or [session] closes.
      *
      * @param session the live watch connection to tie the ring to, or null when the watch is not
      * connected (e.g. started by voice), in which case only lifting and the timeout stop it.
+     * @param onRing told the id of the ring this call started or joined, before it can fail: that ring has ended once
+     * [endedRing] reaches it.
      */
     @Synchronized
-    fun ring(context: Context, session: Session? = null): Result<Unit> = runCatching {
+    fun ring(context: Context, session: Session? = null, onRing: (Long) -> Unit = {}): Result<Unit> = runCatching {
         Timber.d("PhoneFinder: ring() called")
         // Already ringing (the watch button again, a routine, both): the ring that runs goes on, with its own player and
         // the alarm volume it found; only its 30 seconds start again and it follows the newest link.
         if (_ringing.value && state.mediaPlayer != null) {
             Timber.i("PhoneFinder: already ringing, the ring goes on")
+            onRing(ringId)
             state.wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
             RingCanceler.schedule(RING_MS) { stopRing(context, StopReason.TIMEOUT) }
             bindToSession(context, session)
             return@runCatching
         }
+        ringId++
+        onRing(ringId)
         acquireWakeLock(context)
         alarmUri(context)?.let { uri ->
             startAudio(context, uri)
@@ -271,7 +282,7 @@ object PhoneFinder {
 
         state = State() // Reset state
         _ringing.value = false
-        _ended.tryEmit(Unit)
+        _endedRing.value = ringId
         Timber.d("PhoneFinder: Ringing stopped and state reset")
     }
 

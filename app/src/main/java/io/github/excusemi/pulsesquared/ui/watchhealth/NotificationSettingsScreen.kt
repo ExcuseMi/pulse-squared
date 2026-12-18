@@ -194,8 +194,9 @@ fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolea
         " " + stringResource(R.string.silent_mode_help), rows = PHONE_EVENTS.map { (event, label) ->
         {
             val now = EventAlert.of(s.soundOn(event), s.vibrationOn(event))
+            // Watch alerts off (or no watch): shown disabled; while a write runs the rows only ignore taps.
             EventRow(stringResource(label), now, choices, enabled && !ui.working && s.on, short,
-                androidx.compose.ui.Modifier.searchTarget(if (event == 0) "buzz/watch_calls" else "buzz/watch_notifications")) { pick ->
+                androidx.compose.ui.Modifier.searchTarget(if (event == 0) "buzz/watch_calls" else "buzz/watch_notifications"), shownEnabled = enabled && s.on) { pick ->
                 if (pick != now) onEvent(event, pick.sound.takeIf { canSound }, pick.vibration.takeIf { canVibrate })
             }
         }
@@ -255,9 +256,9 @@ internal fun eventChoices(soundFixed: Boolean?, vibrationFixed: Boolean?): List<
 /** One event: what it does as the value; a tap (while the watch is there) offers [choices]. */
 @Composable
 private fun EventRow(name: String, now: EventAlert, choices: List<EventAlert>, enabled: Boolean, short: Boolean,
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onPick: (EventAlert) -> Unit) {
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, shownEnabled: Boolean = true, onPick: (EventAlert) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRowFrame(RowText(name), modifier, onClick ={ if (enabled) open = true }) { io.github.excusemi.pulsesquared.ui.design.RowValue(stringResource(now.label(short))) }
+    SettingRowFrame(RowText(name), modifier, onClick = { if (enabled) open = true }, enabled = shownEnabled) { io.github.excusemi.pulsesquared.ui.design.RowValue(stringResource(now.label(short))) }
     if (open) io.github.excusemi.pulsesquared.ui.design.ChoiceDialog(name, choices.map { stringResource(it.label(short)) }, choices.indexOf(now),
         { open = false; onPick(choices[it]) }, { open = false })
 }

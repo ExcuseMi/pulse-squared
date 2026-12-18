@@ -134,6 +134,15 @@
     <string name="tide_msg_send_failed">Sending %1$s failed: %2$s</string>
     <string name="tide_msg_too_few">%1$s has too few constants for this form. Nothing was sent.</string>
     <string name="tide_msg_busy">The watch is sending health data. Try again in a minute.</string>
+    <string name="tide_fail_no_watch">The watch did not answer.</string>
+    <string name="tide_fail_no_start">The watch did not answer the start of the transfer.</string>
+    <string name="tide_fail_refused">The watch refused the tide data.</string>
+    <string name="tide_fail_piece_size">The watch did not say how the tide data should be split.</string>
+    <string name="tide_fail_piece">A piece of the tide data could not be sent.</string>
+    <string name="tide_fail_no_end">The watch did not confirm the end of the transfer.</string>
+    <string name="tide_fail_aborted">The watch stopped the transfer.</string>
+    <string name="tide_fail_ended">The transfer broke off.</string>
+    <string name="tide_fail_other">Sending the tide data failed.</string>
     <string name="tide_msg_transfer_failed">%1$s Nothing was changed in the tide setting.</string>
     <string name="tide_msg_select_failed">%1$s was sent, but selecting it failed: %2$s</string>
     <string name="tide_msg_sent">%1$s sent to the watch and selected.</string>

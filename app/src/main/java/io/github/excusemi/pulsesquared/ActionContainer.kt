@@ -85,6 +85,9 @@ constructor(
 
     private val actionMap = mutableMapOf<Class<out Action>, Action>()
 
+    /** Set only while [runFor] runs the actions of a watch's find phone button: where [FindPhoneAction] hands its ring id. */
+    private var findPhoneRing: ((Long) -> Unit)? = null
+
     private companion object {
     }
 
@@ -235,8 +238,11 @@ constructor(
         }
 
         override fun run(context: Context) {
-            // The session of the watch whose button asked: its end stops the ring.
-            PhoneFinder.ring(context, sessionManager.sessionOf(actingWatch()))
+            // The session of the watch whose button asked: its end stops the ring. The ring's id goes to the run of the
+            // watch's find phone button that asked for it, if one did ([runActionFindPhone]).
+            val hand = findPhoneRing
+            findPhoneRing = null
+            PhoneFinder.ring(context, sessionManager.sessionOf(actingWatch())) { id -> hand?.invoke(id) }
         }
     }
 
@@ -604,8 +610,10 @@ constructor(
         /** [afterRun] only once the ASYNC actions ended too (a visit lets its watch go after it). */
         join: Boolean = false,
         afterRun: () -> Unit = {},
-        /** Not run: the actions could not be read (never [afterRun], which says they ran). */
+        /** Not run: the actions could not be read (never [afterRun], which says they ran); with [onRing]: no ring was started. */
         notRun: () -> Unit = {},
+        /** Find phone: the id of the ring the run started or joined ([PhoneFinder.ring]). */
+        onRing: ((Long) -> Unit)? = null,
     ) {
         containerScope.launch {
             // Not read yet (the read at Ready failed): read now on [watch]'s link, else once more [readRetryMs] later
@@ -636,13 +644,19 @@ constructor(
             val ran = api.onWatch(watch) {
                 val actions = _actions.value.filter { it.shouldRun(environment) }
                 if (announce) ProgressEvents.onNext("ActionNames", actions.map { it.title })
-                val async = io.github.excusemi.pulsesquared.ui.actions.WatchActions.running { runFilteredActions(context, actions) }
+                var rang = false
+                findPhoneRing = onRing?.let { hand -> { id: Long -> rang = true; hand(id) } }
+                val async = try {
+                    io.github.excusemi.pulsesquared.ui.actions.WatchActions.running { runFilteredActions(context, actions) }
+                } finally {
+                    findPhoneRing = null
+                }
                 if (join) async.forEach { it.join() }
-                afterRun()
+                if (onRing != null && !rang) notRun() else afterRun()
             }
             if (ran == null) {
                 AppLog.log(LogSource.App, "Actions (${environment.name.lowercase()}) of $watch: not run, the watch has no link now")
-                afterRun()
+                if (onRing != null) notRun() else afterRun()
             }
         }
     }
@@ -679,8 +693,12 @@ constructor(
     fun runActionForAlwaysConnected(context: Context, watch: String) =
         runFor(RunEnvironment.ALWAYS_CONNECTED, context, watch)
 
-    fun runActionFindPhone(context: Context, watch: String) =
-        runFor(RunEnvironment.FIND_PHONE_PRESSED, context, watch)
+    /**
+     * The watch's find phone button: [onRing] gets the id of the ring it started or joined (when the actions really run,
+     * maybe after a read retry); [notRun] when no ring was started (actions not read, the run dropped, no link).
+     */
+    fun runActionFindPhone(context: Context, watch: String, onRing: (Long) -> Unit = {}, notRun: () -> Unit = {}) =
+        runFor(RunEnvironment.FIND_PHONE_PRESSED, context, watch, notRun = notRun, onRing = onRing)
 
     fun runActionsForAutoTimeSetting(context: Context, watch: String) =
         runFor(RunEnvironment.AUTO_TIME_ADJUSTMENT, context, watch, announce = true) {

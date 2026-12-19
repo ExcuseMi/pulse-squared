@@ -33,6 +33,7 @@ import io.github.excusemi.pulsesquared.ui.common.LocalWatchFeatureManager
 
 @Composable
 fun Battery(timeModel: TimeViewModel = hiltViewModel()) {
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(timeModel.reads)
     val state by timeModel.state.collectAsState()
     val watchFeatureManager = LocalWatchFeatureManager.current
     if (!watchFeatureManager.isFeatureSupported("time.battery")) return

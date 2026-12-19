@@ -113,8 +113,21 @@ class WorkoutScreensViewModel @Inject constructor(
         if (connected) refresh()
     }
 
-    fun refresh() = viewModelScope.launch {
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
+    /**
+     * Reads the activity's screens; nothing while a read runs. On the watch's way back the read waits for its setup of
+     * the link; no page on screen any more: it reads once one shows.
+     */
+    fun refresh() {
+        if (_ui.value.reading) return
         _ui.update { it.copy(reading = true) }
+        viewModelScope.launch { readNow() }
+    }
+
+    private suspend fun readNow() {
+        if (!reads.ready(::refresh)) { _ui.update { it.copy(reading = false) }; return }
         val read = WorkoutScreens.read(context, access, _ui.value.activity)
         loadKept()
         _ui.update { it.copy(reading = false, readOk = read != null, nowMs = System.currentTimeMillis()) }

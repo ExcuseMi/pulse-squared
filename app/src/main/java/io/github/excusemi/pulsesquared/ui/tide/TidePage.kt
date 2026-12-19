@@ -81,6 +81,7 @@ class TidePageActions(
  */
 @Composable
 fun TidePage(onOpenWatchTide: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, onBack: (() -> Unit)? = null, viewModel: TidePageViewModel = hiltViewModel()) {
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(viewModel.reads)
     val ui by viewModel.ui.collectAsState()
     val context = LocalContext.current
     var asked by rememberSaveable { mutableStateOf(false) }

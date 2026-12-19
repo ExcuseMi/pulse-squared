@@ -90,6 +90,7 @@ fun ActivitiesScreen(actions: @Composable RowScope.() -> Unit, onWatch: (() -> U
     val context = androidx.compose.ui.platform.LocalContext.current
     // Pull to refresh reads the watch as Today does: the read brings new workouts first, then the day's data.
     val health: io.github.excusemi.pulsesquared.ui.health.HealthViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(health.reads)
     val hs by health.state.collectAsState()
     // The workout that runs now with the phone's GPS: followed only while this tab shows (and the app is in front).
     val live by remember { io.github.excusemi.pulsesquared.runlocation.LiveWorkout.snapshots() }.collectAsStateWithLifecycle(null)

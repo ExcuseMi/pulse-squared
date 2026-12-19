@@ -73,6 +73,9 @@ class TidePageViewModel @Inject constructor(
     private val source = OpenMeteo(OkHttpGet())
     private val loader = TideLoader(source::fetch, MarineCache(kv))
     private val watch get() = CurrentWatch.keyOrLast(context)
+
+    /** The page's reads of the watch wait for its setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
     private var job: kotlinx.coroutines.Job? = null
 
     // The choice is read at once (one stored value): the page decides on the permission question with it.
@@ -119,6 +122,8 @@ class TidePageViewModel @Inject constructor(
     private fun readWatch(autoAllowed: Boolean) {
         if (watchJob?.isActive == true) return
         watchJob = viewModelScope.launch {
+            // On the watch's way back after its setup of the link; no page on screen any more: once one shows.
+            if (!reads.ready { readWatch(autoAllowed) }) return@launch
             val setting = showWatch()
             val near = _ui.value.near
             // Automatic follows the phone only: a preset place on this page does not move the watch's port. Opening the

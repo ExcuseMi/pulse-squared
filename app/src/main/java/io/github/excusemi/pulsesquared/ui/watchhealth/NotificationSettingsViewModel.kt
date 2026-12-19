@@ -17,7 +17,10 @@ import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.io.NotificationSoundCodec
 
 data class NotificationSettingsUi(
+    /** A read or a write runs. */
     val working: Boolean = false,
+    /** A write runs (with its read before and after): only then the page says it saves, never for a plain read. */
+    val saving: Boolean = false,
     /** Why the last read or write failed; null when it did not. */
     val message: String? = null,
     val sounds: NotificationSoundCodec.Setting? = null,
@@ -29,7 +32,7 @@ data class NotificationSettingsUi(
 
     val save: io.github.excusemi.pulsesquared.ui.design.SaveState
         get() = when {
-            working -> io.github.excusemi.pulsesquared.ui.design.SaveState.Saving
+            saving -> io.github.excusemi.pulsesquared.ui.design.SaveState.Saving
             message != null && saved.not() && sounds != null -> io.github.excusemi.pulsesquared.ui.design.SaveState.Failed(message)
             saved -> io.github.excusemi.pulsesquared.ui.design.SaveState.Saved
             else -> io.github.excusemi.pulsesquared.ui.design.SaveState.Idle
@@ -55,16 +58,22 @@ class NotificationSettingsViewModel @Inject constructor(
     /** The note of the last failed read: a read that works clears it (and only it). */
     private var readNote: String? = null
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
     init {
         refresh()
     }
 
-    /** Reads the watch's sounds again; nothing while a read or write runs (its own read follows it). */
+    /**
+     * Reads the watch's sounds again; nothing while a read or write runs (its own read follows it). On the watch's way
+     * back the read waits for its setup of the link; no page on screen any more: it reads once one shows.
+     */
     fun refresh() {
         if (_ui.value.working) return
         _ui.update { it.copy(working = true) }
         viewModelScope.launch {
-            readAll()
+            if (reads.ready(::refresh)) readAll()
             _ui.update { it.copy(working = false) }
         }
     }
@@ -127,7 +136,7 @@ class NotificationSettingsViewModel @Inject constructor(
     private fun sound(event: String?, on: Boolean, change: (ByteArray) -> ByteArray?) {
         if (_ui.value.working) return
         viewModelScope.launch {
-            _ui.update { it.copy(working = true, message = null, saved = false) }
+            _ui.update { it.copy(working = true, saving = true, message = null, saved = false) }
             val watch = io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context)
             fun log(text: String) = io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, text)
             log("Watch sound and vibration ($watch): " + (event ?: if (on) "Watch alerts on (per event as chosen)" else "Watch alerts off (sound and vibration off, per-event choices kept)"))
@@ -135,7 +144,7 @@ class NotificationSettingsViewModel @Inject constructor(
             readAll()
             val failed = result as? org.avmedia.gshockapi.io.SettingWriteResult.Failed
             if (failed != null) log("Watch sound and vibration ($watch): not saved, ${failed.message}")
-            _ui.update { it.copy(working = false, message = failed?.shown(context), saved = failed == null) }
+            _ui.update { it.copy(working = false, saving = false, message = failed?.shown(context), saved = failed == null) }
         }
     }
 }

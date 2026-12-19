@@ -172,12 +172,22 @@ class WorldTimeViewModel @Inject constructor(
         viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting()) } } } }
     }
 
-    fun refresh() = viewModelScope.launch {
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
+    private var readJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Reads again; nothing new while a read runs (the page's open, its refresh, a read given up earlier): that read is
+     * returned. On the watch's way back after its setup of the link, and only while the page shows (else once it does).
+     */
+    fun refresh(): kotlinx.coroutines.Job = readJob?.takeIf { it.isActive } ?: viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
         _ui.update { it.copy(reading = true) }
+        if (!reads.ready { refresh() }) { _ui.update { it.copy(reading = false) }; return@launch }
         val names = WorldTime.readBack(context, api)
         kept()
         _ui.update { it.copy(reading = false, fresh = names.isNotEmpty() || it.fresh).at(System.currentTimeMillis()) }
-    }
+    }.also { readJob = it; it.start() }
 
     /** [choice] for [slot]: written now when the watch is there, else it waits for it. */
     fun pick(slot: Int, choice: ZoneChoice) = viewModelScope.launch {
@@ -224,6 +234,7 @@ class WorldTimeViewModel @Inject constructor(
 @Composable
 fun WorldTimeScreen(watchName: String, onBack: () -> Unit, vm: WorldTimeViewModel = hiltViewModel()) {
     val connected = LocalWatchConnected.current
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(vm.reads)
     LaunchedEffect(watchName, connected) { vm.open(watchName, connected) }
     // The times tick while the page is shown: once a minute, on the minute.
     LaunchedEffect(Unit) {

@@ -38,6 +38,7 @@ object TideToday {
  */
 @Composable
 fun TideTodayCard(onOpen: () -> Unit, viewModel: TidePageViewModel = hiltViewModel(key = "today-tide")) {
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(viewModel.reads)
     val ui by viewModel.ui.collectAsState()
     LaunchedEffect(Unit) { viewModel.load() }
     val data = ui.data

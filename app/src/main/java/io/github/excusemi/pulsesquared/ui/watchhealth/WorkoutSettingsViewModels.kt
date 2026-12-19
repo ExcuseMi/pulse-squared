@@ -57,6 +57,9 @@ class WorkoutSettingsListViewModel @Inject constructor(
     private val _stride = MutableStateFlow(io.github.excusemi.pulsesquared.history.StrideUi())
     val stride: StateFlow<io.github.excusemi.pulsesquared.history.StrideUi> = _stride.asStateFlow()
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
     init {
         refresh()
         loadStride()
@@ -70,7 +73,7 @@ class WorkoutSettingsListViewModel @Inject constructor(
     fun refresh() {
         if (_ui.value.working) return
         _ui.update { it.copy(working = true) }
-        viewModelScope.launch { readList(null) }
+        viewModelScope.launch { if (reads.ready(::refresh)) readList(null) else _ui.update { it.copy(working = false) } }
     }
 
     private suspend fun readList(message: String?) {
@@ -191,6 +194,9 @@ class WorkoutActivityViewModel @Inject constructor(
     private val _ui = MutableStateFlow(WorkoutActivityUi())
     val ui: StateFlow<WorkoutActivityUi> = _ui.asStateFlow()
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
     fun load(activity: Int) {
         if (_ui.value.activity == activity) return
         _ui.value = WorkoutActivityUi(activity = activity)
@@ -202,7 +208,7 @@ class WorkoutActivityViewModel @Inject constructor(
         if (_ui.value.working) return
         _ui.update { it.copy(working = true) }
         viewModelScope.launch {
-            readAll()
+            if (reads.ready(::refresh)) readAll()
             _ui.update { it.copy(working = false, read = true) }
         }
     }

@@ -89,12 +89,14 @@ fun TodayScreen(
     onOpenPermissions: () -> Unit = {},
 ) {
     val health: HealthViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(health.reads)
     // Sync now from Watch controls: the same read as the sync button here.
     val syncAsked by io.github.excusemi.pulsesquared.ui.device.SyncNowAsk.asked.collectAsState()
     LaunchedEffect(syncAsked) {
         if (syncAsked) { io.github.excusemi.pulsesquared.ui.device.SyncNowAsk.consumed(); health.onAction(HealthAction.RefreshState) }
     }
     val time: TimeViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(time.reads)
     val history: HistoryViewModel = hiltViewModel()
     val workouts: WorkoutsViewModel = hiltViewModel()
     val hs by health.state.collectAsState()

@@ -100,6 +100,7 @@ fun rememberWatchAlarms(managed: Boolean, alarms: AlarmViewModel = hiltViewModel
     val showSmart = smartAlarmShownFor(io.github.excusemi.pulsesquared.session.ScreenWatch.name())
     LaunchedEffect(showSmart) { if (showSmart) smart.open(SettingsCatalog.ALARMS.id) }
     io.github.excusemi.pulsesquared.ui.design.WhileShown(smart.reread)
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(alarms.reads)
     val loading by alarms.loading.collectAsState()
     val backupSlot = remember(list, managed) {
         if (!managed) null else runCatching {

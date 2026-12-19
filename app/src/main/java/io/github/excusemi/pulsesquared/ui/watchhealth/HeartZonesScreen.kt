@@ -49,6 +49,7 @@ import org.avmedia.gshockapi.io.ActivityModels
 /** Watch > Workouts on the watch > Heart rate zones. */
 @Composable
 fun HeartZonesScreen(onBack: () -> Unit, onOpenMax: () -> Unit = {}, viewModel: HeartZonesViewModel = hiltViewModel()) {
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(viewModel.reads)
     val ui by viewModel.ui.collectAsState()
     HeartZonesContent(ui, viewModel.events, onBack, onOpenMax)
 }

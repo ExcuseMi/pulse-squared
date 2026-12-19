@@ -172,6 +172,7 @@ fun displaySections(capabilities: Set<String>): List<String> {
 @Composable
 fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable RowScope.() -> Unit) {
     val time: TimeViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(time.reads)
     val s by time.state.collectAsState()
     val events by Events.events.collectAsState()
     val context = LocalContext.current

@@ -93,7 +93,7 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
                 val vm: io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
                 val ui by vm.ui.collectAsState()
                 // "How the watch alerts" comes once the watch is back (this page has no refresh of its own).
-                io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, vm::refresh)
+                io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, vm::refresh, vm.reads)
                 val canSound = io.github.excusemi.pulsesquared.ui.watchhealth.canSound()
                 val canVibrate = io.github.excusemi.pulsesquared.ui.watchhealth.canVibrate()
                 io.github.excusemi.pulsesquared.ui.watchhealth.PhoneEventAlerts(ui, { e, so, vi -> vm.setEvent(e, so, vi, canSound, canVibrate) }, canSound, canVibrate, onResume = vm::resumed)

@@ -103,6 +103,12 @@ class AlarmViewModel @Inject constructor(
     val waiting: StateFlow<Boolean> = saver.state.map { KEY in it.waiting }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads(viewModelScope) {
+        // Several watches: the opened watch's own session, never the focused one's; none: the read goes (and fails) as before.
+        io.github.excusemi.pulsesquared.session.ScreenWatch.opened()?.let { sessionManager.sessionOf(it)?.state } ?: sessionManager.sessionState
+    }
+
     init {
         viewModelScope.launch {
             // A failed write puts the confirmed alarms back on screen.
@@ -169,7 +175,12 @@ class AlarmViewModel @Inject constructor(
         // Several watches: the opened watch is away: its own kept alarms show (or none), never the connected watch's.
         if (!io.github.excusemi.pulsesquared.session.ScreenWatch.linkIsShown()) { _loading.value = false; return@launch }
         _loading.value = true
-        try { fetchAndApplyAlarms() } finally { _loading.value = false }
+        try {
+            // On the watch's way back the read waits for its setup of the link, never goes in front of it; given up (no
+            // page on screen, the wait ran out, the watch gone): it reads once the watch is ready and a page shows.
+            if (!reads.ready(::refresh)) return@launch
+            fetchAndApplyAlarms()
+        } finally { _loading.value = false }
     }
 
     /** Reads the alarms again (the refresh of the screen). */

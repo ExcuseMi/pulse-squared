@@ -43,7 +43,8 @@ fun NotificationSettingsScreen(
     io.github.excusemi.pulsesquared.ui.design.WhileShown(catalog.reread)
     val ui by viewModel.ui.collectAsState()
     // Opened while the watch was away: read again once it is back, while the page is on screen.
-    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh)
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh, viewModel.reads)
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(alarms.reads)
     val cat by catalog.ui.collectAsState()
     val list by alarms.alarms.collectAsState()
     // The modes this page wrote with the masks: the catalog shows them as the watch has them (the beep style's rule).

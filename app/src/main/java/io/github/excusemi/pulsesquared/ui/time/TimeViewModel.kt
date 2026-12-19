@@ -74,6 +74,9 @@ class TimeViewModel @Inject constructor(
 
     private var eventSubscription: AutoCloseable? = null
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(appContext, viewModelScope)
+
     /** The watch whose values the state holds (several watches: the opened one). */
     private var shownFor: String = runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.address() }.getOrDefault("")
 
@@ -153,7 +156,13 @@ class TimeViewModel @Inject constructor(
         // Automatic refresh (screen opened, event): a failed read keeps the old values and is only logged.
         // The Home Assistant push reads the watch at the same moment as this screen, and a read that
         // loses that race is not an error the person can act on. The Send button still reports its own errors.
-        viewModelScope.launch { readState(silent = true) }
+        // On the watch's way back after its setup of the link; no page on screen any more: once one shows.
+        // Given up (no page on screen, the wait ran out, the watch gone): the stored values stay, not "updating" and not
+        // failed; the read runs once the watch is ready and a page shows.
+        viewModelScope.launch {
+            if (reads.ready(::refreshState)) readState(silent = true)
+            else _state.update { HomeSnapshotStore.afterGivenUp(it) }
+        }
     }
 
     private suspend fun readState(silent: Boolean = false) {

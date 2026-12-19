@@ -109,9 +109,17 @@ class ReconnectRead(private val awayState: androidx.compose.runtime.MutableState
 /**
  * Calls [onReconnect] when the opened watch connects again while this page is on screen (at least STARTED) and the
  * page has no values ([needsRead]): the page then reads in place of its "no answer". [busy]: the page's own read or
- * write runs; the reread waits for its end. A page not on screen never reads (quiet night: a read only for a page the
+ * write runs; the reread waits for its end. [reads]: the view model's [PageReads], told while the page shows. A page not on screen never reads (quiet night: a read only for a page the
  * person looks at).
  */
+@Composable
+fun RereadOnReconnect(needsRead: Boolean, busy: Boolean, onReconnect: () -> Unit, reads: PageReads) {
+    // The page's own reads wait for the watch's setup while it shows, and give up when it does not ([PageReads]).
+    WhileShown(reads)
+    RereadOnReconnect(needsRead, busy, onReconnect)
+}
+
+/** [RereadOnReconnect] for a page whose view model has no [PageReads]. */
 @Composable
 fun RereadOnReconnect(needsRead: Boolean, busy: Boolean, onReconnect: () -> Unit) {
     // Back once the watch's setup of the link is done: the reread never goes in front of the setup.

@@ -45,6 +45,7 @@ internal fun timeLine(source: TimeSourceSettings, last: TimeSyncRecord?): String
 @Composable
 fun TimeScreen(onBack: () -> Unit) {
     val time: TimeViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(time.reads)
     val s by time.state.collectAsState()
     val context = LocalContext.current
     var timeSource by remember { mutableStateOf(LocalDataStorage.getTimeSource(context)) }

@@ -34,6 +34,7 @@
     <!-- Notifications -->
     <string name="wakeup_channel_ringing">Wake-up alarm</string>
     <string name="wakeup_channel_quiet">Wake-up range and check</string>
+    <string name="wakeup_channel_buzz">Wake-up: watch buzz</string>
     <string name="wakeup_channel_info">Wake-up messages</string>
     <string name="wakeup_channel_fallback">Wake-up alarm (backup)</string>
     <string name="wakeup_quiet_early">The watch wakes you by %1$s</string>

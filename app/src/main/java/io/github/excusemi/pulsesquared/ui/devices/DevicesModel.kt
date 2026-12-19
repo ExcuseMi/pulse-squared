@@ -66,6 +66,14 @@ data class WatchSummary(
 /** Pure helpers of the Devices page. */
 object DevicesModel {
     /**
+     * Whether the card shows "Waiting up to 2 min for ... / Cancel": while the person waits for this watch and it is
+     * not connected. Connected, the line went stale (emu480: after a pairing from the Watches list the wait is only
+     * consumed when the watch screens open).
+     */
+    fun waitingLineShown(waiting: Boolean, status: io.github.excusemi.pulsesquared.session.WatchStatus): Boolean =
+        waiting && status != io.github.excusemi.pulsesquared.session.WatchStatus.CONNECTED
+
+    /**
      * The card's "Last seen": the stored point, or the last sync when that is later (the watch was there then; a
      * missed drop must not show an older time next to "Synced 1 min ago"). A later sync has no place.
      */

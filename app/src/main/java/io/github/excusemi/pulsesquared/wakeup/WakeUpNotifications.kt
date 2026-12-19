@@ -22,8 +22,15 @@ object WakeUpNotifications {
     const val ID_ATTENTION = 4705
     /** The silent summary of [GROUP_ALERT] while something of it shows ([alertSummary]). */
     const val ID_ALERT_SUMMARY = 4706
+    /** The summary of [GROUP_BUZZ] while the buzz shows ([buzzSummary]). */
+    const val ID_BUZZ_SUMMARY = 4707
     const val RINGING = "wake_up_ringing"
     private const val QUIET = "wake_up_quiet"
+    /**
+     * The watch's buzz: shown on the lock screen (Stop, "I'm awake") but with no sound or vibration of its own. The
+     * quiet channel is IMPORTANCE_LOW, and Android hides silent notifications on the lock screen (emu480).
+     */
+    const val BUZZ = "wake_up_buzz"
     const val INFO = "wake_up_info"
     private const val FALLBACK = "wake_up_fallback"
 
@@ -34,6 +41,12 @@ object WakeUpNotifications {
      * app group is not aggregated at its post, so the full-screen decision sees it alone; it alerts itself (ALL).
      */
     const val GROUP_ALERT = "wake_up_alert"
+
+    /**
+     * The group of the buzz, with its summary: an app group of its own, so Android 16 never auto-groups it with a
+     * leftover gentle line and collapses its Stop and "I'm awake" actions.
+     */
+    const val GROUP_BUZZ = "wake_up_buzz"
 
     /** The group of the gentle lines ([info]): never together with a ring. */
     const val GROUP_INFO = "wake_up_info"
@@ -64,6 +77,29 @@ object WakeUpNotifications {
     /** Nothing of [GROUP_ALERT] shows any more (a quiet phase, the service ends): its summary goes. */
     fun cancelAlertSummary(context: Context) { runCatching { manager(context)?.cancel(ID_ALERT_SUMMARY) } }
 
+    /**
+     * The summary of [GROUP_BUZZ]: on the buzz channel (shown on the lock screen, no sound), never alerting itself
+     * (GROUP_ALERT_CHILDREN), not marked silent (a silent one is hidden there).
+     */
+    internal fun buzzSummary(context: Context): Notification {
+        channels(context)
+        return NotificationCompat.Builder(context, BUZZ)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(R.string.wakeup_title))
+            .setGroup(GROUP_BUZZ)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(screen(context))
+            .build()
+    }
+
+    private fun postBuzzSummary(context: Context) { runCatching { manager(context)?.notify(ID_BUZZ_SUMMARY, buzzSummary(context)) } }
+
+    /** The buzz no longer shows (another phase, the service ends): its summary goes. */
+    fun cancelBuzzSummary(context: Context) { runCatching { manager(context)?.cancel(ID_BUZZ_SUMMARY) } }
+
     /** [b] in [GROUP_ALERT], alerting by itself. */
     private fun alerting(b: NotificationCompat.Builder): NotificationCompat.Builder =
         b.setGroup(GROUP_ALERT).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
@@ -83,6 +119,12 @@ object WakeUpNotifications {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         m.createNotificationChannel(NotificationChannel(QUIET, context.getString(R.string.wakeup_channel_quiet), NotificationManager.IMPORTANCE_LOW))
+        m.createNotificationChannel(NotificationChannel(BUZZ, context.getString(R.string.wakeup_channel_buzz), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            // The watch buzzes; the phone stays silent (its own ring comes later, on its own channel).
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
         m.createNotificationChannel(NotificationChannel(INFO, context.getString(R.string.wakeup_channel_info), NotificationManager.IMPORTANCE_DEFAULT))
         m.createNotificationChannel(NotificationChannel(FALLBACK, context.getString(R.string.wakeup_channel_fallback), NotificationManager.IMPORTANCE_HIGH).apply {
             // Only when the service could not start: the notification itself must ring.
@@ -181,13 +223,16 @@ object WakeUpNotifications {
         val again = s.awakeUntil != null
         val text = if (again) listOf(context.getString(R.string.wakeup_buzz_again), buzzNote(context, s), context.getString(R.string.wakeup_buzz_stop_again)).joinToString(" ")
             else buzzNote(context, s)
-        val b = NotificationCompat.Builder(context, QUIET)
+        val b = NotificationCompat.Builder(context, BUZZ)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
             .setContentTitle(if (again) context.getString(R.string.wakeup_awake_ask) else context.getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(context, s.alarm)))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
-            .setSilent(true)
+            // Not marked silent (a silent notification is hidden on the lock screen): its channel has no sound and no
+            // vibration, and an update never alerts again.
+            .setOnlyAlertOnce(true)
+            .setGroup(GROUP_BUZZ)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             // Stop and "I'm awake" on the lock screen too: nothing private in it.
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -271,11 +316,14 @@ object WakeUpNotifications {
         if (replaced != null) cancelLeftoverInfo(host)
         val alerting = attentionKey(s) != null
         if (alerting) postAlertSummary(host)
+        val buzz = s is WakeState.Buzzing
+        if (buzz) postBuzzSummary(host)
         // A new full-screen post with the screen off: the screen it lights is the page's, not the phone in use.
         if (replaced != null) PageHold.current.posted(n.fullScreenIntent != null, host.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false)
         androidx.core.app.ServiceCompat.startForeground(host, id, n, type)
         replaced?.let { old -> runCatching { manager(host)?.cancel(old) } }
         if (!alerting) cancelAlertSummary(host)
+        if (!buzz) cancelBuzzSummary(host)
     }
 
     /** The service could not start: a notification that rings by itself and opens the alarm screen. */

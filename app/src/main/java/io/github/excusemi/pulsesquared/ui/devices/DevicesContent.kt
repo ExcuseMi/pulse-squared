@@ -314,7 +314,7 @@ private fun DeviceCard(
                 Text(stringResource(R.string.device_reading), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
-        if (waiting) {
+        if (DevicesModel.waitingLineShown(waiting, status)) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.device_waiting_for, device.name),

@@ -93,4 +93,14 @@ class DevicesModelTest {
         org.junit.Assert.assertEquals(io.github.excusemi.pulsesquared.watch.LastSeenPoint(2_000L), DevicesModel.lastSeenShown(seen, 2_000L))
         org.junit.Assert.assertEquals(null, DevicesModel.lastSeenShown(null, 2_000L))
     }
+
+    /** emu480: "Waiting up to 2 min for ... / Cancel" stayed on a card whose watch was connected after a pairing. */
+    @Test fun theWaitingLineGoesOnceTheWatchIsConnected() {
+        assertTrue(DevicesModel.waitingLineShown(true, io.github.excusemi.pulsesquared.session.WatchStatus.NOT_CONNECTED))
+        assertTrue(DevicesModel.waitingLineShown(true, io.github.excusemi.pulsesquared.session.WatchStatus.WAITING))
+        assertFalse(DevicesModel.waitingLineShown(true, io.github.excusemi.pulsesquared.session.WatchStatus.CONNECTED))
+        assertFalse(DevicesModel.waitingLineShown(false, io.github.excusemi.pulsesquared.session.WatchStatus.NOT_CONNECTED))
+        val card = java.io.File("src/main/java/io/github/excusemi/pulsesquared/ui/devices/DevicesContent.kt").readText()
+        assertTrue(card.contains("if (DevicesModel.waitingLineShown(waiting, status))"))
+    }
 }

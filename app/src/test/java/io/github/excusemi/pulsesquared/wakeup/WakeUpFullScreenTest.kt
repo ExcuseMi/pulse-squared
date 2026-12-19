@@ -45,8 +45,9 @@ class WakeUpFullScreenTest {
         WakeUpRuntime::class.java.getDeclaredField("shared").apply { isAccessible = true }.set(null, null)
     }
 
-    /** The service's notifications (the alert group's silent summary is not one). */
-    private fun active(): List<Int> = manager.activeNotifications.map { it.id }.filter { it != WakeUpNotifications.ID_ALERT_SUMMARY }
+    /** The service's notifications (the group summaries of the alert and of the buzz are not). */
+    private fun active(): List<Int> = manager.activeNotifications.map { it.id }
+        .filter { it != WakeUpNotifications.ID_ALERT_SUMMARY && it != WakeUpNotifications.ID_BUZZ_SUMMARY }
 
     /** Posts [s] as the service does; returns the id and whether it was a new post (no notification under it before). */
     private fun post(host: Service, slot: WakeUpNotifications.ServiceSlot, s: WakeState): Pair<Int, Boolean> {

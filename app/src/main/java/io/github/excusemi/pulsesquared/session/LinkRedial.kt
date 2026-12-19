@@ -1,5 +1,7 @@
 package io.github.excusemi.pulsesquared.session
 
+import kotlinx.coroutines.selects.onTimeout
+
 /**
  * The app's own reconnect of a kept watch whose link dropped. Usually the watch is back within seconds: a companion
  * presence event comes and the app connects it. When that event does not come (after the move to the new app id the
@@ -10,6 +12,10 @@ package io.github.excusemi.pulsesquared.session
  * [AWAY_MAX_MS]; a connection starts it over ([awayLong], the redial counts the streak). Each wait also has a phone
  * alarm, so a phone asleep at night still wakes for the try. While the companion service says the watch is present but
  * the link stays down, the presence observation is asked again ([rearmsPresence]). Pure; the coordinator runs it.
+ *
+ * A watch seen in the last [RECENT_MS] (its link dropped or its presence came back since) is tried at least every
+ * [RECENT_CAP_MS], away or not, unless the phone saves battery: on 12-19 a watch on its charger was reported away, the
+ * away back-off set the next try an hour later (try 4) and it was down 93 min. A try is short ([WINDOW_MS]).
  */
 object LinkRedial {
     val GAPS_MIN = listOf(1L, 2L, 5L, 5L, 10L)
@@ -19,6 +25,8 @@ object LinkRedial {
     const val AWAY_MS = 30 * 60_000L
     const val AWAY_MAX_MS = 4 * 60 * 60_000L
     const val WINDOW_MS = 30_000L
+    const val RECENT_MS = 3 * 60 * 60_000L
+    const val RECENT_CAP_MS = 10 * 60_000L
 
     enum class Step { TRY, WAIT, STOP }
 
@@ -27,22 +35,106 @@ object LinkRedial {
 
     /**
      * The wait before try [n] (0 is the first) when the link has been down for [downMs]; [present] is what the
-     * companion presence said last (false: the watch went away, null: not known).
+     * companion presence said last (false: the watch went away, null: not known); [saver]: the phone saves battery;
+     * [unseenMs]: how long since the watch was last seen (its drop, or a presence event after it).
      */
-    fun delayBefore(n: Int, downMs: Long, present: Boolean? = null, awayStreak: Int = 0): Long {
+    fun delayBefore(n: Int, downMs: Long, present: Boolean? = null, awayStreak: Int = 0, saver: Boolean = false, unseenMs: Long = downMs): Long {
         val gap = when {
             n < GAPS_MIN.size -> GAPS_MIN[n] * 60_000L
             downMs < LONG_AFTER_MS -> LATER_MS
             else -> LONGEST_MS
         }
+        // Seen in the last 3 h: at most 10 min, away or not (the away report of a watch on its charger was wrong, 12-19).
+        if (capped(unseenMs, saver)) return minOf(gap, RECENT_CAP_MS)
         // Away: the presence event of its return connects it; a try now and then in case that event does not come,
         // further apart the longer it stays away ([awayStreak] such waits before this one: 30 min, 1 h, 2 h, 4 h).
-        return if (awayLong(n, downMs, present)) maxOf(gap, minOf(AWAY_MS shl awayStreak.coerceIn(0, 8), AWAY_MAX_MS)) else gap
+        return if (awayLong(n, downMs, present, saver, unseenMs)) maxOf(gap, minOf(AWAY_MS shl awayStreak.coerceIn(0, 8), AWAY_MAX_MS)) else gap
     }
 
-    /** Whether the wait before try [n] is one of a watch that stays away: reported away, or not known and down long. */
-    fun awayLong(n: Int, downMs: Long, present: Boolean?): Boolean =
-        (present == false && n >= 2) || (present == null && n >= GAPS_MIN.size && downMs >= LONG_AFTER_MS)
+    /** Whether the gaps are held to [RECENT_CAP_MS]: the watch was seen in the last [RECENT_MS], no battery saving. */
+    fun capped(unseenMs: Long, saver: Boolean): Boolean = !saver && unseenMs < RECENT_MS
+
+    /**
+     * Whether the wait before try [n] is one of a watch that stays away: reported away, or not known and down long;
+     * never while the gaps are [capped].
+     */
+    fun awayLong(n: Int, downMs: Long, present: Boolean?, saver: Boolean = false, unseenMs: Long = downMs): Boolean =
+        !capped(unseenMs, saver) &&
+            ((present == false && n >= 2) || (present == null && n >= GAPS_MIN.size && downMs >= LONG_AFTER_MS))
+
+    /**
+     * The schedule of one redial: the try count, the away streak and when the watch was last seen. The coordinator
+     * asks [nextWait] before each wait and calls [tried] at each try; a presence event ([presenceAppeared]) counts as
+     * seeing the watch and starts the back-off over (the event's own connect is the try at once).
+     */
+    class Plan(val droppedAt: Long, firstTry: Int = 0) {
+        @Volatile var n = firstTry
+            private set
+        @Volatile private var awayStreak = 0
+        @Volatile private var seenAt = droppedAt
+
+        /** The wait before the next try at [now]; [busyGapMs]: the measurement gate's floor. Counts the away streak. */
+        fun nextWait(now: Long, present: Boolean?, saver: Boolean, busyGapMs: Long = 0): Long {
+            val downMs = now - droppedAt
+            val unseenMs = now - seenAt
+            val wait = maxOf(delayBefore(n, downMs, present, awayStreak, saver, unseenMs), busyGapMs)
+            awayStreak = if (awayLong(n, downMs, present, saver, unseenMs)) awayStreak + 1 else 0
+            return wait
+        }
+
+        /** A try starts: its index (0 is the first). */
+        fun tried(): Int = n++
+
+        /** When the wait running now ends (0: none running); a presence event may bring it closer ([presenceAppeared]). */
+        @Volatile var dueAt = 0L
+
+        /** When the app last asked companion presence again itself ([rearmed]); its echo is no sighting. */
+        @Volatile private var rearmedAt = Long.MIN_VALUE / 2
+
+        /** The app asks companion presence again at [now] ([rearmsPresence]): the event that follows is its echo. */
+        fun rearmed(now: Long) { rearmedAt = now }
+
+        /**
+         * Companion presence reported the watch at [now]: seen, the back-off starts over, and a wait running now ends
+         * at most [RECENT_CAP_MS] from now ([dueAt]; the event's own connect is the try at once). An event within
+         * [REARM_ECHO_MS] after the app's own re-arm is its echo: nothing changes (a watch that is really gone would
+         * otherwise be tried every 10 min forever). True: the wait running now was brought closer.
+         */
+        fun presenceAppeared(now: Long): Boolean {
+            if (now - rearmedAt in 0..REARM_ECHO_MS) return false
+            seenAt = maxOf(seenAt, now)
+            awayStreak = 0
+            val cut = now + RECENT_CAP_MS
+            if (dueAt <= cut) return false
+            dueAt = cut
+            return true
+        }
+    }
+
+    /** How long after the app's own presence re-arm an event counts as its echo, not as a sighting. */
+    const val REARM_ECHO_MS = 2 * 60_000L
+
+    /**
+     * Waits until [due] (read again each time [cut] wakes it: a presence event brought it closer), or less when [poke]
+     * wakes it (the redial's alarm, the person's ask). Pokes and cuts left over from before the wait are dropped first.
+     * True: poked.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    suspend fun waitUntil(poke: kotlinx.coroutines.channels.Channel<Unit>, cut: kotlinx.coroutines.channels.Channel<Unit>, due: () -> Long, now: () -> Long): Boolean {
+        while (poke.tryReceive().isSuccess) Unit
+        while (cut.tryReceive().isSuccess) Unit
+        while (true) {
+            val left = due() - now()
+            if (left <= 0) return false
+            val woke = kotlinx.coroutines.selects.select<Boolean?> {
+                poke.onReceive { true }
+                cut.onReceive { null }
+                onTimeout(left) { false }
+            }
+            if (woke == true) return true
+            if (woke == false && due() - now() <= 0) return false
+        }
+    }
 
     /**
      * Whether try [n] asks for the companion presence again (stop and start observing): the third try and every fourth
@@ -63,6 +155,7 @@ object LinkRedial {
 
     /** "1 min", "25 min", "2 h 5 min": how long the link has been down, for the log line. */
     fun downText(ms: Long): String {
+
         val m = ms / 60_000
         return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
     }

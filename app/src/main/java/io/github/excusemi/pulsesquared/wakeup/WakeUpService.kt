@@ -128,6 +128,7 @@ class WakeUpService : Service() {
             stopAll()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             WakeUpNotifications.cancelAlertSummary(this)
+            WakeUpNotifications.cancelBuzzSummary(this)
             inForeground = false
             stopSelf()
             return
@@ -511,6 +512,7 @@ class WakeUpService : Service() {
         running = false
         stopAll()
         WakeUpNotifications.cancelAlertSummary(this)
+        WakeUpNotifications.cancelBuzzSummary(this)
         scope.cancel()
         super.onDestroy()
     }

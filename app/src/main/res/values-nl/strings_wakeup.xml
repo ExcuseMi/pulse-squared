@@ -34,6 +34,7 @@
     <!-- Notifications -->
     <string name="wakeup_channel_ringing">Wekker Opstaan</string>
     <string name="wakeup_channel_quiet">Opstaan: wekken en controle</string>
+    <string name="wakeup_channel_buzz">Opstaan: horloge trilt</string>
     <string name="wakeup_channel_info">Opstaan: berichten</string>
     <string name="wakeup_channel_fallback">Wekker Opstaan (reserve)</string>
     <string name="wakeup_quiet_early">Het horloge wekt je uiterlijk om %1$s</string>

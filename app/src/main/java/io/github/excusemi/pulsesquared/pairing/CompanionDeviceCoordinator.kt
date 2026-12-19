@@ -40,7 +40,12 @@ class CompanionDeviceCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: GShockRepository
 ) {
-    private val coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Where the coordinator's work runs; a test gives its own (virtual time). */
+    @androidx.annotation.VisibleForTesting
+    internal var coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The wall clock of the redial and the connect windows; a test gives its own. */
+    @Volatile internal var clock: () -> Long = System::currentTimeMillis
     @Volatile private var activeScanAddresses: Set<String>? = null
 
     /** Addresses with an attempt loop running: a second request for the same watch joins the first. */
@@ -124,39 +129,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                     if (address.isNullOrBlank()) {
                         Timber.e("DeviceAppeared triggered without a valid address")
                     } else {
-                        val normalizedAddress = address.uppercase()
-                        Timber.i("Device appeared: $normalizedAddress")
-                        // No screen may have run in this process (reboot, killed app): the stored setting decides.
-                        KeepConnected.ensureLoaded(context)
-                        val name = LocalDataStorage.getDeviceName(context, normalizedAddress).orEmpty()
-                        val background = backgroundRead(BackgroundReadPermission.consume(normalizedAddress), name, normalizedAddress)
-                        // Not a supported model: its presence does nothing, not even a visit.
-                        if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allows(name)) {
-                            Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): not a supported watch")
-                            return@EventAction
-                        }
-                        // Its model not known (no stored name, nothing kept): never a visit; its role is decided when
-                        // its link says its model (the visit runner, at its session's start).
-                        if (!io.github.excusemi.pulsesquared.session.WatchRoles.known(normalizedAddress, name)) {
-                            AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} appeared: its model is not known yet; not a sync visit, its role is decided when its link says its model")
-                        }
-                        when (onAppeared(normalizedAddress, name, background, System.currentTimeMillis()) { repository.isConnectedTo(it) }) {
-                            // Its presence flickering right after its visit (or while it runs): once per window in the log.
-                            Appeared.VISITED_RECENTLY ->
-                                io.github.excusemi.pulsesquared.sync.SyncVisits.ignoredLine(normalizedAddress, System.currentTimeMillis())
-                                    ?.let { AppLog.log(LogSource.App, "Sync visit: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} $it") }
-                            Appeared.CONNECTED_ALREADY -> Unit
-                            Appeared.VISIT -> {
-                                AppLog.log(LogSource.App, "Sync visit: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} appeared, connecting beside the others")
-                                coordinatorScope.launch { connectWithRetries(normalizedAddress, background = true) }
-                            }
-                            // The watch list is open for a pairing or another watch: this one waits.
-                            Appeared.LIST_HOLDS -> Timber.i("Watch list open: $normalizedAddress does not connect now")
-                            // Without Keep connected (as upstream), or while another watch is chosen: a tap on its card first.
-                            Appeared.NOT_ADMITTED ->
-                                Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): Keep connected is off or another watch is chosen; a tap on its card connects it")
-                            Appeared.CONNECT -> coordinatorScope.launch { connectWithRetries(normalizedAddress, background) }
-                        }
+                        onDeviceAppeared(address.uppercase())
                     }
                 },
                 EventAction("Disconnect") {
@@ -181,6 +154,43 @@ class CompanionDeviceCoordinator @Inject constructor(
                 }
             )
         )
+    }
+
+    /** Companion presence reported [address] (upper case): its connect at once when admitted, the redial told. */
+    internal fun onDeviceAppeared(normalizedAddress: String) {
+        Timber.i("Device appeared: $normalizedAddress")
+        // No screen may have run in this process (reboot, killed app): the stored setting decides.
+        KeepConnected.ensureLoaded(context)
+        val name = LocalDataStorage.getDeviceName(context, normalizedAddress).orEmpty()
+        val background = backgroundRead(BackgroundReadPermission.consume(normalizedAddress), name, normalizedAddress)
+        // Not a supported model: its presence does nothing, not even a visit.
+        if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allows(name)) {
+            Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): not a supported watch")
+            return
+        }
+        // Its model not known (no stored name, nothing kept): never a visit; its role is decided when
+        // its link says its model (the visit runner, at its session's start).
+        if (!io.github.excusemi.pulsesquared.session.WatchRoles.known(normalizedAddress, name)) {
+            AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} appeared: its model is not known yet; not a sync visit, its role is decided when its link says its model")
+        }
+        onPresenceAppeared(normalizedAddress)
+        when (onAppeared(normalizedAddress, name, background, clock()) { repository.isConnectedTo(it) }) {
+            // Its presence flickering right after its visit (or while it runs): once per window in the log.
+            Appeared.VISITED_RECENTLY ->
+                io.github.excusemi.pulsesquared.sync.SyncVisits.ignoredLine(normalizedAddress, clock())
+                    ?.let { AppLog.log(LogSource.App, "Sync visit: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} $it") }
+            Appeared.CONNECTED_ALREADY -> Unit
+            Appeared.VISIT -> {
+                AppLog.log(LogSource.App, "Sync visit: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} appeared, connecting beside the others")
+                coordinatorScope.launch { connectWithRetries(normalizedAddress, background = true) }
+            }
+            // The watch list is open for a pairing or another watch: this one waits.
+            Appeared.LIST_HOLDS -> Timber.i("Watch list open: $normalizedAddress does not connect now")
+            // Without Keep connected (as upstream), or while another watch is chosen: a tap on its card first.
+            Appeared.NOT_ADMITTED ->
+                Timber.i("Ignoring DeviceAppeared for $normalizedAddress ($name): Keep connected is off or another watch is chosen; a tap on its card connects it")
+            Appeared.CONNECT -> coordinatorScope.launch { connectWithRetries(normalizedAddress, background) }
+        }
     }
 
     /** A link of [address] starts: not initialised; a second start without a drop between is a new link. */
@@ -257,6 +267,27 @@ class CompanionDeviceCoordinator @Inject constructor(
     /** The app's own reconnects of kept watches whose link dropped ([LinkRedial]), by address. */
     private val redials = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
 
+    /** The schedule of each running redial ([LinkRedial.Plan]): a presence event starts its back-off over. */
+    private val plans = java.util.concurrent.ConcurrentHashMap<String, LinkRedial.Plan>()
+
+    /**
+     * Companion presence reported [address]: a waiting redial counts the watch as seen (its back-off starts over).
+     * The event's own connect is the try at once, whatever the redial's gap.
+     */
+    internal fun onPresenceAppeared(address: String, now: Long = clock()) {
+        val a = address.uppercase()
+        val plan = plans[a] ?: return
+        if (!plan.presenceAppeared(now)) return
+        // The wait running now ends sooner: its alarm too, and the waiting redial reads its new end.
+        RedialAlarm.set(context, a, plan.dueAt)
+        cuts[a]?.trySend(Unit)
+        AppLog.log(LogSource.App, "Reconnect: companion presence reported ${io.github.excusemi.pulsesquared.session.WatchLabel.of(a)}: " +
+            "the next try is at most ${LinkRedial.RECENT_CAP_MS / 60_000} min away, besides the connect it starts now")
+    }
+
+    /** Wakes a waiting redial to read its plan's new end ([LinkRedial.Plan.dueAt]) after a presence event. */
+    private val cuts = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.channels.Channel<Unit>>()
+
     /** Wakes a waiting redial at once: its phone alarm went off, or the person asked to reconnect. */
     private val pokes = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.channels.Channel<Unit>>()
 
@@ -278,7 +309,7 @@ class CompanionDeviceCoordinator @Inject constructor(
         }
         val running = redials[address]?.isActive == true
         if (!LinkRedial.startsOnDrop(KeepConnected.holds(address), LinkKeeper.intendedRecently(address), running)) return
-        startRedial(address, System.currentTimeMillis(), firstTry = 0, now = false)
+        startRedial(address, clock(), firstTry = 0, now = false)
     }
 
     /**
@@ -296,8 +327,8 @@ class CompanionDeviceCoordinator @Inject constructor(
             RedialAlarm.cancel(context, a)
             return
         }
-        val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: System.currentTimeMillis()
-        AppLog.log(LogSource.App, redialLine(afterUpdate, LinkRedial.downText(System.currentTimeMillis() - since)))
+        val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock()
+        AppLog.log(LogSource.App, redialLine(afterUpdate, LinkRedial.downText(clock() - since)))
         startRedial(a, since, firstTry = LinkRedial.GAPS_MIN.size, now = true)
     }
 
@@ -307,7 +338,7 @@ class CompanionDeviceCoordinator @Inject constructor(
         if (repository.isConnectedTo(a)) return
         AppLog.log(LogSource.App, "Reconnect: asked from the notification")
         if (redials[a]?.isActive == true) pokes[a]?.trySend(Unit)
-        else startRedial(a, io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: System.currentTimeMillis(), firstTry = 2, now = true)
+        else startRedial(a, io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock(), firstTry = 2, now = true)
     }
 
     /**
@@ -319,33 +350,40 @@ class CompanionDeviceCoordinator @Inject constructor(
         if (!KeepConnected.holds(a) || repository.isConnectedTo(a)) return
         AppLog.log(LogSource.App, "Reconnect: ${LocalDataStorage.getDeviceName(context, a)?.takeIf { it.isNotBlank() } ?: a}: the app's own relink after it ended the busy link, it connects it now")
         if (redials[a]?.isActive == true) pokes[a]?.trySend(Unit)
-        else startRedial(a, System.currentTimeMillis(), firstTry = 0, now = true)
+        else startRedial(a, clock(), firstTry = 0, now = true)
     }
 
-    private fun startRedial(address: String, droppedAt: Long, firstTry: Int, now: Boolean) {
+    private fun startRedial(address: String, droppedAt: Long, firstTry: Int, now: Boolean) =
+        startRedial(address, LinkRedial.Plan(droppedAt, firstTry), now)
+
+    /** Runs the redial of [address] on [plan]; [now]: the first try at once, else after the plan's first wait. */
+    internal fun startRedial(address: String, plan: LinkRedial.Plan, now: Boolean) {
+        val droppedAt = plan.droppedAt
         val letGoBefore = LinkKeeper.intendedAt(address)
         val poke = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val cut = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
         val job = coordinatorScope.launch {
-            var n = firstTry
             var waitNow = !now
-            // Waits in a row of a watch that stays away: each one longer ([LinkRedial.awayLong]); a connection ends the redial.
-            var awayStreak = 0
+            // The wait planned right after a failed try (its log line names it), used by the next wait.
+            var planned: Long? = null
+            // A watch that was in a measurement or exercise screen refuses connections until it ends: the tries keep
+            // the gate's gaps (2, 5, then 10 min), never faster.
+            fun planWait(): Long = plan.nextWait(clock(), LinkKeeper.presentNow(address), powerSaving(),
+                io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectGapMs(io.github.excusemi.pulsesquared.watch.WatchIds.of(address)))
             try {
                 while (isActive) {
                     if (waitNow) {
-                        val downMs = System.currentTimeMillis() - droppedAt
-                        val presentBefore = LinkKeeper.presentNow(address)
-                        // A watch that was in a measurement or exercise screen refuses connections until it ends: the
-                        // tries keep the gate's gaps (2, 5, then 10 min), never faster.
-                        val busyGap = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectGapMs(io.github.excusemi.pulsesquared.watch.WatchIds.of(address))
-                        val wait = maxOf(LinkRedial.delayBefore(n, downMs, presentBefore, awayStreak), busyGap)
-                        awayStreak = if (LinkRedial.awayLong(n, downMs, presentBefore)) awayStreak + 1 else 0
+                        val wait = planned ?: planWait()
+                        planned = null
                         // The app's wait does not run while the phone sleeps: the alarm wakes it for the try.
-                        RedialAlarm.set(context, address, System.currentTimeMillis() + wait)
-                        LinkRedial.waitGap(poke, wait)
+                        plan.dueAt = clock() + wait
+                        RedialAlarm.set(context, address, plan.dueAt)
+                        // A presence event may bring the end closer ([onPresenceAppeared]); a poke ends it at once.
+                        LinkRedial.waitUntil(poke, cut, { plan.dueAt }, clock)
+                        plan.dueAt = 0L
                     }
                     waitNow = true
-                    val tryIndex = n++
+                    val tryIndex = plan.tried()
                     val name = LocalDataStorage.getDeviceName(context, address)?.takeIf { it.isNotBlank() }
                     val step = LinkRedial.step(
                         kept = KeepConnected.holds(address),
@@ -372,9 +410,13 @@ class CompanionDeviceCoordinator @Inject constructor(
                         continue
                     }
                     val present = LinkKeeper.presentNow(address)
-                    val down = LinkRedial.downText(System.currentTimeMillis() - droppedAt)
+                    val down = LinkRedial.downText(clock() - droppedAt)
                     RedialAlarm.hold(context)
-                    if (LinkRedial.rearmsPresence(tryIndex, present)) rearmPresence(address, name, present)
+                    if (LinkRedial.rearmsPresence(tryIndex, present)) {
+                        // Its event is our own echo, no sighting: the back-off goes on ([LinkRedial.Plan.rearmed]).
+                        plan.rearmed(clock())
+                        rearmPresence(address, name, present)
+                    }
                     AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not back $down after the link dropped: the app connects it " +
                         "(try ${tryIndex + 1}, presence ${when (present) { true -> "says present"; false -> "says away"; null -> "unknown" }})")
                     // Not cancelled half way: a connection that comes up finishes its setup.
@@ -385,19 +427,24 @@ class CompanionDeviceCoordinator @Inject constructor(
                     val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
                     val measuring = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key)
                     if (measuring) io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectTried(key)
-                    val next = LinkRedial.downText(maxOf(LinkRedial.delayBefore(n, System.currentTimeMillis() - droppedAt, LinkKeeper.presentNow(address), awayStreak),
-                        io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectGapMs(key)))
-                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in $next" +
-                        if (measuring) " (expected: ${org.avmedia.gshockapi.io.WatchQuiet.BUSY} when its link ended, it takes no connection then)" else "")
+                    val wait = planWait()
+                    planned = wait
+                    val at = java.time.LocalTime.now().plusSeconds(wait / 1000).withNano(0).withSecond(0)
+                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in ${LinkRedial.downText(wait)} (about $at)" +
+                        (if (measuring) " (expected: ${org.avmedia.gshockapi.io.WatchQuiet.BUSY} when its link ended, it takes no connection then)" else "") +
+                        (if (wait > LinkRedial.RECENT_CAP_MS && powerSaving()) " (battery saver on: longer gaps)" else ""))
                 }
             } finally {
                 pokes.remove(address, poke)
+                cuts.remove(address, cut)
                 if (redials[address] == null || redials[address] == coroutineContext[kotlinx.coroutines.Job]) RedialAlarm.cancel(context, address)
             }
         }
         pokes[address] = poke
+        cuts[address] = cut
+        plans[address] = plan
         redials.put(address, job)?.cancel()
-        job.invokeOnCompletion { redials.remove(address, job) }
+        job.invokeOnCompletion { redials.remove(address, job); plans.remove(address, plan) }
     }
 
     /**
@@ -414,6 +461,11 @@ class CompanionDeviceCoordinator @Inject constructor(
             AppLog.log(LogSource.App, "Reconnect: companion presence of ${name ?: address} asked again (it ${if (present == true) "said present" else "gave no event"} while the link stayed down)")
         }.onFailure { AppLog.log(LogSource.App, "Reconnect: asking companion presence again failed: ${it.message}") }
     }
+
+    /** The phone saves battery: the redial's gaps may grow past [LinkRedial.RECENT_CAP_MS]. */
+    private fun powerSaving(): Boolean = runCatching {
+        context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+    }.getOrDefault(false)
 
     private fun bluetoothOn(): Boolean? = runCatching {
         context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.state
@@ -458,7 +510,7 @@ class CompanionDeviceCoordinator @Inject constructor(
      * added again at once).
      */
     private suspend fun claimAttempt(address: String, stop: Long): Boolean {
-        val waitUntil = System.currentTimeMillis() + STOPPED_WINDOW_WAIT_MS
+        val waitUntil = clock() + STOPPED_WINDOW_WAIT_MS
         var told = false
         while (true) {
             if (connecting.add(address)) {
@@ -477,7 +529,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                 told = true
                 AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)}: the attempt running started before its removal; a new one starts when it ends")
             }
-            if (System.currentTimeMillis() > waitUntil) {
+            if (clock() > waitUntil) {
                 AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)}: the attempt from before its removal did not end in ${STOPPED_WINDOW_WAIT_MS / 1000} s; this request is dropped")
                 return false
             }
@@ -505,9 +557,9 @@ class CompanionDeviceCoordinator @Inject constructor(
     private suspend fun attemptInWindow(normalizedAddress: String, windowMs: Long, stop: Long) {
         // Like the official app: while the watch is advertising, retry quickly. A refused
         // attempt fails within about 0.1 s, so a short interval is enough.
-        val windowEnd = System.currentTimeMillis() + windowMs
+        val windowEnd = clock() + windowMs
         var attempt = 0
-        while (System.currentTimeMillis() < windowEnd && !(repository.isConnectedTo(normalizedAddress) && normalizedAddress in initialised)) {
+        while (clock() < windowEnd && !(repository.isConnectedTo(normalizedAddress) && normalizedAddress in initialised)) {
             if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) break
             if (!io.github.excusemi.pulsesquared.session.WatchList.admits(normalizedAddress)) {
                 Timber.i("Watch list open: stopping the attempts for $normalizedAddress")

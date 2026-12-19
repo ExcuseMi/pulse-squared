@@ -127,6 +127,7 @@ class WakeUpService : Service() {
             PageHold.current.screenOff()
             stopAll()
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            WakeUpNotifications.cancelAlertSummary(this)
             inForeground = false
             stopSelf()
             return
@@ -238,7 +239,7 @@ class WakeUpService : Service() {
         // Every connected always-connected watch with its wake-up buzz on buzzes.
         val reachable = WakeUpRuntime.watchReachable(this)
         AppLog.log(LogSource.App, "Wake-up: ${WakeUpRuntime.clock(this, s.alarm)}, the watch buzzes" + if (!reachable) " (no watch connected)" else
-            " (${io.github.excusemi.pulsesquared.watch.PerWatch.live().joinToString()})")
+            " (${io.github.excusemi.pulsesquared.watch.PerWatch.live().joinToString { io.github.excusemi.pulsesquared.session.WatchLabel.of(it) ?: "" }})")
         if (!reachable) WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_WATCH)
         if (hub == null) return
         val title = getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(this, s.alarm))
@@ -385,11 +386,11 @@ class WakeUpService : Service() {
                 }
                 // Asleep again in the check after the alarm: "Still in bed?" ([WakeUpMachine.asleep]).
                 if (e.kind == EventKind.SLEEP_STARTED) controller.handle(WakeEvent.Asleep)
-                // In the window the phone's asleep ended (phone use, the watch's night read, a watch button, steps, the
-                // Sleep API's night segment): known awake, up on its own.
+                // In the window the phone's asleep ended (the watch's night read, a watch button, steps, the Sleep API's
+                // night segment): known awake, up on its own. The phone used once is one kind only: the alarm still rings.
                 if (e.kind == EventKind.SLEEP_STOPPED && WakeSigns.sleepStoppedIsSign(controller.state.value)) {
                     val basis = e.fields[io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.BASIS]?.value as? String
-                    sign(strong = true, what = WakeSigns.awakeWhat(basis), kind = SignKind.AWAKE, now = true)
+                    sign(strong = true, what = WakeSigns.awakeWhat(basis), kind = WakeSigns.awakeKind(basis), now = true)
                 }
                 if (read) upAlready()
                 val button = e.kind == EventKind.WATCH_BUTTON_PRESSED
@@ -503,6 +504,7 @@ class WakeUpService : Service() {
     override fun onDestroy() {
         running = false
         stopAll()
+        WakeUpNotifications.cancelAlertSummary(this)
         scope.cancel()
         super.onDestroy()
     }

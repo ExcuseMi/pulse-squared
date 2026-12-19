@@ -88,7 +88,9 @@ class S02SyncVisitsTest {
         g.await()
         assertEquals(listOf("H starts", "H ends", "G starts"), order)
         val gate = w.recorder.of(Kind.LOG).map { it.what }.filter { "Transfer gate" in it }
-        assertTrue(gate.toString(), gate.any { "waits for" in it && G1.address in it && H1.address in it })
+        // Each watch by its name, never by its address (emu479).
+        assertTrue(gate.toString(), gate.any { "waits for" in it && "GMW-B5000" in it && "GBX-H5600" in it })
+        assertTrue(gate.toString(), gate.none { G1.address in it || H1.address in it })
     }
 
     @Test fun v2_aVisitThatHangsEndsAtItsLimitLetsGoAndLeavesH() {
@@ -104,7 +106,7 @@ class S02SyncVisitsTest {
         assertEquals("timed out after 4 min", visit.getCompleted())
         assertEquals(listOf("G1"), w.recorder.of(Kind.LET_GO).map { it.watch })
         assertTrue(sh.isActive)
-        assertTrue(log.last(), log.last().contains(G1.address))
+        assertTrue(log.last(), log.last().startsWith("Sync visit: GMW-B5000 "))
     }
 
     @Test fun v3_aSyncWatchStuckConnectingIsLetGoAndMayTryAgain() {
@@ -184,7 +186,7 @@ class S02SyncVisitsTest {
         assertEquals("one transfer at a time", 1, most.get())
         assertEquals(setOf(G1.address, G2.address), lets.toSet())
         for (a in listOf(G1.address, G2.address)) {
-            assertTrue(log.any { "($a) health read: read on $a" in it })
+            assertTrue(log.any { "health read: read on $a" in it })
             assertTrue(SyncVisits.lastVisit(a) != null)
         }
     }

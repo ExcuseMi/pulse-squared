@@ -144,7 +144,7 @@ object LinkKeeper {
         val since = up?.let { " after ${duration(clock() - it)}" }.orEmpty()
         val afterTransfer = runCatching { org.avmedia.gshockapi.ble.DisconnectReason.endedAfterTransfer(a, clock()) }.getOrDefault(false)
         val why = LinkDropCause.notCounted(up != null, bluetoothOn(context), processStartMs, intendedAt(a), clock(), afterTransfer)
-        AppLog.log(LogSource.App, "Link dropped: ${name ?: a} ($a)$since; ${describe(context, a)}" + why?.let { "; not counted: $it" }.orEmpty())
+        AppLog.log(LogSource.App, "Link dropped: ${WatchLabel.of(a, name)}$since; ${describe(context, a)}" + why?.let { "; not counted: $it" }.orEmpty())
         // The link health (Watch tab, Watches page): a drop of a link this process had up, of a kept watch.
         if (up != null && KeepConnected.holds(a)) LinkOutages.dropped(context, clock(), intended = intendedRecently(a) || bluetoothOn(context) == false, watch = io.github.excusemi.pulsesquared.watch.WatchIds.of(a))
         io.github.excusemi.pulsesquared.services.ConnectFromWatchNotice.dropped(context, a, clock(), intended = intendedRecently(a) || bluetoothOn(context) == false)

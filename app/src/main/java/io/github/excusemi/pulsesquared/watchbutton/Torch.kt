@@ -17,6 +17,13 @@ data class TorchNow(val on: Boolean, val available: Boolean)
 
 /** Pure: the torch's next state, or why it cannot change. */
 object TorchRule {
+    /** A step's choice as the state it asks: on, off, or null to toggle (no choice, older steps). */
+    fun want(choice: String?): Boolean? = when (choice) {
+        io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.TORCH_ON -> true
+        io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.TORCH_OFF -> false
+        else -> null
+    }
+
     fun whyNot(hasFlash: Boolean, now: TorchNow): String? = when {
         !hasFlash -> "no flashlight on this phone"
         !now.available -> "the camera is in use"
@@ -41,13 +48,20 @@ object Torch {
     @Volatile private var id: String? = null
     @Volatile private var first: CompletableDeferred<Unit>? = null
 
-    /** The watch [target] pressed: switched, or one log line why not and the failure buzz. Throws with why for the press's Recent row. */
-    suspend fun press(context: Context, target: String?) {
+    /**
+     * The watch [target] pressed: switched, or one log line why not and the failure buzz. Throws with why for the
+     * press's Recent row. [want]: the state a routine's step asks (null: the other way round); already so, nothing changes.
+     */
+    suspend fun press(context: Context, target: String?, want: Boolean? = null) {
         val c = context.applicationContext
         val cm = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val camera = runCatching { cameraId(cm) }.getOrNull()
         if (camera != null) follow(cm, camera)
         val now = state ?: TorchNow(on = false, available = true)
+        if (want != null && now.available && now.on == want) {
+            AppLog.log(LogSource.App, "Watch button: flashlight already ${if (want) "on" else "off"}")
+            return
+        }
         val why = TorchRule.whyNot(camera != null, now)
             ?: runCatching { cm.setTorchMode(camera!!, !now.on) }.exceptionOrNull()?.let(TorchRule::whyOf)
         if (why == null) {

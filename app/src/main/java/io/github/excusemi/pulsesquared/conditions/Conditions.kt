@@ -112,16 +112,18 @@ data class Wake(val at: Long?) {
          * their time in ms; any order): the first end of sleep after the latest night's sleep (one that began inside the
          * night window [night] or the evening before it, [io.github.excusemi.pulsesquared.utils.NightGuard.nightTime])
          * that was not followed by sleep again within [SHORT_MIN]. A nap by day starts no new night. None while
-         * [asleepNow], and none [KEEP_H] after it. Pure.
+         * [asleepNow], none [KEEP_H] after it, and none without a sleep of the night now ([ThisNight.sleepStart]: after
+         * 05:00 nobody woke up until a sleep of this night ends; a nap by day alone is none). Pure.
          */
         fun of(sleep: List<Pair<Boolean, Long>>, asleepNow: Boolean?, night: List<io.github.excusemi.pulsesquared.utils.NightGuard.Span>?, now: Long,
             zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Wake {
             val asc = sleep.filter { it.second <= now }.sortedBy { it.second }
             if (asleepNow == true || asc.lastOrNull()?.first == true) return Wake(null)
-            fun nightTime(at: Long) = night == null ||
-                io.github.excusemi.pulsesquared.utils.NightGuard.nightTime(java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(at), zone), night)
-            val starts = asc.filter { it.first }
-            val from = (starts.lastOrNull { nightTime(it.second) } ?: starts.lastOrNull())?.second ?: Long.MIN_VALUE
+            // This night's sleep ([ThisNight.sleepStart]): the night window's first, else by the noon rule, no nap. Only
+            // sleeps of a night before, or a nap by day, and awake since: nobody woke up this night.
+            val start = ThisNight.sleepStart(asc, night, now, zone)
+            if (start == null && asc.any { it.first }) return Wake(null)
+            val from = start ?: ThisNight.sleepFrom(now, zone)
             val wake = asc.withIndex().firstOrNull { (i, e) ->
                 if (e.first || e.second < from) return@firstOrNull false
                 val again = asc.drop(i + 1).firstOrNull { it.first }?.second

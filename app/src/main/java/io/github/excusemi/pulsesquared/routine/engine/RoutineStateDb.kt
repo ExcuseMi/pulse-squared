@@ -146,14 +146,15 @@ class RoutineStateDb(context: Context, name: String? = NAME) : SQLiteOpenHelper(
     private fun values(o: Occurrence) = ContentValues().apply {
         put("id", o.id); put("routine", o.routine); put("watch", o.watch); put("trig", o.trigger); put("source", o.source)
         put("instant", o.instant); put("lead", o.lead); put("fire_at", o.fireAt); put("deadline", o.deadline); put("state", o.state.name)
-        put("vals", map(o.values)); put("end_at", o.end); put("run", o.run); put("caused_by", o.causedBy); put("changed_at", o.changedAt)
+        put("vals", map(o.firedBy?.let { o.values + (FIRED_BY to it) } ?: o.values)); put("end_at", o.end); put("run", o.run); put("caused_by", o.causedBy); put("changed_at", o.changedAt)
     }
 
     private fun occ(c: Cursor) = Occurrence(
         routine = c.str("routine")!!, watch = c.str("watch")!!, trigger = c.str("trig")!!, source = c.str("source")!!,
         instant = c.long("instant")!!, lead = c.int("lead"), fireAt = c.long("fire_at")!!, deadline = c.long("deadline"),
-        state = runCatching { OccState.valueOf(c.str("state")!!) }.getOrDefault(OccState.CANCELLED), values = map(c.str("vals")),
+        state = runCatching { OccState.valueOf(c.str("state")!!) }.getOrDefault(OccState.CANCELLED), values = map(c.str("vals")) - FIRED_BY,
         end = c.long("end_at"), run = c.str("run"), causedBy = c.str("caused_by"), changedAt = c.long("changed_at") ?: 0,
+        firedBy = map(c.str("vals"))[FIRED_BY],
     )
 
     private fun run(c: Cursor) = Run(
@@ -179,6 +180,8 @@ class RoutineStateDb(context: Context, name: String? = NAME) : SQLiteOpenHelper(
 
     companion object {
         const val NAME = "routine_state.db"
+        /** [Occurrence.firedBy], kept with its values (no column of its own); taken out again when read. */
+        const val FIRED_BY = "_fired_by"
         const val VERSION = 2
     }
 }

@@ -328,7 +328,7 @@ class WatchNotifications(
         /** The start command or the end of a link of the watch [address]: its own list. */
         fun onStart(address: String) {
             val w = forWatch(address) ?: return
-            scope.launch { runCatching { w.start() }.onFailure { AppLog.log(LogSource.App, "Notifications: not sent again to $address (${it.javaClass.simpleName})") } }
+            scope.launch { runCatching { w.start() }.onFailure { AppLog.log(LogSource.App, "Notifications: not sent again to ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} (${it.javaClass.simpleName})") } }
         }
 
         fun onLinkEnded(address: String) {

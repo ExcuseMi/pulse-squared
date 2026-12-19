@@ -72,10 +72,8 @@ class AboutSectionScreenshotTest : ScreenshotTest() {
         listOf("Watches", "Supported", "DW-H5600, GBX-H5600, GM-H5600", "Other models").forEach { composeRule.onNodeWithText(it, ignoreCase = true).assertExists() }
         listOf("Fully supported", "Probably works").forEach { composeRule.onNodeWithText(it, ignoreCase = true).assertDoesNotExist() }
         composeRule.onNodeWithText("Use G-Shock Smart Sync", substring = true).assertExists()
-        // The library's version is behind "Details".
-        composeRule.onNodeWithText("Library version").assertDoesNotExist()
-        composeRule.onNodeWithTag("about-details").performClick()
-        // The plugin interface's version is beside the library's, for plugin makers.
+        // The library's version is a row of its own (no "Details" fold); the plugin interface's beside it, for plugin makers.
+        composeRule.onNodeWithTag("about-details").assertDoesNotExist()
         listOf("Library version", "1.4.2", "Plugin interface", "0.4.0").forEach { composeRule.onNodeWithText(it).assertExists() }
         // The App log is under Troubleshooting.
         listOf("App log", "Troubleshooting", "Back up", "Connection notification").forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }

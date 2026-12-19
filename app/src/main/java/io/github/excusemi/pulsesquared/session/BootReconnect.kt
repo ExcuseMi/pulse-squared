@@ -13,7 +13,7 @@ object BootReconnect {
 
     /**
      * After [AFTER_MS]: each watch of [kept] that [admits] and that is not [linked] is logged and [connect]ed once.
-     * Returns the addresses it connected.
+     * Returns the addresses it connected. Its line names the watch by [label], never by its address.
      */
     suspend fun check(
         kept: Collection<String>,
@@ -23,17 +23,19 @@ object BootReconnect {
         connect: (String) -> Unit,
         log: (String) -> Unit,
         wait: suspend (Long) -> Unit = { delay(it) },
+        label: (String) -> String = { a -> nameOf(a).ifBlank { WatchLabel.unnamed(a) } },
     ): List<String> {
         wait(AFTER_MS)
         return kept.filter { address ->
             val name = nameOf(address).ifBlank { address }
             if (!admits(name, address) || linked(address)) return@filter false
-            log(line(name, address))
+            log(line(label(address)))
             connect(address)
             true
         }
     }
 
-    fun line(name: String, address: String): String =
-        "Boot: $name ($address) not linked ${AFTER_MS / 1000} s after the restart: the app connects it"
+    /** The line for the watch named [label] in a log line ([WatchLabel]), never its address. */
+    fun line(label: String): String =
+        "Boot: $label not linked ${AFTER_MS / 1000} s after the restart: the app connects it"
 }

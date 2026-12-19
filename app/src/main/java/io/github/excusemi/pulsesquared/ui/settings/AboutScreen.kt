@@ -109,25 +109,22 @@ internal fun AboutContent(
     appVersion: String,
     libraryVersion: String,
     onBack: () -> Unit = {},
-    /** The update rows and their note, between the App version and Details (none where the build has no updater). */
+    /** The update rows and their note, between the App version and the library's (none where the build has no updater). */
     updates: @Composable () -> List<@Composable () -> Unit> = { emptyList() },
-    /** The plugin interface's version, for plugin makers; under Details beside the library's. */
+    /** The plugin interface's version, for plugin makers; beside the library's. */
     pluginApi: String? = null,
     /** Opens About > Licences (the whole NOTICE). */
     onLicences: () -> Unit = {},
 ) {
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(R.string.settings2_about), onBack = onBack) {
         // One Version group: the app's version (what a person is asked for), the update rows with where they come
-        // from, then the library's and the plugin interface's versions for a bug report, behind "Details".
-        val details = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        // from, then the library's and the plugin interface's versions for a bug report, each a row of its own.
         GroupCard(title = stringResource(R.string.settings2_version), rows = listOf<@Composable () -> Unit>(
             { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_app_version), appVersion,
                 modifier = Modifier.testTag("about-version").searchTarget("about/version")) },
-        ) + updates() + listOf<@Composable () -> Unit>(
-            { SwListRow(stringResource(R.string.misc_details), subtitle = stringResource(R.string.settings2_details_sub), onClick = { details.value = !details.value },
-                modifier = Modifier.testTag("about-details").searchTarget("about/details")) },
-        ) + if (!details.value) emptyList() else listOfNotNull<@Composable () -> Unit>(
-            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_library_version), libraryVersion) },
+        ) + updates() + listOfNotNull<@Composable () -> Unit>(
+            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_library_version), libraryVersion,
+                modifier = Modifier.testTag("about-library").searchTarget("about/library")) },
             pluginApi?.let { v -> { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_plugin_interface), v) } },
         ))
         WatchesGroup()

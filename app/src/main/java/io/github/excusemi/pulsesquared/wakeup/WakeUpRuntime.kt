@@ -292,6 +292,8 @@ object WakeUpRuntime {
         if (watch) SmartAlarmRunner.replanAsync(app, "the wake-up plan made again: $why", coalesce = true)
         // The evening before the alarm: is the watch connected ([EveningCheck]).
         io.github.excusemi.pulsesquared.services.EveningCheck.plan(app)
+        // "Sleep left drops below": its crossings move with the alarm.
+        io.github.excusemi.pulsesquared.sleepleft.SleepLeftRunner.plan(app, why)
         return result
     }
 
@@ -469,13 +471,13 @@ object WakeUpRuntime {
 
         override fun capped(alarm: Instant) {
             AppLog.log(LogSource.App, "Wake-up: rang for 10 min without proof, stopped")
-            WakeUpNotifications.info(context, context.getString(R.string.wakeup_capped_title), context.getString(R.string.wakeup_capped_text, clock(context, alarm)))
+            WakeUpNotifications.info(context, context.getString(R.string.wakeup_capped_title), context.getString(R.string.wakeup_capped_text, clock(context, alarm)), leftover = true)
         }
 
         override fun missed(alarm: Instant) {
             AppLog.log(LogSource.App, "Wake-up: alarm came too late, not rung")
             AppLog.log(LogSource.App, "Wake-up result: ${clock(context, alarm)} alarm, missed: it came too late (the phone was off or asleep)")
-            WakeUpNotifications.info(context, context.getString(R.string.wakeup_missed_title), context.getString(R.string.wakeup_missed_text, clock(context, alarm)))
+            WakeUpNotifications.info(context, context.getString(R.string.wakeup_missed_title), context.getString(R.string.wakeup_missed_text, clock(context, alarm)), leftover = true)
         }
 
         override fun replan() { main.post { runCatching { replan(context, why = "a wake-up went off") }.onFailure { Timber.w(it, "Wake-up: planning failed") } } }
@@ -538,7 +540,7 @@ object WakeUpRuntime {
         }
         store.addMorning(alarm, listOf(MorningStep(alarm, MorningWhat.NOT_FIRED)), now)
         AppLog.log(LogSource.App, "Wake-up result: ${clock(app, alarm)} alarm, missed: it never went off (the phone was off or the app was stopped), found at the next start")
-        WakeUpNotifications.info(app, app.getString(R.string.wakeup_missed_title), app.getString(R.string.wakeup_missed_text, clock(app, alarm)))
+        WakeUpNotifications.info(app, app.getString(R.string.wakeup_missed_title), app.getString(R.string.wakeup_missed_text, clock(app, alarm)), leftover = true)
     }.onFailure { Timber.w(it, "Wake-up: passed alarm not checked") }
 
     /** The mornings of yesterday and today a free day kept quiet, once their time passed ([Mornings.skipped]). */

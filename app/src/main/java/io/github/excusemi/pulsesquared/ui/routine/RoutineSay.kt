@@ -138,12 +138,12 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
         res.getString(R.string.rp_when, fill(Sentence.clause(t.sentence), t.params, r.trigger))
     }
 
-    /** "I am not asleep", as the routine has it, to follow "Only if" ("ik niet slaap"). */
+    /** "I am not asleep", as the routine has it, to follow "Only if" ("je niet slaapt"). */
     fun condition(c: ConditionCall, catalog: RoutineCatalog): String? = catalog.condition(c.call.key)?.let { d ->
         fill(if (c.not) d.notSentence else d.sentence, d.params, c.call)
     }
 
-    /** The condition standing alone, as a row says it ("Ik slaap niet"). */
+    /** The condition standing alone, as a row says it ("Je slaapt niet"). */
     fun conditionLine(c: ConditionCall, catalog: RoutineCatalog): String? = catalog.condition(c.call.key)?.let { d ->
         fill(d.line(c.not), d.params, c.call)
     }

@@ -117,14 +117,27 @@ object FactUse {
     fun changed(context: Context) = listeners.forEach { runCatching { it(context.applicationContext) } }
 
     /** The fact keys of the custom rules in [raw] (the stored "when." values, each a watch store envelope). Pure. */
-    fun keys(raw: Iterable<String>): Set<String> = raw.flatMapTo(LinkedHashSet()) { r ->
+    fun keys(raw: Iterable<String>): Set<String> = conditions(raw).filterIsInstance<Condition.Fact>().mapTo(LinkedHashSet()) { it.key }
+
+    /** The conditions of the custom rules in [raw] (a preset has none of its own here). Pure. */
+    fun conditions(raw: Iterable<String>): List<Condition> = raw.flatMap { r ->
         runCatching {
             val env = JsonParser.parseString(r).asJsonObject
             val choice = JsonParser.parseString(env.get("v").asString).asJsonObject
             if (choice.get("preset")?.takeIf { !it.isJsonNull } != null) emptyList()
-            else RuleCodec.decode(choice.get("custom")?.asString)?.all.orEmpty().filterIsInstance<Condition.Fact>().map { it.key }
+            else RuleCodec.decode(choice.get("custom")?.asString)?.all.orEmpty()
         }.getOrDefault(emptyList())
     }
+
+    /**
+     * The minutes of the sleep left conditions of any rule on any watch and of the While routines that are on: the
+     * crossings [io.github.excusemi.pulsesquared.sleepleft.SleepLeftRunner] looks at. Reads the whole store.
+     */
+    fun sleepLeftMinutes(context: Context): Set<Int> = runCatching {
+        val kv = AppStores.LocalKeyValueStore(context.applicationContext)
+        (conditions(kv.keys().filter { it.startsWith("when.") && !it.substringBefore('@').endsWith(".state") }.mapNotNull { kv.get(it) }) + whileConditions(kv))
+            .filterIsInstance<Condition.SleepLeft>().map { it.minutes }.toSortedSet()
+    }.getOrDefault(emptySet())
 
     /**
      * The fact keys used by any rule on any watch, and by the routines that are on ("Rain within 15 min turns
@@ -136,13 +149,16 @@ object FactUse {
     }.getOrDefault(emptySet())
 
     /** The facts of the While routines' cases that are on, on any watch. */
-    private fun whileFacts(kv: io.github.excusemi.pulsesquared.watch.KeyValueStore): Set<String> = runCatching {
+    private fun whileFacts(kv: io.github.excusemi.pulsesquared.watch.KeyValueStore): Set<String> =
+        whileConditions(kv).filterIsInstance<Condition.Fact>().map { it.key }.toSet()
+
+    /** The conditions of the While routines' cases that are on, on any watch. */
+    private fun whileConditions(kv: io.github.excusemi.pulsesquared.watch.KeyValueStore): List<Condition> = runCatching {
         kv.keys().filter { it.startsWith(io.github.excusemi.pulsesquared.routines.WhileStore.LIST + "@") }.flatMap { k ->
             val text = runCatching { JsonParser.parseString(kv.get(k)).asJsonObject.get("v").asString }.getOrNull()
-            io.github.excusemi.pulsesquared.routines.WhileStore.decode(text).filter { it.on }
-                .flatMap { r -> r.cases.rules.flatMap { it.rule.all } }.filterIsInstance<Condition.Fact>().map { it.key }
-        }.toSet()
-    }.getOrDefault(emptySet())
+            io.github.excusemi.pulsesquared.routines.WhileStore.decode(text).filter { it.on }.flatMap { r -> r.cases.rules.flatMap { it.rule.all } }
+        }
+    }.getOrDefault(emptyList())
 
     /**
      * The facts the routines that are on use: a "fact turned" trigger's facts and every condition's key (a provider's

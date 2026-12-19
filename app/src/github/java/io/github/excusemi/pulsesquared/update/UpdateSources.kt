@@ -5,6 +5,9 @@ object UpdateSources {
     /** The source is fixed: no channel row in Settings > About. */
     const val CHANNEL_SETTING = false
 
+    /** The stable release checks and downloads on any network. */
+    const val WIFI_ONLY = false
+
     val defaultChannel: String get() = GitHubReleaseSource.LATEST_URL
 
     fun source(@Suppress("UNUSED_PARAMETER") channelUrl: String): UpdateSource = GitHubReleaseSource()

@@ -94,7 +94,9 @@ object AppLog {
         write(tag, text.removePrefix("$tag: ").replace('\n', ' ').replace('\r', ' '), warn = EventText.isProblem(e))
     }
 
-    private fun write(tag: String, text: String, warn: Boolean) {
+    private fun write(tag: String, raw: String, warn: Boolean) {
+        // A watch is named in a line, never by its key (which holds its Bluetooth address) nor by its address.
+        val text = io.github.excusemi.pulsesquared.session.WatchLabel.run { addressesNamed(keysNamed(raw)) }
         val lines = repeats.filter(tag, text)
         lines.forEachIndexed { i, (lineTag, line) ->
             // A repeats' count comes first, at info under the repeated line's source; the new line keeps its level.
@@ -116,7 +118,9 @@ object AppLog {
     fun recentLines(): List<String> = synchronized(recent) { recent.toList() }
 
     /** The library's lines go to Timber tagged with their source (Watch, Health, Workouts), like every other line. */
-    val librarySink = LibraryLogSink { source, text -> Timber.tag(source.name).i(text) }
+    val librarySink = LibraryLogSink { source, text ->
+        Timber.tag(source.name).i(io.github.excusemi.pulsesquared.session.WatchLabel.run { addressesNamed(keysNamed(text)) })
+    }
 
     fun install() {
         LibraryLog.sink = librarySink
@@ -174,6 +178,28 @@ class InfoLogTree : Timber.Tree() {
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         val text = if (t == null) message else "$message (${t.javaClass.simpleName})"
-        android.util.Log.println(priority, tag ?: "PulseSquared", text)
+        android.util.Log.println(priority, tag ?: "PulseSquared", LogMask.addresses(text))
+    }
+}
+
+/** A debug build's tree: Timber's DebugTree, with each Bluetooth address masked ([LogMask]) like a release build. */
+class MaskedDebugTree : Timber.DebugTree() {
+    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) = super.log(priority, tag, LogMask.addresses(message), t)
+}
+
+/**
+ * The last guard of every Timber line (the app's, the library's, a plugin's): a full Bluetooth address keeps its last
+ * two bytes only ("..EE:FF"), and so does a watch key ("gshock-..eeff"). Lines through [AppLog] name the watch
+ * before this. Android-free.
+ */
+object LogMask {
+    private val ADDRESS = Regex("""(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){4}([0-9A-Fa-f]{2}:[0-9A-Fa-f]{2})(?![0-9A-Fa-f:])""")
+    private val KEY = Regex("""gshock-[0-9a-f]{8}([0-9a-f]{4})(?![0-9a-fA-F])""")
+
+    fun addresses(text: String): String {
+        var out = text
+        if (':' in out) out = ADDRESS.replace(out) { m -> ".." + m.groupValues[1].uppercase() }
+        if ("gshock-" in out) out = KEY.replace(out) { m -> "gshock-.." + m.groupValues[1] }
+        return out
     }
 }

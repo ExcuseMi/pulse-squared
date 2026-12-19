@@ -45,6 +45,10 @@
     <string name="rp_add_condition">Voorwaarde toevoegen</string>
     <string name="rp_add_step">Stap toevoegen</string>
     <string name="rp_otherwise">Klopt een voorwaarde niet?</string>
+    <plurals name="rp_otherwise_wait_start">
+        <item quantity="one">Later alsnog, zodra alles klopt (tot het weer voorbij is, hooguit %1$d uur)</item>
+        <item quantity="other">Later alsnog, zodra alles klopt (tot het weer voorbij is, hooguit %1$d uur)</item>
+    </plurals>
     <plurals name="rp_otherwise_wait_h">
         <item quantity="one">Later alsnog, zodra alles klopt (hooguit %1$d uur)</item>
         <item quantity="other">Later alsnog, zodra alles klopt (hooguit %1$d uur)</item>
@@ -153,7 +157,7 @@
 
     <string name="rp_ideas_title">Ideeën voor routines</string>
     <string name="rp_ideas_for">Wat %1$s voor je kan doen</string>
-    <string name="rp_idea_made">Je hebt er al een</string>
+    <string name="rp_idea_made">Je hebt er al een: tik om die te openen</string>
     <plurals name="rp_ideas_n">
         <item quantity="one">%1$d kant-en-klare routine</item>
         <item quantity="other">%1$d kant-en-klare routines</item>

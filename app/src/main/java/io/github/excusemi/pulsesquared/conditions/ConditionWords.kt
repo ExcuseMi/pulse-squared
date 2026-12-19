@@ -42,7 +42,7 @@ fun rowSentence(c: Condition, ui: WhenUi): String {
 }
 
 /**
- * The newer kinds turned around, each in its own words ("Outside my sleep hours", "Step goal not reached yet"), never
+ * The newer kinds turned around, each in its own words ("Outside your sleep hours", "Step goal not reached yet"), never
  * "Not" before the phrase (that read as a double negative: "Not less than 7 h of sleep left").
  */
 @Composable

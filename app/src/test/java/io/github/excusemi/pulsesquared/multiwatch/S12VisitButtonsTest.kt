@@ -53,7 +53,7 @@ class S12VisitButtonsTest {
 
     private fun runner() = SyncVisitRunner(context, w.repository, w.sessions, actionContainer = { w.actions }).start()
 
-    private fun visitLog(): List<String> = w.recorder.of(Kind.LOG).filter { "Sync visit: " in it.what && "(${G1.address})" in it.what }.map { it.what }
+    private fun visitLog(): List<String> = w.recorder.of(Kind.LOG).filter { "Sync visit: " in it.what && it.watch == "G1" }.map { it.what }
 
     private suspend fun until(what: String, check: () -> Boolean) {
         runCatching { withTimeout(30_000) { while (!check()) delay(20) } }
@@ -195,7 +195,7 @@ class S12VisitButtonsTest {
             assertTrue(w.recorder.of(Kind.LET_GO).isEmpty())
             opened.value = H1.address
         }
-        assertTrue(reason, reason.startsWith("held, let go: ") && reason.endsWith("'s pages were opened") && H1.address in reason)
+        assertTrue(reason, reason.startsWith("held, let go: ") && reason == "held, let go: GBX-H5600's pages were opened")
     }
 
     @Test fun heldIsLetGoAfterThreeMinutesInTheBackground() {

@@ -21,7 +21,7 @@ sealed interface ReadinessResult {
     data class NotEnough(val asleepMin: Int, val nights: Int, val needed: Int) : ReadinessResult
 
     /**
-     * [score] 0 to 100. [usualMin] the usual time asleep it was measured against; [hrDelta] this morning's resting heart
+     * [score] 0 to 100. [usualMin] the person's own usual time asleep (the median, the score keeps it within 6 to 9 h); [hrDelta] this morning's resting heart
      * rate minus its baseline (null: no heart rate, or too few days for a baseline). [drag] the biggest other reason
      * for a lower score, null when nothing else stands out.
      */
@@ -73,7 +73,9 @@ object Readiness {
         val prior = (1..WINDOW_DAYS).mapNotNull { main[today.minusDays(it.toLong())] }
         if (prior.size < MIN_NIGHTS) return ReadinessResult.NotEnough(asleep, prior.size, MIN_NIGHTS)
 
-        val usual = median(prior.map { it.totalMin!! }).coerceIn(USUAL_MIN_FLOOR, USUAL_MIN_CEIL)
+        // The score measures against the median kept within 6 to 9 h; the why line says the person's own median.
+        val ownUsual = median(prior.map { it.totalMin!! })
+        val usual = ownUsual.coerceIn(USUAL_MIN_FLOOR, USUAL_MIN_CEIL)
         val parts = mutableListOf<Pair<Int, Int>>()
         parts += W_SLEEP to sleepPart(asleep, usual)
 
@@ -102,7 +104,7 @@ object Readiness {
         val drag = listOfNotNull(awake?.let { Drag.AWAKE to it }, stages?.let { Drag.STAGES to it }, watchScore?.let { Drag.SLEEP_SCORE to it })
             .filter { (d, v) -> v < DRAG_BELOW && usualOf(d).let { u -> u == null || v < u } }.minByOrNull { it.second }?.first
             ?: Drag.HEAVY_DAY.takeIf { penalty > 0 }
-        return ReadinessResult.Score(score, asleep, usual, hr?.first, hr?.second, night.awakeMin, drag)
+        return ReadinessResult.Score(score, asleep, ownUsual, hr?.first, hr?.second, night.awakeMin, drag)
     }
 
     fun sleepPart(asleepMin: Int, usualMin: Int): Int {

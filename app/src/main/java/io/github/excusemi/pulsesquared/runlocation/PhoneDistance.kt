@@ -196,7 +196,8 @@ object PhoneDistance {
         // The watch's own start after a new link: the route and the reference point go on, the metres of the drop are sent.
         val back = linkBackAtMs
         val afterLink = goesOn && s.phase == Phase.RUNNING && back != null && now - back <= RECONNECT_START_MS
-        if (!afterLink) { filter.reset(); pacer.reset(); fixAtMs = now; gapLogged = false }
+        // A start again while it runs, with or without a new link: the route stretch and the metres owed go on.
+        if (!(goesOn && s.phase == Phase.RUNNING)) { filter.reset(); pacer.reset(); fixAtMs = now; gapLogged = false }
         _state.value = if (goesOn) s.copy(phase = Phase.RUNNING) else State(Phase.RUNNING, watch, now, lastRefusal = s.lastRefusal)
         linkGoneAtMs = null
         linkBackAtMs = null
@@ -204,7 +205,7 @@ object PhoneDistance {
         answer(RunLocationFrames.answer(RunLocationFrames.READY))
         p.log("$what from the watch: answered ready, phone GPS on" + when {
             afterLink -> " (it was on: the same workout goes on after the new link, its route and distance go on)"
-            goesOn && s.phase == Phase.RUNNING -> " (it was on: the same workout goes on)"
+            goesOn && s.phase == Phase.RUNNING -> " (it was on: the same workout goes on, its route and distance go on)"
             command == RunLocationFrames.RESUME && s.phase == Phase.IDLE -> " (a resume with nothing running: its start did not reach the app)"
             else -> ""
         })

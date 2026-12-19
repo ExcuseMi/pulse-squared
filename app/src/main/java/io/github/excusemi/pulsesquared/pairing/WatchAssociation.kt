@@ -121,3 +121,35 @@ class PairingTimeout(private val scope: kotlinx.coroutines.CoroutineScope, priva
     /** Whether a timeout runs now (for tests). */
     @get:Synchronized val running: Boolean get() = job?.isActive == true
 }
+
+/**
+ * A new watch's pairing whose bond was not made (Android's pairing request cancelled or failed, createBond refused,
+ * the time ran out): its card and association are undone, as the watch was never paired. A watch that had a card
+ * before this pairing keeps it.
+ */
+class PairingUndo {
+    private var pending: String? = null
+
+    /** The bond of [address] was asked; [knownBefore]: it had a card before this pairing (nothing is undone for it). */
+    @Synchronized fun bondAsked(address: String, knownBefore: Boolean) { pending = if (knownBefore) null else address.uppercase() }
+
+    /** [address] bonded: nothing to undo. */
+    @Synchronized fun bonded(address: String) { if (address.equals(pending, ignoreCase = true)) pending = null }
+
+    /**
+     * The bond failed for [address] (null: the pairing ended without saying which, as at its timeout): the address
+     * whose card goes, once; null when none.
+     */
+    @Synchronized fun failed(address: String?): String? {
+        val p = pending ?: return null
+        if (address != null && !address.equals(p, ignoreCase = true)) return null
+        pending = null
+        return p
+    }
+
+    /**
+     * The pairing's timeout ran out for [address]: the card goes as for [failed], unless the bond is still being made
+     * ([bonding]: Android's dialog is open); then nothing goes and the bond's own end decides.
+     */
+    @Synchronized fun timedOut(address: String, bonding: Boolean): String? = if (bonding) null else failed(address)
+}

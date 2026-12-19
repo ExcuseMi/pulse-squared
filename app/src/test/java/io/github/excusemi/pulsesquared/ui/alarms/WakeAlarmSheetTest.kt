@@ -60,7 +60,7 @@ class WakeAlarmSheetTest {
         assertEquals(listOf(work.copy(awakeCheck = !work.awakeCheck)), saved)
     }
 
-    /** "Also when I'm already up" waits in a named group, closed until tapped; inside it works as before. The name is open. */
+    /** "Also when you're already up" waits in a named group, closed until tapped; inside it works as before. The name is open. */
     @Test fun rarelyChangedRowsWaitInAClosedGroup() {
         open()
         rule.onNodeWithText(str(R.string.wakeup_also_when_up)).assertDoesNotExist()

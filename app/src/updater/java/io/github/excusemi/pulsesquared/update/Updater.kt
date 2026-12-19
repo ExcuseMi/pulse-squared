@@ -118,7 +118,7 @@ object Updater {
             _ready.value = file != null
             refreshUnseen(context, file?.let { UpdateCheck.codeOf(it.name) })
             _status.value = LocalDataStorage.get(context, KEY_STATUS, "") ?: ""
-            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val network = Constraints.Builder().setRequiredNetworkType(autoNetwork(UpdateSources.WIFI_ONLY)).build()
             val wm = WorkManager.getInstance(context)
             // UPDATE, not KEEP: the stored job names its worker class, so a renamed worker would never run again.
             wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
@@ -138,11 +138,14 @@ object Updater {
             val last = LocalDataStorage.get(context, KEY_LAST_CHECK, null)?.toLongOrNull()
             if (!foregroundCheckDue(last, System.currentTimeMillis())) return
             Timber.i("Update check: the app came to the front")
-            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val network = Constraints.Builder().setRequiredNetworkType(autoNetwork(UpdateSources.WIFI_ONLY)).build()
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(network).build())
         }.onFailure { Timber.w(it, "Update check at the front could not start") }
     }
+
+    /** Pure: the network the automatic checks (and their downloads) wait for: Wi-Fi for betas ([wifiOnly]), else any. */
+    internal fun autoNetwork(wifiOnly: Boolean): NetworkType = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
 
     /** Pure: a check is due when none finished yet, or the last finished 10 min or more before [nowMs] (or in the future: a clock set back). */
     internal fun foregroundCheckDue(lastMs: Long?, nowMs: Long): Boolean =

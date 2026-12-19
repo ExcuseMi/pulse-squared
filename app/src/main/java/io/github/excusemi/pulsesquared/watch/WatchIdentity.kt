@@ -35,6 +35,14 @@ class WatchIdentity(private val kv: KeyValueStore, private val clock: () -> Long
     }
 
     /**
+     * True when the app knows nothing of [address]: no id decided for it and no removed mark. Read at a pairing,
+     * before it decides anything: a watch new to this phone whose bond is not made leaves no data, while one seen
+     * before (removed with its data kept, paired again at the same address) keeps its history.
+     */
+    fun unknown(address: String): Boolean =
+        address.isNotBlank() && stored(address) == null && runCatching { kv.get(REMOVED + norm(address)) }.getOrNull() == null
+
+    /**
      * The person said the watch at [newAddress] is the one at [oldAddress] ("Same watch as X?"): it takes that watch's
      * id. Returns the id it had before when that differs (to merge what was stored under it).
      */

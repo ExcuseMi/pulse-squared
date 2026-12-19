@@ -132,6 +132,17 @@ class GShockApplication : Application() {
             runCatching { io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext) }.getOrDefault(emptyList())
                 .firstOrNull { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(applicationContext, it) }
         }
+        // The watch opened last opens again when the app starts with it away (OpenedWatch.openAtStart).
+        io.github.excusemi.pulsesquared.session.OpenedWatch.paired = {
+            io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext)
+        }
+        io.github.excusemi.pulsesquared.session.OpenedWatch.last = {
+            io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(applicationContext, io.github.excusemi.pulsesquared.session.OpenedWatch.KEY_LAST)
+        }
+        io.github.excusemi.pulsesquared.session.OpenedWatch.remember = { a ->
+            if (io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(applicationContext, io.github.excusemi.pulsesquared.session.OpenedWatch.KEY_LAST) != a)
+                io.github.excusemi.pulsesquared.utils.LocalDataStorage.put(applicationContext, io.github.excusemi.pulsesquared.session.OpenedWatch.KEY_LAST, a)
+        }
         // The last sync of each watch outlives the process: the pages of a watch that comes now and then show it.
         io.github.excusemi.pulsesquared.sync.SyncVisits.kept = io.github.excusemi.pulsesquared.watchkept.KeptSyncs(
             io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(applicationContext))
@@ -148,7 +159,7 @@ class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.session.LinkIdleSetting.install(applicationContext)
         // Every line goes through Timber to logcat; the App log screen reads the app's own logcat.
         if (BuildConfig.DEBUG) {
-            Timber.plant(Timber.DebugTree())
+            Timber.plant(io.github.excusemi.pulsesquared.log.MaskedDebugTree())
             Timber.d("Timber planted for Debug")
         } else {
             Timber.plant(InfoLogTree())
@@ -360,7 +371,7 @@ class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.log.AppLog.log(
             LogSource.App,
             "App start: session events, plugins, background reads and the watch coordinator ready; " +
-                "Keep connected in background: ${io.github.excusemi.pulsesquared.session.KeepConnected.kept.value.ifEmpty { setOf("none") }.joinToString()}",
+                "Keep connected in background: ${io.github.excusemi.pulsesquared.session.KeepConnected.kept.value.map { io.github.excusemi.pulsesquared.session.WatchLabel.of(it) ?: "?" }.ifEmpty { listOf("none") }.joinToString()}",
         )
         // The version before this start, what Android allows and the phone's state as kept: one line per start.
         io.github.excusemi.pulsesquared.log.StartupLine.log(this, startedLocked)

@@ -7,10 +7,10 @@
     <string name="rules_add_another_when">Add another when</string>
 
     <!-- The newer conditions. -->
-    <string name="rules_s_night">During my sleep hours</string>
-    <string name="rules_s_night_before">During my sleep hours and from %1$s before</string>
-    <string name="rules_s_night_after">During my sleep hours and up to %1$s after</string>
-    <string name="rules_s_night_both">During my sleep hours, from %1$s before to %2$s after</string>
+    <string name="rules_s_night">During your sleep hours</string>
+    <string name="rules_s_night_before">During your sleep hours and from %1$s before</string>
+    <string name="rules_s_night_after">During your sleep hours and up to %1$s after</string>
+    <string name="rules_s_night_both">During your sleep hours, from %1$s before to %2$s after</string>
     <string name="rules_s_after_waking">Within %1$s after waking up</string>
     <string name="rules_s_after_waking_any">After waking up, until asleep again (20 h at most)</string>
     <string name="rules_s_step_goal">Step goal reached</string>
@@ -23,7 +23,7 @@
     <string name="rules_s_sleep_left">Less than %1$s of sleep left before your alarm</string>
     <string name="rules_s_dark_after">Dark, from %1$s after sunset</string>
     <string name="rules_s_dark_before">Dark, from %1$s before sunset</string>
-    <string name="rules_e_night">My sleep hours</string>
+    <string name="rules_e_night">Your sleep hours</string>
     <string name="rules_e_after_waking">After waking up</string>
     <string name="rules_e_step_goal">Step goal reached</string>
     <string name="rules_e_night_read">Last night\'s sleep in</string>
@@ -77,10 +77,10 @@
     <string name="rules_light_off">Off</string>
     <string name="auto_no_rule">%1$s (no other rule applies)</string>
     <string name="rules_l_night">The sleep recording hours (Sleep page)</string>
-    <string name="rules_s_not_night">Outside my sleep hours</string>
-    <string name="rules_s_not_night_before">Outside my sleep hours and the %1$s before</string>
-    <string name="rules_s_not_night_after">Outside my sleep hours and the %1$s after</string>
-    <string name="rules_s_not_night_both">Outside my sleep hours, the %1$s before and the %2$s after</string>
+    <string name="rules_s_not_night">Outside your sleep hours</string>
+    <string name="rules_s_not_night_before">Outside your sleep hours and the %1$s before</string>
+    <string name="rules_s_not_night_after">Outside your sleep hours and the %1$s after</string>
+    <string name="rules_s_not_night_both">Outside your sleep hours, the %1$s before and the %2$s after</string>
     <string name="rules_s_not_after_waking">Later than %1$s after waking up</string>
     <string name="rules_s_not_after_waking_any">Not woken up yet</string>
     <string name="rules_s_not_step_goal">Step goal not reached yet</string>

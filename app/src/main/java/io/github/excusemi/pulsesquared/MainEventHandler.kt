@@ -156,7 +156,7 @@ class MainEventHandler(
             session.state.takeWhile { it.phase !is SessionPhase.Closed }.map { it.link == LinkState.UP }.distinctUntilChanged().collect { up ->
                 if (up) {
                     io.github.excusemi.pulsesquared.watch.PerWatch.linkUp(address)
-                    AppLog.log(LogSource.App, "Watch features: $name ($address) link up: wake-up alarms, waiting changes, auto light and automatic face run on it")
+                    AppLog.log(LogSource.App, "Watch features: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address, name)} link up: wake-up alarms, waiting changes, auto light and automatic face run on it")
                     // Back on a kept session (its first link up is recorded with the session's ready).
                     if (dropped) LastSeenAndroid.record(context, key, dropped = false)
                     afterConnectOn(address)
@@ -165,7 +165,7 @@ class MainEventHandler(
                     runCatching { pluginHub.onLinkDown(key) }
                     // A kept session outlives its link: last seen is the drop, not the session's end.
                     dropped = true
-                    AppLog.log(LogSource.App, "Last seen: $name ($address) link dropped on its kept session: its time stored now")
+                    AppLog.log(LogSource.App, "Last seen: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address, name)} link dropped on its kept session: its time stored now")
                     LastSeenAndroid.record(context, key, dropped = true)
                 }
             }

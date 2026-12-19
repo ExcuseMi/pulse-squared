@@ -63,6 +63,11 @@ fun DevicesScreen(
     var optionsFor by remember { mutableStateOf<DeviceItem?>(null) }
     val pluginsVm: io.github.excusemi.pulsesquared.plugins.ui.PluginsViewModel = hiltViewModel()
     val timeout = remember(scope) { io.github.excusemi.pulsesquared.pairing.PairingTimeout(scope, PAIRING_TIMEOUT_MS) }
+    val undo = remember { io.github.excusemi.pulsesquared.pairing.PairingUndo() }
+    // A new watch whose bond was not made: its card and association go (the watch was never paired).
+    val bondFailed = { address: String?, why: String ->
+        undo.failed(address)?.let { a -> vm.bondNotMade(context, a, why) }
+    }
 
     val paired = { device: BluetoothDevice, fromBond: Boolean ->
         if (!fromBond) timeout.cancel()
@@ -92,9 +97,13 @@ fun DevicesScreen(
                     BluetoothDevice.BOND_BONDED -> {
                         // The bond the chooser's pairing asked for ends its timeout, also when the broadcast is no new pairing.
                         timeout.bonded(device.address)
+                        undo.bonded(device.address)
                         if (vm.bondCounts()) paired(device, true)
                     }
-                    BluetoothDevice.BOND_NONE -> if (previous == BluetoothDevice.BOND_BONDING) ended()
+                    BluetoothDevice.BOND_NONE -> if (previous == BluetoothDevice.BOND_BONDING) {
+                        ended()
+                        bondFailed(device.address, "Android's pairing was cancelled or failed")
+                    }
                 }
             }
         }
@@ -114,6 +123,8 @@ fun DevicesScreen(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val ok = result.resultCode == Activity.RESULT_OK
         val device = if (ok) CompanionDeviceHelper.extractDevice(result.data) else null
+        // Whether it had a card before this pairing: only a new watch's card is undone when its bond is not made.
+        val knownBefore = device != null && LocalDataStorage.getDeviceAddresses(context).any { it.equals(device.address, ignoreCase = true) }
         // CDM has created the association: keep it now, the bond broadcast is not delivered on every build.
         val handed = AssociationResult.handle(ok, device?.address, device?.name, onPaired = { _, _ -> device?.let { paired(it, false) } }, onCancelled = {
             Timber.i("CDM Association cancelled by user")
@@ -122,10 +133,20 @@ fun DevicesScreen(
         // Another model was refused ([DevicesViewModel.admitsPairing]): no bond is asked for it.
         if (handed && device != null && io.github.excusemi.pulsesquared.watch.WatchSupport.allows(device.name) && device.bondState != BluetoothDevice.BOND_BONDED) {
             Timber.i("Starting OS pairing (createBond) for ${device.address}")
-            Timber.i("OS pairing request for ${device.address} accepted=${device.createBond()}")
-            timeout.start(device.address) {
+            undo.bondAsked(device.address, knownBefore)
+            val accepted = device.createBond()
+            Timber.i("OS pairing request for ${device.address} accepted=$accepted")
+            // Refused and no bond on its way (one the association started itself goes on: its broadcast or the timeout ends it).
+            if (!accepted && device.bondState == BluetoothDevice.BOND_NONE) {
+                ended()
+                bondFailed(device.address, "Android refused the pairing request")
+            } else timeout.start(device.address) {
                 Timber.w("Pairing timed out")
                 ended()
+                // Still bonding (Android's dialog is open): left as it is; the bond broadcast ends it either way.
+                val bonding = device.bondState == BluetoothDevice.BOND_BONDING
+                if (bonding) Timber.i("Watch pairing: still bonding at the timeout; its card stays until the bond ends")
+                undo.timedOut(device.address, bonding)?.let { a -> vm.bondNotMade(context, a, "no bond within ${PAIRING_TIMEOUT_MS / 1000} s") }
             }
         }
     }

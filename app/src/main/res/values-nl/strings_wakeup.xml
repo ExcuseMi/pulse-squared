@@ -127,7 +127,7 @@
     <string name="wakeup_turn_off_hold">Houd 5 s vast om de wekker uit te zetten</string>
     <string name="wakeup_awake_check">Wakker-check</string>
     <string name="wakeup_awake_check_sub">Een uur erna: vraagt of je wakker bent, gaat opnieuw zonder antwoord</string>
-    <string name="wakeup_also_when_up">Ook als ik al op ben</string>
+    <string name="wakeup_also_when_up">Ook als je al op bent</string>
     <string name="wakeup_also_when_up_sub">Anders slaat hij over als je al uit bed bent</string>
     <string name="wakeup_up_in_window_title">Wekker van %1$s gaat niet af</string>
     <string name="wakeup_up_in_window_text">Je was om %1$s al op, voor de wekker.</string>

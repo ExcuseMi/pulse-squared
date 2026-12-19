@@ -41,13 +41,24 @@ class WatchAlertsTest {
         assertEquals(0, s.vibration)
     }
 
-    @Test fun anEventPickSetsCustomAndKeepsWhatWasShown() {
-        // Sound On, vibration Off: after the pick both are Custom, every other event as it was shown.
-        val after = parse(WatchAlerts.withEvent(frame(2, 0, 0x0001, 0x7FFF), 1, sound = false, vibration = true))
+    @Test fun anEventPickSetsCustomAndAPartThePersonTurnedOffStaysOff() {
+        // Sound On, vibration turned Off by the person: the sound becomes Custom with every other event as shown; the
+        // vibration stays Off, the pick goes into its kept mask.
+        val after = parse(WatchAlerts.withEvent(frame(2, 0, 0x0001, 0x0001), 1, sound = false, vibration = true))
         assertEquals(WatchAlerts.CUSTOM, after.soundMode)
-        assertEquals(WatchAlerts.CUSTOM, after.vibrationMode)
         assertEquals(WatchAlerts.ALL and 0x0002.inv(), after.soundMask)
-        assertEquals(0x0002, after.vibrationMask)
+        assertEquals(WatchAlerts.OFF, after.vibrationMode)
+        assertEquals(0x0003, after.vibrationMask)
+        // "Vibration only" set by the person stays so: the shown vibration is still none.
+        assertEquals(0, WatchAlerts.shown(after).vibration)
+    }
+
+    @Test fun aPickOnAPartInOnMakesItCustom() {
+        val after = parse(WatchAlerts.withEvent(frame(2, 2, 0, 0), 1, sound = false, vibration = null))
+        assertEquals(WatchAlerts.CUSTOM, after.soundMode)
+        assertEquals(WatchAlerts.ALL and 0x0002.inv(), after.soundMask)
+        assertEquals(WatchAlerts.CUSTOM, after.vibrationMode)
+        assertEquals(WatchAlerts.ALL, after.vibrationMask)
     }
 
     @Test fun anEventPickInCustomChangesOnlyThatBit() {

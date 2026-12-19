@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 
 /**
@@ -96,7 +97,7 @@ object LiveRoutines {
                 RoutineWorker.update(c)
             }
         }
-        scope.inOrder(Events.live, keep = { it.kind in KINDS || it.kind in RECHECK }) { e ->
+        scope.inOrder(Events.live.onSubscription { listening.complete(Unit) }, keep = { it.kind in KINDS || it.kind in RECHECK }) { e ->
             runCatching { onEvent(c, e) }.onFailure { AppLog.failure(LogSource.App, "Routines: ${e.kind.name} not followed", it) }
         }
         scope.launch {
@@ -111,6 +112,15 @@ object LiveRoutines {
             delay(AppRefs.CALENDAR_GRACE_MS)
             if (io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() == null || !providersReady) replan("start grace over")
         }
+    }
+
+    /** Completed once the engine listens to the app's events: a trigger fired before then would be lost. */
+    private val listening = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+    /** Installs the routines and waits up to [waitMs] for them to listen to the events; true once they do. */
+    suspend fun awaitListening(context: Context, waitMs: Long): Boolean {
+        install(context)
+        return kotlinx.coroutines.withTimeoutOrNull(waitMs) { listening.await() } != null
     }
 
     /** The providers count as ready: marked ([awaitProviders]), or the start's grace is over. The engine's readiness. */

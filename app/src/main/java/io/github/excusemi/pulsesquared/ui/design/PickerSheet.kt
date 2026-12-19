@@ -85,7 +85,7 @@ object Picker {
         "are", "de", "the", "een", "a", "an", "op", "on", "at", "bij", "in", "van", "of", "mijn", "my", "your", "en", "and", "dan", "than", "staat")
 
     /** [texts] as search words: a {param} left out (its sentence kept), filler words ([STOP]) dropped, each word once. */
-    fun keywords(texts: List<String>): String = texts.joinToString(" ") { it.replace(Regex("\\{[^}]*\\}"), " ") }
+    fun keywords(texts: List<String>): String = texts.joinToString(" ") { it.replace(Regex("\\{[^\\}]*\\}"), " ") }
         .split(Regex("[\\s,:;.()…]+")).filter { it.isNotBlank() && fold(it) !in STOP }.distinctBy { fold(it) }.joinToString(" ")
 
     fun search(items: List<PickItem>, query: String): List<PickItem> =

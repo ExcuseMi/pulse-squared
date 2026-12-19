@@ -12,6 +12,7 @@ import io.github.excusemi.pulsesquared.routine.model.Group
 import io.github.excusemi.pulsesquared.routine.model.Option
 import io.github.excusemi.pulsesquared.routine.model.ParamSpec
 import io.github.excusemi.pulsesquared.routine.model.ParamType
+import io.github.excusemi.pulsesquared.routine.model.Params
 import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.Shape
 import io.github.excusemi.pulsesquared.routine.model.StepDef
@@ -35,11 +36,15 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
 
     fun triggers(): List<TriggerDef> = listOf(
         TriggerDef(CAL_EVENT, w(R.string.rt_t_cal_event), w(R.string.rt_t_cal_event_s), Group.AGENDA, Shape.MOMENT, lead = BEFORE, lateMinutes = 10,
+            dayTime = DAY_TIME,
             params = listOf(
                 calendars(),
                 p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, BuiltinFeeds.MAX_LEAD_MIN, multi = true, lead = true), default = Arg.Ids(listOf("10"))),
                 p(KINDS, R.string.rt_p_kinds, ParamType.Enum(listOf(Option(TIMED, w(R.string.rt_p_kind_timed)), Option(ALL_DAY, w(R.string.rt_p_kind_all_day))), multi = true),
                     required = false, default = Arg.Ids(listOf(TIMED))),
+                // Shown only with all-day events picked ([shownParams]); unset in older routines: 09:00.
+                p(DAY_TIME, R.string.rt_p_all_day_time, ParamType.Time, required = false, default = Arg.Scalar(DAY_TIME_DEFAULT))
+                    .copy(help = w(R.string.rt_p_all_day_time_help)),
                 p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false).copy(help = w(R.string.rt_p_skip_words_help)),
             ),
             values = listOf(v("title", R.string.rt_v_event_title), v("time", R.string.rt_v_time, ValueType.TIME), v("end", R.string.rt_v_end, ValueType.TIME),
@@ -47,15 +52,15 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         // Its moments are the routines' own times: a time changed is an edit, which takes nothing off the watch.
         TriggerDef(TIME_AT, w(R.string.rt_t_time_at), w(R.string.rt_t_time_at_s), Group.OTHER, Shape.MOMENT, lateMinutes = 10, retracts = false,
             params = listOf(p(TIME, R.string.rt_p_time, ParamType.Time), p(DAYS, R.string.rt_p_days, days, default = allDays))),
-        TriggerDef(ARRIVED, w(R.string.rt_t_arrived), w(R.string.rt_t_arrived_s), Group.PLACES, Shape.EVENT, params = listOf(places()),
+        TriggerDef(ARRIVED, w(R.string.rt_t_arrived), w(R.string.rt_t_arrived_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = LEFT,
             values = listOf(v("place", R.string.rt_v_place))),
-        TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, params = listOf(places()),
+        TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = ARRIVED,
             values = listOf(v("place", R.string.rt_v_place))),
-        TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true),
-        TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true),
+        TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = DISCONNECTED),
+        TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = CONNECTED),
         TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true),
-        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT),
-        TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT),
+        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, endedBy = WOKE_UP),
+        TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT, endedBy = FELL_ASLEEP),
         TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(AWAKE_MISSED, w(R.string.rt_t_awake_missed), w(R.string.rt_t_awake_missed_s), Group.SLEEP, Shape.EVENT),
@@ -84,7 +89,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
     )
 
     /** [facts]: the providers' yes/no facts (key to name), each a condition of its own and a trigger's choice. */
-    fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT, params = listOf(
+    fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT,
+        endedBy = FACT, endedByFlip = TO, params = listOf(
         p(FACT_PARAM, R.string.rt_p_fact, ParamType.Enum(facts)),
         p(TO, R.string.rt_p_turns, ParamType.Enum(listOf(Option(ON, w(R.string.rt_p_fact_on)), Option(OFF, w(R.string.rt_p_fact_off)))), default = Arg.Ids(listOf(ON))),
     ))
@@ -254,7 +260,16 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val KINDS = "kinds"
         const val TIMED = "timed"
         const val ALL_DAY = "all_day"
+        /** The rows a call shows: an all-day event's time only with all-day events picked. Pure. */
+        fun shownParams(call: Call, params: List<ParamSpec>): List<ParamSpec> {
+            if (call.key != CAL_EVENT) return params
+            val kinds = params.firstOrNull { it.id == KINDS }?.let { Params.ids(Params.of(call, it)) }.orEmpty()
+            return params.filter { it.id != DAY_TIME || ALL_DAY in kinds }
+        }
         const val SKIP_WORDS = "skip_words"
+        /** An all-day event's time of day ([TriggerDef.dayTime]). */
+        const val DAY_TIME = "day_time"
+        const val DAY_TIME_DEFAULT = "09:00"
         const val TIME = "time"
         const val DAYS = "days"
         const val PLACES = "places"

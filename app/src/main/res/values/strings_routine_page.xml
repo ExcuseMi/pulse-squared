@@ -47,6 +47,10 @@
     <string name="rp_add_condition">Add a condition</string>
     <string name="rp_add_step">Add a step</string>
     <string name="rp_otherwise">If a condition is not met</string>
+    <plurals name="rp_otherwise_wait_start">
+        <item quantity="one">Do it later, once all are met (until it is over again, %1$d hour at most)</item>
+        <item quantity="other">Do it later, once all are met (until it is over again, %1$d hours at most)</item>
+    </plurals>
     <plurals name="rp_otherwise_wait_h">
         <item quantity="one">Do it later, once all are met (%1$d hour at most)</item>
         <item quantity="other">Do it later, once all are met (%1$d hours at most)</item>
@@ -155,7 +159,7 @@
 
     <string name="rp_ideas_title">Ideas for routines</string>
     <string name="rp_ideas_for">What %1$s can do for you</string>
-    <string name="rp_idea_made">You already have one</string>
+    <string name="rp_idea_made">You already have one: a tap opens it</string>
     <plurals name="rp_ideas_n">
         <item quantity="one">%1$d ready-made routine</item>
         <item quantity="other">%1$d ready-made routines</item>

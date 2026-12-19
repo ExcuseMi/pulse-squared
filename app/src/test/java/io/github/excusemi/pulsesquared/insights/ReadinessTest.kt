@@ -123,8 +123,13 @@ class ReadinessTest {
         assertEquals(Drag.HEAVY_DAY, heavy.drag)
     }
 
-    @Test fun theUsualIsTheMedianKeptWithinSixToNineHours() {
-        assertEquals(360, score(before(today, total = 300) + night(today, total = 300)).usualMin)
+    @Test fun theUsualShownIsTheOwnMedianTheScoreKeepsItWithinSixToNineHours() {
+        // 5 h every night: the why line says 5 h, the score measures against 6 h (asleep 5 h is below it).
+        val short = score(before(today, total = 300) + night(today, total = 300))
+        assertEquals(300, short.usualMin)
+        val sixHours = score(before(today, total = 360) + night(today, total = 300))
+        assertEquals(360, sixHours.usualMin)
+        assertEquals(sixHours.score, short.score)
         assertEquals(450, Readiness.median(listOf(400, 450, 500)))
         assertEquals(425, Readiness.median(listOf(400, 450)))
     }

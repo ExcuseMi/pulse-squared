@@ -35,6 +35,9 @@ object WatchRoles {
     /** The stored name of a watch (its model decides what it can do); set at [load], tests set their own. */
     @Volatile var nameOf: (String) -> String? = { null }
 
+    /** The addresses of every known watch (for [WatchLabel.named]); set at [load], tests set their own. */
+    @Volatile var addresses: () -> Collection<String> = { emptyList() }
+
     /**
      * The model of a watch whose stored name is missing: its link's own while it has one, else the name kept at its
      * last connection ([io.github.excusemi.pulsesquared.watchvalues.ModelCaps]); set at [load], tests set their own.
@@ -48,6 +51,7 @@ object WatchRoles {
     fun load(context: Context) {
         val app = context.applicationContext
         nameOf = { address -> runCatching { LocalDataStorage.getDeviceName(app, address) ?: LocalDataStorage.getDeviceName(app, address.uppercase()) }.getOrNull() }
+        addresses = { runCatching { LocalDataStorage.getDeviceAddresses(app) }.getOrDefault(emptyList()) }
         _stored.value = LocalDataStorage.getDeviceAddresses(context).mapNotNull { address ->
             val a = address.uppercase()
             Role.entries.firstOrNull { it.stored == LocalDataStorage.get(context, PREFIX + a) }?.let { a to it }
@@ -113,7 +117,7 @@ object WatchRoles {
         val before = of(a)
         _stored.value = _stored.value + (a to role)
         LocalDataStorage.putAndWait(context, PREFIX + a, role.stored)
-        if (before != of(a)) AppLog.log(LogSource.App, "Watch role: $a ${describe(a)} (was ${before.text()})")
+        if (before != of(a)) AppLog.log(LogSource.App, "Watch role: ${WatchLabel.of(a)} ${describe(a)} (was ${before.text()})")
     }
 
     suspend fun forget(context: Context, address: String) {
@@ -127,6 +131,7 @@ object WatchRoles {
     internal fun resetForTest(vararg roles: Pair<String, Role>) {
         _stored.value = roles.associate { it.first.uppercase() to it.second }
         nameOf = { null }
+        addresses = { emptyList() }
         modelOf = { null }
         canKeep = { name -> runCatching { org.avmedia.gshockapi.WatchInfo.keepsConnection(name) }.getOrDefault(false) }
     }

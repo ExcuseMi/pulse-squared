@@ -188,7 +188,7 @@ class RoutineEditorUxTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun eventRowTurnsAroundAndRemoves() {
         page(f.calendar.copy(conditions = listOf(ConditionCall(Call(B.DRIVING)), ConditionCall(Call(B.DND)))))
         composeRule.onNodeWithTag(ROUTINE_CONDITION_TAG + "0").performClick()
-        composeRule.onNodeWithText("Ik rijd niet").performClick()
+        composeRule.onNodeWithText("Je rijdt niet").performClick()
         composeRule.waitForIdle()
         assertEquals(true, routine.conditions[0].not)
         composeRule.onNodeWithTag(ROUTINE_CONDITION_REMOVE_TAG + "1").performClick()
@@ -337,12 +337,12 @@ class RoutineEditorUxTest : ScreenshotTest() {
 
     // --- Review round
 
-    /** The two-way picks read as their rows do (ik), not as the While editor (je). */
+    /** The two-way picks read as their rows do, in the one voice of both editors (je). */
     @Test @Config(qualifiers = "+nl") fun eventTwoWayPicksReadAsTheirRows() {
         val items = eventItems().associateBy { it.id }
-        assertEquals("Ik slaap", items.getValue(B.ASLEEP).title)
-        assertEquals("Ik slaap niet", items.getValue(B.ASLEEP + NOT_SUFFIX).title)
-        assertEquals("Ik rijd niet", items.getValue(B.DRIVING + NOT_SUFFIX).title)
+        assertEquals("Je slaapt", items.getValue(B.ASLEEP).title)
+        assertEquals("Je slaapt niet", items.getValue(B.ASLEEP + NOT_SUFFIX).title)
+        assertEquals("Je rijdt niet", items.getValue(B.DRIVING + NOT_SUFFIX).title)
         assertEquals("De uren van de slaapmeting (pagina Slaap)", items.getValue(B.NIGHT).subtitle)
         assertTrue("the While name finds it too", Picker.search(eventItems(), "wakker").any { it.id == B.ASLEEP + NOT_SUFFIX })
     }
@@ -371,7 +371,7 @@ class RoutineEditorUxTest : ScreenshotTest() {
         page(f.calendar.copy(conditions = listOf(ConditionCall(Call(B.HOLIDAY)), ConditionCall(Call(B.DARK)))))
         composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CONDITION_TURN_TAG + "1").assertDoesNotExist()
         composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CONDITION_TURN_TAG + "0").performClick()
-        composeRule.onNodeWithText("Ik ben niet op vakantie").performClick()
+        composeRule.onNodeWithText("Je bent niet op vakantie").performClick()
         composeRule.waitForIdle()
         assertEquals(true, routine.conditions[0].not)
     }

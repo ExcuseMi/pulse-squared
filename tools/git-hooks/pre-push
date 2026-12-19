@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Refuses a push to the public repo (ExcuseMi/pulse-squared) that would carry private history (commits it does not have).
+#
+# The public repo gets one snapshot commit at a time: `git commit-tree` of main's tree with ONE parent, the public
+# branch's tip (public/testing or public/main), and a neutral message ("Pulse Squared 0.1.N"). So a push to it may only:
+#   - move a branch by exactly one new commit whose only parent is that branch's tip on the public repo, or
+#   - send refs (a tag, a new branch) that point at commits the public repo has already.
+# Any other new commit (a private commit, a merge, two commits at once) is refused, as is a commit message with an
+# attribution line. Pushes to other remotes pass untouched.
+#
+# Install once per clone (all worktrees share it):
+#   ln -sf ../../tools/git-hooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"
+# Self test: tools/git-hooks/pre-push-selftest.sh
+set -uo pipefail
+
+remote="${1:-}"; url="${2:-}"
+public_url_re='github\.com[:/]ExcuseMi/pulse-squared(\.git)?/?$'
+[[ "$remote" == "public" || "$url" =~ $public_url_re ]] || exit 0
+
+zero="0000000000000000000000000000000000000000"
+die() { echo "pre-push: refused for the public repo: $*" >&2; exit 1; }
+
+# Commits the public repo has, as last fetched (remote-tracking refs of this remote).
+known=(--remotes="$remote")
+[[ "$remote" == "public" ]] || known+=(--remotes=public)
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [[ -z "${local_ref:-}" ]] && continue
+    # A deletion sends no history.
+    [[ "$local_sha" == "$zero" ]] && continue
+    commit="$(git rev-parse --verify --quiet "$local_sha^{commit}")" || die "$local_ref is not a commit"
+    # The public branch moved since the last fetch: the commits it has are not known here, so what is new cannot be
+    # told apart from private history. Fetch first, then make the snapshot on the new tip.
+    if [[ "$remote_sha" != "$zero" ]]; then
+        if ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null || [[ -n "$(git rev-list -n 1 "$remote_sha" --not "${known[@]}" 2>/dev/null)" ]]; then
+            die "the tracking of $remote_ref is stale (the public repo is at $remote_sha): run git fetch $remote, then make the snapshot on its new tip"
+        fi
+    fi
+    new="$(git rev-list "$commit" --not "${known[@]}" 2>/dev/null)" || die "could not list the commits of $local_ref"
+    [[ -z "$new" ]] && continue
+    count="$(printf '%s\n' "$new" | wc -l)"
+    [[ "$count" -eq 1 ]] || die "$local_ref brings $count commits the public repo does not have (one snapshot at a time; is this private history?)"
+    [[ "$remote_ref" == refs/heads/* ]] || die "$remote_ref is not a branch: a tag may only point at a commit already public"
+    [[ "$remote_sha" != "$zero" ]] || die "a new branch $remote_ref may only point at a commit already public"
+    parents="$(git rev-list --parents -n 1 "$commit" | cut -d' ' -f2-)"
+    [[ "$parents" == "$remote_sha" ]] || die "$commit's parent is not the tip of $remote_ref ($remote_sha): a snapshot has exactly that one parent"
+    if git log -1 --format=%B "$commit" | grep -qiE '^(co-authored-by|claude-session):|generated with \[?claude|noreply@anthropic\.com'; then
+        die "$commit's message holds an attribution line"
+    fi
+done
+exit 0

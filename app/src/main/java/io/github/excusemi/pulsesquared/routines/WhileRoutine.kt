@@ -237,8 +237,8 @@ class WhileStore(private val watches: WatchStore) {
                     val o = e.asJsonObject
                     val cases = ValueRulesCodec.decode(o.get("cases").asString, ::decodeValues) ?: return@runCatching null
                     WhileRoutine(o.get("id").asString, o.get("name")?.asString.orEmpty(), o.getAsJsonArray("sets").map { it.asString }, cases,
-                        // Kept without its switch (written before it had one): on, so it keeps working.
-                        o.get("on")?.asBoolean ?: true, o.get("onlyWorn")?.asBoolean ?: true)
+                        // Kept without its switch (hand-made, or written before it had one): off, as new things start.
+                        o.get("on")?.asBoolean ?: false, o.get("onlyWorn")?.asBoolean ?: true)
                 }.getOrNull()
             }.distinctBy { it.id }
         }

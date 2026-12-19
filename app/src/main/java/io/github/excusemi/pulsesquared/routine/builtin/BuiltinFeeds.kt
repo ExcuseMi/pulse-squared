@@ -31,7 +31,7 @@ object BuiltinFeeds {
 
     /**
      * Each event as a moment: its key the calendar and the event's id, its instant the start (an all-day event's
-     * day at midnight in [zone]), tagged with its calendar and kind. One moment per event: two at the same minute give
+     * day at midnight in [zone], a whole day the routine's time of day places), tagged with its calendar and kind. One moment per event: two at the same minute give
      * one message each.
      */
     fun calendar(events: List<CalEvent>, zone: ZoneId): List<Moment> = events.map { e ->
@@ -48,6 +48,7 @@ object BuiltinFeeds {
                 if (e.location.isNotBlank()) put("location", e.location)
                 put("calendar", e.calendar)
             },
+            wholeDay = e.allDay,
         )
     }
 

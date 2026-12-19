@@ -205,7 +205,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 val part = Part.Condition(i)
                 add @Composable {
                     val dark = c.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DARK
-                    // A tap on the words (not a chip): the condition's two ways to choose from ("I am asleep", "I am not asleep").
+                    // A tap on the words (not a chip): the condition's two ways to choose from ("You are asleep", "You are not asleep").
                     Row(Modifier.testTag(ROUTINE_CONDITION_TAG + i).then(if (d == null || dark) Modifier else Modifier.clickable { turning = i }),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -501,7 +501,7 @@ fun conditionItems(c: io.github.excusemi.pulsesquared.routine.model.ConditionDef
         }
         two != null -> listOf(false, true).map { not ->
             val mode = if (not) io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN else io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN
-            // Named as its row will read ("I am not asleep"); the While editor's name ("Awake") found too.
+            // Named as its row will read ("You are not asleep"); the While editor's name ("Awake") found too.
             PickItem(if (not) c.key + NOT_SUFFIX else c.key, c.line(not), null,
                 group = group, groupName = groupName, keywords = Picker.keywords(listOf(c.name, say.text(io.github.excusemi.pulsesquared.conditions.pickTitle(two, mode))) + extra))
         }
@@ -592,7 +592,7 @@ private fun Chip(text: String, bad: Boolean, modifier: Modifier = Modifier, icon
 private fun extraRows(params: List<ParamSpec>, sentence: String, call: Call, part: Part, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
     onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit): List<@Composable () -> Unit> {
     val named = Sentence.params(sentence)
-    return params.filter { it.id !in named }.map { p -> @Composable { ParamRow(p, call, ArgPath(part, p.id), problems, say, onPick, onSet = onSet) } }
+    return io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.shownParams(call, params.filter { it.id !in named }).map { p -> @Composable { ParamRow(p, call, ArgPath(part, p.id), problems, say, onPick, onSet = onSet) } }
 }
 
 /** How long "Do it later" waits for the conditions, as the engine has it for [trigger]. */
@@ -605,6 +605,8 @@ sealed interface WaitLimit {
     data class Hours(val hours: Int) : WaitLimit
     /** A plugin's start: its own deadline when it gives one, else 12 h; not known here. */
     data object WhileItHolds : WaitLimit
+    /** While what started it still holds (not left again), at most this many hours ([TriggerDef.endedBy]). */
+    data class WhileStartHolds(val hours: Int) : WaitLimit
 
     companion object {
         private const val HOUR_MS = 3_600_000L
@@ -612,6 +614,8 @@ sealed interface WaitLimit {
         fun of(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): WaitLimit = when {
             trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MOMENT -> Moment
             trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MIRROR -> Notification
+            trigger?.endedBy != null ->
+                WhileStartHolds((io.github.excusemi.pulsesquared.routine.engine.RoutineEngine.EVENT_WAIT_MS / HOUR_MS).toInt())
             trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NTFY ->
                 Hours((io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.DEADLINE_MS / HOUR_MS).toInt())
             trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.EMAIL ->
@@ -630,6 +634,7 @@ internal fun otherwiseWaitText(trigger: io.github.excusemi.pulsesquared.routine.
     WaitLimit.Notification -> stringResource(R.string.rp_otherwise_wait_mirror)
     is WaitLimit.Hours -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_h, w.hours, w.hours)
     WaitLimit.WhileItHolds -> stringResource(R.string.rp_otherwise_wait_plugin)
+    is WaitLimit.WhileStartHolds -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_start, w.hours, w.hours)
 }
 
 /** The quiet line under a trigger that says how often it fires. */

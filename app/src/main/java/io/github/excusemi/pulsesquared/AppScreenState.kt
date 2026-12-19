@@ -120,6 +120,8 @@ class AppScreenState @Inject constructor(
     private data class PinInput(val session: SessionState, val waiting: String?, val screen: AppScreen, val inFront: Boolean, val opened: String?)
 
     private fun pin(session: SessionState, screen: AppScreen, inFront: Boolean, opened: String?) {
+        // The watch opened at the app's start (OpenedWatch.openAtStart) is this class's own auto-open from now on.
+        OpenedWatch.takeStartPin(opened)?.let { pinned = it }
         if (opened == null || !OpenOnConnect.sameAddress(opened, pinned)) pinned = null
         val held = pinned
         val pinnedActive = held != null && sessionManager.sessionOf(held)?.isActive == true

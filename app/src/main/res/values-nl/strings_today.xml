@@ -70,7 +70,7 @@
     <string name="today_face_pin_hour">1 uur</string>
     <string name="today_face_pin_3h">3 uur</string>
     <string name="today_face_pin_today">De rest van vandaag</string>
-    <string name="today_face_pin_unpinned">Tot ik ze losmaak</string>
+    <string name="today_face_pin_unpinned">Tot je ze losmaakt</string>
     <string name="today_alarm">Wekker %1$s</string>
     <string name="today_alarm_next">volgende wekker %1$s</string>
     <string name="today_alarm_none_after">geen wekker</string>

@@ -28,7 +28,9 @@ class FixedPortsWriterTest {
         val frames = mutableMapOf(2 to byteArrayOf(0x2E, 2, 0, 17, 0, 0, 0, 0)).apply {
             for (n in 1..3) put(TideUserPointCodec.unit(n), byteArrayOf(0x2E, TideUserPointCodec.unit(n).toByte()) + TideUserPointCodec.encode(TideUserPointCodec.FACTORY)!!)
         }
+        val reads = mutableListOf<Int>()
         override fun sendRequest(bytes: ByteArray) {
+            if (bytes.size == 2 && bytes[0] == 0x2E.toByte()) reads += bytes[1].toInt()
             if (bytes.size == 2 && bytes[0] == 0x2E.toByte()) frames[bytes[1].toInt()]?.let { f -> TestWatchLink.link.rawSettings.offer(f.joinToString(" ", "0x") { "%02X".format(it) }) }
         }
         override fun sendPacket(packet: IntArray) = Unit
@@ -140,6 +142,19 @@ class FixedPortsWriterTest {
         log.clear()
         assertNull(writer.refreshOnConnect())
         assertEquals(emptyList<String>(), log)
+    }
+
+    @Test fun automaticReadsNothingAtNight() = runBlocking {
+        writer.here = { nearOostende }
+        sender.send(oostende, auto = true)
+        log.clear(); watch.reads.clear()
+        night = true
+        assertNull(writer.refreshOnConnect())
+        assertEquals("the tide setting (2E 02) is not read at night", emptyList<Int>(), watch.reads)
+        assertEquals(emptyList<String>(), log)
+        night = false
+        assertTrue(writer.refreshOnConnect() != null)
+        assertTrue("the morning's writes: $log", "2E 03" in log)
     }
 
     @Test fun automaticWritesTheNextThreeNearestIntoTheFreeOwnPoints() = runBlocking {

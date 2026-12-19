@@ -38,6 +38,18 @@ class WindowAwakeTest {
         assertTrue(wm.sign(early, min(-20), strong = true, kind = SignKind.PHONE_USE).wake.state is WakeState.Early)
     }
 
+    /** 02-M4: the phone used once in the window is one kind of sign: the alarm still rings; other awake signs stand it down. */
+    @Test fun thePhoneUsedOnceIsOneKindOnly() {
+        assertEquals(SignKind.PHONE_USE, WakeSigns.awakeKind(AwakeSigns.BASIS_PHONE_USED))
+        assertEquals(SignKind.AWAKE, WakeSigns.awakeKind(AwakeSigns.BASIS_NIGHT_READ))
+        assertEquals(SignKind.AWAKE, WakeSigns.awakeKind(SleepDetector.BASIS_SEGMENT))
+        val wm = WakeUpMachine(snoozes = 1, watchFirst = true) { proof }
+        val early = wm.window(Wake(), alarm, min(-30)).wake
+        val used = wm.sign(early, min(-25), strong = true, kind = WakeSigns.awakeKind(AwakeSigns.BASIS_PHONE_USED)).wake
+        assertTrue(used.state is WakeState.Early)
+        assertTrue("the alarm rings at its time", wm.fire(used, alarm, alarm).wake.state !is WakeState.Checking)
+    }
+
     @Test fun theLineNamesTheSign() {
         val calls = mutableListOf<String>()
         val port = object : WakeUpController.Port {

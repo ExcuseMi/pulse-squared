@@ -66,6 +66,12 @@ object SyncVisits {
         /** The health read, run as the watch's own work; the line of what it read. */
         suspend fun health(): String
 
+        /** Whether the quiet night holds for the watch: the visit then reads its LifeLog only ([lifeLog]). */
+        fun quietNight(): Boolean = false
+
+        /** The LifeLog read alone (the quiet night's visit); the line of what it read. */
+        suspend fun lifeLog(): String = health()
+
         /** The waiting setting changes written; the line of what was written. */
         suspend fun settings(): String
 
@@ -171,7 +177,9 @@ object SyncVisits {
         val started = now()
         lastStart[a] = started
         recordSync(a, started)
-        val who = "$name ($a)"
+        // The watch by its name, never its Bluetooth address.
+        val who = io.github.excusemi.pulsesquared.session.WatchLabel.named(a)
+            ?: name.takeIf { it.isNotBlank() && !it.equals(a, ignoreCase = true) } ?: io.github.excusemi.pulsesquared.session.WatchLabel.unnamed(a)
         log("Sync visit: $who started by ${kind.text}; its time as the link's setup decided")
         var reason = "done"
         try {
@@ -185,8 +193,14 @@ object SyncVisits {
                     }
                     else -> Unit
                 }
-                log("Sync visit: $who battery: ${step { steps.battery() }}")
-                log("Sync visit: $who health read: ${step { steps.health() }}")
+                // In the quiet night only the LifeLog is read, as the watch's own app does; the rest waits for a day visit.
+                if (runCatching { steps.quietNight() }.getOrDefault(false)) {
+                    log("Sync visit: $who battery: not read in the quiet night")
+                    log("Sync visit: $who health read (the quiet night, the LifeLog only): ${step { steps.lifeLog() }}")
+                } else {
+                    log("Sync visit: $who battery: ${step { steps.battery() }}")
+                    log("Sync visit: $who health read: ${step { steps.health() }}")
+                }
                 if (!steps.connected()) { reason = DROPPED; return@withTimeoutOrNull true }
                 log("Sync visit: $who settings: ${step { steps.settings() }}")
                 true

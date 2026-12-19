@@ -86,7 +86,7 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
                     ids.forEach { (address, id) ->
                         val ok = hub.deleteBuzz(address, id, reason)
                         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-                            "${reason.replaceFirstChar { it.uppercase() }} on $address ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
+                            "${reason.replaceFirstChar { it.uppercase() }} on ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
                     }
                 },
             )
@@ -125,6 +125,13 @@ object WakeSigns {
                 io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_HEART_RATE -> "the phone's sleep detection"
                 else -> "the phone's sleep state"
             })
+
+    /**
+     * The kind of a SLEEP_STOPPED's sign in the early window: the phone used once is one kind of sign and waits for a
+     * second (the alarm still rings); any other basis is known awake, up on its own.
+     */
+    fun awakeKind(basis: String?): SignKind =
+        if (basis == io.github.excusemi.pulsesquared.phoneevents.AwakeSigns.BASIS_PHONE_USED) SignKind.PHONE_USE else SignKind.AWAKE
 
     /** The sign of being up already as for skipping the alarm ([AlarmSkip.up]): awake since [woke]. */
     fun upWhat(woke: String): String = "up already: awake since $woke, the night over or active since"

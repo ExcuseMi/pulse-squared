@@ -169,6 +169,8 @@ class FixedPortsWriter @Inject constructor(
     suspend fun refreshOnConnect(): String? = when (mode()) {
         TideMode.FIXED -> refreshIfDue(port.stations())
         TideMode.AUTOMATIC -> {
+            // Not read at night either: the setting (2E 02) is read with the morning's write, after the quiet night.
+            if (nightHolds(auto = true)) return null
             val setting = port.readSetting()
             if (!FixedPorts.autoActive(TideMode.AUTOMATIC, setting, port.sent(), written())) null
             else autoPointsIfDue(here(), port.stations(), setting)

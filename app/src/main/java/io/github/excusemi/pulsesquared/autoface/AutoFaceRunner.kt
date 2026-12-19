@@ -376,10 +376,17 @@ object AutoFaceRunner {
             val base = runCatching { io.github.excusemi.pulsesquared.conditions.LiveConditions(context, SmartAlarmRunner.live.orEmpty()).snapshot() }
                 .getOrElse { io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot(java.time.LocalDateTime.now()) }
             val skip = routine(context)?.waiting.orEmpty()
-            val plan = FaceRulesPlan.step(rules, before, input, zone, base, Capabilities.TIDE_FACE in caps, skip = skip)
+            // A sleep of this night known to the phone (ThisNight, as the routines' "after waking up" reads it: segments
+            // too, the night window first, no nap by day), or the wake-up alarm stopped since 05:00. Awake all night: none.
+            val slept = Events.events.value.let { ev ->
+                io.github.excusemi.pulsesquared.conditions.ThisNight.slept(io.github.excusemi.pulsesquared.conditions.ThisNight.phoneSleep(ev),
+                    io.github.excusemi.pulsesquared.conditions.ThisNight.alarmProofs(ev),
+                    runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull(), input.at, zone)
+            }
+            val plan = FaceRulesPlan.step(rules, before, input, zone, base, Capabilities.TIDE_FACE in caps, skip = skip, slept = slept)
             // A health read that moves the steps or brings a night: what the rules saw and what they did, so a missed switch shows in the log.
             if (input is AutoFaceInput.Values && (input.steps != before.steps || (input.sleepDate != null && input.sleepDate != before.sleepDate))) {
-                AppLog.log(LogSource.App, "Automatic watch face: steps ${before.steps}->${input.steps}, night ${FaceFacts.nightWords(input.sleepDate ?: before.sleepDate, before.sleepBefore)}, " +
+                AppLog.log(LogSource.App, "Automatic watch face: steps ${before.steps}->${input.steps}, night ${FaceFacts.nightWords(input.sleepDate ?: before.sleepDate, before.sleepBefore)}, this night ${io.github.excusemi.pulsesquared.conditions.ThisNight.evening(input.at, zone)} (slept $slept), " +
                     "woke ${plan.state.wokeUpAt != 0L}, worn ${FaceFacts.worn(plan.state, input.at)}, watch ${shown.face}/${shown.item}: " +
                     (plan.show?.let { "${it.face} ${it.item.orEmpty()} (${caseWhy(context, plan, rules, before.winnerRule)})" } ?: noChange(context)))
             } else if (plan.show != null) {

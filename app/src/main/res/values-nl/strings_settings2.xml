@@ -28,7 +28,6 @@
     <string name="conn_reason_on">Een vaste melding houdt de app draaiende zolang het horloge verbonden is.</string>
     <string name="conn_reason_off">Een vaste melding houdt de app draaiende. Zet ze aan als het horloge de verbinding blijft verliezen.</string>
     <string name="settings_connection">Verbinding</string>
-    <string name="settings2_details_sub">Versies van de bibliotheek en de plug-in-interface, voor een foutmelding</string>
     <string name="settings2_pn_access_off">Toegang tot meldingen staat uit: telefoonmeldingen bereiken het horloge niet. Zet ze voor deze app aan in de Android-instellingen.</string>
     <string name="holiday_title">Vakantie</string>
     <string name="holiday_off_sub">Routines met de voorwaarde Vrije dag volgen het</string>

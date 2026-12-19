@@ -123,7 +123,7 @@ class LogStoreTree(
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
         val text = if (t == null) message else "$message (${t.javaClass.simpleName})"
         val head = line(clock(), zone(), pid(), tid(), level(priority), tag ?: "PulseSquared", "")
-        text.split('\n').forEach { store.append(head + it.trimEnd('\r')) }
+        LogMask.addresses(text).split('\n').forEach { store.append(head + it.trimEnd('\r')) }
     }
 
     companion object {

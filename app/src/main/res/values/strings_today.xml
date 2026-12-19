@@ -71,7 +71,7 @@
     <string name="today_face_pin_hour">For 1 hour</string>
     <string name="today_face_pin_3h">For 3 hours</string>
     <string name="today_face_pin_today">For the rest of today</string>
-    <string name="today_face_pin_unpinned">Until I unpin it</string>
+    <string name="today_face_pin_unpinned">Until you unpin it</string>
     <string name="today_alarm">Alarm %1$s</string>
     <string name="today_alarm_next">next alarm %1$s</string>
     <string name="today_alarm_none_after">no alarm</string>

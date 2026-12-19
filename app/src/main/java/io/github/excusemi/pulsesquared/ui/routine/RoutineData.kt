@@ -118,13 +118,20 @@ object RoutineData {
         return r.id
     }
 
-    /** A routine made from [s], off, kept, its asks to be filled first on its page; its id. */
+    /**
+     * A routine made from [s], off, kept, its asks to be filled first on its page; its id. An idea already made opens
+     * the routine made from it ([Routine.origin]), never a second one.
+     */
     fun take(c: Context, s: SuggestionDef, env: RoutinePageEnv = env(c)): String {
+        made(RoutineStore.of(c).all.value, s.key)?.let { return it }
         val r = RoutineEdit.fromSuggestion(s)
         save(c, r, env)
         if (s.asks.isNotEmpty()) asks[r.id] = s.asks
         return r.id
     }
+
+    /** The id of the routine made from the idea [key], null when none was. Pure. */
+    fun made(routines: List<io.github.excusemi.pulsesquared.routine.model.Routine>, key: String): String? = routines.firstOrNull { it.origin == key }?.id
 
     /**
      * The routine of the idea "Phone notifications on the watch": the one taken from it before, else a new one taken

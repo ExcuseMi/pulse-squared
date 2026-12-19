@@ -128,7 +128,7 @@ class SessionManager @Inject constructor(
         if (next === current) return
         _currentSession.value = next
         val key = next?.let(::addressOf)
-        AppLog.log(LogSource.App, "Focus: ${next?.state?.value?.watch?.name?.ifBlank { null } ?: key ?: "no watch"}" + (key?.let { " ($it)" }.orEmpty()))
+        AppLog.log(LogSource.App, "Focus: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(key, next?.state?.value?.watch?.name) ?: "no watch"}")
     }
 
     init {

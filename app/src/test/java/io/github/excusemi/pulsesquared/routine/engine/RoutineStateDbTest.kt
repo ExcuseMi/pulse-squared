@@ -37,6 +37,13 @@ class RoutineStateDbTest {
         assertEquals(moved, db.occurrence(moved.id))
     }
 
+    @Test fun theFiringWatchIsKeptApartFromTheValues() {
+        val w = o.copy(firedBy = "AA:00:00:00:00:01")
+        db.put(w)
+        assertEquals(w, db.occurrence(w.id))
+        assertEquals(mapOf("start" to "1"), db.occurrence(w.id)?.values)
+    }
+
     @Test fun runsMessagesFeeds() {
         db.addRun(Run("n1", "r1", "all", t0, "occ", RunEnd.HELD, Part.Condition(1), "condition:app:sleep/asleep"))
         db.addRun(Run("n2", "r1", "all", t0 + 1, "occ", RunEnd.FIRED, null, "", listOf(StepRecord("s1", true, "sent", 7), StepRecord("s2", null, "not_run")), mapOf("a" to "b")))

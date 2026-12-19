@@ -127,7 +127,7 @@
     <string name="wakeup_turn_off_hold">Hold 5 s to turn the alarm off</string>
     <string name="wakeup_awake_check">Awake check</string>
     <string name="wakeup_awake_check_sub">An hour after it: asks if you are awake, rings again without an answer</string>
-    <string name="wakeup_also_when_up">Also when I\'m already up</string>
+    <string name="wakeup_also_when_up">Also when you\'re already up</string>
     <string name="wakeup_also_when_up_sub">Otherwise it skips this alarm when you are already out of bed</string>
     <string name="wakeup_up_in_window_title">Alarm of %1$s will not ring</string>
     <string name="wakeup_up_in_window_text">You were up at %1$s, before the alarm.</string>

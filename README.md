@@ -2,9 +2,9 @@
 
 # Pulse Squared
 
-Android app for G-Shock H5600 watches: health data, workouts, sleep, routines and watch settings.
+Android app for G-Shock H5600 watches: health data, workouts, sleep, a wake-up alarm, phone notifications on the watch, routines and watch settings. In English and Dutch.
 
-**Watches:** DW-H5600, GBX-H5600, GM-H5600. Other models are refused.
+**Watches:** DW-H5600, GBX-H5600, GM-H5600. The DW-GH5600 is not supported yet. For other models use the app this one started from (see [Credits and licence](#credits-and-licence)).
 
 **Status:** made for my own watch and shared as is. Things may still change between versions. No support, no feature
 requests. Found a bug? Report it in
@@ -58,24 +58,25 @@ proximity sensor.
   app. On some phones Play Protect blocks an APK opened from the browser; the guide has the ways around it.
 
 Each release has two APKs with the same key, so you can switch without reinstalling:
-- `pulse-squared-<version>.apk`: with the built-in updater (checks GitHub releases, installs on one tap in
-  App settings > About) and Google Play services.
+- `pulse-squared-<version>.apk`: with the built-in updater (checks GitHub releases at start, every 6 hours and
+  when you open the app, downloads by itself, installs only when you tap Install update in App settings > About) and
+  Google Play services.
 - `pulse-squared-<version>-foss.apk`: free software only. No built-in updater, so update it with Obtainium. Phone
   location comes from Android itself; driving is Android Auto only and sleep detection is not in it.
 
 Signing certificate SHA-256: `eec0c753e1e40a4ed27792936e7056b065db3d8d4c5948c6eed0c4ce9c9cc353`
 ([how to check](docs/INSTALL.md#check-that-the-apk-is-genuine)). The `testing` pre-release has the same package name
-and key, so it installs over a release.
+and key, so it installs over a release. The testing build updates itself over Wi-Fi only.
 
 ## Privacy
 No analytics, no crash reporting, no account. Health data stays on the phone and the watch. Android's own backup
 copies the app's data, the health history included, to your Google account when you have that backup on; passwords and
 tokens are left out. The public build contacts:
-- GitHub: updates, the plugin list, a check for newer watch definitions.
+- GitHub: updates (standard APK) and the plugin list.
 - Open-Meteo: tide, surf and wind, with your position rounded to about 1 km, and the place name you type when you
   search a place. Only when those are on.
 - OpenStreetMap: map tiles for workout routes and place maps.
-- Time servers (time.cloudflare.com, time.google.com, pool.ntp.org): the watch's time.
+- Time servers (time.cloudflare.com, time.google.com, pool.ntp.org, or a time server you enter): the watch's time.
 - Google Play services: location and activity for phone events (not in the foss APK).
 - Android's place lookup (Geocoder, on most phones a Google service): an address you type for Home or an area, the
   town for `{near}` and where the watch was last seen.
@@ -85,14 +86,14 @@ tokens are left out. The public build contacts:
 Permissions:
 - Bluetooth and companion device: find the watch and stay connected.
 - Notifications and notification access: the connection notice, phone notifications to the watch.
-- Location: tide and surf where you are, sunrise and sunset, where the watch was last seen. Precise and "all the
+- Location: on Android 11 and older also to find the watch over Bluetooth; tide and surf where you are, sunrise and sunset, where the watch was last seen. Precise and "all the
   time" are needed only for the phone's GPS during a workout (the watch can start one while the app is closed) and
   for Home and places (off by default).
 - Physical activity: driving and sleep detection (off by default), steps for the wake-up alarm's proof.
 - Calendar: only when you share a calendar.
 - SMS: only when a routine sends a message by SMS.
 - Camera: only for Watch button > Take a photo.
-- Alarms, exact alarms and full screen: the wake-up alarm and reminders.
+- Exact alarms: the wake-up alarm and reminders on the minute. Full screen: the wake-up alarm over the lock screen.
 - Health Connect: only when you turn on that plugin.
 - Battery unrestricted: keeps phone GPS workouts and the watch link running with the screen off; offered during a
   phone GPS workout and on the Permissions page.
@@ -105,8 +106,10 @@ Permissions:
 - Do Not Disturb access: in the manifest but never asked. The app only reads whether Do Not Disturb is on, which
   needs no grant.
 
-While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
+While the watch shows a measurement or exercise screen, the app waits with reads, setting changes and time sync;
 notifications still go through.
+
+At night the app leaves the watch's sleep settings alone until the night is read, so the sleep record is not disturbed.
 
 More: [Data and privacy](docs/FEATURES.md#data-and-privacy), [privacy policy](docs/privacy.md).
 
@@ -136,3 +139,8 @@ default). It is for testers and may break; it is published only as the rolling p
   on it). Both publish scripts refuse a debuggable APK, any key but the release key and an APK that holds a private
   value (`tools/release/release-checks.sh`).
   `app/test-debug.keystore` (password `android`) is a public throwaway key for debug builds only.
+- Public snapshots: the public repo gets one commit per snapshot (`git commit-tree` of main's tree with the public
+  branch's tip as its only parent). `tools/git-hooks/pre-push` refuses any other push to it (private history, a merge,
+  two commits at once, an attribution line); install it once per clone with
+  `ln -sf ../../tools/git-hooks/pre-push "$(git rev-parse --git-common-dir)/hooks/pre-push"`, test it with
+  `tools/git-hooks/pre-push-selftest.sh`.

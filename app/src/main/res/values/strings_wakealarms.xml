@@ -49,7 +49,7 @@
     <string name="wakealarm_name_none">None</string>
     <string name="wakealarm_rings">Rings</string>
     <string name="wakealarm_at_time">At a set time</string>
-    <string name="wakealarm_before_first">Before my first appointment</string>
+    <string name="wakealarm_before_first">Before your first appointment</string>
     <string name="wakealarm_time">Time</string>
     <string name="wakealarm_before">Before the appointment</string>
     <string name="wakealarm_before_pick">How long before</string>

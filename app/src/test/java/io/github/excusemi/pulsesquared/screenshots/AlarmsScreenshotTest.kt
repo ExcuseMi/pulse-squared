@@ -107,12 +107,12 @@ class AlarmsScreenshotTest : ScreenshotTest() {
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sheetNewDutch() = snap("wakealarm_sheet_new_nl", false) {
         SwFrame { WakeAlarmEditor(WakeAlarm("wake-4", days = WakeAlarm.WORK_DAYS, free = FreeRule(Mode.OFF)), true, ui, at("2026-11-30T07:00"), {}) }
     }
-    /** "Also when I'm already up" in its closed group, off by default. */
+    /** "Also when you're already up" in its closed group, off by default. */
     private fun openNameGroup() { composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.alarms.WAKEALARM_GROUP_UP_TAG).performScrollTo().performClick() }
     @Test fun sheetAlsoWhenUpLight() = snap("wakealarm_sheet_also_when_up", false,
-        before = { openNameGroup(); composeRule.onNodeWithText("Also when I'm already up").performScrollTo(); Unit }, content = sheetWatch)
+        before = { openNameGroup(); composeRule.onNodeWithText("Also when you're already up").performScrollTo(); Unit }, content = sheetWatch)
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sheetAlsoWhenUpDutch() = snap("wakealarm_sheet_also_when_up_nl", false,
-        before = { openNameGroup(); composeRule.onNodeWithText("Ook als ik al op ben").performScrollTo(); Unit }, content = sheetWatch)
+        before = { openNameGroup(); composeRule.onNodeWithText("Ook als je al op bent").performScrollTo(); Unit }, content = sheetWatch)
     @Test fun askLight() = snap("wakeup_awake_ask", false, content = ask)
     @Test fun askDark() = snap("wakeup_awake_ask", true, content = ask)
     @Test fun sheetApptLight() = snap("wakealarm_sheet_appointment", false, content = sheetAppt)

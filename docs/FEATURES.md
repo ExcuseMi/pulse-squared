@@ -35,8 +35,10 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Night recovery and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
 - Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
-- Quiet night: no reads, writes or time sync from the start of the night until the night is read, except an hourly
-  check of the watch's wake-up alarms.
+- Quiet night: from the start of the night until the night is read, the sleep hours and the heart rate measurement are
+  not changed automatically (a routine's change waits until morning); the time is sent only when the watch asks or the
+  time zone changes.
+- In the evening: how much sleep is left if you go to bed now.
 
 ## Routines
 <img src="gallery/routines_v2_list.png" alt="Routines" width="260">
@@ -48,13 +50,13 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Activity page: what each routine did and why.
 
 **Conditions:** between two times, days, day off, holiday, night time, asleep, after waking up, last night read,
-driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
+less sleep left than, driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
 conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colder than, windy, poor air quality, pollen
 high).
 "Only when" and "Or when" groups.
 
 **Triggers:** at a time, a calendar event (a chosen time before it starts), watch button, watch connected or
-disconnected, arrived at or left home or an area, fell asleep, woke up, little sleep left, wake-up alarm stopped, awake
+disconnected, arrived at or left home or an area, fell asleep, woke up, sleep left before your alarm, wake-up alarm stopped, awake
 check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
 plugin triggers (the Weather plugin: rain starts soon).
 
@@ -76,7 +78,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
-- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright), awake check, log of mornings.
+- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings.
 - Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
@@ -121,7 +123,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Android backup (when on) holds the health history and settings and leaves out passwords and tokens. Private
   calendar links are in it; the app drops them after a restore.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
-- Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update.
+- Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 
 ## Languages
 - English and Dutch.

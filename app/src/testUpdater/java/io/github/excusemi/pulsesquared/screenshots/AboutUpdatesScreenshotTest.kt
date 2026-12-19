@@ -64,7 +64,7 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
             top(composeRule.onNodeWithText("Check for updates")),
             top(composeRule.onNodeWithText("Install update 0.1.9")),
             top(composeRule.onNodeWithText(from)),
-            top(composeRule.onNodeWithTag("about-details")),
+            top(composeRule.onNodeWithTag("about-library")),
             top(composeRule.onNodeWithText("WATCHES")),
         )
         org.junit.Assert.assertEquals(ys.sorted(), ys)

@@ -119,6 +119,18 @@ data class TriggerDef(
     val retracts: Boolean = true,
     /** How often it fires and at what, where the sentence cannot say it ("Once a day at most"); shown under it. */
     val about: String? = null,
+    /**
+     * The time param that places a whole-day moment ([io.github.excusemi.pulsesquared.routine.engine.Moment.wholeDay]):
+     * it fires on its day at that time, a lead of whole days moves it that many days earlier at the same time (minutes
+     * under a day do not move it). Null: a whole-day moment is planned as any other.
+     */
+    val dayTime: String? = null,
+    /**
+     * The trigger whose fire ends what waits on this one ("Do it later"): arrived ended by left. [endedByFlip]: a param
+     * whose on/off the ending fire has the other way round (a fact turning on ended by it turning off).
+     */
+    val endedBy: String? = null,
+    val endedByFlip: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 }
@@ -126,8 +138,8 @@ data class TriggerDef(
 /**
  * A condition a provider declares. [fact]: the fact key it reads (null: the app evaluates it). [op]: for a number or
  * text fact, how it is compared with the first param ([LT], [GT], [EQ], [IN], [WITHIN] for a time); null: a yes/no fact as it is.
- * [sentence] and [notSentence] follow "Only if" ("ik niet slaap"); [line] and [notLine] stand alone, as a row says them
- * ("Ik slaap niet"). Without them a row says the sentence with a capital.
+ * [sentence] and [notSentence] follow "Only if" ("je niet slaapt"); [line] and [notLine] stand alone, as a row says them
+ * ("Je slaapt niet"). Without them a row says the sentence with a capital.
  */
 data class ConditionDef(
     val key: String,

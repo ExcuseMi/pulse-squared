@@ -49,7 +49,7 @@
     <string name="wakealarm_name_none">Geen</string>
     <string name="wakealarm_rings">Gaat af</string>
     <string name="wakealarm_at_time">Op een vaste tijd</string>
-    <string name="wakealarm_before_first">Voor 1e afspraak</string>
+    <string name="wakealarm_before_first">Voor je 1e afspraak</string>
     <string name="wakealarm_time">Tijd</string>
     <string name="wakealarm_before">Voor de afspraak</string>
     <string name="wakealarm_before_pick">Hoe lang ervoor</string>

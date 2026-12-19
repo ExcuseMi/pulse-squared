@@ -66,7 +66,7 @@ class RoutineTextsTest : ScreenshotTest() {
     @Test fun whileConditionsTurnedAroundSayItInTheirOwnWords() {
         assertEquals(listOf(
             "'s Avonds nog minstens 7 u slaap over tot je wekker",
-            "Buiten mijn slaapuren en de 30 min ervoor",
+            "Buiten je slaapuren en de 30 min ervoor",
             "Stapdoel nog niet gehaald",
             "Slaap van afgelopen nacht is nog niet binnen",
             "Hartslag niet hoog",
@@ -91,7 +91,8 @@ class RoutineTextsTest : ScreenshotTest() {
         val say = RoutineSay(res)
         val r = f.calendar.copy(trigger = f.calendar.trigger.copy(args = f.calendar.trigger.args + (B.BEFORE to Arg.Ids(listOf("0", "10", "2880")))))
         assertEquals("Als een afspraak in Werk begint (bij het begin, 10 min en 2 dagen vooraf)", say.trigger(r, f.catalog))
-        assertEquals("Hele dag (begint om 00:00)", str(io.github.excusemi.pulsesquared.R.string.rt_p_kind_all_day))
+        assertEquals("Hele dag", str(io.github.excusemi.pulsesquared.R.string.rt_p_kind_all_day))
+        assertEquals("Tijd voor een hele dag", str(io.github.excusemi.pulsesquared.R.string.rt_p_all_day_time))
     }
 
     private fun page(r: Routine) = composeRule.setContent {

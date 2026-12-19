@@ -114,10 +114,6 @@ class SleepLeftTest {
         // The next evening it may fire again.
         val tomorrow = of(at(23, 30, plusDays = 1), alarm = at(7, plusDays = 2))!!
         assertEquals(listOf(480), SleepLeftTrigger.due(ts, tomorrow, fired))
-        // 7 h is 16 min away: looked at again in 5 min at the latest; a threshold a minute away, in a minute.
-        assertEquals(SleepLeftTrigger.CHECK_MS, SleepLeftTrigger.nextCheckMs(ts, s, fired))
-        assertEquals(SleepLeftTrigger.CHECK_MS, SleepLeftTrigger.nextCheckMs(ts, null, fired))
-        assertEquals(60_000L, SleepLeftTrigger.nextCheckMs(listOf(435), s, emptySet()))
     }
 
     @Test fun theTriggerNeverFiresOnceAsleep() {

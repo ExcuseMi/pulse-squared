@@ -75,7 +75,7 @@ object AboutSearch : SearchPage(Screens.About.route) {
         val r = Screens.About.route
         return listOf(
             entry("about/version", c.s(R.string.settings2_app_version), null, p + c.s(R.string.settings2_version), r),
-            entry("about/details", c.s(R.string.misc_details), c.s(R.string.settings2_details_sub), p + c.s(R.string.settings2_version), r),
+            entry("about/library", c.s(R.string.settings2_library_version), null, p + c.s(R.string.settings2_version), r),
             entry("about/licences", c.s(R.string.settings2_licences), null, p, r),
         )
     }

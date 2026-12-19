@@ -23,8 +23,7 @@ Last changed: 2026-12-17.
 | Physical activity | Driving and sleep detection (off by default), steps for the wake-up alarm's proof | Phone |
 
 ## What the app contacts by itself
-- GitHub (github.com, api.github.com, raw.githubusercontent.com, codeload.github.com): new versions, the plugin list,
-  a check for newer watch definitions. No personal data is sent.
+- GitHub (github.com, api.github.com, raw.githubusercontent.com, codeload.github.com): new versions and the plugin list. No personal data is sent.
 - Open-Meteo: tide, surf, wind and place search, with a position rounded to about 1 km or the place name you type.
   Only when you turn those on.
 - OpenStreetMap: map tiles for a workout route or an area. The tiles asked for show roughly where the map is.

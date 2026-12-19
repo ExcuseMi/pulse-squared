@@ -147,6 +147,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             return
         }
         val now = env.now()
+        endWaiting(trigger, f, now)
         val batch = Batch()
         for (r in env.routines()) {
             if (!r.on || r.trigger.key != trigger) continue
@@ -173,18 +174,44 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
                             if (!hold) process(o, def, batch, f.causedBy)
                             continue
                         }
-                        // Skipped or expired: a change of the same notification does not try again.
-                        else -> continue
+                        // Skipped or expired: a new post of the same notification (a chat's next message) is judged
+                        // again, as a new occurrence once the conditions hold; while they still do not, it is dropped
+                        // without a record (a progress notification's updates add no rows).
+                        else -> if (heldBy(r, watch, waiting = false) != null) continue
                     }
                 }
             }
             val deadline = f.until ?: if (def.shape == Shape.MIRROR) null else f.at + EVENT_WAIT_MS
-            val o = Occurrence(r.id, watch, trigger, f.key, f.at, 0, f.at, deadline, OccState.PENDING, f.values, causedBy = f.causedBy, changedAt = now)
+            val o = Occurrence(r.id, watch, trigger, f.key, f.at, 0, f.at, deadline, OccState.PENDING, f.values, causedBy = f.causedBy, changedAt = now, firedBy = f.watch)
             if (state.occurrence(o.id) != null) continue
             state.put(o)
             if (!hold) process(o, def, batch, f.causedBy)
         }
         if (schedule) scheduleLocked()
+    }
+
+    /**
+     * "Do it later" ends as soon as what started it no longer holds: a fire of [trigger] expires the waiting
+     * occurrences of the routines whose trigger it ends ([TriggerDef.endedBy]: left ends arrived, at the same place).
+     * The start's own limit (12 h) stays the outer one.
+     */
+    private fun endWaiting(trigger: String, f: Fire, now: Long) {
+        val waiting = state.occurrences(states = setOf(OccState.WAITING))
+        if (waiting.isEmpty()) return
+        val routines = env.routines().associateBy { it.id }
+        for (o in waiting) {
+            val def = env.catalog.trigger(o.trigger) ?: continue
+            if (def.endedBy != trigger || def.shape != Shape.EVENT) continue
+            val r = routines[o.routine] ?: continue
+            if (r.trigger.key != o.trigger || (f.watch != null && !r.isFor(f.watch))) continue
+            // Another watch's opposite fire ends nothing: a sync watch letting go does not end the kept watch's wait.
+            if (o.firedBy != null && f.watch != null && !o.firedBy.equals(f.watch, ignoreCase = true)) continue
+            val attrs = def.endedByFlip?.let { flip ->
+                f.attrs + (flip to f.attrs[flip].orEmpty().map { v -> if (v == FLIP_ON) FLIP_OFF else if (v == FLIP_OFF) FLIP_ON else v })
+            } ?: f.attrs
+            if (!RoutinePlanner.matches(def, r.trigger, attrs)) continue
+            if (state.claim(o.id, setOf(OccState.WAITING), o.copy(state = OccState.EXPIRED, changedAt = now))) record(o, RunEnd.EXPIRED, null, "ended", now)
+        }
     }
 
     /** A MIRROR's object is gone (the notification removed), or an EVENT's thing ended: what waits for it stops. */
@@ -279,10 +306,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             if (state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.SKIPPED, changedAt = now))) record(o, RunEnd.TOO_DEEP, null, "chain", now)
             return
         }
-        val held = r.conditions.withIndex().firstOrNull { (_, c) ->
-            val h = runCatching { env.holds(c.call, o.watch) }.getOrNull() ?: return@firstOrNull false
-            if (c.not) h else !h
-        }
+        val held = heldBy(r, o.watch, waiting = o.state == OccState.WAITING)
         if (held != null) {
             val part = Part.Condition(held.index)
             val why = "condition:${held.value.call.key}"
@@ -319,6 +343,15 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         val steps = runSteps(r, def, o, runId, StepContext(r, runId, o, def, o.watch, o.values, silent = batch.alerted, causedBy = causedBy), batch)
         val failed = steps.firstOrNull { it.ok == false }
         record(o, if (failed == null) RunEnd.FIRED else RunEnd.FAILED_STEP, failed?.let { Part.Step(it.step) }, failed?.code.orEmpty(), now, runId, steps)
+    }
+
+    /**
+     * The first condition of [r] that does not hold on [watch], null when all do. An unknown one does not hold a new
+     * occurrence back; one that waits ([waiting]) keeps waiting on it (a weather fact gone stale before its refresh).
+     */
+    private fun heldBy(r: Routine, watch: String, waiting: Boolean): IndexedValue<ConditionCall>? = r.conditions.withIndex().firstOrNull { (_, c) ->
+        val h = runCatching { env.holds(c.call, watch) }.getOrNull() ?: return@firstOrNull waiting
+        if (c.not) h else !h
     }
 
     private suspend fun update(r: Routine, def: TriggerDef, o: Occurrence, f: Fire) {
@@ -461,5 +494,9 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
 
         /** An EVENT without its own deadline waits at most this long for its conditions. */
         const val EVENT_WAIT_MS = 12 * 3_600_000L
+
+        /** The on and off of a param an ending fire has the other way round ([TriggerDef.endedByFlip]). */
+        private const val FLIP_ON = "on"
+        private const val FLIP_OFF = "off"
     }
 }

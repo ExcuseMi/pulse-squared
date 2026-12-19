@@ -121,7 +121,9 @@ object AppActions {
                     p[AutomationsProvider.F_TEXT].orEmpty())
                 if (why == null) StepResult.done("shown") else StepResult.failed(why)
             }
-            AutomationsProvider.FLASHLIGHT -> thrown { io.github.excusemi.pulsesquared.watchbutton.Torch.press(c, target) }
+            AutomationsProvider.FLASHLIGHT -> thrown {
+                io.github.excusemi.pulsesquared.watchbutton.Torch.press(c, target, io.github.excusemi.pulsesquared.watchbutton.TorchRule.want(p[AutomationsProvider.F_TORCH]))
+            }
             AutomationsProvider.PLAY_PAUSE -> thrown { io.github.excusemi.pulsesquared.watchbutton.MediaKeys.press(c, io.github.excusemi.pulsesquared.watchbutton.MediaKey.PLAY_PAUSE, target) }
             AutomationsProvider.NEXT_TRACK -> thrown { io.github.excusemi.pulsesquared.watchbutton.MediaKeys.press(c, io.github.excusemi.pulsesquared.watchbutton.MediaKey.NEXT, target) }
             AutomationsProvider.PREVIOUS_TRACK -> thrown { io.github.excusemi.pulsesquared.watchbutton.MediaKeys.press(c, io.github.excusemi.pulsesquared.watchbutton.MediaKey.PREVIOUS, target) }

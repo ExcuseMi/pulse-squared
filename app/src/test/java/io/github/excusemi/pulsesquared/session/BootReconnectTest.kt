@@ -19,13 +19,13 @@ class BootReconnectTest {
         assertEquals(listOf("AA:00"), run(listOf("AA:00")))
         assertEquals(listOf(30_000L), waited)
         assertEquals(listOf("AA:00"), connected)
-        assertEquals(listOf("Boot: GBX-H5600 (AA:00) not linked 30 s after the restart: the app connects it"), lines)
+        assertEquals(listOf("Boot: GBX-H5600 not linked 30 s after the restart: the app connects it"), lines)
     }
 
     @Test fun aWatchAlreadyLinkedIsLeftAlone() {
         assertEquals(listOf("BB:00"), run(listOf("AA:00", "BB:00"), linked = setOf("AA:00")))
         assertEquals(listOf("BB:00"), connected)
-        assertEquals("no name: the address", listOf("Boot: BB:00 (BB:00) not linked 30 s after the restart: the app connects it"), lines)
+        assertEquals("no name: the last two bytes only", listOf("Boot: watch ..BB:00 not linked 30 s after the restart: the app connects it"), lines)
     }
 
     @Test fun aWatchNotAdmittedOrHeldIsNotConnected() {

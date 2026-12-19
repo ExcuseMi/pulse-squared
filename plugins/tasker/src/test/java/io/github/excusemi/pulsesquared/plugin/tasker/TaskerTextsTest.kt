@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.plugin.tasker
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Every text the plugin asks for is in its English table, and every English text has Dutch with the same placeholders. */
@@ -21,6 +22,12 @@ class TaskerTextsTest {
         val p = TaskerPlugin()
         assertEquals(listOf(p.summary, p.description, p.setupNeeds), listOf("plugin.summary", "plugin.description", "plugin.setup_needs").map { TaskerTexts.EN[it] })
         assertEquals(emptyList<String>(), listOf("plugin.summary", "plugin.description", "plugin.setup_needs").filter { TaskerTexts.NL[it].isNullOrBlank() })
+    }
+
+    /** 12-L6: the description says any app on the phone can send the actions while the plugin is on. */
+    @Test fun theDescriptionSaysAnyAppCanSend() {
+        assertTrue(TaskerTexts.EN.getValue("plugin.description").contains("any app on this phone can send these actions"))
+        assertTrue(TaskerTexts.NL.getValue("plugin.description").contains("kan elke app op deze telefoon deze acties sturen"))
     }
 
     /** The event and action names the edit screens list are texts of the table, in English as the enums name them. */

@@ -40,25 +40,24 @@ object WatchAlerts {
     )
 
     /**
-     * One event's pick: the masks as shown are written (a part in On or Off becomes its mask), the event's parts set,
-     * and the modes Custom; null leaves that part of the event. A part the watch cannot do keeps its mode and mask.
-     * A part that is Off because the app holds it so ([soundHeldOff], [vibrationHeldOff]: vibrate only during Do Not
-     * Disturb) or because Watch alerts are off (every part it can do Off) keeps its mode Off and gets the pick in its
-     * kept mask: a pick then silences nothing else, and whatever puts it back later finds every kept choice.
+     * One event's pick: the masks as shown are written (a part in On becomes its mask), the event's parts set, and
+     * the modes Custom; null leaves that part of the event. A part the watch cannot do keeps its mode and mask.
+     * A part that is Off stays Off and gets the pick in its kept mask: turned off by the person (vibration only), held
+     * so by the app ([soundHeldOff], [vibrationHeldOff]: vibrate only during Do Not Disturb) or with Watch alerts off.
+     * A pick then turns on nothing the person turned off, and whatever puts it back later finds every kept choice.
      */
     fun withEvent(frame: ByteArray, event: Int, sound: Boolean?, vibration: Boolean?, canSound: Boolean = true, canVibrate: Boolean = true,
-        soundHeldOff: Boolean = false, vibrationHeldOff: Boolean = false): ByteArray? {
+        @Suppress("UNUSED_PARAMETER") soundHeldOff: Boolean = false, @Suppress("UNUSED_PARAMETER") vibrationHeldOff: Boolean = false): ByteArray? {
         val s = NotificationSoundCodec.parse(frame) ?: return null
         if (event !in NotificationSoundCodec.EVENTS.indices) return null
-        val allOff = !shown(s, canSound, canVibrate).on
         // A part's mask and mode after the pick (mode null: left as it is).
-        fun part(mode: Int, mask: Int, pick: Boolean?, held: Boolean): Pair<Int, Int?> {
-            if (mode == OFF && (allOff || held)) return (pick?.let { bit(mask and ALL, event, it) } ?: (mask and ALL)) to null
+        fun part(mode: Int, mask: Int, pick: Boolean?): Pair<Int, Int?> {
+            if (mode == OFF) return (pick?.let { bit(mask and ALL, event, it) } ?: (mask and ALL)) to null
             val m = effective(mode, mask)
             return (pick?.let { bit(m, event, it) } ?: m) to CUSTOM
         }
-        val (soundMask, soundMode) = part(s.soundMode, s.soundMask, sound, soundHeldOff)
-        val (vibrationMask, vibrationMode) = part(s.vibrationMode, s.vibrationMask, vibration, vibrationHeldOff)
+        val (soundMask, soundMode) = part(s.soundMode, s.soundMask, sound)
+        val (vibrationMask, vibrationMode) = part(s.vibrationMode, s.vibrationMask, vibration)
         return withParts(frame, soundMask.takeIf { canSound }, vibrationMask.takeIf { canVibrate },
             soundMode.takeIf { canSound }, vibrationMode.takeIf { canVibrate })
     }

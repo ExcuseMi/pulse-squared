@@ -26,7 +26,7 @@ class PresenceDropLogTest {
     @Test fun aWatchStillGoneAfterAMinuteIsAway() {
         log.disappeared("AA", "d")
         fire()
-        assertEquals("Watch away: not back 60 s after companion presence lost it (AA)", lines.last())
+        assertEquals("Watch away: not back 60 s after companion presence lost it (watch ..AA)", lines.last())
         assertEquals(2, lines.size)
     }
 
@@ -35,7 +35,7 @@ class PresenceDropLogTest {
         log.disappeared("BB", "b")
         log.appeared("AA")
         fire()
-        assertEquals("Watch away: not back 60 s after companion presence lost it (BB)", lines.last())
+        assertEquals("Watch away: not back 60 s after companion presence lost it (watch ..BB)", lines.last())
         assertEquals(3, lines.size)
     }
 
@@ -60,7 +60,7 @@ class PresenceDropLogTest {
         log.disappeared("AA", "d")
         clock += 80_000
         fire()
-        assertEquals("Watch away: not back 60 s after companion presence lost it at 21:02:24 (said 80 s after it: the phone slept) (AA)", lines.last())
+        assertEquals("Watch away: not back 60 s after companion presence lost it at 21:02:24 (said 80 s after it: the phone slept) (watch ..AA)", lines.last())
     }
 
     // The watch back before a sleeping timer ended, but past a minute: it was away, said at its return.
@@ -70,6 +70,6 @@ class PresenceDropLogTest {
         log.linkUp("AA")
         fire()
         assertEquals(listOf("Watch link dropped: companion presence lost the watch (d)",
-            "Watch away: not back 60 s after companion presence lost it at 21:02:24, back after 79 s (AA)"), lines)
+            "Watch away: not back 60 s after companion presence lost it at 21:02:24, back after 79 s (watch ..AA)"), lines)
     }
 }

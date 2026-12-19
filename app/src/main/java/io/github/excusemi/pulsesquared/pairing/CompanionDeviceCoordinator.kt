@@ -108,16 +108,16 @@ class CompanionDeviceCoordinator @Inject constructor(
                         // Its model not known (no stored name, nothing kept): never a visit; its role is decided when
                         // its link says its model (the visit runner, at its session's start).
                         if (!io.github.excusemi.pulsesquared.session.WatchRoles.known(normalizedAddress, name)) {
-                            AppLog.log(LogSource.App, "Watch $normalizedAddress appeared: its model is not known yet; not a sync visit, its role is decided when its link says its model")
+                            AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} appeared: its model is not known yet; not a sync visit, its role is decided when its link says its model")
                         }
                         when (onAppeared(normalizedAddress, name, background, System.currentTimeMillis()) { repository.isConnectedTo(it) }) {
                             // Its presence flickering right after its visit (or while it runs): once per window in the log.
                             Appeared.VISITED_RECENTLY ->
                                 io.github.excusemi.pulsesquared.sync.SyncVisits.ignoredLine(normalizedAddress, System.currentTimeMillis())
-                                    ?.let { AppLog.log(LogSource.App, "Sync visit: ${name.ifBlank { normalizedAddress }} ($normalizedAddress) $it") }
+                                    ?.let { AppLog.log(LogSource.App, "Sync visit: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} $it") }
                             Appeared.CONNECTED_ALREADY -> Unit
                             Appeared.VISIT -> {
-                                AppLog.log(LogSource.App, "Sync visit: ${name.ifBlank { normalizedAddress }} appeared, connecting beside the others")
+                                AppLog.log(LogSource.App, "Sync visit: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, name)} appeared, connecting beside the others")
                                 coordinatorScope.launch { connectWithRetries(normalizedAddress, background = true) }
                             }
                             // The watch list is open for a pairing or another watch: this one waits.
@@ -170,7 +170,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             Timber.i("Link of $address is not up: nothing to initialise")
             return
         }
-        AppLog.log(LogSource.App, "Connect: $address came back by itself with no attempt running: the app initialises its link")
+        AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} came back by itself with no attempt running: the app initialises its link")
         coordinatorScope.launch { initialiseLink(address) }
     }
 
@@ -388,21 +388,21 @@ class CompanionDeviceCoordinator @Inject constructor(
     private suspend fun connectWithRetries(normalizedAddress: String, background: Boolean, windowMs: Long = CONNECTION_WINDOW_MS) {
         // Only the DW-H5600 and GBX-H5600: another model is never connected, whatever asked for it.
         if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, normalizedAddress)) {
-            AppLog.log(LogSource.App, "Watch ${LocalDataStorage.getDeviceName(context, normalizedAddress) ?: normalizedAddress} ($normalizedAddress) is not supported: not connected")
+            AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, LocalDataStorage.getDeviceName(context, normalizedAddress))} is not supported: not connected")
             return
         }
         // The app's update installs (its links were ended for it): no new link until the process ends or the hold runs out.
         if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
             if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.firstNotice(normalizedAddress)) {
                 AppLog.log(LogSource.App, io.github.excusemi.pulsesquared.session.LinksBeforeInstall.heldLine(
-                    LocalDataStorage.getDeviceName(context, normalizedAddress)?.takeIf { it.isNotBlank() } ?: normalizedAddress))
+                    io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, LocalDataStorage.getDeviceName(context, normalizedAddress)) ?: "the watch"))
             }
             return
         }
         if (!connecting.add(normalizedAddress)) {
             // One attempt at a time: a second trigger (presence, redial, a tap) never closes the running one.
             if (joinedLogged.add(normalizedAddress)) {
-                AppLog.log(LogSource.App, "Connect: $normalizedAddress has an attempt running; later triggers join it")
+                AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} has an attempt running; later triggers join it")
             }
             return
         }
@@ -427,7 +427,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                 Timber.i("Device already connected. Skipping wait.")
                 return
             }
-            AppLog.log(LogSource.App, "Connect: $normalizedAddress is connected but not initialised: initialising it")
+            AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} is connected but not initialised: initialising it")
         }
 
         BackgroundConnection.during(background, normalizedAddress) { attemptInWindow(normalizedAddress, windowMs) }

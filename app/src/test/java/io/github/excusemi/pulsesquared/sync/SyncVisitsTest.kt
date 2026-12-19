@@ -42,14 +42,37 @@ class SyncVisitsTest {
         assertEquals(listOf("health", "settings", "let go: sync visit done"), steps.calls)
         assertEquals(
             listOf(
-                "Sync visit: GW-B5600 ($b) started by its automatic time adjustment; its time as the link's setup decided",
-                "Sync visit: GW-B5600 ($b) battery: not read",
-                "Sync visit: GW-B5600 ($b) health read: 812 steps today",
-                "Sync visit: GW-B5600 ($b) settings: 1 of 1 waiting changes written",
-                "Sync visit: GW-B5600 ($b) ended (done)",
+                "Sync visit: GW-B5600 started by its automatic time adjustment; its time as the link's setup decided",
+                "Sync visit: GW-B5600 battery: not read",
+                "Sync visit: GW-B5600 health read: 812 steps today",
+                "Sync visit: GW-B5600 settings: 1 of 1 waiting changes written",
+                "Sync visit: GW-B5600 ended (done)",
             ),
             log,
         )
+    }
+
+    @Test fun aQuietNightVisitReadsTheLifeLogOnly() = runTest {
+        val steps = object : SyncVisits.Steps {
+            val calls = mutableListOf<String>()
+            override suspend fun battery(): String = "80 %".also { calls += "battery" }
+            override suspend fun health(): String = "all".also { calls += "health" }
+            override fun quietNight(): Boolean = true
+            override suspend fun lifeLog(): String = "812 steps today".also { calls += "lifelog" }
+            override suspend fun settings(): String = "nothing waiting".also { calls += "settings" }
+            override fun letGo(reason: String) { calls += "let go" }
+            override fun connected(): Boolean = true
+        }
+        SyncVisits.run(b, "GW-B5600", steps, { log += it }, now = { 1_000L })
+        assertEquals(listOf("lifelog", "settings", "let go"), steps.calls)
+        assertEquals("Sync visit: GW-B5600 battery: not read in the quiet night", log[1])
+        assertEquals("Sync visit: GW-B5600 health read (the quiet night, the LifeLog only): 812 steps today", log[2])
+    }
+
+    @Test fun aVisitNamesTheWatchNeverItsAddress() = runTest {
+        SyncVisits.run(b, b, FakeSteps(), { log += it }, now = { 1_000L })
+        assertTrue(log.toString(), log.none { b in it })
+        assertTrue(log.first(), log.first().startsWith("Sync visit: watch ..00:02 started"))
     }
 
     @Test fun aDropAfterTheReadEndsTheVisitWithoutWrites() = runTest {

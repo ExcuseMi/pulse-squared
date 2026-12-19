@@ -34,6 +34,8 @@ import javax.inject.Singleton
 
 private const val BACKGROUND_INTERVAL_MS = 5 * 60_000L
 private const val BACKGROUND_WINDOW_MS = 60_000L
+/** An alarm this long into a redial try counts as a guard strike: sooner it is the wait's own alarm racing its timeout. */
+private const val TRY_STRIKE_AFTER_MS = 20_000L
 
 @Singleton
 class CompanionDeviceCoordinator @Inject constructor(
@@ -277,6 +279,8 @@ class CompanionDeviceCoordinator @Inject constructor(
     internal fun onPresenceAppeared(address: String, now: Long = clock()) {
         val a = address.uppercase()
         val plan = plans[a] ?: return
+        // Its redial already ended (connected, removed): a plan left over arms nothing.
+        if (redials[a]?.isActive != true) return
         if (!plan.presenceAppeared(now)) return
         // The wait running now ends sooner: its alarm too, and the waiting redial reads its new end.
         RedialAlarm.set(context, a, plan.dueAt)
@@ -316,20 +320,71 @@ class CompanionDeviceCoordinator @Inject constructor(
      * The redial's alarm went off ([RedialAlarm]): the waiting redial tries now. A process started anew has none: it
      * takes the redial up where a long outage is (its later gaps), with a try now.
      */
-    fun onRedialAlarm(address: String, afterUpdate: Boolean = false) {
+    fun onRedialAlarm(address: String, afterUpdate: Boolean = false, guard: Boolean = false) {
         val a = address.uppercase()
         if (redials[a]?.isActive == true) {
-            pokes[a]?.trySend(Unit)
+            // Only a try of the running loop: an older loop's try still ending is no try of this one.
+            val running = tries[a]?.takeIf { it.job === redials[a] }
+            when {
+                // A guard, or the try ran long enough to have been frozen; else the wait's alarm raced its own end.
+                running != null -> if (guard || clock() - running.startedAt > TRY_STRIKE_AFTER_MS) onGuardDuringTry(a, running)
+                // A guard that went off as its try ended: the wait's own alarm replaced it, its wake was enough.
+                guard -> Unit
+                else -> pokes[a]?.trySend(Unit)
+            }
             return
         }
         KeepConnected.ensureLoaded(context)
-        if (!KeepConnected.holds(a) || repository.isConnectedTo(a)) {
+        val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock()
+        // A let-go keeps Keep connected on (it only marks the time): a watch let go around or after its drop is not redialed.
+        val letGo = !afterUpdate && LinkKeeper.intendedAt(a).let { it != 0L && it >= since - io.github.excusemi.pulsesquared.session.LinkDropCause.INTENDED_MS }
+        if (!KeepConnected.holds(a) || repository.isConnectedTo(a) || letGo) {
             RedialAlarm.cancel(context, a)
             return
         }
-        val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock()
         AppLog.log(LogSource.App, redialLine(afterUpdate, LinkRedial.downText(clock() - since)))
         startRedial(a, since, firstTry = LinkRedial.GAPS_MIN.size, now = true)
+    }
+
+    /** A try of the redial, running since [startedAt]; [guarded]: its guard alarm went off once already. */
+    private class TryInFlight(val startedAt: Long, val job: kotlinx.coroutines.Job?) { @Volatile var guarded = false }
+
+    /** The redial try running now, by address: its guard alarm ([RedialAlarm.EXTRA_GUARD]) finds it here. */
+    private val tries = java.util.concurrent.ConcurrentHashMap<String, TryInFlight>()
+
+    /**
+     * The alarm of [address] went off while its try [running] had not ended: Android froze the cached app mid-try (its
+     * delays stop, emu481) and the alarm woke it. The try goes on, never a second one beside it. The first time the
+     * guard is set again (a new freeze); the second time the try is stuck: the redial starts its loop again on its plan
+     * (the next wait and its alarm), the stuck try ends by itself and a later try joins it while it runs ([claimAttempt]).
+     */
+    private fun onGuardDuringTry(address: String, running: TryInFlight) {
+        val label = LocalDataStorage.getDeviceName(context, address)?.takeIf { it.isNotBlank() } ?: io.github.excusemi.pulsesquared.session.WatchLabel.of(address)
+        val ranS = (clock() - running.startedAt) / 1000
+        if (!running.guarded) {
+            running.guarded = true
+            RedialAlarm.set(context, address, clock() + RedialAlarm.TRY_GUARD_MS, guard = true)
+            // The try ended meanwhile: the guard must not replace the wait's alarm, nor stay after the redial.
+            if (tries[address] !== running) {
+                val active = redials[address]?.isActive == true
+                val due = if (active) plans[address]?.dueAt ?: 0L else 0L
+                when {
+                    !active -> RedialAlarm.cancel(context, address)
+                    // A wait runs: its alarm back. None yet: the loop sets it as its wait starts.
+                    due != 0L -> RedialAlarm.set(context, address, due)
+                }
+                return
+            }
+            AppLog.log(LogSource.App, "Reconnect: $label: its alarm woke the app during its try (started ${ranS} s ago, the app was likely frozen): the try goes on")
+            return
+        }
+        val plan = plans[address] ?: return
+        // It ended meanwhile: its loop goes on by itself.
+        if (tries[address] !== running) return
+        // Not a try of the new loop: its alarms poke it again.
+        tries.remove(address, running)
+        AppLog.log(LogSource.App, "Reconnect: $label: its try started ${ranS} s ago has not ended: the redial goes on from its next wait")
+        startRedial(address, plan, now = false)
     }
 
     /** The person asked to reconnect (the evening check's action): a waiting redial tries now, else one starts now. */
@@ -412,6 +467,11 @@ class CompanionDeviceCoordinator @Inject constructor(
                     val present = LinkKeeper.presentNow(address)
                     val down = LinkRedial.downText(clock() - droppedAt)
                     RedialAlarm.hold(context)
+                    // The try waits in coroutine delays, which stop while Android freezes the cached app (a wake lock does
+                    // not prevent that, emu481): a guard alarm under the try wakes it. The next wait's alarm replaces it.
+                    val inFlight = TryInFlight(clock(), coroutineContext[kotlinx.coroutines.Job])
+                    tries[address] = inFlight
+                    RedialAlarm.set(context, address, inFlight.startedAt + RedialAlarm.TRY_GUARD_MS, guard = true)
                     if (LinkRedial.rearmsPresence(tryIndex, present)) {
                         // Its event is our own echo, no sighting: the back-off goes on ([LinkRedial.Plan.rearmed]).
                         plan.rearmed(clock())
@@ -420,10 +480,16 @@ class CompanionDeviceCoordinator @Inject constructor(
                     AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not back $down after the link dropped: the app connects it " +
                         "(try ${tryIndex + 1}, presence ${when (present) { true -> "says present"; false -> "says away"; null -> "unknown" }})")
                     // Not cancelled half way: a connection that comes up finishes its setup.
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                        connectWithRetries(address, background = true, windowMs = LinkRedial.WINDOW_MS)
+                    try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            connectWithRetries(address, background = true, windowMs = LinkRedial.WINDOW_MS)
+                        }
+                    } finally {
+                        tries.remove(address, inFlight)
                     }
                     if (repository.isConnectedTo(address)) break
+                    // Replaced while its try ran (a stuck try, [onGuardDuringTry]): the new loop plans the next wait.
+                    if (!isActive) break
                     val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
                     val measuring = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key)
                     if (measuring) io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectTried(key)
@@ -444,7 +510,9 @@ class CompanionDeviceCoordinator @Inject constructor(
         cuts[address] = cut
         plans[address] = plan
         redials.put(address, job)?.cancel()
-        job.invokeOnCompletion { redials.remove(address, job); plans.remove(address, plan) }
+        // A loop replaced on the same plan ([onGuardDuringTry]) leaves the plan to its successor; a loop whose entry
+        // was already taken (connected, forget) takes its plan along.
+        job.invokeOnCompletion { redials.remove(address, job); if (redials[address] == null) plans.remove(address, plan) }
     }
 
     /**

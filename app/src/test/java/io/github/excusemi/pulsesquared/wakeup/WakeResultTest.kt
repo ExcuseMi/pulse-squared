@@ -85,6 +85,30 @@ class WakeResultTest {
         assertEquals(MorningWhat.NOT_FIRED, WakeResults.missed(tally.missed.single()))
     }
 
+    /** emu479b: an alarm found at a start as never gone off, then fired late, has one result line, not two. */
+    @Test fun aLateFireAfterNeverWentOffIsNoSecondResult() {
+        val alarm = Instant.now().minus(Duration.ofHours(2)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+        WakeUpRuntime.note(context, alarm, listOf(MorningStep(alarm, MorningWhat.NOT_FIRED)))
+        controller.handle(WakeEvent.Fire(alarm, phone = true))
+        assertTrue("no 'came too late' after 'never went off': ${results()}", results().isEmpty())
+    }
+
+    /** The reverse order: "came too late" first, then a start that looks for passed alarms: still one line. */
+    @Test fun neverWentOffIsNotFoundAfterALateFire() {
+        val alarm = Instant.now().minus(Duration.ofHours(2)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+        store.planned = alarm
+        controller.handle(WakeEvent.Fire(alarm, phone = true))
+        WakeUpRuntime.replan(context, ZonedDateTime.now())
+        assertEquals(listOf("${clock(alarm)} alarm, missed: it came too late (the phone was off or asleep)"), results())
+    }
+
+    /** A late fire with no result yet: its one line says it came too late. */
+    @Test fun aLateFireAloneHasItsResult() {
+        val alarm = Instant.now().minus(Duration.ofHours(2)).truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
+        controller.handle(WakeEvent.Fire(alarm, phone = true))
+        assertEquals(listOf("${clock(alarm)} alarm, missed: it came too late (the phone was off or asleep)"), results())
+    }
+
     /** An alarm that fired is not missed, however late the next planning comes. */
     @Test fun aFiredAlarmIsNotMissed() {
         val alarm = Instant.parse("2026-12-09T06:45:00Z")

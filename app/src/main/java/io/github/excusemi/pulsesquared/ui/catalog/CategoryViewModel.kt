@@ -172,8 +172,10 @@ class CategoryViewModel @Inject constructor(
             // never goes out in front of it. Gone or not connected: read as before (the kept values stay). No page of it
             // on screen any more (or the wait ran out): no read now, behind Home or at night; the gate reads once a page
             // shows with the watch there.
+            // Given up visibly (emu479b: "Reading from the watch" for minutes): not read, with Try again; the gate
+            // still reads once a page shows with the watch ready.
             if (!awaitSetUp()) {
-                local.update { it.copy(loading = false) }
+                local.update { it.copy(loading = false, read = true, failed = true) }
                 reread.ask()
                 return@launch
             }

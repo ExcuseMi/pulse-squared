@@ -123,4 +123,35 @@ class PageReadsTest {
         testScheduler.runCurrent()
         assertTrue(r.await())
     }
+
+    /**
+     * emu479b: the Watch sound page stood on "Reading from the watch" for minutes. A link that keeps going between on
+     * its way back and setting up (each change a new budget) still ends the wait, at the total budget, and the read
+     * it gave up runs once the watch is ready.
+     */
+    @Test fun aLinkThatKeepsChangingStillGivesUpAtTheTotalBudget() = runTest {
+        val state = MutableStateFlow(reconnecting)
+        val reads = PageReads(backgroundScope) { state }
+        var retried = 0
+        val t = testScheduler.currentTime
+        val r = async { reads.ready { retried++ } }
+        var i = 0
+        while (!r.isCompleted && testScheduler.currentTime - t < 10 * 60_000L) {
+            testScheduler.advanceTimeBy(10_000); testScheduler.runCurrent()
+            state.value = if (i++ % 2 == 0) settingUp else reconnecting
+            testScheduler.runCurrent()
+        }
+        assertFalse("given up, never waits for ever", r.await())
+        val waited = testScheduler.currentTime - t
+        assertTrue("at most the total budget, waited $waited", waited <= TideViewModel.LINK_WAIT_MS + TideViewModel.SETUP_WAIT_MS + 10_000)
+        assertEquals(0, retried)
+        state.value = ready
+        testScheduler.runCurrent()
+        assertEquals("the watch ready: the read runs once", 1, retried)
+    }
+
+    @Test fun theGiveUpLineSaysWhatTheWaitSaw() {
+        assertEquals("Page read: gave up waiting for the watch (coming at the start, setting_up at the end); the page shows it as not read, it reads once the watch is ready",
+            PageReads.gaveUpLine(io.github.excusemi.pulsesquared.ui.watchhealth.LinkWait.COMING, io.github.excusemi.pulsesquared.ui.watchhealth.LinkWait.SETTING_UP, shown = true, retries = true))
+    }
 }

@@ -193,12 +193,43 @@ class MaskedDebugTree : Timber.DebugTree() {
  * before this. Android-free.
  */
 object LogMask {
-    private val ADDRESS = Regex("""(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){4}([0-9A-Fa-f]{2}:[0-9A-Fa-f]{2})(?![0-9A-Fa-f:])""")
     private val KEY = Regex("""gshock-[0-9a-f]{8}([0-9a-f]{4})(?![0-9a-fA-F])""")
 
+    /** Words joined by single colons ("device:C4:BC:6A:92:8F:86:133"): an address is looked for inside each. */
+    private val CHAIN = Regex("""[0-9A-Za-z]+(?::[0-9A-Za-z]+)+""")
+
+    private fun pair(part: String) = part.length == 2 && part.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+    /**
+     * [text] with each full Bluetooth address replaced by [named] (its address as found): exactly six two-hex pairs in a
+     * row of a colon chain, so a word or a code joined to it by a colon ("device:", "removed:", ":connect failed",
+     * ":133") or punctuation after it still marks it, while a dump of seven or more pairs stays untouched. Pure.
+     */
+    fun eachAddress(text: String, named: (String) -> String): String = if (':' !in text) text else CHAIN.replace(text) { m ->
+        val parts = m.value.split(':')
+        val out = StringBuilder()
+        var i = 0
+        while (i < parts.size) {
+            var j = i
+            while (j < parts.size && pair(parts[j])) j++
+            if (j - i == 6) {
+                if (out.isNotEmpty()) out.append(':')
+                out.append(named(parts.subList(i, j).joinToString(":")))
+                i = j
+            } else if (j > i) {
+                parts.subList(i, j).forEach { if (out.isNotEmpty()) out.append(':'); out.append(it) }
+                i = j
+            } else {
+                if (out.isNotEmpty()) out.append(':')
+                out.append(parts[i])
+                i++
+            }
+        }
+        out.toString()
+    }
+
     fun addresses(text: String): String {
-        var out = text
-        if (':' in out) out = ADDRESS.replace(out) { m -> ".." + m.groupValues[1].uppercase() }
+        var out = eachAddress(text) { a -> ".." + a.takeLast(5).uppercase() }
         if ("gshock-" in out) out = KEY.replace(out) { m -> "gshock-.." + m.groupValues[1] }
         return out
     }

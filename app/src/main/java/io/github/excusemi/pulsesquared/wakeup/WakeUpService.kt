@@ -226,9 +226,9 @@ class WakeUpService : Service() {
         }
         if (s.loud && s.stretch == 0 && !s.stillInBed) AppLog.log(LogSource.App, "Wake-up: not awake ${settings.phoneMinutes} min after ${WakeUpRuntime.clock(this, s.alarm)}, the phone rings loud")
         val hub = WakeUpRuntime.hub(this) ?: return
-        val title = if (s.stillInBed) getString(R.string.wakeup_still_in_bed) else getString(R.string.wakeup_ringing_title, WakeUpRuntime.clock(this, s.alarm))
+        val (title, text) = WatchBuzzText.of(this, WatchBuzzText.ringing(s), WatchBuzzText.time(s.alarm))
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.stillInBed) "still in bed" else "wake-up ringing", WatchWakeUpBuzz.STRONGEST))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, getString(R.string.wakeup_watch_buzz_text)).ring() }
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).ring() }
     }
 
     /** The time came: the watch buzzes, stronger each round, until you stop it; the phone stays silent. */
@@ -242,16 +242,17 @@ class WakeUpService : Service() {
             " (${io.github.excusemi.pulsesquared.watch.PerWatch.live().joinToString { io.github.excusemi.pulsesquared.session.WatchLabel.of(it) ?: "" }})")
         if (!reachable) WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_WATCH)
         if (hub == null) return
-        val title = getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(this, s.alarm))
-        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine("wake-up"))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, getString(R.string.wakeup_buzz_text)).rising() }
+        val (title, text) = WatchBuzzText.of(this, WatchBuzzText.buzzing(s), WatchBuzzText.time(s.alarm))
+        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.awakeUntil != null) "wake-up again" else "wake-up"))
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).rising() }
     }
 
     /** "Are you awake?" on the watch: one entry, buzzing gently and rising until answered, then deleted. The phone shows it full screen. */
     private fun startAsking() {
         val hub = WakeUpRuntime.hub(this) ?: return
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine("awake check question"))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, getString(R.string.wakeup_awake_ask), getString(R.string.wakeup_awake_watch_text)).rising() }
+        val (title, text) = WatchBuzzText.of(this, WatchBuzzText.Kind.ASK, "")
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).rising() }
     }
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -363,12 +364,16 @@ class WakeUpService : Service() {
                 if (intent.action == Intent.ACTION_SCREEN_OFF) { PageHold.current.screenOff(); return }
                 // The wake-up page lighting the screen (with no lock screen Android also says "user present") is no sign.
                 if (PageHold.current.holds) return
+                // A sign only before the alarm (the window): from the alarm until its check ends the machine drops it.
                 val unlocked = intent.action == Intent.ACTION_USER_PRESENT
                 sign(strong = unlocked, what = if (unlocked) "phone unlocked" else "screen on", kind = SignKind.PHONE_USE)
             }
         }
         val filter = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_SCREEN_OFF) }
-        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Exported, as AwakeWatch's: the unlock (USER_PRESENT) is sent by the lock screen's process (SystemUI), not the
+        // system's, so a receiver that is not exported never got it and the window's unlock was never a sign (12-19).
+        // All three are protected broadcasts: no other app can send them.
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         screenReceiver = receiver
         watchJob = scope.launch {
             Events.live.collect { e ->
@@ -401,10 +406,10 @@ class WakeUpService : Service() {
                 }
             }
         }
-        // In the window and the awake check a phone already in use gives no new unlock: looked at every 2 min.
-        val polled = controller.state.value
-        if (polled is WakeState.Early || polled is WakeState.AwakeCheck) inUseJob = scope.launch {
-            if (polled is WakeState.Early) upAlready()
+        // In the window a phone already in use gives no new unlock: looked at every 2 min. After the alarm the phone is
+        // no sign ([WakeUpMachine.sign]).
+        if (controller.state.value is WakeState.Early) inUseJob = scope.launch {
+            upAlready()
             while (true) { delay(IN_USE_EVERY_MS); inUseSign(); upAlready() }
         }
     }
@@ -434,7 +439,8 @@ class WakeUpService : Service() {
         // The screen off ends a hold in any state, also the buzz's (an unlock after it is the person's).
         if (!interactive) PageHold.current.screenOff()
         val s = controller.state.value
-        if (s !is WakeState.Checking && s !is WakeState.AwakeCheck && s !is WakeState.Early) return
+        // Only before the alarm: from the alarm until its check ends the phone is no sign ([WakeUpMachine.sign]).
+        if (s !is WakeState.Early && !(s is WakeState.Checking && s.byWatch)) return
         val keyguard = getSystemService(android.app.KeyguardManager::class.java)
         if (WakeSigns.phoneInUse(interactive, keyguard?.isKeyguardLocked != false, PageHold.current.holds)) sign(strong = true, what = "phone in use", kind = SignKind.PHONE_USE, now = true)
     }
@@ -523,6 +529,7 @@ class WakeUpService : Service() {
         private const val STEPS_STUCK_MS = 90_000L
         const val SIGN_EVERY_MS = 20_000L
         private const val IN_USE_EVERY_MS = 2 * 60_000L
+
         /** New watch steps in one health read that count as being up (a few may be from turning over in bed). */
         const val WATCH_STEPS = 10L
 

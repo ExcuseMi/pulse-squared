@@ -84,7 +84,8 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
                 },
                 finish = {
                     ids.forEach { (address, id) ->
-                        val ok = hub.deleteBuzz(address, id, reason)
+                        // Each watch on its own: one that fails never keeps the others' entries on screen.
+                        val ok = runCatching { hub.deleteBuzz(address, id, reason) }.getOrDefault(false)
                         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
                             "${reason.replaceFirstChar { it.uppercase() }} on ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
                     }

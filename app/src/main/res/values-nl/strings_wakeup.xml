@@ -2,7 +2,6 @@
     <string name="wakeup_title">Opstaan</string>
     <string name="wakeup_ringing_title">Opstaan %1$s</string>
     <string name="wakeup_ringing_text">Tik om de wekker te stoppen</string>
-    <string name="wakeup_watch_buzz_text">Tijd om op te staan</string>
     <string name="wakeup_still_in_bed">Nog in bed?</string>
     <string name="wakeup_still_in_bed_text">Al 5 minuten geen teken dat je op bent.</string>
 
@@ -138,6 +137,15 @@
     <string name="wakeup_awake_ask_text">Al 5 minuten geen teken dat je op bent. Zonder antwoord begint de wekker opnieuw om %1$s.</string>
     <string name="wakeup_awake_yes">Ik ben wakker</string>
     <string name="wakeup_awake_no_more">Vandaag niet meer vragen</string>
-    <string name="wakeup_awake_watch_text">Druk op een knop als je wakker bent</string>
     <string name="wakeup_quiet_awake">Wakker-check tot %1$s: vraagt of je wakker bent als er geen teken komt dat je op bent</string>
+
+    <!-- On the watch while it buzzes: what it is and what to do (the watch may show only the title) -->
+    <string name="wakeup_watch_title_alarm">Wekker %1$s: stop op je telefoon</string>
+    <string name="wakeup_watch_title_alarm_short">Wekker: stop op je telefoon</string>
+    <string name="wakeup_watch_text_alarm">Tijd om op te staan. Stop hem op je telefoon.</string>
+    <string name="wakeup_watch_title_ask">Ben je wakker? Antwoord op je telefoon</string>
+    <string name="wakeup_watch_text_ask">Geen teken dat je op bent. Antwoord op je telefoon.</string>
+    <string name="wakeup_watch_text_again">Geen antwoord op tijd, dus de wekker begon opnieuw. Antwoord op je telefoon.</string>
+    <string name="wakeup_watch_text_loud">De telefoon gaat af. Doe de stoptaak op je telefoon.</string>
+    <string name="wakeup_watch_title_still">Nog in bed? Stop op je telefoon</string>
 </resources>

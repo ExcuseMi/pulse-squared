@@ -103,8 +103,9 @@ object Mornings {
             is WakeUpProof.Sum -> add(MorningWhat.PROOF_SUM)
             is WakeUpProof.Upright -> add(MorningWhat.PROOF_UPRIGHT)
         }
-        if (o is WakeState.Buzzing && (n is WakeState.Checking || n is WakeState.AwakeCheck)) add(when {
-            event == WakeEvent.Stop -> MorningWhat.STOPPED_PHONE
+        if (o is WakeState.Buzzing && (n is WakeState.Checking || n is WakeState.AwakeCheck || n is WakeState.Idle && event == WakeEvent.Answer)) add(when {
+            // "I'm awake" on the buzz after an unanswered question: stopped on the phone, as Stop.
+            event == WakeEvent.Stop || event == WakeEvent.Answer -> MorningWhat.STOPPED_PHONE
             event is WakeEvent.Sign && event.watchButton -> MorningWhat.STOPPED_WATCH
             else -> MorningWhat.STOPPED_SIGN
         })

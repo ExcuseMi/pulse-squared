@@ -166,27 +166,42 @@ object WakeUpNotifications {
         return b
     }
 
+    /** What follows the watch's buzz [s]: the phone rings loud at a time, or the watch buzzes until stopped. */
+    fun buzzNote(context: Context, s: WakeState.Buzzing): String =
+        if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + s.phoneAfter))
+        else context.getString(R.string.wakeup_buzz_note)
+
+    /**
+     * The watch buzzes, the phone stays silent: Stop here (no press on the watch reaches the app). A tap opens the alarm page with the same
+     * choices (it used to open the settings page, which has none). Buzzing again after an unanswered "Are you awake?":
+     * "I'm awake" first, a late answer.
+     */
+    internal fun buzzBuilder(context: Context, s: WakeState.Buzzing): NotificationCompat.Builder {
+        channels(context)
+        val again = s.awakeUntil != null
+        val text = if (again) listOf(context.getString(R.string.wakeup_buzz_again), buzzNote(context, s), context.getString(R.string.wakeup_buzz_stop_again)).joinToString(" ")
+            else buzzNote(context, s)
+        val b = NotificationCompat.Builder(context, QUIET)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(if (again) context.getString(R.string.wakeup_awake_ask) else context.getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(context, s.alarm)))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOngoing(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            // Stop and "I'm awake" on the lock screen too: nothing private in it.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(screen(context))
+        if (again) b.addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
+        return b.addAction(0, context.getString(R.string.wakeup_stop), stop(context))
+    }
+
     /** The service's notification for [s]. */
     fun service(context: Context, s: WakeState): Notification {
         if (s is WakeState.Ringing) return ringingBuilder(context, s, RINGING).build()
         channels(context)
         if (s is WakeState.AwakeCheck && s.asked != null) return askBuilder(context, s, s.asked).build()
-        if (s is WakeState.Buzzing) {
-            // The phone stays silent: the watch buzzes; Stop here or on the watch.
-            val text = if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + s.phoneAfter))
-                else context.getString(R.string.wakeup_buzz_note)
-            return NotificationCompat.Builder(context, QUIET)
-                .setSmallIcon(R.drawable.ic_alarm_black_24dp)
-                .setContentTitle(context.getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(context, s.alarm)))
-                .setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setOngoing(true)
-                .setSilent(true)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .addAction(0, context.getString(R.string.wakeup_stop), stop(context))
-                .setContentIntent(WakeUpOpen.pending(context, 50))
-                .build()
-        }
+        if (s is WakeState.Buzzing) return buzzBuilder(context, s).build()
         val text = when (s) {
             is WakeState.Early -> {
                 // "Never, only the watch": the phone does not ring loud after the watch.

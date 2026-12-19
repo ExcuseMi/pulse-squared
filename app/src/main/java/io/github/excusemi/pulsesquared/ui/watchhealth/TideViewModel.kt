@@ -325,13 +325,22 @@ class TideViewModel @Inject constructor(
          * True when the watch is there now, or within [waitMs] while it is on its way back ([LinkWait.COMING]); once its
          * link is up the wait for the watch's setup of it ([LinkWait.SETTING_UP]) has a budget of its own, [setupWaitMs],
          * so a change tapped at a drop never fails as "away" while the watch is connected. False at once when it is gone
-         * ([LinkWait.AWAY]), and when [visible] (if given) turns false meanwhile.
+         * ([LinkWait.AWAY]), and when [visible] (if given) turns false meanwhile. Never longer than [totalMs] in all: a
+         * link that keeps going between on its way back and setting up (each change a new budget) ends the wait too.
          */
         internal suspend fun awaitLink(
             link: kotlinx.coroutines.flow.Flow<LinkWait>,
             visible: kotlinx.coroutines.flow.Flow<Boolean>? = null,
             waitMs: Long = LINK_WAIT_MS,
             setupWaitMs: Long = SETUP_WAIT_MS,
+            totalMs: Long = waitMs + setupWaitMs,
+        ): Boolean = kotlinx.coroutines.withTimeoutOrNull(totalMs) { awaitLinkSteps(link, visible, waitMs, setupWaitMs) } ?: false
+
+        private suspend fun awaitLinkSteps(
+            link: kotlinx.coroutines.flow.Flow<LinkWait>,
+            visible: kotlinx.coroutines.flow.Flow<Boolean>?,
+            waitMs: Long,
+            setupWaitMs: Long,
         ): Boolean {
             val both = kotlinx.coroutines.flow.combine(link, visible ?: MutableStateFlow(true)) { l, v -> l to v }
             var now = both.first()

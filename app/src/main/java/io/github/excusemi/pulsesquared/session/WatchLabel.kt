@@ -40,10 +40,11 @@ object WatchLabel {
         of(io.github.excusemi.pulsesquared.watch.WatchKeys.addressOf(m.value)) ?: m.value
     }
 
-    private val ADDRESS = Regex("""(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])""")
-
-    /** [text] with each full Bluetooth address as the watch's log name ([of]): a line that still holds one names it. */
-    fun addressesNamed(text: String): String = if (':' !in text) text else ADDRESS.replace(text) { m -> of(m.value) ?: m.value }
+    /**
+     * [text] with each full Bluetooth address as the watch's log name ([of]): a line that still holds one names it. The
+     * addresses as the log's last guard finds them ([io.github.excusemi.pulsesquared.log.LogMask.eachAddress]).
+     */
+    fun addressesNamed(text: String): String = io.github.excusemi.pulsesquared.log.LogMask.eachAddress(text) { a -> of(a) ?: a }
 
     /** A watch with no name known: its address's last two bytes only, as the uploaded log masks it ("watch ..EE:FF"). Pure. */
     fun unnamed(address: String): String = "watch .." + address.uppercase().takeLast(5)

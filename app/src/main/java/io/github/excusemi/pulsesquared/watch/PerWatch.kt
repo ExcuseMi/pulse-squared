@@ -48,6 +48,9 @@ object PerWatch {
     /** Which link of [address] is up now (or was last): a new link counts one more. 0 before the first. */
     fun link(address: String): Int = links[address.uppercase()] ?: 0
 
+    /** The watches that had a link in this process (addresses, upper case), connected now or not. */
+    fun linked(): Set<String> = links.keys.toSet()
+
     fun linkDown(address: String) { _live.update { it - address.uppercase() } }
 
     /** Whether the link [link] of [address] ([PerWatch.link] when it came up) is still the one up now: not dropped, no new one since. */

@@ -224,8 +224,13 @@ class WakeUpMachine(
      * [PAIR] in the window mean the person is up: the alarm counts as rung (it does not ring at its time) and the quiet
      * check starts. One kind alone is kept and waits for a second; without one the alarm rings at its time. A sign of
      * kind [SignKind.AWAKE] (known awake) is up on its own.
+     *
+     * From the alarm until its check ends ([phoneBlind]) the phone's screen and unlocks are no sign at all: Android cannot
+     * tell a touch from a screen kept on (a video, a long timeout, a message lighting a phone with no lock screen), and
+     * half-asleep presses got through every rule tried (12-19). They stop no buzz, end and postpone no check. The ways
+     * out are explicit: Stop, the hold, the proof, "I'm awake", and the physical signs (steps).
      */
-    fun sign(w: Wake, at: Instant, strong: Boolean, kind: SignKind = SignKind.OTHER): Step = when (val s = w.state) {
+    fun sign(w: Wake, at: Instant, strong: Boolean, kind: SignKind = SignKind.OTHER): Step = if (kind == SignKind.PHONE_USE && phoneBlind(w.state)) Step(w) else when (val s = w.state) {
         is WakeState.Early -> when {
             !strong || at >= s.alarm -> Step(w)
             !watchFirst -> fire(w, s.alarm, at, s.phone)
@@ -239,6 +244,8 @@ class WakeUpMachine(
             }
         }
         is WakeState.Buzzing -> if (strong) stop(w, at) else Step(w)
+        // Only the proof (or the hold) stops the ringing.
+        is WakeState.Ringing -> Step(w)
         // After a stopped buzz only a strong sign: a screen lighting up for a message is no sign of being up.
         is WakeState.Checking -> if (s.afterBuzz && !strong) Step(w)
             else if (at >= s.lastSign) Step(w.copy(state = s.copy(lastSign = at, firstSign = s.firstSign ?: at))) else Step(w)
@@ -253,8 +260,12 @@ class WakeUpMachine(
         else -> Step(w)
     }
 
-    /** "I'm awake" on the phone's question: up, the awake check ends for this wake-up (it never asks again). */
+    /**
+     * "I'm awake" on the phone's question: up, the awake check ends for this wake-up (it never asks again). Also on the
+     * watch's buzz that follows an unanswered question (a late answer); the loud ring after it needs its proof.
+     */
     fun answer(w: Wake, at: Instant): Step {
+        (w.state as? WakeState.Buzzing)?.takeIf { it.awakeUntil != null }?.let { return upInHour(w, it.alarm, at) }
         val s = w.state as? WakeState.AwakeCheck ?: return Step(w)
         if (s.asked == null) return Step(w)
         return upInCheck(w, s, at)
@@ -268,6 +279,16 @@ class WakeUpMachine(
         val s = w.state as? WakeState.AwakeCheck ?: return Step(w)
         return Step(w.copy(state = WakeState.Idle), WakeUpRecord(s.alarm, s.firstSign))
     }
+
+    /** From the alarm until its check ends: the phone's screen and unlocks are no sign. Before the alarm (the window, a wake in it found by the watch) they still count. */
+    private fun phoneBlind(s: WakeState): Boolean = when (s) {
+        is WakeState.Buzzing, is WakeState.Ringing, is WakeState.AwakeCheck -> true
+        is WakeState.Checking -> !s.byWatch
+        else -> false
+    }
+
+    /** "I'm awake" on the buzz after an unanswered question (a late answer): the buzz and the check end. */
+    private fun upInHour(w: Wake, alarm: Instant, at: Instant): Step = Step(w.copy(state = WakeState.Idle), WakeUpRecord(alarm, at))
 
     /** Up in the awake check (an answer, a clear sign): it ends, with when you were first seen up. */
     private fun upInCheck(w: Wake, s: WakeState.AwakeCheck, at: Instant): Step =

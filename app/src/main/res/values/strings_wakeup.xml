@@ -2,7 +2,6 @@
     <string name="wakeup_title">Wake-up</string>
     <string name="wakeup_ringing_title">Wake-up %1$s</string>
     <string name="wakeup_ringing_text">Tap to stop the alarm</string>
-    <string name="wakeup_watch_buzz_text">Time to get up</string>
     <string name="wakeup_still_in_bed">Still in bed?</string>
     <string name="wakeup_still_in_bed_text">No sign of you being up for 5 minutes.</string>
 
@@ -138,6 +137,15 @@
     <string name="wakeup_awake_ask_text">No sign of you being up for 5 minutes. Without an answer the alarm starts again at %1$s.</string>
     <string name="wakeup_awake_yes">I\'m awake</string>
     <string name="wakeup_awake_no_more">Don\'t ask again this morning</string>
-    <string name="wakeup_awake_watch_text">Press a button if you are</string>
     <string name="wakeup_quiet_awake">Awake check until %1$s: asks if you are awake when no sign of you being up comes</string>
+
+    <!-- On the watch while it buzzes: what it is and what to do (the watch may show only the title) -->
+    <string name="wakeup_watch_title_alarm">Wake-up %1$s: stop on your phone</string>
+    <string name="wakeup_watch_title_alarm_short">Wake-up: stop on your phone</string>
+    <string name="wakeup_watch_text_alarm">Time to get up. Stop it on your phone.</string>
+    <string name="wakeup_watch_title_ask">Are you awake? Answer on your phone</string>
+    <string name="wakeup_watch_text_ask">No sign of you being up. Answer on your phone.</string>
+    <string name="wakeup_watch_text_again">No answer in time, so the alarm started again. Answer on your phone.</string>
+    <string name="wakeup_watch_text_loud">The phone rings. Do the stop task on your phone.</string>
+    <string name="wakeup_watch_title_still">Still in bed? Stop on your phone</string>
 </resources>

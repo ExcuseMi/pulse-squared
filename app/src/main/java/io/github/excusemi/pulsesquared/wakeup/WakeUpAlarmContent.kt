@@ -128,6 +128,39 @@ fun AwakeAskContent(until: String, now: ZonedDateTime? = null, onAwake: () -> Un
     }
 }
 
+/**
+ * The watch buzzes, the phone is silent ([WakeState.Buzzing]): the alarm's time, what happens next ([note]) and Stop.
+ * [again]: it buzzes again after "Are you awake?" went unanswered; "I'm awake" comes first then (a late answer), and
+ * Stop only stops this buzz, the check goes on. Before, the page closed at once in this phase and a tap on its
+ * notification opened the settings page: no way to answer or stop on the phone (morning 12-19).
+ */
+@Composable
+fun WakeUpBuzzContent(time: String, note: String, again: Boolean, now: ZonedDateTime? = null, onAwake: () -> Unit = {}, onStop: () -> Unit = {}) {
+    SwFrame {
+        Column(
+            Modifier.fillMaxSize().swBottomInset().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WakeUpClock(now)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(if (again) R.string.wakeup_awake_ask else R.string.wakeup_title), style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (!again) Text(time, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (again) Text(stringResource(R.string.wakeup_buzz_again), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(note, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Stop on the buzz after an unanswered question stops this buzz only: the check asks again later.
+            if (again) Text(stringResource(R.string.wakeup_buzz_stop_again), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            if (again) SwButton(stringResource(R.string.wakeup_awake_yes), onClick = onAwake, modifier = Modifier.fillMaxWidth().testTag("wakeup:awake"), kind = ButtonKind.FILLED)
+            SwButton(stringResource(R.string.wakeup_stop), onClick = onStop, modifier = Modifier.fillMaxWidth().testTag("wakeup:stop"),
+                kind = if (again) ButtonKind.OUTLINED else ButtonKind.FILLED)
+        }
+    }
+}
+
 /** The way out when the proof cannot be done: held for [TURN_OFF_HOLD_MS] (a tap in your sleep does nothing). */
 @Composable
 private fun HoldToTurnOff(onTurnOff: () -> Unit) {

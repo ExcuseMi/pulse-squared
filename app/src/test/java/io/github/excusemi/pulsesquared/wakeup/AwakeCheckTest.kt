@@ -46,15 +46,23 @@ class AwakeCheckTest {
         assertSame(w, m.sign(w, min(4), strong = false).wake)
     }
 
-    @Test fun usingThePhoneInBedIsASignOfBeingUp() {
-        // Turned off by holding the button, then working on the phone in bed: the phone in use ends the check.
+    @Test fun usingThePhoneInBedIsNoSign() {
+        // Turned off by holding the button, then on the phone in bed: the phone is no sign in the check (12-19), the
+        // question comes 5 min after the stop.
         val rang = m.fire(Wake(), alarm, alarm).wake
         val held = m.turnOff(rang, min(1)).wake
-        assertNull(check(held).firstSign)
-        val used = m.sign(held, min(3), strong = true, kind = SignKind.PHONE_USE)
-        assertEquals(WakeState.Idle, used.wake.state)
-        assertEquals(WakeUpRecord(alarm, min(3)), used.record)
-        assertEquals(null, WakeUpMachine.deadline(used.wake.state))
+        val look = m.sign(held, min(3), strong = true, kind = SignKind.PHONE_USE)
+        assertSame(held, look.wake)
+        assertEquals(min(6), WakeUpMachine.deadline(look.wake.state))
+        assertSame(held, m.sign(held, min(5), strong = true, kind = SignKind.PHONE_USE).wake)
+    }
+
+    @Test fun oneUnlockDoesNotAnswerTheQuestion() {
+        val asked = m.tick(stoppedWithSum(), min(7)).wake
+        val look = m.sign(asked, min(8), strong = true, kind = SignKind.PHONE_USE).wake
+        // The question stands: no answer in its 2 min rings again.
+        assertEquals(min(7), check(look).asked)
+        assertTrue(m.tick(look, min(9)).wake.state is WakeState.Ringing)
     }
 
     @Test fun quietThenAnsweredOnThePhone() {
@@ -353,17 +361,15 @@ class AwakeCheckTest {
         return if (signed.record != null) signed else ticked
     }
 
-    @Test fun phoneInUseAtTheEndOfTheQuietIsASignNoQuestion() {
+    @Test fun phoneInUseAtTheEndOfTheQuietStillAsks() {
         val w = stoppedWithSum()
         assertEquals(min(7), WakeUpMachine.deadline(w.state))
-        // Screen on and unlocked at the moment it would ask: a sign of being up, the check ends without a question.
+        // Screen on and unlocked at the moment it would ask: no sign (12-19), the question comes.
         val step = quietEnds(w, min(7), interactive = true, locked = false)
-        assertEquals(WakeState.Idle, step.wake.state)
-        assertEquals(WakeUpRecord(alarm, min(2)), step.record)
-        // Still settling after the stop: the sign only starts the quiet stretch again, the question moves on.
-        val settling = quietEnds(w, sec(2 * 60 + 30), interactive = true, locked = false).wake
-        assertNull(check(settling).asked)
-        assertEquals(sec(7 * 60 + 30), WakeUpMachine.deadline(settling.state))
+        assertEquals(min(7), check(step.wake).asked)
+        assertNull(step.record)
+        // Right after the stop it moves nothing either.
+        assertSame(w, quietEnds(w, sec(2 * 60 + 30), interactive = true, locked = false).wake)
     }
 
     @Test fun screenOnOverTheLockScreenStillAsks() {

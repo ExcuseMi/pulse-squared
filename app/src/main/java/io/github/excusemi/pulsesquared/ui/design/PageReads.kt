@@ -58,9 +58,15 @@ class PageReads(private val scope: CoroutineScope, private val state: () -> Stat
      */
     suspend fun ready(retry: (() -> Unit)? = null): Boolean {
         val s = state() ?: return true
-        if (!TideViewModel.waits(LinkWait.of(s.value))) return true
+        val first = LinkWait.of(s.value)
+        if (!TideViewModel.waits(first)) return true
         val ok = TideViewModel.awaitLink(s.map(LinkWait::of), onScreen)
-        if (!ok && retry != null) missed.value = retry to s
+        if (!ok) {
+            // emu479b: a page stood on "Reading from the watch" for minutes; the line says what the wait saw.
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                gaveUpLine(first, LinkWait.of(s.value), onScreen.first(), retry != null))
+            if (retry != null) missed.value = retry to s
+        }
         return ok
     }
 
@@ -70,6 +76,12 @@ class PageReads(private val scope: CoroutineScope, private val state: () -> Stat
     }
 
     companion object {
+        /** The App log line of a page read that gave up its wait for the watch. Pure. */
+        internal fun gaveUpLine(first: LinkWait, last: LinkWait, shown: Boolean, retries: Boolean): String =
+            "Page read: gave up waiting for the watch (${first.name.lowercase()} at the start, ${last.name.lowercase()} at the end" +
+                (if (shown) "" else ", no page on screen") + "); the page shows it as not read" +
+                (if (retries) ", it reads once the watch is ready" else "")
+
         /** The app's session state; none (a test without the app's graph): every read goes at once. */
         fun of(context: android.content.Context, scope: CoroutineScope): PageReads = PageReads(scope) {
             runCatching { context.appEntry().sessions().sessionState }.getOrNull()

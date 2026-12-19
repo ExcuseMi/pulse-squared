@@ -123,6 +123,11 @@ fun DevicesScreen(
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val ok = result.resultCode == Activity.RESULT_OK
         val device = if (ok) CompanionDeviceHelper.extractDevice(result.data) else null
+        // A watch the app has already (paired and advertising): no second association, no new pairing.
+        if (device != null && vm.associatedAlready(device.address)) {
+            ended()
+            return@rememberLauncherForActivityResult
+        }
         // Whether it had a card before this pairing: only a new watch's card is undone when its bond is not made.
         val knownBefore = device != null && LocalDataStorage.getDeviceAddresses(context).any { it.equals(device.address, ignoreCase = true) }
         // CDM has created the association: keep it now, the bond broadcast is not delivered on every build.

@@ -21,7 +21,8 @@ interface CompanionChooser {
  * Adding a watch goes only through Android's companion device chooser: the association it creates gives the app its
  * background rights and the watch's presence events. The chooser lists the watches whose Bluetooth name starts with
  * "CASIO "; every such name is accepted, as the library talks to unlisted models in its generic mode.
- * CompanionDeviceManager has no filter that leaves out watches already associated.
+ * CompanionDeviceManager has no filter that leaves out watches already associated: an answer for one is undone
+ * ([AssociatedTwice]).
  */
 object WatchAssociation {
     const val NAME_PATTERN = "CASIO .+"
@@ -53,6 +54,24 @@ class SystemCompanionChooser(private val context: Context) : CompanionChooser {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) cdm.associate(request, context.mainExecutor, callback)
             else @Suppress("DEPRECATION") cdm.associate(request, callback, null)
         }.onFailure { onError(it.message ?: "Companion device pairing failed") }
+    }
+}
+
+/**
+ * "Add a watch" chose a watch the app had associated already (paired and advertising; the chooser cannot leave it
+ * out): the chooser made it a second association (emu479b: Replace removed one, the other brought the watch back).
+ */
+object AssociatedTwice {
+    /**
+     * The association ids to remove for [address]: those this pairing made ([now] minus [before], by id), only while
+     * an older one of it ([before]) is still there at the answer ([now]); none for a new watch, and none when the older
+     * one went meanwhile (removed during the chooser: the new one is then its only association). Pure.
+     */
+    fun extraIds(address: String, before: Map<Int, String>, now: Map<Int, String>): List<Int> {
+        fun of(e: Map.Entry<Int, String>) = e.value.equals(address, ignoreCase = true)
+        val older = before.filter(::of).keys
+        if (older.none { id -> now[id]?.equals(address, ignoreCase = true) == true }) return emptyList()
+        return now.filter { e -> of(e) && e.key !in before }.keys.sorted()
     }
 }
 

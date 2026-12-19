@@ -58,6 +58,9 @@ internal suspend fun PluginHub.sendBuzz(address: String, id: Int, title: String,
         timestamp = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()),
         app = context.getString(io.github.excusemi.pulsesquared.R.string.app_name), title = title, text = text,
     ).copy(id = id)
+    // The wake-up's entry shows as an alert screen that sets 0x28 b8 bit 04: OwnAlerts marks it as ours. Only the
+    // wake-up buzz: its entry is always deleted when it ends ([io.github.excusemi.pulsesquared.wakeup.WatchWakeUpBuzz]).
+    if (reason == PluginHub.WAKE_UP_BUZZ) io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.sent(address, id, reason)
     noteThroughMeasuring(address, reason)
     return kotlinx.coroutines.withContext(org.avmedia.gshockapi.io.WatchQuiet.Through(reason)) {
         api.onWatch(address) { api.sendNotificationNow(n) }

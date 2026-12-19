@@ -81,10 +81,11 @@
 
     <!-- Terwijl hij je wekt -->
     <string name="wakeup_buzz_title">Wekker %1$s</string>
-    <string name="wakeup_buzz_text">Tijd om op te staan</string>
-    <string name="wakeup_buzz_note">Het horloge trilt tot je het stopt, op het horloge of hier.</string>
+    <string name="wakeup_buzz_note">Het horloge trilt tot je het hier stopt.</string>
     <string name="wakeup_buzz_note_phone">Het horloge trilt. Niet op om %1$s, dan gaat de telefoon luid af.</string>
     <string name="wakeup_stop">Stop</string>
+    <string name="wakeup_buzz_again">Geen antwoord op tijd, dus de wekker begon opnieuw.</string>
+    <string name="wakeup_buzz_stop_again">Stop beëindigt alleen dit trillen: de wakker-check gaat door. Ik ben wakker beëindigt hem.</string>
     <string name="wakeup_quiet_early_phone">Het horloge wekt je uiterlijk om %1$s. Slaap je door, dan gaat de telefoon om %2$s af.</string>
     <string name="wakeup_watch_edited_smart">Slimme wekker op het horloge gewijzigd: blijft tot de volgende wekker het wijzigt</string>
     <string name="wakeup_watch_edited_slot">Het reserve-alarm op het horloge is gewijzigd: blijft tot de volgende wekker het wijzigt</string>

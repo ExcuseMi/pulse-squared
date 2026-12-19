@@ -52,6 +52,25 @@ class WatchBusyGate(
     /** Watches let go by the safety bound: not held again until a clear `0x28`. */
     private val expired = ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * The reason of our own alert the watch with the address shows now ([OwnAlerts.showing]); null: none. Bit 04 set
+     * then is that alert's screen, no measurement: nothing is held for it. A hold already running stays (a real
+     * measurement started before the alert).
+     */
+    @Volatile var ownAlert: (address: String) -> String? = { null }
+
+    /**
+     * Bit 04 of [watch] was taken for our alert: when the alert is gone the runtime reads the `0x28` again, so a real
+     * measurement started meanwhile is held ([ownPending]).
+     */
+    @Volatile var onOwnAlert: (watch: String, address: String) -> Unit = { _, _ -> }
+
+    /** True while [watch]'s last bit 04 was taken for our alert and no clear `0x28` or hold came since. */
+    fun ownPending(watch: String): Boolean = ownSaid.containsKey(watch)
+
+    /** Watches (to their address) whose bit 04 was said to be our alert, until a clear `0x28` or a real hold: one line each time. */
+    private val ownSaid = ConcurrentHashMap<String, String>()
+
     /** How many waiting changes [watch] has (the release line names them). */
     @Volatile var waitingCount: (watch: String) -> Int = { 0 }
 
@@ -88,6 +107,14 @@ class WatchBusyGate(
                 return@synchronized NOTHING
             }
             newest[watch] = at
+            val own = if (set && holds[watch] == null) runCatching { ownAlert(address) }.getOrNull() else null
+            if (own != null) {
+                if (ownSaid.put(watch, address) != null) return@synchronized NOTHING
+                val line = "$PREFIX: not held, 0x28 b8 bit 04 set while the watch shows ${OwnAlerts.words(own)} (its alert screen, no measurement)${tag(watch)}"
+                val said: () -> Unit = { log(line); runCatching { onOwnAlert(watch, address) } }
+                return@synchronized said
+            }
+            ownSaid.remove(watch)
             if (set) busy(watch, address, b8) else {
                 expired.remove(watch)
                 if (holds[watch]?.untilLink != true) release(watch, "0x28 b8 bit 04 clear") else NOTHING
@@ -125,7 +152,11 @@ class WatchBusyGate(
         val h = holds.computeIfPresent(watch) { _, h ->
             if (h.untilLink) turned = true
             h.copy(untilLink = false, nextCheckAt = if (h.untilLink) now + gap(0) else h.nextCheckAt, reconnects = 0, unlinkedSince = 0L)
-        } ?: return
+        } ?: run {
+            // Away when our alert ended: the 0x28 that was our alert is read again on this link.
+            ownSaid[watch]?.let { address -> runCatching { onOwnAlert(watch, address) } }
+            return
+        }
         if (turned) log("$PREFIX (watch busy, reason 4): a new link, still held until a 0x28 with b8 bit 04 clear${tag(watch)}")
         runCatching { onCheckNow(watch, h.address) }
     }
@@ -269,7 +300,8 @@ class WatchBusyGate(
         const val UNLINKED_NORMAL_MS = 5 * 60_000L
         const val PREFIX = "Watch busy"
         const val BIT_WORDS = "0x28 b8 bit 04"
-        const val BUSY_START = "Watch busy (0x28 b8 bit 04, a measurement or exercise screen)"
+        /** Bit 04 is set for a measurement or exercise screen and for an alert screen; our own alerts never hold ([ownAlert]). */
+        const val BUSY_START = "Watch busy (0x28 b8 bit 04, a measurement, exercise or alert screen)"
 
         /** The gaps between the `0x28` checks of a measuring watch (and its reconnect tries): 2, 5, then every 10 min. */
         val CHECK_GAPS_MS = listOf(2 * 60_000L, 5 * 60_000L, 10 * 60_000L)

@@ -81,10 +81,11 @@
 
     <!-- While it wakes you -->
     <string name="wakeup_buzz_title">Wake-up %1$s</string>
-    <string name="wakeup_buzz_text">Time to get up</string>
-    <string name="wakeup_buzz_note">The watch buzzes until you stop it, on the watch or here.</string>
+    <string name="wakeup_buzz_note">The watch buzzes until you stop it here.</string>
     <string name="wakeup_buzz_note_phone">The watch buzzes. Not up by %1$s, the phone rings loud.</string>
     <string name="wakeup_stop">Stop</string>
+    <string name="wakeup_buzz_again">No answer in time, so the alarm started again.</string>
+    <string name="wakeup_buzz_stop_again">Stop only ends this buzz: the awake check goes on. I\'m awake ends it.</string>
     <string name="wakeup_quiet_early_phone">The watch wakes you by %1$s. If you sleep through it, the phone rings at %2$s.</string>
     <string name="wakeup_watch_edited_smart">Smart alarm changed on the watch: kept until the next wake-up changes it</string>
     <string name="wakeup_watch_edited_slot">The watch\'s backup alarm was changed: kept until the next wake-up changes it</string>

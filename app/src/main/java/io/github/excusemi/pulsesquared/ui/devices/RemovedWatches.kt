@@ -35,10 +35,16 @@ import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.ui.design.SwTextButton
 import io.github.excusemi.pulsesquared.watch.RemovedWatchData
 
-/** A removed watch's name on screen: its last name, else "Watch" and its address. */
+/** A removed watch's name on screen: its last name, else "Watch" and its address's last two bytes ([removedShortId]). */
 @Composable
 fun removedName(e: RemovedWatchData.Entry): String =
-    e.name.ifBlank { stringResource(R.string.device_removed_unnamed, e.address ?: e.id.removePrefix("gshock-")) }
+    e.name.ifBlank { stringResource(R.string.device_removed_unnamed, removedShortId(e)) }
+
+/** "..EE:FF": the last two bytes of a removed watch's address (or of its id), never the full address. Pure. */
+fun removedShortId(e: RemovedWatchData.Entry): String {
+    val hex = (e.address ?: e.id.removePrefix("gshock-")).filter { it.isLetterOrDigit() }.uppercase()
+    return if (hex.length < 4) ".." + hex else "..${hex.takeLast(4).take(2)}:${hex.takeLast(2)}"
+}
 
 private fun zoned(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
 

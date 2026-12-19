@@ -387,11 +387,17 @@ abstract class HistoryDb : RoomDatabase() {
             return w
         }
 
-        private fun open(app: Context, name: String): HistoryDb = instances[name] ?: synchronized(this) {
-            instances.getOrPut(name) {
+        /**
+         * An open file's key: its full path. The app has one data folder, but each Robolectric test gets its own; by name
+         * alone a test reused another test's open file in another folder (HistoryJoinTest failed in some test orders).
+         */
+        private fun keyOf(app: Context, name: String): String = runCatching { app.getDatabasePath(name).path }.getOrDefault(name)
+
+        private fun open(app: Context, name: String): HistoryDb = keyOf(app, name).let { key -> instances[key] ?: synchronized(this) {
+            instances.getOrPut(key) {
                 Room.databaseBuilder(app, HistoryDb::class.java, name).addMigrations(*MIGRATIONS).build()
             }
-        }
+        } }
 
         /**
          * Watch [from] turned out to be watch [to] (paired again): the history written meanwhile to [from]'s file
@@ -407,7 +413,7 @@ abstract class HistoryDb : RoomDatabase() {
             // From now on [from]'s writes go to [to]'s file (a read that started before the answer stores after it).
             joined[from] = to
             val n = if (fromFile in app.databaseList()) merge(open(app, fromFile).dao(), open(app, toFile).dao()) else 0
-            synchronized(this) { instances.remove(fromFile)?.close() }
+            synchronized(this) { instances.remove(keyOf(app, fromFile))?.close() }
             app.deleteDatabase(fromFile)
             store.delete(from, FILE)
             return n
@@ -422,7 +428,7 @@ abstract class HistoryDb : RoomDatabase() {
             joined.entries.removeIf { it.key == watch || it.value == watch }
             var bytes = 0L
             for (f in files) {
-                synchronized(this) { instances.remove(f)?.close() }
+                synchronized(this) { instances.remove(keyOf(app, f))?.close() }
                 bytes += listOf("", "-wal", "-shm", "-journal").sumOf { s -> app.getDatabasePath(f + s).takeIf { it.isFile }?.length() ?: 0L }
                 app.deleteDatabase(f)
             }

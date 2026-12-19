@@ -126,6 +126,11 @@ class GShockApplication : Application() {
         runCatching { io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.restoreIfCut(this) }
         // A pause of notifications to the watch (Watch controls) holds over a restart.
         io.github.excusemi.pulsesquared.notifications.NotificationPause.init(this)
+        // A watch that is not associated or not bonded gets no session and no connect (emu479b: a removed watch came back).
+        // Not in a Robolectric test: its companion service has no associations, and the hook outlives the test's app.
+        if (android.os.Build.FINGERPRINT != "robolectric") {
+            io.github.excusemi.pulsesquared.session.WatchPaired.state = { io.github.excusemi.pulsesquared.pairing.PairedState.read(applicationContext, it) }
+        }
         // Only a supported watch's screens open; for another model a supported watch's, else none.
         io.github.excusemi.pulsesquared.session.OpenedWatch.supported = { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(applicationContext, it) }
         io.github.excusemi.pulsesquared.session.OpenedWatch.fallback = {

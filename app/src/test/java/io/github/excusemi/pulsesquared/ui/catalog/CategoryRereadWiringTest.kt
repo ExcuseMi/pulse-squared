@@ -40,4 +40,12 @@ class CategoryRereadWiringTest {
         assertTrue("a refresh dropped while waiting is read by the gate once a page shows", Regex("""if \(!awaitSetUp\(\)\)[\s\S]{0,200}reread\.ask\(\)""").containsMatchIn(text))
         assertTrue("refresh waits while the watch is on its way back", Regex("""fun refresh\(\)[\s\S]{0,1200}awaitSetUp\(\)[\s\S]{0,600}store\.read""").containsMatchIn(text))
     }
+
+    /** emu479b: a read that gave up its wait for the watch shows as not read (Try again), never "Reading" for ever. */
+    @Test fun aGivenUpReadIsShownAsNotRead() {
+        val text = File(root, "ui/catalog/CategoryViewModel.kt").readText()
+        assertTrue(Regex("""if \(!awaitSetUp\(\)\) \{\s*local\.update \{ it\.copy\(loading = false, read = true, failed = true\) \}""").containsMatchIn(text))
+        val vm = File(root, "ui/watchhealth/NotificationSettingsViewModel.kt").readText()
+        assertTrue(Regex("""if \(reads\.ready\(::refresh\)\) readAll\(\)\s*//[^\n]*\n\s*else if \(_ui\.value\.sounds == null\)""").containsMatchIn(vm))
+    }
 }

@@ -452,6 +452,24 @@ constructor(
     }
 
     /** "Add a watch": Android's companion device chooser through [chooser]; the answer comes back to the screen. */
+    @Volatile private var associatedAtStart: Map<Int, String> = emptyMap()
+
+    /**
+     * The chooser's watch [address] was associated with the app before this "Add a watch" (it was paired and
+     * advertising): the second association it made is removed and the pairing ends; its card stays as it was. True then.
+     */
+    fun associatedAlready(address: String): Boolean {
+        val extra = io.github.excusemi.pulsesquared.pairing.AssociatedTwice.extraIds(
+            address, associatedAtStart, io.github.excusemi.pulsesquared.pairing.PairedState.associationIds(appContext),
+        )
+        if (extra.isEmpty()) return false
+        val removed = io.github.excusemi.pulsesquared.pairing.PairedState.removeIds(appContext, extra)
+        val watch = io.github.excusemi.pulsesquared.session.WatchLabel.of(address)
+        AppLog.log(LogSource.App, "Watch pairing: $watch is already paired with the app; the chooser's second association removed ($removed of ${extra.size}), nothing else changes")
+        pairingReports.ended()
+        return true
+    }
+
     fun associateWithUi(
         context: Context,
         onChooser: (IntentSender) -> Unit,
@@ -463,6 +481,8 @@ constructor(
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) showPreparingUi()
+        // The associations before the chooser: a watch it offers that was associated already gets no second one.
+        associatedAtStart = io.github.excusemi.pulsesquared.pairing.PairedState.associationIds(appContext)
         // Android's and the chooser's own error texts are English: they go to the App log, the screen gets its own words.
         val failed = { why: String ->
             hidePreparingUi()
@@ -631,6 +651,14 @@ constructor(
             try {
                 // 1. Remove software association via API (clears CDM association)
                 api.disassociate(context, address)
+                // Only once its association is gone (the removal can fail quietly): its waiting redial and any running
+                // attempt window end, so a retry never connects a watch that is gone.
+                val left = io.github.excusemi.pulsesquared.session.WatchPaired.of(address)
+                if (left == io.github.excusemi.pulsesquared.session.WatchPaired.State.NOT_ASSOCIATED || left == io.github.excusemi.pulsesquared.session.WatchPaired.State.UNKNOWN) {
+                    companionDeviceCoordinator.forget(address, "removed")
+                } else {
+                    AppLog.log(LogSource.App, "Watch removal: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address, removedName)} is still associated after the removal; its retries are not stopped")
+                }
                 LocalDataStorage.removeDeviceAddress(context, address)
 
                 // 2. Handle hardware bond safely (no reflection, version-aware)

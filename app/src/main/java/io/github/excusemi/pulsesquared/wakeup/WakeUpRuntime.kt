@@ -476,6 +476,9 @@ object WakeUpRuntime {
 
         override fun missed(alarm: Instant) {
             AppLog.log(LogSource.App, "Wake-up: alarm came too late, not rung")
+            // One result per alarm: found at a start as never gone off, its result line and notice are out already.
+            val morning = runCatching { WakeUpStore(context).mornings().firstOrNull { it.alarm.toEpochMilli() == alarm.toEpochMilli() } }.getOrNull()
+            if (WakeResults.resultNoted(morning)) return
             AppLog.log(LogSource.App, "Wake-up result: ${clock(context, alarm)} alarm, missed: it came too late (the phone was off or asleep)")
             WakeUpNotifications.info(context, context.getString(R.string.wakeup_missed_title), context.getString(R.string.wakeup_missed_text, clock(context, alarm)), leftover = true)
         }
@@ -538,6 +541,9 @@ object WakeUpRuntime {
             AppLog.log(LogSource.App, "Wake-up result: ${clock(app, alarm)} alarm, rang on phone (while locked after a restart)")
             return@runCatching
         }
+        // One result per alarm: a late fire that told "came too late" has it already (its lastFired normally keeps
+        // [WakeResults.passed] from finding it at all; this holds when that was not kept).
+        if (WakeResults.lateNoted(store.mornings(now).firstOrNull { it.alarm.toEpochMilli() == alarm.toEpochMilli() })) return@runCatching
         store.addMorning(alarm, listOf(MorningStep(alarm, MorningWhat.NOT_FIRED)), now)
         AppLog.log(LogSource.App, "Wake-up result: ${clock(app, alarm)} alarm, missed: it never went off (the phone was off or the app was stopped), found at the next start")
         WakeUpNotifications.info(app, app.getString(R.string.wakeup_missed_title), app.getString(R.string.wakeup_missed_text, clock(app, alarm)), leftover = true)

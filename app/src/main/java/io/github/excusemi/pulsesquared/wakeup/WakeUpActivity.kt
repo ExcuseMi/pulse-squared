@@ -14,7 +14,9 @@ import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
 
 /**
  * The alarm screen, over the lock screen. It only shows the state and passes the person's answer and Snooze on;
- * the ringing itself is [WakeUpService]'s, so closing this screen never silences the alarm.
+ * the ringing itself is [WakeUpService]'s, so closing this screen never silences the alarm. Each phase that needs the
+ * person has its page: the ring (proof, snooze, hold to turn off), the watch's buzz (Stop; "I'm awake" when it buzzes
+ * again in the awake check) and "Are you awake?"; any other state closes it.
  */
 class WakeUpActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,8 +40,15 @@ class WakeUpActivity : ComponentActivity() {
             PulseSquaredTheme {
                 val state by controller.state.collectAsState()
                 val ringing = state as? WakeState.Ringing
+                val buzzing = state as? WakeState.Buzzing
                 val asked = (state as? WakeState.AwakeCheck)?.asked
-                if (asked != null) AwakeAskContent(
+                // The watch buzzes: Stop here too, and in the awake hour "I'm awake" (the page used to close at once).
+                if (buzzing != null) WakeUpBuzzContent(
+                    WakeUpRuntime.clock(this, buzzing.alarm), WakeUpNotifications.buzzNote(this, buzzing), again = buzzing.awakeUntil != null,
+                    onAwake = { controller.handle(WakeEvent.Answer) },
+                    onStop = { controller.handle(WakeEvent.Stop) },
+                )
+                else if (asked != null) AwakeAskContent(
                     WakeUpRuntime.clock(this, asked + WakeUpMachine.ANSWER),
                     onAwake = { controller.handle(WakeEvent.Answer) },
                     onNoMoreAsks = { controller.handle(WakeEvent.NoMoreAsks) },

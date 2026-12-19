@@ -20,6 +20,15 @@ object WakeResults {
     private val PHONE = setOf(MorningWhat.RANG, MorningWhat.PHONE_RANG, MorningWhat.RANG_AGAIN, MorningWhat.STILL_IN_BED)
     private val MISSES = setOf(MorningWhat.MISSED, MorningWhat.NOT_FIRED)
 
+    /**
+     * The morning already has its result line as never gone off ([MorningWhat.NOT_FIRED], found at a start): the late
+     * alarm's own "came too late" is not a second result (emu479b: two lines for one 07:00 alarm). Pure.
+     */
+    fun resultNoted(m: Morning?): Boolean = m?.steps.orEmpty().any { it.what == MorningWhat.NOT_FIRED }
+
+    /** The morning already has its "came too late" result ([MorningWhat.MISSED]): no "never went off" after it. Pure. */
+    fun lateNoted(m: Morning?): Boolean = m?.steps.orEmpty().any { it.what == MorningWhat.MISSED }
+
     /** Where the morning rang; null: nothing rang. */
     fun rangOn(m: Morning?): RangOn? {
         val what = m?.steps.orEmpty().map { it.what }.toSet()

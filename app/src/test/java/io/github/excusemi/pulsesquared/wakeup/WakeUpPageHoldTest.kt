@@ -23,8 +23,8 @@ import org.robolectric.shadows.ShadowLooper
 /**
  * Review 12-18: on a phone with no lock screen the "Are you awake?" page, opened full screen, lights the screen
  * unlocked. The 2-minute look at the phone in use (and the timer at the answer's end) took that for the person using
- * the phone and ended the awake check as up: the alarm never rang again. The page's own lit screen is no sign; an
- * answer on the page or using the phone outside it still is.
+ * the phone and ended the awake check as up: the alarm never rang again. Since 12-19 the phone's screen and unlocks are
+ * no sign at all from the alarm until its check ends; the ways out are the page's and the notification's answers.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -123,28 +123,6 @@ class WakeUpPageHoldTest {
         assertEquals(WakeState.Idle, controller.state.value)
     }
 
-    @Test fun usingAnotherAppIsAwake() {
-        val (service, page) = askShown()
-        // Home from the page (a touch, then the page stops), then another app: the phone in use is a sign of being up.
-        page.get().onUserInteraction()
-        page.pause().stop()
-        service.inUseSign()
-        assertEquals(WakeState.Idle, controller.state.value)
-    }
-
-    @Test fun unlockedAgainByThePersonIsAwake() {
-        val (_, page) = askShown()
-        // The screen goes off and the person turns it on: Android's "user present" is theirs.
-        screen(on = false)
-        page.pause().stop()
-        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
-        ShadowLooper.idleMainLooper()
-        screen(on = true)
-        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
-        ShadowLooper.idleMainLooper()
-        assertEquals(WakeState.Idle, controller.state.value)
-    }
-
     @Test fun holdRules() {
         var t = 0L
         val h = PageHold { t }
@@ -203,82 +181,32 @@ class WakeUpPageHoldTest {
         assertEquals(asked.until, again.awakeUntil)
     }
 
-    @Test fun thePollCountsAnotherApp() {
-        val (_, page) = askShown()
-        page.get().onUserInteraction()
-        page.pause().stop()
-        // The answer's timer comes first here: it looks at the phone in use before the tick.
-        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMinutes(2).plusSeconds(5))
-        assertEquals(WakeState.Idle, controller.state.value)
-    }
-
-    /** Rang with the screen off, the page shown (over [locked]'s lock screen), proven on the watch: the awake check, settled, the page closed by itself with the screen on. */
-    private fun provenOnTheWatch(locked: Boolean): WakeUpService {
-        val now = Instant.now()
-        val alarm = now - Duration.ofMinutes(10)
-        set(WakeState.Checking(alarm, now - Duration.ofMinutes(9), now - Duration.ofMinutes(9)))
-        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(locked)
-        val service = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
-            .create().startCommand(0, 1).get()
-        ShadowLooper.idleMainLooper()
-        set(WakeState.Ringing(alarm, now - Duration.ofMinutes(4), WakeUpProof.WatchButton(3), 0, stillInBed = true, reRings = 1))
-        val page = Robolectric.buildActivity(WakeUpActivity::class.java).setup()
-        screen(on = true)
-        val stopped = now - Duration.ofMinutes(2)
-        set(WakeState.AwakeCheck(alarm, stopped, stopped + WakeUpMachine.AWAKE_HOUR, stopped))
-        page.pause().stop()
-        return service
-    }
-
-    @Test fun aLockScreenPhoneUnlockedAfterAWatchProofIsAwake() {
-        provenOnTheWatch(locked = true)
-        assertTrue(controller.state.value is WakeState.AwakeCheck)
-        // The person unlocks: theirs, not the page's.
-        shadowOf(context.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
-        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
-        ShadowLooper.idleMainLooper()
-        assertEquals(WakeState.Idle, controller.state.value)
-    }
-
-    @Test fun noLockScreenAfterAWatchProofHoldsUntilTheScreenTimeout() {
-        android.provider.Settings.System.putInt(context.contentResolver, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 30_000)
-        val service = provenOnTheWatch(locked = false)
-        // The lit screen right after the close is the page's.
-        service.inUseSign()
-        assertTrue(controller.state.value is WakeState.AwakeCheck)
-        // Still on past the screen timeout: someone is using the phone.
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(30_000 + PageHold.MARGIN_MS + 1))
-        service.inUseSign()
-        assertEquals(WakeState.Idle, controller.state.value)
-    }
-
     @Test fun aPageThatNeverShowsHoldsOnlyItsGrace() {
         set(asked.copy(asked = null))
-        Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
+        val service = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
             .create().startCommand(0, 1).get()
         ShadowLooper.idleMainLooper()
         // Asked with the screen off; the full-screen page never opens.
         set(asked)
         assertTrue(PageHold.current.holds)
         org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(PageHold.GRACE_MS + 1))
-        // The person turns the screen on and unlocks: a sign of being up.
-        screen(on = true)
-        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
-        ShadowLooper.idleMainLooper()
-        assertEquals(WakeState.Idle, controller.state.value)
+        assertFalse(PageHold.current.holds)
+        service.onDestroy()
     }
 
     @Test fun theScreenOffHeardByTheServiceEndsTheHold() {
-        val (_, page) = askShown()
+        val (service, page) = askShown()
         page.pause().stop()
         assertTrue(PageHold.current.holds)
         // Only the broadcast: the power state is read again later.
         context.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
         ShadowLooper.idleMainLooper()
         assertFalse(PageHold.current.holds)
+        // The person unlocks then: still no sign, the question stands until answered (12-19).
         context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
         ShadowLooper.idleMainLooper()
-        assertEquals(WakeState.Idle, controller.state.value)
+        service.inUseSign()
+        assertTrue((controller.state.value as WakeState.AwakeCheck).asked != null)
     }
 
     @Test fun noHoldIsLeftAfterTheAlarmIsDone() {
@@ -313,5 +241,67 @@ class WakeUpPageHoldTest {
         service.inUseSign()
         controller.handle(WakeEvent.Tick)
         assertTrue((controller.state.value as WakeState.Ringing).stillInBed)
+    }
+
+    /** Morning 12-19: "Are you awake?" went unanswered while the person typed on the phone; the watch buzzes again. */
+    private fun buzzingAgain(): WakeState.Buzzing = Instant.now().let { now ->
+        WakeState.Buzzing(now - Duration.ofMinutes(60), now, phone = true, awakeUntil = now + Duration.ofMinutes(20))
+    }
+
+    @Test fun theBuzzHasItsPage() {
+        // Before, the page closed at once while the watch buzzed: a tap on the notification found nothing to press.
+        set(buzzingAgain())
+        val buzz = Robolectric.buildActivity(WakeUpActivity::class.java).setup()
+        ShadowLooper.idleMainLooper()
+        assertFalse(buzz.get().isFinishing)
+        // "I'm awake" on it ends the check.
+        controller.handle(WakeEvent.Answer)
+        ShadowLooper.idleMainLooper()
+        assertEquals(WakeState.Idle, controller.state.value)
+    }
+
+    @Test fun aLitUnlockedPhoneStillGetsTheQuestionAndTheBuzzAgain() {
+        // The quiet stretch over, the phone lit and unlocked the whole time (a video, a long timeout, in bed with it).
+        set(asked.copy(asked = null))
+        screen(on = true)
+        val service = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
+            .create().startCommand(0, 1).get()
+        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        service.inUseSign()
+        // The timer at the quiet stretch's end: it asks.
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        assertTrue((controller.state.value as WakeState.AwakeCheck).asked != null)
+        // Unanswered past its 2 min, still lit and unlocked: the alarm starts again.
+        set(asked)
+        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        service.inUseSign()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        val again = controller.state.value
+        assertTrue("$again", again is WakeState.Buzzing || again is WakeState.Ringing)
+        // Still lit and unlocked while it rings: no stop.
+        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        service.inUseSign()
+        ShadowLooper.idleMainLooper()
+        assertEquals(again, controller.state.value)
+    }
+
+    @Test fun theQuestionAndTheBuzzAgainHaveIAmAwakeEverywhere() {
+        val awake = context.getString(io.github.excusemi.pulsesquared.R.string.wakeup_awake_yes)
+        // The question: the page, the notification (on the lock screen too) and the watch's text pointing to the phone.
+        val ask = WakeUpNotifications.service(context, asked)
+        assertTrue(ask.actions.any { it.title == awake })
+        assertEquals(android.app.Notification.VISIBILITY_PUBLIC, ask.visibility)
+        val (title, text) = WatchBuzzText.of(context, WatchBuzzText.Kind.ASK, "")
+        assertTrue(title.isNotBlank() && text.isNotBlank() && "phone" in title)
+        // The buzz after no answer: the same.
+        val buzz = WakeUpNotifications.service(context, buzzingAgain())
+        assertTrue(buzz.actions.any { it.title == awake })
+        assertEquals(android.app.Notification.VISIBILITY_PUBLIC, buzz.visibility)
+        // Tapped: the check ends at once.
+        set(buzzingAgain())
+        controller.handle(WakeEvent.Answer)
+        ShadowLooper.idleMainLooper()
+        assertEquals(WakeState.Idle, controller.state.value)
     }
 }

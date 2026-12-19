@@ -624,10 +624,14 @@ class PluginHub @Inject constructor(
      * the delete was written. It goes through a watch in a measurement or exercise screen as the buzz did, so the
      * entry does not stay on the watch and the caller does not wait for the watch to be free.
      */
-    suspend fun deleteBuzz(address: String, id: Int, reason: String = WAKE_UP_BUZZ): Boolean =
+    suspend fun deleteBuzz(address: String, id: Int, reason: String = WAKE_UP_BUZZ): Boolean = try {
         kotlinx.coroutines.withContext(org.avmedia.gshockapi.io.WatchQuiet.Through(reason)) {
             api.onWatch(address) { api.deleteNotificationNow(id) }
         } == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
+    } finally {
+        // Deleted, or the watch away: its alert screen may stay a little ([io.github.excusemi.pulsesquared.catalog.OwnAlerts.AFTER_MS]).
+        io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.ended(address, id)
+    }
 
     suspend fun writeSettings(who: String, watch: WatchId, values: Map<String, Any>): WriteResult = writeSettingsOnLink(who, watch, values)
 

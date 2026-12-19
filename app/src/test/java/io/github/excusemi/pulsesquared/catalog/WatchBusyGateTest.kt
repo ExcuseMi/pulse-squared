@@ -80,7 +80,7 @@ class WatchBusyGateTest {
     @Test fun theStartLineSaysWhatTheBitMeans() {
         gate.onCondition(a, "AA:01", frame(0x05))
         assertTrue(gate.holds(a))
-        assertEquals("Watch busy (0x28 b8 bit 04, a measurement or exercise screen): no LifeLog reads, settings reads or writes until it ends; its 0x28 is read again in 2 min [$a]", lines.single())
+        assertEquals("Watch busy (0x28 b8 bit 04, a measurement, exercise or alert screen): no LifeLog reads, settings reads or writes until it ends; its 0x28 is read again in 2 min [$a]", lines.single())
         assertEquals(0x05, gate.state().getValue(a).b8)
     }
 

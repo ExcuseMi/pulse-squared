@@ -27,6 +27,7 @@ import io.github.excusemi.pulsesquared.session.OpenOnConnect
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import org.avmedia.gshockapi.EventAction
 import org.avmedia.gshockapi.ProgressEvents
+import io.github.excusemi.pulsesquared.session.WatchPaired
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -66,6 +67,35 @@ class CompanionDeviceCoordinator @Inject constructor(
     private val started = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private fun gen(address: String): Long = linkGen[address] ?: 0L
+
+    /**
+     * Per address, bumped when the watch is removed, disassociated or its bond fails ([forget]): an attempt window that
+     * started before ends at its next try, so no retry connects a watch that is gone (emu479b: 20 s later it had a session).
+     */
+    private val stops = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun stopGen(address: String): Long = stops[address] ?: 0L
+
+    /**
+     * [address] is removed, disassociated or its bond failed: its waiting redial and its alarm go, and a running attempt
+     * window ends at its next try (an attempt in flight is refused by the session layer, [WatchPaired]).
+     */
+    fun forget(address: String, why: String) {
+        val a = address.uppercase()
+        stops.merge(a, 1L, Long::plus)
+        val redial = redials.remove(a)
+        redial?.cancel()
+        pokes.remove(a)
+        RedialAlarm.cancel(context, a)
+        val running = a in connecting
+        AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(a)} $why: its retries stop" +
+            when {
+                redial != null && running -> " (a redial and an attempt were running)"
+                redial != null -> " (a redial was waiting)"
+                running -> " (an attempt was running)"
+                else -> ""
+            })
+    }
 
     internal fun isInitialised(address: String) = address in initialised
 
@@ -182,6 +212,7 @@ class CompanionDeviceCoordinator @Inject constructor(
     private suspend fun initialiseLink(address: String) {
         if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, address)) return
         if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) return
+        if (WatchPaired.refusal(address) != null) return
         if (!connecting.add(address)) return
         val startGen = gen(address)
         try {
@@ -325,6 +356,10 @@ class CompanionDeviceCoordinator @Inject constructor(
                             KeepConnected.admits(name.orEmpty(), address, background = false, waitingFor = OpenOnConnect.waiting.value),
                     )
                     if (step == LinkRedial.Step.STOP) break
+                    if (WatchPaired.of(address) == WatchPaired.State.NOT_ASSOCIATED) {
+                        AppLog.log(LogSource.App, "Reconnect: ${name ?: io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} is not associated with the app: the redial ends")
+                        break
+                    }
                     if (step == LinkRedial.Step.WAIT) {
                         AppLog.log(LogSource.App, "Reconnect: ${name ?: address} waits (${if (bluetoothOn() == false) "Bluetooth is off" else "the watch list holds connections back"})")
                         continue
@@ -399,24 +434,58 @@ class CompanionDeviceCoordinator @Inject constructor(
             }
             return
         }
-        if (!connecting.add(normalizedAddress)) {
-            // One attempt at a time: a second trigger (presence, redial, a tap) never closes the running one.
-            if (joinedLogged.add(normalizedAddress)) {
-                AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} has an attempt running; later triggers join it")
-            }
-            return
-        }
+        val stop = stopGen(normalizedAddress)
+        if (!claimAttempt(normalizedAddress, stop)) return
         val startGen = gen(normalizedAddress)
         try {
-            attemptConnection(normalizedAddress, background, windowMs)
+            attemptConnection(normalizedAddress, background, windowMs, stop)
         } finally {
             joinedLogged.remove(normalizedAddress)
             connecting.remove(normalizedAddress)
+            // After the claim is let go, and only its own: a waiting request never sees "no window" while this one runs.
+            windowStops.remove(normalizedAddress, stop)
         }
         afterAttempt(normalizedAddress, startGen)
     }
 
-    private suspend fun attemptConnection(normalizedAddress: String, background: Boolean, windowMs: Long) {
+    /** The stop count ([stops]) each running attempt window started with, by address. */
+    private val windowStops = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Claims the attempt of [address] for a request made at stop count [stop]. One attempt at a time: a later trigger
+     * joins a running window (false). A window started before the watch was removed ([forget]) is never joined: it
+     * ends at its next try, and this request waits for that, then runs a fresh window of its own (a watch removed and
+     * added again at once).
+     */
+    private suspend fun claimAttempt(address: String, stop: Long): Boolean {
+        val waitUntil = System.currentTimeMillis() + STOPPED_WINDOW_WAIT_MS
+        var told = false
+        while (true) {
+            if (connecting.add(address)) {
+                windowStops[address] = stop
+                return true
+            }
+            val running = windowStops[address]
+            if (running == null || running == stop) {
+                // One attempt at a time: a second trigger (presence, redial, a tap) never closes the running one.
+                if (joinedLogged.add(address)) {
+                    AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} has an attempt running; later triggers join it")
+                }
+                return false
+            }
+            if (!told) {
+                told = true
+                AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)}: the attempt running started before its removal; a new one starts when it ends")
+            }
+            if (System.currentTimeMillis() > waitUntil) {
+                AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)}: the attempt from before its removal did not end in ${STOPPED_WINDOW_WAIT_MS / 1000} s; this request is dropped")
+                return false
+            }
+            delay(CONNECTION_RETRY_DELAY_MS)
+        }
+    }
+
+    private suspend fun attemptConnection(normalizedAddress: String, background: Boolean, windowMs: Long, stop: Long) {
         // Our own gate is gone: an always-connected watch is always admitted. A background window only marks the read.
         Timber.i("Stopping foreground BLE discovery before connecting to $normalizedAddress")
         repository.stopScan()
@@ -430,10 +499,10 @@ class CompanionDeviceCoordinator @Inject constructor(
             AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} is connected but not initialised: initialising it")
         }
 
-        BackgroundConnection.during(background, normalizedAddress) { attemptInWindow(normalizedAddress, windowMs) }
+        BackgroundConnection.during(background, normalizedAddress) { attemptInWindow(normalizedAddress, windowMs, stop) }
     }
 
-    private suspend fun attemptInWindow(normalizedAddress: String, windowMs: Long) {
+    private suspend fun attemptInWindow(normalizedAddress: String, windowMs: Long, stop: Long) {
         // Like the official app: while the watch is advertising, retry quickly. A refused
         // attempt fails within about 0.1 s, so a short interval is enough.
         val windowEnd = System.currentTimeMillis() + windowMs
@@ -443,6 +512,17 @@ class CompanionDeviceCoordinator @Inject constructor(
             if (!io.github.excusemi.pulsesquared.session.WatchList.admits(normalizedAddress)) {
                 Timber.i("Watch list open: stopping the attempts for $normalizedAddress")
                 break
+            }
+            // Removed, disassociated or its bond failed since the window started: no more tries.
+            if (stopGen(normalizedAddress) != stop) {
+                Timber.i("${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} was removed or its bond failed: its attempts stop")
+                return
+            }
+            // Removed (or its bond refused and its association undone): no more tries. The bond is not waited for: a
+            // first pairing connects at once, as before.
+            if (WatchPaired.of(normalizedAddress) == WatchPaired.State.NOT_ASSOCIATED) {
+                AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} is not associated with the app: its attempts stop")
+                return
             }
             attempt++
             try {
@@ -454,7 +534,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Timber.w("Attempt $attempt refused for $normalizedAddress: ${error.message}")
+                Timber.w("Attempt $attempt refused for ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)}: ${error.message}")
                 // A failing release must not end the attempts of this window.
                 // Several watches: only this watch's attempt is released, the others stay connected.
                 runCatching {
@@ -657,6 +737,8 @@ class CompanionDeviceCoordinator @Inject constructor(
 
     companion object {
         private const val CONNECTION_RETRY_DELAY_MS = 200L
+        /** The longest a request waits for a window that ends because its watch was removed, before it gives up. */
+        private const val STOPPED_WINDOW_WAIT_MS = 60_000L
         private const val CONNECTION_WINDOW_MS = 120_000L
 
         /**

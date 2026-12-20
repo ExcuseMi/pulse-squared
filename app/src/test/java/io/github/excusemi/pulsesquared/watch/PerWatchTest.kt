@@ -83,4 +83,18 @@ class PerWatchTest {
         assertEquals(setOf("on AA:00:00:00:00:01", "on CC:00:00:00:00:03", "run"), runs.toSet())
         assertEquals(4, runs.size)
     }
+
+    // A removed watch's "it was connected": its link up now (always-connected or a visit), never a session kept while it redials.
+    @Test fun linkUpNowFollowsTheLinkNotTheSession() {
+        val a = "aa:00:00:00:00:01"
+        org.junit.Assert.assertFalse(PerWatch.linkUpNow(a))
+        PerWatch.linkUp(a)
+        org.junit.Assert.assertTrue(PerWatch.linkUpNow(a))
+        PerWatch.linkDown(a)
+        org.junit.Assert.assertFalse("a dropped link with its session kept is not connected", PerWatch.linkUpNow(a))
+        PerWatch.visitStarted("BB:00:00:00:00:02")
+        org.junit.Assert.assertTrue(PerWatch.linkUpNow("bb:00:00:00:00:02"))
+        PerWatch.visitEnded("BB:00:00:00:00:02")
+        org.junit.Assert.assertFalse(PerWatch.linkUpNow("bb:00:00:00:00:02"))
+    }
 }

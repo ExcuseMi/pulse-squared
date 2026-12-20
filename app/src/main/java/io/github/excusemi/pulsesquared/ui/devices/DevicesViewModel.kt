@@ -647,7 +647,8 @@ constructor(
         viewModelScope.launch {
             // For the App log line: its name and whether it was connected, before they are forgotten.
             val removedName = runCatching { LocalDataStorage.getDeviceName(context, address) }.getOrNull()?.takeIf { it.isNotBlank() }
-            val wasConnected = address.uppercase() in sessionManager.activeAddresses()
+            // Its link up now, not its session: a session is kept (and active) while its link is down and redials.
+            val wasConnected = io.github.excusemi.pulsesquared.watch.PerWatch.linkUpNow(address)
             try {
                 // 1. Remove software association via API (clears CDM association)
                 api.disassociate(context, address)

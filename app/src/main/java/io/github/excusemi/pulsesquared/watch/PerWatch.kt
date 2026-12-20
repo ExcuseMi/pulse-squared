@@ -53,6 +53,9 @@ object PerWatch {
 
     fun linkDown(address: String) { _live.update { it - address.uppercase() } }
 
+    /** Whether [address] has a link up now: an always-connected watch's link or a sync visit (a kept session alone is not). */
+    fun linkUpNow(address: String): Boolean = address.uppercase().let { it in live() || it in _visiting.value }
+
     /** Whether the link [link] of [address] ([PerWatch.link] when it came up) is still the one up now: not dropped, no new one since. */
     fun sameLink(address: String, link: Int): Boolean = link(address) == link && address.uppercase() in live()
 

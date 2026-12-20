@@ -106,7 +106,13 @@ object Updater {
         checkNow(context)
     }
 
-    private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, ::download)
+    /** Why the waiting download last went, for the line when a tap finds nothing to install ([nothingWaits]). */
+    @Volatile private var lastDrop: String? = null
+
+    private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, ::download) { reason ->
+        lastDrop = reason
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Update check: $reason")
+    }
 
     /** At the start of the app: removes installed downloads, then the first check and the periodic job. */
     fun start(context: Context) {
@@ -180,6 +186,8 @@ object Updater {
         LocalDataStorage.put(context, KEY_STATUS, line)
         LocalDataStorage.put(context, KEY_LAST_CHECK, System.currentTimeMillis().toString())
         if (result is CheckResult.Ready) {
+            // A confirm Android asks for an older build is dropped: a tap on it must not install that one.
+            SelfInstaller.dropStaleConfirm(context, result.info.versionCode)
             LocalDataStorage.put(context, KEY_READY_NAME, "${result.info.versionCode}:${result.info.versionName}")
             LocalDataStorage.put(context, KEY_READY_NOTES, "${result.info.versionCode}:${UpdateHint.whatsNew(result.info.notes).orEmpty()}")
         }
@@ -217,7 +225,8 @@ object Updater {
      * from the background, the update row says a tap installs it.
      */
     fun installFallback(context: Context) {
-        val w = waiting(context) ?: return
+        val w = waiting(context) ?: return nothingWaits(context)
+        UpdateCheck.holdForInstall(w.file)
         runCatching { context.startActivity(installIntent(context, w.file)) }
             .onFailure { Timber.w(it, "Installer did not open"); setInstallStatus(context, context.getString(R.string.update_ready_tap, w.name)) }
     }
@@ -228,6 +237,8 @@ object Updater {
      */
     fun install(context: Context): Boolean {
         val w = waiting(context) ?: return false
+        // A confirm for an older build is dropped first: only the newest waiting build installs.
+        SelfInstaller.dropStaleConfirm(context, w.code)
         if (SelfInstaller.openConfirm(context)) return true
         val app = context.applicationContext
         // Single-flight: a second tap while the links end or the session runs would commit a second session.
@@ -252,14 +263,36 @@ object Updater {
                         )
                     }.onFailure { Timber.w(it, "Watch links not ended before the install") }
                 },
-                session = { SelfInstaller.install(app, w.file, w.name) },
+                // Looked up again: a check may have found or downloaded a newer build while the links ended.
+                session = { newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code) } ?: false },
                 fallback = {
                     InstallGate.release()
-                    runCatching { app.startActivity(installIntent(app, w.file)) }.onFailure { Timber.w(it, "Installer did not open") }
+                    val now = newest(app, w)
+                    if (now == null) nothingWaits(app)
+                    else runCatching { UpdateCheck.holdForInstall(now.file); app.startActivity(installIntent(app, now.file)) }.onFailure { Timber.w(it, "Installer did not open") }
                 },
             )
         }
         return true
+    }
+
+    /** The build to install now, after [tapped] was tapped: only ever the newest waiting one; one App line when it changed. */
+    private fun newest(context: Context, tapped: Waiting): Waiting? {
+        val now = waiting(context)
+        if (now != null && now.code != tapped.code) {
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                if (now.code > tapped.code) "Update ${tapped.name}: replaced by the newer ${now.name}, which installs instead"
+                else "Update ${tapped.name}: no longer offered by the update source, ${now.name} installs instead")
+        }
+        return now
+    }
+
+    /** The tapped build's download went and none waits: nothing installs, with the reason; the watch links come back. */
+    private fun nothingWaits(context: Context) {
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+            "Update: nothing installed, " + (lastDrop ?: "the waiting download is gone"))
+        io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
+        _ready.value = false
     }
 
     private fun installIntent(context: Context, file: File): Intent {

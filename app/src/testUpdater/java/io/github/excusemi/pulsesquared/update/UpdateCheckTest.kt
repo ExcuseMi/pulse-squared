@@ -121,4 +121,63 @@ class UpdateCheckTest {
         assertTrue(second.toString(), second is CheckResult.Ready)
         assertEquals("the second check reuses the verified download", 0, downloads)
     }
+
+    @Test fun theOlderBuildStaysOfferedUntilTheNewerOneIsVerifiedThenGoes() {
+        val dir = File(tmp.root, "updates")
+        check(473, { json(481) }, dir = dir).run("https://c/update.json")
+        var duringDownload: String? = null
+        val reasons = mutableListOf<String>()
+        val c = UpdateCheck(dir, 473, { json(482) }, { _, to ->
+            duringDownload = check(473, { null }, dir = dir).readyFile()?.name
+            to.writeBytes(apk); true
+        }, onDropped = { reasons += it })
+        assertTrue(c.run("https://c/update.json") is CheckResult.Ready)
+        assertEquals("the older build stays offered while the newer one downloads", "pulsesquared-481.apk", duringDownload)
+        assertEquals(listOf("pulsesquared-482.apk"), dir.listFiles()!!.map { it.name })
+        assertEquals(listOf("the waiting build 481 was replaced by the newer verified 482"), reasons)
+    }
+
+    @Test fun aFailingNewerDownloadKeepsTheOlderBuildOffered() {
+        val dir = File(tmp.root, "updates")
+        check(473, { json(481) }, dir = dir).run("https://c/update.json")
+        assertTrue(UpdateCheck(dir, 473, { json(482) }, { _, _ -> false }).run("https://c/update.json") is CheckResult.Retry)
+        assertTrue(check(473, { json(482) }, bytes = "bad".toByteArray(), dir = dir).run("https://c/update.json") is CheckResult.Refused)
+        assertEquals("pulsesquared-481.apk", check(473, { null }, dir = dir).readyFile()?.name)
+    }
+
+    @Test fun theSourceGoingBackGivesItsReason() {
+        val dir = File(tmp.root, "updates")
+        check(473, { json(482) }, dir = dir).run("https://c/update.json")
+        val reasons = mutableListOf<String>()
+        UpdateCheck(dir, 473, { json(481) }, { _, to -> to.writeBytes(apk); true }, onDropped = { reasons += it }).run("https://c/update.json")
+        assertEquals(listOf("the waiting build 482 was dropped: the update source went back to 481"), reasons)
+        assertEquals("pulsesquared-481.apk", check(473, { null }, dir = dir).readyFile()?.name)
+        reasons.clear()
+        UpdateCheck(dir, 473, { json(473) }, { _, _ -> true }, onDropped = { reasons += it }).run("https://c/update.json")
+        assertEquals(listOf("the waiting build 481 was dropped: the update source offers nothing newer than the installed 473"), reasons)
+    }
+
+    @Test fun aFileTheSystemInstallerReadsIsKeptForAWhile() {
+        val dir = File(tmp.root, "updates")
+        var now = 1_000L
+        UpdateCheck.clock = { now }
+        try {
+            check(473, { json(481) }, dir = dir).run("https://c/update.json")
+            val f481 = File(dir, "pulsesquared-481.apk")
+            UpdateCheck.holdForInstall(f481)
+            check(473, { json(482) }, dir = dir).run("https://c/update.json")
+            assertTrue("kept while the installer reads it", f481.isFile)
+            assertEquals("the newest is still the one offered", "pulsesquared-482.apk", check(473, { null }, dir = dir).readyFile()?.name)
+            now += UpdateCheck.HOLD_MS
+            check(473, { json(482) }, bytes = "x".toByteArray(), dir = dir).run("https://c/update.json")
+            check(473, { json(483) }, dir = dir).run("https://c/update.json")
+            assertEquals(listOf("pulsesquared-483.apk"), dir.listFiles()!!.map { it.name })
+        } finally { UpdateCheck.clock = System::currentTimeMillis }
+    }
+
+    @Test fun aConfirmForAnOlderBuildIsStale() {
+        assertTrue(SelfInstaller.staleConfirm(482, 483))
+        assertFalse(SelfInstaller.staleConfirm(483, 483))
+        assertFalse(SelfInstaller.staleConfirm(484, 483))
+    }
 }

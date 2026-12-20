@@ -31,13 +31,14 @@ import io.github.excusemi.pulsesquared.plugin.api.WorkoutRecord
 import java.time.Instant
 import java.time.OffsetDateTime
 
+/** Thread safe like the app's storage: the plugin writes from its own scope while a test reads. */
 class MemStorage : PluginStorage {
     val map = LinkedHashMap<String, String>()
-    override fun get(key: String) = map[key]
-    override fun put(key: String, value: String) { map[key] = value }
-    override fun delete(key: String) { map.remove(key) }
-    override fun keys(): Set<String> = map.keys.toSet()
-    override fun putAll(values: Map<String, String?>) { values.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v } }
+    override fun get(key: String) = synchronized(map) { map[key] }
+    override fun put(key: String, value: String) { synchronized(map) { map[key] = value } }
+    override fun delete(key: String) { synchronized(map) { map.remove(key) } }
+    override fun keys(): Set<String> = synchronized(map) { map.keys.toSet() }
+    override fun putAll(values: Map<String, String?>) { synchronized(map) { values.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v } } }
 }
 
 /** A host as the app gives it, without a watch or Android: capabilities, catalogue and values are set by the test. */
@@ -174,8 +175,9 @@ class FakeHost : PluginHost {
 class FakeLink(override var connected: Boolean = true, override val hasWill: Boolean = true) : MqttLink {
     data class Msg(val topic: String, val payload: String, val retain: Boolean)
 
-    val published = mutableListOf<Msg>()
-    val subscriptions = mutableListOf<String>()
+    // Copy-on-write: the plugin publishes from its own scope while the test thread reads these.
+    val published: MutableList<Msg> = java.util.concurrent.CopyOnWriteArrayList()
+    val subscriptions: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     var listener: MqttLink.Listener? = null
     var config: BrokerConfig? = null
     var will: Will? = null
@@ -199,7 +201,7 @@ class FakeLink(override var connected: Boolean = true, override val hasWill: Boo
 
     /** Delivers the retained messages a new subscription matches at once, as a broker does. */
     var deliverRetained: ((String, String) -> Unit)? = null
-    val unsubscriptions = mutableListOf<String>()
+    val unsubscriptions: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
     override fun subscribe(filter: String): Boolean {
         subscriptions += filter

@@ -54,6 +54,29 @@ class InstallStatusTest {
         assertTrue("logged once", verified.indexOf("delete(context, KEY_VERIFYING)") in 0 until verified.indexOf("AppLog.log"))
     }
 
+    /**
+     * Still the old process [InstallStatus.VERIFY_WAIT_MS] after a verification failure: the install did not land. Decided
+     * then, once (the next start finds nothing kept), within the watch link hold, which it then ends.
+     */
+    @Test fun aVerificationFailureStillHereAfterTheWaitIsNotInstalled() {
+        assertTrue(InstallStatus.VERIFY_WAIT_MS in 60_000L until io.github.excusemi.pulsesquared.session.LinksBeforeInstall.HOLD_MS)
+        assertTrue(InstallStatus.verifyDecisionDue("50:0.1.50", "50:0.1.50", latest = true, installRuns = false))
+        assertFalse("decided already (or by the next start)", InstallStatus.verifyDecisionDue(null, "50:0.1.50", latest = true, installRuns = false))
+        assertFalse("a newer build's install kept", InstallStatus.verifyDecisionDue("51:0.1.51", "50:0.1.50", latest = true, installRuns = false))
+        assertFalse("a later answer waits on its own", InstallStatus.verifyDecisionDue("50:0.1.50", "50:0.1.50", latest = false, installRuns = false))
+        assertFalse("a new install runs", InstallStatus.verifyDecisionDue("50:0.1.50", "50:0.1.50", latest = true, installRuns = true))
+        val updater = File("src/updater/java/io/github/excusemi/pulsesquared/update/Updater.kt").readText()
+        val verifying = updater.substringAfter("fun verifying(context: Context, version: String) {").substringBefore("\n    }\n")
+        assertTrue(verifying, "delay(InstallStatus.VERIFY_WAIT_MS)" in verifying && "notLanded(app, armed, mine)" in verifying)
+        val notLanded = updater.substringAfter("private fun notLanded(").substringBefore("\n    }\n")
+        val log = notLanded.indexOf("AppLog.log")
+        assertTrue("logged once", notLanded.indexOf("delete(context, KEY_VERIFYING)") in 0 until log)
+        assertTrue("the outcome line", "InstallStatus.outcome(" in notLanded)
+        assertTrue("shown on the update row", "setInstallStatus(context, line)" in notLanded)
+        assertTrue("the hold ends", notLanded.indexOf("LinksBeforeInstall.release()") > notLanded.indexOf("LinksBeforeInstall.holds()"))
+        assertFalse("the one-tap install stays", "_ready.value = false" in notLanded || "delete()" in notLanded)
+    }
+
     /** A session refused because another install of the same update was pending is no conflict and no failure. */
     @Test fun aDuplicatePendingInstallIsNoFailure() {
         val msg = "INSTALL_FAILED_DUPLICATE_PACKAGE: Scanning Failed.: Duplicate package io.example.app in pending install"

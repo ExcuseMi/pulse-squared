@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.update
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,21 @@ class ForegroundCheckTest {
         assertTrue("11 min after", Updater.foregroundCheckDue(t, t + 11 * min))
         assertTrue("no check yet", Updater.foregroundCheckDue(null, t))
         assertTrue("a clock set back", Updater.foregroundCheckDue(t, t - min))
+    }
+
+    /** Each check is one English App log line, with no URL in it. */
+    @Test(timeout = 5_000) fun eachCheckIsOneAppLogLine() {
+        val info = UpdateInfo(21, "0.1.21", "https://cloud.example/app.apk", "a".repeat(64), "notes")
+        assertEquals("Update check: up to date", Updater.checkLogLine(CheckResult.UpToDate, false))
+        assertEquals("Update check: 0.1.21 ready to install", Updater.checkLogLine(CheckResult.Ready(File("x.apk"), info), false))
+        assertEquals("Update check: failed, tries again later (no answer from GitHub)", Updater.checkLogLine(CheckResult.Retry("no answer from GitHub"), false))
+        assertEquals("Update check: refused, the downloaded file does not match its checksum",
+            Updater.checkLogLine(CheckResult.Refused("the downloaded file does not match its checksum"), false))
+        assertEquals("Update check: no update channel set", Updater.checkLogLine(CheckResult.NoChannel, false))
+        assertEquals("Update check: local build, no updates", Updater.checkLogLine(CheckResult.NoChannel, true))
+        val code = File("src/updater/java/io/github/excusemi/pulsesquared/update/Updater.kt").readText()
+        val once = code.substringAfter("fun checkOnce(context: Context): CheckResult {").substringBefore("\n    }\n")
+        assertEquals(1, Regex("checkLogLine\\(").findAll(once).count())
     }
 
     @Test(timeout = 5_000) fun theFrontCheckKeepsAWaitingOneAndThePeriodIsSixHours() {

@@ -25,6 +25,15 @@ class InstallGateTest {
         assertTrue("a clock set back", InstallGate.tryStart(now = 500L))
     }
 
+    @Test fun runsWhileHeld() {
+        assertFalse(InstallGate.runs(now = 1_000L))
+        assertTrue(InstallGate.tryStart(now = 1_000L))
+        assertTrue(InstallGate.runs(now = 2_000L))
+        assertFalse("past the limit", InstallGate.runs(now = 1_000L + InstallGate.MAX_MS))
+        InstallGate.release()
+        assertFalse(InstallGate.runs(now = 2_000L))
+    }
+
     @Test fun theIgnoredTapIsOneLine() {
         assertEquals("Update 0.1.9: Install update tapped again while its install runs; ignored, the running install goes on",
             InstallGate.ignoredLine("0.1.9"))

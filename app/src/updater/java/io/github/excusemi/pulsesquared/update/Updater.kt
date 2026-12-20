@@ -181,6 +181,7 @@ object Updater {
             is CheckResult.Retry -> context.getString(R.string.update_retry, time)
         }
         Timber.i("Update check: $line")
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, checkLogLine(result, BuildConfig.LOCAL_BUILD))
         _status.value = line
         _ready.value = result is CheckResult.Ready
         LocalDataStorage.put(context, KEY_STATUS, line)
@@ -195,23 +196,65 @@ object Updater {
         return result
     }
 
+    /** Pure: the App log line of one check, in English (the row's line is in the app's language); no URL in it. */
+    internal fun checkLogLine(result: CheckResult, localBuild: Boolean): String = "Update check: " + when (result) {
+        CheckResult.NoChannel -> if (localBuild) "local build, no updates" else "no update channel set"
+        CheckResult.UpToDate -> "up to date"
+        is CheckResult.Ready -> "${result.info.versionName} ready to install"
+        is CheckResult.Refused -> "refused, ${result.reason}"
+        is CheckResult.Retry -> "failed, tries again later (${result.reason})"
+    }
+
     /** A line for the update row from the install ([SelfInstaller]). */
     fun setInstallStatus(context: Context, line: String) {
         _status.value = line
         LocalDataStorage.put(context, KEY_STATUS, line)
     }
 
+    /** The latest [verifying] wait: an earlier one decides nothing. */
+    private val verifyTry = java.util.concurrent.atomic.AtomicInteger()
+
     /**
      * Android's verification answered failed for [version] ([InstallStatus.Next.VERIFYING]): nothing opens, as the install
-     * may still go on; the update row offers the one-tap install, and the next start logs whether it landed.
+     * may still go on; the update row offers the one-tap install. A landed install replaces this process; when it still
+     * runs [InstallStatus.VERIFY_WAIT_MS] later, [notLanded] says so. A process that died first: the next start logs it.
      */
     fun verifying(context: Context, version: String) {
         val w = waiting(context) ?: return
-        LocalDataStorage.put(context, KEY_VERIFYING, "${w.code}:$version")
+        val armed = "${w.code}:$version"
+        LocalDataStorage.put(context, KEY_VERIFYING, armed)
         setInstallStatus(context, context.getString(R.string.update_ready_tap, w.name))
+        val app = context.applicationContext
+        val mine = verifyTry.incrementAndGet()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(InstallStatus.VERIFY_WAIT_MS)
+            runCatching { notLanded(app, armed, mine) }.onFailure { Timber.w(it, "Update verification outcome not decided") }
+        }
     }
 
-    /** At the start: the outcome of an install left to Android's verification, logged once. */
+    /**
+     * Still this process (the old version) after the wait: the install did not land. Logged once (the next start finds
+     * nothing kept), shown on the update row, and the watch links are no longer held for it. The download stays: the
+     * one-tap install remains.
+     */
+    @Synchronized
+    private fun notLanded(context: Context, armed: String, mine: Int) {
+        val kept = LocalDataStorage.get(context, KEY_VERIFYING, null)
+        if (!InstallStatus.verifyDecisionDue(kept, armed, mine == verifyTry.get(), InstallGate.runs())) return
+        LocalDataStorage.delete(context, KEY_VERIFYING)
+        val code = armed.substringBefore(':').toIntOrNull() ?: return
+        val line = InstallStatus.outcome(code, armed.substringAfter(':'), BuildConfig.VERSION_CODE)
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
+        setInstallStatus(context, line)
+        if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
+            io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                "Update ${armed.substringAfter(':')}: the watch links are no longer held for it and connect again")
+        }
+    }
+
+    /** At the start: the outcome of an install left to Android's verification, logged once (unless [notLanded] did). */
+    @Synchronized
     private fun verified(context: Context) {
         val kept = LocalDataStorage.get(context, KEY_VERIFYING, null) ?: return
         LocalDataStorage.delete(context, KEY_VERIFYING)

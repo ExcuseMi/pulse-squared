@@ -32,6 +32,8 @@ object EventText {
     const val LOG = "log"
     /** A plugin's failure the app found (not the plugin's own words): the row says it in the app's language, [LOG] in English. */
     const val HOST_FAILED = "host_failed"
+    /** A plugin's plain status readout ("On", "Last write 21:46"): an App log line, no Activity row. */
+    const val READOUT = "readout"
     /** [EventKind.WATCH_MODEL_CHANGED]: the picked code (or the family), and the variant code when one was picked. */
     const val MODEL = "model"
     const val VARIANT = "variant"
@@ -115,7 +117,7 @@ object EventText {
             EventKind.WATCH_NOTIFICATION_DONE, EventKind.WATCH_NOTIFICATION_FAILED -> RecentWords.jobLine(w.t("recent_what_notification", "notification"), o, delivered, w)
             EventKind.WATCH_COMMAND_DONE, EventKind.WATCH_COMMAND_FAILED -> RecentWords.jobLine(whatWords(f, w), o, delivered, w)
             EventKind.PLUGIN_ERROR_RECEIVED, EventKind.PLUGIN_STATUS_CHANGED ->
-                if (f[HOST_FAILED]?.value == true) w.t("recent_plugin_failed", "Something went wrong in this plugin") else text(f[MESSAGE])
+                if (f[READOUT]?.value == true) null else if (f[HOST_FAILED]?.value == true) w.t("recent_plugin_failed", "Something went wrong in this plugin") else text(f[MESSAGE])
             EventKind.APP_ERROR_RECEIVED -> if (e.actor.name == "App") text(f[MESSAGE]) else "${e.actor.name}: ${text(f[MESSAGE])}"
             EventKind.WATCH_SETTING_CHANGED -> if ((f[CHANGE]?.value ?: Change.WATCH.name) != Change.WATCH.name) null
                 else w.t("recent_changed_on_watch", "Changed on the watch: %1\$s", RecentWords.settingsLine(f - CHANGE, o, null, w)) + sensorFollows(f, w)

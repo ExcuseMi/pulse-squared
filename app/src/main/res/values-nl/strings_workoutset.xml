@@ -16,15 +16,10 @@
     <string name="phone_distance_notification">Training-gps aan</string>
     <string name="phone_distance_power_saving">Energiebesparing kan de gps stoppen als het scherm uit is</string>
     <string name="workoutset_heart_rate">Hartslag</string>
-    <string name="workoutset_measurement">Meting</string>
-    <string name="workoutset_in_zone">Melding in de zone</string>
-    <string name="workoutset_use_target">Doel gebruiken</string>
     <string name="workoutset_zone_alert">Zonemelding</string>
     <string name="workoutset_alerts">Trainingsmeldingen</string>
     <string name="workoutset_distance_alert">Afstandsmelding</string>
     <string name="workoutset_calories_alert">Caloriemelding</string>
-    <string name="workoutset_altitude_alert">Hoogtemelding</string>
-    <string name="workoutset_up">Omhoog</string>
     <string name="workoutset_down">Omlaag</string>
     <string name="watchset_no_answer_connect">Het horloge antwoordde niet. Verbind het horloge en probeer opnieuw.</string>
     <string name="workoutset_list_unknown">Deze lijst van dit horloge kan de app nog niet lezen. Ze wordt niet gewijzigd.</string>
@@ -55,8 +50,6 @@
     <string name="activity_motion_interval_walking">Intervalwandelen met bewegingssensor</string>
     <string name="alert_repeat_off">Uit</string>
     <string name="alert_repeat_once">Eén keer</string>
-    <string name="workoutset_in_zone_sub">Meldt wanneer je de doelzone bereikt</string>
-    <string name="workoutset_use_target_sub">Traint met de doelzone hieronder</string>
     <string name="workoutset_zone_alert_sub">Trilt wanneer je de hartslagzone verlaat</string>
     <string name="screen_item_empty">Leeg</string>
     <string name="screen_item_split_time">Tussentijd</string>

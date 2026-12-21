@@ -135,6 +135,8 @@ class PluginHub @Inject constructor(
         // The runtime for user plugins has no switch of its own: it runs one instance per watch each JS plugin is on
         // for ([PluginInstances.forJs]) and filters every event itself, so it hears every watch's events.
         onFor = { id, watch -> hears(runCatching { runtime.plugin(id)?.isRuntime == true }.getOrDefault(false)) { PluginWatches.on(context, id, watch.key) } },
+        // The runtime of the JS plugins has no switch to turn it on again: blocked once, it starts again by itself.
+        restartable = { id -> runCatching { runtime.plugin(id)?.isRuntime == true }.getOrDefault(false) },
     )
 
     /** The plugins' subscriptions to the activity log ([PluginHost.subscribe]); their queries too. */
@@ -436,7 +438,14 @@ class PluginHub @Inject constructor(
     fun sameWatchAnswered(newAddress: String, oldAddress: String?) = applySameWatchAnswer(newAddress, oldAddress)
 
     fun onSessionClosed(watchKey: String) {
-        if (watchKey.isNotBlank()) post { runtime.dispatch(WatchEvent.Disconnected(WatchId(watchKey))) }
+        if (watchKey.isBlank()) return
+        runtime.forgetConnected(WatchId(watchKey))
+        post { runtime.dispatch(WatchEvent.Disconnected(WatchId(watchKey))) }
+    }
+
+    /** The link of [watchKey] went down (its kept session goes on): its next Connected reaches every plugin again. */
+    fun onLinkDown(watchKey: String) {
+        if (watchKey.isNotBlank()) runtime.forgetConnected(WatchId(watchKey))
     }
 
     /**
@@ -545,6 +554,12 @@ class PluginHub @Inject constructor(
     /** The address of the watch with plugin id [watch] while its session is Ready (and not held for "Same watch?"); null otherwise. */
     fun addressOf(watch: WatchId): String? = readyAddressOf(sessionManager, watch.key)
 
+    /**
+     * [addressOf], but null while the watch is gone ([io.github.excusemi.pulsesquared.session.LinkState.LOST], its
+     * session kept): a routine's message waits for its return then ([io.github.excusemi.pulsesquared.routine.live.AppSteps.sendQueued]).
+     */
+    fun linkedAddressOf(watch: WatchId): String? = linkedAddressOf(sessionManager, watch.key)
+
     /** The session of [watch] while it is Ready (the phone's ring stops when it ends); null otherwise. */
     fun sessionOfWatch(watch: WatchId): io.github.excusemi.pulsesquared.session.Session? = addressOf(watch)?.let { sessionManager.sessionOf(it) }
 
@@ -600,11 +615,23 @@ class PluginHub @Inject constructor(
     fun alertWay(address: String): io.github.excusemi.pulsesquared.notifications.AlertWay =
         io.github.excusemi.pulsesquared.notifications.AlertWay.of(io.github.excusemi.pulsesquared.watchvalues.ModelCaps.of(watchStore, identity.of(address)))
 
-    suspend fun buzzWatch(address: String, id: Int, title: String, text: String): Boolean = sendBuzz(address, id, title, text)
+    /** A buzz on [address] ([sendBuzz]); [reason] names it in the log (the wake-up buzz, a routine's buzz, a heart rate zone alert). */
+    suspend fun buzzWatch(address: String, id: Int, title: String, text: String, reason: String = WAKE_UP_BUZZ): Boolean =
+        sendBuzz(address, id, title, text, reason)
 
-    /** Removes the wake-up's entry [id] from [address]'s list when the alarm ends. True when the delete was written. */
-    suspend fun deleteBuzz(address: String, id: Int): Boolean =
-        api.onWatch(address) { api.deleteNotificationNow(id) } == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
+    /**
+     * Removes the buzz entry [id] from [address]'s list when the buzzing ends ([reason] as for [buzzWatch]). True when
+     * the delete was written. It goes through a watch in a measurement or exercise screen as the buzz did, so the
+     * entry does not stay on the watch and the caller does not wait for the watch to be free.
+     */
+    suspend fun deleteBuzz(address: String, id: Int, reason: String = WAKE_UP_BUZZ): Boolean = try {
+        kotlinx.coroutines.withContext(org.avmedia.gshockapi.io.WatchQuiet.Through(reason)) {
+            api.onWatch(address) { api.deleteNotificationNow(id) }
+        } == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
+    } finally {
+        // Deleted, or the watch away: its alert screen may stay a little ([io.github.excusemi.pulsesquared.catalog.OwnAlerts.AFTER_MS]).
+        io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.ended(address, id)
+    }
 
     suspend fun writeSettings(who: String, watch: WatchId, values: Map<String, Any>): WriteResult = writeSettingsOnLink(who, watch, values)
 
@@ -670,6 +697,15 @@ class PluginHub @Inject constructor(
         else Actor.plugin(id, nameOf(id), runtime.plugin(id)?.let { runCatching { it.version }.getOrNull() })
 
     companion object {
+        /** What a buzz is, for its log lines ([buzzWatch]): every one goes through a busy watch. */
+        const val WAKE_UP_BUZZ = "the wake-up buzz"
+        const val ROUTINE_BUZZ = "a routine's buzz"
+        const val ZONE_ALERT_BUZZ = "a heart rate zone alert"
+
+        /** The line of a buzz ([reason]) sent to a watch ([key]) in a measurement or exercise screen. Pure. */
+        fun buzzThroughLine(reason: String, key: String): String =
+            "${reason.replaceFirstChar { it.uppercase() }} sent although ${org.avmedia.gshockapi.io.WatchQuiet.BUSY}: it goes through [$key]"
+
         /** Built-in plugins served by their official JS version now (TRMNL): found by the loader, not registered. */
         val SUPERSEDED = setOf("trmnl")
 
@@ -712,6 +748,15 @@ class PluginHub @Inject constructor(
             held: (String) -> Boolean = RePairHold::waiting,
         ): String? = sessions.activeAddresses().firstOrNull { a ->
             keyOf(a) == key && !held(a) && sessions.sessionOf(a)?.state?.value?.phase is SessionPhase.Ready
+        }
+
+        /** [readyAddressOf] while the link is not lost (a short drop still counts: the watch is back in seconds). */
+        internal fun linkedAddressOf(
+            sessions: SessionManager, key: String,
+            keyOf: (String) -> String = io.github.excusemi.pulsesquared.watch.WatchIds::of,
+            held: (String) -> Boolean = RePairHold::waiting,
+        ): String? = readyAddressOf(sessions, key, keyOf, held)?.takeIf {
+            sessions.sessionOf(it)?.state?.value?.link != io.github.excusemi.pulsesquared.session.LinkState.LOST
         }
 
         /**

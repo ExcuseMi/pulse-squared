@@ -89,12 +89,14 @@ fun TodayScreen(
     onOpenPermissions: () -> Unit = {},
 ) {
     val health: HealthViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(health.reads)
     // Sync now from Watch controls: the same read as the sync button here.
     val syncAsked by io.github.excusemi.pulsesquared.ui.device.SyncNowAsk.asked.collectAsState()
     LaunchedEffect(syncAsked) {
         if (syncAsked) { io.github.excusemi.pulsesquared.ui.device.SyncNowAsk.consumed(); health.onAction(HealthAction.RefreshState) }
     }
     val time: TimeViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(time.reads)
     val history: HistoryViewModel = hiltViewModel()
     val workouts: WorkoutsViewModel = hiltViewModel()
     val hs by health.state.collectAsState()
@@ -116,7 +118,7 @@ fun TodayScreen(
         }
     }
     val ui = TodayModel.of(hs, ts.batteryLevel.takeIf { !ts.fromStore || it > 0 }, hi.nights, wo.workouts.firstOrNull(), hi.days, hours = hi.recentHours,
-        storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current).copy(hrRanges = hi.hrRanges)
+        storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current, storedSpo2 = hi.recentSpo2).copy(hrRanges = hi.hrRanges)
     val context = LocalContext.current
     val hints = remember(hs) {
         runCatching {
@@ -265,11 +267,18 @@ fun TodayContent(
     }
     // The read named as the health view model names it: one operation in the header, not two.
     val reading = stringResource(if (ui.readingLifeLog) R.string.today_reading_lifelog else R.string.today_reading_steps)
-    SwScreen(stringResource(R.string.today), refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions, titleTrailing = chips, readingLabel = reading) {
+    // The title greets by the time of day (plain "Today" in the small hours), today's date in full under it.
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val greeting = stringResource(when (now.hour) { in 5..11 -> R.string.today_greeting_morning; in 12..17 -> R.string.today_greeting_afternoon; in 18..23 -> R.string.today_greeting_evening; else -> R.string.today })
+    val dateLine = today.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.LONG_WEEKDAY_DAY_MONTH))
+        .replaceFirstChar { it.titlecase(locale) }
+    SwScreen(greeting, refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions, titleTrailing = chips, readingLabel = reading, subtitle = dateLine) {
         battery?.takeIf { it.level == BatteryLevel.CRITICAL }
             ?.let { LowBatteryCard(it, onOpenDevice) }
         permissions?.invoke()
-        firstRun?.invoke()
+        // Once there are values the setup steps come under the hero, so they do not take the top of the screen.
+        val firstRunUnderHero = ui.stored && !ui.nothingYet
+        if (!firstRunUnderHero) firstRun?.invoke()
         bedNow?.let { io.github.excusemi.pulsesquared.ui.sleep.BedNowLine(it) }
         val problem = TodayModel.problem(ui.backgroundLine, recentWords(), hour24(), readFailed = ui.readFailed)
         // First use: one card that says what to do, the two cards the first sync fills, and nothing that only says "no data".
@@ -306,7 +315,8 @@ fun TodayContent(
         }
         // The cards as this watch's layout has them: the order, the hidden ones left out, two half cards side by side.
         val pluginsById = pluginCards.associateBy { TodayCards.plugin(it.plugin, it.card.userPlugin, it.card.id) }
-        val available = TodayCards.STANDARD.filter { it != TodayCards.TIDE || tide != null } + pluginsById.keys
+        // Breathing only with an exercise of the last 7 days ([io.github.excusemi.pulsesquared.history.BreathingShown.SHOWN_DAYS]).
+        val available = TodayCards.STANDARD.filter { (it != TodayCards.TIDE || tide != null) && (it != TodayCards.BREATHING || ui.breathing != null) } + pluginsById.keys
         val fullOnly: (String) -> Boolean = { id ->
             id in TodayCards.FULL_ONLY || pluginsById[id]?.card?.blocks?.any { it is io.github.excusemi.pulsesquared.plugin.api.UiBlock.Chart } == true
         }
@@ -319,11 +329,20 @@ fun TodayContent(
         // The battery is in the top bar of every tab (and a card above while it must be charged): no tile of its own here.
         // Trends only once a day has a value: charts that say "no data" tell nothing.
         val hasDays = ui.days.any { it.steps != null || it.hrRest != null || it.hrMax != null }
-        TodayRows(TodayCards.rows(TodayCards.shown(complete, available), fullOnly), fullOnly) { id, half ->
+        val shown = TodayCards.shown(complete, available)
+        // The screen's one big number: today's steps on the hero card at the top, while the Steps card is shown.
+        val hero = shown.any { it.id == TodayCards.STEPS } && ui.steps != null
+        if (hero) {
+            StepsHero(ui, reading = ui.refreshing)
+            StepsStatTiles(ui, miles)
+        }
+        if (firstRunUnderHero) firstRun?.invoke()
+        TodayRows(TodayCards.rows(shown, fullOnly), fullOnly) { id, half ->
             when (id) {
-                TodayCards.STEPS -> StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual)
+                TodayCards.STEPS -> StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual, hero = hero)
                 TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now, hrSensor?.id), gapBy = hrBy, missed = hrMissed,
                     nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today, reading = ui.readingLifeLog)
+                TodayCards.BREATHING -> BreathingCard(ui.breathing, today, reading = ui.readingLifeLog)
                 TodayCards.NIGHT -> NightTile(ui, today, now, readiness, onOpenSleep, half)
                 TodayCards.DAY -> DayCard(ui.activity)
                 TodayCards.WORKOUT -> LastWorkoutCard(ui, miles, onOpenActivities, half)
@@ -348,7 +367,7 @@ fun TodayContent(
             }
         }
         if (onLayout != null) {
-            // A quiet row at the end, as the settings rows: the icon its one colored mark, so it never outweighs the cards.
+            // A quiet row at the end, as the settings rows: the accent badge its one colored mark, so it never outweighs the cards.
             io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
                 io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.today_edit), Modifier.testTag("today-edit").searchTarget(TODAY_EDIT_KEY),
                     subtitle = stringResource(R.string.today_edit_sub), icon = Icons.Filled.Tune,

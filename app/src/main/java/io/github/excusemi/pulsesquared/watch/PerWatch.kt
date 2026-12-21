@@ -35,9 +35,29 @@ object PerWatch {
 
     fun visitEnded(address: String) { _visiting.update { it - address.uppercase() } }
 
-    fun linkUp(address: String) { _live.update { it + address.uppercase() } }
+    /** The links each watch had in this process (address, upper case), counted when one comes up. */
+    private val links = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    fun linkUp(address: String) {
+        val a = address.uppercase()
+        var added = false
+        _live.update { added = a !in it; it + a }
+        if (added) links.merge(a, 1, Int::plus)
+    }
+
+    /** Which link of [address] is up now (or was last): a new link counts one more. 0 before the first. */
+    fun link(address: String): Int = links[address.uppercase()] ?: 0
+
+    /** The watches that had a link in this process (addresses, upper case), connected now or not. */
+    fun linked(): Set<String> = links.keys.toSet()
 
     fun linkDown(address: String) { _live.update { it - address.uppercase() } }
+
+    /** Whether [address] has a link up now: an always-connected watch's link or a sync visit (a kept session alone is not). */
+    fun linkUpNow(address: String): Boolean = address.uppercase().let { it in live() || it in _visiting.value }
+
+    /** Whether the link [link] of [address] ([PerWatch.link] when it came up) is still the one up now: not dropped, no new one since. */
+    fun sameLink(address: String, link: Int): Boolean = link(address) == link && address.uppercase() in live()
 
     /** Runs [block] as the work of [address]; set by the app (the repository's watch context). */
     @Volatile var onWatch: suspend (address: String, block: suspend () -> Unit) -> Unit = { _, block -> block() }
@@ -142,6 +162,7 @@ object PerWatch {
     internal fun resetForTest() {
         _live.value = emptySet()
         _visiting.value = emptySet()
+        links.clear()
         onWatch = { _, block -> block() }
     }
 }

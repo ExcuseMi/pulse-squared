@@ -78,6 +78,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -115,8 +116,20 @@ fun BottomNavigationBarWithPermissions(
         ).getApplicationContext()
     }
 
+    // A sheet or dialog (its own window) over the page takes the window focus while the app is in front: its touches
+    // never reach the page's detector, so the timeout waits until it is closed. Not in split screen or a window, where
+    // the other app takes the focus too. (The focus rather than a count kept by each sheet and dialog: many are the
+    // library's own and would be missed.)
+    val pageView = androidx.compose.ui.platform.LocalView.current
+    val pageLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val pageActivity = LocalContext.current.let { c ->
+        generateSequence(c) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity
+    }
     val inactivityHandler = remember {
-        InactivityHandler(timeout = (3 * 60).seconds) {
+        InactivityHandler(timeout = (3 * 60).seconds, paused = {
+            overlayOpen(pageLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED), pageView.hasWindowFocus(),
+                pageActivity?.isInMultiWindowMode == true)
+        }) {
             InactivityTimeout.run(
                 keepsLink = keepsLink(),
                 goHome = { tabNav.home() },
@@ -128,7 +141,11 @@ fun BottomNavigationBarWithPermissions(
 
     DisposableEffect(Unit) {
         inactivityHandler.startMonitoring()
+        // A sheet or dialog closed: the page has the focus again and the 3 minutes start from now.
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { inactivityHandler.pageFocusChanged(it) }
+        pageView.viewTreeObserver.addOnWindowFocusChangeListener(focus)
         onDispose {
+            pageView.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
             inactivityHandler.stopMonitoring()
         }
     }
@@ -147,8 +164,8 @@ fun BottomNavigationBarWithPermissions(
     }
 
     val sessionState by sessionStateFlow.collectAsState()
-    val connected = sessionState.link == LinkState.UP &&
-        sessionState.phase is SessionPhase.Ready
+    // Connected, and the pages may read (the watch's setup of the link done: their rereads never go in front of it).
+    val (connected, readsReady) = sessionState.let { s -> (s.link == LinkState.UP && s.phase is SessionPhase.Ready) to s.readsReady }
     val opened by OpenedWatch.address.collectAsState()
     val kept by KeepConnected.kept.collectAsState()
     val waiting by OpenOnConnect.waiting.collectAsState()
@@ -247,6 +264,7 @@ fun BottomNavigationBarWithPermissions(
     val search = io.github.excusemi.pulsesquared.search.SearchHost({ searchIndex }) { e -> openSearchResult(e, tabs, tabNav) }
     CompositionLocalProvider(LocalTopStatus provides topStatus,
         LocalWatchConnected provides connected,
+        io.github.excusemi.pulsesquared.ui.design.LocalWatchReadsReady provides readsReady,
         io.github.excusemi.pulsesquared.search.LocalSearch provides search,
         io.github.excusemi.pulsesquared.ui.design.LocalShortLink provides io.github.excusemi.pulsesquared.watchkept.ShortLink.of(shownName)) {
         MainTabsHost(tabs, Modifier.detectInactivity(inactivityHandler), navController,
@@ -314,6 +332,8 @@ private fun MainPageBody(
 ) {
     val back: () -> Unit = nav::back
     val open: (String) -> Unit = nav::open
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val openCalendars: () -> Unit = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) }
     when (p.screen) {
         Screens.Today -> TodayScreen(
@@ -325,7 +345,13 @@ private fun MainPageBody(
             onOpenPluginCard = { plugin, card -> open(card.userPlugin?.let { Screens.UserPlugin.route(plugin, it) } ?: Screens.Plugin.route(plugin)) },
             actions = topActions,
             onConnect = onOpenWatchList,
-            onOpenPhoneNotifications = { nav.select(Screens.Routines.route) },
+            // The idea's routine itself (its app picker first), not the Routines list.
+            onOpenPhoneNotifications = {
+                scope.launch {
+                    val id = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.excusemi.pulsesquared.ui.routine.RoutineData.phoneNotifications(context) }.getOrNull() }
+                    if (id != null) open(Screens.Routine.route(id)) else nav.select(Screens.Routines.route)
+                }
+            },
             onOpenAlarms = { nav.openIn(Screens.Device.route, Screens.Alarms.route) },
             onOpenDetail = { open(Screens.Detail.route(it)) },
             onOpenTide = if (caps.tide) ({ open(Screens.Tide.route) }) else null,
@@ -368,7 +394,8 @@ private fun MainPageBody(
                         else -> MeasurementHintSource.categoryOf(k.page)?.let { open(CategoryPages.routeOf(it)) }
                     }
                 },
-                rows = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(open = { open(Screens.Routine.route(it)) }, sent = { open(Screens.RoutinesSent.route) }),
+                rows = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(open = { open(Screens.Routine.route(it)) }, sent = { open(Screens.RoutinesSent.route) },
+                    addPlugin = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.ADD.id)) }),
                 alarms = { open(Screens.Alarms.route) },
             ),
             io.github.excusemi.pulsesquared.providers.ui.RoutineListLinks(openWhile = { open(Screens.WhileRoutine.route(it)) }),
@@ -392,7 +419,7 @@ private fun MainPageBody(
         Screens.WhileRoutine -> io.github.excusemi.pulsesquared.ui.routines.WhileRoutineScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
             onOpenRoutine = { open(Screens.WhileRoutine.route(it)) })
         Screens.Routine -> io.github.excusemi.pulsesquared.ui.routine.RoutinePageScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
-            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back, openRun = { open(Screens.RoutineRun.route(it)) },
+            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back, openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
                 openProvider = { id -> open(providerRoute(id)) }, openPlugins = { open(Screens.Integrations.route) },
                 addNew = { kind ->
                     if (kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) open(Screens.PhoneEvents.route)
@@ -517,3 +544,9 @@ private fun AlarmsPage(back: () -> Unit, open: (String) -> Unit) = AlarmsScreen(
     onOpenSetting = { id -> MeasurementHintSource.categoryOf(id)?.let { open(CategoryPages.routeOf(it)) } },
     onOpenCalendars = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) },
 )
+
+/**
+ * A sheet or dialog is open over the page: the app is in front, not beside another app (split screen, a window: that
+ * one takes the focus too), and its page window lost the focus. Pure.
+ */
+internal fun overlayOpen(resumed: Boolean, pageHasFocus: Boolean, multiWindow: Boolean = false): Boolean = resumed && !pageHasFocus && !multiWindow

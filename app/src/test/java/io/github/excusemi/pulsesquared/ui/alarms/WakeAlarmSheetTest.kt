@@ -60,7 +60,7 @@ class WakeAlarmSheetTest {
         assertEquals(listOf(work.copy(awakeCheck = !work.awakeCheck)), saved)
     }
 
-    /** "Also when I'm already up" waits in a named group, closed until tapped; inside it works as before. The name is open. */
+    /** "Also when you're already up" waits in a named group, closed until tapped; inside it works as before. The name is open. */
     @Test fun rarelyChangedRowsWaitInAClosedGroup() {
         open()
         rule.onNodeWithText(str(R.string.wakeup_also_when_up)).assertDoesNotExist()
@@ -116,7 +116,7 @@ class WakeAlarmSheetTest {
         rule.onNodeWithTag(WAKEALARM_DELETE_TAG).assertDoesNotExist()
         rule.onNodeWithText(str(R.string.wakeup_awake_check)).performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(SAVE_PAUSE_MS * 3)
-        rule.onNodeWithTag(WAKEALARM_CANCEL_TAG).performScrollTo().performClick()
+        rule.onNodeWithTag(WAKEALARM_CANCEL_TAG).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(WAKEALARM_SAVE_TAG).assertDoesNotExist()
         assertEquals(0, saved.size)
@@ -127,7 +127,7 @@ class WakeAlarmSheetTest {
         val fresh = WakeAlarm("wake-9", "Opstaan")
         open(fresh)
         rule.onNodeWithText(str(R.string.wakeup_awake_check)).performScrollTo().performClick()
-        rule.onNodeWithTag(WAKEALARM_SAVE_TAG).performScrollTo().performClick()
+        rule.onNodeWithTag(WAKEALARM_SAVE_TAG).performClick()
         rule.waitForIdle()
         assertEquals(listOf(fresh.copy(awakeCheck = true)), added)
         assertEquals(0, saved.size)
@@ -137,7 +137,7 @@ class WakeAlarmSheetTest {
     @Test fun theSaveSaysWhichAlarmWakesYouFirst() {
         first = java.time.ZonedDateTime.of(2026, 12, 6, 6, 30, 0, 0, java.time.ZoneId.of("Europe/Brussels"))
         open(WakeAlarm("wake-9", "Opstaan", time = LocalTime.of(6, 30)))
-        rule.onNodeWithTag(WAKEALARM_SAVE_TAG).performScrollTo().performClick()
+        rule.onNodeWithTag(WAKEALARM_SAVE_TAG).performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Tomorrow you wake at 6:30 AM by Opstaan").assertExists()
     }

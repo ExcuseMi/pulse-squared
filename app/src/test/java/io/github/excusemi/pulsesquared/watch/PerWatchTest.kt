@@ -37,6 +37,18 @@ class PerWatchTest {
 
     @After fun tearDown() = setUp()
 
+    // The link-up work of a link that dropped does not run on the next one (a quick drop and return).
+    @Test fun theLinkUpWorkBelongsToItsOwnLink() {
+        PerWatch.linkUp("aa:bb")
+        val first = PerWatch.link("AA:BB")
+        org.junit.Assert.assertTrue(PerWatch.sameLink("aa:bb", first))
+        PerWatch.linkDown("AA:BB")
+        org.junit.Assert.assertFalse("dropped", PerWatch.sameLink("AA:BB", first))
+        PerWatch.linkUp("AA:BB")
+        org.junit.Assert.assertFalse("a new link since", PerWatch.sameLink("AA:BB", first))
+        org.junit.Assert.assertTrue(PerWatch.sameLink("AA:BB", PerWatch.link("AA:BB")))
+    }
+
     @Test fun theFirstWatchKeepsTheStoredValuesOfBeforeAndTheOtherStartsEmpty() {
         val global = Mem().apply { put("autolight.on", "true") }
         val first = PerWatch.Scoped(global, "watch-a", owner = "watch-a")
@@ -70,5 +82,19 @@ class PerWatchTest {
         PerWatch.eachLive { runs += "run" }
         assertEquals(setOf("on AA:00:00:00:00:01", "on CC:00:00:00:00:03", "run"), runs.toSet())
         assertEquals(4, runs.size)
+    }
+
+    // A removed watch's "it was connected": its link up now (always-connected or a visit), never a session kept while it redials.
+    @Test fun linkUpNowFollowsTheLinkNotTheSession() {
+        val a = "aa:00:00:00:00:01"
+        org.junit.Assert.assertFalse(PerWatch.linkUpNow(a))
+        PerWatch.linkUp(a)
+        org.junit.Assert.assertTrue(PerWatch.linkUpNow(a))
+        PerWatch.linkDown(a)
+        org.junit.Assert.assertFalse("a dropped link with its session kept is not connected", PerWatch.linkUpNow(a))
+        PerWatch.visitStarted("BB:00:00:00:00:02")
+        org.junit.Assert.assertTrue(PerWatch.linkUpNow("bb:00:00:00:00:02"))
+        PerWatch.visitEnded("BB:00:00:00:00:02")
+        org.junit.Assert.assertFalse(PerWatch.linkUpNow("bb:00:00:00:00:02"))
     }
 }

@@ -25,6 +25,9 @@ class WakeUpSoundTestLineTest {
     @Test fun emptyFolder() = assertEquals("Wake-up sound test: the folder Songs holds no audio files, a phone tone plays instead",
         line(folder = "Songs", name = null, problem = WakeUpFolder.Problem.EMPTY))
 
+    @Test fun slowFolder() = assertEquals("Wake-up sound test: the folder Songs gave no answer within 4 s, a phone tone plays instead",
+        line(folder = "Songs", name = null, problem = WakeUpFolder.Problem.SLOW))
+
     @Test fun fileFailed() = assertEquals(
         "Wake-up sound test: the chosen file 'x.mp3' could not be played (deleted or no longer allowed), a phone tone plays instead",
         line(file = true, name = "x.mp3", failed = true))

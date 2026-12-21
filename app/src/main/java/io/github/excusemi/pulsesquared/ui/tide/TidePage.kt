@@ -81,6 +81,7 @@ class TidePageActions(
  */
 @Composable
 fun TidePage(onOpenWatchTide: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, onBack: (() -> Unit)? = null, viewModel: TidePageViewModel = hiltViewModel()) {
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(viewModel.reads)
     val ui by viewModel.ui.collectAsState()
     val context = LocalContext.current
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -118,7 +119,7 @@ fun TidePageContent(ui: TidePageUi, nowMs: Long, on: TidePageActions, actions: @
     var credit by remember { mutableStateOf(false) }
     val data = ui.data
     SwScreen(stringResource(R.string.tide_title), refreshing = ui.loading, onRefresh = on.refresh, actions = actions, onBack = onBack,
-        readingLabel = stringResource(R.string.work_reading, stringResource(R.string.tide_title))) {
+        readingLabel = stringResource(R.string.load_reading)) {
         val preset = ui.choice as? TideLocation.Preset
         GroupCard(rows = listOf {
             SwListRow(
@@ -166,8 +167,10 @@ fun TidePageContent(ui: TidePageUi, nowMs: Long, on: TidePageActions, actions: @
                 WaveRow(stringResource(R.string.tide_waves), data.report.waves)
                 data.report.swell?.let { WaveRow(stringResource(R.string.tide_swell), it) }
                 data.report.wind?.let { w ->
-                    val gusts = w.gustKmh?.let { " " + stringResource(R.string.tide_gusts, "%.0f".format(it)) } ?: ""
-                    DirectionRow(stringResource(R.string.tide_wind), "%.0f km/h".format(w.speedKmh) + gusts, w.fromDeg) // same in every language
+                    // In mph with miles chosen, as the waves follow the setting in feet.
+                    val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value
+                    val gusts = w.gustKmh?.let { " " + stringResource(R.string.tide_gusts, TideText.windNumber(it, miles)) } ?: ""
+                    DirectionRow(stringResource(R.string.tide_wind), TideText.wind(w.speedKmh, miles) + gusts, w.fromDeg) // same in every language
                 }
             }
             }

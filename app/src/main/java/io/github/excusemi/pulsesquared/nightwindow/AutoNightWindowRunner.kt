@@ -4,6 +4,7 @@ import io.github.excusemi.pulsesquared.log.StepReasons
 import android.content.Context
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 import io.github.excusemi.pulsesquared.catalog.WriteOutcome
+import io.github.excusemi.pulsesquared.watchvalues.SettingReasons
 import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.events.Actor
 import io.github.excusemi.pulsesquared.events.EventKind
@@ -21,6 +22,15 @@ object AutoNightWindowRunner {
     @Volatile var log: (String) -> Unit = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) }
 
     private val quietSaid = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** The writes tried today per watch (day, count): a link that keeps failing is not tried every 2 minutes all day. */
+    private val writeTries = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Int>>()
+
+    /** The writes a day at most, the first one included. */
+    const val WRITE_TRIES = 3
+
+    /** Only for tests. */
+    internal fun resetForTest() { writeTries.clear(); quietSaid.clear() }
 
     /** What one run needs; the app's by default, a test's own. */
     interface Io {
@@ -44,6 +54,7 @@ object AutoNightWindowRunner {
                 log("Automatic night window: not checked now, the quiet night holds; tried again later [$watch]")
             return false
         }
+        val dayBefore = store.day(watch)
         store.setDay(watch, now.toLocalDate().toString())
         val today = now.toLocalDate()
         val w = io.wake()
@@ -73,8 +84,19 @@ object AutoNightWindowRunner {
             is WriteOutcome.Failed -> failed += "$id $v (${out.reason})"
         }
         if (done.isNotEmpty()) log("Automatic night window: set ${done.joinToString()}; $why [$watch]")
-        if (failed.isNotEmpty()) log("Automatic night window: not written ${failed.joinToString()} [$watch]")
-        return true
+        // A write the link let down is not today's run: the next check (2 min) tries again, at most [WRITE_TRIES] times a day.
+        val onLink = changes.keys.any { (outs[it] as? WriteOutcome.Failed)?.reason?.let(SettingReasons::onLink) == true }
+        val day = now.toLocalDate().toString()
+        val tried = writeTries[watch]?.takeIf { it.first == day }?.second ?: 0
+        val again = onLink && tried + 1 < WRITE_TRIES
+        writeTries[watch] = day to tried + 1
+        if (again) store.restoreDay(watch, dayBefore)
+        if (failed.isNotEmpty()) log("Automatic night window: not written ${failed.joinToString()}" + when {
+            again -> "; tried again at the next check"
+            onLink -> "; $WRITE_TRIES tries today, tried again tomorrow"
+            else -> ""
+        } + " [$watch]")
+        return !again
     }
 
     /** Every 2 minutes ([io.github.excusemi.pulsesquared.catalog.NightRefusals]' loop): each connected watch with it on. */

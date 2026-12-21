@@ -62,5 +62,9 @@ object Distance {
     /** A whole distance for a sentence: "12 km", in miles "7 mi". */
     fun whole(km: Number, miles: Boolean): String = "${Math.round(value(km.toDouble(), miles))} ${unit(miles)}"
 
+    /** A whole distance to a place: rounded ("5 km"), and "<1 km" (or "<1 mi") for one that would round to 0. */
+    fun near(km: Double, miles: Boolean): String =
+        if (Math.round(value(km, miles)) < 1) "<1 ${unit(miles)}" else whole(km, miles)
+
     fun speed(kmh: Double, miles: Boolean, locale: Locale = Locale.getDefault()): String = "%.1f %s".format(locale, value(kmh, miles), speedUnit(miles, locale))
 }

@@ -58,6 +58,11 @@ object AutomationsProvider {
     const val F_LOCATION = io.github.excusemi.pulsesquared.messages.MessageStep.LOCATION
     const val F_METHOD = io.github.excusemi.pulsesquared.messages.MessageStep.METHOD
     const val F_BODY = io.github.excusemi.pulsesquared.messages.MessageStep.BODY
+    /** The flashlight step: on, off, or the other way round (a step without it toggles, as before). */
+    const val F_TORCH = "torch"
+    const val TORCH_TOGGLE = "toggle"
+    const val TORCH_ON = "on"
+    const val TORCH_OFF = "off"
 
     fun key(id: String) = SourceKeys.of(ID, id)
 
@@ -73,7 +78,7 @@ object AutomationsProvider {
         SETTING -> R.string.bind_act_setting
         PHONE -> R.string.bind_act_phone
         SEND -> R.string.bind_act_send
-        FLASHLIGHT -> R.string.torch_action
+        FLASHLIGHT -> R.string.torch_step
         PLAY_PAUSE -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.PLAY_PAUSE)
         NEXT_TRACK -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.NEXT)
         PREVIOUS_TRACK -> io.github.excusemi.pulsesquared.watchbutton.MediaKeys.titleOf(io.github.excusemi.pulsesquared.watchbutton.MediaKey.PREVIOUS)
@@ -92,7 +97,7 @@ object AutomationsProvider {
             F_TITLE -> res.getString(R.string.bind_f_title)
             F_TEXT -> res.getString(R.string.bind_f_text)
             F_PATTERN -> res.getString(R.string.bz_pattern)
-            BuzzPattern.NONE -> res.getString(R.string.bz_none)
+            BuzzPattern.NONE -> res.getString(R.string.bz_none_tell)
             F_SENT_PATTERN, F_TELL_SENT -> res.getString(R.string.bz_sent)
             F_FAILED_PATTERN, F_TELL_FAILED -> res.getString(R.string.bz_failed)
             F_SETTINGS -> res.getString(R.string.bind_f_settings)
@@ -105,6 +110,10 @@ object AutomationsProvider {
             "location_about" -> res.getString(R.string.bind_f_location_about)
             F_METHOD -> res.getString(R.string.bind_f_method)
             F_BODY -> res.getString(R.string.bind_f_body)
+            F_TORCH -> res.getString(R.string.torch_f_mode)
+            TORCH_TOGGLE -> res.getString(R.string.torch_toggle)
+            TORCH_ON -> res.getString(R.string.torch_on)
+            TORCH_OFF -> res.getString(R.string.torch_off)
             "body_about" -> res.getString(R.string.bind_f_body_about)
             else -> actionNameId(key)?.let(res::getString) ?: key
         }
@@ -146,7 +155,10 @@ object AutomationsProvider {
                 FieldSpec(F_TITLE, w.t(F_TITLE), FieldType.TEXT),
                 FieldSpec(F_TEXT, w.t(F_TEXT), FieldType.TEXT),
             )),
-            ActionSpec(FLASHLIGHT, w.t(FLASHLIGHT)),
+            ActionSpec(FLASHLIGHT, w.t(FLASHLIGHT), fields = listOf(
+                FieldSpec(F_TORCH, w.t(F_TORCH), FieldType.CHOICE, TORCH_TOGGLE,
+                    choices = listOf(TORCH_ON to w.t(TORCH_ON), TORCH_OFF to w.t(TORCH_OFF), TORCH_TOGGLE to w.t(TORCH_TOGGLE))),
+            )),
             ActionSpec(PLAY_PAUSE, w.t(PLAY_PAUSE)),
             ActionSpec(NEXT_TRACK, w.t(NEXT_TRACK)),
             ActionSpec(PREVIOUS_TRACK, w.t(PREVIOUS_TRACK)),

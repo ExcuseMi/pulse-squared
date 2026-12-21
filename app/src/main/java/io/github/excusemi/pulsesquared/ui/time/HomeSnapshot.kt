@@ -51,6 +51,9 @@ class HomeSnapshotStore(private val store: KeyValueStore, private val clock: () 
             )
         }
 
+        /** The read waited for the watch and gave up ([io.github.excusemi.pulsesquared.ui.design.PageReads]): no longer updating, not failed. */
+        fun afterGivenUp(state: TimeState): TimeState = state.copy(updating = false)
+
         /** The watch did not answer: the stored values stay marked as stored ([mark]), never silently fresh. */
         fun afterFailedRead(state: TimeState): TimeState = state.copy(updating = false, readFailed = true)
 

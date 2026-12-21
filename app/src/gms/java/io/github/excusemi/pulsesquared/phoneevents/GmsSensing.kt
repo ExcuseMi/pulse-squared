@@ -104,7 +104,7 @@ object GmsSensing : PhoneSensing {
         }.orEmpty()
         Sensing.SLEEP -> buildList {
             if (SleepClassifyEvent.hasEvents(intent)) {
-                add(Sensed.SleepReadings(SleepClassifyEvent.extractEvents(intent).map { PhoneSignals.sleepReading(it.confidence, it.timestampMillis) }))
+                add(Sensed.SleepReadings(SleepClassifyEvent.extractEvents(intent).map { PhoneSignals.sleepReading(it.confidence, it.timestampMillis, it.motion, it.light) }))
             }
             if (SleepSegmentEvent.hasEvents(intent)) SleepSegmentEvent.extractEvents(intent).forEach {
                 add(Sensed.SleepNight(GmsSignals.segment(it.startTimeMillis, it.endTimeMillis, it.status)))

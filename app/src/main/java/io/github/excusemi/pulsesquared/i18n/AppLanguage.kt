@@ -35,6 +35,8 @@ enum class AppLanguage(val tag: String?, @androidx.annotation.StringRes val name
         /** Sets the language; true when the caller must recreate the activity itself (before Android 13). */
         fun set(context: Context, language: AppLanguage): Boolean {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, language.tag).commit()
+            // The routines' declarations (Ideas) were named in the old language: named again at their next use.
+            io.github.excusemi.pulsesquared.routine.live.LiveRoutines.languageChanged()
             if (Build.VERSION.SDK_INT >= 33) {
                 // Android's own per-app language. AppCompatDelegate.setApplicationLocales does nothing here: it needs an
                 // AppCompat activity to reach the system, and the app's activities are ComponentActivity.

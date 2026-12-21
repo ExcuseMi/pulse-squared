@@ -19,56 +19,54 @@ en bijwerkt.
    | Foss | Alleen vrije software: geen Google Play-services, geen eigen updater, geen slaapdetectie door de telefoon | [Toevoegen aan Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.excusemi.pulsesquared%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FExcuseMi%2Fpulse-squared%22%2C%22author%22%3A%22ExcuseMi%22%2C%22name%22%3A%22Pulse%20Squared%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22-foss%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D) |
 
 3. Tik in Obtainium op Installeren. Android vraagt één keer of Obtainium apps mag installeren: sta dat toe.
-4. Open Pulse Squared en voeg je horloge toe.
+4. Open Pulse Squared en [voeg je horloge toe](#je-horloge-toevoegen).
 
 Doet de link niets? Tik in Obtainium op App toevoegen, plak `https://github.com/ExcuseMi/pulse-squared` en zet
-"APK's filteren met reguliere expressie" op `pulse-squared-[0-9.]+\.apk$` (standaard) of `-foss\.apk$` (foss).
+"APK's filteren met reguliere expressie" (in het Engels: "Filter links by regex") op `pulse-squared-[0-9.]+\.apk$`
+(standaard) of `-foss\.apk$` (foss).
 
 Beide versies zijn met dezelfde sleutel ondertekend. Je kunt dus later wisselen zonder gegevens te verliezen.
 
 ## Route 2: de APK downloaden
 1. Download op de [releasepagina](https://github.com/ExcuseMi/pulse-squared/releases) `pulse-squared-<versie>.apk`
    (of de `-foss.apk`).
-2. Tik niet op de download in de browser. Open de app Bestanden (Samsung: Mijn bestanden), ga naar Downloads en tik
-   daar op de APK.
+2. Open de app Bestanden (Samsung: Mijn bestanden), ga naar Downloads en tik daar op de APK. Op sommige telefoons
+   wordt een APK die je vanuit de browser opent geblokkeerd, zie het volgende deel.
 3. Sta installeren vanuit deze bron toe als Android erom vraagt en tik op Installeren.
 
-Sommige telefoons en landen blokkeren deze route, zie het volgende deel.
-
 ## "App geblokkeerd om je apparaat te beschermen"
-In sommige landen (gezien in België) blokkeert Google Play Protect de eerste installatie van een app die vanuit een
-browser, een chatapp of een bestandsbeheerder wordt geopend en die meldingen kan lezen. Pulse Squared leest meldingen
-om ze op je horloge te tonen en valt dus onder deze regel. Het venster heeft geen knop "toch installeren". Het zegt
-niet dat de app schadelijk is; Google beschrijft de regel
-[hier](https://developers.google.com/android/play-protect/warning-dev-guidance).
+In sommige landen kan Google Play Protect de installatie blokkeren van een app die meldingen kan lezen, als de APK
+vanuit een browser, een chatapp of een bestandsbeheerder wordt geopend. Pulse Squared leest meldingen om ze op je
+horloge te tonen, dus deze regel kan de app treffen. Welke wegen geblokkeerd worden, verschilt per telefoon en in de
+tijd. Het venster heeft mogelijk geen knop "toch installeren". Het zegt niet dat de app schadelijk is; Google
+beschrijft de regel [hier](https://developers.google.com/android/play-protect/warning-dev-guidance).
 
-Wat je kunt doen, het makkelijkste eerst:
+Wat je kunt proberen, het makkelijkste eerst:
 1. Gebruik Obtainium (route 1).
-2. Open de APK vanuit de app Bestanden, niet vanuit de browser (route 2, stap 2).
-3. Zet Play Protect even uit voor de installatie: Play Store > je profielfoto > Play Protect > tandwiel > zet "Apps
-   scannen met Play Protect" uit. Installeer de app en zet de schakelaar weer aan. Doe dit alleen voor een APK die je
-   hebt [gecontroleerd](#controleer-of-de-apk-echt-is).
+2. Open de APK vanuit de app Bestanden in plaats van de browser (route 2, stap 2).
+3. Zet Play Protect even uit voor de installatie: in de Play Store hebben de instellingen van Play Protect een
+   schakelaar "Apps scannen met Play Protect" (de weg erheen verschilt per versie). Installeer de app en zet de
+   schakelaar weer aan. Doe dit alleen voor een APK die je hebt [gecontroleerd](#controleer-of-de-apk-echt-is).
 4. Met een computer: `adb install pulse-squared-<versie>.apk`.
 
-Alleen de eerste installatie wordt geblokkeerd. Updates van de geïnstalleerde app gaan gewoon door.
-
-Op Samsung houdt "Automatische blokkering" elke installatie van buiten de Play Store en Galaxy Store tegen. Zet het
-uit voor de installatie: Instellingen > Beveiliging en privacy > Automatische blokkering.
+Op Samsung-telefoons houdt "Automatische blokkering" (als die aan staat) installaties van buiten de Play Store en
+Galaxy Store tegen. Zet het uit voor de installatie in Instellingen, onder Beveiliging en privacy (de woorden
+verschillen per telefoon).
 
 ## Toegang tot meldingen is grijs ("Beperkte instelling")
 Op Android 13 en nieuwer krijgt een app die uit een bestand is geïnstalleerd pas toegang tot meldingen nadat je dat
 één keer toestaat.
 
-1. Zet in Pulse Squared de meldingen voor het horloge aan. Android opent de lijst Toegang tot meldingen; tik op Pulse
-   Squared. Je krijgt de melding "Beperkte instelling". Tik op OK. (Deze stap is nodig: het menu-item hieronder
-   verschijnt pas daarna.)
-2. Open Instellingen > Apps > Pulse Squared (Pixel: Instellingen > Apps > Alle apps bekijken > Pulse Squared).
+1. Maak in Pulse Squared de routine "Telefoonmeldingen op het horloge" (Routines > Ideeën) en zet ze aan. Tik dan op
+   Toestaan naast Toegang tot meldingen op de pagina Machtigingen (App-instellingen > Machtigingen; de melding "Android
+   blokkeert iets dat je gebruikt" op Vandaag opent ze ook). Android opent zijn schakelaar voor toegang tot meldingen
+   van Pulse Squared; zet die aan. Je krijgt de melding "Beperkte instelling". Tik op OK. (Deze stap is nodig: het
+   menu-item hieronder verschijnt pas daarna.)
+2. Open Pulse Squared in Instellingen > Apps van Android.
 3. Tik rechtsboven op de drie puntjes > "Beperkte instellingen toestaan" en bevestig met je pincode of vingerafdruk.
-4. Ga terug naar Pulse Squared en zet de meldingen opnieuw aan.
+4. Ga terug naar Pulse Squared en tik opnieuw op Toestaan naast Toegang tot meldingen.
 
-De lijst Toegang tot meldingen zelf, mocht je die nodig hebben:
-- Pixel: Instellingen > Meldingen > Meldingen lezen, beantwoorden en beheren.
-- Samsung: Instellingen > Meldingen > Geavanceerde instellingen > Toegang tot meldingen.
+De woorden en de weg naar deze pagina's verschillen per telefoon.
 
 De pagina van Google: [Beperkte instellingen toestaan](https://support.google.com/android/answer/12623953?hl=nl).
 
@@ -86,12 +84,21 @@ eec0c753e1e40a4ed27792936e7056b065db3d8d4c5948c6eed0c4ce9c9cc353
   de regel "Signer #1 certificate SHA-256 digest".
 - Het `.sha256`-bestand naast elke APK is de controlesom van de download zelf: `sha256sum -c <bestand>.sha256`.
 
-Obtainium en Android weigeren een update die met een andere sleutel is ondertekend.
+Android weigert een update die met een andere sleutel is ondertekend, ook via Obtainium.
 
 ## Updates
 - Obtainium kijkt of er nieuwe versies zijn en biedt ze aan.
 - De standaardversie kijkt ook zelf: een stip op de instellingenknop meldt dat een update klaarstaat, en
-  App-instellingen > Over installeert die met één tik. De foss-versie heeft geen eigen updater.
+  App-instellingen > Over installeert die met één tik. De eerste keer vraagt Android één keer of Pulse Squared apps
+  mag installeren ("Onbekende apps installeren"): sta dat toe. De foss-versie heeft geen eigen updater.
+
+## Je horloge toevoegen
+1. Tik in Pulse Squared op "Hoe zet je het horloge in koppelmodus". De app toont de stappen voor de GBX-H5600. Voor
+   een ander model vul je het 4-cijferige modulenummer van de achterkant van het horloge in en tik je op "Handleiding
+   openen" voor de handleiding van Casio.
+2. Staat het horloge in koppelmodus, tik dan op "Horloge toevoegen" en kies het horloge in de lijst van Android.
+3. Het horloge verbreekt de eerste verbinding één keer. Komt het niet terug, verbind dan één keer vanaf het horloge;
+   de app laat zien hoe.
 
 Bronnen: het linkformaat van Obtainium: [Obtainium-wiki, Deep Links](https://wiki.obtainium.imranr.dev/deep_links/) en
 [BADGING.md](https://github.com/ImranR98/apps.obtainium.imranr.dev/blob/main/BADGING.md).

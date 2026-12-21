@@ -29,7 +29,7 @@ fun ageText(a: Age): String = when (a.unit) {
 @Composable
 fun noticeText(n: TideNotice): String = when (n) {
     is TideNotice.NoNetwork -> n.kept?.let { stringResource(R.string.tide_no_network_kept, ageText(it)) } ?: stringResource(R.string.tide_no_network)
-    is TideNotice.SourceDown -> stringResource(R.string.tide_source_down, n.detail) + " " +
+    is TideNotice.SourceDown -> stringResource(R.string.tide_source_down) + " " +
         (n.kept?.let { stringResource(R.string.tide_showing_kept, ageText(it)) } ?: stringResource(R.string.tide_try_later))
     is TideNotice.NoSeaNearby -> stringResource(R.string.tide_no_sea, io.github.excusemi.pulsesquared.utils.Distance.whole(n.km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value))
     TideNotice.NoPermission -> stringResource(R.string.tide_no_permission)
@@ -38,7 +38,7 @@ fun noticeText(n: TideNotice): String = when (n) {
 
 @Composable
 fun nearestText(n: Nearest): String = when (n) {
-    is Nearest.Station -> stringResource(R.string.tide_nearest_station, n.name, io.github.excusemi.pulsesquared.utils.Distance.whole(n.km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value))
+    is Nearest.Station -> stringResource(R.string.tide_nearest_station, n.name, io.github.excusemi.pulsesquared.utils.Distance.near(n.km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value))
     // No coordinates: "no station nearby" is what matters, the sea point's distance is in the line after it.
     is Nearest.SeaPoint -> stringResource(R.string.tide_no_station_within, io.github.excusemi.pulsesquared.utils.Distance.whole(n.withinKm, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value))
     is Nearest.None -> stringResource(R.string.tide_no_station_within, io.github.excusemi.pulsesquared.utils.Distance.whole(n.withinKm, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value))
@@ -53,7 +53,7 @@ fun sourceNote(ui: TidePageUi, d: TideData): String {
     val from = ui.levelFrom
     val parts = if (from is LevelFrom.Station) {
         val km = d.distanceKm.toInt()
-        listOf(stringResource(R.string.tide_from_station, from.name, io.github.excusemi.pulsesquared.utils.Distance.whole(from.km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value)),
+        listOf(stringResource(R.string.tide_from_station, from.name, io.github.excusemi.pulsesquared.utils.Distance.near(from.km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value)),
             stringResource(if (TideText.inland(d)) R.string.tide_waves_inland else R.string.tide_waves_sea_point, io.github.excusemi.pulsesquared.utils.Distance.whole(km, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value)))
     } else {
         listOfNotNull(ui.nearestLine?.let { nearestText(it) }, seaPointText(d))

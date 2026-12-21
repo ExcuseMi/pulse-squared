@@ -49,7 +49,7 @@
     <string name="sleep_window_work">Slaapuren</string>
     <string name="sleep_window_note">Het horloge meet alleen slaap in deze uren. Slaap daarbuiten, zoals een dutje, wordt niet vastgelegd.</string>
     <string name="sleep_auto_window">Uren automatisch instellen</string>
-    <string name="sleep_auto_window_sub">Volgt je nachten, werk- en vrije dagen en wekkers. \'s Middags ingesteld, nooit terwijl je slaapt.</string>
+    <string name="sleep_auto_window_sub">Volgt je nachten, dagen en wekkers</string>
     <plurals name="sleep_auto_window_status">
         <item quantity="one">Automatisch ingesteld uit je laatste %1$d nacht: in slaap rond %2$s, op rond %3$s</item>
         <item quantity="other">Automatisch ingesteld uit je laatste %1$d nachten: in slaap rond %2$s, op rond %3$s</item>
@@ -62,6 +62,9 @@
     </plurals>
     <string name="sleep_auto_window_alarm">De uren eindigen na je wekker van %1$s.</string>
     <string name="sleep_auto_window_row">Automatisch ingesteld</string>
+    <string name="sleep_auto_window_row_kept">Automatisch ingesteld. Het plan voor vannacht is %1$s, dichtbij genoeg: het horloge houdt zijn tijd.</string>
+    <string name="sleep_auto_window_row_not_on_watch">Automatisch ingesteld. Gepland %1$s, nog niet op het horloge.</string>
+    <string name="sleep_auto_window_row_not_read">Automatisch ingesteld. Gepland, nog niet van het horloge gelezen.</string>
     <string name="sleep_auto_window_waiting">Wacht op een middag met minstens 3 bekende nachten</string>
     <string name="sleep_hrv_per_night">Hartslagvariabiliteit per nacht</string>
     <string name="sleep_hrv_status_within">Laatste 7 nachten: binnen je normale bereik</string>
@@ -74,7 +77,7 @@
     <string name="sleep_hrv_band_line">Band: je normale bereik, %1$s tot %2$s ms</string>
     <string name="sleep_times_group">Slaap</string>
     <string name="sleep_times_link">Gewone bedtijd en tijd van opstaan</string>
-    <string name="sleep_times_link_sub">Op de pagina Slaap, bij de uren van de slaapmeting</string>
+    <string name="sleep_times_link_sub">Op de pagina Slaap</string>
     <string name="sleep_usual_better">Beter dan normaal: %1$s</string>
     <string name="sleep_usual_worse">Slechter dan normaal: %1$s</string>
     <string name="sleep_usual_same">Zoals normaal: slaap en score dicht bij je laatste nachten</string>
@@ -82,8 +85,8 @@
     <string name="sleep_usual_less_sleep">%1$s minder slaap</string>
     <string name="sleep_usual_score_higher">score %1$d hoger</string>
     <string name="sleep_usual_score_lower">score %1$d lager</string>
-    <string name="sleep_usual_mixed_more">Meer slaap dan normaal (%1$s), maar score %2$d lager</string>
-    <string name="sleep_usual_mixed_less">Minder slaap dan normaal (%1$s), maar score %2$d hoger</string>
+    <string name="sleep_usual_mixed_more">%1$s meer slaap dan normaal, maar score %2$d lager</string>
+    <string name="sleep_usual_mixed_less">%1$s minder slaap dan normaal, maar score %2$d hoger</string>
     <!-- Out of bed after the alarm -->
     <string name="sleep_out_of_bed_line">Uit bed %1$s, %2$d min na de wekker</string>
     <plurals name="sleep_out_of_bed_snoozes">

@@ -22,9 +22,9 @@ import io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.word
 object SettingsCatalog {
     private fun coded(
         key: String, title: String, subtitle: String, control: Control, unit: String? = null,
-        rules: List<Rule> = emptyList(), allowed: List<AllowedWhen> = emptyList(), onPage: Boolean = true,
+        rules: List<Rule> = emptyList(), allowed: List<AllowedWhen> = emptyList(), onPage: Boolean = true, eventTitle: String? = null,
     ) = CatalogSetting(key, title, subtitle, control, Source.Coded(key), unit, capability = CODED_SETTINGS, rules = rules, allowed = allowed, onPage = onPage,
-        driverKey = WatchSettingRegistry.find(key)?.driverKey?.id)
+        driverKey = WatchSettingRegistry.find(key)?.driverKey?.id, eventTitle = eventTitle)
 
     private fun classic(
         id: String, title: String, subtitle: String, control: Control, field: ClassicField, capability: String,
@@ -61,9 +61,9 @@ object SettingsCatalog {
     val WATCH = Category(
         "watch", "Light and time", "Light, units and time", CategoryIcon.WATCH, "accent", listOf(
             Section("light", "Light", listOf(
-                coded("auto_light", "Auto light", "Light on when you turn the watch to look at it", Control.Switch),
+                coded("auto_light", "Auto light", "Light on when you turn to look", Control.Switch),
                 coded("light_duration", "Light duration", "How long the light stays on", choice(listOf("Short", "Long"))),
-                classic("classic_auto_light", "Auto light", "Light on when you turn the watch to look at it", Control.Switch,
+                classic("classic_auto_light", "Auto light", "Light on when you turn to look", Control.Switch,
                     ClassicField.AUTO_LIGHT, "light.auto_light"),
                 classic("classic_light_duration", "Light duration", "How long the light stays on", Control.Choice(listOf("2s", "4s"), listOf("Short", "Long")),
                     ClassicField.LIGHT_DURATION, "light.duration"),
@@ -163,8 +163,8 @@ object SettingsCatalog {
                 coded("step_reminder", "Step reminder", "Reminds you to move after sitting still", Control.Switch),
             )),
             Section("running", "Running goal per month", listOf(
-                coded("monthly_run_km", "Distance", "Kilometres to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km"),
-                coded("monthly_run_hours", "Time", "Hours to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_HOURS, 1), "h"),
+                coded("monthly_run_km", "Distance", "To run each month, in km on the watch", Control.Stepper(WatchSettingRegistry.MONTHLY_KM, 10), "km", eventTitle = "Running distance goal"),
+                coded("monthly_run_hours", "Time", "Hours to run each month", Control.Stepper(WatchSettingRegistry.MONTHLY_HOURS, 1), "h", eventTitle = "Running time goal"),
             ), note = "0 means no goal. The watch shows the month's progress on its face."),
             Section("breathing", "Breathing exercise", listOf(
                 coded("breathing_minutes", "Length", "How long one breathing exercise lasts",
@@ -201,7 +201,7 @@ object SettingsCatalog {
         "alarms", "Alarms", "Alarms and the smart alarm", CategoryIcon.ALARM, "sleep", listOf(
             Section("smart", "Smart alarm", listOf(
                 coded("smart_alarm", "Smart alarm", "Wakes you in light sleep before the time", Control.Switch),
-                coded("smart_alarm_time", "Time", "The latest time it wakes you", Control.Time, rules = listOf(smartAlarmOff)),
+                coded("smart_alarm_time", "Time", "The latest time it wakes you", Control.Time, rules = listOf(smartAlarmOff), eventTitle = "Smart alarm time"),
                 coded("smart_alarm_window_min", "Smart alarm range", "How early it may wake you",
                     Control.Choice(SmartAlarmCodec.WINDOWS, SmartAlarmCodec.WINDOWS.map { "$it min" }), "min", rules = listOf(smartAlarmOff)),
                 coded("smart_alarm_snooze", "Snooze", "Rings again after a few minutes", Control.Switch, rules = listOf(smartAlarmOff)),
@@ -227,7 +227,7 @@ object SettingsCatalog {
                     Control.Choice(WatchSettingRegistry.TEXT_DIRECTIONS, listOf("Left to right", "Right to left (Arabic)"))),
                 coded("notification_off_at_night", "Quiet notifications", "When the watch does not show notifications",
                     Control.Choice(WatchSettingRegistry.QUIET_TIMES, listOf("Never quiet", "During training", "At night", "During training and at night", "Always (notifications off)"))),
-            ), note = "Night is the watch's sleep recording hours: Night starts to Night ends, on the Sleep page."),
+            ), note = "Night is the watch's sleep recording hours, set on the Sleep page."),
             // The tones of the watch's own buttons, beside the alert sounds.
             Section("tones", "Button tones", listOf(
                 classic("classic_button_tone", "Button tone", "A beep on every button press", Control.Switch, ClassicField.BUTTON_TONE, "operation_tone.sound"),

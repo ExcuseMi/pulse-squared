@@ -11,7 +11,8 @@ class NotificationIdsTest {
     @Test fun eachPhoneNotificationHasItsOwnId() {
         val ids = listOf(
             ConnectionNotification.ID, EveningCheck.ID, EveningCheck.BATTERY_ID, EveningCheck.SILENCE_ID, WatchBattery.NOTIFICATION_ID,
-            WakeUpNotifications.ID_SERVICE, WakeUpNotifications.ID_FALLBACK, WakeUpNotifications.ID_INFO, LateAlarmNotice.ID,
+            WakeUpNotifications.ID_SERVICE, WakeUpNotifications.ID_FALLBACK, WakeUpNotifications.ID_INFO, WakeUpNotifications.ID_ATTENTION, WakeUpNotifications.ID_ALERT_SUMMARY,
+            LateAlarmNotice.ID,
         )
         assertEquals(ids.size, ids.toSet().size)
     }

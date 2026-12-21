@@ -75,6 +75,25 @@ class ExactAlarmTest {
         assertEquals(listOf("set 1000", "set 500"), port.calls)
     }
 
+    /** Review 12-18 04-M5: a time that went off and was not moved was set again in the past: a wake loop. */
+    @Test fun aTimeThatWentOffAndDidNotMoveWaitsInsteadOfLooping() {
+        val port = FakePort()
+        val alarm = ExactAlarm(port)
+        alarm.plan(10_000L, now = 1_000L)
+        alarm.fired()
+        // The plugin's wake failed: it still asks for 10 000 at 10 500.
+        alarm.plan(10_000L, now = 10_500L)
+        alarm.plan(10_000L, now = 11_000L)
+        assertEquals(listOf("set 10000", "set ${10_500L + ExactAlarm.RETRY_MS}"), port.calls)
+        // That one goes off too, still not moved: again a while later.
+        alarm.fired()
+        alarm.plan(10_000L, now = 10_500L + ExactAlarm.RETRY_MS)
+        assertEquals("set ${10_500L + 2 * ExactAlarm.RETRY_MS}", port.calls.last())
+        // Moved on: its own time again.
+        alarm.plan(900_000L, now = 700_000L)
+        assertEquals("set 900000", port.calls.last())
+    }
+
     @Test fun cancelsWhenNothingIsWanted() {
         val port = FakePort()
         val alarm = ExactAlarm(port)

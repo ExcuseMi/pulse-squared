@@ -30,7 +30,7 @@ class TidePageUiTest {
 
     @Test fun theNearestStationIsNamedWithItsDistance() {
         show(TidePageSamples.differs)
-        rule.onNodeWithText("Nearest: Oostende, 1 km. ", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Nearest: Oostende, 2 km. ", substring = true).assertIsDisplayed()
     }
 
     @Test fun aDifferingPortOffersTheNearest() {

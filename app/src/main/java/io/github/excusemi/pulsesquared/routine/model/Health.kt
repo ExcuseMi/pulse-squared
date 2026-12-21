@@ -47,15 +47,23 @@ data class Problem(val part: Part, val kind: ProblemKind, val param: String? = n
     val code: String get() = "${part.code} ${kind.code}" + (ref?.let { ":" + it.kind.substringBefore(':') } ?: "")
 }
 
-/** Whether a routine works. [Degraded]: some references of a multi param are gone; it runs for the rest. */
+/**
+ * Whether a routine works. [Degraded]: some references of a multi param are gone; it runs for the rest. [Waiting]: a
+ * kind of its references is not ready yet ([RefResolver.ready], the calendars at app start); it runs as [Ok] and is
+ * checked again once that kind is there.
+ */
 sealed interface Health {
     val problems: List<Problem>
 
     data object Ok : Health { override val problems: List<Problem> get() = emptyList() }
+    data object Waiting : Health { override val problems: List<Problem> get() = emptyList() }
     data class Degraded(override val problems: List<Problem>) : Health
     data class Broken(override val problems: List<Problem>) : Health
 
     val broken: Boolean get() = this is Broken
+
+    /** Never complete yet: only a required value not filled in, or no step yet (as an idea or a new routine starts). */
+    val unfinished: Boolean get() = broken && problems.all { it.kind == ProblemKind.PARAM_MISSING || it.kind == ProblemKind.NO_STEPS }
 }
 
 /** Finds the things references point at. The app has one per kind; tests give their own. */
@@ -65,6 +73,9 @@ interface RefResolver {
 
     /** Every one of [kind] whose label is [label] (ignoring case and outer spaces). */
     fun byLabel(kind: String, label: String): List<Ref>
+
+    /** False while [kind] cannot be read yet (not yet opened): its references are then not gone, only unknown. */
+    fun ready(kind: String): Boolean = true
 
     companion object {
         /** Everything resolves to itself: for previews and code that does not check references. */
@@ -89,6 +100,7 @@ object RoutineHealth {
     fun of(r: Routine, catalog: RoutineCatalog, refs: RefResolver): Health {
         val broken = mutableListOf<Problem>()
         val degraded = mutableListOf<Problem>()
+        var waiting = false
         fun presence(part: Part, key: String): Boolean = when (catalog.providerState(key)) {
             ProviderPresence.OFF -> { broken += Problem(part, ProblemKind.PROVIDER_OFF); false }
             ProviderPresence.MISSING -> { broken += Problem(part, ProblemKind.PROVIDER_MISSING); false }
@@ -102,8 +114,11 @@ object RoutineHealth {
                     continue
                 }
                 if (!Params.valid(p.type, a)) { broken += Problem(part, ProblemKind.PARAM_BAD, p.id); continue }
+                if (p.type == ParamType.WatchSettings && Params.hasEmptySetting(a)) degraded += Problem(part, ProblemKind.PARAM_MISSING, p.id)
                 if (a is Arg.Refs) {
-                    val gone = a.v.filter { refs.find(it.kind, it.id) == null }
+                    val known = a.v.filter { refs.ready(it.kind) }
+                    if (known.size < a.v.size) waiting = true
+                    val gone = known.filter { refs.find(it.kind, it.id) == null }
                     if (gone.isEmpty()) continue
                     val list = if (gone.size == a.v.size && p.required) broken else degraded
                     gone.forEach { list += Problem(part, ProblemKind.REF_GONE, p.id, it) }
@@ -139,6 +154,7 @@ object RoutineHealth {
         return when {
             broken.isNotEmpty() -> Health.Broken(broken + degraded)
             degraded.isNotEmpty() -> Health.Degraded(degraded)
+            waiting -> Health.Waiting
             else -> Health.Ok
         }
     }

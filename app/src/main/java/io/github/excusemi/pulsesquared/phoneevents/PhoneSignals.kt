@@ -378,8 +378,8 @@ object PhoneSignals {
         }
     }
 
-    /** A SleepClassifyEvent: its confidence (0 to 100, kept in range) and time. */
-    fun sleepReading(confidence: Int, atMs: Long) = SleepReading(confidence.coerceIn(0, 100), atMs)
+    /** A SleepClassifyEvent: its confidence (0 to 100, kept in range), time, motion and light (for the log). */
+    fun sleepReading(confidence: Int, atMs: Long, motion: Int? = null, light: Int? = null) = SleepReading(confidence.coerceIn(0, 100), atMs, motion, light)
 
     /** A night's segment: only a [successful] one is a night (missing data and none found are not). */
     fun sleepSegment(startMs: Long, endMs: Long, successful: Boolean) = SleepSegment(startMs, endMs, successful)

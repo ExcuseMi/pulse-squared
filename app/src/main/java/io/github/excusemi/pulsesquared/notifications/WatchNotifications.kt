@@ -103,18 +103,37 @@ class WatchNotifications(
         val withId = NotificationIds.assign(if (pattern.silent) n.copy(alert = false) else n)
         if (!WatchNotificationRules.kept(withId)) return sendRaw(withId).also { if (it == NotificationSender.Outcome.SENT) { list.setLastUpdate(now()); buzzAgain(withId, null, pattern, mine) } }
         val key = withId.key ?: "own:${now()}:${unnamed.incrementAndGet()}"
-        list.load().firstOrNull { it.key == key && it.watchId != 0 }?.let { old -> if (connected()) runCatching { deleteRaw(old.watchId) } }
-        val outcome = sendRaw(withId)
-        if (outcome == NotificationSender.Outcome.SENT) {
-            list.setLastUpdate(now())
-            list.removeLeftOut(key)
-            // Sent while the link is up: it is on the watch under this id. One that waited for a link went out on the new one.
-            val end = until.takeIf { it > 0 } ?: kotlin.coroutines.coroutineContext[NotificationUntil]?.at ?: 0L
-            list.update { WatchNotificationRules.with(it, WatchNotificationRules.entry(withId, key, now(), if (connected()) withId.id else 0, end)) }
-            buzzAgain(withId, key, pattern, mine)
+        // On its way until it is kept: a start command meanwhile (the send held by a pause of the watch) does not send it too.
+        inFlight.add(key)
+        var out: NotificationSender.Outcome? = null
+        try {
+            list.load().firstOrNull { it.key == key && it.watchId != 0 }?.let { old -> if (connected()) runCatching { deleteRaw(old.watchId) } }
+            val outcome = sendRaw(withId).also { out = it }
+            if (outcome == NotificationSender.Outcome.SENT) {
+                list.setLastUpdate(now())
+                list.removeLeftOut(key)
+                // Sent while the link is up: it is on the watch under this id. One that waited for a link went out on the new one.
+                val end = until.takeIf { it > 0 } ?: kotlin.coroutines.coroutineContext[NotificationUntil]?.at ?: 0L
+                list.update { WatchNotificationRules.with(it, WatchNotificationRules.entry(withId, key, now(), if (connected()) withId.id else 0, end)) }
+                buzzAgain(withId, key, pattern, mine)
+            }
+            return outcome
+        } finally {
+            inFlight.remove(key)
+            // A start command left it to this send, and it did not go (held too long, a failed write, an error): the
+            // resync runs once more for it, so it is not lost on this link.
+            if (skippedInFlight.remove(key) && out != NotificationSender.Outcome.SENT) {
+                log("Notifications: one left to its own send at the watch's start was not sent (${out ?: "error"}): sent again with the resync")
+                buzzScope.launch { runCatching { start(only = key) } }
+            }
         }
-        return outcome
     }
+
+    /** The keys of [send]s on their way to the watch (not kept yet): [start] leaves them to that send. */
+    private val inFlight: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Keys a [start] left to their send in flight: when that send fails, the resync runs again for them. */
+    private val skippedInFlight: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** The latest [send]: a write again of an older one stops once a newer one went out. */
     private val latest = AtomicLong(0)
@@ -171,7 +190,7 @@ class WatchNotifications(
      * A start command of the watch: the current notifications not on it go out again ([ResendPlan]). One run at a
      * time; a second start waits and then finds nothing left. One App log line with the decision.
      */
-    suspend fun start() = again.withLock {
+    suspend fun start(only: String? = null) = again.withLock {
         // Paused (Watch controls): nothing goes to the watch, not even again; the next start command after the pause sends them.
         NotificationPause.reason()?.let { log("Notifications: not sent again on this start of the watch ($it)"); return@withLock }
         // Kept ones whose moment passed (a rain time): off the kept list, and off the watch when they are on it.
@@ -183,6 +202,15 @@ class WatchNotifications(
         }
         val phone = runCatching { phoneNow() }.getOrNull()
         val plan = ResendPlan.plan(list.load(), phone, now(), zone(), list.lastUpdate(), runCatching { ready() }.getOrDefault(false), list.leftOut())
+            .let { p -> if (only == null) p else p.copy(send = p.send.filter { it.key == only }) }
+            .let { p ->
+                if (inFlight.isEmpty()) return@let p
+                val busy = p.send.map { it.key }.filter { it in inFlight }
+                skippedInFlight.addAll(busy)
+                // A send that ended meanwhile without taking its mark back: this run sends it after all.
+                val leave = busy.filter { it in inFlight || !skippedInFlight.remove(it) }.toSet()
+                p.copy(send = p.send.filter { it.key !in leave })
+            }
         // Yesterday's and those removed on the phone while the link was down are no longer current: off the kept list.
         // One still in the status bar or still on the watch on this link stays whatever its day: it keeps its id, and
         // after midnight it is not sent again as new on a link that lasts.
@@ -300,7 +328,7 @@ class WatchNotifications(
         /** The start command or the end of a link of the watch [address]: its own list. */
         fun onStart(address: String) {
             val w = forWatch(address) ?: return
-            scope.launch { runCatching { w.start() }.onFailure { AppLog.log(LogSource.App, "Notifications: not sent again to $address (${it.javaClass.simpleName})") } }
+            scope.launch { runCatching { w.start() }.onFailure { AppLog.log(LogSource.App, "Notifications: not sent again to ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} (${it.javaClass.simpleName})") } }
         }
 
         fun onLinkEnded(address: String) {

@@ -24,7 +24,7 @@ object LinksBeforeInstall {
     /** Holds the app's connects for [HOLD_MS] from now. */
     fun hold(now: Long = clock()) { holdUntil = now + HOLD_MS }
 
-    /** For tests. */
+    /** Ends the hold: the install did not start (nothing waits any more); tests too. */
     fun release() { holdUntil = 0L }
 
     /** The hold whose held line was logged, and for which watches. */

@@ -49,7 +49,7 @@ fun rememberHandChange(owner: SetBy?, ids: List<String>): HandChange {
     val agreed = remember(by?.id, tick) { by != null && ids.all { HandKeep.agreed(context, watch, by.id, it) } }
     val keep: (SetBy) -> Unit = { b ->
         val r = runCatching { WhileRunner.store(context).all(watch).firstOrNull { it.id == b.id } }.getOrNull()
-        HandKeep.keep(context, watch, b.id, r?.let { WhileRunner.label(it, watch) } ?: "Routine ${b.id}", ids)
+        HandKeep.keep(context, watch, b.id, r?.let { WhileRunner.label(it, watch) } ?: b.name, ids)
         tick += 1
     }
     val go = pending

@@ -122,7 +122,7 @@ object AccessGuard {
         DataUse.CALENDAR -> w.t("detail_use_calendar", "your calendars that you shared with plugins")
         DataUse.ROUTES -> w.t("detail_use_routes", "workout routes (where you went)")
         DataUse.WORKOUT_LOCATION -> w.t("detail_use_workout_location", "location during workouts")
-        DataUse.FOOD -> w.t("detail_use_food", "what you ate (food entries of plugins)")
+        DataUse.FOOD -> w.t("detail_use_food", "food entries from plugins")
     }
 
     fun words(control: Control, w: Words = Words.English): String = when (control) {

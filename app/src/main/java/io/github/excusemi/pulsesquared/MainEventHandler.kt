@@ -57,6 +57,7 @@ class MainEventHandler(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun setupEventSubscription() {
+        afterMeasuring()
         val eventActions = arrayOf(
             EventAction("WaitForConnection") { handleWaitForConnection() },
             EventAction("HomeTimeUpdated") {},
@@ -119,10 +120,13 @@ class MainEventHandler(
         // Each always-connected watch's own work runs per watch ([watchFeatures]), and the smart alarm's connected watch
         // is the one its work runs for.
         io.github.excusemi.pulsesquared.flavor.Flavor.support.onWatchReady(context)
+        // A long link drop is a disconnect and its return a connect ([io.github.excusemi.pulsesquared.session.LinkEvents]);
+        // a close while already gone says nothing again.
+        val link = io.github.excusemi.pulsesquared.session.LinkEvents { connected, at -> connection(key, connected, at) }
         try {
-            session.state.first { it.phase is SessionPhase.Closed }
+            link.follow(session.state)
         } finally {
-            connection(key, false)
+            if (!link.gone) connection(key, false)
             LastSeenAndroid.record(context, key, dropped = true)
             pluginHub.onSessionClosed(key)
         }
@@ -152,15 +156,16 @@ class MainEventHandler(
             session.state.takeWhile { it.phase !is SessionPhase.Closed }.map { it.link == LinkState.UP }.distinctUntilChanged().collect { up ->
                 if (up) {
                     io.github.excusemi.pulsesquared.watch.PerWatch.linkUp(address)
-                    AppLog.log(LogSource.App, "Watch features: $name ($address) link up: wake-up alarms, waiting changes, auto light and automatic face run on it")
+                    AppLog.log(LogSource.App, "Watch features: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address, name)} link up: wake-up alarms, waiting changes, auto light and automatic face run on it")
                     // Back on a kept session (its first link up is recorded with the session's ready).
                     if (dropped) LastSeenAndroid.record(context, key, dropped = false)
                     afterConnectOn(address)
                 } else {
                     io.github.excusemi.pulsesquared.watch.PerWatch.linkDown(address)
+                    runCatching { pluginHub.onLinkDown(key) }
                     // A kept session outlives its link: last seen is the drop, not the session's end.
                     dropped = true
-                    AppLog.log(LogSource.App, "Last seen: $name ($address) link dropped on its kept session: its time stored now")
+                    AppLog.log(LogSource.App, "Last seen: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address, name)} link dropped on its kept session: its time stored now")
                     LastSeenAndroid.record(context, key, dropped = true)
                 }
             }
@@ -171,35 +176,58 @@ class MainEventHandler(
 
     /** [afterConnect] for one watch, as that watch's work. */
     private fun afterConnectOn(address: String) {
+        val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
         // Writes held while the watch was busy until this link go out with the waiting changes below.
-        io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.onLink(io.github.excusemi.pulsesquared.watch.WatchIds.of(address))
+        io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.onLink(key)
         runCatching { context.appEntry().backgroundHealthSync().readIfLeft(address) }
-        scope.launch(Dispatchers.IO) {
-            delay(4_000)
+        // Each part after its delay, unless the watch is in a measurement or exercise screen by then (the setup's 0x28
+        // says so): then none of it runs on this link, all of it runs when the watch is free again.
+        // Each part belongs to this link: after a drop (and a quick return) the parts of the old link do not run, the
+        // new link has its own.
+        val link = io.github.excusemi.pulsesquared.watch.PerWatch.link(address)
+        fun later(ms: Long, block: suspend () -> Unit) = scope.launch(Dispatchers.IO) {
+            delay(ms)
+            if (!io.github.excusemi.pulsesquared.watch.PerWatch.sameLink(address, link)) return@launch
+            if (linkUpWaits(key)) return@launch
+            block()
+        }
+        later(4_000) {
             repository.onWatch(address) {
                 SmartAlarmRunner.connected(context)
                 val queue = EntryPointAccessors.fromApplication(context.applicationContext, SmartAlarmRunner.WatchEntry::class.java).catalog().queue
-                runCatching { queue.sendTo(io.github.excusemi.pulsesquared.watch.WatchIds.of(address)) { repository.isConnectedTo(address) } }
+                runCatching { queue.sendTo(key) { repository.isConnectedTo(address) } }
             }
         }
-        scope.launch(Dispatchers.IO) { delay(6_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.conditions.WhenRunner.connected(context) } }
+        later(6_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.conditions.WhenRunner.connected(context) } }
         // The phone's clock was set while this watch was away (or its sync then failed): the time now.
-        scope.launch(Dispatchers.IO) { delay(5_000); runCatching { io.github.excusemi.pulsesquared.time.PhoneClock.sendIfPending(context, address) } }
+        later(5_000) { runCatching { io.github.excusemi.pulsesquared.time.PhoneClock.sendIfPending(context, address) } }
         // Vibrate only during Do Not Disturb: the watch as the phone's Do Not Disturb wants it now.
-        scope.launch(Dispatchers.IO) { delay(7_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.notifications.DndVibrate.connected(context) } }
-        scope.launch(Dispatchers.IO) { delay(8_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.routines.WhileRunner.check(context) } }
+        later(7_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.notifications.DndVibrate.connected(context) } }
+        later(8_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.routines.WhileRunner.check(context) } }
         // The calendars again (the routines' feed and facts); the routines' queued messages go out on the link's own event.
-        scope.launch(Dispatchers.IO) {
-            delay(9_000)
-            io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.poke(context)
-        }
-        scope.launch(Dispatchers.IO) { delay(10_000); repository.onWatch(address) { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.connected(context) } }
+        later(9_000) { io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.poke(context) }
+        later(10_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.connected(context) } }
     }
 
-    private fun connection(key: String, connected: Boolean) {
+    /** Whether the link-up work of [key] waits for the end of a measurement (it runs again when the watch is free). */
+    private fun linkUpWaits(key: String): Boolean {
+        val gate = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared
+        if (!gate.measuring(key)) return false
+        gate.held(key, io.github.excusemi.pulsesquared.catalog.WatchBusyGate.LINK_UP)
+        return true
+    }
+
+    /** The link-up work of a watch that was measuring runs when it is free again. Once, at the app's start. */
+    private fun afterMeasuring() {
+        io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.onFree += { _, address, waited ->
+            if (io.github.excusemi.pulsesquared.catalog.WatchBusyGate.LINK_UP in waited && address.isNotBlank() && repository.isConnectedTo(address)) afterConnectOn(address)
+        }
+    }
+
+    private fun connection(key: String, connected: Boolean, at: Long? = null) {
         Events.emit(
             EventKind.WATCH_CONNECTION_CHANGED, Actor.watch(key),
-            mapOf(EventText.CONNECTED to EventField(connected)), watch = key,
+            mapOf(EventText.CONNECTED to EventField(connected)), watch = key, at = at,
         )
     }
 

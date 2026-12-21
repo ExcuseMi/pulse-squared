@@ -8,7 +8,8 @@
     <string name="rt_notifications">Meldingen</string>
     <string name="rt_my_routines">Mijn routines</string>
     <string name="rt_routines_none">Als dit gebeurt, doe dat</string>
-    <string name="rt_paused_night">\'s Nachts wachten licht, signaal en hartslag tot de nacht is gelezen</string>
+    <string name="rt_paused_night_short">Nachtpauze: wijzigingen aan licht, signaal en hartslag wachten tot de ochtend.</string>
+    <string name="rt_paused_night">Tijdens je slaapmeting wachten wijzigingen aan licht, signaal en hartslag tot de ochtend: ze gaan naar het horloge zodra de slaap van vannacht gelezen is. De uren staan op de pagina Slaap.</string>
     <string name="rt_places">Plaatsen en telefoon</string>
     <string name="rt_connections">Koppelingen</string>
     <string name="rt_connections_note">Waar de app mee praat. Elke koppeling staat uit tot je haar aanzet.</string>
@@ -29,7 +30,7 @@
     <string name="rt_slot_alarms">Wekkers</string>
     <string name="rt_slot_reminders">Herinneringen</string>
     <string name="rt_slot_face_mid">wijzerplaat</string>
-    <string name="rt_slot_custom_item_mid">onderdeel van de Custom-wijzerplaat</string>
+    <string name="rt_slot_custom_item_mid">Custom-onderdeel</string>
     <string name="rt_slot_tide_mid">getijdenhavens</string>
     <string name="rt_slot_cities_mid">wereldsteden</string>
     <string name="rt_slot_alarms_mid">wekkers</string>

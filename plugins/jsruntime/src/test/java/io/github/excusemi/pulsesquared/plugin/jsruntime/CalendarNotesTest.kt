@@ -58,7 +58,7 @@ class CalendarNotesTest {
         val hub = CalendarHub(CalendarStore(FakeHost().storage(), null), noPhone, { url -> if ("TOKEN" in url) body else throw IcsFetchError("http:403") }, { now }, { zone })
         hub.addLink("Home", secret)
         hub.addLink("Gone", "https://example.org/gone.ics")
-        assertEquals(listOf("Calendar link Home: fetched, 2 events", "Calendar link Gone: not fetched (http:403)"), lines)
+        assertEquals(listOf("Calendar link Home: fetched, 2 events (0 ms)", "Calendar link Gone: not fetched (http:403) (0 ms)"), lines)
 
         val state = hub.stateJson().toString()
         assertFalse("TOKEN" in state || "example.org" in state || "Dentist" in state)

@@ -38,12 +38,15 @@ object NightHeartRateModel {
      * The values of [slots] that start inside the night: from [start] (falling asleep) to [endMin] minutes later
      * (waking up). A value of 0 or less is no value. Null when the night has none.
      */
-    fun of(start: LocalDateTime, endMin: Int, slots: List<HrSlotRow>): NightHeartRate? {
+    /** [startAt]: [start] as an instant, so a slot's minute is time passed from it (right on a clock-change night). */
+    fun of(start: LocalDateTime, endMin: Int, slots: List<HrSlotRow>, startAt: java.time.Instant? = null): NightHeartRate? {
+        val zone = SleepTimeline.zone()
+        val from = startAt ?: ZoneTimes.at(start, zone)
         val points = slots.mapNotNull { s ->
             val day = runCatching { LocalDate.parse(s.date) }.getOrNull() ?: return@mapNotNull null
             // A value the watch itself does not trust (just put on) is no point of the night's line.
             if (s.bpm <= 0 || s.minute !in 0 until 24 * 60 || !s.trusted) return@mapNotNull null
-            val m = Duration.between(start, day.atStartOfDay().plusMinutes(s.minute.toLong())).toMinutes().toInt()
+            val m = Duration.between(from, ZoneTimes.at(day.atStartOfDay().plusMinutes(s.minute.toLong()), zone)).toMinutes().toInt()
             if (m in 0 until endMin) NightHrPoint(m, s.bpm) else null
         }.distinctBy { it.minute }.sortedBy { it.minute }
         if (points.isEmpty()) return null

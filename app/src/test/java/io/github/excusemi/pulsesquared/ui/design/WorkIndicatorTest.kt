@@ -54,14 +54,15 @@ class WorkIndicatorTest {
         rule.onNodeWithTag("work").assertDoesNotExist()
     }
 
-    @Test fun twoOperationsShowTheNewestWithACount() {
+    @Test fun twoOperationsShowTheNewestWithoutACount() {
         Work.clock = { 1L }
         Work.start("Reading steps…")
         Work.clock = { 2L }
         Work.start("Saving Step goal…", save = true)
         screen(refresh = {})
         rule.onNodeWithTag("work-label", useUnmergedTree = true).assertTextEquals("Saving Step goal…")
-        rule.onNodeWithTag("work-more", useUnmergedTree = true).assertTextEquals(" +1")
+        // No "+1": it meant nothing to the reader.
+        rule.onNodeWithTag("work-more", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithTag("refresh").assertDoesNotExist()
         Work.clock = System::currentTimeMillis
     }

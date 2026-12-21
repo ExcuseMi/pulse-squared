@@ -103,8 +103,9 @@ object Mornings {
             is WakeUpProof.Sum -> add(MorningWhat.PROOF_SUM)
             is WakeUpProof.Upright -> add(MorningWhat.PROOF_UPRIGHT)
         }
-        if (o is WakeState.Buzzing && (n is WakeState.Checking || n is WakeState.AwakeCheck)) add(when {
-            event == WakeEvent.Stop -> MorningWhat.STOPPED_PHONE
+        if (o is WakeState.Buzzing && (n is WakeState.Checking || n is WakeState.AwakeCheck || n is WakeState.Idle && event == WakeEvent.Answer)) add(when {
+            // "I'm awake" on the buzz after an unanswered question: stopped on the phone, as Stop.
+            event == WakeEvent.Stop || event == WakeEvent.Answer -> MorningWhat.STOPPED_PHONE
             event is WakeEvent.Sign && event.watchButton -> MorningWhat.STOPPED_WATCH
             else -> MorningWhat.STOPPED_SIGN
         })
@@ -134,8 +135,12 @@ object Mornings {
     fun keep(list: List<Morning>, now: Instant): List<Morning> =
         list.filter { it.alarm >= now - KEEP }.sortedByDescending { it.alarm }.take(MAX)
 
-    /** The mornings to show: those whose time has come (a problem noted ahead waits for its morning). */
-    fun shown(list: List<Morning>, now: Instant): List<Morning> = list.filter { it.alarm <= now }.sortedByDescending { it.alarm }
+    /**
+     * The mornings to show: those whose time has come (a problem noted ahead waits for its morning), and a morning that
+     * ended up before its alarm (woken in the smart window). An alarm turned off ahead without a sign of being up waits.
+     */
+    fun shown(list: List<Morning>, now: Instant): List<Morning> =
+        list.filter { m -> m.alarm <= now || m.steps.any { it.what == MorningWhat.UP } }.sortedByDescending { it.alarm }
 
     /**
      * The mornings of yesterday and today on which an alarm did not ring because of the free day (its free rule is

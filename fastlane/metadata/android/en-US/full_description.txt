@@ -36,7 +36,7 @@ Still in the testing phase: things may break or change between versions.
 </ul>
 
 <b>Privacy</b>
-No analytics, no crash reporting, no account. Health data stays on the phone. The app contacts GitHub (the plugin list, watch definitions), Open-Meteo (tide, surf and wind, only when those are on), OpenStreetMap (route map tiles), time servers for the watch's time, and only the services you set up yourself.
+No analytics, no crash reporting, no account. Health data stays on the phone. The app contacts GitHub (the plugin list, a check for newer watch definitions), Open-Meteo (tide, surf and wind, only when those are on), OpenStreetMap (route map tiles), time servers for the watch's time, and only the services you set up yourself.
 
 This build is free software only: no Google Play services and no built-in updater. Phone location comes from Android itself; driving is detected with Android Auto only, and sleep detection by the phone is not in this build.
 

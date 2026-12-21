@@ -18,7 +18,8 @@ class SurfTextTest {
         val a = SurfAlert(LocalDate.of(2026, 6, 1), true, listOf(win, win.copy(phases = listOf(TidePhase.LOW, TidePhase.MID), waveM = null), win))
         assertEquals("Surf tomorrow", SurfText.alertTitle(a, w))
         assertEquals("09:10 to 11:40, mid tide rising, 1.2 m waves; 09:10 to 11:40, low to mid tide rising", SurfText.alertText(a, w, clock))
-        assertEquals("Surf alert sent to the watch for 2026-06-01 at Biarritz: " + SurfText.alertText(a, w, clock), SurfText.logLine(a, "Biarritz", clock))
+        // No spot name in the log: the place where the person surfs is personal.
+        assertEquals("Surf alert sent to the watch for 2026-06-01 at the chosen spot: " + SurfText.alertText(a, w, clock), SurfText.logLine(a, clock))
     }
 
     @Test fun turningWindowHasNoDirection() =

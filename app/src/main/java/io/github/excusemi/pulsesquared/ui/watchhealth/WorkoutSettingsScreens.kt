@@ -66,11 +66,13 @@ fun WorkoutSettingsListScreen(
     onBack: () -> Unit,
     onOpen: (Int) -> Unit,
     onZones: (() -> Unit)? = null,
-    viewModel: WorkoutSettingsListViewModel = hiltViewModel(),
+    listVm: WorkoutSettingsListViewModel = hiltViewModel(),
 ) {
-    val ui by viewModel.ui.collectAsState()
-    val waiting by viewModel.waiting.collectAsState()
-    val stride by viewModel.stride.collectAsState()
+    val ui by listVm.ui.collectAsState()
+    val waiting by listVm.waiting.collectAsState()
+    val stride by listVm.stride.collectAsState()
+    // Opened while the watch was away: read again once it is back, while the page is on screen.
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, listVm::refresh, listVm.reads)
     val miles by io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var allowed by remember { mutableStateOf(true) }
@@ -83,16 +85,16 @@ fun WorkoutSettingsListScreen(
     }
     val zoneChanges by io.github.excusemi.pulsesquared.zones.ZoneStore.changed.collectAsState()
     val zones by androidx.compose.runtime.produceState<io.github.excusemi.pulsesquared.zones.Zones?>(null, zoneChanges) {
-        value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(context).zones(context) }.getOrNull()
+        value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(context).zones(context, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context)) }.getOrNull()
     }
     // The phone's location shows on only once it can work: the watch's own on without location all the time stays off
     // here until the person turns it on (then the row that asks for the permission shows).
     var turnedOn by remember { mutableStateOf(false) }
     val shown = ui.copy(phoneLocation = ui.phoneLocation?.let { it && (allowed || asked || turnedOn) })
     androidx.compose.runtime.CompositionLocalProvider(LocalZonesNow provides zones) {
-    WorkoutSettingsListContent(shown, onBack, viewModel::refresh, onOpen, viewModel::setEnabled, viewModel::move, waiting, onZones,
-        onPhoneLocation = { on -> turnedOn = on; viewModel.setPhoneLocation(on) },
-        onResetStride = viewModel::resetStride,
+    WorkoutSettingsListContent(shown, onBack, listVm::refresh, onOpen, listVm::setEnabled, listVm::move, waiting, onZones,
+        onPhoneLocation = { on -> turnedOn = on; listVm.setPhoneLocation(on) },
+        onResetStride = listVm::resetStride,
         stride = stride,
         miles = miles,
         askLocation = !allowed && (asked || turnedOn),
@@ -133,7 +135,7 @@ internal fun WorkoutSettingsListContent(
 ) {
     val family = ActivityModels.H5600
     SwScreen(stringResource(R.string.workoutset_title), onBack = onBack, refreshing = ui.working, onRefresh = onRefresh,
-        readingLabel = stringResource(R.string.work_reading, stringResource(R.string.workoutset_title))) {
+        readingLabel = stringResource(R.string.load_reading)) {
         WaitingForWatch(waiting)
         val all = ui.activities
         if (all != null) {
@@ -185,18 +187,22 @@ internal fun WorkoutSettingsListContent(
 fun WorkoutActivityScreen(
     activity: Int,
     onBack: () -> Unit,
-    viewModel: WorkoutActivityViewModel = hiltViewModel(),
+    activityVm: WorkoutActivityViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(activity) { viewModel.load(activity) }
-    val ui by viewModel.ui.collectAsState()
-    val waiting by viewModel.waiting.collectAsState()
+    LaunchedEffect(activity) { activityVm.load(activity) }
+    val ui by activityVm.ui.collectAsState()
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, activityVm::refresh, activityVm.reads)
+    val waiting by activityVm.waiting.collectAsState()
     // The workout's screens on the watch: only a watch whose driver has them.
     val offered = remember { io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreens.offered(io.github.excusemi.pulsesquared.data.repository.Watches.name()) }
     val screensVm: io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreensViewModel = hiltViewModel()
     val connected = io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected.current
-    if (offered) LaunchedEffect(activity, connected) { screensVm.load(activity, connected) }
+    // Read when the page opens with the watch there; after that only the watch's return to a page that shows no
+    // screens (or whose last read failed) reads again, never the link's short gap after each transfer.
+    if (offered) LaunchedEffect(activity) { screensVm.load(activity, connected) }
     val screensUi by screensVm.ui.collectAsState()
-    WorkoutActivityContent(ui, onBack, viewModel, waiting, screens = if (offered) ({
+    if (offered) io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(screensUi.needsRead, screensUi.reading, { screensVm.refresh() }, screensVm.reads)
+    WorkoutActivityContent(ui, onBack, activityVm, waiting, screens = if (offered) ({
         io.github.excusemi.pulsesquared.workoutscreens.WorkoutScreensGroups(screensUi, onShow = screensVm::show, onItem = screensVm::setItem, onCancel = screensVm::cancel)
     }) else null, onRefreshScreens = { if (offered) screensVm.refresh() },
         screensSummary = screensUi.shown?.screens?.map { io.github.excusemi.pulsesquared.workoutscreens.screenName(it) }?.joinToString(", "))

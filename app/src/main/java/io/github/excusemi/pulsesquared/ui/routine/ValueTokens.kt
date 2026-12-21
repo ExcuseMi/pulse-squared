@@ -18,6 +18,10 @@ import io.github.excusemi.pulsesquared.routine.model.ValueSpec
  * ("Start time"), the rest as typed. The text kept and sent stays `{id}`. Pure but for [style].
  */
 object ValueTokens {
+    /** [text] with [token] in place of [start] to [end]; null when the result would be longer than [max] (never cut). Pure. */
+    fun insert(text: String, start: Int, end: Int, token: String, max: Int): String? =
+        (text.substring(0, start) + token + text.substring(end)).takeIf { it.length <= max }
+
     private val NAME = Regex("""\{([a-z0-9_]{1,40})\}""")
 
     /** One token: where `{id}` is in the kept text, and the name shown in its place. */

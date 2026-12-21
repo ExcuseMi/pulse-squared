@@ -46,12 +46,15 @@ class ExactAlarm(private val port: Port, private val memory: Memory? = null) {
 
     private var current: Long? = null
 
+    /** The time of the alarm that went off last; a plan that has not moved past it waits [RETRY_MS] (no wake loop). */
+    private var firedAt: Long? = null
+
     /** The alarm was set again from the kept time ([restore]) and no plugin has planned since: it stays until one does or it goes off. */
     var restored = false
         private set
 
     /** Sets the alarm for [at] (null: none). True when an exact alarm is set; false when none is wanted or the permission is missing (the fallback). */
-    fun plan(at: Long?): Boolean {
+    fun plan(at: Long?, now: Long = System.currentTimeMillis()): Boolean {
         // No plugin has planned yet after a restart (they start later): the alarm set again from the kept time stays.
         if (at == null && restored && port.canSchedule()) return true
         restored = false
@@ -61,9 +64,14 @@ class ExactAlarm(private val port: Port, private val memory: Memory? = null) {
             runCatching { memory?.save(null) }
             return false
         }
-        if (current != at) port.set(at)
-        current = at
-        runCatching { memory?.save(at) }
+        // A plugin whose wake failed or was blocked keeps the time that went off: set again in the past it would go off
+        // at once, over and over. It goes off again in RETRY_MS instead, until the plugin moves its time.
+        val stuck = firedAt?.let { at <= it } == true
+        if (!stuck) firedAt = null
+        val due = if (stuck) current?.takeIf { it > now } ?: (now + RETRY_MS) else at
+        if (current != due) port.set(due)
+        current = due
+        runCatching { memory?.save(due) }
         return true
     }
 
@@ -85,6 +93,7 @@ class ExactAlarm(private val port: Port, private val memory: Memory? = null) {
     /** The alarm went off: what was restored is used up, the plugins plan the next one. */
     fun fired() {
         restored = false
+        firedAt = current
         current = null
     }
 
@@ -97,6 +106,9 @@ class ExactAlarm(private val port: Port, private val memory: Memory? = null) {
 
     companion object {
         const val ACTION = "io.github.excusemi.pulsesquared.PLUGIN_ALARM"
+
+        /** A time that already went off and was not moved goes off again this much later. */
+        const val RETRY_MS = 5 * 60_000L
 
         fun pending(context: Context): PendingIntent = PendingIntent.getBroadcast(
             context, 0, Intent(context, PluginAlarmReceiver::class.java).setAction(ACTION),

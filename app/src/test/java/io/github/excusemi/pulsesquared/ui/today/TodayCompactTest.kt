@@ -59,7 +59,7 @@ class TodayCompactTest {
 
     @Test
     fun thereIsNoOnTheWatchCard() {
-        show(TodayUi(steps = 3120, battery = 83, spo2 = 97))
+        show(TodayUi(steps = 3120, battery = 83, spo2 = io.github.excusemi.pulsesquared.ui.today.Spo2Shown(97, java.time.LocalDateTime.of(2026, 1, 1, 8, 0))))
         rule.onNodeWithText("ON THE WATCH").assertDoesNotExist()
         rule.onNodeWithText(spo2Steps).assertDoesNotExist()
     }
@@ -72,6 +72,25 @@ class TodayCompactTest {
         rule.onNodeWithText("How?").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Shows with the next read").assertExists()
+    }
+
+    @Test
+    fun breathingHasItsOwnTitledCard() {
+        // Made-up exercise of this morning: 3 min, zones 1:00, 1:30, 0:30.
+        val b = io.github.excusemi.pulsesquared.history.BreathingShown(LocalDateTime.of(2026, 11, 24, 9, 15), 180, 60, 90, 30)
+        show(TodayUi(steps = 3120, hrNow = 60, breathing = b))
+        rule.onNode(androidx.compose.ui.test.hasText("BREATHING EXERCISE") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("today-breathing-card")),
+            useUnmergedTree = true).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("Optimal 1:00, very good 1:30, good 0:30") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("today-breathing-card")),
+            useUnmergedTree = true).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasTestTag("today-breathing") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("today-heart")),
+            useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun noBreathingNoCard() {
+        show(TodayUi(steps = 3120, hrNow = 60))
+        rule.onNodeWithTag("today-breathing-card", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

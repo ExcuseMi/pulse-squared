@@ -52,7 +52,7 @@ class TideHarmonicsTest {
         val now = at(29, 4, 25)
         val (d, from) = TideSeaLevel.apply(data(Place("Beach", 51.20, 2.84)), TideStations.ALL, now)
         assertEquals("Oostende", (from as LevelFrom.Station).name)
-        assertTrue(from.km in 5..12)
+        assertTrue(from.km in 5.0..13.0)
         assertTrue("a curve from a day back to two days ahead", d.report.levels.size > 400)
         assertEquals(TideHarmonics.levelM(oostende, now), d.report.currentM!!, 1e-9)
         assertTrue("near high water", TideCurve.levelAt(d.report.levels, now)!! > 1.8)

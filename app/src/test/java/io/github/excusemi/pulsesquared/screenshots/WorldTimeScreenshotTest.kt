@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -41,8 +42,8 @@ class WorldTimeScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun awayDutch() = snap("worldtime_away_nl", false) { WorldTimePage(away) }
     @Test fun connectedLight() = snap("worldtime_connected", false) { WorldTimePage(connected) }
     /** A GBX-H5600: one world city, set through the app but not checked on a watch yet. */
-    private val h5600 = WorldTimeUi(slots = 1, checked = false, names = listOf("UTC"), readAtMs = nowMs, fresh = true, connected = true,
-        shortLink = false, homeZone = "Europe/Brussels", nowMs = nowMs)
+    private val h5600 = WorldTimeUi(slots = 1, checked = false, names = listOf("NEW YORK"), readAtMs = nowMs, fresh = true, connected = true,
+        shortLink = false, homeZone = "Europe/Paris", nowMs = nowMs)
 
     @Test fun h5600Light() = snap("worldtime_h5600", false) { WorldTimePage(h5600) }
     @Test fun h5600Dark() = snap("worldtime_h5600", true) { WorldTimePage(h5600) }
@@ -86,7 +87,7 @@ class WorldTimeScreenshotTest : ScreenshotTest() {
         var cancelled = 0
         composeRule.setContent { WorldTimePage(away, onCancel = { cancelled++ }) }
         composeRule.onNodeWithTag("worldtime-waits:4", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("worldtime-cancel").performClick()
+        composeRule.onNodeWithTag("worldtime-cancel").performScrollTo().performClick()
         assertEquals(1, cancelled)
         // Kept values show their small clock; the waiting pick does not.
         assertEquals(4, composeRule.onAllNodesWithTag("stale-mark", useUnmergedTree = true).fetchSemanticsNodes().size)

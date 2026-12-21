@@ -60,6 +60,9 @@ class HistoryViewModel @Inject constructor(
             daos.flatMapLatest { it.watchHoursFrom(LocalDate.now().minusDays(31).toString()) }.collect { h -> _ui.update { it.copy(recentHours = h) } }
         }
         viewModelScope.launch(Dispatchers.IO) {
+            daos.flatMapLatest { it.watchRecentSpo2() }.collect { s -> _ui.update { it.copy(recentSpo2 = s) } }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
             daos.flatMapLatest { it.hrDayRanges() }.collect { r -> _ui.update { it.copy(hrRanges = r.associateBy { d -> d.date }) } }
         }
         viewModelScope.launch(Dispatchers.IO) {

@@ -19,21 +19,24 @@ object AppDataFiles {
     fun export(context: Context, uri: Uri, password: CharArray? = null): ArchiveManifest {
         val app = context.applicationContext
         val prefs = AppDataTransfer.exportPrefs(AppDataTransfer.EXPORT_PREFS.keys.associateWith { app.getSharedPreferences(it, Context.MODE_PRIVATE).all })
+        val routineList = io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(app).also { it.reload() }.all.value
+        // Recipients and keyed links in the routines travel with them (the steps keep working): the manifest says so.
+        val included = RoutineRestore.sensitive(routineList)
         val content = AppDataTransfer.collect(kv(context), historyOf(context), BuildConfig.VERSION_NAME, System.currentTimeMillis(), full = password != null)
             .let { c ->
                 val food = runCatching { io.github.excusemi.pulsesquared.history.FoodDb.get(app).dao().all() }.getOrDefault(emptyList())
                 val secretPrefs = if (password == null) emptyMap()
                     else AppDataTransfer.exportSecretPrefs(AppDataTransfer.SECRET_PREFS.associateWith { app.getSharedPreferences(it, Context.MODE_PRIVATE).all })
-                c.copy(manifest = c.manifest.copy(food = food.size), prefs = prefs, secretPrefs = secretPrefs, pluginStores = pluginStores(app), food = food,
+                c.copy(manifest = c.manifest.copy(food = food.size, leftOut = c.manifest.leftOut + listOfNotNull(RoutineRestore.INCLUDED.takeIf { included })), prefs = prefs, secretPrefs = secretPrefs, pluginStores = pluginStores(app), food = food,
                     places = PhonePlaces.of(app).all(),
-                    routines = io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(app).also { it.reload() }.all.value.takeIf { it.isNotEmpty() }
-                        ?.let(io.github.excusemi.pulsesquared.routine.model.RoutineJson::encode))
+                    routines = routineList.takeIf { it.isNotEmpty() }?.let(io.github.excusemi.pulsesquared.routine.model.RoutineJson::encode))
             }
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("the file cannot be written")
         out.use { if (password != null) it.write(FullBackup.write(content, password)) else AppDataArchive.write(it, content) }
         val m = content.manifest
         if (password != null) AppLog.log(LogSource.App, "Full backup: sealed with a password, secrets (${content.secretPrefs.size} secret files) and plugin approvals in it")
-        AppLog.log(LogSource.App, "Data exported: ${m.watches.size} watches, ${m.settings} settings, ${prefs.size} preference files, ${m.jsPlugins} JS plugins (${content.pluginStores.size} stores), ${content.food.size} food entries, ${content.places.size} places; ${m.leftOut.size} secrets left out")
+        AppLog.log(LogSource.App, "Data exported: ${m.watches.size} watches, ${m.settings} settings, ${prefs.size} preference files, ${m.jsPlugins} JS plugins (${content.pluginStores.size} stores), ${content.food.size} food entries, ${content.places.size} places; ${RoutineRestore.reenter(m.leftOut).size} secrets left out" +
+            (if (included) "; message recipients or keyed links in the routines included" else ""))
         return m
     }
 
@@ -102,8 +105,10 @@ object AppDataFiles {
         val joined = AppDataTransfer.apply(content, modes, kv(context), historyOf = historyOf(context))
         if (joined.isNotEmpty()) AppLog.log(LogSource.App, "Data import: the file's watch is linked here already, " +
             joined.entries.joinToString { (from, to) -> "$from joined $to" } + " (history and values on the linked watch)")
-        val prefs = AppDataTransfer.importPrefs(content.prefs)
+        val prefs = AppDataTransfer.importPrefs(content.prefs, joined)
         writePrefs(context.applicationContext, prefs)
+        // Each watch's resting heart rate source is held in memory: read again from what was written.
+        io.github.excusemi.pulsesquared.history.RestHrSources.reload(context.applicationContext)
         // The accounts' secrets: only from a full backup its password opened.
         val secretPrefs = AppDataTransfer.importSecretPrefs(content)
         writePrefs(context.applicationContext, secretPrefs)
@@ -112,9 +117,11 @@ object AppDataFiles {
         if (content.food.isNotEmpty()) io.github.excusemi.pulsesquared.history.FoodDb.get(context.applicationContext).dao().putAll(content.food)
         io.github.excusemi.pulsesquared.history.WorkoutUploadMarks.reload(context.applicationContext)
         val places = importPlaces(context.applicationContext, content.places)
-        // The routines of the file take the place of those here (a backup is the whole set).
-        val routines = content.routines?.let(io.github.excusemi.pulsesquared.routine.model.RoutineJson::decode)?.also { list ->
-            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context.applicationContext).save(list)
+        // The routines of the file take the place of those here (a backup is the whole set), each on the watch it joined
+        // here; a file whose routines read as none (another format) leaves the ones here as they are.
+        val routines = RoutineRestore.plan(content.routines, joined)
+        if (routines != null && !routines.keepHere) {
+            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context.applicationContext).save(routines.read)
             runCatching { io.github.excusemi.pulsesquared.routine.live.LiveRoutines.replan("data import") }
         }
         AppLog.log(
@@ -122,7 +129,7 @@ object AppDataFiles {
             "Data imported from ${content.manifest.app}${if (content.full) " (full backup, secrets, ${secretPrefs.size} secret files and plugin approvals too)" else ""}: " +
                 content.history.keys.joinToString { "$it ${(modes[it] ?: ImportMode.MERGE).name.lowercase()}" }.ifEmpty { "no history" } +
                 ", ${content.settings.size} settings, ${prefs.size} preference files, ${content.pluginStores.size} plugin stores, ${content.food.size} food entries, " +
-                "$places places, ${routines?.size ?: 0} routines",
+                "$places places, ${RoutineRestore.logLine(routines)}",
         )
         // A set-up app came back: no "Get started" card for it.
         if (io.github.excusemi.pulsesquared.ui.today.FirstRun.restored(context.applicationContext, content.settings, content.history.keys))

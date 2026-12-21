@@ -18,10 +18,91 @@ object WakeUpNotifications {
     const val ID_SERVICE = 4701
     const val ID_FALLBACK = 4702
     const val ID_INFO = 4703
+    /** The service's second id: each phase that needs the person moves the notification to the other id ([ServiceSlot]). */
+    const val ID_ATTENTION = 4705
+    /** The silent summary of [GROUP_ALERT] while something of it shows ([alertSummary]). */
+    const val ID_ALERT_SUMMARY = 4706
+    /** The summary of [GROUP_BUZZ] while the buzz shows ([buzzSummary]). */
+    const val ID_BUZZ_SUMMARY = 4707
     const val RINGING = "wake_up_ringing"
     private const val QUIET = "wake_up_quiet"
+    /**
+     * The watch's buzz: shown on the lock screen (Stop, "I'm awake") but with no sound or vibration of its own. The
+     * quiet channel is IMPORTANCE_LOW, and Android hides silent notifications on the lock screen (emu480).
+     */
+    const val BUZZ = "wake_up_buzz"
     const val INFO = "wake_up_info"
     private const val FALLBACK = "wake_up_fallback"
+
+    /**
+     * The group of what rings or asks (full screen). Android 16 force-groups an app's ungrouped notifications of one
+     * section with an existing aggregate at their post (emu479: the ring joined "Aggregate_AlertingSection" beside a
+     * leftover "missed" line and SystemUI suppressed its full screen as a silent notification). A notification of an
+     * app group is not aggregated at its post, so the full-screen decision sees it alone; it alerts itself (ALL).
+     */
+    const val GROUP_ALERT = "wake_up_alert"
+
+    /**
+     * The group of the buzz, with its summary: an app group of its own, so Android 16 never auto-groups it with a
+     * leftover gentle line and collapses its Stop and "I'm awake" actions.
+     */
+    const val GROUP_BUZZ = "wake_up_buzz"
+
+    /** The group of the gentle lines ([info]): never together with a ring. */
+    const val GROUP_INFO = "wake_up_info"
+
+    /** Marks a gentle line left from a morning that is over (missed, stopped at its cap): a new ring clears it. */
+    private const val EXTRA_LEFTOVER = "io.github.excusemi.pulsesquared.wakeup.LEFTOVER"
+
+    /**
+     * The summary of [GROUP_ALERT]: silent (its children alert, GROUP_ALERT_CHILDREN), on the quiet channel. With a
+     * summary the group is a real app group, so Android never takes a later phase's post under the other id for a
+     * group child without summary and aggregates it silenced.
+     */
+    internal fun alertSummary(context: Context): Notification {
+        channels(context)
+        return NotificationCompat.Builder(context, QUIET)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(R.string.wakeup_title))
+            .setGroup(GROUP_ALERT)
+            .setGroupSummary(true)
+            .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(screen(context))
+            .build()
+    }
+
+    private fun postAlertSummary(context: Context) { runCatching { manager(context)?.notify(ID_ALERT_SUMMARY, alertSummary(context)) } }
+
+    /** Nothing of [GROUP_ALERT] shows any more (a quiet phase, the service ends): its summary goes. */
+    fun cancelAlertSummary(context: Context) { runCatching { manager(context)?.cancel(ID_ALERT_SUMMARY) } }
+
+    /**
+     * The summary of [GROUP_BUZZ]: on the buzz channel (shown on the lock screen, no sound), never alerting itself
+     * (GROUP_ALERT_CHILDREN), not marked silent (a silent one is hidden there).
+     */
+    internal fun buzzSummary(context: Context): Notification {
+        channels(context)
+        return NotificationCompat.Builder(context, BUZZ)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(R.string.wakeup_title))
+            .setGroup(GROUP_BUZZ)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(screen(context))
+            .build()
+    }
+
+    private fun postBuzzSummary(context: Context) { runCatching { manager(context)?.notify(ID_BUZZ_SUMMARY, buzzSummary(context)) } }
+
+    /** The buzz no longer shows (another phase, the service ends): its summary goes. */
+    fun cancelBuzzSummary(context: Context) { runCatching { manager(context)?.cancel(ID_BUZZ_SUMMARY) } }
+
+    /** [b] in [GROUP_ALERT], alerting by itself. */
+    private fun alerting(b: NotificationCompat.Builder): NotificationCompat.Builder =
+        b.setGroup(GROUP_ALERT).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_ALL)
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
@@ -38,6 +119,12 @@ object WakeUpNotifications {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         m.createNotificationChannel(NotificationChannel(QUIET, context.getString(R.string.wakeup_channel_quiet), NotificationManager.IMPORTANCE_LOW))
+        m.createNotificationChannel(NotificationChannel(BUZZ, context.getString(R.string.wakeup_channel_buzz), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            // The watch buzzes; the phone stays silent (its own ring comes later, on its own channel).
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
         m.createNotificationChannel(NotificationChannel(INFO, context.getString(R.string.wakeup_channel_info), NotificationManager.IMPORTANCE_DEFAULT))
         m.createNotificationChannel(NotificationChannel(FALLBACK, context.getString(R.string.wakeup_channel_fallback), NotificationManager.IMPORTANCE_HIGH).apply {
             // Only when the service could not start: the notification itself must ring.
@@ -79,7 +166,7 @@ object WakeUpNotifications {
     )
 
     /** "Are you awake?": heads-up over the lock screen (full screen when allowed) with "I'm awake" and "Don't ask again this morning". */
-    private fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder {
+    internal fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder {
         val text = context.getString(R.string.wakeup_awake_ask_text, WakeUpRuntime.clock(context, asked + WakeUpMachine.ANSWER))
         val b = NotificationCompat.Builder(context, RINGING)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
@@ -90,14 +177,17 @@ object WakeUpNotifications {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            // Shown at once: Android 12+ may hold a new foreground service's notification back up to 10 s.
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(screen(context))
             .addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
             .addAction(0, context.getString(R.string.wakeup_awake_no_more), noMoreAsks(context))
+        alerting(b)
         if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
         return b
     }
 
-    private fun ringingBuilder(context: Context, s: WakeState.Ringing, channel: String): NotificationCompat.Builder {
+    internal fun ringingBuilder(context: Context, s: WakeState.Ringing, channel: String): NotificationCompat.Builder {
         channels(context)
         val title = if (s.stillInBed) context.getString(R.string.wakeup_still_in_bed)
             else context.getString(R.string.wakeup_ringing_title, WakeUpRuntime.clock(context, s.alarm))
@@ -109,11 +199,46 @@ object WakeUpNotifications {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(screen(context))
+        alerting(b)
         // Without the full-screen permission it shows as a heads-up notification that opens the alarm screen.
         if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
         if (!s.stillInBed && s.snoozesLeft > 0) b.addAction(0, context.getString(R.string.wakeup_snooze_short), snooze(context))
         return b
+    }
+
+    /** What follows the watch's buzz [s]: the phone rings loud at a time, or the watch buzzes until stopped. */
+    fun buzzNote(context: Context, s: WakeState.Buzzing): String =
+        if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + s.phoneAfter))
+        else context.getString(R.string.wakeup_buzz_note)
+
+    /**
+     * The watch buzzes, the phone stays silent: Stop here (no press on the watch reaches the app). A tap opens the alarm page with the same
+     * choices (it used to open the settings page, which has none). Buzzing again after an unanswered "Are you awake?":
+     * "I'm awake" first, a late answer.
+     */
+    internal fun buzzBuilder(context: Context, s: WakeState.Buzzing): NotificationCompat.Builder {
+        channels(context)
+        val again = s.awakeUntil != null
+        val text = if (again) listOf(context.getString(R.string.wakeup_buzz_again), buzzNote(context, s), context.getString(R.string.wakeup_buzz_stop_again)).joinToString(" ")
+            else buzzNote(context, s)
+        val b = NotificationCompat.Builder(context, BUZZ)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(if (again) context.getString(R.string.wakeup_awake_ask) else context.getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(context, s.alarm)))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOngoing(true)
+            // Not marked silent (a silent notification is hidden on the lock screen): its channel has no sound and no
+            // vibration, and an update never alerts again.
+            .setOnlyAlertOnce(true)
+            .setGroup(GROUP_BUZZ)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            // Stop and "I'm awake" on the lock screen too: nothing private in it.
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(screen(context))
+        if (again) b.addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
+        return b.addAction(0, context.getString(R.string.wakeup_stop), stop(context))
     }
 
     /** The service's notification for [s]. */
@@ -121,22 +246,7 @@ object WakeUpNotifications {
         if (s is WakeState.Ringing) return ringingBuilder(context, s, RINGING).build()
         channels(context)
         if (s is WakeState.AwakeCheck && s.asked != null) return askBuilder(context, s, s.asked).build()
-        if (s is WakeState.Buzzing) {
-            // The phone stays silent: the watch buzzes; Stop here or on the watch.
-            val text = if (s.phone) context.getString(R.string.wakeup_buzz_note_phone, WakeUpRuntime.clock(context, s.since + s.phoneAfter))
-                else context.getString(R.string.wakeup_buzz_note)
-            return NotificationCompat.Builder(context, QUIET)
-                .setSmallIcon(R.drawable.ic_alarm_black_24dp)
-                .setContentTitle(context.getString(R.string.wakeup_buzz_title, WakeUpRuntime.clock(context, s.alarm)))
-                .setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setOngoing(true)
-                .setSilent(true)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .addAction(0, context.getString(R.string.wakeup_stop), stop(context))
-                .setContentIntent(WakeUpOpen.pending(context, 50))
-                .build()
-        }
+        if (s is WakeState.Buzzing) return buzzBuilder(context, s).build()
         val text = when (s) {
             is WakeState.Early -> {
                 // "Never, only the watch": the phone does not ring loud after the watch.
@@ -159,24 +269,99 @@ object WakeUpNotifications {
             .build()
     }
 
+    /**
+     * What needs the person now and opens the alarm page full screen: a ring (the first, the loud one, "Still in bed?",
+     * the one after a snooze, each stretch) or "Are you awake?". Null: a quiet phase. A new key is a new phase.
+     */
+    fun attentionKey(s: WakeState): Any? = when (s) {
+        is WakeState.Ringing -> WakeUpRing.key(s)
+        is WakeState.AwakeCheck -> WakeUpRing.key(s)
+        else -> null
+    }
+
+    /**
+     * The id the service's notification is posted under. Android opens a full-screen intent only for a new
+     * notification: an update of the one already showing (the quiet "checking" line becoming "Still in bed?", the
+     * buzz becoming the loud ring) stays a notification, the screen off. So each new phase that needs the person moves
+     * to the other id: startForeground with a new id removes the old notification and posts a new one. Updates inside
+     * a phase (the proof counting up) keep the id and do not alert again. The channel has no sound: a new post adds none.
+     */
+    internal class ServiceSlot {
+        var id = ID_SERVICE
+            private set
+        private var shown: Any? = null
+
+        /** The id to post [s] under; [replaced] gets the id it moves from, if it moves. */
+        fun next(s: WakeState, replaced: (Int) -> Unit = {}): Int {
+            val key = attentionKey(s) ?: return id
+            if (key == shown) return id
+            shown = key
+            val old = id
+            id = if (id == ID_SERVICE) ID_ATTENTION else ID_SERVICE
+            replaced(old)
+            return id
+        }
+    }
+
+    /**
+     * [host] in the foreground with its notification for [s], under the id [slot] gives: a phase that needs the
+     * person is a new post (its full screen opens with the screen off); the previous id is cleared.
+     */
+    internal fun foreground(host: android.app.Service, slot: ServiceSlot, s: WakeState, type: Int) {
+        val n = service(host, s)
+        var replaced: Int? = null
+        val id = slot.next(s) { replaced = it }
+        // A phase that needs the person: a gentle line left from before (missed, stopped) goes first, so the ring is
+        // never grouped with it; the group's summary is up before its child.
+        if (replaced != null) cancelLeftoverInfo(host)
+        val alerting = attentionKey(s) != null
+        if (alerting) postAlertSummary(host)
+        val buzz = s is WakeState.Buzzing
+        if (buzz) postBuzzSummary(host)
+        // A new full-screen post with the screen off: the screen it lights is the page's, not the phone in use.
+        if (replaced != null) PageHold.current.posted(n.fullScreenIntent != null, host.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false)
+        androidx.core.app.ServiceCompat.startForeground(host, id, n, type)
+        replaced?.let { old -> runCatching { manager(host)?.cancel(old) } }
+        if (!alerting) cancelAlertSummary(host)
+        if (!buzz) cancelBuzzSummary(host)
+    }
+
     /** The service could not start: a notification that rings by itself and opens the alarm screen. */
     fun fallback(context: Context, s: WakeState.Ringing) {
+        cancelLeftoverInfo(context)
+        postAlertSummary(context)
         runCatching { manager(context)?.notify(ID_FALLBACK, ringingBuilder(context, s, FALLBACK).setOngoing(false).setAutoCancel(true).build()) }
     }
 
     fun cancelFallback(context: Context) { runCatching { manager(context)?.cancel(ID_FALLBACK) } }
 
-    /** A gentle line: the ringing stopped at its cap, or the alarm was missed. */
-    fun info(context: Context, title: String, text: String) {
+    /**
+     * A new ring or question starts: a gentle line of a morning that is over ([info] with leftover: missed, stopped)
+     * goes; "up in the window" and "back on" of this morning stay.
+     */
+    fun cancelLeftoverInfo(context: Context) {
+        runCatching {
+            val m = manager(context) ?: return
+            if (m.activeNotifications.any { it.id == ID_INFO && it.notification.extras.getBoolean(EXTRA_LEFTOVER, false) }) m.cancel(ID_INFO)
+        }
+    }
+
+    /** A gentle line; [leftover]: of a morning that is over (the ringing stopped at its cap, the alarm was missed). */
+    fun info(context: Context, title: String, text: String, leftover: Boolean = false) {
+        runCatching { manager(context)?.notify(ID_INFO, infoBuilder(context, title, text, leftover).build()) }
+    }
+
+    /** The gentle line: its own group ([GROUP_INFO]), apart from the ring's. */
+    internal fun infoBuilder(context: Context, title: String, text: String, leftover: Boolean = false): NotificationCompat.Builder {
         channels(context)
         val open = WakeUpOpen.pending(context, 47)
-        val n = NotificationCompat.Builder(context, INFO)
+        return NotificationCompat.Builder(context, INFO)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .build()
-        runCatching { manager(context)?.notify(ID_INFO, n) }
+            .setGroup(GROUP_INFO)
+            .addExtras(android.os.Bundle().apply { putBoolean(EXTRA_LEFTOVER, leftover) })
     }
 }

@@ -96,8 +96,8 @@ object ChartLabels {
             }
         }
 
-    /** 24 hourly slots: 0h, 6h, 12h and 18h. */
-    fun hours(slots: Int = 24, every: Int = 6): List<String?> = List(slots) { if (it % every == 0) "${it}h" else null }
+    /** 24 hourly slots: 0h, 6h, 12h and 18h ([unit]: the hour unit of the app's language, "u" in Dutch). */
+    fun hours(slots: Int = 24, every: Int = 6, unit: String = "h"): List<String?> = List(slots) { if (it % every == 0) "$it$unit" else null }
 
     /**
      * Four labels spread over a workout: seconds under 2 minutes ("25 s"), m:ss under 10 minutes, minutes under an hour,

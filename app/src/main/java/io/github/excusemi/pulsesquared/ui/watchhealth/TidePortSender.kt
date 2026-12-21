@@ -80,7 +80,7 @@ class TidePortSender @Inject constructor(
         lastOk = false
         val request = runCatching {
             val actor = if (byUser) Actor.user() else Actor.app("Tide")
-            Events.request(EventKind.WATCH_COMMAND_REQUESTED, actor, io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_port_what, station.name),
+            Events.request(EventKind.WATCH_COMMAND_REQUESTED, actor, io.github.excusemi.pulsesquared.i18n.StoredWhat.of(context, R.string.tide_port_what, APP_PORT.toString()),
                 reason = if (byUser) io.github.excusemi.pulsesquared.events.UserRequests.REASON else null)
         }.getOrNull()
         val (ok, line) = try {
@@ -88,7 +88,7 @@ class TidePortSender @Inject constructor(
             if (auto && !byUser) autoContent(station) { sendNow(station, form, auto, select) } else sendNow(station, form, auto, select)
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            false to context.getString(R.string.tide_msg_send_failed, station.name, t.message ?: t.javaClass.simpleName)
+            false to context.getString(R.string.tide_msg_send_failed, portName(), TideFailText.reason(context, t, "TidePortSender"))
         }
         request?.let { runCatching { Events.result(it, if (ok) Outcome(OutcomeStatus.OK) else Outcome(OutcomeStatus.FAILED, why = line)) } }
         if (ok && select) runCatching { io.github.excusemi.pulsesquared.plugins.StateFacts.tidePort(watch, request?.actor ?: Actor.app("Tide"), station.name, auto) }
@@ -104,7 +104,7 @@ class TidePortSender @Inject constructor(
         val r = io.github.excusemi.pulsesquared.providers.builtin.content.LiveContent.write(
             io.github.excusemi.pulsesquared.providers.core.ContentRequest(
                 watch, io.github.excusemi.pulsesquared.providers.core.ContentSlot(io.github.excusemi.pulsesquared.providers.core.SlotKind.TIDE_PORT, 1),
-                io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.TIDE, "Tide", station.name, io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.REASON_NEAREST_PORT),
+                io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.TIDE, "Tide", station.name, io.github.excusemi.pulsesquared.providers.builtin.content.BuiltinContent.REASON_NEAREST_PORT, logValue = ""),
         ) {
             val (ok, l) = send()
             line = l
@@ -120,9 +120,19 @@ class TidePortSender @Inject constructor(
     /** Sends the nearest station as the automatic port. */
     suspend fun sendNearest(near: NearPort): String = send(near.station, auto = true)
 
-    /** The Tide page's automatic update, for callers without a page: sends [near] when due; null when nothing was due. */
-    suspend fun autoSendIfDue(setting: TideSettingCodec.Setting?, near: NearPort?): String? =
-        if (near != null && autoSendDue(setting, near)) sendNearest(near) else null
+    /**
+     * The Tide page's automatic update (also for callers without a page): sends [near] when due; null when nothing was
+     * due. No one's tap: it goes as the app's (watch content of app:tide, skipped while another provider fills port 1),
+     * and not in the quiet night (the page opened at night writes nothing; a visit by day sends it).
+     */
+    suspend fun autoSendIfDue(setting: TideSettingCodec.Setting?, near: NearPort?): String? {
+        if (near == null || !autoSendDue(setting, near)) return null
+        if (quietNight(watch)) { timber.log.Timber.i("Tide: the automatic port waits, quiet night"); return null }
+        return sendNearest(near)
+    }
+
+    /** The quiet night holds for a watch (a test seam). */
+    internal var quietNight: (watch: String) -> Boolean = { io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(it) }
 
     /** Whether the last [send] got the record onto the watch and its id into the setting. */
     @Volatile var lastOk: Boolean = false
@@ -133,9 +143,13 @@ class TidePortSender @Inject constructor(
     private suspend fun sendRecord(station: TideStation, form: TideForm, auto: Boolean, select: Boolean): Pair<Boolean, String> {
         val record = if (form == TideForm.FOUR) TideRecords.build4(station) else TideRecords.build60(station)
         val id = if (form == TideForm.FOUR) TideRecords.FORM4_ID else TideRecords.FORM60_ID
-        if (record == null) return false to context.getString(R.string.tide_msg_too_few, station.name)
+        if (record == null) return false to context.getString(R.string.tide_msg_too_few, portName())
         if (access.isBusy) return false to context.getString(R.string.tide_msg_busy)
-        transfer(record)?.let { return false to context.getString(R.string.tide_msg_transfer_failed, it) }
+        transfer(record)?.let { reason ->
+            // The library's reason is English and names no station: the log keeps it, the line says it in the app's language.
+            timber.log.Timber.w("Tide: port $APP_PORT transfer failed: $reason")
+            return false to context.getString(R.string.tide_msg_transfer_failed, context.getString(io.github.excusemi.pulsesquared.tide.TideTransferReasons.text(reason)))
+        }
         // [select] false (a fixed port in the app slot while another slot is shown): only the port id, the shown slot stays.
         val touched = if (select) TideSettingCodec.SOURCE_BYTES + TideSettingCodec.APP_PORT_BYTES else TideSettingCodec.APP_PORT_BYTES
         val result = access.updateTide(TideSettingCodec.UNIT, touched) { frame ->
@@ -143,11 +157,20 @@ class TidePortSender @Inject constructor(
         }
         // The record is on the watch either way: what it holds is kept, so the screen can name it.
         sentStore.set(watch, SentPort(station.name, TidePorts.hash(station), id, System.currentTimeMillis(), auto))
-        return if (result is SettingWriteResult.Failed) false to context.getString(R.string.tide_msg_select_failed, station.name, result.shown(context))
+        return if (result is SettingWriteResult.Failed) false to context.getString(R.string.tide_msg_select_failed, portName(), result.shown(context))
         else true to context.getString(if (select) R.string.tide_msg_sent else R.string.tide_msg_sent_kept, station.name)
     }
 
+    /**
+     * The app's port in a failure line ("Port 1"): the line is also the event's reason in Recent and the App log, and a
+     * station's name places the phone (review 12-18 slice 13 M2). The page names the station itself.
+     */
+    private fun portName() = context.getString(R.string.tidew_fixed_slot, APP_PORT)
+
     private companion object {
+        /** The watch's slot of the port the app sends. */
+        const val APP_PORT = 1
+
         const val FORM_KEY = "tide.record_form"
     }
 }

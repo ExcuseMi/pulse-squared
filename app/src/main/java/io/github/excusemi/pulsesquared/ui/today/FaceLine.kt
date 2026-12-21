@@ -48,32 +48,6 @@ data class TodayFace(
     val automatic: Boolean = false,
 )
 
-/** The face of the current watch from the kept values, read again each time Today comes back (a change on the faces page). */
-@Composable
-fun todayFace(): TodayFace? {
-    val context = LocalContext.current
-    var resumed by remember { mutableIntStateOf(0) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        resumed++
-        onPauseOrDispose { }
-    }
-    val pin by FacePin.until.collectAsState()
-    return remember(resumed, pin) {
-        runCatching {
-            val v = MeasurementHintSource.settingsOfCurrentWatch(context.appEntry().pluginHub())
-            // The automatic watch face changes it too: first among the writers.
-            val auto = io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.isOn(context)
-            // Said as the routine that sets it ("Watch face").
-            val writers = listOfNotNull(((io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.routine(context)?.let { io.github.excusemi.pulsesquared.routines.RoutineNames.shown(it, context.resources) } ?: context.getString(R.string.wr_face_name))).takeIf { auto }) + JsRuntimePlugin.settingWriters(FacePin.KEYS)
-            val shown = io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.store(context).watch
-            // While on, the face it last wrote or saw is the freshest; else the kept values.
-            val face = shown.face.takeIf { auto } ?: v["watch_face"] as? String
-            val item = if (auto && shown.face != null) shown.item else v["custom_slot"] as? String
-            face?.let { TodayFace(it, item, writers, pin?.takeIf { FacePin.holds(it, System.currentTimeMillis()) }, auto) }
-        }.getOrNull()
-    }
-}
-
 /**
  * The watch face chip in Today's header: a watch icon and the face's name (only the icon when [compact]), a pin mark while
  * pinned. A tap opens the faces page, where it is set. A long press offers Pin (while a plugin changes the face) or Unpin.

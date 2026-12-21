@@ -198,8 +198,12 @@ sealed interface ContentResult {
     data class Failed(override val detail: String) : ContentResult { override val end = ContentEnd.FAILED }
 }
 
-/** One write of a provider to a slot: [value] in the log's and the slot page's words, [reason] why now ([logReason]: the same in English, for the log). */
-data class ContentRequest(val watch: String, val slot: ContentSlot, val provider: ProviderId, val providerName: String, val value: String, val reason: String, val logReason: String = reason)
+/**
+ * One write of a provider to a slot: [value] in the slot page's words and [logValue] in the log's (empty: left out, for
+ * a value that names a place), [reason] why now ([logReason]: the same in English, for the log).
+ */
+data class ContentRequest(val watch: String, val slot: ContentSlot, val provider: ProviderId, val providerName: String, val value: String, val reason: String,
+    val logReason: String = reason, val logValue: String = value)
 
 /**
  * The one way to the watch's content slots: only the slot's owner writes ([ContentOwners]); a face or its item waits
@@ -266,7 +270,7 @@ class ContentWriter(
         return null
     }
 
-    private fun line(r: ContentRequest, what: String) = "Watch content [${r.watch}]: ${r.slot.log} ${r.value} by ${r.providerName}: $what"
+    private fun line(r: ContentRequest, what: String) = "Watch content [${r.watch}]: ${r.slot.log}${if (r.logValue.isEmpty()) "" else " " + r.logValue} by ${r.providerName}: $what"
 
     companion object {
         const val PINNED = "the face is pinned"

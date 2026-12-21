@@ -16,6 +16,12 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.excusemi.pulsesquared.R
 import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
@@ -25,6 +31,8 @@ import timber.log.Timber
  */
 class LockedWakeUpService : Service() {
     private var audio: WakeUpAudio? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var ringing: Job? = null
     private var alarm: Instant? = null
     private val handler = Handler(Looper.getMainLooper())
     private val cap = Runnable { finish("rang for 10 min, stopped") }
@@ -40,7 +48,10 @@ class LockedWakeUpService : Service() {
                 foreground(at)
                 if (alarm == null) {
                     alarm = at
-                    audio = WakeUpAudio(this).also { it.start(intent.getStringExtra(EXTRA_SOUND)) }
+                    val player = WakeUpAudio(this).also { audio = it }
+                    val sound = intent.getStringExtra(EXTRA_SOUND)
+                    // The sound opens off the main thread, within a deadline ([RingOpen]).
+                    ringing = scope.launch { player.start(sound) }
                     handler.postDelayed(cap, CAP_MS)
                     listenUnlock()
                 }
@@ -95,6 +106,8 @@ class LockedWakeUpService : Service() {
         alarm?.let { LockedWakeUp.note(this, "Wake-up: the locked alarm at $it $why") }
         alarm = null
         handler.removeCallbacks(cap)
+        ringing?.cancel()
+        ringing = null
         audio?.stop()
         audio = null
         unlock?.let { runCatching { unregisterReceiver(it) } }
@@ -105,6 +118,7 @@ class LockedWakeUpService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(cap)
+        scope.cancel()
         audio?.stop()
         unlock?.let { runCatching { unregisterReceiver(it) } }
         super.onDestroy()

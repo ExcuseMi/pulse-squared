@@ -169,4 +169,13 @@ class WorkoutScreensTest {
         assertEquals(listOf<Any>(value), sent)
         assertEquals(0, logs.count { it.startsWith("Settings: held for the quiet night") })
     }
+
+    /** emu476: the workout page read 58 01 and 4E 01 on every return of the watch. Only no screens, or no read on this page, reads again. */
+    @Test fun theWatchsReturnReadsOnlyWithoutScreensReadOnThePage() {
+        val screens = WorkoutScreens.Screens(listOf(1), null)
+        assertTrue("never read", WorkoutScreensUi(activity = 1).needsRead)
+        assertTrue("kept screens, not read on this page (opened away)", WorkoutScreensUi(activity = 1, onWatch = screens).needsRead)
+        assertTrue("read failed", WorkoutScreensUi(activity = 1, onWatch = screens, readOk = false).needsRead)
+        assertEquals("read on this page: the link's short gap reads nothing", false, WorkoutScreensUi(activity = 1, onWatch = screens, readOk = true).needsRead)
+    }
 }

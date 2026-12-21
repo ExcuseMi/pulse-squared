@@ -46,4 +46,22 @@ class WorldSummerTimeTest {
         assertTrue(WorldSummerTime.decode("not json").isEmpty())
         assertTrue(WorldSummerTime.decode(null).isEmpty())
     }
+
+    // A slot the person emptied is told from no answer and from a name that does not read (both tried again).
+    @Test fun anEmptiedSlotIsToldFromAnUnreadableOne() {
+        assertEquals(WorldSummerTime.SlotRead.Name("BRUSSELS"), WorldSummerTime.slotRead("0x1F 01 42 52 55 53 53 45 4C 53 00", 1))
+        assertEquals(WorldSummerTime.SlotRead.Empty, WorldSummerTime.slotRead("0x1F 01 00 00 00", 1))
+        assertEquals(WorldSummerTime.SlotRead.Empty, WorldSummerTime.slotRead("0x1F 01 20 20 00", 1))
+        assertEquals(WorldSummerTime.SlotRead.Unknown, WorldSummerTime.slotRead("0x1F 01 6D 03 20 AA FF FF", 1))
+        assertEquals(WorldSummerTime.SlotRead.Unknown, WorldSummerTime.slotRead(null, 1))
+        assertEquals(WorldSummerTime.SlotRead.Unknown, WorldSummerTime.slotRead("0x1F 02 00", 1))
+    }
+
+    // The recheck writes with the waiting picks; a pick waiting for its own slot wins.
+    @Test fun aWaitingPickForTheSlotWinsOverTheRecheck() {
+        val city = org.avmedia.gshockapi.driver.WorldCity(1, "Lisbon", "Europe/Lisbon")
+        val other = org.avmedia.gshockapi.driver.WorldCity(2, "Tokyo", "Asia/Tokyo")
+        assertEquals(listOf(city, other), WorldSummerTime.picksWith(listOf(other), city))
+        org.junit.Assert.assertNull(WorldSummerTime.picksWith(listOf(other, org.avmedia.gshockapi.driver.WorldCity(1, "Paris", "Europe/Paris")), city))
+    }
 }

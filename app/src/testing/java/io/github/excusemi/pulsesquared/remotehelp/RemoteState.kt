@@ -282,8 +282,8 @@ object RemoteState {
             gate.state().forEach { (watch, h) ->
                 add(watch, JsonObject().apply {
                     addProperty("address", h.address)
-                    addProperty("since", java.time.Instant.ofEpochMilli(h.since).toString())
-                    addProperty("lastSeen", java.time.Instant.ofEpochMilli(h.lastSeenAt).toString())
+                    addProperty("since", java.time.Instant.ofEpochMilli(gate.wallAt(h.since)).toString())
+                    addProperty("lastSeen", java.time.Instant.ofEpochMilli(gate.wallAt(h.lastSeenAt)).toString())
                     addProperty("b8", "%02X".format(h.b8))
                     add("waits", JsonArray().apply { h.waits.sorted().forEach { add(it) } })
                 })

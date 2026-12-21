@@ -38,6 +38,13 @@ class DeviceActionRowsTest : ScreenshotTest() {
         composeRule.onNodeWithTag(SEND_TIME_TAG).assertHasClickAction()
     }
 
+    /** The watch away: "Send time now" is off and says why (no English exception in a snackbar, no "sent" in the log). */
+    @Test fun withoutTheWatchTheRowIsOffAndSaysWhy() {
+        composeRule.setContent { io.github.excusemi.pulsesquared.ui.device.TimeContent(source, null, connected = false) }
+        composeRule.onNodeWithTag(SEND_TIME_TAG).assertHasNoClickAction()
+        composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.device_send_time_away)).assertExists()
+    }
+
     @Test fun whileSendingTheRowWaits() {
         composeRule.setContent { io.github.excusemi.pulsesquared.ui.device.TimeContent(source, null, sending = true) }
         composeRule.onNodeWithTag(SEND_TIME_TAG).assertHasNoClickAction()

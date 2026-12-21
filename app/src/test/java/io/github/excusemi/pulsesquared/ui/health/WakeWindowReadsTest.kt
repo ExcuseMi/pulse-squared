@@ -1,5 +1,8 @@
 package io.github.excusemi.pulsesquared.ui.health
 
+import io.github.excusemi.pulsesquared.wakeup.WakeState
+import io.github.excusemi.pulsesquared.wakeup.WakeUpProof
+import io.github.excusemi.pulsesquared.wakeup.readsOften
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,7 +85,7 @@ class WakeWindowReadsTest {
         assertEquals(setting, interval())
     }
 
-    /** A snooze ends the window and the next ring opens it again: the window of the first ring stays the reference. */
+    /** A window that ends and opens again the same morning: the window of the first opening stays the reference. */
     @Test fun aSnoozeKeepsTheMorningsStart() {
         val start = now
         WakeWindowReads.active = true
@@ -114,5 +117,28 @@ class WakeWindowReadsTest {
         assertTrue(WakeWindowReads.paused())
         now += 1
         assertFalse(WakeWindowReads.paused())
+    }
+
+    /** "Snoozed until 08:09": no "the wake-up is over" while the snooze runs; the 4 min reads go on through it. */
+    @Test fun aSnoozeIsNoEndOfTheWakeUp() {
+        val alarm = java.time.Instant.ofEpochMilli(now)
+        val t = { java.time.Instant.ofEpochMilli(now) }
+        val ringing = WakeState.Ringing(alarm, t(), WakeUpProof.Steps(20), snoozesLeft = 2)
+        WakeWindowReads.active = ringing.readsOften
+        now += 2 * 60_000L
+        val snoozed = WakeState.Snoozed(alarm, t().plusSeconds(9 * 60), snoozesLeft = 1)
+        assertTrue(snoozed.readsOften)
+        WakeWindowReads.active = snoozed.readsOften
+        repeat(2) { now += 4 * 60_000L; assertEquals(WakeWindowReads.MS, interval()) }
+        WakeWindowReads.active = ringing.copy(since = t(), snoozesLeft = 1).readsOften
+        now += 2 * 60_000L
+        WakeWindowReads.active = WakeState.AwakeCheck(alarm, t(), t().plusSeconds(3600), t()).readsOften
+        assertEquals(WakeWindowReads.MS, interval())
+        assertEquals(listOf("Wake-up: the watch is read every 4 min until you are up"), lines)
+        // Only the end of the morning ends the reads.
+        read = true
+        WakeWindowReads.active = WakeState.Idle.readsOften
+        assertEquals("Wake-up: the watch is read as usual again", lines.last())
+        assertEquals(setting, interval())
     }
 }

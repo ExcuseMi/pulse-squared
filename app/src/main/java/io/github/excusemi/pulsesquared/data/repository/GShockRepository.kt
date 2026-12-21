@@ -200,11 +200,14 @@ class GShockRepository @Inject constructor(
         val watch = on()
         val data = driverWith(key)?.get(key)?.orThrow() ?: watch.getStepCount(peek)
         val address = runCatching { watch.info.address }.getOrNull()?.ifBlank { null } ?: watch.key
-        // Left for the next link (any caller, a tap too): that link reads at once; a busy watch's link is ended now.
-        if (data.atNextLink != null) {
+        // Left for the next link (any caller, a tap too): that link reads at once; a busy watch's link is ended now. Not
+        // for a watch in a measurement screen: it is read when it frees, and its link is never ended then (a new link
+        // and its setup are more traffic, and the watch refuses connections while it measures).
+        if (data.atNextLink != null && data.atNextLink != StepCounterData.NEXT_LINK_MEASURING) {
+            val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
             io.github.excusemi.pulsesquared.session.BusyRelink.onLeft(
-                address, io.github.excusemi.pulsesquared.watch.WatchIds.of(address), io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address,
-                busy = data.atNextLink == StepCounterData.NEXT_LINK_BUSY,
+                address, key, io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address,
+                busy = data.atNextLink == StepCounterData.NEXT_LINK_BUSY && !io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key),
             )
         }
         return data
@@ -238,7 +241,11 @@ class GShockRepository @Inject constructor(
         Watches.actingAddress()?.let { io.github.excusemi.pulsesquared.notifications.WatchNotifications.forWatch(it) }?.send(notification, pattern, dnd)
             ?: sendNotificationNow(notification)
 
-    /** The send itself, nothing kept: [sendAppNotificationAndWait] and the notifications sent again go through here. */
+    /**
+     * The send itself, nothing kept: [sendAppNotificationAndWait] and the notifications sent again go through here.
+     * Notifications are not held while the watch is in a measurement or exercise screen: no evidence they disturb
+     * one, and the official app sends them too.
+     */
     suspend fun sendNotificationNow(notification: AppNotification): NotificationSender.Outcome {
         val watch = driverWith(Keys.NOTIFICATION) ?: return on().sendAppNotificationAndWait(notification)
         return outcomeOf(watch.set(Keys.NOTIFICATION, notification)) ?: on().sendAppNotificationAndWait(notification)

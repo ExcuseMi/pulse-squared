@@ -3,7 +3,7 @@
     <string name="detail_everything">alles wat je horloge geeft</string>
     <string name="detail_all_controls">alle horloge-instellingen en meldingen</string>
     <string name="detail_and_more">%1$s en nog %2$d</string>
-    <string name="detail_reads">Leest</string>
+    <string name="detail_reads">Gebruikt uit de app</string>
     <string name="detail_controls">Bedient</string>
     <string name="detail_nothing">niets</string>
     <string name="detail_nowhere">nergens heen</string>
@@ -34,7 +34,7 @@
     <string name="detail_use_calendar">je agenda\'s die je met plug-ins hebt gedeeld</string>
     <string name="detail_use_routes">routes van trainingen (waar je was)</string>
     <string name="detail_use_workout_location">locatie tijdens trainingen</string>
-    <string name="detail_use_food">wat je at (voedingsregels van plug-ins)</string>
+    <string name="detail_use_food">voedingsregels van plug-ins</string>
     <string name="detail_control_notifications">meldingen tonen op het horloge</string>
     <string name="detail_control_watch_settings">horloge-instellingen wijzigen</string>
     <string name="detail_control_watch_face">de wijzerplaat wijzigen</string>

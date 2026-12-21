@@ -56,16 +56,22 @@ internal val WATCH_CONTROLS = Category("watch_controls", "", "", CategoryIcon.WA
  * and written at once through its own page's way. Its view models live while it is open.
  */
 @Composable
-fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss: () -> Unit) = SheetViewModels {
+fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss: () -> Unit) = SheetViewModels { hold ->
     val context = LocalContext.current
     val cat: CategoryViewModel = hiltViewModel(key = WatchControlsKeys.CATEGORY)
     val sound: io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsViewModel = hiltViewModel(key = WatchControlsKeys.SOUND)
+    // Their writes outlive the sheet: closed right after a tap, the write still reaches the watch.
+    hold(cat); hold(sound)
     val test: io.github.excusemi.pulsesquared.testnotification.TestNotificationViewModel = hiltViewModel(key = WatchControlsKeys.TEST)
     LaunchedEffect(Unit) { cat.open(WATCH_CONTROLS); test.refresh() }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(cat.reread)
     val ui by cat.ui.collectAsState()
     val soundUi by sound.ui.collectAsState()
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(soundUi.needsRead, soundUi.working, sound::refresh, sound.reads)
     val testUi by test.ui.collectAsState()
     val pausedUntil by NotificationPause.until.collectAsState()
+    // A pause that ends while the sheet is open is no longer shown as paused.
+    val nowMs = io.github.excusemi.pulsesquared.ui.common.rememberNowMs()
 
     // The timer: only while the watch is there (no queued write), as on its page.
     val timer = SettingsCatalog.find(TIMER_SETTING)
@@ -112,7 +118,7 @@ fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss:
         hasTimer = hasTimer,
         timer = (ui.saver.shown[TIMER_SETTING] as? Number)?.toInt(),
         alarm = alarm?.first,
-        pausedUntil = pausedUntil?.takeIf { it > System.currentTimeMillis() }?.let { ms ->
+        pausedUntil = pausedUntil?.takeIf { it > maxOf(nowMs, System.currentTimeMillis()) }?.let { ms ->
             Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).let { ClockText.time(it.hour, it.minute, hour24()) }
         },
         sound = ControlSwitch(soundOn, soundHand.line, soundHand.by),
@@ -157,13 +163,17 @@ fun WatchControlsSheet(connected: Boolean, links: WatchControlsLinks, onDismiss:
     WatchControlsModal(state, events, onDismiss)
 }
 
-/** View models that live only while [content] shows: closed, the sheet keeps nothing running. */
+/**
+ * View models that live only while [content] shows: closed, the sheet keeps nothing running once the writes of the
+ * view models [content] holds ([SheetHolds]) have ended.
+ */
 @Composable
-private fun SheetViewModels(content: @Composable () -> Unit) {
+private fun SheetViewModels(content: @Composable (hold: (SheetWrites) -> Unit) -> Unit) {
     val parent = checkNotNull(LocalViewModelStoreOwner.current)
     val owner = remember(parent) { SheetStore(parent) }
-    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
-    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content() }
+    val holds = remember(owner) { SheetHolds() }
+    DisposableEffect(owner) { onDispose { holds.closed { owner.viewModelStore.clear() } } }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { content(holds::hold) }
 }
 
 private class SheetStore(parent: ViewModelStoreOwner) : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {

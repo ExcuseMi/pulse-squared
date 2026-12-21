@@ -73,8 +73,6 @@ class WatchTimeUpdater @Inject constructor(
      * sent and writes the App log line.
      */
     suspend fun updateTime(reason: String) {
-        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-            "Time: sent, $reason" + actingKey().takeIf { it.isNotBlank() }?.let { " [$it]" }.orEmpty())
         timeSettingsStorage.load()
         fineAdjustmentRetired(context)
         val timeZoneOption = timeSettingsStorage.getTimeZoneOption()
@@ -83,6 +81,9 @@ class WatchTimeUpdater @Inject constructor(
         Timber.d("Setting time to watch: $timeZoneOption, zone offset $timeZoneOffset")
 
         api.setTime(timeMs = null, offsetFormSystemTime = timeZoneOffset)
+        // Said once the write went: a watch that is away throws above and is never logged as sent.
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+            "Time: sent, $reason" + actingKey().takeIf { it.isNotBlank() }?.let { " [$it]" }.orEmpty())
         // The world cities that are none of the watch's own: their summer time follows the phone's zone rules.
         try {
             io.github.excusemi.pulsesquared.worldtime.WorldSummerTime.recheck(context, actingKey())

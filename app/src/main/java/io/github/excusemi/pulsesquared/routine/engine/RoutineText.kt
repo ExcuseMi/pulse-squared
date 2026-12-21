@@ -18,11 +18,17 @@ object RoutineText {
         fun number(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(v)
     }
 
-    fun fill(text: String, values: Map<String, String>, specs: List<ValueSpec>, f: Format): String {
+    /**
+     * [text] with [values]. [keep]: placeholders the step fills itself when it runs (a message's {near} and {distance},
+     * a web body's {text}): left as they are unless the fire carried a value (always, for the web body's {text}).
+     */
+    fun fill(text: String, values: Map<String, String>, specs: List<ValueSpec>, f: Format, keep: Set<String> = emptySet(), keepAlways: Set<String> = emptySet()): String {
         if ('{' !in text) return text
         val types = specs.associate { it.id to it.type }
         val filled = NAME.replace(text) { m ->
             val id = m.groupValues[1]
+            if (id in keepAlways) return@replace m.value
+            if (id in keep && values[id] == null) return@replace m.value
             val raw = values[id] ?: return@replace if (id in types || id in APP_VALUES || types.isEmpty()) GONE.toString() else m.value
             format(raw, types[id] ?: ValueType.TEXT, f)
         }
@@ -46,6 +52,9 @@ object RoutineText {
 
     /** Values the app adds to every fire. */
     val APP_VALUES = setOf("near", "distance")
+
+    /** A web body's own placeholder: `{text}` is the message the web link puts in ([io.github.excusemi.pulsesquared.messages.WebSend.TEXT]). */
+    val BODY_KEEP = setOf("text")
 
     private const val GONE = '\u0000'
     private const val SEPS = ",;:|-\u00b7"

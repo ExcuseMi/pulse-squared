@@ -25,7 +25,7 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
 /**
- * The built-in updater: checks the build's source ([UpdateSources]: the testing build's update.json channel, the github
+ * The built-in updater: checks the build's source ([UpdateSources]: the testing build's GitHub pre-release "testing", the github
  * build's latest release) at the start, every 6 hours and when the app comes to the front, downloads a newer build, verifies it and shows "Update ready".
  * Nothing installs by itself: the person's tap on Install update installs it ([SelfInstaller], else the system
  * installer). Android itself refuses an APK signed with another key, so only builds signed with the release key
@@ -106,7 +106,13 @@ object Updater {
         checkNow(context)
     }
 
-    private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, ::download)
+    /** Why the waiting download last went, for the line when a tap finds nothing to install ([nothingWaits]). */
+    @Volatile private var lastDrop: String? = null
+
+    private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, ::download) { reason ->
+        lastDrop = reason
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Update check: $reason")
+    }
 
     /** At the start of the app: removes installed downloads, then the first check and the periodic job. */
     fun start(context: Context) {
@@ -118,7 +124,7 @@ object Updater {
             _ready.value = file != null
             refreshUnseen(context, file?.let { UpdateCheck.codeOf(it.name) })
             _status.value = LocalDataStorage.get(context, KEY_STATUS, "") ?: ""
-            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val network = Constraints.Builder().setRequiredNetworkType(autoNetwork(UpdateSources.WIFI_ONLY)).build()
             val wm = WorkManager.getInstance(context)
             // UPDATE, not KEEP: the stored job names its worker class, so a renamed worker would never run again.
             wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
@@ -138,11 +144,14 @@ object Updater {
             val last = LocalDataStorage.get(context, KEY_LAST_CHECK, null)?.toLongOrNull()
             if (!foregroundCheckDue(last, System.currentTimeMillis())) return
             Timber.i("Update check: the app came to the front")
-            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val network = Constraints.Builder().setRequiredNetworkType(autoNetwork(UpdateSources.WIFI_ONLY)).build()
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(network).build())
         }.onFailure { Timber.w(it, "Update check at the front could not start") }
     }
+
+    /** Pure: the network the automatic checks (and their downloads) wait for: Wi-Fi for betas ([wifiOnly]), else any. */
+    internal fun autoNetwork(wifiOnly: Boolean): NetworkType = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
 
     /** Pure: a check is due when none finished yet, or the last finished 10 min or more before [nowMs] (or in the future: a clock set back). */
     internal fun foregroundCheckDue(lastMs: Long?, nowMs: Long): Boolean =
@@ -158,29 +167,42 @@ object Updater {
         }.onFailure { Timber.w(it, "Update check could not start") }
     }
 
-    /** One check, run by [UpdateWorker]. */
+    /** One check, run by [UpdateWorker]. A local build (no PULSESQUARED_VERSION_CODE) has no channel: it is no release. */
     fun checkOnce(context: Context): CheckResult {
-        val result = check(context).run(UpdateSources.source(channelUrl(context)))
+        val source = if (BuildConfig.LOCAL_BUILD) UpdateSource { _, _ -> SourceAnswer.NoChannel } else UpdateSources.source(channelUrl(context))
+        val result = check(context).run(source)
         // In the app's language and the phone's 12 or 24 hours: the line is shown as it is stored.
         val time = LocalTime.now().let { io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, io.github.excusemi.pulsesquared.utils.AppClock.hour24(context)) }
         val line = when (result) {
-            CheckResult.NoChannel -> context.getString(R.string.update_no_channel)
+            CheckResult.NoChannel -> context.getString(if (BuildConfig.LOCAL_BUILD) R.string.update_local_build else R.string.update_no_channel)
             CheckResult.UpToDate -> context.getString(R.string.update_up_to_date, time)
             is CheckResult.Ready -> context.getString(R.string.update_ready, result.info.versionName)
             is CheckResult.Refused -> context.getString(R.string.update_refused, result.reason, time)
             is CheckResult.Retry -> context.getString(R.string.update_retry, time)
         }
         Timber.i("Update check: $line")
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, checkLogLine(result, BuildConfig.LOCAL_BUILD))
         _status.value = line
         _ready.value = result is CheckResult.Ready
         LocalDataStorage.put(context, KEY_STATUS, line)
         LocalDataStorage.put(context, KEY_LAST_CHECK, System.currentTimeMillis().toString())
         if (result is CheckResult.Ready) {
+            // A confirm Android asks for an older build is dropped: a tap on it must not install that one.
+            SelfInstaller.dropStaleConfirm(context, result.info.versionCode)
             LocalDataStorage.put(context, KEY_READY_NAME, "${result.info.versionCode}:${result.info.versionName}")
             LocalDataStorage.put(context, KEY_READY_NOTES, "${result.info.versionCode}:${UpdateHint.whatsNew(result.info.notes).orEmpty()}")
         }
         refreshUnseen(context, (result as? CheckResult.Ready)?.info?.versionCode)
         return result
+    }
+
+    /** Pure: the App log line of one check, in English (the row's line is in the app's language); no URL in it. */
+    internal fun checkLogLine(result: CheckResult, localBuild: Boolean): String = "Update check: " + when (result) {
+        CheckResult.NoChannel -> if (localBuild) "local build, no updates" else "no update channel set"
+        CheckResult.UpToDate -> "up to date"
+        is CheckResult.Ready -> "${result.info.versionName} ready to install"
+        is CheckResult.Refused -> "refused, ${result.reason}"
+        is CheckResult.Retry -> "failed, tries again later (${result.reason})"
     }
 
     /** A line for the update row from the install ([SelfInstaller]). */
@@ -189,17 +211,50 @@ object Updater {
         LocalDataStorage.put(context, KEY_STATUS, line)
     }
 
+    /** The latest [verifying] wait: an earlier one decides nothing. */
+    private val verifyTry = java.util.concurrent.atomic.AtomicInteger()
+
     /**
      * Android's verification answered failed for [version] ([InstallStatus.Next.VERIFYING]): nothing opens, as the install
-     * may still go on; the update row offers the one-tap install, and the next start logs whether it landed.
+     * may still go on; the update row offers the one-tap install. A landed install replaces this process; when it still
+     * runs [InstallStatus.VERIFY_WAIT_MS] later, [notLanded] says so. A process that died first: the next start logs it.
      */
     fun verifying(context: Context, version: String) {
         val w = waiting(context) ?: return
-        LocalDataStorage.put(context, KEY_VERIFYING, "${w.code}:$version")
+        val armed = "${w.code}:$version"
+        LocalDataStorage.put(context, KEY_VERIFYING, armed)
         setInstallStatus(context, context.getString(R.string.update_ready_tap, w.name))
+        val app = context.applicationContext
+        val mine = verifyTry.incrementAndGet()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(InstallStatus.VERIFY_WAIT_MS)
+            runCatching { notLanded(app, armed, mine) }.onFailure { Timber.w(it, "Update verification outcome not decided") }
+        }
     }
 
-    /** At the start: the outcome of an install left to Android's verification, logged once. */
+    /**
+     * Still this process (the old version) after the wait: the install did not land. Logged once (the next start finds
+     * nothing kept), shown on the update row, and the watch links are no longer held for it. The download stays: the
+     * one-tap install remains.
+     */
+    @Synchronized
+    private fun notLanded(context: Context, armed: String, mine: Int) {
+        val kept = LocalDataStorage.get(context, KEY_VERIFYING, null)
+        if (!InstallStatus.verifyDecisionDue(kept, armed, mine == verifyTry.get(), InstallGate.runs())) return
+        LocalDataStorage.delete(context, KEY_VERIFYING)
+        val code = armed.substringBefore(':').toIntOrNull() ?: return
+        val line = InstallStatus.outcome(code, armed.substringAfter(':'), BuildConfig.VERSION_CODE)
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
+        setInstallStatus(context, line)
+        if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
+            io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                "Update ${armed.substringAfter(':')}: the watch links are no longer held for it and connect again")
+        }
+    }
+
+    /** At the start: the outcome of an install left to Android's verification, logged once (unless [notLanded] did). */
+    @Synchronized
     private fun verified(context: Context) {
         val kept = LocalDataStorage.get(context, KEY_VERIFYING, null) ?: return
         LocalDataStorage.delete(context, KEY_VERIFYING)
@@ -213,7 +268,8 @@ object Updater {
      * from the background, the update row says a tap installs it.
      */
     fun installFallback(context: Context) {
-        val w = waiting(context) ?: return
+        val w = waiting(context) ?: return nothingWaits(context)
+        UpdateCheck.holdForInstall(w.file)
         runCatching { context.startActivity(installIntent(context, w.file)) }
             .onFailure { Timber.w(it, "Installer did not open"); setInstallStatus(context, context.getString(R.string.update_ready_tap, w.name)) }
     }
@@ -224,6 +280,8 @@ object Updater {
      */
     fun install(context: Context): Boolean {
         val w = waiting(context) ?: return false
+        // A confirm for an older build is dropped first: only the newest waiting build installs.
+        SelfInstaller.dropStaleConfirm(context, w.code)
         if (SelfInstaller.openConfirm(context)) return true
         val app = context.applicationContext
         // Single-flight: a second tap while the links end or the session runs would commit a second session.
@@ -248,14 +306,36 @@ object Updater {
                         )
                     }.onFailure { Timber.w(it, "Watch links not ended before the install") }
                 },
-                session = { SelfInstaller.install(app, w.file, w.name) },
+                // Looked up again: a check may have found or downloaded a newer build while the links ended.
+                session = { newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code) } ?: false },
                 fallback = {
                     InstallGate.release()
-                    runCatching { app.startActivity(installIntent(app, w.file)) }.onFailure { Timber.w(it, "Installer did not open") }
+                    val now = newest(app, w)
+                    if (now == null) nothingWaits(app)
+                    else runCatching { UpdateCheck.holdForInstall(now.file); app.startActivity(installIntent(app, now.file)) }.onFailure { Timber.w(it, "Installer did not open") }
                 },
             )
         }
         return true
+    }
+
+    /** The build to install now, after [tapped] was tapped: only ever the newest waiting one; one App line when it changed. */
+    private fun newest(context: Context, tapped: Waiting): Waiting? {
+        val now = waiting(context)
+        if (now != null && now.code != tapped.code) {
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                if (now.code > tapped.code) "Update ${tapped.name}: replaced by the newer ${now.name}, which installs instead"
+                else "Update ${tapped.name}: no longer offered by the update source, ${now.name} installs instead")
+        }
+        return now
+    }
+
+    /** The tapped build's download went and none waits: nothing installs, with the reason; the watch links come back. */
+    private fun nothingWaits(context: Context) {
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+            "Update: nothing installed, " + (lastDrop ?: "the waiting download is gone"))
+        io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
+        _ready.value = false
     }
 
     private fun installIntent(context: Context, file: File): Intent {

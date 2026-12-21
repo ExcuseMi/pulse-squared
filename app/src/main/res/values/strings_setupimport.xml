@@ -48,11 +48,12 @@
     <string name="si_undone">Import undone</string>
     <string name="si_failed">Import failed, nothing changed (%1$s)</string>
     <string name="si_row">Import routines</string>
-    <string name="si_row_line">Ask an AI to write it: share docs/IMPORT.md</string>
-    <string name="si_copy_link">Copy link</string>
+    <string name="si_row_line">From a file or the clipboard</string>
+    <string name="si_copy_link">Copy help link</string>
     <string name="si_copied">Link copied</string>
     <string name="si_open_file">Open a file</string>
     <string name="si_paste">Paste from the clipboard</string>
     <string name="si_clipboard_empty">The clipboard holds no import file or link.</string>
     <string name="si_part_routine">Routine %1$d</string>
+    <string name="si_unnamed_routine">a routine without a name</string>
 </resources>

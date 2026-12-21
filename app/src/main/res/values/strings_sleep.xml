@@ -50,7 +50,7 @@
     <string name="sleep_window_work">sleep hours</string>
     <string name="sleep_window_note">The watch only records sleep in these hours. Sleep outside them, such as a nap, is not recorded.</string>
     <string name="sleep_auto_window">Set the hours automatically</string>
-    <string name="sleep_auto_window_sub">Follows your nights, workdays, free days and alarms. Set in the afternoon, never while you sleep.</string>
+    <string name="sleep_auto_window_sub">Follows your nights, days and alarms</string>
     <plurals name="sleep_auto_window_status">
         <item quantity="one">Set automatically from your last %1$d night: asleep about %2$s, up about %3$s</item>
         <item quantity="other">Set automatically from your last %1$d nights: asleep about %2$s, up about %3$s</item>
@@ -63,6 +63,9 @@
     </plurals>
     <string name="sleep_auto_window_alarm">The hours end after your %1$s alarm.</string>
     <string name="sleep_auto_window_row">Set automatically</string>
+    <string name="sleep_auto_window_row_kept">Set automatically. Tonight\'s plan is %1$s, close enough: the watch keeps its time.</string>
+    <string name="sleep_auto_window_row_not_on_watch">Set automatically. Planned %1$s, not on the watch yet.</string>
+    <string name="sleep_auto_window_row_not_read">Set automatically. Planned, not read from the watch yet.</string>
     <string name="sleep_auto_window_waiting">Waits for an afternoon with at least 3 nights known</string>
     <string name="sleep_hrv_per_night">Heart rate variability per night</string>
     <string name="sleep_hrv_status_within">Last 7 nights: within your normal range</string>
@@ -75,7 +78,7 @@
     <string name="sleep_hrv_band_line">Band: your normal range, %1$s to %2$s ms</string>
     <string name="sleep_times_group">Sleep</string>
     <string name="sleep_times_link">Usual bedtime and wake-up</string>
-    <string name="sleep_times_link_sub">On the Sleep page, with the sleep recording hours</string>
+    <string name="sleep_times_link_sub">On the Sleep page</string>
     <string name="sleep_usual_better">Better than usual: %1$s</string>
     <string name="sleep_usual_worse">Worse than usual: %1$s</string>
     <string name="sleep_usual_same">As usual: time asleep and score close to your last nights</string>
@@ -83,8 +86,8 @@
     <string name="sleep_usual_less_sleep">%1$s less sleep</string>
     <string name="sleep_usual_score_higher">score %1$d higher</string>
     <string name="sleep_usual_score_lower">score %1$d lower</string>
-    <string name="sleep_usual_mixed_more">More sleep than usual (%1$s), but score %2$d lower</string>
-    <string name="sleep_usual_mixed_less">Less sleep than usual (%1$s), but score %2$d higher</string>
+    <string name="sleep_usual_mixed_more">%1$s more sleep than usual, but score %2$d lower</string>
+    <string name="sleep_usual_mixed_less">%1$s less sleep than usual, but score %2$d higher</string>
     <!-- Out of bed after the alarm: "Out of bed 08:55, 55 min after the alarm" -->
     <string name="sleep_out_of_bed_line">Out of bed %1$s, %2$d min after the alarm</string>
     <!-- After sleep_out_of_bed_line -->

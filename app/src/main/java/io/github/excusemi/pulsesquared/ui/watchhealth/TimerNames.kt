@@ -26,6 +26,13 @@ object TimerNames {
 
     private fun log(text: String) = AppLog.log(LogSource.App, text)
 
+    /** A timer's name for the App log: the watch's own default as it is, the person's own text only by its length. */
+    fun logName(n: Int, name: String): String =
+        if (name.isEmpty() || name == TimerNameCodec.default(n)) "\"${TimerNameCodec.default(n)}\"" else "an own name, length ${name.length}" // matched, not shown: the App log line's words
+
+    /** A 0x44 frame for the App log: the code and timer bytes, the name bytes only counted. */
+    fun logFrame(f: ByteArray): String = TimerNameCodec.hex(f.copyOf(minOf(2, f.size))) + if (f.size > 2) " + ${f.size - 2} name bytes" else "" // matched, not shown: the App log line's words
+
     private fun address(): String = io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.session.ScreenWatch.address()
 
     private fun watchKey(): String = address().takeIf { it.isNotBlank() }?.let(io.github.excusemi.pulsesquared.watch.WatchIds::of)
@@ -34,7 +41,7 @@ object TimerNames {
     /** Timer [n]'s name as the watch answered it; null when not read or not understood. */
     suspend fun read(access: WatchSettingsAccess, n: Int, fresh: Boolean = false): TimerNameCodec.Name? =
         access.readForActivity(TimerNameCodec.CODE, n, fresh)?.let { f ->
-            TimerNameCodec.parse(f) ?: null.also { log("Timer names: 0x44 answer not understood by the app: ${TimerNameCodec.hex(f)}") }
+            TimerNameCodec.parse(f) ?: null.also { log("Timer names: 0x44 answer not understood by the app: ${logFrame(f)}") }
         }
 
     /**
@@ -46,18 +53,18 @@ object TimerNames {
         val name = value as? String
         val key = watchKey()
         if (name == null || !TimerNameCodec.valid(name) || n !in 1..TimerNameCodec.TIMERS) {
-            AppLog.failure(LogSource.App, "Timer names: timer $n name \"$value\" not taken (not a name the watch shows) [$key]")
+            AppLog.failure(LogSource.App, "Timer names: timer $n name not taken (not a name the watch shows${(value as? String)?.let { ", length ${it.length}" } ?: ""}) [$key]")
             return WriteOutcome.Failed(SettingReasons.NOT_TAKEN)
         }
-        val shown = name.ifEmpty { TimerNameCodec.default(n) }
+        val shown = logName(n, name)
         if (runCatching { context.appEntry().catalog().queue.busyHolds(key) }.getOrDefault(false)) {
-            log("Timer names: timer $n \"$shown\" waits, the watch asks not to be changed [$key]")
+            log("Timer names: timer $n $shown waits, the watch asks not to be changed [$key]")
             return WriteOutcome.Waiting
         }
         val r = context.appEntry().repository().onWatch(address()) {
             access.updateForActivity(TimerNameCodec.CODE, n, TimerNameCodec.NAME_BYTES) { f ->
                 TimerNameCodec.withName(f, name).also { out ->
-                    log("Timer names: 0x44 read ${TimerNameCodec.hex(f)}; to write ${out?.let(TimerNameCodec::hex) ?: "nothing (refused)"}")
+                    log("Timer names: 0x44 read ${logFrame(f)}; to write ${out?.let(::logFrame) ?: "nothing (refused)"}")
                 }
             }
         } ?: SettingWriteResult.Failed(SettingReasons.NO_ANSWER_UNCHANGED)
@@ -69,8 +76,8 @@ object TimerNames {
             SettingWriteResult.Unconfirmed -> "sent without write result" // matched, not shown: the App log line's words
             is SettingWriteResult.Failed -> "not written: ${r.message}" // matched, not shown: the App log line's words
         }
-        if (out == WriteOutcome.Done) log("Timer names: timer $n \"$shown\" $said [$key]")
-        else AppLog.failure(LogSource.App, "Timer names: timer $n \"$shown\" $said [$key]")
+        if (out == WriteOutcome.Done) log("Timer names: timer $n $shown $said [$key]")
+        else AppLog.failure(LogSource.App, "Timer names: timer $n $shown $said [$key]")
         return out
     }
 }

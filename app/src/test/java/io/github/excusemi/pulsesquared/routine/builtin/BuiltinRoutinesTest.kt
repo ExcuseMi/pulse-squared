@@ -61,7 +61,7 @@ class BuiltinRoutinesTest {
             }
         }
         assertEquals("Melding van apps", builtin("nl").triggers().first { it.key == B.NOTIFICATION }.name)
-        assertEquals("Doorsturen", builtin("nl").steps().first { it.key == B.FORWARD }.name)
+        assertEquals("De melding op het horloge tonen", builtin("nl").steps().first { it.key == B.FORWARD }.name)
     }
 
     @Test fun calendarFeedOnePerEvent() {

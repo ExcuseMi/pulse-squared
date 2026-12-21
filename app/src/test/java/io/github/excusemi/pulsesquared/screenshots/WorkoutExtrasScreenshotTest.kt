@@ -12,12 +12,12 @@ import java.time.ZoneOffset
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-/** A run's summary with the extras: training effect, running index and rating, stride, energy sources; cardio load above 999. */
+/** A run's summary with the extras: best pace, highest cadence, training effect, running index and rating, stride, energy sources; cardio load above 999. */
 class WorkoutExtrasScreenshotTest : ScreenshotTest() {
     private val run = WorkoutRow(
         WorkoutTestData.START, 1, "Running", totalSec = 5400, distance = 15.2, avgPace = 355, kcal = 1180, hrAvg = 158, hrMax = 181, hrMin = 112,
         cadenceAvg = 172, lapCount = 15, cardioLoad = 1234, fuelCarb = 62, fuelProtein = 3, fuelFat = 35, runIndex = 52, runRating = 6,
-        strideAvg = 112, loadFeedback = 5,
+        strideAvg = 112, loadFeedback = 5, bestPace = 318, cadenceMax = 186,
     )
     private val ui = WorkoutsUi(workouts = listOf(run), selected = WorkoutDetail(run, emptyList(), emptyList()), zone = ZoneOffset.UTC)
 

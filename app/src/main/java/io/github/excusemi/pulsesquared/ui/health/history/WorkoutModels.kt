@@ -17,6 +17,8 @@ data class WorkoutDetail(
     val samples: List<WorkoutSampleRow>,
     /** Its positions for the route card ([WorkoutRoutes.view]); null: neither the phone nor the watch kept any. */
     val route: io.github.excusemi.pulsesquared.plugin.api.WorkoutView? = null,
+    /** The one-minute laps of a walking workout, numbered from 0; empty for other sports. */
+    val minuteLaps: List<WorkoutLapRow> = emptyList(),
 ) {
     /** Whether there are positions for a GPX file. */
     val hasRoute: Boolean get() = route?.let { it.phoneRoute.any { s -> s.isNotEmpty() } || it.watchRoute.any { s -> s.isNotEmpty() } } == true
@@ -53,8 +55,27 @@ data class WorkoutsUi(
 /** The pages of the Workouts tab: the tab itself, every workout, and totals per sport. */
 enum class WorkoutsPage { TAB, ALL, OVERVIEW }
 
-/** A save for [site] wrote [count] files into [folder] (as the person finds it); [failed]: the reason nothing was written. */
-data class UploadNote(val site: UploadSite, val count: Int, val folder: String, val failed: String? = null)
+/** A save for [site] wrote [count] files into [folder] (as the person finds it); [failed]: the kind of error when nothing was written. */
+data class UploadNote(val site: UploadSite, val count: Int, val folder: String, val failed: SaveFailure? = null)
+
+/** Why a save wrote nothing, as the person reads it; the exception itself goes to the App log only. */
+enum class SaveFailure {
+    /** The phone's storage is full. */
+    NO_SPACE,
+    /** The Download folder could not be written. */
+    FOLDER,
+    /** Anything else (a workout that could not be made into a file). */
+    OTHER;
+
+    companion object {
+        fun of(t: Throwable): SaveFailure = when {
+            generateSequence(t) { it.cause }.any { it is android.system.ErrnoException && it.errno == android.system.OsConstants.ENOSPC } ||
+                generateSequence(t) { it.cause }.any { it.message?.contains("ENOSPC") == true || it.message?.contains("No space left", ignoreCase = true) == true } -> NO_SPACE // matched, not shown: the exception's English
+            generateSequence(t) { it.cause }.any { it is java.io.IOException || it is SecurityException } -> FOLDER
+            else -> OTHER
+        }
+    }
+}
 
 /** "Saved for Strava", "Saved for Strava and Garmin Connect": the sites [w] was saved for, in their order. */
 internal fun savedFor(w: io.github.excusemi.pulsesquared.history.WorkoutRow, saved: Map<UploadSite, Set<String>>): List<UploadSite> =
@@ -147,11 +168,13 @@ internal object WorkoutText {
                 if (io.github.excusemi.pulsesquared.history.WorkoutChartModel.showsPace(w.sport)) t.t("workout_avg_pace", "Average pace") to pace(w.avgPace.shown() ?: Math.round(3600 / kmh).toInt(), miles)
                 else t.t("workout_avg_speed", "Average speed") to io.github.excusemi.pulsesquared.utils.Distance.speed(kmh, miles, locale)
             },
+            w.bestPace.shown()?.takeIf { moved && io.github.excusemi.pulsesquared.history.WorkoutChartModel.showsPace(w.sport) }?.let { t.t("workout_best_pace", "Best pace") to pace(it, miles) },
             w.kcal?.let { t.t("workout_energy", "Energy") to io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale) },
             w.hrAvg?.let { t.t("workout_avg_hr", "Average heart rate") to "$it bpm" }, w.hrMax?.let { t.t("workout_max_hr", "Highest heart rate") to "$it bpm" },
             w.hrMin?.let { t.t("workout_min_hr", "Lowest heart rate") to "$it bpm" },
             w.ascent.shown()?.let { t.t("workout_ascent", "Ascent") to height(it, miles) }, w.descent.shown()?.let { t.t("workout_descent", "Descent") to height(it, miles) },
             w.cadenceAvg.shown()?.let { t.t("workout_cadence", "Cadence") to "$it spm" },
+            w.cadenceMax.shown()?.let { t.t("workout_cadence_max", "Highest cadence") to "$it spm" },
             w.cardioLoad.shown()?.let { t.t("workout_cardio_load", "Cardio load") to "$it" },
             effect(w.loadFeedback, t)?.let { t.t("workout_training_effect", "Training effect") to it },
             w.runIndex?.takeIf { it in 1..99 }?.let { i ->
@@ -218,6 +241,13 @@ internal object WorkoutText {
     fun lapLine(l: WorkoutLapRow, miles: Boolean = false, t: Words = Words.English): String = listOfNotNull(
         l.lapSec?.let { duration(it) }, l.distance.shown()?.let { distance(it, miles) }, l.pace.shown()?.let { pace(it, miles) }, l.hrAvg?.let { "$it bpm" },
     ).joinToString(", ").ifEmpty { noData(t) }
+
+    /** A lap's values beyond its line, shown when the lap is tapped: highest and lowest heart rate, cadence, ascent and descent; empty without any. */
+    fun lapMore(l: WorkoutLapRow, miles: Boolean = false, t: Words = Words.English): String = listOfNotNull(
+        l.hrMax.shown()?.let { t.t("workout_max_bpm", "max %1\$d bpm", it) }, l.hrMin.shown()?.let { t.t("workout_min_bpm", "min %1\$d bpm", it) },
+        l.cadence.shown()?.let { "$it spm" }, l.ascent.shown()?.let { t.t("workout_lap_ascent", "ascent %1\$s", height(it, miles)) },
+        l.descent.shown()?.let { t.t("workout_lap_descent", "descent %1\$s", height(it, miles)) },
+    ).joinToString(", ")
 
     /** At most [max] evenly spread values of [pick] over the samples (a chart has no use for thousands of points); gaps stay null. */
     fun series(samples: List<WorkoutSampleRow>, max: Int = 120, pick: (WorkoutSampleRow) -> Number?): List<Float?> {

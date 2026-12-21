@@ -6,7 +6,7 @@ import com.google.gson.GsonBuilder
 object HistoryExport {
     private val gson = GsonBuilder().serializeNulls().setPrettyPrinting().create()
 
-    private val DAY_COLS = listOf("date", "steps", "distance_m", "kcal", "active_min", "walk_sec", "run_sec", "cycle_sec", "other_sec", "hr_rest", "hr_min", "hr_max", "spo2", "stairs_up", "stairs_down", "cardio_ratio", "cardio_strain", "cardio_tolerance", "cardio_feedback", "step_reminders")
+    private val DAY_COLS = listOf("date", "steps", "step_goal", "distance_m", "kcal", "active_min", "walk_sec", "run_sec", "cycle_sec", "other_sec", "hr_rest", "hr_min", "hr_max", "spo2", "stairs_up", "stairs_down", "cardio_ratio", "cardio_strain", "cardio_tolerance", "cardio_feedback", "step_reminders")
     private val HOUR_COLS = listOf("date", "hour", "steps", "hr", "kcal")
     private val NIGHT_COLS = listOf(
         "date", "score", "recharge_status", "recharge_level", "fell_asleep", "woke_up", "total_min", "deep_min", "light_min",
@@ -16,7 +16,8 @@ object HistoryExport {
 
     /** Three tables in one file, each led by a "# name" line and its header, a blank line between them. */
     fun csv(days: List<DayRow>, hours: List<HourRow>, nights: List<NightRow>): String = buildString {
-        table("days", DAY_COLS, days.map { listOf(it.date, it.steps, it.distanceM, it.kcal, it.activeMin, it.walkSec, it.runSec, it.cycleSec, it.otherSec, it.hrRest, it.hrMin, it.hrMax, it.spo2, it.stairsUp, it.stairsDown, it.cardioRatio, it.cardioStrain, it.cardioTolerance, it.cardioFeedback, it.stepReminders) })
+        // hrMin is the watch's raw day low, a lone dip included; the screens show HourlyHeart's steady low.
+        table("days", DAY_COLS, days.map { listOf(it.date, it.steps, it.stepGoal, it.distanceM, it.kcal, it.activeMin, it.walkSec, it.runSec, it.cycleSec, it.otherSec, it.hrRest, it.hrMin, it.hrMax, it.spo2, it.stairsUp, it.stairsDown, it.cardioRatio, it.cardioStrain, it.cardioTolerance, it.cardioFeedback, it.stepReminders) })
         append('\n')
         table("hours", HOUR_COLS, hours.map { listOf(it.date, it.hour, it.steps, it.hr, it.kcal) })
         append('\n')

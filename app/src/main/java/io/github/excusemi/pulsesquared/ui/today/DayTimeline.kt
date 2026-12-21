@@ -30,15 +30,27 @@ data class SleepSpan(val startMin: Int, val endMin: Int)
  * "Your day, hour by hour": 24 [hours], the [sleep] in the day, [nowMin] (null for a day that is over) and the moments the
  * watch gave its step reminder ([reminders], minutes after midnight, watch local time).
  */
-data class DayTimeline(val hours: List<DayHour>, val sleep: List<SleepSpan>, val nowMin: Int?, val reminders: List<Int> = emptyList()) {
+data class DayTimeline(
+    val hours: List<DayHour>, val sleep: List<SleepSpan>, val nowMin: Int?, val reminders: List<Int> = emptyList(),
+    /** The day's low as the Today tile has it ([HourlyHeart.steadyLowest]): its hour to its bpm; null without one. */
+    val hrSteadyLow: Pair<Int, Int>? = null,
+) {
     val hasSteps: Boolean get() = hours.any { (it.steps ?: 0) > 0 }
     val hasHeart: Boolean get() = hours.any { it.hr != null }
     val hasKcal: Boolean get() = hours.any { (it.kcal ?: 0) > 0 }
     val totalSteps: Int get() = hours.sumOf { it.steps ?: 0 }
 
-    /** The hours of the day's highest and lowest trusted heart rate (high to low); null without one. */
+    /**
+     * The hours of the day's highest and lowest trusted heart rate (high to low); null without one. The low's hour is
+     * that of [hrSteadyLow] when there is one.
+     */
     val hrHighLow: Pair<Int, Int>?
         get() = HourlyHeart.highLow(hours.map { h -> h.hr?.let { HrRange(h.hrLow ?: it, h.hrHigh ?: it, it, h.hrDim) } })
+            ?.let { (hi, lo) -> hi to (hrSteadyLow?.first ?: lo) }
+
+    /** The day's low bpm, as on the Today tile: [hrSteadyLow], else the lowest hour's low; null without one. */
+    val hrDayLow: Int?
+        get() = hrSteadyLow?.second ?: hrHighLow?.let { hours[it.second].hrLow }
 }
 
 /** Builds [DayTimeline]. Pure. */
@@ -68,7 +80,7 @@ object DayTimelineModel {
         val steps = TodayHours.overlay(if (liveDay == day) liveHours else emptyList(), stored, day, now)
         val storedHr = stored.filter { it.date == day.toString() }.associate { it.hour to it.hr }
         val storedKcal = stored.filter { it.date == day.toString() }.associate { it.hour to it.kcal }
-        val heart = io.github.excusemi.pulsesquared.history.HourlyHeart.hours(slots, day, now)
+        val heart = HourlyHeart.hours(slots, day, now)
         val end = when {
             day.isBefore(now.toLocalDate()) -> DAY_MIN
             day == now.toLocalDate() -> now.hour * 60 + now.minute
@@ -86,7 +98,8 @@ object DayTimelineModel {
             )
         }
         val marks = reminders.map { it.hour * 60 + it.minute }.filter { it <= end }.distinct().sorted()
-        val t = DayTimeline(hours, sleep, end.takeIf { day == now.toLocalDate() }, marks)
+        val steadyLow = HourlyHeart.steadyLowest(slots.filter { it.time.toLocalDate() == day && !it.time.isAfter(now) })?.let { it.time.hour to it.bpm }
+        val t = DayTimeline(hours, sleep, end.takeIf { day == now.toLocalDate() }, marks, steadyLow)
         return t.takeIf { it.hasSteps || it.hasHeart || sleep.isNotEmpty() }
     }
 
@@ -98,11 +111,15 @@ object DayTimelineModel {
         val from = day.atStartOfDay()
         val near = (-1L..1L).map { day.plusDays(it).toString() }.toSet()
         fun min(t: LocalDateTime) = Duration.between(from, t).toMinutes().coerceIn(0L, end.toLong()).toInt()
+        // Placed by wall clock (the hours of the axis), as long as the time that passed (a clock change repeats or skips an hour).
         val raw = nights.filter { it.date in near }.flatMap { n ->
             val st = SleepTimeline.night(SleepTimeline.anchored(n))
-            if (st.isNotEmpty()) st.filter { it.stage != "awake" }.map { it.start to it.end }
+            if (st.isNotEmpty()) st.filter { it.stage != "awake" }.map { it.start to it.seconds / 60 }
             else listOfNotNull(window(n))
-        }.map { (a, b) -> SleepSpan(min(a), min(b)) }.filter { it.endMin > it.startMin }.sortedBy { it.startMin }
+        }.map { (a, minutes) ->
+            val from0 = Duration.between(from, a).toMinutes()
+            SleepSpan(min(a), (from0 + minutes).coerceIn(0L, end.toLong()).toInt())
+        }.filter { it.endMin > it.startMin }.sortedBy { it.startMin }
         return raw.fold(mutableListOf()) { acc, s ->
             val last = acc.lastOrNull()
             if (last != null && s.startMin <= last.endMin) acc[acc.lastIndex] = last.copy(endMin = maxOf(last.endMin, s.endMin)) else acc += s
@@ -110,10 +127,11 @@ object DayTimelineModel {
         }
     }
 
-    private fun window(n: NightRow): Pair<LocalDateTime, LocalDateTime>? {
+    /** Falling asleep and the minutes to waking up, counted as time passed ([NightRow.inBedMinutes]). */
+    private fun window(n: NightRow): Pair<LocalDateTime, Long>? {
         val a = n.fellAsleep?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-        val b = n.wokeUp?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-        return (a to b).takeIf { b.isAfter(a) }
+        val minutes = n.inBedMinutes()?.takeIf { it > 0 } ?: return null
+        return a to minutes.toLong()
     }
 
     /**

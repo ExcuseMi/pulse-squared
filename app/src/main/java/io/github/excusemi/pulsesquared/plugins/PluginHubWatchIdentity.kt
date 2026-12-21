@@ -46,9 +46,9 @@ internal fun PluginHub.carryAddressValues(oldAddress: String?, newAddress: Strin
         if (moved.isEmpty()) return
         io.github.excusemi.pulsesquared.session.KeepConnected.load(context)
         io.github.excusemi.pulsesquared.session.WatchRoles.load(context)
-        AppLog.log(LogSource.App, "Watch paired again: ${io.github.excusemi.pulsesquared.watch.AddressValues.describe(moved)} moved to ${newAddress.uppercase()}" +
-            (oldAddress?.let { " from ${it.uppercase()}" } ?: ""))
-    }.onFailure { AppLog.failure(LogSource.App, "Watch paired again: moving its values to ${newAddress.uppercase()} failed", it) }
+        AppLog.log(LogSource.App, "Watch paired again: ${io.github.excusemi.pulsesquared.watch.AddressValues.describe(moved)} moved to ${io.github.excusemi.pulsesquared.session.WatchLabel.of(newAddress)}" +
+            (oldAddress?.let { " from ${io.github.excusemi.pulsesquared.session.WatchLabel.of(it)}" } ?: ""))
+    }.onFailure { AppLog.failure(LogSource.App, "Watch paired again: moving its values to ${io.github.excusemi.pulsesquared.session.WatchLabel.of(newAddress)} failed", it) }
 }
 
 /**

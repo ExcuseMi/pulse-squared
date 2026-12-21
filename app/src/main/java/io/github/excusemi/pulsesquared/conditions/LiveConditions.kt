@@ -42,10 +42,7 @@ class LiveConditions(private val context: Context, private val watch: String) : 
         val events = Events.events.value
         // Woke up: the morning's end of sleep after the night's sleep (Sleep under Places and phone), kept past midnight
         // until the next night, never while asleep ([Wake.of]); unknown with Sleep off.
-        val wake = if (!on.sleep) null else Wake.of(events.filter {
-            (it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STOPPED || it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STARTED) &&
-                it.actor.type == io.github.excusemi.pulsesquared.events.ActorType.PHONE
-        }.map { (it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STARTED) to it.createdAt },
+        val wake = if (!on.sleep) null else Wake.of(ThisNight.phoneSleep(events),
             runCatching { io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow() }.getOrNull(),
             runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull(), nowMs)
         val health = runCatching {

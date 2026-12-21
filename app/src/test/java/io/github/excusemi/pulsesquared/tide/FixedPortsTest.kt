@@ -68,6 +68,55 @@ class FixedPortsTest {
         assertTrue(wrapped > 0)
     }
 
+    @Test fun theEstimateShownIsThePortsSummerClockNotTheStoredStandardTime() {
+        // Review 12-18 slice 13 M4: the page printed the stored hour:minute, an hour early in summer time.
+        var checked = 0
+        for (day in 1..31) {
+            val date = LocalDate.of(2026, 7, day)
+            val p = FixedPorts.userPoint(oostende, date, brussels)!!
+            val start = date.atStartOfDay(brussels).toEpochSecond()
+            val high = TideCurve.extremes(TideHarmonics.levels(oostende, start - 9 * 3600, start + 9 * 3600)).filter { it.high }.minBy { abs(it.atSec - start) }
+            val local = java.time.Instant.ofEpochSecond(high.atSec).atZone(brussels)
+            val stored = p.hour * 60 + p.minute
+            val wall = local.hour * 60 + local.minute
+            // Only highs on the day that stay on it an hour earlier (the others take the 12 h 25 min rule).
+            if (local.toLocalDate() != date || wall < 60) continue
+            assertEquals("2026-07-$day stored in standard time", wall - 60, stored)
+            assertEquals("2026-07-$day shown", wall, FixedPorts.shownHighTideMinute(p))
+            checked++
+        }
+        assertTrue(checked > 0)
+        // Winter: as stored.
+        val w = FixedPorts.userPoint(oostende, LocalDate.of(2026, 11, 29), brussels)!!
+        assertEquals(w.hour * 60 + w.minute, FixedPorts.shownHighTideMinute(w))
+    }
+
+    /** The high tides of [date] at Oostende that stay on the day, as wall clock minutes. */
+    private fun wallHighs(date: LocalDate): List<Int> {
+        val start = date.atStartOfDay(brussels).toEpochSecond()
+        return TideCurve.extremes(TideHarmonics.levels(oostende, start - 3600, start + 26 * 3600)).filter { it.high }
+            .map { java.time.Instant.ofEpochSecond(it.atSec).atZone(brussels).toLocalDateTime() }
+            .filter { it.toLocalDate() == date }.map { it.hour * 60 + it.minute }
+    }
+
+    /** Review fix: on both clock-change days the point and the page give the port's wall clock of a real high tide (within 30 min: the 12 h 25 min rule is an average). */
+    private fun changeDayComesOutRight(date: LocalDate) {
+        val p = FixedPorts.userPoint(oostende, date, brussels)!!
+        val shown = FixedPorts.shownHighTideMinute(p)
+        // What the watch shows: the point's time plus the hour of its summer flag, the same as the page.
+        assertEquals(p.hour * 60 + p.minute + if (p.summerTime) 60 else 0, shown)
+        assertTrue("$date: $shown not in ${wallHighs(date)}", wallHighs(date).any { abs(it - shown) <= 30 })
+    }
+
+    @Test fun springForwardDayComesOutRight() = changeDayComesOutRight(LocalDate.of(2026, 3, 29))
+
+    @Test fun fallBackDayComesOutRight() = changeDayComesOutRight(LocalDate.of(2026, 10, 25))
+
+    @Test fun everyDayOfTheChangeMonthsComesOutRight() {
+        for (d in 25..31) changeDayComesOutRight(LocalDate.of(2026, 3, d))
+        for (d in 22..28) changeDayComesOutRight(LocalDate.of(2026, 10, d))
+    }
+
     @Test fun aDstChangeDayUsesTheNewSummerTime() {
         // 29 Mar 2026: summer time from 02:00. At noon it is on.
         assertTrue(FixedPorts.summer(brussels, LocalDate.of(2026, 3, 29)))

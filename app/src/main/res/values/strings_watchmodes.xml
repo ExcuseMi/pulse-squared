@@ -2,7 +2,7 @@
 <resources>
     <!-- Watch functions: the watch's mode list (0x52), its order and which ones it shows. -->
     <string name="watchmodes_title">Watch functions</string>
-    <string name="watchmodes_row_sub">Which ones the watch shows, and their order</string>
+    <string name="watchmodes_row_sub">Choose and order them</string>
     <string name="watchmodes_intro">The functions the watch steps through with its mode button after Time and date, in this order. Drag a handle to move one.</string>
     <string name="watchmodes_shown">Shown on the watch</string>
     <string name="watchmodes_hidden">Hidden</string>
@@ -52,6 +52,6 @@
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
     <!-- Watch settings > Time and button: the sunrise and sunset place. -->
     <string name="watchsettings_almanac">Sunrise and sunset</string>
-    <string name="watchsettings_almanac_tide">From the tide port on the watch</string>
+    <string name="watchsettings_almanac_tide">From the watch\'s tide port</string>
     <string name="watchsettings_almanac_not_checked">Sunrise and sunset here is not checked on a watch yet.</string>
 </resources>

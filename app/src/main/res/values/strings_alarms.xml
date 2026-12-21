@@ -8,6 +8,7 @@
     <string name="alarms_copy">Copy to the phone\'s clock</string>
     <string name="alarms_copy_sub">The alarms that are on, as phone alarms</string>
     <string name="alarms_daily_n">Alarm %1$d, daily</string>
+    <string name="alarms_no_clock_app">No clock app on this phone took the alarm.</string>
     <string name="time_watch_error">The watch did not answer.</string>
     <string name="alarms_connect">Connect the watch to read the alarms.</string>
     <string name="alarms_failed">The alarms could not be read from the watch.</string>

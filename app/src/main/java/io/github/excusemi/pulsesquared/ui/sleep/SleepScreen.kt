@@ -11,6 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -37,7 +40,6 @@ import io.github.excusemi.pulsesquared.history.HypnogramModel
 import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.design.EmptyLine
-import io.github.excusemi.pulsesquared.ui.design.HintLine
 import io.github.excusemi.pulsesquared.catalog.Hint
 import io.github.excusemi.pulsesquared.ui.today.MeasurementHintSource
 import io.github.excusemi.pulsesquared.ui.design.LabelAction
@@ -74,6 +76,7 @@ fun SleepScreen(actions: @Composable RowScope.() -> Unit, onOpenDetail: (io.gith
     // Night starts and Night ends of Profile and goals, on their own card here.
     val windowVm: io.github.excusemi.pulsesquared.ui.catalog.CategoryViewModel = hiltViewModel(key = "sleep-window")
     androidx.compose.runtime.LaunchedEffect(Unit) { windowVm.open(io.github.excusemi.pulsesquared.catalog.SettingsCatalog.HEALTH.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(windowVm.reread)
     val window by windowVm.ui.collectAsState()
     // The automatic night window of the opened watch (off by default).
     val autoStore = remember { io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Store.of(context) }
@@ -87,7 +90,7 @@ fun SleepScreen(actions: @Composable RowScope.() -> Unit, onOpenDetail: (io.gith
     val outOfBed by androidx.compose.runtime.produceState(emptyList<io.github.excusemi.pulsesquared.wakeup.OutOfBedDay>(), ui.nights) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpStore(context).outOfBed() }.getOrDefault(emptyList()) }
     }
-    SleepContent(ui.nights, ui.today, actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded, outOfBed = outOfBed,
+    SleepContent(ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded, outOfBed = outOfBed,
         sleepWindow = {
             SleepWindowCard(window, auto, onAuto = { on ->
                 auto = auto?.copy(on = on)
@@ -149,10 +152,10 @@ fun SleepContent(
             return@SwScreen
         }
         if (shown == null) {
-            SwCard {
-                EmptyLine(stringResource(R.string.sleep_no_night_yet))
-                hints("sleep")?.let { HintLine(null, it, onOpenSetting) }
-            }
+            // The line says what to do; no "How?" that only repeats it.
+            io.github.excusemi.pulsesquared.ui.design.EmptyCard(androidx.compose.material.icons.Icons.Filled.Bedtime, stringResource(R.string.sleep_no_night_yet), tint = Sw.colors.sleep)
+            // The sleep recording hours and the usual times are set here also before the first night.
+            sleepWindow()
             return@SwScreen
         }
         if (since != null) SwCard(Modifier.testTag("sleep-no-night-since")) {
@@ -211,40 +214,43 @@ private class Picked(val backToLast: Boolean, val onBack: () -> Unit)
 @Composable
 private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow) -> List<HrSlotRow>, picked: Picked? = null, sent: suspend (NightRow) -> Boolean = { false },
     vsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null, outOfBed: io.github.excusemi.pulsesquared.wakeup.OutOfBedDay? = null) {
-    val c = Sw.colors.sleep
-    SwCard {
-        if (picked != null) SectionLabel(stringResource(R.string.sleep_picked_night, dayName(n)), Modifier.testTag("sleep-picked"),
-            action = {
-                LabelAction(stringResource(if (picked.backToLast) R.string.sleep_back_to_last else R.string.sleep_picked_close), picked.onBack)
-            })
-        else SectionLabel(if (isLast) stringResource(R.string.sleep_last_night) else dayName(n), dot = c)
+    // The page's one big number: the time asleep on the hero card, the score beside it; the night's chart on the card below.
+    io.github.excusemi.pulsesquared.ui.design.SwHeroCard(Modifier.testTag("sleep-hero")) { inks ->
+        if (picked != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.sleep_picked_night, dayName(n)), style = MaterialTheme.typography.titleSmall, color = inks.text, modifier = Modifier.weight(1f).testTag("sleep-picked"))
+            Text(stringResource(if (picked.backToLast) R.string.sleep_back_to_last else R.string.sleep_picked_close), style = MaterialTheme.typography.labelLarge, color = inks.number,
+                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = picked.onBack).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+        else io.github.excusemi.pulsesquared.ui.design.HeroLabel(if (isLast) stringResource(R.string.sleep_last_night) else dayName(n), androidx.compose.material.icons.Icons.Filled.Bedtime, inks)
         Row(verticalAlignment = Alignment.Bottom) {
             // The watch's own time asleep, named: the night's span below is longer by the time awake in it.
             Column(Modifier.weight(1f)) {
-                Metric(TodayModel.hours(n.totalMin, recentWords()), "")
-                Text(stringResource(R.string.sleep_asleep_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(TodayModel.hours(n.totalMin, recentWords()), style = SwType.hero, color = inks.number, modifier = Modifier.testTag("sleep-hero-hours"))
+                Text(stringResource(R.string.sleep_asleep_label), style = MaterialTheme.typography.labelMedium, color = inks.text, modifier = Modifier.padding(top = 4.dp))
             }
             // The score with its scale; a tap says what it means.
             n.score?.let {
                 var explain by remember { mutableStateOf(false) }
-                Column(Modifier.clickable(onClickLabel = stringResource(R.string.sleep_score_what_title)) { explain = true }.testTag("sleep-score"), horizontalAlignment = Alignment.End) {
-                    Text("$it", style = SwType.medium, color = MaterialTheme.colorScheme.onSurface)
-                    Text(stringResource(R.string.sleep_score_label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = stringResource(R.string.sleep_score_what_title)) { explain = true }.testTag("sleep-score"), horizontalAlignment = Alignment.End) {
+                    Text("$it", style = SwType.big, color = inks.text)
+                    Text(stringResource(R.string.sleep_score_label), style = MaterialTheme.typography.labelMedium, color = inks.text, modifier = Modifier.padding(top = 4.dp))
                 }
                 if (explain) io.github.excusemi.pulsesquared.ui.design.SwDialog(stringResource(R.string.sleep_score_what_title), { explain = false },
                     confirm = stringResource(R.string.ok), onConfirm = { explain = false }) { Text(stringResource(R.string.sleep_score_what), style = MaterialTheme.typography.bodyMedium) }
             }
         }
         // Last night against your usual of the nights before (nothing with too few nights).
-        vsUsual?.let { Text(sleepVsUsualText(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(SLEEP_VS_USUAL_TAG)) }
+        vsUsual?.let { Text(sleepVsUsualText(it), style = MaterialTheme.typography.bodyMedium, color = inks.text, modifier = Modifier.padding(top = 4.dp).testTag(SLEEP_VS_USUAL_TAG)) }
         // From falling asleep to waking up, as the watch gives them, and how long that is.
-        if (n.fellAsleep != null) Text(nightSpan(n.fellAsleep, n.wokeUp), style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (n.fellAsleep != null) Text(nightSpan(n.fellAsleep, n.wokeUp, n.inBedMinutes()), style = SwType.value, color = inks.text,
             modifier = Modifier.testTag("sleep-span"))
+    }
+    SwCard {
         // That morning's alarm: when you were out of bed.
         outOfBed?.let { OutOfBedLine(it) }
         val hypno = HypnogramModel.of(n)
         val slots by androidx.compose.runtime.produceState(emptyList<HrSlotRow>(), n) { value = heartRate(n) }
-        val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots) } }
+        val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots, hypno.startAt) } }
         if (hypno != null) SleepHypnogram(hypno, hr, averageBpm = n.hr)
         else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeMin).forEach { (st, m) ->
             m?.let { StatRow(stageName(st), "$it min", stageColor(st)) }
@@ -266,10 +272,9 @@ private fun clock(iso: String) = iso.substringAfter('T').take(5)
 @Composable
 private fun fromTo(fellAsleep: String, wokeUp: String?): String = io.github.excusemi.pulsesquared.i18n.hour24().let { h -> stringResource(R.string.sleep_from_to, ClockText.time(clock(fellAsleep), h), wokeUp?.let { ClockText.time(clock(it), h) } ?: "?") }
 
-/** "Night 03:04 to 08:59 (5 h 55)"; without a wake-up time only the start. */
+/** "Night 03:04 to 08:59 (5 h 55)"; without a wake-up time only the start. [minutes]: time passed ([NightRow.inBedMinutes]). */
 @Composable
-private fun nightSpan(fellAsleep: String, wokeUp: String?): String {
-    val minutes = wokeUp?.let { runCatching { java.time.Duration.between(java.time.LocalDateTime.parse(fellAsleep), java.time.LocalDateTime.parse(it)).toMinutes().toInt() }.getOrNull() }
+private fun nightSpan(fellAsleep: String, wokeUp: String?, minutes: Int?): String {
     val span = fromTo(fellAsleep, wokeUp)
     return minutes?.takeIf { it > 0 }?.let { stringResource(R.string.sleep_night_span, span, TodayModel.hours(it, recentWords())) }
         ?: stringResource(R.string.sleep_night_span_open, span)

@@ -50,6 +50,9 @@ class HeartZonesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val store = ZoneStore(context)
+
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
     private val _ui = MutableStateFlow(ZonesUi())
     val ui: StateFlow<ZonesUi> = _ui.asStateFlow()
 
@@ -60,7 +63,7 @@ class HeartZonesViewModel @Inject constructor(
             if (zone == null) t.remove(code) else t[code] = zone
             store.settings = store.settings.copy(targets = t); load()
         },
-        onStart = { LiveZones.start(context, it) },
+        onStart = { LiveZones.start(context, it, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context)) },
         onStop = { LiveZones.stop() },
     )
 
@@ -72,7 +75,7 @@ class HeartZonesViewModel @Inject constructor(
 
     private fun load() {
         viewModelScope.launch {
-            val facts = store.facts(context)
+            val facts = store.facts(context, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context))
             val today = LocalDate.now()
             _ui.update { it.copy(settings = store.settings, facts = facts, zones = HeartZones.of(store.settings, facts, today), live = store.liveHeartRate, today = today) }
         }
@@ -82,7 +85,9 @@ class HeartZonesViewModel @Inject constructor(
     private fun readProfile() {
         viewModelScope.launch {
             _ui.update { it.copy(reading = true) }
-            val read = runCatching {
+            // On the watch's way back after its setup of the link; no page on screen any more: once one shows.
+            val ready = reads.ready(::readProfile)
+            val read = if (!ready) null else runCatching {
                 val birth = value("profile_birth_date")
                 val max = value("max_heart_rate") as? Int
                 val rest = value("resting_heart_rate") as? Int

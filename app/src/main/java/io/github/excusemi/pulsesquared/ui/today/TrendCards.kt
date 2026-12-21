@@ -58,17 +58,23 @@ import java.time.LocalDate
 /** The mean of the values that are there, rounded; null when none is. */
 internal fun periodAverage(values: List<Float?>): Int? = values.filterNotNull().takeIf { it.isNotEmpty() }?.let { Math.round(it.average()).toInt() }
 
-/** Steps per day as bars, the period's average as a dashed line across them with its value at the right. */
+/**
+ * Steps per day as bars, the average as a dashed line across them with its value at the right. The average is of the
+ * [n] full days before today, as "Last 7 days" has it: today's steps are still counting.
+ */
 @Composable
 fun StepsTrendCard(days: List<DayRow>, today: LocalDate, n: Int, onOpen: (() -> Unit)? = null) {
     val grid = MaterialTheme.colorScheme.outline
     val steps = HistorySeries.days(days, today, n) { it.steps }
-    val avg = periodAverage(steps)
-    val avgText = avg?.let { stringResource(R.string.today_average, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it)) }
+    val avg = periodAverage(HistorySeries.days(days, today.minusDays(1), n) { it.steps })
+    val count = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+    val avgText = avg?.let { stringResource(R.string.today_average, count.format(it)) }
+    // The first day: today's steps, labelled so, and no average line.
+    val headText = avgText ?: steps.lastOrNull()?.let { stringResource(R.string.today_value_today, count.format(Math.round(it))) }
     SwCard(Modifier.testTag("today-trend-steps"), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(stringResource(R.string.today_steps_per_day), Modifier.weight(1f), dot = Sw.colors.steps)
-            Text(avgText ?: stringResource(R.string.today_no_data), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(headText ?: stringResource(R.string.today_no_data), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onOpen != null) OpenHint()
         }
         HistoryChart(
@@ -135,7 +141,7 @@ fun HeartTrendCard(
             LabelAction(stringResource(R.string.stats_load_title), { chosen = HeartTrend.CARDIO_LOAD }, selected = shown == HeartTrend.CARDIO_LOAD)
         }
         if (shown == HeartTrend.HEART_RATE) {
-            val rest = HistorySeries.days(days, today, n) { it.hrRest }
+            val rest = HistorySeries.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, n) { it.hrRest }
             val (low, high) = heartBand(ranges, today, n)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(R.string.today_resting_and_highest_hr), Modifier.weight(1f), dot = Sw.colors.heart)
@@ -151,7 +157,7 @@ fun HeartTrendCard(
         } else {
             SectionLabel(stringResource(R.string.stats_load_chart), dot = Sw.colors.heart, action = onOpen?.let { { OpenHint() } })
             // The watch's word on the newest day that has one, over its point.
-            val mark = cardioWordMark(load, period.map { it?.cardioFeedback })
+            val mark = cardioWordMark(load, period.map { io.github.excusemi.pulsesquared.ui.stats.cardioShownFeedback(it) })
             HistoryChart(
                 listOf(ChartSeries(load, Sw.colors.heart)), ChartKind.LINES,
                 ChartAxes(stringResource(R.string.stats_load_unit), labels, yFormat = { v, _ -> String.format(locale, "%.1f", v) }),

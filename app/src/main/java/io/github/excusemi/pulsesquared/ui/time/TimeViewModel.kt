@@ -74,9 +74,32 @@ class TimeViewModel @Inject constructor(
 
     private var eventSubscription: AutoCloseable? = null
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(appContext, viewModelScope)
+
+    /** The watch whose values the state holds (several watches: the opened one). */
+    private var shownFor: String = runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.address() }.getOrDefault("")
+
     init {
         refreshState()
         setupEventSubscription()
+    }
+
+    /**
+     * Another watch was opened (the picker, the tab kept): its own stored values at once, then its read; the first
+     * watch's name, battery and firmware no longer stay in the header.
+     */
+    fun watchOpened() {
+        val now = runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.address() }.getOrDefault("")
+        if (!reloadFor(shownFor, now)) return
+        shownFor = now
+        _state.value = HomeSnapshotStore.firstState(runCatching { snapshots.load(now) }.getOrNull(), TimeState())
+        refreshState()
+    }
+
+    companion object {
+        /** Whether the state must be loaded again: the watch shown is another one than the state's. Pure. */
+        fun reloadFor(shown: String, now: String): Boolean = now.isNotBlank() && !now.equals(shown, ignoreCase = true)
     }
 
     private fun setupEventSubscription() {
@@ -108,7 +131,10 @@ class TimeViewModel @Inject constructor(
                         watchTimeUpdater.updateTime(io.github.excusemi.pulsesquared.time.TimeReasons.TIME_PAGE)
                         readState() // wait for the read-back, so the button stays disabled until it's done
                     }.onFailure { e ->
-                        AppSnackbar(e.message ?: appContext.getString(io.github.excusemi.pulsesquared.R.string.time_watch_error))
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        // Never the exception's own (English, technical) text: one line in the app's language.
+                        timber.log.Timber.w(e, "Time: send time now failed")
+                        AppSnackbar(appContext.getString(io.github.excusemi.pulsesquared.R.string.time_watch_error))
                     }
                     // The button stays disabled until the time is set and read back.
                     _state.update { it.copy(isSendingTime = false) }
@@ -130,7 +156,13 @@ class TimeViewModel @Inject constructor(
         // Automatic refresh (screen opened, event): a failed read keeps the old values and is only logged.
         // The Home Assistant push reads the watch at the same moment as this screen, and a read that
         // loses that race is not an error the person can act on. The Send button still reports its own errors.
-        viewModelScope.launch { readState(silent = true) }
+        // On the watch's way back after its setup of the link; no page on screen any more: once one shows.
+        // Given up (no page on screen, the wait ran out, the watch gone): the stored values stay, not "updating" and not
+        // failed; the read runs once the watch is ready and a page shows.
+        viewModelScope.launch {
+            if (reads.ready(::refreshState)) readState(silent = true)
+            else _state.update { HomeSnapshotStore.afterGivenUp(it) }
+        }
     }
 
     private suspend fun readState(silent: Boolean = false) {

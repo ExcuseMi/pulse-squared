@@ -99,6 +99,8 @@ fun rememberWatchAlarms(managed: Boolean, alarms: AlarmViewModel = hiltViewModel
     // The opened watch's own model decides (never the connected watch's): a watch without a smart alarm has no section.
     val showSmart = smartAlarmShownFor(io.github.excusemi.pulsesquared.session.ScreenWatch.name())
     LaunchedEffect(showSmart) { if (showSmart) smart.open(SettingsCatalog.ALARMS.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(smart.reread)
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(alarms.reads)
     val loading by alarms.loading.collectAsState()
     val backupSlot = remember(list, managed) {
         if (!managed) null else runCatching {
@@ -108,7 +110,7 @@ fun rememberWatchAlarms(managed: Boolean, alarms: AlarmViewModel = hiltViewModel
     }
     val waiting by alarms.waiting.collectAsState()
     val ui = WatchAlarmsUi(list, save, error, smartUi.takeIf { showSmart }, loading, LocalWatchConnected.current, managed, backupSlot, waiting)
-    return ui to WatchAlarmsEvents(alarms::toggleAlarm, alarms::onTimeChanged, { id, v -> smart.change(id, v) }, alarms::sendAlarmsToPhone,
+    return ui to WatchAlarmsEvents(alarms::toggleAlarm, alarms::onTimeChanged, { id, v -> smart.change(id, v) }, { alarms.sendAlarmsToPhone(backupSlot.takeIf { managed }) },
         onRefresh = { alarms.refresh(); if (showSmart) smart.refresh() })
 }
 
@@ -177,7 +179,7 @@ fun WatchAlarmsPage(onBack: () -> Unit) {
 @Composable
 fun WatchAlarmsPageContent(ui: WatchAlarmsUi, events: WatchAlarmsEvents = WatchAlarmsEvents(), onBack: () -> Unit = {}) {
     val title = stringResource(R.string.alarms_on_watch)
-    SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = events.onRefresh, readingLabel = stringResource(R.string.work_reading, title)) {
+    SwScreen(title, onBack = onBack, refreshing = ui.loading, onRefresh = events.onRefresh, readingLabel = stringResource(R.string.load_reading)) {
         WatchAlarmsSection(ui, events)
     }
 }

@@ -21,22 +21,32 @@ import timber.log.Timber
 object RedialAlarm {
     const val ACTION = "io.github.excusemi.pulsesquared.REDIAL"
     const val EXTRA_ADDRESS = "address"
+    /** Set by the backstop after an app update: its own log line. */
+    const val EXTRA_AFTER_UPDATE = "after_update"
+    /**
+     * Set on the guard under a running try: Android may freeze a cached app mid-try (its coroutine delays then stop,
+     * a wake lock does not prevent it), the guard wakes it. It never starts a try beside the running one.
+     */
+    const val EXTRA_GUARD = "guard"
+    /** The guard under a try: from the try's start, well past its connect window and setup ([HOLD_MS]). */
+    const val TRY_GUARD_MS = 2 * 60_000L
     /** How long a try keeps the phone awake: the connect window and its setup. */
     const val HOLD_MS = 45_000L
 
     /** One alarm per watch: its address in the intent's data keeps two watches' alarms apart (one request code). */
-    internal fun intent(context: Context, address: String): Intent =
+    internal fun intent(context: Context, address: String, afterUpdate: Boolean = false, guard: Boolean = false): Intent =
         Intent(context, RedialAlarmReceiver::class.java).setAction(ACTION).setData(android.net.Uri.parse("pulsesquared://redial/" + address.uppercase()))
-            .putExtra(EXTRA_ADDRESS, address.uppercase())
+            .putExtra(EXTRA_ADDRESS, address.uppercase()).putExtra(EXTRA_AFTER_UPDATE, afterUpdate).putExtra(EXTRA_GUARD, guard)
 
-    private fun pending(context: Context, address: String, flags: Int): PendingIntent? =
-        PendingIntent.getBroadcast(context, REQUEST, intent(context, address), flags or PendingIntent.FLAG_IMMUTABLE)
+    private fun pending(context: Context, address: String, flags: Int, afterUpdate: Boolean = false, guard: Boolean = false): PendingIntent? =
+        PendingIntent.getBroadcast(context, REQUEST, intent(context, address, afterUpdate, guard), flags or PendingIntent.FLAG_IMMUTABLE)
 
     private const val REQUEST = 0x52_00
 
-    fun set(context: Context, address: String, atMs: Long) {
+    /** Sets (or replaces: one alarm per watch) the alarm of [address]; [guard]: the guard under a running try. */
+    fun set(context: Context, address: String, atMs: Long, afterUpdate: Boolean = false, guard: Boolean = false) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
-        val p = pending(context, address, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+        val p = pending(context, address, PendingIntent.FLAG_UPDATE_CURRENT, afterUpdate, guard) ?: return
         runCatching {
             val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
             if (exact) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
@@ -76,6 +86,7 @@ class RedialAlarmReceiver : BroadcastReceiver() {
         if (intent.action != RedialAlarm.ACTION) return
         val address = intent.getStringExtra(RedialAlarm.EXTRA_ADDRESS)?.takeIf { it.isNotBlank() } ?: return
         RedialAlarm.hold(context)
-        RedialAlarm.coordinator(context)?.onRedialAlarm(address)
+        RedialAlarm.coordinator(context)?.onRedialAlarm(address, afterUpdate = intent.getBooleanExtra(RedialAlarm.EXTRA_AFTER_UPDATE, false),
+            guard = intent.getBooleanExtra(RedialAlarm.EXTRA_GUARD, false))
     }
 }

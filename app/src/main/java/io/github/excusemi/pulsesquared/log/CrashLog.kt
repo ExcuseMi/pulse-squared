@@ -48,24 +48,25 @@ object CrashLog {
     fun record(folder: File, version: String, thread: String, e: Throwable, atMs: Long) {
         folder.mkdirs()
         val stamp = STAMP.format(Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()))
-        val text = listOf("Pulse Squared stopped unexpectedly (app $version, thread $thread)") + trace(e)
+        val head = "Pulse Squared stopped unexpectedly (app $version, thread $thread)"
+        fun lines(text: List<String>) = text.map { "$stamp  0  0 E ${LogSource.App.label}: ${EventRedaction.text(it).replace('\n', ' ')}" }
         val file = File(folder, LINES)
         val old = if (file.isFile) file.readLines() else emptyList()
-        val new = text.map { "$stamp  0  0 E ${LogSource.App.label}: ${EventRedaction.text(it).replace('\n', ' ')}" }
-        file.writeText((old + new).takeLast(KEEP_LINES).joinToString("\n", postfix = "\n"))
-        // The testing build's own log (the upload reads it): the crash in its place among the other lines.
-        runCatching { LogStore.current?.appendAll(new) }
+        file.writeText((old + lines(listOf(head) + trace(e))).takeLast(KEEP_LINES).joinToString("\n", postfix = "\n"))
+        // The testing build's own log (the upload reads it): the crash in its place among the other lines, the
+        // exceptions by class only, as AppLog.failure (a message can hold a number, a URL or a value).
+        runCatching { LogStore.current?.appendAll(lines(listOf(head) + trace(e, messages = false))) }
         File(folder, PENDING).writeText(atMs.toString())
     }
 
-    /** The stack trace as lines: the exception, its frames, then each cause ("Caused by: ..."). */
-    fun trace(e: Throwable): List<String> {
+    /** The stack trace as lines: the exception, its frames, then each cause ("Caused by: ..."); [messages] false: classes only. */
+    fun trace(e: Throwable, messages: Boolean = true): List<String> {
         val out = ArrayList<String>()
         var t: Throwable? = e
         val seen = HashSet<Throwable>()
         var first = true
         while (t != null && seen.add(t)) {
-            out += (if (first) "" else "Caused by: ") + t.toString()
+            out += (if (first) "" else "Caused by: ") + (if (messages) t.toString() else t.javaClass.name)
             t.stackTrace.take(MAX_FRAMES).forEach { out += "    at $it" }
             if (t.stackTrace.size > MAX_FRAMES) out += "    ... ${t.stackTrace.size - MAX_FRAMES} more"
             first = false

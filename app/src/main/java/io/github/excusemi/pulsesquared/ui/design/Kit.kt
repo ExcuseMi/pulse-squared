@@ -25,7 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,12 +54,11 @@ object Space {
 }
 
 /**
- * The edge of a card: a hairline in the dark theme only; in the light theme the white fill on the grey page is
- * edge enough.
+ * The edge of a card: none. The fill is edge enough: white on the grey page in the light theme, dark grey on the
+ * near-black page in the dark one (tokens bg and surface). Kept as the one place a card's edge is set.
  */
 @Composable
-fun swCardBorder(): BorderStroke? =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
+fun swCardBorder(): BorderStroke? = null
 
 /** Where the rows of a [GroupCard] tell it whether they start with an icon, so the hairline above can start at the text. */
 internal class GroupRowSlot {
@@ -69,7 +71,7 @@ internal val LocalGroupRow = androidx.compose.runtime.staticCompositionLocalOf<G
 internal val ListRowTextStart = Space.inner + 36.dp + 14.dp
 
 /**
- * A card: surface colour, a hairline in dark ([swCardBorder]), squared corners. Clickable when [onClick] is given.
+ * A card: surface colour, no edge ([swCardBorder]), soft corners. Clickable when [onClick] is given.
  * [reading]: its data is read now, a thin moving line along its top and nothing else (the header names the read).
  * [stale]: the values are kept from an earlier read and not the watch's now: in the lighter stale inks ([StaleInk]).
  */
@@ -102,6 +104,80 @@ fun SwCard(
             }
             if (reading) CardReadingLine()
         }
+    }
+}
+
+/**
+ * The inks of a [SwHeroCard]. Light theme: the card is filled with the accent, everything on it in onAccent (5:1).
+ * Dark theme: a deep accent tint, the number and the progress in the accent (5:1), the words in the text ink.
+ */
+@androidx.compose.runtime.Immutable
+data class HeroInks(val container: Color, val number: Color, val text: Color, val track: Color)
+
+@Composable
+fun heroInks(): HeroInks {
+    val p = Sw.colors
+    val card = MaterialTheme.colorScheme.surfaceContainer
+    return if (card.luminance() < 0.5f) {
+        val fill = p.accent.copy(alpha = 0.28f).compositeOver(card)
+        HeroInks(fill, p.accent, p.fg, p.accent.copy(alpha = 0.25f).compositeOver(fill))
+    } else {
+        HeroInks(p.accent, p.onAccent, p.onAccent, p.onAccent.copy(alpha = 0.30f).compositeOver(p.accent))
+    }
+}
+
+/**
+ * The one hero card of a screen: filled with the accent ([heroInks]), larger corners, no edge. Holds the screen's one
+ * big number. [reading]: its data is read now, the thin moving line along its top. Only for one card per screen.
+ */
+@Composable
+fun SwHeroCard(
+    modifier: Modifier = Modifier,
+    reading: Boolean = false,
+    content: @Composable ColumnScope.(HeroInks) -> Unit,
+) {
+    val inks = heroInks()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = inks.container,
+        contentColor = inks.text,
+    ) {
+        Box {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(Space.row)) { content(inks) }
+            if (reading) CardReadingLine()
+        }
+    }
+}
+
+/** The line that names a [SwHeroCard]'s number ("Steps today"): its icon on a small round badge in the hero's inks, then the words. */
+@Composable
+fun HeroLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, inks: HeroInks, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(inks.track), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = inks.number, modifier = Modifier.size(18.dp))
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = inks.text)
+    }
+}
+
+/** Progress to a goal on a [SwHeroCard]: a thick rounded bar in the hero's inks; full at the goal and over it. */
+@Composable
+fun HeroProgress(fraction: Float, inks: HeroInks, modifier: Modifier = Modifier) {
+    val f = fraction.coerceIn(0f, 1f)
+    Box(modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(inks.track)) {
+        if (f > 0f) Box(Modifier.fillMaxWidth(f).height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(inks.number))
+    }
+}
+
+/** A thin rounded bar from 0 to [fraction] in the accent over a faint track: how far a short list of steps is. */
+@Composable
+fun SwProgressBar(fraction: Float, modifier: Modifier = Modifier) {
+    val f = fraction.coerceIn(0f, 1f)
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Box(modifier.fillMaxWidth().height(4.dp).clip(shape).background(MaterialTheme.colorScheme.outline)) {
+        if (f > 0f) Box(Modifier.fillMaxWidth(f).height(4.dp).clip(shape).background(MaterialTheme.colorScheme.primary))
     }
 }
 

@@ -24,7 +24,9 @@ import io.github.excusemi.pulsesquared.plugin.api.WatchNotification
 class MemStorage : PluginStorage {
     val map = LinkedHashMap<String, String>()
     override fun get(key: String) = map[key]
-    override fun put(key: String, value: String) { map[key] = value }
+    /** Each write takes this long, not interruptible (a busy settings file). */
+    @Volatile var putMillis = 0L
+    override fun put(key: String, value: String) { if (putMillis > 0) Thread.sleep(putMillis); map[key] = value }
     override fun delete(key: String) { map.remove(key) }
     override fun keys(): Set<String> = map.keys.toSet()
     override fun putAll(values: Map<String, String?>) { values.forEach { (k, v) -> if (v == null) map.remove(k) else map[k] = v } }

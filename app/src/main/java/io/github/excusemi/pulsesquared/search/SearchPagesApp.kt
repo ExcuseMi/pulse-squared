@@ -75,7 +75,7 @@ object AboutSearch : SearchPage(Screens.About.route) {
         val r = Screens.About.route
         return listOf(
             entry("about/version", c.s(R.string.settings2_app_version), null, p + c.s(R.string.settings2_version), r),
-            entry("about/details", c.s(R.string.misc_details), c.s(R.string.settings2_details_sub), p + c.s(R.string.settings2_version), r),
+            entry("about/library", c.s(R.string.settings2_library_version), null, p + c.s(R.string.settings2_version), r),
             entry("about/licences", c.s(R.string.settings2_licences), null, p, r),
         )
     }
@@ -99,7 +99,12 @@ object FreeDaysSearch : SearchPage(Screens.FreeDays.route) {
 object RoutinesTabSearch : SearchPage(Screens.Routines.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val r = Screens.Routines.route
-        return listOf(entry("routines/mine", c.s(R.string.rt_my_routines), c.s(R.string.rt_routines_none), c.routines(), r, r, icon = SearchIcon.PAGE))
+        return listOf(
+            entry("routines/mine", c.s(R.string.rt_my_routines), c.s(R.string.rt_routines_none), c.routines(), r, r, icon = SearchIcon.PAGE),
+            // Phone notifications on the watch are routines: the hit opens the Routines tab, where their idea is.
+            entry("routines/phone_notifications", c.s(R.string.rt_sg_phone), c.s(R.string.rt_sg_phone_about), c.routines(), r, r, block = "routines/mine",
+                icon = SearchIcon.PAGE, words = listOf(c.s(R.string.rt_notifications))),
+        )
     }
 }
 

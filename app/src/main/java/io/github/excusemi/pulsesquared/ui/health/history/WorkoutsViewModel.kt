@@ -61,7 +61,7 @@ class WorkoutsViewModel @Inject constructor(
         val watch = key.value
         val route = runCatching { WorkoutRoutes.view(watch, w, phone, samples) }.getOrNull()
         if (log) AppLog.log(LogSource.Workouts, "Workout route: ${phone.size} phone positions in its time, route parts: phone=${route?.phoneRoute?.size ?: 0} watch=${route?.watchRoute?.size ?: 0}")
-        return WorkoutDetail(w, dao.lapsOf(w.startMs, w.sport), samples, route)
+        return WorkoutDetail(w, dao.lapsOf(w.startMs, w.sport), samples, route, dao.minuteLapsOf(w.startMs, w.sport))
     }
 
     private fun saveFor(site: UploadSite, list: List<WorkoutRow>) {
@@ -78,7 +78,7 @@ class WorkoutsViewModel @Inject constructor(
                 UploadNote(site, files.size, folder)
             }.getOrElse {
                 AppLog.log(LogSource.Workouts, "Save for ${site.folder}: failed: ${it.javaClass.simpleName} ${it.message}")
-                UploadNote(site, 0, "", failed = it.message ?: it.javaClass.simpleName)
+                UploadNote(site, 0, "", failed = SaveFailure.of(it))
             }
             _ui.update { it.copy(busy = false, uploadNote = note, selection = if (note.failed == null) null else it.selection) }
             if (note.failed == null) {
@@ -122,6 +122,12 @@ class WorkoutsViewModel @Inject constructor(
         }
     }
 
+    /** The clock for "this month" and "the last 30 days" (a test seam). */
+    internal var clock: () -> Long = System::currentTimeMillis
+
+    /** The tab shows again: "this month" and "the last 30 days" are counted from now, not from when the tab was made. */
+    fun resumed() = _ui.update { it.copy(nowMs = clock(), zone = java.time.ZoneId.systemDefault()) }
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             WorkoutUploadMarks.flow(context).collect { m -> if (m != null) _ui.update { it.copy(saved = m) } }
@@ -134,7 +140,7 @@ class WorkoutsViewModel @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.IO) {
             key.flatMapLatest { ShownHistory.dao(context, it).watchWorkouts() }.collect { list ->
-                _ui.update { it.copy(workouts = list, loaded = true) }
+                _ui.update { it.copy(workouts = list, loaded = true, nowMs = clock()) }
                 // The newest workout's samples and route for the tab's first card.
                 val newest = list.firstOrNull()
                 if (newest != null && _ui.value.last?.workout != newest) {

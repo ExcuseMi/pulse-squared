@@ -70,8 +70,8 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
             initial = io.github.excusemi.pulsesquared.ui.activity.ActivityFilter(io.github.excusemi.pulsesquared.ui.activity.ActivityKind.ROUTINES))
     }
 
-    private fun page(r: io.github.excusemi.pulsesquared.routine.model.Routine, runs: Boolean = true) = @androidx.compose.runtime.Composable {
-        val env = f.env
+    private fun page(r: io.github.excusemi.pulsesquared.routine.model.Routine, runs: Boolean = true, access: Boolean = true) = @androidx.compose.runtime.Composable {
+        val env = f.env(access)
         RoutinePageContent(RoutinePageUi(r, RoutineHealth.of(r, env.catalog, env.refs), if (r.id == "rcal") now + 42 * 60_000 else null, if (runs) listOf(f.run(now), f.held(now)) else emptyList(), now = now), env)
     }
 
@@ -84,9 +84,21 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
         val res = androidx.compose.ui.platform.LocalContext.current.resources
         SwScreen("", scroll = false) {
             SuggestionsList(res.getString(io.github.excusemi.pulsesquared.R.string.rp_ideas_for, if (res.configuration.locales[0].language == "nl") "Weer" else "Weather"),
-                env.catalog.suggestions().filter { it.key.startsWith("js:weather/") }, emptySet(), RoutineSay(res, true, f.patterns)) {}
+                env.catalog.suggestions().filter { it.key.startsWith("js:weather/") }, emptySet(), RoutineSay(res, true, f.patterns), {})
         }
     }
+
+    // The app's ideas with the row to the plugins' ones under the search.
+    private fun appIdeas() = @androidx.compose.runtime.Composable {
+        val env = f.env
+        val res = androidx.compose.ui.platform.LocalContext.current.resources
+        SwScreen("", scroll = false) {
+            SuggestionsList(res.getString(io.github.excusemi.pulsesquared.R.string.rp_ideas_title), env.catalog.suggestions().filter { it.key.startsWith("app:") }, emptySet(),
+                RoutineSay(res, true, f.patterns), {}, plugins = { io.github.excusemi.pulsesquared.ui.routine.IdeasFromPlugins {} })
+        }
+    }
+    @Test fun ideasWithPlugins() = snap("routines_v2_ideas_plugins", false, content = appIdeas())
+    @Test @Config(qualifiers = "+nl") fun ideasWithPluginsNl() = snap("routines_v2_ideas_plugins_nl", false, content = appIdeas())
 
     private val textTag = io.github.excusemi.pulsesquared.ui.routine.routineChipTag(io.github.excusemi.pulsesquared.ui.routine.ArgPath(io.github.excusemi.pulsesquared.routine.model.Part.Step("s1"), "text"))
 
@@ -108,12 +120,9 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun phoneAppsNl() = snap("routines_v2_phone_nl", false, content = page(f.phone, runs = false))
     @Test fun appFilter() = screen("routines_v2_app_filter", io.github.excusemi.pulsesquared.ui.routine.appChipTag("org.signal"), content = page(f.phone, runs = false))
     @Test @Config(qualifiers = "+nl") fun appFilterNl() = screen("routines_v2_app_filter_nl", io.github.excusemi.pulsesquared.ui.routine.appChipTag("org.signal"), content = page(f.phone, runs = false))
-    @Test fun changeTriggerMenu() = screen("routines_v2_change_menu", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
-    @Test @Config(qualifiers = "+nl") fun changeTriggerMenuNl() = screen("routines_v2_change_menu_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
-    @Test fun changeTrigger() = screen("routines_v2_change_trigger", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG,
-        io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CHANGE_TRIGGER_TAG, content = page(f.calendar, runs = false))
-    @Test @Config(qualifiers = "+nl") fun changeTriggerNl() = screen("routines_v2_change_trigger_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG,
-        io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CHANGE_TRIGGER_TAG, content = page(f.calendar, runs = false))
+    // The start's button opens "What starts the routine?" at once, with the line that the old start's values go.
+    @Test fun changeTrigger() = screen("routines_v2_change_trigger", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
+    @Test @Config(qualifiers = "+nl") fun changeTriggerNl() = screen("routines_v2_change_trigger_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_WHEN_MORE_TAG, content = page(f.calendar, runs = false))
     @Test fun textEditor() = screen("routines_v2_text_editor", textTag, content = page(f.calendar, runs = false))
     @Test @Config(qualifiers = "+nl") fun textEditorNl() = screen("routines_v2_text_editor_nl", textTag, content = page(f.calendar, runs = false))
     @Test fun logLinks() = snap("routines_v2_log", false, content = log())
@@ -122,5 +131,28 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun activityRunsNl() = snap("routines_v2_activity_nl", false, content = activity())
     @Test fun newRoutine() = screen("routines_v2_new", io.github.excusemi.pulsesquared.ui.routine.ROUTINES_NEW_TAG, content = list())
     @Test @Config(qualifiers = "+nl") fun newRoutineNl() = screen("routines_v2_new_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINES_NEW_TAG, content = list())
+    // Android's notification access off: the phone routine says it is blocked, on its page and in its row, and asks when turned on.
+    private fun listNoAccess() = @androidx.compose.runtime.Composable { RoutinesContent(RoutinesUi(nextAlarm = nextAlarm), rows = f.rows(now), env = f.env(false)) }
+    private val offPhone get() = f.phone.copy(on = false)
+    @Test fun phoneNoAccess() = snap("routines_v2_phone_no_access", false, content = page(f.phone, runs = false, access = false))
+    @Test @Config(qualifiers = "+nl") fun phoneNoAccessNl() = snap("routines_v2_phone_no_access_nl", false, content = page(f.phone, runs = false, access = false))
+    @Test fun phoneNoAccessTurnedOn() = screen("routines_v2_phone_no_access_ask", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_ON_TAG, content = page(offPhone, runs = false, access = false))
+    @Test fun routinesPageNoAccess() = snap("routines_v2_list_no_access", false, content = listNoAccess())
+    // At night: what waits for the morning, in plain words.
+    private fun listPaused() = @androidx.compose.runtime.Composable { RoutinesContent(RoutinesUi(nextAlarm = nextAlarm, pausedForNight = true), rows = f.rows(now), env = f.env) }
+    @Test fun routinesPagePaused() = snap("routines_v2_list_paused", false, content = listPaused())
+    @Test @Config(qualifiers = "+nl") fun routinesPagePausedNl() = snap("routines_v2_list_paused_nl", false, content = listPaused())
+    @Test fun unfinishedRoutine() = snap("routines_v2_unfinished", false, content = page(f.newCalendar, runs = false))
+    @Test @Config(qualifiers = "+nl") fun unfinishedRoutineNl() = snap("routines_v2_unfinished_nl", false, content = page(f.newCalendar, runs = false))
+    // Sleep detection off under a "not while asleep" condition: what that means, and a button that turns it on.
+    private fun sleepOff() = @androidx.compose.runtime.Composable {
+        val env = f.env(sourcesOff = setOf(io.github.excusemi.pulsesquared.phoneevents.PhoneSource.SLEEP))
+        androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.conditions.LocalWhenLinks provides io.github.excusemi.pulsesquared.conditions.WhenLinks(phoneEvents = {})) {
+            RoutinePageContent(RoutinePageUi(f.calendar, RoutineHealth.of(f.calendar, env.catalog, env.refs), now = now), env)
+        }
+    }
+    private val toSleepRow = { composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_SOURCE_OFF_TAG + 0).performScrollTo(); Unit }
+    @Test fun sleepOffRow() = snap("routines_v2_sleep_off", false, before = toSleepRow, content = sleepOff())
+    @Test @Config(qualifiers = "+nl") fun sleepOffRowNl() = snap("routines_v2_sleep_off_nl", false, before = toSleepRow, content = sleepOff())
     @Test fun routinesPageDark() = snap("routines_v2_list", true, content = list())
 }

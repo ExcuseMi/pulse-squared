@@ -133,7 +133,8 @@ fun DayHeartChart(t: DayTimeline, hour24: Boolean) {
     // The day's own high and low are of trusted values only; the scale holds the dimmed hours too.
     val marks = t.hrHighLow
     val dayHigh = marks?.let { t.hours[it.first].hrHigh } ?: high
-    val dayLow = marks?.let { t.hours[it.second].hrLow } ?: low
+    // The day's low as the Today tile has it ([DayTimeline.hrDayLow]).
+    val dayLow = t.hrDayLow ?: low
     val description = stringResource(R.string.today_dayline_axis_heart) + ": " + stringResource(R.string.today_dayline_desc_heart, dayLow, dayHigh)
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("today-heart-day")) {
         Readout(readout, "today-heart-hour")
@@ -347,7 +348,7 @@ private fun HeartPlot(t: DayTimeline, low: Int, high: Int, selected: Int?, onSel
         }
         // The day's highest and lowest: a small ring on the band's top and bottom at their hours.
         t.hrHighLow?.let { (hiHour, loHour) ->
-            listOf(hiHour to t.hours[hiHour].hrHigh, loHour to t.hours[loHour].hrLow).forEach { (h, v) ->
+            listOf(hiHour to t.hours[hiHour].hrHigh, loHour to t.hrDayLow).forEach { (h, v) ->
                 if (v == null) return@forEach
                 val c = Offset(cx(h), y(v))
                 drawCircle(card, 3.5.dp.toPx(), c)

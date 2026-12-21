@@ -11,7 +11,7 @@ interface RingPlayer {
     data class Started(val sound: String?, val failed: Map<String, String> = emptyMap())
 
     /** Stops what plays, then plays the first of [sounds] that can be played, else the phone's alarm tones. */
-    fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): Started
+    suspend fun start(sounds: List<String>, gentle: Boolean, full: Boolean, fadeMillis: Long): Started
 
     fun stop()
 }
@@ -24,9 +24,10 @@ interface RingPlayer {
 class WakeUpRing(private val player: RingPlayer, private val log: (String) -> Unit, private val random: Random = Random.Default) {
     /**
      * The chosen folder at the ring: its shown [name], [order], its children as read now (null: unreadable; [allowed]:
-     * its read permission is still held) and the [last] file played.
+     * its read permission is still held) and the [last] file played; [slow]: it gave no answer in time.
      */
-    data class Folder(val name: String, val order: FolderOrder, val entries: List<FolderEntry>?, val allowed: Boolean, val last: String?)
+    data class Folder(val name: String, val order: FolderOrder, val entries: List<FolderEntry>?, val allowed: Boolean, val last: String?,
+                      val slow: Boolean = false)
 
     /** The chosen sound: [folder], or [tone] (a file when [isFile]; null: the phone's alarm tone). */
     data class Sound(val tone: String?, val isFile: Boolean, val folder: Folder?, val fadeSeconds: Int)
@@ -35,7 +36,7 @@ class WakeUpRing(private val player: RingPlayer, private val log: (String) -> Un
     data class Rang(val played: Boolean, val folderFile: String?)
 
     /** Starts the phone's sound of [s]. */
-    fun start(s: WakeState.Ringing, sound: Sound): Rang {
+    suspend fun start(s: WakeState.Ringing, sound: Sound): Rang {
         // After the watch did not wake you it is loud at once; a heavy sleeper's next stretch starts at full volume and stays there.
         val gentle = s.stillInBed && s.stretch == 0
         val full = s.loud || s.stretch > 0
@@ -48,7 +49,7 @@ class WakeUpRing(private val player: RingPlayer, private val log: (String) -> Un
                     (started.failed[sound.tone] ?: "deleted or no longer allowed") + "), " +
                     if (started.sound != null) "a phone tone plays instead" else "no tone either")
             Rang(started.sound != null, null)
-        } else when (val r = FolderRing.pick(folder.entries, folder.allowed, folder.order, folder.last, random)) {
+        } else when (val r = FolderRing.pick(folder.entries, folder.allowed, folder.order, folder.last, random, folder.slow)) {
             is WakeUpFolder.Result.Failed -> {
                 log(FolderRing.problemLine(folder.name, r.problem))
                 Rang(player.start(emptyList(), gentle, full, fade).sound != null, null)

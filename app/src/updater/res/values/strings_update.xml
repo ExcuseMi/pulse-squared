@@ -9,6 +9,7 @@
     <string name="misc_updates">Updates</string>
     <string name="update_checking">Checking...</string>
     <string name="update_no_channel">No update channel set</string>
+    <string name="update_local_build">Local build: no updates</string>
     <string name="update_up_to_date">Up to date (%1$s)</string>
     <string name="update_ready">Update %1$s ready</string>
     <string name="update_refused">Update refused: %1$s (%2$s)</string>

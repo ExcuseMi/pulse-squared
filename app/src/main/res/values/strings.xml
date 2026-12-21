@@ -17,6 +17,8 @@
     <string name="disconnected_due_to_inactivity">Disconnected due to inactivity.</string>
     <string name="link_reconnecting">Reconnecting to the watch…</string>
     <string name="link_lost">Watch disconnected</string>
+    <string name="find_phone_stop">Stop ringing</string>
+    <string name="find_phone_stopped">Stopped. The phone no longer rings.</string>
     <string name="when_found_lift_phone_to_stop_ringing">When found, lift phone to stop ringing</string>
     <string name="unable_to_get_default_sound_uri">Unable to get default sound URI</string>
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, your device does not support Bluetooth. Exiting…</string>
@@ -42,11 +44,24 @@
     <string name="value_missing">%1$s: not measured yet</string>
     <string name="no_value_yet">Not measured yet</string>
     <string name="how_question">How?</string>
+    <string name="why_question">Why?</string>
     <string name="this_value">This value</string>
     <string name="open_setting">Open %1$s</string>
     <string name="off">Off</string>
     <string name="minutes_short">%1$d min</string>
     <string name="minutes_field">Minutes</string>
+    <string name="minutes_hours_field">Hours</string>
+    <string name="minutes_unit_h">h</string>
+    <string name="minutes_unit_min">min</string>
+    <string name="minutes_err_hours">Hours 0 to 23</string>
+    <string name="minutes_err_minutes">Minutes 0 to 59</string>
+    <string name="minutes_days_field">Days</string>
+    <string name="minutes_unit_d">d</string>
+    <plurals name="minutes_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="range_text">%1$s to %2$s</string>
     <string name="minutes_add">Add</string>
     <string name="minutes_other">Other</string>
     <string name="minutes_remove">Remove %1$s</string>
@@ -86,7 +101,7 @@
     <string name="plugins">Plugins</string>
     <string name="plugins_on">%1$d on</string>
     <string name="phone_events">Places and phone</string>
-    <string name="phone_events_line">Home and areas, driving, asleep, Do Not Disturb, charging</string>
+    <string name="phone_events_line">Home and places, driving, asleep, Do Not Disturb, charging</string>
     <string name="about">About</string>
 
     <!-- The settings catalog (CatalogText keys; TranslationsTest checks them against the catalog's English) -->
@@ -94,13 +109,13 @@
     <string name="catalog_cat_watch_subtitle">Light, units and time</string>
     <string name="catalog_sec_watch_light_title">Light</string>
     <string name="catalog_set_auto_light_title">Auto light</string>
-    <string name="catalog_set_auto_light_subtitle">Light on when you turn the watch to look at it</string>
+    <string name="catalog_set_auto_light_subtitle">Light on when you turn to look</string>
     <string name="catalog_set_light_duration_title">Light duration</string>
     <string name="catalog_set_light_duration_subtitle">How long the light stays on</string>
     <string name="catalog_opt_light_duration_short">Short</string>
     <string name="catalog_opt_light_duration_long">Long</string>
     <string name="catalog_set_classic_auto_light_title">Auto light</string>
-    <string name="catalog_set_classic_auto_light_subtitle">Light on when you turn the watch to look at it</string>
+    <string name="catalog_set_classic_auto_light_subtitle">Light on when you turn to look</string>
     <string name="catalog_set_classic_light_duration_title">Light duration</string>
     <string name="catalog_set_classic_light_duration_subtitle">How long the light stays on</string>
     <string name="catalog_opt_classic_light_duration_2s">Short</string>
@@ -251,6 +266,7 @@
     <string name="catalog_set_smart_alarm_title">Smart alarm</string>
     <string name="catalog_set_smart_alarm_subtitle">Wakes you in light sleep before the time</string>
     <string name="catalog_set_smart_alarm_time_title">Time</string>
+    <string name="catalog_set_smart_alarm_time_event_title">Smart alarm time</string>
     <string name="catalog_set_smart_alarm_time_subtitle">The latest time it wakes you</string>
     <string name="catalog_reason_the_smart_alarm_is_off">The smart alarm is off</string>
     <string name="catalog_set_smart_alarm_window_min_title">Smart alarm range</string>
@@ -288,7 +304,7 @@
     <string name="catalog_opt_notification_off_at_night_except_night">At night</string>
     <string name="catalog_opt_notification_off_at_night_except_training_or_night">During training and at night</string>
     <string name="catalog_opt_notification_off_at_night_off">Always (notifications off)</string>
-    <string name="catalog_sec_notifications_how_note">Night is the watch\'s sleep recording hours: Night starts to Night ends, on the Sleep page.</string>
+    <string name="catalog_sec_notifications_how_note">Night is the watch\'s sleep recording hours, set on the Sleep page.</string>
     <string name="catalog_reason_connect_the_watch_to_change_this">Connect the watch to change this</string>
     <string name="catalog_reason_the_watch_is_sending_health_data_try_again_in_a">The watch is sending health data; try again in a minute</string>
     <string name="catalog_reason_read_from_the_watch_not_changed_here">Read from the watch, not changed here</string>
@@ -334,6 +350,7 @@
     <string name="data_import">Restore</string>
     <string name="data_import_line">From a file made with \"Back up\"</string>
     <string name="data_exported">Backed up. Passwords, tokens and webhook addresses are not in the file.</string>
+    <string name="data_exported_routines_sensitive">The routines\' message recipients (phone numbers, e-mail addresses, chat ids) and web links with keys are in the file, so their steps keep working. Share this file with care.</string>
     <string name="data_failed">That did not work (%1$s).</string>
     <string name="data_import_newer">This file comes from a newer Pulse Squared (format %1$d). Update the app, then import it again.</string>
     <string name="data_import_not_ours">This is not a Pulse Squared backup, or the file is damaged.</string>
@@ -367,6 +384,19 @@
         <item quantity="one">%1$d food entry, added to the ones here</item>
         <item quantity="other">%1$d food entries, added to the ones here</item>
     </plurals>
+    <plurals name="data_import_routines">
+        <item quantity="one">%1$d routine. It takes the place of the routines on this phone (now %2$d).</item>
+        <item quantity="other">%1$d routines. They take the place of the routines on this phone (now %2$d).</item>
+    </plurals>
+    <plurals name="data_import_routines_unread">
+        <item quantity="one">%1$d routine in the file cannot be read and is left out.</item>
+        <item quantity="other">%1$d routines in the file cannot be read and are left out.</item>
+    </plurals>
+    <plurals name="data_import_routines_kept">
+        <item quantity="one">The file\'s %1$d routine is of another format and cannot be read: the routines on this phone stay as they are.</item>
+        <item quantity="other">The file\'s %1$d routines are of another format and cannot be read: the routines on this phone stay as they are.</item>
+    </plurals>
+    <string name="data_import_routines_sensitive">The routines hold message recipients (phone numbers, e-mail addresses, chat ids) or web links with keys. They come along so the steps keep working; share this file with care.</string>
     <string name="data_import_reenter">Enter again after the import: %1$s</string>
     <string name="data_merge">Merge</string>
     <string name="data_replace">Replace</string>
@@ -405,7 +435,6 @@
     <string name="hr_sensor_line_workouts">Sleep score without heart rate or recovery, alarm by steps; least battery</string>
     <string name="hr_sensor_line_off">The watch does not measure your heart rate, also not in workouts</string>
     <string name="hr_sensor_missed">Tonight without heart rate: the watch was not reached in time</string>
-    <string name="work_reading">Reading %1$s…</string>
     <string name="work_saving">Saving %1$s…</string>
     <string name="work_saving_changes">Saving changes…</string>
     <string name="work_not_saved">Not saved: %1$s</string>
@@ -415,15 +444,16 @@
     <string name="load_loading_history">Loading history…</string>
     <!-- A long list to pick from: its search field. -->
     <string name="picker_search">Search</string>
-    <string name="picker_none">Nothing matches</string>
+    <string name="picker_none">Nothing found. Try another word or clear the search.</string>
     <string name="picker_selected">Chosen</string>
     <string name="catalog_set_phone_almanac_location_title">Sunrise and sunset here</string>
     <string name="catalog_set_phone_almanac_location_subtitle">Sends the phone\'s place at each time sync, for sunrise and sunset on the watch</string>
     <string name="catalog_sec_health_running_title">Running goal per month</string>
     <string name="catalog_sec_health_running_note">0 means no goal. The watch shows the month\'s progress on its face.</string>
     <string name="catalog_set_monthly_run_km_title">Distance</string>
-    <string name="catalog_set_monthly_run_km_subtitle">Kilometres to run each month</string>
+    <string name="catalog_set_monthly_run_km_subtitle">To run each month, in km on the watch</string>
     <string name="catalog_set_monthly_run_hours_title">Time</string>
+    <string name="catalog_set_monthly_run_hours_event_title">Running time goal</string>
     <string name="catalog_set_monthly_run_hours_subtitle">Hours to run each month</string>
     <string name="catalog_unit_km">km</string>
     <string name="catalog_unit_h">h</string>
@@ -446,4 +476,7 @@
     <string name="location_off_title">Location is off</string>
     <string name="location_off_text">Android needs Location turned on to find the watch over Bluetooth. This app does not use your location. Android asks for it.</string>
     <string name="location_off_open">Open settings</string>
+    <string name="picker_done">Done</string>
+    <string name="data_full_password_gone">Nothing was saved: the app was closed while the file was picked. Start the full backup again.</string>
+    <string name="catalog_set_monthly_run_km_event_title">Running distance goal</string>
 </resources>

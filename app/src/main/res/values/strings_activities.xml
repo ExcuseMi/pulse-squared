@@ -12,9 +12,12 @@
     <string name="activities_heart_rate">Heart rate</string>
     <string name="activities_pace">Pace</string>
     <string name="activities_speed">Speed</string>
+    <string name="activities_lap_details">Show the lap\'s values</string>
     <string name="activities_lap_lines">The vertical lines mark the end of each lap.</string>
     <string name="activities_pause_bands">The light bands mark when the workout was paused.</string>
     <string name="activities_laps">Laps</string>
+    <string name="activities_minute_laps">Laps per minute</string>
+    <string name="workout_values_may_be_off">Values may be off: how the watch stores this sport is not known.</string>
     <string name="activities_lap_manual">%1$d manual</string>
     <string name="activities_live_title">Active workout</string>
     <string name="activities_live_waiting">Waiting for GPS</string>
@@ -45,12 +48,18 @@
         <item quantity="one">%1$d file is in %2$s. Choose it on %3$s\'s upload page.</item>
         <item quantity="other">%1$d files are in %2$s. Choose them on %3$s\'s upload page.</item>
     </plurals>
-    <string name="workout_save_failed">The files could not be written: %1$s</string>
+    <string name="workout_save_failed_space">The files could not be written: the phone\'s storage is full.</string>
+    <string name="workout_save_failed_folder">The files could not be written to the Download folder.</string>
+    <string name="workout_save_failed_other">The files could not be made. The App log has the details.</string>
     <string name="workout_share">Share</string>
     <string name="workout_as_file">As a file</string>
     <plurals name="activities_all_laps">
         <item quantity="one">All %1$d lap</item>
         <item quantity="other">All %1$d laps</item>
+    </plurals>
+    <plurals name="activities_all_minute_laps">
+        <item quantity="one">All %1$d lap per minute</item>
+        <item quantity="other">All %1$d laps per minute</item>
     </plurals>
     <string name="workout_more">More figures</string>
     <string name="workout_from_watch">From the watch</string>

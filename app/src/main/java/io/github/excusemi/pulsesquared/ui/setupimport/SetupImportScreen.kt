@@ -94,7 +94,7 @@ object SetupWords {
             SetupRowUi(c.id, res.getString(if (c.isNew) R.string.si_new_routine else R.string.si_change, c.routine.name),
                 res.getString(R.string.si_line_sets, names) + " · " + res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off))
         }
-        is SetupChange.RoutineChange -> SetupRowUi(c.id, res.getString(if (c.isNew) R.string.si_new_routine else R.string.si_change, c.routine.name ?: c.routine.trigger.key),
+        is SetupChange.RoutineChange -> SetupRowUi(c.id, res.getString(if (c.isNew) R.string.si_new_routine else R.string.si_change, c.routine.name ?: res.getString(R.string.si_unnamed_routine)),
             res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off),
             c.unmatched.takeIf { it.isNotEmpty() }?.let { u -> res.getString(R.string.si_unmatched, u.joinToString(", ") { it.label.ifBlank { it.id } }) })
         is SetupChange.AlertPatterns -> SetupRowUi(c.id, res.getString(R.string.si_change, res.getString(R.string.bz_title)),

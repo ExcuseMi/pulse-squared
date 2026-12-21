@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -36,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -108,6 +112,14 @@ data class WorldTimeUi(
     /** The names shown were kept from an earlier read. */
     val stale: Boolean get() = names != null && !fresh
 
+    /** The same page at [ms] in the phone's zone [zone]: the city times, the home offset and the "read at" note follow now. */
+    fun at(ms: Long, zone: String = ZoneId.systemDefault().id): WorldTimeUi = copy(nowMs = ms, homeZone = zone)
+
+    companion object {
+        /** Milliseconds from [ms] to the start of the next minute (at least 1). */
+        fun toNextMinute(ms: Long): Long = 60_000L - Math.floorMod(ms, 60_000L)
+    }
+
     /** The cities the watch shows, a waiting pick in its slot ("Tokyo, London"); "" for none; null when never read and none waits. */
     fun citiesLine(zones: WorldZones, locale: Locale): String? {
         if (names == null && waiting.isEmpty()) return null
@@ -153,19 +165,33 @@ class WorldTimeViewModel @Inject constructor(
 
     private fun waiting(): List<WorldCity> = waitingCities(context)
 
+    /** Now and the phone's zone again: a kept page shows the time of now, not of when it was opened. */
+    fun tick() = _ui.update { it.at(System.currentTimeMillis()) }
+
     fun open(name: String, connected: Boolean) {
+        tick()
         _ui.update { it.copy(slots = WorldTime.slots(name), checked = WorldTime.checked(name), model = name, connected = connected, shortLink = io.github.excusemi.pulsesquared.watchkept.ShortLink.of(name), waiting = waiting()) }
         kept()
         if (connected && _ui.value.slots > 0) refresh()
         viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting()) } } } }
     }
 
-    fun refresh() = viewModelScope.launch {
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
+    private var readJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Reads again; nothing new while a read runs (the page's open, its refresh, a read given up earlier): that read is
+     * returned. On the watch's way back after its setup of the link, and only while the page shows (else once it does).
+     */
+    fun refresh(): kotlinx.coroutines.Job = readJob?.takeIf { it.isActive } ?: viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
         _ui.update { it.copy(reading = true) }
+        if (!reads.ready { refresh() }) { _ui.update { it.copy(reading = false) }; return@launch }
         val names = WorldTime.readBack(context, api)
         kept()
-        _ui.update { it.copy(reading = false, fresh = names.isNotEmpty() || it.fresh) }
-    }
+        _ui.update { it.copy(reading = false, fresh = names.isNotEmpty() || it.fresh).at(System.currentTimeMillis()) }
+    }.also { readJob = it; it.start() }
 
     /** [choice] for [slot]: written now when the watch is there, else it waits for it. */
     fun pick(slot: Int, choice: ZoneChoice) = viewModelScope.launch {
@@ -188,6 +214,7 @@ class WorldTimeViewModel @Inject constructor(
             else -> WriteOutcome.Failed(written.detail.orEmpty())
         }
         kept()
+        tick()
         _ui.update {
             it.copy(
                 waiting = waiting(),
@@ -211,7 +238,15 @@ class WorldTimeViewModel @Inject constructor(
 @Composable
 fun WorldTimeScreen(watchName: String, onBack: () -> Unit, vm: WorldTimeViewModel = hiltViewModel()) {
     val connected = LocalWatchConnected.current
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(vm.reads)
     LaunchedEffect(watchName, connected) { vm.open(watchName, connected) }
+    // The times tick while the page is shown: once a minute, on the minute.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(WorldTimeUi.toNextMinute(System.currentTimeMillis()))
+            vm.tick()
+        }
+    }
     val ui by vm.ui.collectAsState()
     WorldTimePage(ui, onBack = onBack, onPick = vm::pick, onCancel = vm::cancel, onRefresh = vm::refresh)
 }
@@ -246,10 +281,7 @@ fun WorldTimePage(
         save = ui.save, saveLabel = stringResource(R.string.work_saving, stringResource(R.string.worldtime_cities))) {
         io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ it == WorldTime.QUEUE_ID })
         val home = zones.choice(ui.homeZone, locale)
-        GroupCard(Modifier.testTag("worldtime-home"), rows = listOf {
-            SwListRow(stringResource(R.string.worldtime_home), subtitle = stringResource(R.string.worldtime_home_follows,
-                "${home.city} (${WorldZones.offsetText(ui.homeZone, Instant.ofEpochMilli(ui.nowMs))})"), icon = Icons.Filled.Home)
-        })
+        HomeClock(ui, home)
         SectionLabel(stringResource(R.string.worldtime_cities))
         if (ui.slots == 0) {
             InfoNote(stringResource(R.string.worldtime_read_only))
@@ -273,31 +305,72 @@ fun WorldTimePage(
     }
 }
 
-/** One world city: "City 2", the city and the time there; kept values in the stale ink with the small clock. */
+/**
+ * The home city as the page's big clock: the time there now, the hours in ink over the minutes in the accent, the date
+ * beside them; under it the city large, its zone and offset small, and that it follows the phone's time zone.
+ */
+@Composable
+private fun HomeClock(ui: WorldTimeUi, home: ZoneChoice) {
+    val locale = LocalConfiguration.current.locales[0]
+    val instant = Instant.ofEpochMilli(ui.nowMs)
+    val now = instant.atZone(runCatching { ZoneId.of(ui.homeZone) }.getOrDefault(ZoneId.systemDefault()))
+    val h24 = hour24()
+    val hours = if (h24) "%02d".format(Locale.ROOT, now.hour) else "%02d".format(Locale.ROOT, (now.hour + 11) % 12 + 1)
+    val offset = WorldZones.offsetText(ui.homeZone, instant)
+    io.github.excusemi.pulsesquared.ui.design.SwCard(Modifier.testTag("worldtime-home"), padding = 20.dp) {
+        SectionLabel(stringResource(R.string.worldtime_home))
+        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top) {
+            // Read as one time by a screen reader, not as two numbers.
+            val spoken = ClockText.time(now.hour, now.minute, h24, locale)
+            Column(Modifier.testTag("worldtime-clock").clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Each line as tall as its digits: the font's own room above and below would push the two apart.
+                val digits = with(androidx.compose.ui.platform.LocalDensity.current) { (SwType.clock.fontSize * 0.78f).toDp() }
+                val line = Modifier.height(digits).wrapContentHeight(Alignment.CenterVertically, unbounded = true)
+                Text(hours, style = SwType.clock, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = line)
+                Text("%02d".format(Locale.ROOT, now.minute), style = SwType.clock, color = MaterialTheme.colorScheme.primary, maxLines = 1, modifier = line)
+            }
+            Spacer(Modifier.width(20.dp))
+            Column(Modifier.padding(top = 2.dp)) {
+                Text(now.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH)).replace(".", ""),
+                    style = MaterialTheme.typography.titleLarge)
+                if (!h24) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("a", locale)), style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text(home.city, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
+        Text(ui.homeZone.replace('_', ' ') + "  ·  " + offset, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.worldtime_home_follows, "${home.city} ($offset)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** One world city: "City 2", the city large with its zone and offset small, the time there big at the end; kept values in the stale ink with the small clock. */
 @Composable
 private fun SlotRow(r: WorldTimeUi.Row, ui: WorldTimeUi, onClick: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val stale = ui.stale && !r.waits
+    val instant = Instant.ofEpochMilli(ui.nowMs)
     val time = r.zone?.let { z ->
-        runCatching { Instant.ofEpochMilli(ui.nowMs).atZone(ZoneId.of(z)) }.getOrNull()?.let { ClockText.time(it.hour, it.minute, hour24(), locale) }
+        runCatching { instant.atZone(ZoneId.of(z)) }.getOrNull()?.let { ClockText.time(it.hour, it.minute, hour24(), locale) }
     }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Space.inner, vertical = 10.dp).testTag("worldtime-slot:${r.slot}"),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Space.inner, vertical = 14.dp).testTag("worldtime-slot:${r.slot}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.worldtime_slot, r.slot), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.worldtime_slot, r.slot), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             StaleInk(stale) {
-                Text(r.name ?: stringResource(R.string.worldtime_empty), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(r.name ?: stringResource(R.string.worldtime_empty), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (r.name == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
             }
+            if (r.zone != null && time != null) Text(r.zone.replace('_', ' ') + "  ·  " + WorldZones.offsetText(r.zone, instant), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (r.waits) Text(stringResource(R.string.worldtime_waits), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("worldtime-waits:${r.slot}"))
         }
         if (time != null) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(12.dp))
             if (stale) { StaleMark(); Spacer(Modifier.width(6.dp)) }
-            StaleInk(stale) { Text(time, style = SwType.value, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
+            StaleInk(stale) { Text(time, style = SwType.time, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
         }
     }
 }

@@ -6,16 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistoryExportTest {
-    private val days = listOf(DayRow("2026-11-20", steps = 5000, kcal = 310), DayRow("2026-11-21"))
+    private val days = listOf(DayRow("2026-11-20", steps = 5000, kcal = 310, stepGoal = 8000), DayRow("2026-11-21"))
     private val hours = listOf(HourRow("2026-11-20", 8, steps = 800))
     private val nights = listOf(NightRow("2026-11-20", score = 82, stages = "2026-11-20T00:10:00,light\n2026-11-20T01:00:00,deep"))
 
     @Test fun csvHasThreeTablesAndGapsAreEmptyCells() {
         val lines = HistoryExport.csv(days, hours, nights).lines()
         assertEquals("# days", lines[0])
-        assertEquals("date,steps,distance_m,kcal,active_min,walk_sec,run_sec,cycle_sec,other_sec,hr_rest,hr_min,hr_max,spo2,stairs_up,stairs_down,cardio_ratio,cardio_strain,cardio_tolerance,cardio_feedback,step_reminders", lines[1])
-        assertEquals("2026-11-20,5000,,310,,,,,,,,,,,,,,,,", lines[2])
-        assertEquals("2026-11-21,,,,,,,,,,,,,,,,,,,", lines[3])
+        assertEquals("date,steps,step_goal,distance_m,kcal,active_min,walk_sec,run_sec,cycle_sec,other_sec,hr_rest,hr_min,hr_max,spo2,stairs_up,stairs_down,cardio_ratio,cardio_strain,cardio_tolerance,cardio_feedback,step_reminders", lines[1])
+        assertEquals("2026-11-20,5000,8000,,310,,,,,,,,,,,,,,,,", lines[2])
+        assertEquals("2026-11-21,,,,,,,,,,,,,,,,,,,,", lines[3])
         assertEquals("", lines[4])
         assertEquals("# hours", lines[5])
         assertEquals("date,hour,steps,hr,kcal", lines[6])

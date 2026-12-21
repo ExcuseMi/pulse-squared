@@ -109,8 +109,8 @@ class SessionWorkOncePerWatchTest {
         connect(m, devB, "GBX-H5600")
         OpenedWatch.open(a)
         m.onRunActionsRequested(b)
-        verify(exactly = 1) { actions.runActionsForActionButton(any(), b, any()) }
-        verify(exactly = 0) { actions.runActionsForActionButton(any(), a, any()) }
+        verify(exactly = 1) { actions.runActionsForActionButton(any(), b, any(), any()) }
+        verify(exactly = 0) { actions.runActionsForActionButton(any(), a, any(), any()) }
     }
 
     @Test fun oneWatchsSessionRunsItOnceAsBefore() = runTest(dispatcher) {

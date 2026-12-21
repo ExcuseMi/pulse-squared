@@ -20,13 +20,63 @@ object OpenedWatch {
     /** The watch opened instead of one that is not supported (another paired, supported one); null: none. */
     @Volatile var fallback: () -> String? = { null }
 
-    /** Opens [address]'s screens; a watch that is not supported opens the [fallback] instead, or nothing. */
-    fun open(address: String) {
+    /** The watch opened last, kept over a restart: [remember] stores it, [last] reads it; the app sets both. */
+    /** Its key in the app's store. */
+    const val KEY_LAST = "opened_watch_last"
+
+    @Volatile var remember: (String) -> Unit = {}
+    @Volatile var last: () -> String? = { null }
+
+    /** The paired watches' addresses; the app sets it. */
+    @Volatile var paired: () -> List<String> = { emptyList() }
+
+    /**
+     * Opens [address]'s screens; a watch that is not supported opens the [fallback] instead, or nothing. Only a
+     * person's own open ([byPerson]: a tap on its card, a pairing) is kept as the watch opened [last]; a sync watch's
+     * held visit and the app's own opens are not.
+     */
+    fun open(address: String, byPerson: Boolean = false) {
         _address.value = if (supported(address.uppercase())) address.uppercase() else fallback()?.uppercase()
+        if (byPerson) {
+            startPin = null
+            _address.value?.let { a -> runCatching { remember(a) } }
+        }
         listener?.invoke()
     }
 
+    /**
+     * The watch [openAtStart] opened, until the screen state takes it as its own auto-open ([takeStartPin]): released
+     * like that one once another watch is active and this one is not.
+     */
+    @Volatile private var startPin: String? = null
+
+    /** The watch [openAtStart] opened while [opened] still shows it, once; null otherwise. */
+    fun takeStartPin(opened: String?): String? {
+        val pin = startPin ?: return null
+        startPin = null
+        return pin.takeIf { OpenOnConnect.sameAddress(opened, it) }
+    }
+
+    /**
+     * The app shown at its start with no watch opened and none connected ([anyReady] false): the watch
+     * opened last opens on its stored data (one paired watch: that one), not the watch list. Several watches and none
+     * opened before: the list, as before. It is the app's own open: let go when another watch becomes active.
+     */
+    fun openAtStart(anyReady: Boolean) {
+        if (_address.value != null || anyReady) return
+        val pick = runCatching { startPick(last(), paired(), supported) }.getOrNull() ?: return
+        open(pick)
+        startPin = _address.value
+    }
+
+    /** The watch [openAtStart] opens: [last] while it is still paired and supported, else the only supported one. Pure. */
+    fun startPick(last: String?, paired: List<String>, supported: (String) -> Boolean): String? {
+        val usable = paired.map { it.uppercase() }.filter(supported)
+        return last?.uppercase()?.takeIf { it in usable } ?: usable.singleOrNull()
+    }
+
     fun close() {
+        startPin = null
         _address.value = null
         listener?.invoke()
     }

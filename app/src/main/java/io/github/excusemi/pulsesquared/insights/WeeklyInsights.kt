@@ -63,6 +63,10 @@ object WeeklyInsights {
     const val NIGHT_MIN = 30
     const val MAX_ITEMS = 2
 
+    /** A kept week's [row] with the items of [result], the week worked out again; [row] as it was when that gives too little. The send time stays. Pure. */
+    fun refreshed(row: WeekRow, result: WeekResult): WeekRow =
+        (result as? WeekResult.Changes)?.let { row.copy(items = WeekCodec.encode(it.items)) } ?: row
+
     fun stepsThreshold(before: Int): Int = maxOf(1000, (before * 0.15).roundToInt())
 
     /** [monday]: the first day of the week after the week to tell about (a Monday or the region's first day). */
@@ -75,7 +79,8 @@ object WeeklyInsights {
         val byEvening = io.github.excusemi.pulsesquared.history.NightEvening.byEvening(Readiness.mainNights(nights).values)
         val nightsLast = byEvening.filterKeys { inWeek(it, last) }
         val nightsPrev = byEvening.filterKeys { inWeek(it, prev) }
-        val dayRows = days.mapNotNull { d -> runCatching { LocalDate.parse(d.date) }.getOrNull()?.let { it to d } }
+        // A day's resting heart rate far from the days around it is left out ([io.github.excusemi.pulsesquared.history.RestHr]).
+        val dayRows = io.github.excusemi.pulsesquared.history.RestHr.cleaned(days).mapNotNull { d -> runCatching { LocalDate.parse(d.date) }.getOrNull()?.let { it to d } }
         val daysLast = dayRows.filter { inWeek(it.first, last) }.map { it.second }
         val daysPrev = dayRows.filter { inWeek(it.first, prev) }.map { it.second }
 

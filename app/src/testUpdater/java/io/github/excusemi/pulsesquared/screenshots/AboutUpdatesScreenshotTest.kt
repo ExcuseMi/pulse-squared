@@ -57,14 +57,14 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
         englishOnly()
         composeRule.setContent { aboutWhatsNew() }
         fun top(m: androidx.compose.ui.test.SemanticsNodeInteraction) = m.fetchSemanticsNode().positionInRoot.y
-        val from = if (io.github.excusemi.pulsesquared.flavor.Flavor.NAME == "github") "From GitHub releases of this app" else "From the testing channel of this app"
+        val from = if (io.github.excusemi.pulsesquared.flavor.Flavor.NAME == "github") "From GitHub releases of this app" else "From the testing pre-release of this app on GitHub"
         val ys = listOf(
             top(composeRule.onNodeWithText("VERSION")),
             top(composeRule.onNodeWithText("App version")),
             top(composeRule.onNodeWithText("Check for updates")),
             top(composeRule.onNodeWithText("Install update 0.1.9")),
             top(composeRule.onNodeWithText(from)),
-            top(composeRule.onNodeWithTag("about-details")),
+            top(composeRule.onNodeWithTag("about-library")),
             top(composeRule.onNodeWithText("WATCHES")),
         )
         org.junit.Assert.assertEquals(ys.sorted(), ys)
@@ -116,7 +116,7 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText("Update channel").assertDoesNotExist()
         composeRule.onNodeWithText("Check for updates").assertExists()
         // Where updates come from, per build.
-        val from = if (io.github.excusemi.pulsesquared.flavor.Flavor.NAME == "github") "From GitHub releases of this app" else "From the testing channel of this app"
+        val from = if (io.github.excusemi.pulsesquared.flavor.Flavor.NAME == "github") "From GitHub releases of this app" else "From the testing pre-release of this app on GitHub"
         composeRule.onNodeWithText(from).assertExists()
     }
 

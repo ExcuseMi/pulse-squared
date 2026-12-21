@@ -13,6 +13,7 @@
     <string name="wr_leave">Laat zoals het is</string>
     <string name="wr_leave_row">Laat %1$s zoals het is</string>
     <string name="wr_now">Nu: %1$s</string>
+    <string name="wr_now_no_rule">geen regel geldt</string>
     <string name="wr_now_off">Uit: er wordt nu niets gezet</string>
     <string name="wr_now_nothing">Zet nu niets</string>
     <string name="wr_last">Laatst: %1$s</string>
@@ -57,4 +58,9 @@
     <string name="wr_rule_then">Dan</string>
     <string name="wr_rule_more">Nog een instelling</string>
     <string name="wr_rule_remove">Regel verwijderen</string>
+    <string name="choice_not_between">Niet tussen %1$d en %2$d: kies een andere waarde.</string>
+    <string name="choice_not_offered">Niet een van de keuzes: kies een andere waarde.</string>
+    <string name="wr_rule_empty">Nog geen voorwaarde: deze regel doet nog niets</string>
+    <string name="wr_rule_remove_ask">Deze regel verwijderen?</string>
+    <string name="wr_rule_remove_body">De voorwaarden en waarden van deze regel gaan mee.</string>
 </resources>

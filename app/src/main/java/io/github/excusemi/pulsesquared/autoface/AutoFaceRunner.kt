@@ -376,12 +376,19 @@ object AutoFaceRunner {
             val base = runCatching { io.github.excusemi.pulsesquared.conditions.LiveConditions(context, SmartAlarmRunner.live.orEmpty()).snapshot() }
                 .getOrElse { io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot(java.time.LocalDateTime.now()) }
             val skip = routine(context)?.waiting.orEmpty()
-            val plan = FaceRulesPlan.step(rules, before, input, zone, base, Capabilities.TIDE_FACE in caps, skip = skip)
+            // A sleep of this night known to the phone (ThisNight, as the routines' "after waking up" reads it: segments
+            // too, the night window first, no nap by day), or the wake-up alarm stopped since 05:00. Awake all night: none.
+            val slept = Events.events.value.let { ev ->
+                io.github.excusemi.pulsesquared.conditions.ThisNight.slept(io.github.excusemi.pulsesquared.conditions.ThisNight.phoneSleep(ev),
+                    io.github.excusemi.pulsesquared.conditions.ThisNight.alarmProofs(ev),
+                    runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrNull(), input.at, zone)
+            }
+            val plan = FaceRulesPlan.step(rules, before, input, zone, base, Capabilities.TIDE_FACE in caps, skip = skip, slept = slept)
             // A health read that moves the steps or brings a night: what the rules saw and what they did, so a missed switch shows in the log.
             if (input is AutoFaceInput.Values && (input.steps != before.steps || (input.sleepDate != null && input.sleepDate != before.sleepDate))) {
-                AppLog.log(LogSource.App, "Automatic watch face: steps ${before.steps}->${input.steps}, night ${FaceFacts.nightWords(input.sleepDate ?: before.sleepDate, before.sleepBefore)}, " +
+                AppLog.log(LogSource.App, "Automatic watch face: steps ${before.steps}->${input.steps}, night ${FaceFacts.nightWords(input.sleepDate ?: before.sleepDate, before.sleepBefore)}, this night ${io.github.excusemi.pulsesquared.conditions.ThisNight.evening(input.at, zone)} (slept $slept), " +
                     "woke ${plan.state.wokeUpAt != 0L}, worn ${FaceFacts.worn(plan.state, input.at)}, watch ${shown.face}/${shown.item}: " +
-                    (plan.show?.let { "${it.face} ${it.item.orEmpty()} (${caseWhy(context, plan, rules, before.winnerRule)})" } ?: "no change"))
+                    (plan.show?.let { "${it.face} ${it.item.orEmpty()} (${caseWhy(context, plan, rules, before.winnerRule)})" } ?: noChange(context)))
             } else if (plan.show != null) {
                 AppLog.log(LogSource.App, "Automatic watch face: ${plan.show.face} ${plan.show.item.orEmpty()} (${caseWhy(context, plan, rules, before.winnerRule)})")
             }
@@ -447,7 +454,8 @@ object AutoFaceRunner {
             if (r is ContentResult.Skipped) { AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, ${r.detail}"); return }
             if (!r.done) { st.pending = f; AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, tried again when the watch is back"); return }
             face = f.face
-            AppLog.log(LogSource.App, "Automatic watch face set watch_face to ${f.face} ($log)")
+            if (r is ContentResult.Waiting) AppLog.log(LogSource.App, FaceFacts.waitsLine(f.face, null, r.detail) + " ($log)")
+            else AppLog.log(LogSource.App, "Automatic watch face set watch_face to ${f.face} ($log)")
         }
         if (f.item != null && item != f.item) {
             // The item's slot filled by another (On the watch): said and not sent, as the face's own refusal.
@@ -457,7 +465,8 @@ object AutoFaceRunner {
                 return
             }
             val r = content(watchKey, ContentSlot.CUSTOM_ITEM, f.item, reason, log) { SettingsCatalog.find("custom_slot")?.let { catalog.writeForApp(it, f.item, actor(context), reason) } }
-            if (r.done) { item = f.item; AppLog.log(LogSource.App, "Automatic watch face set custom_slot to ${f.item} ($log)") }
+            if (r is ContentResult.Waiting) { item = f.item; AppLog.log(LogSource.App, FaceFacts.waitsLine(f.face, "item ${f.item}", r.detail) + " ($log)") }
+            else if (r.done) { item = f.item; AppLog.log(LogSource.App, "Automatic watch face set custom_slot to ${f.item} ($log)") }
             else AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written" + if (r is ContentResult.Skipped) ", ${r.detail}" else "")
         }
         st.watch = WatchFace(face, item)
@@ -466,6 +475,14 @@ object AutoFaceRunner {
     /** Why the Custom face's item is not ours to write on [watch] now (its slot filled by another); null: it is. */
     private fun itemRefusal(watch: String): String? =
         runCatching { LiveContent.writer.directRefusal(BuiltinContent.AUTOFACE, watch, ContentSlot.CUSTOM_ITEM) }.getOrNull()
+
+    /** [FaceFacts.noChange] for the live watch: its face and item changes that still wait in the queue. */
+    private fun noChange(context: Context): String = runCatching {
+        val key = SmartAlarmRunner.live.orEmpty()
+        val waiting = if (key.isBlank()) emptyMap() else context.appEntry().catalog().queue.of(key)
+        FaceFacts.noChange(waiting["watch_face"]?.value, waiting["custom_slot"]?.value,
+            key.isNotBlank() && io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.holds(key))
+    }.getOrDefault("no change")
 
     /** One slot's write through [LiveContent.writer] as provider app:autoface; [write] null (no such setting) fails. */
     private suspend fun content(watch: String, slot: ContentSlot, value: String, reason: String, log: String, write: suspend () -> WriteOutcome?): ContentResult =

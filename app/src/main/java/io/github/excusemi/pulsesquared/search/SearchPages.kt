@@ -118,6 +118,9 @@ object SearchKeys {
 
     fun phone(s: PhoneSource) = "phone:" + s.name.lowercase()
     fun place(id: String) = "place:$id"
+
+    /** A row of the person's own (a place, a routine, a While routine): each its own result, whatever its name. */
+    fun ownRow(key: String): Boolean = key.startsWith("place:") || key.startsWith("routine/") || key.startsWith("while:")
     fun slot(id: String) = "slot:$id"
 }
 

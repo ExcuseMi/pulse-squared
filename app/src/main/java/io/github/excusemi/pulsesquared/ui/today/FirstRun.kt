@@ -35,7 +35,9 @@ import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.SwButton
-import io.github.excusemi.pulsesquared.ui.design.SwCard
+import io.github.excusemi.pulsesquared.ui.design.Space
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 
@@ -48,7 +50,8 @@ object FirstRun {
     const val KEY_PENDING = "first_run_pending"
     const val KEY_DONE = "first_run_done"
     const val KEY_PROFILE = "first_run_profile"
-    const val KEY_APPS = "first_run_apps"
+    /** Notifications were asked for after the first pairing (once, allowed or not). */
+    const val KEY_NOTIFICATIONS = "first_run_notifications"
 
     /** Whether the card shows, from what is stored. Pure. */
     fun shows(pending: String?, done: String?): Boolean = pending != null && done == null
@@ -90,7 +93,9 @@ fun FirstRunCard(onOpenProfile: () -> Unit, onOpenApps: () -> Unit, connected: B
     if (!shows) return
     fun visited(k: String) = LocalDataStorage.get(context, k) != null
     val profile = remember(changed) { visited(FirstRun.KEY_PROFILE) }
-    val apps = remember(changed) { visited(FirstRun.KEY_APPS) }
+    // Done once a routine that forwards phone notifications from a picked app is on; opening the step is not enough.
+    val routines = remember { runCatching { io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context) }.getOrNull() }?.all?.collectAsState()?.value.orEmpty()
+    val apps = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.chosenApps(routines).isNotEmpty()
     // Health Connect: turned on here as on its page (what it uses first, then Health Connect's own permission screen).
     val hub = remember { runCatching { context.appEntry().pluginHub() }.getOrNull() }
     val states = hub?.runtime?.states?.collectAsState()?.value.orEmpty()
@@ -104,17 +109,40 @@ fun FirstRunCard(onOpenProfile: () -> Unit, onOpenApps: () -> Unit, connected: B
     FirstRunContent(
         profile, apps, connected = connected,
         onProfile = { LocalDataStorage.put(context, FirstRun.KEY_PROFILE, "true"); changed++; onOpenProfile() },
-        onApps = { LocalDataStorage.put(context, FirstRun.KEY_APPS, "true"); changed++; onOpenApps() },
+        onApps = onOpenApps,
         onFinish = { FirstRun.finish(context); changed++ },
         healthConnectDone = hc,
         onHealthConnect = { if (hub?.accessShown(HealthConnectFeature.ID) == true) turnOn() else asking = true },
     )
     val plugin = hub?.runtime?.plugin(HealthConnectFeature.ID)
     if (asking && plugin != null) FirstOnDialog(plugin, onTurnOn = { asking = false; turnOn() }, onCancel = { asking = false })
+    NotificationsAsk()
 }
 
 /**
- * Stateless, for the pictures: the paired step done (and whether the watch is connected now), the two others done once opened; Skip, or Done when all are.
+ * After the first pairing: Android's notifications permission, asked once with why (the watch link, alarms,
+ * reminders), not at the app's first start.
+ */
+@Composable
+private fun NotificationsAsk() {
+    val context = LocalContext.current
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+    var show by remember {
+        mutableStateOf(LocalDataStorage.get(context, FirstRun.KEY_NOTIFICATIONS) == null &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Notifications permission after pairing: ${if (ok) "allowed" else "denied"}")
+    }
+    if (!show) return
+    val done = { LocalDataStorage.put(context, FirstRun.KEY_NOTIFICATIONS, "true"); show = false }
+    io.github.excusemi.pulsesquared.ui.design.SwDialog(stringResource(R.string.perm_notifications), onDismiss = done,
+        confirm = stringResource(R.string.perm_allow), onConfirm = { done(); launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+        dismiss = stringResource(R.string.device_not_now)) { Text(stringResource(R.string.perm_notifications_why)) }
+}
+
+/**
+ * Stateless, for the pictures: the paired step done (and whether the watch is connected now), the profile done once opened, the apps once a routine forwards from one; Skip, or Done when all are.
  * [healthConnectDone] null: no Health Connect step; else done once its plugin is on (a tap turns it on).
  */
 @Composable
@@ -122,10 +150,24 @@ fun FirstRunContent(
     profileDone: Boolean, appsDone: Boolean, connected: Boolean = true, onProfile: () -> Unit = {}, onApps: () -> Unit = {}, onFinish: () -> Unit = {},
     healthConnectDone: Boolean? = null, onHealthConnect: () -> Unit = {},
 ) {
-    SwCard(Modifier.testTag("first-run")) {
-        Text(stringResource(R.string.firstrun_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.firstrun_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        GroupCard(rows = listOf<@Composable () -> Unit>(
+    // One compact card: the title with "1 of 4 done" and Skip (Done once all are) on one line, a thin bar, then the steps.
+    val steps = listOfNotNull(true, profileDone, appsDone, healthConnectDone)
+    val all = profileDone && appsDone && healthConnectDone != false
+    GroupCard(Modifier.testTag("first-run"), rows = listOf<@Composable () -> Unit>(
+            {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = Space.inner, end = 6.dp, top = 6.dp, bottom = 14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.firstrun_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.firstrun_progress, steps.count { it }, steps.size), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("first-run-progress"))
+                        }
+                        SwButton(stringResource(if (all) R.string.firstrun_done else R.string.firstrun_skip), onFinish,
+                            kind = if (all) ButtonKind.FILLED else ButtonKind.TEXT, modifier = Modifier.padding(end = if (all) 10.dp else 0.dp).testTag("first-run-finish"))
+                    }
+                    io.github.excusemi.pulsesquared.ui.design.SwProgressBar(steps.count { it } / steps.size.toFloat(), Modifier.padding(top = 8.dp, end = 10.dp))
+                }
+            },
             { Step(stringResource(R.string.firstrun_pair), stringResource(if (connected) R.string.firstrun_pair_done else R.string.firstrun_pair_away), Icons.Filled.CheckCircle, true, null, "first-run-pair") },
             { Step(stringResource(R.string.firstrun_profile), stringResource(R.string.firstrun_profile_sub), Icons.Filled.Person, profileDone, onProfile, "first-run-profile", opens = true) },
             { Step(stringResource(R.string.firstrun_apps), stringResource(R.string.firstrun_apps_sub), Icons.Filled.Notifications, appsDone, onApps, "first-run-apps", opens = true) },
@@ -133,16 +175,10 @@ fun FirstRunContent(
             Step(stringResource(R.string.firstrun_hc), stringResource(if (done) R.string.firstrun_hc_done else R.string.firstrun_hc_sub), Icons.Filled.MonitorHeart, done,
                 onHealthConnect.takeIf { !done }, "first-run-health-connect")
         } }))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            val all = profileDone && appsDone && healthConnectDone != false
-            SwButton(stringResource(if (all) R.string.firstrun_done else R.string.firstrun_skip), onFinish,
-                kind = if (all) ButtonKind.FILLED else ButtonKind.TEXT, modifier = Modifier.testTag("first-run-finish"))
-        }
-    }
 }
 
 @Composable
 private fun Step(title: String, line: String, icon: androidx.compose.ui.graphics.vector.ImageVector, done: Boolean, onClick: (() -> Unit)?, tag: String, opens: Boolean = false) {
-    SwListRow(title, subtitle = line, icon = if (done) Icons.Filled.CheckCircle else icon, iconTint = if (done) Sw.colors.steps else MaterialTheme.colorScheme.onSurface,
+    SwListRow(title, subtitle = line, icon = if (done) Icons.Filled.CheckCircle else icon, iconTint = if (done) Sw.colors.steps else MaterialTheme.colorScheme.primary,
         onClick = onClick, opens = opens, modifier = Modifier.testTag(tag))
 }

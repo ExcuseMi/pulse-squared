@@ -116,7 +116,7 @@ private fun TalkTestRow(ready: Boolean, test: (suspend () -> TalkSend.Rooms)?) {
     }
     io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.msg_talk_test), Modifier.testTag(MESSAGES_TALK_TEST_TAG), subtitle = sub,
         icon = Icons.Filled.Search,
-        iconTint = if (r?.problem != null) io.github.excusemi.pulsesquared.theme.Sw.colors.signal else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        iconTint = if (r?.problem != null) io.github.excusemi.pulsesquared.theme.Sw.colors.signal else androidx.compose.material3.MaterialTheme.colorScheme.primary,
         onClick = if (!ready || busy || test == null) null else ({
             busy = true
             scope.launch { result = try { test() } finally { busy = false } }

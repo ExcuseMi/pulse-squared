@@ -65,9 +65,9 @@ class SpiRuntimeTest {
         override fun revoke() { revoked = true }
     }
 
-    private fun runtime(limits: PluginLimits = PluginLimits(graceMs = 300), hosts: MutableList<Revocable> = mutableListOf(), dropped: MutableList<String> = mutableListOf()) =
+    private fun runtime(limits: PluginLimits = PluginLimits(graceMs = 300), hosts: MutableList<Revocable> = mutableListOf(), dropped: MutableList<String> = mutableListOf(), restartable: Set<String> = emptySet()) =
         PluginRuntime(scope, hostFor = { Revocable().also { hosts += it } }, log = { n, l -> lines += "$n: $l" }, limits = limits,
-            dropCommands = { dropped += it })
+            dropCommands = { dropped += it }, restartable = { it in restartable })
 
 
     // The host a plugin holds is revoked when it stops.
@@ -120,6 +120,89 @@ class SpiRuntimeTest {
         rt.dispatch(WatchEvent.Disconnected(w))
         until("turned off") { rt.state("stuck") is PluginState.Failed }
         assertTrue(lines.toString(), lines.any { it.contains("blocked") })
+    }
+
+    // A callback still running at stop: the plugin is not left half stopped, deactivate runs once it ended.
+    @Test fun aBlockedPluginIsDeactivatedOnceItsCallbackEnds() = runBlocking {
+        lateinit var p: Fake
+        p = Fake("stuck", handle = { p.running = true; try { Thread.sleep(800) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100))
+        rt.register(listOf(p))
+        rt.activate("stuck")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("turned off") { rt.state("stuck") is PluginState.Failed }
+        assertFalse("no new start while the callback runs", rt.activate("stuck"))
+        until("deactivated") { p.deactivatedWhileRunning != null }
+        assertEquals(false, p.deactivatedWhileRunning)
+        assertTrue(lines.toString(), lines.any { it.contains("the callback ended, deactivated") })
+        assertTrue("started again by hand", rt.activate("stuck"))
+    }
+
+    // A built-in runtime has no switch: blocked, it starts again after its callback ended; past its budget a block turns it off.
+    @Test fun aRestartableRuntimeStartsAgainAfterOneBlock() = runBlocking {
+        lateinit var p: Fake
+        var starts = 0
+        p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(500) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100, restartsPerWindow = 1), restartable = setOf("runtime"))
+        rt.register(listOf(p))
+        rt.activate("runtime")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started again") { starts == 2 && rt.state("runtime") == PluginState.Active }
+        assertEquals(false, p.deactivatedWhileRunning)
+        assertTrue(lines.toString(), lines.none { it.contains("turned off") })
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("turned off the second time") { rt.state("runtime") is PluginState.Failed }
+        assertEquals(2, starts)
+    }
+
+    // Review 12-18 04-M3: the one restart was never given back; within the budget a second block starts it again too.
+    @Test fun aRestartableRuntimeStartsAgainWithinItsBudget() = runBlocking {
+        lateinit var p: Fake
+        var starts = 0
+        p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(300) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100, restartsPerWindow = 2), restartable = setOf("runtime"))
+        rt.register(listOf(p))
+        rt.activate("runtime")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started again") { starts == 2 && rt.state("runtime") == PluginState.Active }
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started a third time") { starts == 3 && rt.state("runtime") == PluginState.Active }
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("turned off past the budget") { rt.state("runtime") is PluginState.Failed }
+    }
+
+    // Review 12-18 04-M3 follow-up: past its budget the runtime was off until the process ended; after the window its next event starts it.
+    @Test fun aRestartableRuntimePastItsBudgetStartsAgainAfterTheWindow() = runBlocking {
+        lateinit var p: Fake
+        var starts = 0
+        p = Fake("runtime", start = { starts++ }, handle = { p.running = true; try { Thread.sleep(300) } finally { p.running = false } })
+        val rt = runtime(PluginLimits(eventTimeoutMs = 100, graceMs = 100, stopWaitMs = 100, restartsPerWindow = 1, restartWindowMs = 1_500), restartable = setOf("runtime"))
+        rt.register(listOf(p))
+        rt.activate("runtime")
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("started again") { starts == 2 && rt.state("runtime") == PluginState.Active }
+        rt.dispatch(WatchEvent.Disconnected(w))
+        until("off past the budget") { rt.state("runtime") is PluginState.Failed }
+        // Within the window an event does not start it.
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        delay(200)
+        assertTrue(rt.state("runtime") is PluginState.Failed)
+        delay(1_500)
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        until("started after the window") { starts == 3 && rt.state("runtime") == PluginState.Active }
+        assertTrue(lines.toString(), lines.any { it.contains("started again: the hour after its blocks passed") })
+    }
+
+    @Test fun theRestartBudgetComesBackAfterItsWindow() {
+        val b = RestartBudget(max = 2, windowMs = 1_000)
+        assertTrue(b.take(0))
+        assertTrue(b.take(100))
+        assertFalse(b.take(500))
+        assertTrue(b.take(1_000))
+        assertFalse(b.take(1_050))
+        assertTrue(b.take(5_000))
+        assertEquals(6_000L, RestartBudget(max = 1, windowMs = 1_000).also { it.take(5_000) }.freeAt(5_500))
+        assertEquals(null, RestartBudget(max = 1, windowMs = 1_000).also { it.take(5_000) }.freeAt(6_000))
     }
 
     // The plugin's own CancellationException is a failure, not the end of its queue.
@@ -267,5 +350,33 @@ class SpiRuntimeTest {
         assertEquals(listOf("timer"), rt.wake(t + 15 * 60_000))
         until("two wake-ups") { p.seen.count { it == WatchEvent.Wake } == 2 }
         assertTrue(q.seen.none { it == WatchEvent.Wake })
+    }
+
+    // Turned on while its watch connects: told at its start, the session's own Connected after it is not a second one.
+    @Test fun aPluginToldAtItsStartIsNotToldTwice() = runBlocking {
+        val p = Fake("twice")
+        val rt = runtime()
+        rt.register(listOf(p))
+        assertTrue(rt.activate("twice"))
+        rt.dispatchTo("twice", WatchEvent.Connected(w, ConnectionKind.USER))
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        rt.dispatch(WatchEvent.Disconnected(w))
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.WATCH))
+        until("three events") { p.seen.size == 3 }
+        delay(100)
+        assertEquals(listOf("Connected", "Disconnected", "Connected"), p.seen.map { it.javaClass.simpleName })
+    }
+
+    // A watch whose link went down (its session kept) or whose session ended is told Connected again when it is back.
+    @Test fun aLinkDownLetsTheNextConnectedThrough() = runBlocking {
+        val p = Fake("again")
+        val rt = runtime()
+        rt.register(listOf(p))
+        assertTrue(rt.activate("again"))
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.USER))
+        rt.forgetConnected(w)
+        rt.dispatch(WatchEvent.Connected(w, ConnectionKind.WATCH))
+        until("two events") { p.seen.size == 2 }
+        assertEquals(ConnectionKind.WATCH, (p.seen.last() as WatchEvent.Connected).kind)
     }
 }

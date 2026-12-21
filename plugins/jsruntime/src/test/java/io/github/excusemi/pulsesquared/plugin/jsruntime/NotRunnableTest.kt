@@ -117,4 +117,24 @@ class NotRunnableTest {
         // Without autoInstall it still waits for the person.
         assertEquals(Offer.StillWaiting, library.offer("tides", next, PluginSource.folder("tides")))
     }
+
+    /** Review 12-18 04-M1: a repository's folder with the id of a plugin of a legacy source waits for the OK, never Ready. */
+    @Test fun aRepositoryNeverReplacesALegacySourcePluginWithoutTheOk() = runBlocking {
+        val store = UserPluginStore(MemStorage())
+        val library = PluginLibrary(store, QuickJsEngine()) { 1_000L }
+        store.save(stored(manifest(PluginApi.VERSION)))
+        val next = PluginFiles(mapOf(Manifest.FILE to manifest(PluginApi.VERSION).replace("0.3.1", "0.4.0"), "index.js" to "on('WATCH_BUTTON_PRESSED', () => { /* other */ });\n"))
+        val repo = PluginSource(PluginSource.Kind.CHANNEL, channel = "someone/plugins", channelUrl = "github:someone/plugins", path = "tides")
+        assertEquals(Offer.Waiting, library.offer("tides", next, repo, autoInstall = true))
+        assertEquals(Offer.StillWaiting, library.offer("tides", next, repo, autoInstall = true))
+        assertTrue(library.change("tides")!!.summary.any { "someone/plugins" in it })
+        // The official repository still updates a plugin with no stored source (an older app's import) at once.
+        val legacy = UserPluginStore(MemStorage())
+        legacy.save(stored(manifest(PluginApi.VERSION)).copy(source = PluginSource.EXAMPLE))
+        assertEquals(Offer.Ready, PluginLibrary(legacy, QuickJsEngine()) { 1_000L }.offer("tides", next, OfficialPlugins.source("tides"), autoInstall = true))
+        // Another repository for that plugin waits.
+        val legacy2 = UserPluginStore(MemStorage())
+        legacy2.save(stored(manifest(PluginApi.VERSION)).copy(source = PluginSource.EXAMPLE))
+        assertEquals(Offer.Waiting, PluginLibrary(legacy2, QuickJsEngine()) { 1_000L }.offer("tides", next, repo, autoInstall = true))
+    }
 }

@@ -48,9 +48,9 @@ object SurfText {
     fun alertText(a: SurfAlert, w: Words, clock: (Long) -> String): String =
         a.windows.take(2).joinToString("; ") { window(it, w, clock) }
 
-    /** The App log line (always English). */
-    fun logLine(a: SurfAlert, place: String, clock: (Long) -> String): String =
-        "Surf alert sent to the watch for ${a.day} at $place: ${alertText(a, Words.English, clock)}"
+    /** The App log line (always English); no spot name: where the person surfs is a place, and places stay out of the log. */
+    fun logLine(a: SurfAlert, clock: (Long) -> String): String =
+        "Surf alert sent to the watch for ${a.day} at the chosen spot: ${alertText(a, Words.English, clock)}"
 
     /** The alert's settings in one line: "Mid tide, rising, from 1.0 m, 07:00 to 20:00". */
     fun prefsLine(p: SurfPrefs, w: Words, clock: (Int) -> String): String {

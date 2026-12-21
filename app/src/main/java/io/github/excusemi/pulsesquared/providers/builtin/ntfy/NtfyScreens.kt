@@ -278,6 +278,8 @@ fun NtfySourceContent(
             }
         })
     SwScreen(sub.name?.trim()?.takeIf { it.isNotEmpty() } ?: sub.topic, onBack = onBack) {
+        if (NtfyRequest.cleartext(sub.server)) androidx.compose.material3.Text(stringResource(R.string.ntfy_http_blocked),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 8.dp).testTag(NTFY_HTTP_TAG))
         GroupCard(note = stringResource(R.string.ntfy_secrets_note), rows = rows)
         GroupCard(Modifier.padding(top = 8.dp), rows = listOf { SwListRow(stringResource(R.string.ntfy_remove), onClick = { confirm = true }) })
     }
@@ -291,3 +293,4 @@ const val NTFY_TOPIC_TAG = "ntfy-topic:"
 const val NTFY_OTHER_TAG = "ntfy-other"
 const val NTFY_SAVE_TAG = "ntfy-save"
 const val NTFY_INSTANT_TAG = "ntfy-instant"
+const val NTFY_HTTP_TAG = "ntfy-http"

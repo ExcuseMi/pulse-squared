@@ -3,7 +3,7 @@
     <!-- ntfy (providers/builtin/ntfy): subscriptions as sources. -->
     <string name="ntfy_add">Add subscription</string>
     <string name="ntfy_server">Server</string>
-    <string name="ntfy_server_invalid">An address such as https://ntfy.sh</string>
+    <string name="ntfy_server_invalid">An https address such as https://ntfy.sh</string>
     <string name="ntfy_signin">Sign-in</string>
     <string name="ntfy_signin_none">None (public topic)</string>
     <string name="ntfy_signin_token">Access token</string>
@@ -26,6 +26,7 @@
     <string name="ntfy_instant">Instant while connected</string>
     <string name="ntfy_instant_sub">Listens all the time while the app holds the watch link; else every 15 minutes</string>
     <string name="ntfy_save">Add</string>
+    <string name="ntfy_http_blocked">This server uses http, which Android blocks. Remove it and add it again with https.</string>
     <string name="ntfy_secrets_note">Tokens and passwords stay on this phone: not in backups, exports or logs.</string>
     <string name="ntfy_remove">Remove subscription</string>
     <string name="ntfy_remove_q">Remove this subscription? Its sign-in is deleted from this phone.</string>

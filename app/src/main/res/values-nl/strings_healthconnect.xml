@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hc_section">Gezondheidsapps</string>
     <string name="hc_sent_line">%1$s · laatst verstuurd %2$s</string>
     <string name="hc_nothing_sent">Aan, nog niets verstuurd</string>
     <string name="hc_needs_permission">Heeft toestemming nodig om te schrijven</string>
@@ -17,8 +16,8 @@
     <string name="hc_fix">Oplossen</string>
     <string name="hc_sent_note">Verstuurd naar Health Connect</string>
     <string name="firstrun_hc">Stuur je gegevens naar Health Connect</string>
-    <string name="firstrun_hc_sub">Stappen, slaap, hartslag en trainingen in je andere gezondheidsapps</string>
-    <string name="firstrun_hc_done">Aan: nieuwe gegevens gaan naar Health Connect</string>
+    <string name="firstrun_hc_sub">Delen met andere gezondheidsapps</string>
+    <string name="firstrun_hc_done">Aan: gegevens naar Health Connect</string>
     <plurals name="hc_permissions_still_needed">
         <item quantity="one">nog %d toestemming nodig</item>
         <item quantity="other">nog %d toestemmingen nodig</item>

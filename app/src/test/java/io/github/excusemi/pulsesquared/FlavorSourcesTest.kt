@@ -55,15 +55,13 @@ class FlavorSourcesTest {
         assertTrue("pulsesquared.betaServer" in gradle)
     }
 
-    /** The public builds read the watch definitions from GitHub; only beta names its server. Plugins come from GitHub in every build. */
+    /** The public builds use the bundled watch definitions (no channel); only beta names its server. Plugins come from GitHub in every build. */
     @Test fun thePublicBuildsReadTheirChannelsFromGitHub() {
         assertTrue(io.github.excusemi.pulsesquared.plugin.jsruntime.OfficialPlugins.REPO.repo == "ExcuseMi/pulse-squared-official-plugins")
-        assertTrue(io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL
-            .startsWith("https://raw.githubusercontent.com/ExcuseMi/pulse-squared/main/"))
         val flavor = File(repo, "app/src/github/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText()
-        assertTrue("val definitionsUrl: String = io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL" in flavor)
+        assertTrue("val definitionsUrl: String? = null" in flavor)
         val foss = File(repo, "app/src/foss/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText()
-        assertTrue("val definitionsUrl: String = io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL" in foss)
+        assertTrue("val definitionsUrl: String? = null" in foss)
         for (f in listOf("github", "foss", "testing")) assertTrue(f, "pluginChannelUrl" !in File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText())
     }
 

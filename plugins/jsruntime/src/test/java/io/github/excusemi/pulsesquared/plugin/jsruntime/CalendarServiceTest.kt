@@ -459,7 +459,7 @@ class CalendarServiceTest {
         val hub = CalendarHub(CalendarStore(host.storage(), null), FakePhone(allowed = false), { fetches.incrementAndGet(); entered.countDown(); release.await(); body }, { clockNow }, { zone })
         val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
         try {
-            // The link is added (its first fetch waits in the fetcher) while a second refresh starts: it waits for the first and then finds nothing due.
+            // The link is added (its first fetch waits in the fetcher) while a second refresh starts: it returns at once, the first fetches the link.
             val add = pool.submit { hub.addLink("One", "https://example.org/one.ics") }
             assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
             val second = pool.submit<Boolean> { hub.refreshDue() }

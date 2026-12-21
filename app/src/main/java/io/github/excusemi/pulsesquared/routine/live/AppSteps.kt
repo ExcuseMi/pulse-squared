@@ -26,7 +26,6 @@ import io.github.excusemi.pulsesquared.routine.model.StepCall
 import io.github.excusemi.pulsesquared.routine.model.StepDef
 import io.github.excusemi.pulsesquared.watch.AppStores
 import org.avmedia.gshockapi.casio.NotificationSender
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The steps in the app: a message on the watch (queued for the link while the watch is away, until its deadline),
@@ -70,7 +69,8 @@ object AppSteps {
         var id: Int? = null
         for (w in targets) {
             val record = WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step.id, w, now, WatchMessageRecord.QUEUED, title, text, until)
-            val address = hub.addressOf(WatchId(w))
+            // Not connected, or gone on its kept session: queued, sent when it is back.
+            val address = hub.linkedAddressOf(WatchId(w))
             if (address == null) {
                 state.addMessage(record)
                 codes += "queued_for_link"
@@ -105,6 +105,22 @@ object AppSteps {
         return listOfNotNull(io.github.excusemi.pulsesquared.watch.WatchIds.of(last).takeIf { it.isNotBlank() })
     }
 
+    /** What a queued message's send at a new link leaves ([queuedOutcome]): its record and its log words. */
+    internal data class QueuedSend(val outcome: String, val said: String)
+
+    /**
+     * What a queued message's send at a new link leaves. Still queued (tried again at the next link, until its time is
+     * over) only when it surely did not reach the watch: held back before a byte went out, or the link down by the end.
+     * A write that went out unconfirmed is never sent again (it may be on the watch): failed, said as unconfirmed.
+     */
+    internal fun queuedOutcome(out: NotificationSender.Outcome, linkUp: Boolean): QueuedSend = when {
+        out == NotificationSender.Outcome.SENT -> QueuedSend(WatchMessageRecord.SENT, "sent on the new link")
+        out == NotificationSender.Outcome.HELD_TOO_LONG || (out == NotificationSender.Outcome.WRITE_FAILED && !linkUp) ->
+            QueuedSend(WatchMessageRecord.QUEUED, "not sent on the new link (${out.name}); it waits for the next link")
+        out == NotificationSender.Outcome.WRITE_FAILED -> QueuedSend(WatchMessageRecord.FAILED, "unconfirmed on the new link (it may be on the watch); not sent again")
+        else -> QueuedSend(WatchMessageRecord.FAILED, "failed on the new link (${out.name})")
+    }
+
     /** A new link of [watch]: its queued messages that are not over go out, the first alerting and the rest silent. */
     suspend fun sendQueued(c: Context, watch: String, state: RoutineState) {
         val now = System.currentTimeMillis()
@@ -118,9 +134,11 @@ object AppSteps {
         for (m in queued) {
             val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, m.title, m.text), Glance.Kind.ROUTINE, app).copy(key = m.key)
             val out = w.send(n, AppStores.buzzPatterns(c).get(if (first) BuzzPattern.NORMAL else BuzzPattern.LIST), what = "routine", until = m.until)
-            val outcome = if (out == NotificationSender.Outcome.SENT) WatchMessageRecord.SENT else WatchMessageRecord.FAILED
-            state.setOutcome(m.key, watch, outcome, kept(w, m.key) ?: 0)
-            AppLog.log(LogSource.App, "Routine ${m.routine} ${m.run}: message of step ${m.step} $outcome on the new link")
+            val linkUp = out == NotificationSender.Outcome.SENT || runCatching { c.appEntry().repository().isConnectedTo(address) }.getOrDefault(true)
+            val r = queuedOutcome(out, linkUp)
+            AppLog.log(LogSource.App, "Routine ${m.routine} ${m.run}: message of step ${m.step} ${r.said}")
+            if (r.outcome == WatchMessageRecord.QUEUED) continue
+            state.setOutcome(m.key, watch, r.outcome, kept(w, m.key) ?: 0)
             if (out == NotificationSender.Outcome.SENT) first = false
         }
     }
@@ -138,20 +156,22 @@ object AppSteps {
         }
     }
 
-    /** The phone notifications forwarded lately, by key: the strongest pattern wins when two routines forward one. */
-    private val forwarded = ConcurrentHashMap<String, Pair<Long, Int>>()
+    /** The phone notifications forwarded lately, by key and watch: the strongest pattern wins when two routines forward one to a watch. */
+    private val forwarded = ForwardGuard()
 
     private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
         val key = ctx.occurrence.source
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
         val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL)
         val now = System.currentTimeMillis()
-        val before = forwarded[key]
-        if (!ctx.update && before != null && now - before.first < 10_000 && before.second >= pattern.count) return StepOutcome.done("already_forwarded")
-        forwarded[key] = now to pattern.count
-        forwarded.entries.removeIf { now - it.value.first > 60_000 }
+        val all = posted.routed(pattern, ctx.watch)
+        // Only the watches that did not get it lately with this pattern or a stronger one: a routine for watch B still
+        // forwards what a routine for watch A just sent there. None connected: guarded by the routine's watch.
+        val targets = all.to.ifEmpty { listOf(ForwardGuard.later(ctx.watch)) }
+        val fresh = forwarded.take(key, targets, pattern.count, now, ctx.update)
+        if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
         PhoneMirror.forwarded(key)
-        val routed = posted.routed(pattern, ctx.watch)
+        val routed = if (all.to.isEmpty()) all else all.copy(to = all.to.filter { it in fresh }, patterns = all.patterns.filterKeys { k -> fresh.any { it.uppercase() == k } })
         org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
         // Recorded as a message of this run, so "Sent to the watch" lists it and its why page opens; an update is the same entry.
         if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now).forEach(state::addMessage)
@@ -183,11 +203,23 @@ object AppSteps {
                 is Arg.Refs -> a.v.joinToString(",") { it.id }
             }
         }
-        val texts = params.mapValues { (_, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c)) }
+        // The action fills the app's values itself ({near}, {distance}: the message asks for the location), and a web
+        // body's {text} is the message: neither is removed here.
+        val texts = params.mapValues { (k, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c), keep = keepOf(actionKey), keepAlways = keepAlwaysOf(actionKey, k)) }
         val r = AppActions.run(c, texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
         if (!r.ok) io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, "Routine ${ctx.routine.id} ${ctx.run}: step ${step.id} failed: ${r.text}")
         return if (r.ok) StepOutcome.done("done") else StepOutcome.failed("failed")
     }
+
+    private val SEND_KEY get() = io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(
+        io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.SEND)
+
+    /** The placeholders the action [actionKey] fills itself: only Send a message ({near}, {distance}). */
+    internal fun keepOf(actionKey: String): Set<String> = if (actionKey == SEND_KEY) RoutineText.APP_VALUES else emptySet()
+
+    /** Send a message's web body keeps its {text} (the message); any other action's param is filled as it is. */
+    internal fun keepAlwaysOf(actionKey: String, param: String): Set<String> =
+        if (actionKey == SEND_KEY && param == io.github.excusemi.pulsesquared.messages.MessageStep.BODY) RoutineText.BODY_KEEP else emptySet()
 
     /** Times as the app shows them (its 12/24 h setting), distances in km. */
     fun format(c: Context): RoutineText.Format = object : RoutineText.Format {

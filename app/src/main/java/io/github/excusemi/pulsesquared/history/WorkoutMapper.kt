@@ -26,10 +26,18 @@ object WorkoutMapper {
             cardioLoad = cardioLoad(m.cardioLoad, m.cardioLoadFloat), hrHighestSet = m.profile["hrHighest"]?.takeIf { it in 100..240 },
             fuelCarb = m.fuel?.getOrNull(0), fuelProtein = m.fuel?.getOrNull(1), fuelFat = m.fuel?.getOrNull(2),
             runIndex = m.runningIndex, runRating = m.runningRating, strideAvg = m.strideAvg, loadFeedback = m.loadFeedback,
+            bestPace = m.fastestPace, cadenceMax = m.cadenceMax,
         )
         val laps = s.laps.map { l ->
             WorkoutLapRow(
                 key, s.sport, l.index, l.lapSeconds, l.manual, l.distance, l.pace, l.speed, l.hrAvg, l.hrMax, l.hrMin,
+                l.ascent, l.descent, l.cadence,
+            )
+        }
+        // The one-minute laps of a walking workout, after the laps (see [WorkoutLapRow.MINUTE_IDX_BASE]).
+        val minuteLaps = s.minuteLaps.map { l ->
+            WorkoutLapRow(
+                key, s.sport, WorkoutLapRow.MINUTE_IDX_BASE + l.index, l.lapSeconds, l.manual, l.distance, l.pace, l.speed, l.hrAvg, l.hrMax, l.hrMin,
                 l.ascent, l.descent, l.cadence,
             )
         }
@@ -39,6 +47,6 @@ object WorkoutMapper {
                 p.longitude, p.speed, p.totalDistance,
             )
         }
-        return WorkoutBatch(row, laps, samples)
+        return WorkoutBatch(row, laps + minuteLaps, samples)
     }
 }

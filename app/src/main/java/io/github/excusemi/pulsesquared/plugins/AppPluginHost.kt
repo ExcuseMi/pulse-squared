@@ -290,7 +290,7 @@ class AppPluginHost(
                 reason = reasonOf(context), causedBy = context.causedBy, actor = writer,
                 // The settings' state now, after this request.
                 after = { r, req ->
-                    if (r is PluginResult.Ok) WatchFacts.settingsWritten(watch.key, c.values, req?.id)
+                    if (WatchFacts.writtenNow(r)) WatchFacts.settingsWritten(watch.key, c.values, req?.id)
                     if (r is PluginResult.Ok && !viaContent) runCatching {
                         io.github.excusemi.pulsesquared.providers.builtin.content.LiveContent.written(providerId, name, watch.key, c.values, reasonOf(context), r.value == Delivered.AT_NEXT_CONNECTION)
                     }
@@ -441,7 +441,9 @@ class AppPluginHost(
         }
         // A new status line ("Connected, 84 sensors and controls in Home Assistant") is one too, also after an error was cleared.
         if (status is PluginStatus.Ok && status.text.isNotBlank() && (status.text.take(60) != okBefore || before != null)) {
-            Events.emit(EventKind.PLUGIN_STATUS_CHANGED, hub.actorOf(id), mapOf(EventText.MESSAGE to EventField(status.text), EventText.LOG to EventField(logText(status))))
+            // Only "fine again" after an error is an Activity row; a new readout is a log line.
+            Events.emit(EventKind.PLUGIN_STATUS_CHANGED, hub.actorOf(id), mapOf(EventText.MESSAGE to EventField(status.text), EventText.LOG to EventField(logText(status)),
+                EventText.READOUT to EventField(before == null)))
         }
     }
 

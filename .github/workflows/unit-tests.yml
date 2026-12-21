@@ -5,9 +5,19 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A newer push of the same branch replaces the run that is still going.
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A full run takes well under this; a hung one no longer holds the runner for the 6 hour limit.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
@@ -16,6 +26,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      # The 2 GB heap of gradle.properties (sized for local builds) ran out in kapt on the runner (16 GB):
+      # more for Gradle and for the Kotlin daemon here only.
+      - name: Memory for the runner
+        run: |
+          sed -i 's/^org.gradle.jvmargs=-Xmx2048m /org.gradle.jvmargs=-Xmx5g /' gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=/kotlin.daemon.jvmargs=-Xmx4g /' gradle.properties
+          grep -q '^org.gradle.jvmargs=-Xmx5g ' gradle.properties
+          grep -q '^kotlin.daemon.jvmargs=-Xmx4g ' gradle.properties
       - name: Unit tests (github and testing flavors)
         run: ./gradlew --no-daemon :app:testGithubDebugUnitTest :app:testBetaDebugUnitTest
       - name: Minified release build (R8)

@@ -17,7 +17,8 @@ import timber.log.Timber
 import java.io.File
 
 /**
- * Installs a verified download through an install session, without the person (Android 12 and later): the app asks
+ * Installs a verified download through an install session after the tap on Install update, with no second confirm by
+ * Android (Android 12 and later; it only ever starts from that tap, [Updater.install]): the app asks
  * for no user action and holds UPDATE_PACKAGES_WITHOUT_USER_ACTION, and it updates itself, which Android allows
  * without a tap when its target SDK is recent enough. When Android still asks (STATUS_PENDING_USER_ACTION), its
  * confirm screen opens at once from the app, else from a notification. Any failure leaves the one-tap install
@@ -26,12 +27,44 @@ import java.io.File
 object SelfInstaller {
     const val ACTION_STATUS = "io.github.excusemi.pulsesquared.UPDATE_INSTALL_STATUS"
     const val EXTRA_VERSION = "version"
+    const val EXTRA_CODE = "version_code"
     private const val CHANNEL = "update_confirm"
     private const val NOTIFICATION_ID = 7302
 
     /** The confirm screen Android asked for, while this process lives (the Install row opens it too). */
     @Volatile var confirm: Intent? = null
         private set
+
+    /** The versionCode the [confirm] (and its notification) installs; null: unknown. */
+    @Volatile private var confirmCode: Int? = null
+
+    /**
+     * Drops a confirm Android asks for a build older than [newestCode] (the newest verified waiting build): its session
+     * is abandoned and its notification cancelled, so neither a tap on Install update nor the notification installs it.
+     * True when one was dropped.
+     */
+    fun dropStaleConfirm(context: Context, newestCode: Int): Boolean {
+        val app = context.applicationContext
+        val code = (if (confirm != null) confirmCode else null) ?: notifiedCode(app) ?: return false
+        if (!staleConfirm(code, newestCode)) return false
+        val installer = app.packageManager.packageInstaller
+        runCatching { installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } } }
+        cancelNotification(app)
+        confirm = null
+        confirmCode = null
+        InstallGate.release()
+        AppLog.log(LogSource.App, "Update: the confirm for build $code was dropped, the newer build $newestCode waits")
+        return true
+    }
+
+    /** Pure: a confirm for [confirmCode] is stale when a newer build ([newestCode]) waits. */
+    fun staleConfirm(confirmCode: Int, newestCode: Int): Boolean = confirmCode < newestCode
+
+    /** The versionCode of the confirm notification shown now (after a process restart too); null: none. */
+    private fun notifiedCode(context: Context): Int? = runCatching {
+        context.getSystemService(NotificationManager::class.java)?.activeNotifications
+            ?.firstOrNull { it.id == NOTIFICATION_ID }?.notification?.extras?.getInt(EXTRA_CODE, -1)?.takeIf { it > 0 }
+    }.getOrNull()
 
     /** Whether a session install can start for [version]: false (and one App log line) when Android does not allow it. */
     fun canStart(context: Context, version: String): Boolean {
@@ -52,38 +85,43 @@ object SelfInstaller {
      * first. False when no session could start (the caller falls back to the system installer).
      */
     @Synchronized
-    fun install(context: Context, file: File, version: String): Boolean {
+    fun install(context: Context, file: File, version: String, code: Int): Boolean {
         val app = context.applicationContext
         return runCatching {
-            val installer = app.packageManager.packageInstaller
-            // A session left by an earlier try (a confirm never given, a killed process) would hold a second copy.
-            installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } }
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setAppPackageName(app.packageName)
-                setSize(file.length())
-                setInstallReason(PackageManager.INSTALL_REASON_USER)
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
-            }
-            val id = installer.createSession(params)
-            installer.openSession(id).use { session ->
-                session.openWrite("base.apk", 0, file.length()).use { out ->
-                    file.inputStream().use { it.copyTo(out, 64 * 1024) }
-                    session.fsync(out)
-                }
-                val status = Intent(app, InstallStatusReceiver::class.java).setAction(ACTION_STATUS)
-                    .putExtra(EXTRA_VERSION, version)
-                // Mutable: Android adds the status to it. Explicit, so nothing else can receive it.
-                val pending = PendingIntent.getBroadcast(app, id, status, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                session.commit(pending.intentSender)
-            }
-            AppLog.log(LogSource.App, "Update $version: installing (Install update)")
+            // Opened first: a check that drops this download later cannot take the file away mid-copy.
+            file.inputStream().use { copyInto(app, it, it.channel.size(), version, code) }
             true
         }.getOrElse {
             Timber.w(it, "Update session failed")
             AppLog.log(LogSource.App, "Update $version: the install could not start (${it.javaClass.simpleName})")
             false
         }
+    }
+
+    private fun copyInto(app: Context, input: java.io.InputStream, size: Long, version: String, code: Int) {
+        val installer = app.packageManager.packageInstaller
+        // A session left by an earlier try (a confirm never given, a killed process) would hold a second copy.
+        installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } }
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(app.packageName)
+            setSize(size)
+            setInstallReason(PackageManager.INSTALL_REASON_USER)
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+        }
+        val id = installer.createSession(params)
+        installer.openSession(id).use { session ->
+            session.openWrite("base.apk", 0, size).use { out ->
+                input.copyTo(out, 64 * 1024)
+                session.fsync(out)
+            }
+            val status = Intent(app, InstallStatusReceiver::class.java).setAction(ACTION_STATUS)
+                .putExtra(EXTRA_VERSION, version).putExtra(EXTRA_CODE, code)
+            // Mutable: Android adds the status to it. Explicit, so nothing else can receive it.
+            val pending = PendingIntent.getBroadcast(app, id, status, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            session.commit(pending.intentSender)
+        }
+        AppLog.log(LogSource.App, "Update $version: installing (Install update)")
     }
 
     /** The status of a session ([InstallStatusReceiver]). */
@@ -105,21 +143,24 @@ object SelfInstaller {
                 val ask = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                     else intent.getParcelableExtra(Intent.EXTRA_INTENT)) ?: run { InstallGate.release(); return Updater.installFallback(app) }
                 confirm = ask
+                confirmCode = intent.getIntExtra(EXTRA_CODE, -1).takeIf { it > 0 }
                 Updater.setInstallStatus(app, app.getString(R.string.update_confirm_status, version))
                 // From the app on the screen it opens at once; Android refuses that from the background: a notification.
                 val opened = runCatching { app.startActivity(Intent(ask).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-                if (!opened) notifyConfirm(app, ask, version)
+                if (!opened) notifyConfirm(app, ask, version, confirmCode)
             }
             InstallStatus.Next.VERIFYING -> {
                 InstallGate.release()
                 cancelNotification(app)
                 confirm = null
+                confirmCode = null
                 Updater.verifying(app, version)
             }
             InstallStatus.Next.ONE_TAP -> {
                 InstallGate.release()
                 cancelNotification(app)
                 confirm = null
+                confirmCode = null
                 Updater.installFallback(app)
             }
         }
@@ -131,7 +172,7 @@ object SelfInstaller {
         return runCatching { context.startActivity(Intent(ask).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
-    private fun notifyConfirm(context: Context, ask: Intent, version: String) {
+    private fun notifyConfirm(context: Context, ask: Intent, version: String, code: Int?) {
         runCatching {
             val m = context.getSystemService(NotificationManager::class.java) ?: return
             m.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.misc_updates), NotificationManager.IMPORTANCE_DEFAULT))
@@ -143,6 +184,7 @@ object SelfInstaller {
                 .setContentText(context.getString(R.string.update_confirm_text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .apply { if (code != null) addExtras(android.os.Bundle().apply { putInt(EXTRA_CODE, code) }) }
                 .build()
             m.notify(NOTIFICATION_ID, n)
         }.onFailure { Timber.w(it, "Update confirm notification failed") }

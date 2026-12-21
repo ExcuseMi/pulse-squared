@@ -72,7 +72,8 @@ class S11VisitRoleAtStartAndBatteryTest {
         assertTrue(w.recorder.of(Kind.LET_GO).none { it.watch == "H1" })
         assertTrue(sh.isActive)
         assertFalse(WatchRoles.isSync(H1.address))
-        val ready = w.recorder.of(Kind.LOG).filter { it.watch == "H1" && "ready," in it.what }
+        // Nothing stored: the line names H by the model its link said (logs name no address).
+        val ready = w.recorder.of(Kind.LOG).filter { "GBX-H5600 ready," in it.what }
         assertTrue(ready.toString(), ready.any { "always connected" in it.what })
         assertTrue(w.recorder.of(Kind.LOG).none { it.watch == "H1" && "Sync visit" in it.what })
     }

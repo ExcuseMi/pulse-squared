@@ -164,15 +164,28 @@ class WatchModesViewModel @Inject constructor(
         _ui.update { it.copy(connected = connected) }
         kept()
         if (connected) refresh()
-        viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting()) } } } }
+        // One collector for the view model's life: open runs again at each reconnect.
+        if (follows == null) follows = viewModelScope.launch { runCatching { queue.waiting.collect { _ui.update { u -> u.copy(waiting = waiting()) } } } }
     }
 
-    fun refresh() = viewModelScope.launch {
+    private var follows: kotlinx.coroutines.Job? = null
+
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
+    private var readJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Reads again; nothing new while a read runs (the page's open, its refresh, a read given up earlier): that read is
+     * returned. On the watch's way back after its setup of the link, and only while the page shows (else once it does).
+     */
+    fun refresh(): kotlinx.coroutines.Job = readJob?.takeIf { it.isActive } ?: viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
         _ui.update { it.copy(reading = true) }
+        if (!reads.ready { refresh() }) { _ui.update { it.copy(reading = false) }; return@launch }
         WatchModes.read(context, access)
         kept()
         _ui.update { it.copy(reading = false, nowMs = System.currentTimeMillis()) }
-    }
+    }.also { readJob = it; it.start() }
 
     /** A screen reader's Move up or Move down. */
     fun move(code: Int, by: Int) = change(WatchModes.move(_ui.value.shown, code, by))
@@ -226,6 +239,7 @@ const val WATCH_MODES_TAG = "watch-modes"
 @Composable
 fun WatchModesScreen(onBack: () -> Unit, vm: WatchModesViewModel = hiltViewModel()) {
     val connected = LocalWatchConnected.current
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(vm.reads)
     LaunchedEffect(connected) { vm.open(connected) }
     val ui by vm.ui.collectAsState()
     WatchModesPage(ui, onBack = onBack, onMove = vm::move, onReorder = vm::reorder, onShow = vm::show, onCancel = vm::cancel, onRefresh = vm::refresh)

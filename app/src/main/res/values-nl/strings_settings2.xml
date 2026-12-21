@@ -28,7 +28,6 @@
     <string name="conn_reason_on">Een vaste melding houdt de app draaiende zolang het horloge verbonden is.</string>
     <string name="conn_reason_off">Een vaste melding houdt de app draaiende. Zet ze aan als het horloge de verbinding blijft verliezen.</string>
     <string name="settings_connection">Verbinding</string>
-    <string name="settings2_details_sub">Versies van de bibliotheek en de plug-in-interface, voor een foutmelding</string>
     <string name="settings2_pn_access_off">Toegang tot meldingen staat uit: telefoonmeldingen bereiken het horloge niet. Zet ze voor deze app aan in de Android-instellingen.</string>
     <string name="holiday_title">Vakantie</string>
     <string name="holiday_off_sub">Routines met de voorwaarde Vrije dag volgen het</string>
@@ -47,7 +46,15 @@
     <string name="watches_supported">Ondersteund</string>
     <string name="watches_supported_sub">DW-H5600, GBX-H5600, GM-H5600</string>
     <string name="watches_only">Pulse Squared werkt alleen met de DW-H5600, GBX-H5600 en GM-H5600. Gebruik voor andere modellen G-Shock Smart Sync.</string>
+    <string name="watches_open_other_app">G-Shock Smart Sync openen</string>
     <string name="device_not_supported">Niet ondersteund</string>
     <string name="settings2_licences_all">Licenties</string>
     <string name="settings2_licences_all_sub">De vermeldingen en licentieteksten van de app en de onderdelen waaruit ze bestaat</string>
+    <string name="settings2_clear_ask">App-log wissen?</string>
+    <string name="settings2_clear_ask_body">De regels tot nu toe worden hier niet meer getoond.</string>
+    <string name="about_credit_smartsync">Apache License 2.0. De app waaruit deze gegroeid is: github.com/izivkov/CasioGShockSmartSync</string>
+    <string name="about_credit_gshockapi">MIT License. De bibliotheek waarmee de app met het horloge praat.</string>
+    <string name="about_credit_tide">Getijdengegevens</string>
+    <string name="about_credit_weather">Weer- en zeegegevens</string>
+    <string name="about_credit_weather_text">Open-Meteo.com, onder licentie CC BY 4.0.</string>
 </resources>

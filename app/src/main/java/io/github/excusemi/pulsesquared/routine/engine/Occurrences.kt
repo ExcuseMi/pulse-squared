@@ -13,6 +13,8 @@ data class Moment(
     val end: Long? = null,
     val attrs: Map<String, List<String>> = emptyMap(),
     val values: Map<String, String> = emptyMap(),
+    /** A whole day (an all-day event): [at] is its day's midnight, the trigger's [TriggerDef.dayTime] places it. */
+    val wholeDay: Boolean = false,
 )
 
 /** Something that happens now (EVENT), or begins or changes (MIRROR, the same [key] again is an update). */
@@ -54,6 +56,11 @@ data class Occurrence(
     val causedBy: String? = null,
     /** When it last changed state (a waiting one: since when). */
     val changedAt: Long = 0,
+    /**
+     * The watch whose fire made it (a connection, a button press), when the fire was about one: a routine for every
+     * watch waits per watch, and only that watch's opposite fire ends its wait. Null: no watch (a place, sleep).
+     */
+    val firedBy: String? = null,
 ) {
     val id: String get() = idOf(routine, watch, source, instant, lead)
 

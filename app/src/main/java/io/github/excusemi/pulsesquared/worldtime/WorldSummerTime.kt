@@ -25,6 +25,25 @@ object WorldSummerTime {
         fun city(): WorldCity = WorldCity(slot, name, zone)
     }
 
+    /** What the watch says of a world city slot: its name, empty (the person emptied it), or unknown (no answer, a name that does not read). */
+    sealed interface SlotRead {
+        data class Name(val name: String) : SlotRead
+        data object Empty : SlotRead
+        data object Unknown : SlotRead
+    }
+
+    /** [raw], the 0x1F answer for [slot], as a [SlotRead]. Pure. */
+    fun slotRead(raw: String?, slot: Int): SlotRead {
+        if (!WatchDecoders.worldCityAnswered(raw, slot)) return SlotRead.Unknown
+        WatchDecoders.worldCityName(raw, slot)?.let { return SlotRead.Name(it) }
+        val name = WatchDecoders.bytes(raw!!)!!.drop(2).takeWhile { it != 0 }
+        return if (name.all { it == 0x20 }) SlotRead.Empty else SlotRead.Unknown
+    }
+
+    /** The waiting picks with [city] written again; null when a pick for its slot waits (that one wins). Pure. */
+    fun picksWith(waiting: List<WorldCity>, city: WorldCity): List<WorldCity>? =
+        if (waiting.any { it.slot == city.slot }) null else WorldTime.merge(waiting, city)
+
     private const val STORE_NAME = "world_time.custom"
     private val gson = Gson()
 
@@ -96,17 +115,30 @@ object WorldSummerTime {
         var list = kept
         for ((old, fresh) in due) {
             // The person may have picked another city on the watch itself: that one stays, the app forgets its own.
-            val onWatch = runCatching { WatchDecoders.worldCityName(api.getWorldCities(old.slot), old.slot) }.getOrNull()
-            if (onWatch == null) {
-                log("World time: summer time of ${old.name} changed, not written: the watch did not answer [$watch]")
-                continue
+            // An emptied slot (an answer with no name) is told from no answer or a name that does not read (tried again).
+            val onWatch = when (val r = slotRead(runCatching { api.getWorldCities(old.slot) }.getOrNull(), old.slot)) {
+                is SlotRead.Name -> r.name
+                SlotRead.Empty -> ""
+                SlotRead.Unknown -> {
+                    log("World time: summer time of ${old.name} changed, not written: the watch did not answer or its city did not read; tried again at the next time sync [$watch]")
+                    continue
+                }
             }
             if (!WorldCityFrames.watchName(old.name).equals(onWatch.trim(), ignoreCase = true)) {
                 log("World time: world city ${old.slot} is ${onWatch.ifBlank { "empty" }} on the watch now, not ${old.name}: its summer time is no longer followed [$watch]")
                 list = list.filter { it.slot != old.slot }
                 continue
             }
-            val out = runCatching { entry.catalog().queue.changeValue(WorldTime.QUEUE_ID, WorldTime.encode(listOf(old.city())), null, auto = true) }
+            // With the picks that still wait for the watch: the queue keeps one value, this one must not drop them; and a
+            // pick waiting for this slot wins (the person chose it after this city).
+            val queue = runCatching { entry.catalog().queue }.getOrNull()
+            val waiting = runCatching { WorldTime.decode(queue?.of()?.get(WorldTime.QUEUE_ID)?.value as? String) }.getOrNull().orEmpty()
+            val picks = picksWith(waiting, old.city())
+            if (picks == null) {
+                log("World time: summer time of ${old.name} changed, not written: another pick for world city ${old.slot} waits for the watch [$watch]")
+                continue
+            }
+            val out = runCatching { queue!!.changeValue(WorldTime.QUEUE_ID, WorldTime.encode(picks), null, auto = true) }
                 .getOrElse { WriteOutcome.Failed(it.message ?: it.javaClass.simpleName) }
             val said = when (out) {
                 WriteOutcome.Done -> "written"

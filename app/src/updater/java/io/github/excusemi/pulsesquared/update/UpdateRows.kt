@@ -23,7 +23,7 @@ import io.github.excusemi.pulsesquared.ui.design.SwListRow
 
 /**
  * Settings > About, the update rows of the Version group: where they come from, "Check now" with the last result, and Install when a build waits
- * (only a tap installs). The channel is not shown: it keeps its value, and Remote help can change it (testing build).
+ * (only a tap installs). The channel is not shown: it keeps its value (Remote help changes it only where UpdateSources.CHANNEL_SETTING is on).
  */
 @Composable
 fun aboutUpdateRows(): List<@Composable () -> Unit> {

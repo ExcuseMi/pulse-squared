@@ -38,6 +38,32 @@ object RoutinePlanner {
     /** Until when a moment's occurrence may still fire (and wait): the moment itself for a lead, else its late window. */
     fun lateUntil(trigger: TriggerDef, at: Long, lead: Int): Long = if (lead > 0) at else at + (trigger.lateMinutes ?: 0) * MIN
 
+    /** A whole day's time when the routine sets none: 09:00, the end of the quiet night. */
+    const val DAY_TIME_DEFAULT = 9 * 60
+
+    /** When a planned occurrence fires, and until when it may still fire (and wait). */
+    data class Timing(val lead: Int, val fireAt: Long, val until: Long)
+
+    /**
+     * The timings of moment [m] for [call]: one per lead. A whole day under a trigger with a [TriggerDef.dayTime]: on
+     * its day at the routine's time (09:00 when unset), a lead of whole days that many days earlier (minutes under a
+     * day do not move it, so 10 min and 60 min are one occurrence); it may fire until the day starts, on the day itself
+     * until its late window is over.
+     */
+    fun timings(trigger: TriggerDef, call: Call, m: Moment, zone: java.time.ZoneId): List<Timing> {
+        val leads = leads(trigger, call)
+        val dayParam = trigger.dayTime?.let(trigger::param)
+        if (!m.wholeDay || dayParam == null) return leads.map { Timing(it, m.at - it * MIN, lateUntil(trigger, m.at, it)) }
+        val minute = Params.clock(Params.of(call, dayParam)) ?: DAY_TIME_DEFAULT
+        val day = java.time.Instant.ofEpochMilli(m.at).atZone(zone).toLocalDate()
+        return leads.map { it / DAY_MIN * DAY_MIN }.distinct().map { lead ->
+            val fireAt = day.minusDays((lead / DAY_MIN).toLong()).atTime(minute / 60, minute % 60).atZone(zone).toInstant().toEpochMilli()
+            Timing(lead, fireAt, if (lead > 0) m.at else fireAt + (trigger.lateMinutes ?: 0) * MIN)
+        }
+    }
+
+    private const val DAY_MIN = 24 * 60
+
     data class Plan(
         /** New or changed occurrences, to write. */
         val put: List<Occurrence>,
@@ -57,28 +83,30 @@ object RoutinePlanner {
      * against the [existing] occurrences, at [now].
      */
     fun plan(routines: List<Routine>, trigger: (String) -> TriggerDef?, works: (Routine) -> Boolean, feeds: Map<String, List<Moment>>,
-        existing: List<Occurrence>, now: Long): Plan {
+        existing: List<Occurrence>, now: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Plan {
         val put = mutableListOf<Occurrence>()
         val delete = mutableListOf<String>()
         val seen = HashSet<String>()
         val byRoutine = existing.groupBy { it.routine }
         val live = HashSet<String>()
         for (r in routines) {
-            val def = trigger(r.trigger.key) ?: continue
             if (!r.on || !works(r)) continue
             live += r.id
+            val def = trigger(r.trigger.key) ?: continue
             if (def.shape != Shape.MOMENT) continue
             val feed = feeds[def.key] ?: continue
             val mine = byRoutine[r.id].orEmpty().filter { it.trigger == def.key && it.watch == r.watch }
             for (m in feed) {
                 if (!matches(def, r.trigger, m.attrs)) continue
-                for (lead in leads(def, r.trigger)) {
-                    val until = lateUntil(def, m.at, lead)
-                    val fireAt = m.at - lead * MIN
+                for ((lead, fireAt, until) in timings(def, r.trigger, m, zone)) {
                     val old = mine.firstOrNull { it.source == m.key && it.lead == lead && it.instant == m.at }
                         ?: mine.firstOrNull { it.source == m.key && it.lead == lead && kotlin.math.abs(it.instant - m.at) <= def.tolerance * MIN && it.id !in seen }
                     if (old == null) {
                         if (now > until) continue
+                        // An all-day event already done that day under another lead (a routine from before the time of
+                        // day: lead 10 fired at 23:50 the evening before) does not fire again at its time.
+                        if (m.wholeDay && mine.any { it.source == m.key && it.instant == m.at && it.lead != lead &&
+                                it.lead / DAY_MIN == lead / DAY_MIN && !it.state.open && it.state != OccState.CANCELLED }) continue
                         val o = Occurrence(r.id, r.watch, def.key, m.key, m.at, lead, fireAt, until, OccState.PENDING, m.values, m.end, changedAt = now)
                         seen += o.id
                         put += o
@@ -128,6 +156,7 @@ object RoutinePlanner {
                 addProperty("key", m.key)
                 addProperty("at", m.at)
                 m.end?.let { addProperty("end", it) }
+                if (m.wholeDay) addProperty("wholeDay", true)
                 if (m.attrs.isNotEmpty()) add("attrs", JsonObject().apply { m.attrs.forEach { (k, v) -> add(k, JsonArray().apply { v.forEach(::add) }) } })
                 if (m.values.isNotEmpty()) add("values", JsonObject().apply { m.values.forEach { (k, v) -> addProperty(k, v) } })
             })
@@ -143,6 +172,7 @@ object RoutinePlanner {
                 end = o.get("end")?.asLong,
                 attrs = o.getAsJsonObject("attrs")?.entrySet()?.associate { (k, v) -> k to v.asJsonArray.map { it.asString } }.orEmpty(),
                 values = o.getAsJsonObject("values")?.entrySet()?.associate { (k, v) -> k to v.asString }.orEmpty(),
+                wholeDay = o.get("wholeDay")?.asBoolean == true,
             )
         }
     }.getOrDefault(emptyList())

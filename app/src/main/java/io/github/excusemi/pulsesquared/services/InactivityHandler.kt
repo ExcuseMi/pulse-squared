@@ -15,8 +15,13 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
+/**
+ * Calls [onInactivity] after [timeout] without an interaction. While [paused] (a sheet or dialog has the screen: its
+ * touches do not reach the page) the time runs again instead, so an edit in a sheet is never left for Today.
+ */
 class InactivityHandler(
     private val timeout: Duration,
+    private val paused: () -> Boolean = { false },
     private val onInactivity: () -> Unit
 ) {
     private data class InactivityState(
@@ -28,6 +33,11 @@ class InactivityHandler(
 
     fun registerInteraction() {
         state.value = state.value.copy(lastInteractionTime = System.currentTimeMillis())
+    }
+
+    /** The page window got the focus back (a sheet or dialog closed): the time starts again, so it does not run out at once. */
+    fun pageFocusChanged(hasFocus: Boolean) {
+        if (hasFocus) registerInteraction()
     }
 
     fun startMonitoring() {
@@ -50,7 +60,7 @@ class InactivityHandler(
 
     private fun checkInactivity(lastInteraction: Long) {
         if (isInactive(lastInteraction)) {
-            onInactivity()
+            if (paused()) registerInteraction() else onInactivity()
         }
     }
 

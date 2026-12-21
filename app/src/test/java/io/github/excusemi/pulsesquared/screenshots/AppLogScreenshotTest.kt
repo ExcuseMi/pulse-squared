@@ -30,5 +30,11 @@ class AppLogScreenshotTest : ScreenshotTest() {
 
     @Test fun allLight() = snap("app_log", false) { Screen() }
     @Test fun allDark() = snap("app_log", true) { Screen() }
+    // Without Home Assistant lines: no Home Assistant filter.
+    @Test fun onlyFiltersWithLinesLight() = snap("app_log_sources", false) {
+        val lines = visibleLogLines(raw, null).filter { it.source != LogSource.HomeAssistant }
+        io.github.excusemi.pulsesquared.ui.settings.AppLogContent(lines.mapIndexed { i, l -> io.github.excusemi.pulsesquared.ui.settings.ShownLine(i, l, false) }, null, {}, false, {}, {}, {}, {}, {},
+            sources = lines.mapNotNullTo(HashSet()) { it.source })
+    }
     @Test fun homeAssistantOnlyLight() = snap("app_log_home_assistant", false) { Screen(LogSource.HomeAssistant) }
 }

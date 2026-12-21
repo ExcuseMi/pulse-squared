@@ -13,8 +13,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Why the sound test plays a phone tone instead of the chosen sound, or nothing. */
 enum class SoundTestFallback { FOLDER_EMPTY, FOLDER_GONE, FOLDER_NOT_ALLOWED, CHOSEN_FAILED, NOTHING }
@@ -37,11 +35,7 @@ object SoundTestLine {
            failed: Boolean, played: Boolean, volumeZero: Boolean, defaultTone: Boolean = false): String {
         val instead = if (played) "a phone tone plays instead" else "no tone either, a wake-up would only vibrate"
         val what = when {
-            problem != null -> "the folder $folder " + when (problem) {
-                WakeUpFolder.Problem.EMPTY -> "holds no audio files"
-                WakeUpFolder.Problem.GONE -> "cannot be read (moved or deleted)"
-                WakeUpFolder.Problem.NO_PERMISSION -> "is no longer allowed"
-            } + ", " + instead
+            problem != null -> "the folder $folder " + FolderRing.problemWords(problem, WakeUpSoundTest.FOLDER_MILLIS) + ", " + instead
             failed && folder != null -> "'$name' from the folder $folder could not be played, $instead"
             failed -> "the chosen " + (if (file) "file '$name'" else "tone '$name'") + " could not be played (deleted or no longer allowed), $instead"
             !played -> "no tone could play, a wake-up would only vibrate"
@@ -63,7 +57,7 @@ object WakeUpSoundTest {
     const val LIMIT_MILLIS = 30_000L
 
     /** How long a folder may take to list its files before the test treats it as unreadable. */
-    private const val FOLDER_MILLIS = 4_000L
+    const val FOLDER_MILLIS = RingOpen.LIST_MILLIS
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var audio: WakeUpAudio? = null
@@ -87,9 +81,9 @@ object WakeUpSoundTest {
             var song: String? = soundName
             val uri = if (tree == null) settings.sound else {
                 val last = WakeUpStore(app).folderLast(tree)?.first
-                val r = withTimeoutOrNull(FOLDER_MILLIS) {
-                    runInterruptible(Dispatchers.IO) { WakeUpFolder.pick(app, Uri.parse(tree), settings.folderOrder, last) }
-                } ?: WakeUpFolder.Result.Failed(WakeUpFolder.Problem.GONE)
+                val folder = Uri.parse(tree)
+                val l = RingOpen.listing({ WakeUpFolder.list(app, folder) }, { WakeUpFolder.allowed(app, folder) }, millis = FOLDER_MILLIS)
+                val r = FolderRing.pick(l.entries, l.allowed, settings.folderOrder, last, slow = l.slow)
                 when (r) {
                     is WakeUpFolder.Result.Picked -> { song = r.entry.name; r.entry.uri }
                     is WakeUpFolder.Result.Failed -> { problem = r.problem; song = null; null }
@@ -103,7 +97,7 @@ object WakeUpSoundTest {
             val fallback = when {
                 !played -> SoundTestFallback.NOTHING
                 problem == WakeUpFolder.Problem.EMPTY -> SoundTestFallback.FOLDER_EMPTY
-                problem == WakeUpFolder.Problem.GONE -> SoundTestFallback.FOLDER_GONE
+                problem == WakeUpFolder.Problem.GONE || problem == WakeUpFolder.Problem.SLOW -> SoundTestFallback.FOLDER_GONE
                 problem == WakeUpFolder.Problem.NO_PERMISSION -> SoundTestFallback.FOLDER_NOT_ALLOWED
                 failed -> SoundTestFallback.CHOSEN_FAILED
                 else -> null

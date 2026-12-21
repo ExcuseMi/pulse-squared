@@ -57,8 +57,15 @@ fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = Readin
         verdict?.let { v ->
             Column(Modifier.testTag("sleep-verdict")) {
                 RecoveryModel.status(v.status)?.let { Metric(stringResource(it), v.score?.let { "$it / 100" } ?: "", style = SwType.medium) }
-                Text(stringResource(if (v.source == VerdictSource.WATCH) R.string.recovery_status_label else R.string.recovery_verdict_app),
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The watch's status without its level byte: that byte does not follow the status, its meaning is not known.
+                Text(
+                    when {
+                        v.source == VerdictSource.WATCH -> stringResource(R.string.recovery_status_label)
+                        else -> stringResource(R.string.recovery_verdict_app)
+                    },
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("sleep-verdict-label"),
+                )
             }
         }
         // The readiness's why: the time asleep against the usual and the resting heart rate; or how many nights it still needs.

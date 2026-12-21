@@ -97,10 +97,8 @@
     <string name="recent_skip_app_rule">niet aan de voorwaarden voldaan: %1$s</string>
     <string name="recent_what_notification">melding</string>
     <string name="recent_workout">Training bewaard: %1$s</string>
-    <string name="recent_latest">Recent</string>
     <string name="recent_all">Alles</string>
     <string name="recent_latest_empty">Nog niets. Verbindingen, synchronisaties en acties van plug-ins komen hier.</string>
-    <string name="recent_title">Recent</string>
     <string name="recent_empty">Nog niets.</string>
     <string name="recent_family_watch">Horloge</string>
     <string name="recent_family_phone">Telefoon</string>
@@ -113,9 +111,9 @@
         <item quantity="one">%1$s stap vandaag</item>
         <item quantity="other">%1$s stappen vandaag</item>
     </plurals>
-    <string name="recent_show_all">Alles tonen</string>
     <string name="recent_source_health">Gezondheid</string>
     <string name="recent_source_you">door jou</string>
+    <string name="recent_source_clock">volgt de telefoon</string>
     <string name="recent_notification_holiday">%1$s: stil tijdens de vakantie</string>
     <string name="phone_ev_holiday">Vakantie begonnen</string>
     <string name="phone_ev_holiday_until">Vakantie begonnen, tot %1$s</string>

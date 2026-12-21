@@ -25,6 +25,8 @@ data class HistoryUi(
     val hrRanges: Map<String, io.github.excusemi.pulsesquared.history.HrDayRange> = emptyMap(),
     /** The hours of the last 31 days, for the steps of an average day. */
     val recentHours: List<HourRow> = emptyList(),
+    /** The newest stored blood oxygen readings, for Today's heart card. */
+    val recentSpo2: List<io.github.excusemi.pulsesquared.history.Spo2Row> = emptyList(),
     /** The stored days and nights were read: before that an empty list is "loading", not "no data yet". */
     val loaded: Boolean = true,
 )

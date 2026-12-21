@@ -199,14 +199,14 @@ class RoutineEditTest {
     @Test fun routinesInEnglishWords() {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
-        assertEquals("When an event in Work starts in 10 min and 1 h", say.trigger(f.calendar, c))
-        assertEquals("I am not asleep", say.condition(f.calendar.conditions[0], c))
+        assertEquals("When an event in Work starts (10 min and 1 h before)", say.trigger(f.calendar, c))
+        assertEquals("you are not asleep", say.condition(f.calendar.conditions[0], c))
         assertEquals("When rain starts within 15 min", say.trigger(f.rainRoutine, c))
         assertEquals("Rain while out", say.title(f.rainRoutine, c))
         assertEquals("Work or Family", say.or(listOf("Work", "Family")))
         assertEquals(RoutineFixtures.RAIN.substringBeforeLast('/'), "js:weather")
         assertEquals("Weather is off", say.problem(f.rainRoutine, io.github.excusemi.pulsesquared.routine.model.Problem(Part.Trigger, ProblemKind.PROVIDER_OFF), c, f.env.providerName))
-        assertEquals("Waiting until I am not asleep", say.run(f.calendar, f.held(0), c))
+        assertEquals("Waiting until you are not asleep", say.run(f.calendar, f.held(0), c))
         assertEquals("Sent to the watch, Kept for the next connection", say.stepCode("sent+queued_for_link"))
     }
 
@@ -223,8 +223,8 @@ class RoutineEditTest {
     @Test fun routinesInDutchWords() {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
-        assertEquals("Als een afspraak in Werk over 10 min en 1 u begint", say.trigger(f.calendar, c))
-        assertEquals("Wacht tot ik niet slaap", say.run(f.calendar, f.held(0), c))
+        assertEquals("Als een afspraak in Werk begint (10 min en 1 u vooraf)", say.trigger(f.calendar, c))
+        assertEquals("Wacht tot je niet slaapt", say.run(f.calendar, f.held(0), c))
         assertEquals(Shape.MOMENT, c.trigger(RoutineFixtures.RAIN)!!.shape)
     }
 
@@ -250,10 +250,10 @@ class RoutineEditTest {
     @Test fun daysInDutchWords() {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
-        assertEquals("Als het elke dag 07:30 is", say.trigger(timeAt(B.DAY_IDS), c))
-        assertEquals("Als het op werkdagen 07:30 is", say.trigger(timeAt(B.DAY_IDS.take(5)), c))
-        assertEquals("Als het in het weekend 07:30 is", say.trigger(timeAt(B.DAY_IDS.drop(5)), c))
-        assertEquals("Als het op monday of friday 07:30 is", say.trigger(timeAt(listOf("mon", "fri")), c))
+        assertEquals("Als het 07:30 is, elke dag", say.trigger(timeAt(B.DAY_IDS), c))
+        assertEquals("Als het 07:30 is, op werkdagen", say.trigger(timeAt(B.DAY_IDS.take(5)), c))
+        assertEquals("Als het 07:30 is, in het weekend", say.trigger(timeAt(B.DAY_IDS.drop(5)), c))
+        assertEquals("Als het 07:30 is, op monday of friday", say.trigger(timeAt(listOf("mon", "fri")), c))
         assertEquals("het weekend is", say.condition(daysCondition(B.DAY_IDS.drop(5)), c))
     }
 
@@ -266,10 +266,10 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         val asleep = io.github.excusemi.pulsesquared.routine.model.ConditionCall(io.github.excusemi.pulsesquared.routine.model.Call(B.ASLEEP), not = true)
-        assertEquals("ik niet slaap", say.condition(asleep, c))
-        assertEquals("Ik slaap niet", say.conditionLine(asleep, c))
+        assertEquals("je niet slaapt", say.condition(asleep, c))
+        assertEquals("Je slaapt niet", say.conditionLine(asleep, c))
         val driving = io.github.excusemi.pulsesquared.routine.model.ConditionCall(io.github.excusemi.pulsesquared.routine.model.Call(B.DRIVING), not = true)
-        assertEquals("Ik rijd niet", say.conditionLine(driving, c))
+        assertEquals("Je rijdt niet", say.conditionLine(driving, c))
         for (d in f.builtin.conditions()) for (not in listOf(false, true)) {
             val line = d.line(not)
             assertTrue("${d.key} $not: $line", line.first().isUpperCase())
@@ -303,7 +303,32 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val items = triggerItems(f.env, say)
         val arrived = items.first { it.id == B.ARRIVED }
-        assertEquals("Ik aankom bij $UNSET", arrived.subtitle)
+        assertEquals("Als je aankomt bij $UNSET", arrived.subtitle)
         assertTrue(items.none { it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
+    }
+
+    /** "Otherwise": OK on Wait keeps a Wait's limit; a switch to Wait takes the trigger's own Wait; Skip is Skip. */
+    @Test fun theOtherwiseDialogKeepsTheWaitLimit() {
+        val r = f.rainRoutine.copy(otherwise = Otherwise.Wait(maxMinutes = 30))
+        assertEquals(Otherwise.Wait(maxMinutes = 30), RoutineEdit.pickOtherwise(r, f.rain, wait = true))
+        assertEquals(Otherwise.Skip, RoutineEdit.pickOtherwise(r, f.rain, wait = false))
+        val trigger = f.rain.copy(defaultOtherwise = Otherwise.Wait(maxMinutes = 90))
+        val skipping = f.rainRoutine.copy(otherwise = Otherwise.Skip)
+        assertEquals(Otherwise.Wait(maxMinutes = 90), RoutineEdit.pickOtherwise(skipping, trigger, wait = true))
+        assertEquals(Otherwise.Wait(), RoutineEdit.pickOtherwise(skipping, f.rain.copy(defaultOtherwise = Otherwise.Skip), wait = true))
+    }
+
+    /** A suggestion's asks go to the first page of the routine made from it, once. */
+    @Test fun aSuggestionsAsksAreTakenOnce() {
+        RoutineData.putAsks("rasks", listOf("trigger.calendars"))
+        assertEquals(listOf("trigger.calendars"), RoutineData.takeAsks("rasks"))
+        assertEquals(emptyList<String>(), RoutineData.takeAsks("rasks"))
+    }
+
+    /** A value chip that does not fit whole is not put in: no half "{token" at the end of a text near its limit. */
+    @Test fun aValueThatDoesNotFitIsNotInserted() {
+        assertEquals("Hi {name}!", ValueTokens.insert("Hi !", 3, 3, "{name}", 20))
+        assertEquals("{name}", ValueTokens.insert("abc", 0, 3, "{name}", 6))
+        assertNull(ValueTokens.insert("Hello there", 11, 11, "{name}", 14))
     }
 }

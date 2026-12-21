@@ -12,7 +12,7 @@ import org.avmedia.gshockapi.io.TideStationParser
 
 /** The nearest spot as the page names it: a station, else the sea point, else nothing within [withinKm]. */
 sealed interface Nearest {
-    data class Station(val name: String, val km: Int) : Nearest
+    data class Station(val name: String, val km: Double) : Nearest
     data class SeaPoint(val lat: Double, val lon: Double, val withinKm: Int) : Nearest
     data class None(val withinKm: Int) : Nearest
 }
@@ -46,7 +46,7 @@ object TidePorts {
 
     /** "Nearest: Oostende, 4 km"; with no station within 50 km the sea point by its position. The page words it. */
     fun nearestLine(near: NearPort?, seaLat: Double?, seaLon: Double?): Nearest = when {
-        near != null && near.km <= USABLE_KM -> Nearest.Station(near.station.name, near.km.toInt())
+        near != null && near.km <= USABLE_KM -> Nearest.Station(near.station.name, near.km)
         seaLat != null && seaLon != null -> Nearest.SeaPoint(seaLat, seaLon, USABLE_KM.toInt())
         else -> Nearest.None(USABLE_KM.toInt())
     }

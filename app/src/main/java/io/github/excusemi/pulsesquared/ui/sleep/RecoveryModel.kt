@@ -38,7 +38,7 @@ object RecoveryModel {
             sleepFeedback = n.sleepFeedback?.takeIf { it in 1..5 },
             hrv = n.hrv?.takeIf { it in 1..999 }, hrvUsual = n.hrvBaseline?.takeIf { it in 1..999 },
             beat = n.beatMs?.takeIf { it in 200..3000 }, beatUsual = n.beatBaselineMs?.takeIf { it in 200..3000 },
-            breathing = n.breathing?.takeIf { it > 0f && it < 80f }, breathingUsual = n.breathingBaseline?.takeIf { it >= 0f && it < 80f },
+            breathing = n.breathing?.takeIf { it > 0f && it < 80f }, breathingUsual = n.breathingBaseline?.takeIf { it > 0f && it < 80f },
             heart = n.hr?.takeIf { it in 20..250 }, heartUsual = n.hrBaseline?.takeIf { it in 20..250 },
             tipSleep = sleepTip(n.tipSleep)?.let { n.tipSleep }, tipExercise = exerciseTip(n.tipExercise)?.let { n.tipExercise },
             tipEnergy = energyTip(n.tipVitality)?.let { n.tipVitality },

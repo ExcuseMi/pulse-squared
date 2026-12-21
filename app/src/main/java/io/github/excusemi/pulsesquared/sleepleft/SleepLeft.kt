@@ -27,9 +27,11 @@ data class SleepLeftInputs(
 
 /**
  * Sleep left if the person went to bed now: [minutes] from now plus the time to fall asleep until [wake] (the alarm when
- * [fromAlarm], else the usual wake time). [eveningStart]: the start of this evening's window, the evening's key.
+ * [fromAlarm], else the usual wake time). [eveningStart]: the start of this evening's window, the evening's key. [at]:
+ * the now it was worked out for; [latencyMin]: the minutes to fall asleep it took.
  */
-data class SleepLeftNow(val minutes: Int, val wake: ZonedDateTime, val fromAlarm: Boolean, val eveningStart: ZonedDateTime) {
+data class SleepLeftNow(val minutes: Int, val wake: ZonedDateTime, val fromAlarm: Boolean, val eveningStart: ZonedDateTime,
+    val at: ZonedDateTime = eveningStart, val latencyMin: Int = SleepLeft.DEFAULT_LATENCY_MIN) {
     val evening: LocalDate get() = eveningStart.toLocalDate()
 }
 
@@ -65,7 +67,7 @@ object SleepLeft {
         if (i.sleptAt != null && !i.sleptAt.isBefore(start.toInstant())) return null
         val latency = (i.latencyMin ?: DEFAULT_LATENCY_MIN).coerceIn(0, MAX_LATENCY_MIN)
         val minutes = Duration.between(i.now.plusMinutes(latency.toLong()), wake).toMinutes().coerceAtLeast(0)
-        return SleepLeftNow(minutes.toInt(), wake, alarm != null, start)
+        return SleepLeftNow(minutes.toInt(), wake, alarm != null, start, i.now, latency)
     }
 
     /** The latest moment at [minute] of the day at or before [now]. */
@@ -98,9 +100,10 @@ object SleepLeft {
 }
 
 /**
- * The trigger "Sleep left drops below…": fired once per evening for each threshold (minutes) a routine has, the first
- * time sleep left is under it inside the window; never once asleep (outside the window). Fired as the app's own
- * trigger [key] with [FIELDS] for the actions' placeholders. Pure.
+ * The trigger "Sleep left drops below…": fired once per evening for each threshold (minutes) a routine has, at the
+ * moment sleep left reaches it inside the window ([crossing]); never once asleep (outside the window). Fired as the
+ * app's own trigger [key] with [FIELDS] for the actions' placeholders. Each look ([look]) says what to fire, what was
+ * missed and when to look again, on a phone alarm at the next crossing. Pure.
  */
 object SleepLeftTrigger {
     const val PREFIX = "app:sleep/left_below:"
@@ -109,28 +112,118 @@ object SleepLeftTrigger {
     val FIELDS = listOf(F_SLEEP_LEFT, F_WAKE)
     /** Without a sleep goal: 7 hours. */
     const val DEFAULT_MINUTES = 7 * 60
-    /** The thresholds the picker offers: 4 to 10 hours by half hours. */
+    /**
+     * The thresholds offered. The While condition's row has no free entry, so it lists 4 to 10 hours by half hours
+     * ([CHOICES]); the routine trigger's dialog has Other for any value, so it keeps a few one-tap whole hours
+     * ([PICKS], 5 to 10 h).
+     */
     val CHOICES: List<Int> = (4 * 60..10 * 60 step 30).toList()
-    /** Looked at again at least this often while a routine waits. */
-    const val CHECK_MS = 5 * 60_000L
+    val PICKS: List<Int> = (5..10).map { it * 60 }
+    /**
+     * Fired late at most this long after its moment (the phone asleep past an inexact alarm, the app stopped), like the
+     * time and calendar triggers' late window; later it is missed for that evening, never fired hours late.
+     */
+    val LATE: Duration = Duration.ofMinutes(10)
+    /**
+     * Without the exact alarm permission an alarm may come up to 3/4 of its wait late (Android's inexact window), so
+     * the look before a crossing hops: never more than [HOP] ahead once the crossing is that near, so it lands inside
+     * [LATE]; further away a hop of 4/7 of the wait, which lands before the crossing.
+     */
+    val HOP: Duration = Duration.ofMinutes(12)
+    /** A threshold fired less than this long ago does not fire again (a learned bedtime moved the evening's date). */
+    val ONCE: Duration = Duration.ofHours(12)
 
     fun key(minutes: Int): String = PREFIX + minutes
 
-    /** The evening's mark of [threshold] once fired. */
+    /** The evening's mark of [threshold] once fired (or missed). */
     fun firedKey(now: SleepLeftNow, threshold: Int): String = "${now.evening}:$threshold"
 
-    /** The thresholds to fire now: under the threshold inside the window, not fired this evening yet. */
+    /**
+     * The moment sleep left reaches [threshold] this evening: the wake time minus the time to fall asleep minus
+     * [threshold], not before the window opened (a threshold over the evening's sleep left is reached as it opens).
+     */
+    fun crossing(now: SleepLeftNow, threshold: Int): ZonedDateTime =
+        maxOf(now.wake.minusMinutes((now.latencyMin + threshold).toLong()), now.eveningStart)
+
+    /** The thresholds to fire now: reached ([crossing]) or under inside the window, not fired this evening yet. */
     fun due(thresholds: Collection<Int>, now: SleepLeftNow?, fired: Set<String>): List<Int> =
-        if (now == null) emptyList() else thresholds.distinct().filter { now.minutes < it && firedKey(now, it) !in fired }.sorted()
+        if (now == null) emptyList() else thresholds.distinct()
+            .filter { (now.minutes < it || !now.at.isBefore(crossing(now, it))) && firedKey(now, it) !in fired }.sorted()
 
     /** What is kept after firing [done] for [now]: this evening's marks only. */
     fun keep(fired: Set<String>, now: SleepLeftNow, done: Collection<Int>): Set<String> =
         (fired.filter { it.startsWith("${now.evening}:") } + done.map { firedKey(now, it) }).toSet()
 
-    /** How long until the next threshold could be crossed (sleep left goes down a minute a minute), at most [CHECK_MS]. */
-    fun nextCheckMs(thresholds: Collection<Int>, now: SleepLeftNow?, fired: Set<String>): Long {
-        val n = now ?: return CHECK_MS
-        val next = thresholds.filter { n.minutes >= it && firedKey(n, it) !in fired }.minOfOrNull { (n.minutes - it + 1) * 60_000L }
-        return (next ?: CHECK_MS).coerceIn(30_000L, CHECK_MS)
+    /**
+     * The moment [threshold], due at [now], counts from for its late window: its [crossing]; when the last plan still had
+     * it ahead ([planned] after now: the alarm, the wake-up plan or the routine changed since), now, as sleep left only
+     * just dropped under it.
+     */
+    fun dueAt(now: SleepLeftNow, threshold: Int, planned: ZonedDateTime?): ZonedDateTime {
+        val c = crossing(now, threshold)
+        return if (planned == null) c else minOf(maxOf(c, planned), now.at)
+    }
+
+    /** One planned crossing: [at], with the wake time and the minutes to fall asleep it was worked out from. */
+    data class Planned(val at: ZonedDateTime, val wake: ZonedDateTime, val fromAlarm: Boolean, val latencyMin: Int)
+
+    /**
+     * The crossings ahead, by [firedKey]: tonight's thresholds not marked yet, and the next evening's from its window's
+     * start (the alarm as known now; planned again as that window opens).
+     */
+    fun plan(i: SleepLeftInputs, thresholds: Collection<Int>, fired: Set<String>): Map<String, Planned> {
+        val out = LinkedHashMap<String, Planned>()
+        for (from in listOf(i.now, nextWindow(i))) {
+            val s = SleepLeft.of(i.copy(now = from)) ?: continue
+            for (t in thresholds.distinct().sorted()) {
+                val k = firedKey(s, t)
+                if (k in fired || k in out) continue
+                val at = maxOf(crossing(s, t), from)
+                if (at.isBefore(s.wake)) out[k] = Planned(at, s.wake, s.fromAlarm, s.latencyMin)
+            }
+        }
+        return out
+    }
+
+    /** The next opening of the evening window after [SleepLeftInputs.now]. */
+    fun nextWindow(i: SleepLeftInputs): ZonedDateTime = SleepLeft.nextAt(i.now, SleepLeft.windowStart(i.usualBedtime))
+
+    /**
+     * A look at [SleepLeftInputs.now]: [fire] the thresholds due within [LATE] of their moment, [missed] those due
+     * longer ago (with that moment), [kept] the marks after both, [plan] the crossings ahead and [next] the moment to
+     * look again (the first crossing ahead, else the next window's opening).
+     */
+    data class Look(val now: SleepLeftNow?, val fire: List<Int>, val missed: Map<Int, ZonedDateTime>, val dueAt: Map<Int, ZonedDateTime>,
+        val kept: Set<String>, val plan: Map<String, Planned>, val next: ZonedDateTime,
+        /** Due, but fired less than [ONCE] ago: marked without a fire. */
+        val recent: List<Int> = emptyList(),
+        /** The looks for the sleep left conditions, a second after each of their crossings. */
+        val conditionAt: List<ZonedDateTime> = emptyList())
+
+    /**
+     * [planned]: the last look's [Look.plan] (in this process; none after a start). [lastFired]: each threshold's last
+     * fire, any evening; one within [ONCE] is marked, not fired again. [conditions]: the minutes of the sleep left
+     * conditions (While routines, automatic settings): only looked at, a second after each crossing ([Look.conditionAt]).
+     */
+    fun look(i: SleepLeftInputs, thresholds: Collection<Int>, fired: Set<String>, planned: Map<String, Planned>,
+        lastFired: Map<Int, Instant> = emptyMap(), conditions: Collection<Int> = emptyList()): Look {
+        val now = SleepLeft.of(i)
+        val all = due(thresholds, now, fired)
+        val recent = all.filter { t -> lastFired[t]?.let { Duration.between(it, i.now.toInstant()) < ONCE } == true }
+        val due = all - recent.toSet()
+        val at = if (now == null) emptyMap() else due.associateWith { dueAt(now, it, planned[firedKey(now, it)]?.at) }
+        val missed = at.filter { (_, a) -> Duration.between(a, i.now) > LATE }
+        val kept = if (now == null || all.isEmpty()) fired else keep(fired, now, all)
+        val plan = plan(i, thresholds, kept)
+        val conditionAt = plan(i, conditions, emptySet()).values.filter { it.at.isAfter(i.now) }.map { it.at.plusSeconds(1) }.sorted()
+        val next = (plan.values.map { it.at }.filter { it.isAfter(i.now) } + conditionAt + nextWindow(i)).min()
+        return Look(now, due - missed.keys, missed, at, kept, plan, next, recent, conditionAt)
+    }
+
+    /** When to set the phone alarm for a look at [next]: itself when [exact], else a hop toward it ([HOP]). */
+    fun hop(now: ZonedDateTime, next: ZonedDateTime, exact: Boolean): ZonedDateTime {
+        val wait = Duration.between(now, next)
+        if (exact || wait <= HOP) return next
+        return now.plus(maxOf(HOP, wait.multipliedBy(4).dividedBy(7)))
     }
 }

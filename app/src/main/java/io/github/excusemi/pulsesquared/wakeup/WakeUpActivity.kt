@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,11 +14,15 @@ import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
 
 /**
  * The alarm screen, over the lock screen. It only shows the state and passes the person's answer and Snooze on;
- * the ringing itself is [WakeUpService]'s, so closing this screen never silences the alarm.
+ * the ringing itself is [WakeUpService]'s, so closing this screen never silences the alarm. Each phase that needs the
+ * person has its page: the ring (proof, snooze, hold to turn off), the watch's buzz (Stop; "I'm awake" when it buzzes
+ * again in the awake check) and "Are you awake?"; any other state closes it.
  */
 class WakeUpActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Edge to edge on every Android version (as the main screen): the page gets the keyboard's insets and keeps Check above it.
+        enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -35,8 +40,15 @@ class WakeUpActivity : ComponentActivity() {
             PulseSquaredTheme {
                 val state by controller.state.collectAsState()
                 val ringing = state as? WakeState.Ringing
+                val buzzing = state as? WakeState.Buzzing
                 val asked = (state as? WakeState.AwakeCheck)?.asked
-                if (asked != null) AwakeAskContent(
+                // The watch buzzes: Stop here too, and in the awake hour "I'm awake" (the page used to close at once).
+                if (buzzing != null) WakeUpBuzzContent(
+                    WakeUpRuntime.clock(this, buzzing.alarm), WakeUpNotifications.buzzNote(this, buzzing), again = buzzing.awakeUntil != null,
+                    onAwake = { controller.handle(WakeEvent.Answer) },
+                    onStop = { controller.handle(WakeEvent.Stop) },
+                )
+                else if (asked != null) AwakeAskContent(
                     WakeUpRuntime.clock(this, asked + WakeUpMachine.ANSWER),
                     onAwake = { controller.handle(WakeEvent.Answer) },
                     onNoMoreAsks = { controller.handle(WakeEvent.NoMoreAsks) },
@@ -54,5 +66,26 @@ class WakeUpActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // The page shown is no sign of the phone in use ([PageHold]); a touch on it, or leaving it by hand, is the person's.
+    override fun onStart() {
+        super.onStart()
+        PageHold.current.started()
+    }
+
+    override fun onStop() {
+        val timeout = runCatching { android.provider.Settings.System.getLong(contentResolver, android.provider.Settings.System.SCREEN_OFF_TIMEOUT) }.getOrDefault(30_000L)
+        PageHold.current.stopped(
+            screenOff = getSystemService(android.os.PowerManager::class.java)?.isInteractive == false,
+            locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != false,
+            timeoutMs = timeout,
+        )
+        super.onStop()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        PageHold.current.touched()
     }
 }

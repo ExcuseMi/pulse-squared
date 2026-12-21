@@ -113,7 +113,17 @@ internal suspend fun PluginHub.readValuesResult(cause: ValueCause, address: Stri
     val w = WatchId(key)
     val wanted = runtime.needs().values
     if (wanted != null && wanted.isEmpty()) return null to CommandScheduler.DONE
-    val connected = runCatching { if (address.isNullOrBlank()) api.isConnected() else api.isConnectedTo(address) }.getOrDefault(false)
+    val linked = runCatching { if (address.isNullOrBlank()) api.isConnected() else api.isConnectedTo(address) }.getOrDefault(false)
+    // A watch in a measurement or exercise screen is not read (0x28 b8 bit 04): the values kept and the phone's own.
+    val measuring = linked && io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key)
+    if (measuring) io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.held(key, io.github.excusemi.pulsesquared.catalog.WatchBusyGate.VALUES_READ)
+    // The quiet night: no automatic read through the watch until the night is read; the kept values and the phone's own.
+    val night = if (linked && !measuring) NightValueReads.held(cause, runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.holdsNow(key) }.getOrNull()) else null
+    if (night != null) {
+        val wanters = asker?.takeIf { it.type == io.github.excusemi.pulsesquared.events.ActorType.PLUGIN }?.let { listOf(it.id) } ?: runtime.wanting()
+        NightValueReads.line(key, cause, night, wanters, System.currentTimeMillis())?.let { AppLog.log(LogSource.App, it) }
+    }
+    val connected = linked && !measuring && night == null
     var event: WatchEvent.ValuesUpdated? = null
     var before: Map<String, Any?> = emptyMap()
     val read: suspend () -> WriteResult = {

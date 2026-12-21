@@ -60,6 +60,7 @@ import io.github.excusemi.pulsesquared.ui.settings.holidayStatus
 import io.github.excusemi.pulsesquared.ui.settings.weekendWords
 import io.github.excusemi.pulsesquared.wakeup.Morning
 import io.github.excusemi.pulsesquared.wakeup.Mornings
+import io.github.excusemi.pulsesquared.wakeup.NextWakeChange
 import io.github.excusemi.pulsesquared.wakeup.OneOff
 import io.github.excusemi.pulsesquared.wakeup.WakeAlarm
 import io.github.excusemi.pulsesquared.wakeup.WakeAlarmBy
@@ -78,6 +79,9 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import io.github.excusemi.pulsesquared.i18n.DateText
 import java.time.format.TextStyle
+
+/** The words after a save of alarm [alarmId] ("Next wake-up stays Fri 08:00; 11:00 applies from Sat"); [seq] tells two alike apart. */
+data class SaveNotice(val alarmId: String, val text: String, val seq: Int)
 
 /** A calendar the "first appointment" rule can read (shared with plugins on the Calendars page). */
 data class CalendarChoice(val id: String, val name: String)
@@ -107,6 +111,8 @@ data class AlarmsUi(
     val late: Boolean = false,
     /** When the phone rings after the watch ([WakeUpSettings.phoneMinutes]), for the alarm sheet's sentences. */
     val phoneMinutes: Int = WakeUpSettings().phoneMinutes,
+    /** The phone's clock when the page was read: which morning comes next (the alarm sheet's days-off note). */
+    val now: java.time.LocalDateTime = today.atTime(12, 0),
 )
 
 class AlarmsEvents(
@@ -142,7 +148,13 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
         onPauseOrDispose { }
     }
     val holder = remember { WakeUpSettingsHolder(context) }
-    val ui = remember(revision) { alarmsUi(context) }
+    // Read again each minute too: "Next" and "Last" move on while the page stays open (an alarm's time, midnight, a
+    // change by a routine or Watch controls).
+    val minute = io.github.excusemi.pulsesquared.ui.common.rememberNowMs() / 60_000L
+    val ui = remember(revision, minute) { alarmsUi(context) }
+    var notice by remember { mutableStateOf<SaveNotice?>(null) }
+    var noticeSeq by remember { mutableIntStateOf(0) }
+    val is24 = hour24()
     fun saved(alarms: List<WakeAlarm>) {
         WakeUpStore(context).saveAlarms(alarms, WakeAlarmBy.HAND)
         WakeUpRuntime.replan(context, why = "the wake-up alarms changed")
@@ -150,7 +162,11 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
     }
     AlarmsContent(ui, AlarmsEvents(
         // From the store, not the page: the sheet keeps its changes as they come, before the page has read them again.
-        onSave = { a -> saveWakeAlarm(context, a); revision++ },
+        onSave = { a ->
+            // Each save says its own: words only for this save, none left from an earlier one.
+            notice = saveWakeAlarm(context, a)?.let { SaveNotice(a.id, staysText(context, it, is24), ++noticeSeq) }
+            revision++
+        },
         onAdd = { a ->
             val before = nextAll(context)
             saved(WakeUpStore(context).alarms().filter { it.id != a.id } + a)
@@ -173,7 +189,7 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
             val i = runCatching { WakeUpRuntime.inputs(context, now) }.getOrNull()
             i?.let { WakePlanner.nextOf(now, listOf(a), it.oneOffs, it.free, if (a.appointment != null) WakeUpRuntime.appointments(now) else emptyList())[a.id]?.at }
         },
-    ), onBack, phone = { WakeUpSectionHost(holder, ui.alarms.any { it.level == WakeLevel.WATCH_THEN_PHONE }, revision) },
+    ), onBack, notice = notice, phone = { WakeUpSectionHost(holder, ui.alarms.any { it.level == WakeLevel.WATCH_THEN_PHONE }, revision) },
         watch = { val managed = ui.alarms.any { it.on }; WatchAlarmsRow(managed, rememberWatchSlotsCount(managed, revision), onOpenWatchAlarms) })
 }
 
@@ -181,14 +197,59 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
  * Saves a change of [a] in its place in the wake-up alarms and plans them again: the Alarms page and Watch controls.
  * An alarm removed meanwhile (the page or sheet still showed it) is not saved back; the caller reads the store again.
  */
-fun saveWakeAlarm(context: Context, a: WakeAlarm) {
+fun saveWakeAlarm(context: Context, a: WakeAlarm): NextWakeChange.Stays? {
+    val old = WakeUpStore(context).alarms().firstOrNull { it.id == a.id }
     if (!WakeUpStore(context).saveChanged(a, WakeAlarmBy.HAND)) {
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
             "Wake-up alarm not saved: ${io.github.excusemi.pulsesquared.wakeup.WakeAlarmLog.describe(a)} was removed meanwhile, the screen showed an old list")
-        return
+        return null
     }
     WakeUpRuntime.replan(context, why = "a wake-up alarm changed")
+    // A days-off time changed but the next morning is a work day: say so, so the new time is not taken for the next one.
+    return old?.let {
+        runCatching {
+            val now = ZonedDateTime.now()
+            val i = WakeUpRuntime.inputs(context, now)
+            NextWakeChange.daysOffStays(now, it, a, i.oneOffs, i.free, i.appts)
+        }.getOrNull()
+    }
 }
+
+/** "Next wake-up stays Fri 08:00; 11:00 applies from Sat". */
+internal fun staysText(context: Context, s: NextWakeChange.Stays, is24: Boolean): String {
+    val locale = context.resources.configuration.locales[0]
+    val next = "${dayNameOf(s.next.toLocalDate(), locale)} ${ClockText.time(s.next.hour, s.next.minute, is24)}"
+    val from = dayNameOf(s.from, locale)
+    return s.time?.let { context.getString(R.string.wakealarm_stays_time, next, ClockText.time(it.hour, it.minute, is24), from) }
+        ?: context.getString(R.string.wakealarm_stays_off, next, from)
+}
+
+/**
+ * "Opstaan: next wake-up is now Fri 08:00 (was 10:00)", one line per alarm that moved; the day of the old one only when
+ * it was another day. Null when none moved.
+ */
+internal fun movedText(context: Context, moves: List<NextWakeChange.AlarmMove>, is24: Boolean): String? {
+    val locale = context.resources.configuration.locales[0]
+    fun t(z: ZonedDateTime) = ClockText.time(z.hour, z.minute, is24)
+    return moves.joinToString("\n") { m ->
+        val name = alarmName(context, m.alarm, is24)
+        val now = m.now?.let { "${dayNameOf(it.toLocalDate(), locale)} ${t(it)}" }
+        val was = m.was?.let { w -> if (m.now != null && w.toLocalDate() == m.now.toLocalDate()) t(w) else "${dayNameOf(w.toLocalDate(), locale)} ${t(w)}" }
+        when {
+            now == null -> context.getString(R.string.wakealarm_moved_none, name, was.orEmpty())
+            was == null -> context.getString(R.string.wakealarm_moved_new, name, now)
+            else -> context.getString(R.string.wakealarm_moved, name, now, was)
+        }
+    }.ifEmpty { null }
+}
+
+/** An alarm's name, or its time when it has none ("before the first appointment" for one by the calendar). */
+internal fun alarmName(context: Context, a: WakeAlarm, is24: Boolean): String = a.name.ifBlank { null }
+    ?: if (a.appointment != null) context.getString(R.string.wakealarm_appt_short) else ClockText.time(a.time.hour, a.time.minute, is24)
+
+/** "Sat" in [locale], as [dayName]. */
+internal fun dayNameOf(date: LocalDate, locale: java.util.Locale): String =
+    DateText.pattern(locale, DateText.WEEKDAY).format(date).replace(".", "").replaceFirstChar { it.titlecase(locale) }
 
 /** Each alarm's next wake-up as planned now, by id. */
 internal fun nextAll(context: Context): Map<String, ZonedDateTime> = runCatching {
@@ -224,18 +285,22 @@ internal fun wakesFirstText(context: Context, at: ZonedDateTime, a: WakeAlarm, t
 
 private fun alarmsUi(context: Context): AlarmsUi {
     val now = ZonedDateTime.now()
-    val i = WakeUpRuntime.inputs(context, now)
+    // Guarded as nextOf and nextAll are: a calendar that cannot be read leaves out the appointments, not the page.
+    val i = runCatching { WakeUpRuntime.inputs(context, now) }.getOrElse {
+        timber.log.Timber.w(it, "Alarms page: the wake-up inputs could not be read whole")
+        WakeUpRuntime.Inputs(WakeUpRuntime.alarms(context), WakeUpStore(context).oneOffs(now.toLocalDate()), SmartAlarmRunner.freeNow(context, now.toLocalDate()), emptyList())
+    }
     val history = WakeUpStore(context).history()
     val calendars = runCatching { JsRuntimePlugin.appCalendars?.calendars() }.getOrNull().orEmpty()
         .map { CalendarChoice(it.id, it.name) }
-    return AlarmsUi(i.alarms, WakePlanner.nextOf(now, i.alarms, i.oneOffs, i.free, i.appts).mapValues { it.value.at }, i.oneOffs, i.free, now.toLocalDate(),
+    return AlarmsUi(i.alarms, runCatching { WakePlanner.nextOf(now, i.alarms, i.oneOffs, i.free, i.appts).mapValues { it.value.at } }.getOrDefault(emptyMap()), i.oneOffs, i.free, now.toLocalDate(),
         SmartAlarmRunner.state(context).failed, calendars,
         history.lastOrNull()?.let { WakeUpRuntime.recordLine(context, it) }, wakeWeek(history, now),
         WakePlanner.shown(i.oneOffs, now.toLocalDateTime()),
         Mornings.shown(WakeUpStore(context).mornings(now.toInstant()), now.toInstant()),
         HrSensor.mode.value,
         late = i.alarms.any { it.on } && !WakeUpRuntime.canSchedule(context),
-        phoneMinutes = WakeUpStore(context).load().phoneMinutes)
+        phoneMinutes = WakeUpStore(context).load().phoneMinutes, now = now.toLocalDateTime())
 }
 
 /**
@@ -243,7 +308,10 @@ private fun alarmsUi(context: Context): AlarmsUi {
  * ([watch]), their history, one-off days and days off, and the phone part.
  */
 @Composable
-fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: () -> Unit = {}, phone: (@Composable () -> Unit)? = null,
+fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: () -> Unit = {},
+    /** The words after the last save: in the alarm's sheet while it is open, else over the page. */
+    notice: SaveNotice? = null,
+    phone: (@Composable () -> Unit)? = null,
     /** Open with this alarm's sheet (the pictures). */
     editing: WakeAlarm? = null,
     /** Reads the watch's alarms again. */
@@ -258,9 +326,13 @@ fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: (
     val context = LocalContext.current
     val is24 = hour24()
     val undoText = stringResource(R.string.sg_undo)
+    // A save the sheet kept as it closed: its words over the page (an open sheet shows them itself).
+    androidx.compose.runtime.LaunchedEffect(notice) {
+        if (notice != null && edit?.id != notice.alarmId) snackbar.showSnackbar(notice.text, duration = SnackbarDuration.Long)
+    }
     Box(Modifier.fillMaxSize()) {
         SwScreen(stringResource(R.string.alarms_title), onBack = onBack, refreshing = refreshing, onRefresh = onRefresh,
-            readingLabel = stringResource(R.string.work_reading, stringResource(R.string.alarms_title))) {
+            readingLabel = stringResource(R.string.load_reading)) {
             // First on the page: without exact alarms the wake-up may come late.
             if (ui.late) InfoNote(stringResource(R.string.wakeup_late_title) + ". " + stringResource(R.string.wakeup_late_text), signal = true,
                 modifier = Modifier.testTag(LATE_TAG).clickable(onClick = events.onAllowExact))
@@ -291,7 +363,9 @@ fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: (
     edit?.let { a ->
         // New: kept only by the sheet's Save.
         val isNew = remember(a) { ui.alarms.none { it.id == a.id } }
-        WakeAlarmSheet(a, isNew, ui, events, onDelete = { last ->
+        // Only the words of a save made while this sheet is open.
+        val seenSeq = remember(a) { notice?.seq ?: 0 }
+        WakeAlarmSheet(a, isNew, ui, events, notice = notice?.takeIf { it.alarmId == a.id && it.seq > seenSeq }?.text, onDelete = { last ->
             if (last == null) return@WakeAlarmSheet
             val at = ui.alarms.indexOfFirst { it.id == last.id }
             val days = ui.oneOffs.filter { it.alarmId == last.id }
@@ -398,10 +472,7 @@ internal fun daysText(days: Set<DayOfWeek>): String = when (days) {
 
 /** "Sat" in the page's language. */
 @Composable
-internal fun dayName(date: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return DateText.pattern(locale, DateText.WEEKDAY).format(date).replace(".", "").replaceFirstChar { it.titlecase(locale) }
-}
+internal fun dayName(date: LocalDate): String = dayNameOf(date, LocalConfiguration.current.locales[0])
 
 /** "Sat 28 Nov" in the page's language. */
 @Composable

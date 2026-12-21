@@ -240,16 +240,25 @@ class PhoneDistanceTest {
         assertTrue(distances().map { metersOf(it.second) }.toString(), distances().all { metersOf(it.second) <= 2 * 4 + 1 })
     }
 
-    @Test fun aStartLongAfterTheLinkCameBackMeasuresAfresh() {
+    @Test fun aStartAgainLongAfterTheLinkCameBackKeepsTheRoute() {
         start()
         for (t in 0..10) second(t * 1.3)
         PhoneDistance.onLink("AA", up = false)
         PhoneDistance.onLink("AA", up = true)
         now += PhoneDistance.RECONNECT_START_MS + 1
         start()
-        assertTrue(logs.last(), logs.last().endsWith("(it was on: the same workout goes on)"))
-        second(400.0)
-        assertEquals(2, stretches.count { it })
+        assertTrue(logs.last(), logs.last().endsWith("(it was on: the same workout goes on, its route and distance go on)"))
+        for (t in 12..30) second(t * 1.3)
+        // The same route stretch: the start again measures on, it does not split the line.
+        assertEquals(listOf(true), stretches.filter { it })
+    }
+
+    @Test fun aStartAgainWithoutANewLinkKeepsTheRoute() {
+        start()
+        for (t in 0..10) second(t * 1.3)
+        start()
+        for (t in 11..30) second(t * 1.3)
+        assertEquals(listOf(true), stretches.filter { it })
     }
 
     @Test fun theLinkGoneEndsTheGpsAfterFiveMinutes() {

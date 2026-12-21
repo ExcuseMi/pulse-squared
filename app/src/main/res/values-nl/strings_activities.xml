@@ -12,9 +12,12 @@
     <string name="activities_heart_rate">Hartslag</string>
     <string name="activities_pace">Tempo</string>
     <string name="activities_speed">Snelheid</string>
+    <string name="activities_lap_details">Waarden van de ronde tonen</string>
     <string name="activities_lap_lines">De verticale lijnen geven het einde van elke ronde aan.</string>
     <string name="activities_pause_bands">De lichte banden tonen wanneer de training gepauzeerd was.</string>
     <string name="activities_laps">Rondes</string>
+    <string name="activities_minute_laps">Rondes per minuut</string>
+    <string name="workout_values_may_be_off">Waarden kunnen afwijken: hoe het horloge deze sport opslaat is niet bekend.</string>
     <string name="activities_lap_manual">%1$d handmatig</string>
     <string name="activities_live_title">Actieve training</string>
     <string name="activities_live_waiting">Wachten op gps</string>
@@ -45,12 +48,18 @@
         <item quantity="one">%1$d bestand staat in %2$s. Kies het op de uploadpagina van %3$s.</item>
         <item quantity="other">%1$d bestanden staan in %2$s. Kies ze op de uploadpagina van %3$s.</item>
     </plurals>
-    <string name="workout_save_failed">De bestanden konden niet worden geschreven: %1$s</string>
+    <string name="workout_save_failed_space">De bestanden konden niet worden geschreven: de opslag van de telefoon is vol.</string>
+    <string name="workout_save_failed_folder">De bestanden konden niet in de map Download worden geschreven.</string>
+    <string name="workout_save_failed_other">De bestanden konden niet worden gemaakt. Het App-logboek heeft de details.</string>
     <string name="workout_share">Delen</string>
     <string name="workout_as_file">Als bestand</string>
     <plurals name="activities_all_laps">
         <item quantity="one">Alle %1$d rondes</item>
         <item quantity="other">Alle %1$d rondes</item>
+    </plurals>
+    <plurals name="activities_all_minute_laps">
+        <item quantity="one">Alle %1$d rondes per minuut</item>
+        <item quantity="other">Alle %1$d rondes per minuut</item>
     </plurals>
     <string name="workout_more">Meer cijfers</string>
     <string name="workout_from_watch">Van het horloge</string>

@@ -9,9 +9,15 @@
     <string name="today_of_goal">van doel</string>
     <string name="today_unit_steps">stappen</string>
     <string name="today_goal">Doel %1$s</string>
+    <string name="today_greeting_morning">Goedemorgen</string>
+    <string name="today_greeting_afternoon">Goedemiddag</string>
+    <string name="today_greeting_evening">Goedenavond</string>
+    <string name="today_hero_steps">Stappen vandaag</string>
+    <string name="today_hero_goal">%1$d%% van je doel van %2$s stappen</string>
     <string name="today_energy">Energie</string>
     <string name="today_active">Actief</string>
     <string name="today_blood_oxygen">Bloedzuurstof</string>
+    <string name="today_spo2_yesterday">gisteren %1$s</string>
     <string name="today_breathing">Ademhaling</string>
     <string name="today_heart_rate">Hartslag</string>
     <string name="today_now">nu</string>
@@ -23,6 +29,7 @@
     <string name="today_resting_and_highest_hr">Hartslag: bereik en rust</string>
     <string name="today_hr_band_legend">Band: laagste tot hoogste. Lijn: rust.</string>
     <string name="today_average">%1$s gem.</string>
+    <string name="today_value_today">%1$s vandaag</string>
     <string name="today_rest_average">%1$s rust gem.</string>
     <string name="today_no_data">geen gegevens</string>
     <string name="today_close">Sluiten</string>
@@ -56,7 +63,6 @@
     <string name="today_high">hoog</string>
     <string name="today_first_title">Nog geen gegevens</string>
     <string name="today_first_text">Houd het horloge bij de telefoon; de eerste synchronisatie duurt ongeveer een minuut.</string>
-    <string name="today_export_history">Geschiedenis exporteren</string>
     <string name="today_connect">Verbind het horloge om de waarden van vandaag te lezen.</string>
     <string name="today_face">Wijzerplaat: %1$s</string>
     <string name="today_face_chip">Plaat: %1$s</string>
@@ -69,7 +75,7 @@
     <string name="today_face_pin_hour">1 uur</string>
     <string name="today_face_pin_3h">3 uur</string>
     <string name="today_face_pin_today">De rest van vandaag</string>
-    <string name="today_face_pin_unpinned">Tot ik ze losmaak</string>
+    <string name="today_face_pin_unpinned">Tot je ze losmaakt</string>
     <string name="today_alarm">Wekker %1$s</string>
     <string name="today_alarm_next">volgende wekker %1$s</string>
     <string name="today_alarm_none_after">geen wekker</string>
@@ -104,6 +110,7 @@
     <string name="today_goal_line">Doel: %1$s op rij, gehaald op %2$s</string>
     <string name="today_goal_line_row">Doel: %1$s op rij</string>
     <string name="today_goal_line_reached">Doel gehaald op %1$s</string>
+    <string name="today_breathing_zones">Optimaal %1$s, zeer goed %2$s, goed %3$s</string>
     <string name="today_cardio_of">Cardiobelasting van %1$s</string>
     <string name="today_chip_off">Uit</string>
     <string name="today_reading_steps">Stappen lezen…</string>
@@ -128,6 +135,7 @@
     <string name="today_card_insight">Inzicht van de week</string>
     <string name="today_card_steps_line">Stappen, doel en stappen per uur</string>
     <string name="today_card_heart_line">Hartslag nu en door de dag</string>
+    <string name="today_card_breathing_line">Je nieuwste ademhalingsoefening, als er een was in de afgelopen 7 dagen</string>
     <string name="today_card_night_line">Slaap en score van afgelopen nacht</string>
     <string name="today_card_day_line">Hoe je dag verliep</string>
     <string name="today_card_workout_line">Je nieuwste training</string>

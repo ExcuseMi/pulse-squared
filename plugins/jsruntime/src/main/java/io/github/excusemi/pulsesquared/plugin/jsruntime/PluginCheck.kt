@@ -63,6 +63,7 @@ object PluginCheck {
         }
         val modules = JsModules.modules(files.files)
         val loadError = runCatching { engine.create(limits, bridge).use { it.load(code, m.main, modules) } }.exceptionOrNull()
+            ?.also { if (it is kotlinx.coroutines.CancellationException) throw it }
         val errors = mutableListOf<ManifestError>()
         if (loadError != null) {
             val msg = loadError.message ?: loadError.javaClass.simpleName

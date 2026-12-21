@@ -48,7 +48,7 @@ object ClassicRead {
             api.getStepsToday()?.let { store.steps(address, it) }
         }
         if (info.hasTimer) step("timer", read) { store.timer(address, api.getTimer()) }
-        AppLog.log(LogSource.App, "Kept for the pages of $name ($address): ${read.joinToString(", ").ifEmpty { "nothing" }}")
+        AppLog.log(LogSource.App, "Kept for the pages of ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address, name)}: ${read.joinToString(", ").ifEmpty { "nothing" }}")
     }
 
     private suspend fun step(what: String, read: MutableList<String>, block: suspend () -> Unit) {

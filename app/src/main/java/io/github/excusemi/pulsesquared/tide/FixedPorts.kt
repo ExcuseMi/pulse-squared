@@ -62,8 +62,9 @@ object FixedPorts {
     fun summer(zone: ZoneId, date: LocalDate): Boolean = zone.rules.isDaylightSavings(date.atTime(12, 0).atZone(zone).toInstant())
 
     /**
-     * The own point for [station] on [date] in [zone]: the high tide nearest the start of that day (local time), an
-     * hour earlier in summer time, and 12 h 25 min later when that leaves the day. Null when the station cannot predict.
+     * The own point for [station] on [date] in [zone]: the high tide nearest the start of that day, as the port's wall
+     * clock from midnight, an hour earlier in summer time (the flag of the day, at noon), and 12 h 25 min later when
+     * that leaves the day. [shownHighTideMinute] is the way back. Null when the station cannot predict.
      */
     fun userPoint(station: TideStation, date: LocalDate, zone: ZoneId): TideUserPointCodec.Point? {
         if (!TideHarmonics.canPredict(station)) return null
@@ -71,7 +72,15 @@ object FixedPorts {
         val highs = TideCurve.extremes(TideHarmonics.levels(station, start - WINDOW_SEC, start + WINDOW_SEC)).filter { it.high }
         val high = highs.minByOrNull { Math.abs(it.atSec - start) } ?: return null
         val isSummer = summer(zone, date)
-        val minute = highTideMinute(Math.floorDiv(high.atSec - start, 60L).toInt(), isSummer)
+        // The port's wall clock from the day's midnight, not the minutes gone by: on the two clock-change days those
+        // differ by the hour, and the watch applies the day's one summer flag to the clock time it is given. The
+        // 12 h 25 min step is real time, so a step across the change lands on the wall clock of that later moment.
+        fun clock(sec: Long): Int = Math.floorDiv(java.time.temporal.ChronoUnit.SECONDS.between(date.atStartOfDay(),
+            java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(sec), zone)), 60L).toInt() - if (isSummer) 60 else 0
+        var at = high.atSec
+        var minute = clock(at)
+        while (minute < 0) { at += CYCLE_MIN * 60L; minute = clock(at) }
+        while (minute >= DAY_MIN) { at -= CYCLE_MIN * 60L; minute = clock(at) }
         val p = TideUserPointCodec.Point(minute / 60, minute % 60, round2(station.latitude), round2(station.longitude), station.zoneQuarterHours / 4f, isSummer)
         return p.takeIf { TideUserPointCodec.valid(it) }
     }
@@ -80,6 +89,16 @@ object FixedPorts {
     fun highTideMinute(fromStart: Int, summer: Boolean): Int {
         var m = fromStart - if (summer) 60 else 0
         while (m < 0) m += CYCLE_MIN
+        while (m >= DAY_MIN) m -= CYCLE_MIN
+        return m
+    }
+
+    /**
+     * The high tide of an own point as the port's clock says it: the point holds standard time and the watch adds the
+     * hour in summer time ([highTideMinute]), so the page does the same; kept inside the day by the cycle.
+     */
+    fun shownHighTideMinute(p: TideUserPointCodec.Point): Int {
+        var m = p.hour * 60 + p.minute + if (p.summerTime) 60 else 0
         while (m >= DAY_MIN) m -= CYCLE_MIN
         return m
     }

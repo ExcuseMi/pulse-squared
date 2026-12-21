@@ -12,6 +12,7 @@ import io.github.excusemi.pulsesquared.routine.model.Group
 import io.github.excusemi.pulsesquared.routine.model.Option
 import io.github.excusemi.pulsesquared.routine.model.ParamSpec
 import io.github.excusemi.pulsesquared.routine.model.ParamType
+import io.github.excusemi.pulsesquared.routine.model.Params
 import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.Shape
 import io.github.excusemi.pulsesquared.routine.model.StepDef
@@ -35,32 +36,37 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
 
     fun triggers(): List<TriggerDef> = listOf(
         TriggerDef(CAL_EVENT, w(R.string.rt_t_cal_event), w(R.string.rt_t_cal_event_s), Group.AGENDA, Shape.MOMENT, lead = BEFORE, lateMinutes = 10,
+            dayTime = DAY_TIME,
             params = listOf(
                 calendars(),
-                p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, 7 * 24 * 60, multi = true), default = Arg.Ids(listOf("10"))),
+                p(BEFORE, R.string.rt_p_before, ParamType.Duration(listOf(0, 5, 10, 15, 30, 60, 120, 1440), 0, BuiltinFeeds.MAX_LEAD_MIN, multi = true, lead = true), default = Arg.Ids(listOf("10"))),
                 p(KINDS, R.string.rt_p_kinds, ParamType.Enum(listOf(Option(TIMED, w(R.string.rt_p_kind_timed)), Option(ALL_DAY, w(R.string.rt_p_kind_all_day))), multi = true),
                     required = false, default = Arg.Ids(listOf(TIMED))),
-                p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false),
+                // Shown only with all-day events picked ([shownParams]); unset in older routines: 09:00.
+                p(DAY_TIME, R.string.rt_p_all_day_time, ParamType.Time, required = false, default = Arg.Scalar(DAY_TIME_DEFAULT))
+                    .copy(help = w(R.string.rt_p_all_day_time_help)),
+                p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false).copy(help = w(R.string.rt_p_skip_words_help)),
             ),
             values = listOf(v("title", R.string.rt_v_event_title), v("time", R.string.rt_v_time, ValueType.TIME), v("end", R.string.rt_v_end, ValueType.TIME),
                 v("location", R.string.rt_v_location), v("calendar", R.string.rt_v_calendar))),
         // Its moments are the routines' own times: a time changed is an edit, which takes nothing off the watch.
         TriggerDef(TIME_AT, w(R.string.rt_t_time_at), w(R.string.rt_t_time_at_s), Group.OTHER, Shape.MOMENT, lateMinutes = 10, retracts = false,
             params = listOf(p(TIME, R.string.rt_p_time, ParamType.Time), p(DAYS, R.string.rt_p_days, days, default = allDays))),
-        TriggerDef(ARRIVED, w(R.string.rt_t_arrived), w(R.string.rt_t_arrived_s), Group.PLACES, Shape.EVENT, params = listOf(places()),
+        TriggerDef(ARRIVED, w(R.string.rt_t_arrived), w(R.string.rt_t_arrived_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = LEFT,
             values = listOf(v("place", R.string.rt_v_place))),
-        TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, params = listOf(places()),
+        TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = ARRIVED,
             values = listOf(v("place", R.string.rt_v_place))),
-        TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true),
-        TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true),
+        TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = DISCONNECTED),
+        TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = CONNECTED),
         TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true),
-        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT),
-        TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT),
+        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, endedBy = WOKE_UP),
+        TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT, endedBy = FELL_ASLEEP),
         TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(AWAKE_MISSED, w(R.string.rt_t_awake_missed), w(R.string.rt_t_awake_missed_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(SLEEP_LEFT, w(R.string.rt_t_sleep_left), w(R.string.rt_t_sleep_left_s), Group.SLEEP, Shape.EVENT,
-            params = listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(listOf(360, 420, 480), 60, 720), default = Arg.Scalar("420")))),
+            params = listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(io.github.excusemi.pulsesquared.sleepleft.SleepLeftTrigger.PICKS, 60, 720), default = Arg.Scalar("420"))
+                .copy(help = w(R.string.rt_p_sleep_left_help)))),
         TriggerDef(NOTIFICATION, w(R.string.rt_t_notification), w(R.string.rt_t_notification_s), Group.PHONE_NOTIFICATIONS, Shape.MIRROR,
             params = listOf(p(APPS, R.string.rt_p_apps, ParamType.Refs(RefKinds.APP))),
             values = listOf(v("app", R.string.rt_v_app), v("title", R.string.rt_v_title), v("text", R.string.rt_v_text))),
@@ -72,56 +78,58 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(EMAIL, w(R.string.rt_t_email), w(R.string.rt_t_email_s), Group.MESSAGES, Shape.EVENT,
             params = listOf(p(ACCOUNTS, R.string.rt_p_accounts, ParamType.Refs(RefKinds.EMAIL))),
             values = listOf(v("from", R.string.rt_v_from_mail), v("subject", R.string.rt_v_subject), v("account", R.string.rt_v_account))),
-        TriggerDef(HEALTH_RHR, w(R.string.healthsrc_rhr), w(R.string.rt_t_health_s_rhr), Group.HEALTH, Shape.EVENT,
+        TriggerDef(HEALTH_RHR, w(R.string.healthsrc_rhr), w(R.string.rt_t_health_s_rhr), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_rhr_sub),
             values = listOf(v("bpm", R.string.rt_v_bpm, ValueType.NUMBER), v("usual", R.string.rt_v_usual, ValueType.NUMBER))),
-        TriggerDef(HEALTH_STILL, w(R.string.healthsrc_still), w(R.string.rt_t_health_s_still), Group.HEALTH, Shape.EVENT,
+        TriggerDef(HEALTH_STILL, w(R.string.healthsrc_still), w(R.string.rt_t_health_s_still), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_still_sub),
             values = listOf(v("from", R.string.rt_v_from, ValueType.TIME), v("to", R.string.rt_v_to, ValueType.TIME), v("steps", R.string.rt_v_steps, ValueType.NUMBER))),
-        TriggerDef(HEALTH_GOAL, w(R.string.healthsrc_goal), w(R.string.rt_t_health_s_goal), Group.HEALTH, Shape.EVENT,
+        TriggerDef(HEALTH_GOAL, w(R.string.healthsrc_goal), w(R.string.rt_t_health_s_goal), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_goal_sub),
             values = listOf(v("steps", R.string.rt_v_steps, ValueType.NUMBER), v("goal", R.string.rt_v_goal, ValueType.NUMBER))),
-        TriggerDef(HEALTH_BATTERY, w(R.string.healthsrc_battery), w(R.string.rt_t_health_s_battery), Group.WATCH, Shape.EVENT,
+        TriggerDef(HEALTH_BATTERY, w(R.string.healthsrc_battery), w(R.string.rt_t_health_s_battery), Group.WATCH, Shape.EVENT, about = w(R.string.healthsrc_battery_sub),
             values = listOf(v("percent", R.string.rt_v_percent, ValueType.NUMBER))),
     )
 
     /** [facts]: the providers' yes/no facts (key to name), each a condition of its own and a trigger's choice. */
-    fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT, params = listOf(
+    fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT,
+        endedBy = FACT, endedByFlip = TO, params = listOf(
         p(FACT_PARAM, R.string.rt_p_fact, ParamType.Enum(facts)),
-        p(TO, R.string.rt_p_turns, ParamType.Enum(listOf(Option(ON, w(R.string.rt_p_on)), Option(OFF, w(R.string.rt_p_off)))), default = Arg.Ids(listOf(ON))),
+        p(TO, R.string.rt_p_turns, ParamType.Enum(listOf(Option(ON, w(R.string.rt_p_fact_on)), Option(OFF, w(R.string.rt_p_fact_off)))), default = Arg.Ids(listOf(ON))),
     ))
 
     private fun c(key: String, name: Int, s: Int, not: Int, group: Group, params: List<ParamSpec> = emptyList(), fact: String? = null,
         line: Int? = null, notLine: Int? = null) =
         ConditionDef(key, w(name), w(s), w(not), group, params, fact, line = line?.let(w), notLine = notLine?.let(w))
 
+    /** Their names are the While editor's (one set of names in both editors). */
     fun conditions(): List<ConditionDef> = listOf(
-        c(ASLEEP, R.string.rt_c_asleep, R.string.rt_c_asleep_s, R.string.rt_c_asleep_not, Group.SLEEP,
+        c(ASLEEP, R.string.when_e_asleep, R.string.rt_c_asleep_s, R.string.rt_c_asleep_not, Group.SLEEP,
             line = R.string.rt_c_asleep_l, notLine = R.string.rt_c_asleep_l_not),
         c(NIGHT, R.string.rt_c_night, R.string.rt_c_night_s, R.string.rt_c_night_not, Group.SLEEP,
             line = R.string.rt_c_night_l, notLine = R.string.rt_c_night_l_not),
-        c(DND, R.string.rt_c_dnd, R.string.rt_c_dnd_s, R.string.rt_c_dnd_not, Group.OTHER,
+        c(DND, R.string.when_e_dnd, R.string.rt_c_dnd_s, R.string.rt_c_dnd_not, Group.OTHER,
             line = R.string.rt_c_dnd_l, notLine = R.string.rt_c_dnd_l_not),
-        c(DRIVING, R.string.rt_c_driving, R.string.rt_c_driving_s, R.string.rt_c_driving_not, Group.PLACES,
+        c(DRIVING, R.string.when_e_driving, R.string.rt_c_driving_s, R.string.rt_c_driving_not, Group.PLACES,
             line = R.string.rt_c_driving_l, notLine = R.string.rt_c_driving_l_not),
-        c(AT, R.string.rt_c_at, R.string.rt_c_at_s, R.string.rt_c_at_not, Group.PLACES, listOf(places()),
+        c(AT, R.string.when_e_place, R.string.rt_c_at_s, R.string.rt_c_at_not, Group.PLACES, listOf(places()),
             line = R.string.rt_c_at_l, notLine = R.string.rt_c_at_l_not),
         c(AWAY, R.string.rt_c_away, R.string.rt_c_away_s, R.string.rt_c_away_not, Group.PLACES,
             line = R.string.rt_c_away_l, notLine = R.string.rt_c_away_l_not),
-        c(WINDOW, R.string.rt_c_window, R.string.rt_c_window_s, R.string.rt_c_window_not, Group.OTHER,
+        c(WINDOW, R.string.when_e_time, R.string.rt_c_window_s, R.string.rt_c_window_not, Group.OTHER,
             listOf(p(FROM, R.string.rt_p_from, ParamType.Time), p(TO, R.string.rt_p_to, ParamType.Time)),
             line = R.string.rt_c_window_l, notLine = R.string.rt_c_window_l_not),
-        c(DAYS_C, R.string.rt_c_days, R.string.rt_c_days_s, R.string.rt_c_days_not, Group.OTHER, listOf(p(DAYS, R.string.rt_p_days, days)),
+        c(DAYS_C, R.string.when_e_days, R.string.rt_c_days_s, R.string.rt_c_days_not, Group.OTHER, listOf(p(DAYS, R.string.rt_p_days, days)),
             line = R.string.rt_c_days_l, notLine = R.string.rt_c_days_l_not),
-        c(FREE_DAY, R.string.rt_c_free_day, R.string.rt_c_free_day_s, R.string.rt_c_free_day_not, Group.AGENDA,
+        c(FREE_DAY, R.string.when_e_free_day, R.string.rt_c_free_day_s, R.string.rt_c_free_day_not, Group.AGENDA,
             line = R.string.rt_c_free_day_l, notLine = R.string.rt_c_free_day_l_not),
         c(HOLIDAY, R.string.rt_c_holiday, R.string.rt_c_holiday_s, R.string.rt_c_holiday_not, Group.AGENDA,
             line = R.string.rt_c_holiday_l, notLine = R.string.rt_c_holiday_l_not),
-        c(DARK, R.string.rt_c_dark, R.string.rt_c_dark_s, R.string.rt_c_dark_not, Group.OTHER,
+        c(DARK, R.string.when_e_dark, R.string.rt_c_dark_s, R.string.rt_c_dark_not, Group.OTHER,
             line = R.string.rt_c_dark_l, notLine = R.string.rt_c_dark_l_not),
-        c(AFTER_WAKING, R.string.rt_c_after_waking, R.string.rt_c_after_waking_s, R.string.rt_c_after_waking_not, Group.SLEEP,
-            listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(listOf(30, 60, 120), 5, 720), default = Arg.Scalar("60"))),
+        c(AFTER_WAKING, R.string.rules_e_after_waking, R.string.rt_c_after_waking_s, R.string.rt_c_after_waking_not, Group.SLEEP,
+            listOf(p(MINUTES, R.string.rt_p_after_waking, ParamType.Duration(listOf(30, 60, 120), 5, 720), default = Arg.Scalar("60"))),
             line = R.string.rt_c_after_waking_l, notLine = R.string.rt_c_after_waking_l_not),
-        c(STEP_GOAL, R.string.rt_c_step_goal, R.string.rt_c_step_goal_s, R.string.rt_c_step_goal_not, Group.HEALTH,
+        c(STEP_GOAL, R.string.rules_e_step_goal, R.string.rt_c_step_goal_s, R.string.rt_c_step_goal_not, Group.HEALTH,
             line = R.string.rt_c_step_goal_l, notLine = R.string.rt_c_step_goal_l_not),
-        c(NIGHT_READ, R.string.rt_c_night_read, R.string.rt_c_night_read_s, R.string.rt_c_night_read_not, Group.SLEEP,
+        c(NIGHT_READ, R.string.rules_e_night_read, R.string.rt_c_night_read_s, R.string.rt_c_night_read_not, Group.SLEEP,
             line = R.string.rt_c_night_read_l, notLine = R.string.rt_c_night_read_l_not),
         c(WORN, R.string.rt_c_worn, R.string.rt_c_worn_s, R.string.rt_c_worn_not, Group.WATCH,
             line = R.string.rt_c_worn_l, notLine = R.string.rt_c_worn_l_not),
@@ -138,9 +146,13 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         Group.MESSAGES, Shape.EVENT, values = listOf(v("title", R.string.rt_v_title), v("text", R.string.rt_v_text)),
     )
 
-    /** A provider's yes/no fact as a condition of its own: its name is the sentence. */
+    /**
+     * A provider's yes/no fact as a condition of its own: its name is the sentence; turned around, after "Only if" it
+     * reads "<name> does not hold", as a row "Not: <name>".
+     */
     fun factCondition(key: String, name: String, group: Group = Group.OTHER): ConditionDef =
-        ConditionDef(key, name, name, w(R.string.rt_c_fact_not).replace("%1\$s", name), group, fact = key)
+        ConditionDef(key, name, name, w(R.string.rt_c_fact_not_s).replace("%1\$s", name), group, fact = key,
+            notLine = w(R.string.rt_c_fact_not).replace("%1\$s", name).replaceFirstChar { it.uppercase() })
 
     /** The steps the app runs itself. The other app steps (buzz, settings, ring, phone notification, send) are [ActionSteps]. */
     fun steps(pattern: ParamType = ParamType.AlertPattern): List<StepDef> = listOf(
@@ -248,7 +260,16 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val KINDS = "kinds"
         const val TIMED = "timed"
         const val ALL_DAY = "all_day"
+        /** The rows a call shows: an all-day event's time only with all-day events picked. Pure. */
+        fun shownParams(call: Call, params: List<ParamSpec>): List<ParamSpec> {
+            if (call.key != CAL_EVENT) return params
+            val kinds = params.firstOrNull { it.id == KINDS }?.let { Params.ids(Params.of(call, it)) }.orEmpty()
+            return params.filter { it.id != DAY_TIME || ALL_DAY in kinds }
+        }
         const val SKIP_WORDS = "skip_words"
+        /** An all-day event's time of day ([TriggerDef.dayTime]). */
+        const val DAY_TIME = "day_time"
+        const val DAY_TIME_DEFAULT = "09:00"
         const val TIME = "time"
         const val DAYS = "days"
         const val PLACES = "places"
@@ -275,6 +296,16 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
 
         /** The days' option ids, Monday first. */
         val DAY_IDS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+        /**
+         * The app's conditions in the App log: fixed English names, apart from the names the editor shows (those may
+         * change; the log, its scan and the plugins' log parity read these).
+         */
+        val LOG_NAMES = mapOf(
+            ASLEEP to "Asleep", NIGHT to "Night time", DND to "Do Not Disturb", DRIVING to "Driving", AT to "At a place", AWAY to "Away",
+            WINDOW to "Between times", DAYS_C to "Days", FREE_DAY to "Day off", HOLIDAY to "Holiday", DARK to "Dark", AFTER_WAKING to "After waking up",
+            STEP_GOAL to "Step goal", NIGHT_READ to "Night read", WORN to "Watch worn", IN_EVENT to "In an event",
+        )
 
         /** The place id of home. */
         const val HOME = "home"

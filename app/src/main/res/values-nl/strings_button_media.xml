@@ -12,4 +12,9 @@
     <string name="photo_close">Camera sluiten</string>
     <string name="torch_action">Zaklamp</string>
     <string name="torch_buzz_failed">Zaklamp niet gewijzigd</string>
+    <string name="torch_step">Zaklamp aan of uit</string>
+    <string name="torch_f_mode">Zaklamp</string>
+    <string name="torch_on">Aan</string>
+    <string name="torch_off">Uit</string>
+    <string name="torch_toggle">Wisselen</string>
 </resources>

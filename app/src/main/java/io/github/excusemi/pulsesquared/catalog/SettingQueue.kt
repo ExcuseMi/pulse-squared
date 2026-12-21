@@ -263,6 +263,14 @@ class SettingQueue(
     /** The app wrote [id] to the current watch itself: a waiting change of it is over. */
     fun clearFor(id: String) = clearFor(watch(), id)
 
+    /**
+     * The person's tap of [id] went through to [watch] while it was busy ([WatchBusyGate]): when it is written, an
+     * automatic change of [id] that waits is over, else it would undo the tap when the watch frees.
+     */
+    fun afterThrough(watch: String, id: String, outcome: WriteOutcome) {
+        if (outcome == WriteOutcome.Done) clearFor(watch, id)
+    }
+
     /** The app wrote [id] to [watch] itself: a waiting change of it is over. */
     fun clearFor(watch: String, id: String) {
         if (watch.isNotBlank()) drop(watch, id)
@@ -271,7 +279,10 @@ class SettingQueue(
     /** " [watch]" for a line, so each line names the watch it is about. */
     private fun tag(watch: String): String = if (watch.isBlank()) "" else " [$watch]"
 
-    private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false) {
+    /** [keep] and [drop] read and write the waiting map as one: a change kept at the moment of a drop is not lost. */
+    private val waitingLock = Any()
+
+    private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false) = synchronized(waitingLock) {
         val all = of(watch)
         // The last value wins (and whose it is); what the watch had stays the one from before the first waiting change.
         set(watch, all + (id to Waiting(value, all[id]?.was ?: was, auto, atNight && !auto)))
@@ -341,7 +352,7 @@ class SettingQueue(
     private fun writtenLine(w: String, id: String): String =
         if (nightHeld.remove("$w/$id")) "Settings: $id written after the night read${tag(w)}" else "Settings: $id written after reconnect${tag(w)}"
 
-    private fun drop(watch: String, id: String) {
+    private fun drop(watch: String, id: String) = synchronized(waitingLock) {
         nightHeld.remove("$watch/$id")
         val all = of(watch)
         if (id in all) set(watch, all - id)

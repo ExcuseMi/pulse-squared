@@ -133,6 +133,9 @@ class HealthViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HealthState())
+
+    /** The pages' reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(sessionManager, viewModelScope)
     val state = _state.asStateFlow()
 
     private var eventSubscription: AutoCloseable? = null
@@ -181,6 +184,7 @@ class HealthViewModel @Inject constructor(
 
     suspend fun readExerciseProfile(): ExerciseProfile? =
         if (readsLifeLog()) H5600_AVERAGE_PROFILE
+        else if (!reads.ready()) null
         else runCatching { api.getExerciseProfile() }.getOrNull()
 
     suspend fun saveExerciseProfile(profile: ExerciseProfile): Boolean =
@@ -243,6 +247,11 @@ class HealthViewModel @Inject constructor(
         }
     }
 
+    /** Whether [fetchStepCounter] asks the watch (not the mock, not a fresh transfer of this session). */
+    private fun readsWatch(force: Boolean): Boolean =
+        io.github.excusemi.pulsesquared.data.repository.Watches.current()?.hasStepCounterMock != true &&
+            (!readsLifeLog() || force || !H5600Session.isFresh() || H5600Session.data == null)
+
     private suspend fun fetchStepCounter(force: Boolean): StepCounterData {
         if (io.github.excusemi.pulsesquared.data.repository.Watches.current()?.hasStepCounterMock == true) return generateMockStepData()
         if (!readsLifeLog()) return api.getStepCount()
@@ -298,6 +307,12 @@ class HealthViewModel @Inject constructor(
                 try { runCatching {
                     val timeout = if (readsLifeLog()) LIFELOG_FETCH_TIMEOUT else STEP_FETCH_TIMEOUT
                     if (needsWatch) _state.update { it.copy(lifeLogLoading = true, readFailed = false) }
+                    // A read of the watch waits for its setup of the link (the LifeLog's own wait in the library stays);
+                    // given up: what is shown stays, and the read runs once the watch is ready and a page shows.
+                    if (readsWatch(force) && !reads.ready { requestStepRefresh(force) }) {
+                        _state.update { it.copy(lifeLogLoading = false) }
+                        return@runCatching
+                    }
                     Timber.i("Health: fetching step data (timeout=$timeout, fromWatch=$needsWatch)")
                     val stepData = withTimeoutOrNull(timeout) { fetchStepCounter(force) }
                     if (stepData == null) {

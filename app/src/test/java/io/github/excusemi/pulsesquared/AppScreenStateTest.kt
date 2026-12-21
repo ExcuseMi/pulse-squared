@@ -140,6 +140,43 @@ class AppScreenStateTest {
 class OpenedWatchScreenStateTest {
     private val nav = { s: SessionState, opened: Boolean -> AppScreenState.navigationFor(s, watchOpened = opened).screen }
 
+    /**
+     * emu476: after an update the tabs showed by the session alone (no watch opened); the watch away ended it and the
+     * app fell back to the watch list without tabs. The main screens shown by a ready session keep its watch opened.
+     */
+    @Test
+    fun mainScreensShownByTheSessionKeepItsWatchOpened() {
+        val a = "D5:74:52:8C:E2:D3"
+        val main = AppScreen.MAIN_NAVIGATION
+        fun step(screen: AppScreen = main, inFront: Boolean = true, opened: String? = null, pinned: String? = null, shown: String? = a,
+            pinnedActive: Boolean = true, others: Boolean = false) = AppScreenState.pinStep(screen, inFront, opened, pinned, shown, pinnedActive, others)
+        assertEquals(AppScreenState.Companion.Pin.Open(a), step())
+        assertEquals("a watch already opened stays", AppScreenState.Companion.Pin.Keep, step(opened = "AA:BB"))
+        assertEquals("the watch list: nothing opened", AppScreenState.Companion.Pin.Keep, step(screen = AppScreen.INITIAL))
+        assertEquals(AppScreenState.Companion.Pin.Keep, step(screen = AppScreen.WATCH_LIST))
+        assertEquals("a button's own screen", AppScreenState.Companion.Pin.Keep, step(screen = AppScreen.RUN_ACTIONS))
+        assertEquals("no ready watch (a plugin page)", AppScreenState.Companion.Pin.Keep, step(shown = null))
+        // Once opened, a drop keeps the tabs (navigationFor with an opened watch).
+        assertEquals(AppScreen.MAIN_NAVIGATION, nav(SessionState(phase = SessionPhase.Closed("Watch disconnected")), true))
+    }
+
+    /** Review: never in the background (a reconnect behind Home opens nothing). */
+    @Test
+    fun theAutoOpenNeverPinsInTheBackground() {
+        assertEquals(AppScreenState.Companion.Pin.Keep,
+            AppScreenState.pinStep(AppScreen.MAIN_NAVIGATION, false, null, null, "D5:74:52:8C:E2:D3", false, false))
+    }
+
+    /** Review: watch A pinned and gone, watch B connected: A is let go, so the focus moves to B. */
+    @Test
+    fun aPinnedWatchWhoseSessionClosedGivesWayToAnotherConnectedWatch() {
+        val a = "D5:74:52:8C:E2:D3"
+        assertEquals(AppScreenState.Companion.Pin.Release, AppScreenState.pinStep(AppScreen.MAIN_NAVIGATION, true, a, a, null, false, true))
+        assertEquals("no other watch: A stays opened", AppScreenState.Companion.Pin.Keep, AppScreenState.pinStep(AppScreen.MAIN_NAVIGATION, true, a, a, null, false, false))
+        assertEquals("A still active: stays", AppScreenState.Companion.Pin.Keep, AppScreenState.pinStep(AppScreen.MAIN_NAVIGATION, true, a, a, a, true, true))
+        assertEquals("opened by the person: never let go here", AppScreenState.Companion.Pin.Keep, AppScreenState.pinStep(AppScreen.MAIN_NAVIGATION, true, a, null, null, false, true))
+    }
+
     @Test
     fun withoutAnOpenedWatchTheAppLandsOnTheDevicesPage() {
         assertEquals(AppScreen.INITIAL, nav(SessionState(), false))

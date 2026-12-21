@@ -46,15 +46,23 @@ class AwakeCheckTest {
         assertSame(w, m.sign(w, min(4), strong = false).wake)
     }
 
-    @Test fun usingThePhoneInBedIsASignOfBeingUp() {
-        // Turned off by holding the button, then working on the phone in bed: the phone in use ends the check.
+    @Test fun usingThePhoneInBedIsNoSign() {
+        // Turned off by holding the button, then on the phone in bed: the phone is no sign in the check (12-19), the
+        // question comes 5 min after the stop.
         val rang = m.fire(Wake(), alarm, alarm).wake
         val held = m.turnOff(rang, min(1)).wake
-        assertNull(check(held).firstSign)
-        val used = m.sign(held, min(3), strong = true, kind = SignKind.PHONE_USE)
-        assertEquals(WakeState.Idle, used.wake.state)
-        assertEquals(WakeUpRecord(alarm, min(3)), used.record)
-        assertEquals(null, WakeUpMachine.deadline(used.wake.state))
+        val look = m.sign(held, min(3), strong = true, kind = SignKind.PHONE_USE)
+        assertSame(held, look.wake)
+        assertEquals(min(6), WakeUpMachine.deadline(look.wake.state))
+        assertSame(held, m.sign(held, min(5), strong = true, kind = SignKind.PHONE_USE).wake)
+    }
+
+    @Test fun oneUnlockDoesNotAnswerTheQuestion() {
+        val asked = m.tick(stoppedWithSum(), min(7)).wake
+        val look = m.sign(asked, min(8), strong = true, kind = SignKind.PHONE_USE).wake
+        // The question stands: no answer in its 2 min rings again.
+        assertEquals(min(7), check(look).asked)
+        assertTrue(m.tick(look, min(9)).wake.state is WakeState.Ringing)
     }
 
     @Test fun quietThenAnsweredOnThePhone() {
@@ -344,5 +352,52 @@ class AwakeCheckTest {
         // A walk's signs, one each 20 s, are not logged one by one.
         val s1 = m.sign(c, sec(130), true).wake
         assertNull(CheckLog.line(s1.state, m.sign(s1, sec(150), true).wake.state, WakeEvent.Sign(true), sec(150), clock))
+    }
+
+    /** As the service does at the end of the quiet stretch: the phone in use now is a sign first, then the tick. */
+    private fun quietEnds(w: Wake, at: Instant, interactive: Boolean, locked: Boolean): Step {
+        val signed = if (WakeSigns.phoneInUse(interactive, locked)) m.sign(w, at, strong = true, kind = SignKind.PHONE_USE) else Step(w)
+        val ticked = m.tick(signed.wake, at)
+        return if (signed.record != null) signed else ticked
+    }
+
+    @Test fun phoneInUseAtTheEndOfTheQuietStillAsks() {
+        val w = stoppedWithSum()
+        assertEquals(min(7), WakeUpMachine.deadline(w.state))
+        // Screen on and unlocked at the moment it would ask: no sign (12-19), the question comes.
+        val step = quietEnds(w, min(7), interactive = true, locked = false)
+        assertEquals(min(7), check(step.wake).asked)
+        assertNull(step.record)
+        // Right after the stop it moves nothing either.
+        assertSame(w, quietEnds(w, sec(2 * 60 + 30), interactive = true, locked = false).wake)
+    }
+
+    @Test fun screenOnOverTheLockScreenStillAsks() {
+        val w = stoppedWithSum()
+        val step = quietEnds(w, min(7), interactive = true, locked = true)
+        assertEquals(min(7), check(step.wake).asked)
+        assertNull(step.record)
+    }
+
+    @Test fun screenOffStillAsks() {
+        val w = stoppedWithSum()
+        val step = quietEnds(w, min(7), interactive = false, locked = false)
+        assertEquals(min(7), check(step.wake).asked)
+        assertEquals(min(7), check(quietEnds(w, min(7), interactive = false, locked = true).wake).asked)
+    }
+
+    @Test fun sleepApiEndIsNoSignInTheChecks() {
+        val w = stoppedWithSum()
+        // The phone's asleep ended (the Sleep API's night segment) counts only in the early window.
+        assertTrue(!WakeSigns.sleepStoppedIsSign(w.state))
+        assertTrue(!WakeSigns.sleepStoppedIsSign(WakeState.Checking(alarm, min(2), min(2))))
+        assertTrue(WakeSigns.sleepStoppedIsSign(WakeState.Early(alarm)))
+        assertEquals(min(7), check(m.tick(w, min(7)).wake).asked)
+    }
+
+    @Test fun aKeptWakeUpNeedsItsServiceAfterARestart() {
+        assertTrue(stoppedWithSum().state.needsService)
+        assertTrue(!WakeState.Idle.needsService)
+        assertTrue(!WakeState.Snoozed(alarm, min(9), 1).needsService)
     }
 }

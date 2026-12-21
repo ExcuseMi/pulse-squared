@@ -101,6 +101,7 @@ class SessionManager @Inject constructor(
     /** The active session of [key], or a new one for its watch; another watch's session stays. */
     private fun sessionOf(key: String, device: BluetoothDevice?): Session {
         activeOf(key)?.let { return it }
+        refusedLogged.remove(key)
         val session = Session(id = UUID.randomUUID().toString(), repository = repository, device = device, keyed = true)
         Timber.i("Creating new watch Session ${session.id} for $key")
         _sessions.value = _sessions.value + (key to session)
@@ -128,7 +129,7 @@ class SessionManager @Inject constructor(
         if (next === current) return
         _currentSession.value = next
         val key = next?.let(::addressOf)
-        AppLog.log(LogSource.App, "Focus: ${next?.state?.value?.watch?.name?.ifBlank { null } ?: key ?: "no watch"}" + (key?.let { " ($it)" }.orEmpty()))
+        AppLog.log(LogSource.App, "Focus: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(key, next?.state?.value?.watch?.name) ?: "no watch"}")
     }
 
     init {
@@ -180,9 +181,38 @@ class SessionManager @Inject constructor(
      * per attempt, and a session that is already active (Connecting or Ready) is kept, never
      * replaced. Only a missing or closed session is replaced.
      */
-    fun onConnecting(device: BluetoothDevice? = null, address: String? = null): Session = synchronized(lock) {
-        keyed(device, address)?.let { return@synchronized sessionOf(it, device) }
-        ensureActiveSession(device)
+    fun onConnecting(device: BluetoothDevice? = null, address: String? = null): Session {
+        keyed(device, address)?.let { key -> refused(key, device)?.let { return it } }
+        return synchronized(lock) {
+            keyed(device, address)?.let { return@synchronized sessionOf(it, device) }
+            ensureActiveSession(device)
+        }
+    }
+
+    /** Addresses whose refusal was logged; cleared when the watch gets a session again. */
+    private val refusedLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * A watch that is not associated with the app or not bonded ([WatchPaired]) gets no session: its active one closes,
+     * a closed one stands for it, and its link is let go. Null when [key] is admitted.
+     */
+    private fun refused(key: String, device: BluetoothDevice?): Session? {
+        val why = WatchPaired.refusal(key) ?: return null
+        if (refusedLogged.add(key)) AppLog.log(LogSource.App, "Session: ${WatchLabel.of(key)} refused ($why): no session, its link is let go")
+        val session = synchronized(lock) {
+            val own = _sessions.value[key]
+            when {
+                own == null -> Session(id = UUID.randomUUID().toString(), repository = repository, device = device, keyed = true).also {
+                    _sessions.value = _sessions.value + (key to it)
+                    it.close("Watch not paired ($why)", device)
+                }
+                own.isActive -> own.also { it.close("Watch not paired ($why)", device) }
+                else -> own
+            }.also { refocus() }
+        }
+        LinkKeeper.intendedDisconnect(key)
+        runCatching { repository.disconnect(key) }.onFailure { Timber.e(it, "Disconnect of $key failed") }
+        return session
     }
 
     /**
@@ -200,7 +230,12 @@ class SessionManager @Inject constructor(
         entryReason: EntryReason? = null,
         device: BluetoothDevice? = null,
         address: String? = null,
-    ): Session = synchronized(lock) {
+    ): Session {
+        keyed(device, address)?.let { key -> refused(key, device)?.let { return it } }
+        return connected(entryReason, device, address)
+    }
+
+    private fun connected(entryReason: EntryReason?, device: BluetoothDevice?, address: String?): Session = synchronized(lock) {
         // The button and how it connected are read from the watch's own link (with several watches, never the focused one's).
         val key = keyed(device, address)
         (key?.let { sessionOf(it, device) } ?: ensureActiveSession(device)).also { s ->
@@ -244,6 +279,7 @@ class SessionManager @Inject constructor(
      */
     fun onSetupComplete(device: BluetoothDevice?, address: String? = null) {
         keyed(device, address)?.let { key ->
+            if (refused(key, device) != null) return
             val session = synchronized(lock) { activeOf(key) }
             if (session == null) {
                 onConnecting(device, key).markSetupComplete()
@@ -349,6 +385,11 @@ class SessionManager @Inject constructor(
      * broadcasting an "Error" event. [error]: what failed, named in the App log (not on screen).
      */
     fun onError(reason: String = "", address: String? = null, error: Throwable? = null) {
+        // A cancelled job (a page left during its read) is no failure of the watch: the session and its link stay.
+        if (error is kotlinx.coroutines.CancellationException) {
+            AppLog.log(LogSource.App, "Session: ${WatchLabel.of(address) ?: "the watch"}: ${errorText(error)}, no error; the session stays")
+            return
+        }
         val cause = errorText(error)
         if (!address.isNullOrBlank()) AppLog.log(LogSource.App, "Session: ${WatchLabel.of(address)} error (${closeWhy(reason, cause)})")
         onDisconnected(reason = reason, isError = true, address = address, cause = cause)
@@ -374,7 +415,18 @@ class SessionManager @Inject constructor(
 
     /** [onDisconnected] of one watch: the other watches' sessions stay. */
     private fun onWatchDisconnected(key: String, device: BluetoothDevice?, reason: String, isError: Boolean, cause: String = "") {
-        val session = _sessions.value[key] ?: activeOf(key)
+        // Its active session first, not a closed one kept under its key; an unkeyed one only when its address is known
+        // and is this watch's (another watch's session, or one whose watch is not known yet, is never adopted here).
+        val own = _sessions.value[key]
+        val session = when {
+            own == null -> activeOf(key)
+            own.isActive -> own
+            else -> {
+                val current = _currentSession.value
+                val unkeyedOfThis = current != null && current.isActive && _sessions.value.values.none { it === current } && addressOf(current) == key
+                if (unkeyedOfThis) activeOf(key) else own
+            }
+        }
         if (session == null) {
             // No session yet: one is made and closed, so the failure reason is still observable.
             Session(id = UUID.randomUUID().toString(), repository = repository, device = device, keyed = true).also {
@@ -398,7 +450,7 @@ class SessionManager @Inject constructor(
         }
         AppLog.log(LogSource.App, "Session: ${WatchLabel.of(key)} ended (${closeWhy(reason, cause)})" +
             if (io.github.excusemi.pulsesquared.sync.HeldVisits.holds(key)) "; it was held, its next appearance is a new visit" else "")
-        session.close(reason, device, isError, cause)
+        session.close(reason, device, isError, cause, address = key)
         refocus()
     }
 

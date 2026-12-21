@@ -36,7 +36,10 @@ data class WorkoutListUi(
     val message: String? = null,
     /** "Use the phone's location": one watch-wide switch (bare 0x40) for Running and Walking; null when not read. */
     val phoneLocation: Boolean? = null,
-)
+) {
+    /** No list shown (not read, or the last read failed): a return of the watch reads again. */
+    val needsRead: Boolean get() = activities == null
+}
 
 /** The Workout settings list: the activities the watch shows (0x53), which can be switched and put in order. */
 @HiltViewModel
@@ -54,6 +57,9 @@ class WorkoutSettingsListViewModel @Inject constructor(
     private val _stride = MutableStateFlow(io.github.excusemi.pulsesquared.history.StrideUi())
     val stride: StateFlow<io.github.excusemi.pulsesquared.history.StrideUi> = _stride.asStateFlow()
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
     init {
         refresh()
         loadStride()
@@ -63,11 +69,11 @@ class WorkoutSettingsListViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { _stride.value = StrideStore.load(context) }
     }
 
+    /** Reads the list again; nothing while a read or write runs (its own read follows it). */
     fun refresh() {
-        viewModelScope.launch {
-            _ui.update { it.copy(working = true) }
-            readList(null)
-        }
+        if (_ui.value.working) return
+        _ui.update { it.copy(working = true) }
+        viewModelScope.launch { if (reads.ready(::refresh)) readList(null) else _ui.update { it.copy(working = false) } }
     }
 
     private suspend fun readList(message: String?) {
@@ -163,6 +169,9 @@ data class WorkoutActivityUi(
     /** The watch answered at least one part. */
     val hasData: Boolean get() = run != null || heartRate != null || heartRateFlags != null || alerts != null || programTimer != null
 
+    /** Nothing shown (not read, or the last read failed): a return of the watch reads again. */
+    val needsRead: Boolean get() = !hasData
+
     /** Timer [n]'s name as typed (empty: the watch's default); the person's new one first; null when not read. */
     fun timerName(n: Int): String? = nameDrafts[n] ?: timerNames[n]
 
@@ -185,16 +194,21 @@ class WorkoutActivityViewModel @Inject constructor(
     private val _ui = MutableStateFlow(WorkoutActivityUi())
     val ui: StateFlow<WorkoutActivityUi> = _ui.asStateFlow()
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
+
     fun load(activity: Int) {
         if (_ui.value.activity == activity) return
         _ui.value = WorkoutActivityUi(activity = activity)
         refresh()
     }
 
+    /** Reads the activity again; nothing while a read or write runs (its own read follows it). */
     fun refresh() {
+        if (_ui.value.working) return
+        _ui.update { it.copy(working = true) }
         viewModelScope.launch {
-            _ui.update { it.copy(working = true) }
-            readAll()
+            if (reads.ready(::refresh)) readAll()
             _ui.update { it.copy(working = false, read = true) }
         }
     }
@@ -221,7 +235,9 @@ class WorkoutActivityViewModel @Inject constructor(
                 programTimer = programTimer,
                 timerNames = names.ifEmpty { it.timerNames },
                 nameDrafts = it.nameDrafts.filter { (n, d) -> names[n] != d.ifEmpty { TimerNameCodec.default(n) } || waitingName(n) != null },
-                message = if (listOf(run, hrFrame, alerts, programTimer).all { v -> v == null }) context.getString(R.string.workoutset_activity_no_answer) else it.message,
+                // A read that works clears the note of a failed one (and only that note).
+                message = if (listOf(run, hrFrame, alerts, programTimer).all { v -> v == null }) context.getString(R.string.workoutset_activity_no_answer)
+                    else it.message.takeUnless { m -> m == context.getString(R.string.workoutset_activity_no_answer) },
             )
         }
     }
@@ -283,7 +299,7 @@ class WorkoutActivityViewModel @Inject constructor(
     }
 
     private suspend fun writeName(n: Int, name: String) {
-        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Timer names: timer $n picked \"${name.ifEmpty { TimerNameCodec.default(n) }}\"")
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Timer names: timer $n picked ${TimerNames.logName(n, name)}")
         val was = _ui.value.timerNames[n]
         val out = runCatching { queue.changeValue(TimerNames.queueId(n), name, was) }.getOrElse { WriteOutcome.Failed(it.message ?: "") }
         val back = if (out == WriteOutcome.Waiting) null else TimerNames.read(access, n)

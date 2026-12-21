@@ -55,26 +55,12 @@ import io.github.excusemi.pulsesquared.ui.design.SwTextButton
  * choice, stepper, number, time), its value kept as [SettingValue]; in Otherwise one more choice, "Leave as it is".
  */
 
-/** A value of [s] in words: "On", "Long", "8,000 steps"; "Leave as it is"; "Pick a value" while none is picked. */
-@Composable
-fun settingValueText(s: CatalogSetting, raw: String, t: CatalogStrings = catalogStrings()): String = when {
-    raw == SettingValue.LEAVE -> stringResource(R.string.wr_leave)
-    raw.isEmpty() -> stringResource(R.string.wr_pick_value)
-    else -> SettingValue.decode(s, raw)?.let { v ->
-        when (s.control) {
-            Control.Switch -> stringResource(if (v == true) R.string.rules_light_on else R.string.rules_light_off)
-            is Control.Choice -> t.option(s, v)
-            is Control.Stepper, is Control.Slider, is Control.Number -> t.number(s, v)
-            else -> v.toString()
-        }
-    } ?: stringResource(R.string.wr_other_value)
-}
-
 /** One setting's value as the row of its control. [leave]: Otherwise, where "Leave as it is" is one more choice. */
 @Composable
 fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, leave: Boolean = false) {
     val t = catalogStrings()
-    val title = t.title(s)
+    // Its name outside its section: a step or rule may hold two settings that are "Time" there (smart alarm, running goal).
+    val title = t.eventTitle(s)
     val text = RowText(title)
     val leaveWord = stringResource(R.string.wr_leave)
     when (val c = s.control) {
@@ -89,7 +75,11 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
             val labels = c.values.map { t.option(s, it) } + (if (leave) listOf(leaveWord) else emptyList())
             // Nothing kept: in Otherwise that is "Leave as it is"; in a case "Pick a value", never a value not kept.
             val at = values.indexOfFirst { it.equals(raw.ifEmpty { if (leave) SettingValue.LEAVE else "" }, ignoreCase = true) }
+            val unit = t.unit(s.unit).orEmpty()
             if (at >= 0) SettingChoiceRow(text, labels, at) { onChange(values[it]) }
+            // A value kept that is none of the choices (a breathing length of 1 min): shown with why; a pick replaces it.
+            else if (raw.isNotEmpty() && raw != SettingValue.LEAVE) SettingChoiceRow(text.copy(error = io.github.excusemi.pulsesquared.ui.design.unlistedProblem(c)),
+                labels, null, unlisted = if (unit.isEmpty()) raw else "$raw $unit") { onChange(values[it]) }
             else PickValueRow(text, labels) { onChange(values[it]) }
         }
         else -> {
@@ -97,9 +87,15 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
             if (!left) when (c) {
                 is Control.Stepper -> SettingStepperRow(text, raw.toIntOrNull() ?: c.range.first, c.range, { onChange(it.toString()) }, c.step, t.unit(s.unit).orEmpty())
                 is Control.Slider -> SettingStepperRow(text, raw.toIntOrNull() ?: c.range.first, c.range, { onChange(it.toString()) }, c.step, t.unit(s.unit).orEmpty())
-                is Control.Number -> SettingTextRow(text, raw.ifEmpty { c.range.first.toString() }, { onChange(it.trim()) }, number = true,
-                    check = { x -> if (x.trim().toIntOrNull()?.let { it in c.range } == true) null else stringResource0(c.range) }, unit = t.unit(s.unit).orEmpty())
-                Control.Time -> SettingTimeRow(text, parseTime(raw) ?: (0 to 0)) { h, m -> onChange("%02d:%02d".format(h, m)) }
+                // The watch's timer: minutes and seconds on its wheels, as the Timer page sets it, never a count of seconds.
+                is Control.Number if s.id == TIMER_ID -> TimerValueRow(text, raw.toIntOrNull() ?: TIMER_DEFAULT_S) { onChange(it.toString()) }
+                is Control.Number -> {
+                    val unit = t.unit(s.unit).orEmpty()
+                    val range = stringResource(R.string.range_from_to, c.range.first, c.range.last).let { if (unit.isEmpty()) it else "$it $unit" }
+                    SettingTextRow(text, raw.ifEmpty { c.range.first.toString() }, { onChange(it.trim()) }, number = true,
+                        check = { x -> if (x.trim().toIntOrNull()?.let { it in c.range } == true) null else range }, unit = unit)
+                }
+                Control.Time -> SettingTimeRow(text, parseTime(raw) ?: (0 to 0)) { h, m -> onChange("%02d:%02d".format(java.util.Locale.ROOT, h, m)) }
                 else -> SettingTextRow(text, raw, { onChange(it) })
             }
             // Off again: the value the row shows is kept, never an empty one.
@@ -110,7 +106,29 @@ fun SettingValueRow(s: CatalogSetting, raw: String, onChange: (String) -> Unit, 
     }
 }
 
-private fun stringResource0(range: IntRange) = "${range.first} - ${range.last}"
+/** The watch's countdown timer setting, and the start time a step without a value shows (1:00). */
+private const val TIMER_ID = "countdown_timer"
+private const val TIMER_DEFAULT_S = 60
+
+/** The timer's start time as "10:00"; a tap opens its quick times and wheels (minutes and seconds), kept by OK. */
+@Composable
+private fun TimerValueRow(text: RowText, seconds: Int, onSet: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    io.github.excusemi.pulsesquared.ui.design.SettingRowFrame(text, onClick = { open = true }, modifier = Modifier.testTag(TIMER_ROW_TAG)) {
+        io.github.excusemi.pulsesquared.ui.design.RowValue(io.github.excusemi.pulsesquared.ui.alarms.timerMinSec(seconds))
+    }
+    if (open) {
+        var v by remember { mutableStateOf(seconds) }
+        SwDialog(text.title, { open = false }, confirm = stringResource(R.string.ok), onConfirm = { open = false; onSet(v) }, dismiss = stringResource(R.string.cancel),
+            confirmEnabled = v in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) {
+            // OK takes where the chips and wheels stand now, not the pick written a second after they stop; 0:00 turns OK off.
+            io.github.excusemi.pulsesquared.ui.alarms.TimerControl(seconds, enabled = true, onMove = { v = it }) { v = it }
+        }
+    }
+}
+
+/** The row of the timer's start time in a settings step. */
+const val TIMER_ROW_TAG = "routine-timer-row"
 
 /** A choice with no value kept yet: "Pick a value", and the choices on a tap. */
 @Composable
@@ -177,7 +195,7 @@ fun SettingsPickerContent(
         val owner = owned[c.setting.id]
         val on = c.setting.id in picked && owner == null
         // More than one at once: a box per setting, ticked when picked (a setting another routine sets keeps its arrow: it asks).
-        PickItem(c.setting.id, t.title(c.setting), owner?.let { stringResource(R.string.wr_owned, it) } ?: t.subtitle(c.setting),
+        PickItem(c.setting.id, t.eventTitle(c.setting), owner?.let { stringResource(R.string.wr_owned, it) } ?: t.subtitle(c.setting),
             // By Watch settings page: a page with more than 4 starts closed with its count, unless one of it is picked.
             group = c.category.id, groupName = t.title(c.category), selected = on,
             trailing = if (owner != null) null else ({
@@ -195,10 +213,11 @@ fun SettingsPickerContent(
                     modifier = Modifier.weight(1f))
                 SwTextButton(stringResource(R.string.button_add), { often.forEach { onToggle(it.setting.id) } })
             }
-            // A new routine: made with the settings ticked.
-            if (onDone != null) SwButton(stringResource(R.string.nr_next), onDone, Modifier.testTag(SETTINGS_DONE_TAG), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
         }
-    })
+    }, footer = onDone?.let { done -> {
+        // A new routine: made with the settings ticked; the button stays in sight under the list.
+        SwButton(stringResource(R.string.nr_next), done, Modifier.fillMaxWidth().testTag(SETTINGS_DONE_TAG), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
+    } })
 }
 
 /**

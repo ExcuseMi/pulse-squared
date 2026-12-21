@@ -27,5 +27,5 @@
     <string name="testnotif_default_text">A test notification from the app.</string>
     <string name="testnotif_default_short">Test</string>
     <string name="testnotif_page">Send a test notification</string>
-    <string name="testnotif_page_sub">Try a notification and its alert pattern on the watch</string>
+    <string name="testnotif_page_sub">Try a notification on the watch</string>
 </resources>

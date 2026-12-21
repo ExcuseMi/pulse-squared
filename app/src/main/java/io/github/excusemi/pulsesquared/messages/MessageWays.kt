@@ -162,10 +162,22 @@ object TalkSend {
     /** The name of the conversation [token] names, null when it is not in [rooms] or has no name of its own. */
     fun nameOf(rooms: List<Room>, token: String): String? = rooms.firstOrNull { it.token == token.trim() }?.name?.takeIf { it != token.trim() }
 
-    /** Why the list read as "not Talk", for the App log: the code, the type, the length and the start (no secrets: a reply holds none of ours). */
+    /**
+     * Why the list read as "not Talk", for the App log: the code, the type, the length and the shape of the body, never
+     * its words (a room list cut short or of a changed shape starts with conversation names and tokens).
+     */
     fun notTalkWhy(r: HttpReply): String = "HTTP ${r.code}" + (r.failure?.let { " ($it)" } ?: "") +
-        ", ${r.contentType ?: "no content type"}, ${r.body.length} chars" +
-        (if (r.body.isNotEmpty()) ": " + r.body.take(120).replace(Regex("\\s+"), " ") else "")
+        ", ${r.contentType ?: "no content type"}, ${r.body.length} chars" + (shape(r.body)?.let { ", $it" } ?: "")
+
+    private fun shape(body: String): String? {
+        val t = body.trimStart()
+        return when {
+            t.isEmpty() -> null
+            t.startsWith("<") -> "starts as HTML or XML"
+            t.startsWith("{") || t.startsWith("[") -> "starts as JSON"
+            else -> "starts as text"
+        }
+    }
 
     /** 201 is Talk's "sent"; 404: no such conversation (or not in it); 412: the conversation is read-only or a lobby. */
     fun result(r: HttpReply): SendResult = HttpResults.of(r, addressCodes = setOf(404, 412))

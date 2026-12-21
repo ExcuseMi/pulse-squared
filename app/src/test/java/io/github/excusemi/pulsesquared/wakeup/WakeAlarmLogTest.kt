@@ -17,8 +17,18 @@ class WakeAlarmLogTest {
     @Test fun changedShowsWhatItWas() {
         assertEquals(listOf("Wake-up alarm changed by hand: Opstaan 07:00 Mon-Fri, on (was Opstaan 08:00 Mon-Fri, on)"),
             WakeAlarmLog.lines(listOf(wake), listOf(wake.copy(time = LocalTime.of(7, 0))), WakeAlarmBy.HAND))
-        assertEquals(listOf("Wake-up alarm changed by a routine: Opstaan 08:00 Mon-Fri, on (changed: window 45 min)"),
+        assertEquals(listOf("Wake-up alarm changed by a routine: Opstaan 08:00 Mon-Fri, on (changed: window from 30 min to 45 min)"),
             WakeAlarmLog.lines(listOf(wake), listOf(wake.copy(window = 45)), WakeAlarmBy.ROUTINE))
+    }
+
+    @Test fun daysOffShowsOldAndNew() {
+        val tenOff = wake.copy(free = io.github.excusemi.pulsesquared.smartalarm.FreeRule(io.github.excusemi.pulsesquared.smartalarm.Mode.OTHER, 10 * 60))
+        val elevenOff = tenOff.copy(free = io.github.excusemi.pulsesquared.smartalarm.FreeRule(io.github.excusemi.pulsesquared.smartalarm.Mode.OTHER, 11 * 60))
+        assertEquals(listOf("Wake-up alarm changed by hand: Opstaan 08:00 Mon-Fri, on (changed: days off from 10:00 to 11:00)"),
+            WakeAlarmLog.lines(listOf(tenOff), listOf(elevenOff), WakeAlarmBy.HAND))
+        // With the time too: both are said.
+        assertEquals(listOf("Wake-up alarm changed by hand: Opstaan 07:00 Mon-Fri, on (was Opstaan 08:00 Mon-Fri, on; changed: days off from 10:00 to off)"),
+            WakeAlarmLog.lines(listOf(tenOff), listOf(tenOff.copy(time = LocalTime.of(7, 0), free = io.github.excusemi.pulsesquared.smartalarm.FreeRule(io.github.excusemi.pulsesquared.smartalarm.Mode.OFF))), WakeAlarmBy.HAND))
     }
 
     @Test fun removedByRemoteHelp() {

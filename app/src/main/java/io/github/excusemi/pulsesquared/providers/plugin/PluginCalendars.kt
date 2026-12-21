@@ -116,9 +116,12 @@ class PluginCalendars(
         synchronized(this) {
             if (loaded) return
             dir?.listFiles { f -> f.name.endsWith(".json") }?.forEach { f ->
-                runCatching { gson.fromJson(f.readText(), PublishedCalendar::class.java) }.getOrNull()
-                    ?.takeIf { it.provider.isNotEmpty() && it.id.isNotEmpty() }
-                    ?.let { c -> all[c.calendarId] = c.copy(events = c.events.orEmpty().filterNotNull()) }
+                // Gson may leave a field null whatever its type says: such a file is left out, the others still load.
+                runCatching {
+                    gson.fromJson(f.readText(), PublishedCalendar::class.java)
+                        ?.takeIf { c -> (c.provider as String?).orEmpty().isNotEmpty() && (c.id as String?).orEmpty().isNotEmpty() && (c.plugin as String?) != null && (c.name as String?) != null }
+                        ?.let { c -> all[c.calendarId] = c.copy(events = c.events.orEmpty().filterNotNull()) }
+                }
             }
             loaded = true
         }

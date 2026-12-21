@@ -34,6 +34,40 @@ class CardioLoadCardTest {
         rule.onNodeWithText("You are building up; your fitness should improve.").assertExists()
     }
 
+    @Test fun noLoadAtAllIsOneLine() {
+        show(full.copy(cardioRatio = 0f, cardioFeedback = 1, cardioStrain = 0, cardioTolerance = 0))
+        rule.onNodeWithText("No cardio load: the watch counts only workouts recorded with heart rate, and there were too few lately.").assertExists()
+        rule.onNodeWithText("Detraining").assertDoesNotExist()
+        rule.onNodeWithText("0.0").assertDoesNotExist()
+        rule.onNodeWithTag("today-cardio-loads").assertDoesNotExist()
+        rule.onNodeWithText("You train less than usual; your fitness will start to drop.").assertDoesNotExist()
+    }
+
+    @Test fun noLoadOfAnEarlierDaySaysItsDate() {
+        show(full.copy(date = today.minusDays(2).toString(), cardioRatio = 0f, cardioFeedback = 1, cardioStrain = 0, cardioTolerance = 0))
+        rule.onNodeWithTag("today-cardio-date").assertExists()
+        rule.onNodeWithText("Cardio load of", substring = true).assertExists()
+        rule.onNodeWithText("No cardio load", substring = true).assertExists()
+    }
+
+    @Test fun noLoadOfTodayHasNoDate() {
+        show(full.copy(cardioRatio = 0f, cardioFeedback = 1, cardioStrain = 0, cardioTolerance = 0))
+        rule.onNodeWithTag("today-cardio-date").assertDoesNotExist()
+    }
+
+    @Test fun aZeroStrainWithToleranceKeepsTheWord() {
+        show(full.copy(cardioRatio = 0f, cardioFeedback = 1, cardioStrain = 0, cardioTolerance = 3))
+        rule.onNodeWithText("Detraining").assertExists()
+        rule.onNodeWithTag("today-cardio-loads").assertExists()
+    }
+
+    @Test fun theChartsCarryNoWordWithoutLoad() {
+        val none = full.copy(cardioRatio = 0f, cardioFeedback = 1, cardioStrain = 0, cardioTolerance = 0)
+        assertEquals(null, io.github.excusemi.pulsesquared.ui.stats.cardioShownFeedback(none))
+        assertEquals(3, io.github.excusemi.pulsesquared.ui.stats.cardioShownFeedback(full))
+        assertEquals(null, io.github.excusemi.pulsesquared.ui.stats.cardioShownFeedback(null))
+    }
+
     @Test fun theStatusStopsAt9Point9() {
         show(full.copy(cardioRatio = 9.99f, cardioFeedback = 4))
         rule.onNodeWithText("9.9").assertExists()

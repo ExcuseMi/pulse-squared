@@ -63,6 +63,7 @@ const val WORKOUTS_CLOSE_SELECTION_TAG = "workouts-close-selection"
 const val WORKOUT_SAVE_TAG = "workout-save-"
 const val WORKOUT_FORMAT_TAG = "workout-format-"
 const val WORKOUT_SAVED_NOTE_TAG = "workout-saved-note"
+const val WORKOUTS_SELECT_LIST_TAG = "workouts-select-list"
 
 /** "Saved for Strava": the sites a workout was saved for; null when none. */
 @Composable
@@ -172,8 +173,12 @@ internal fun WorkoutSelectionContent(ui: WorkoutsUi, events: WorkoutEvents, mile
             }
         },
     ) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            GroupCard(rows = ui.workouts.take(100).map { w -> @Composable { WorkoutListRow(w, ui, events, miles) } })
+        // Every stored workout, composed as it scrolls in: what can be chosen ("Select not yet saved" too) is all shown.
+        // Opened on the first chosen workout (a long press far down the list stays in view).
+        val first = androidx.compose.runtime.remember { ui.workouts.indexOfFirst { WorkoutUploads.key(it) in selection }.coerceAtLeast(0) }
+        Column(Modifier.weight(1f).fillMaxWidth()) {
+            io.github.excusemi.pulsesquared.ui.design.LazyGroupCard(ui.workouts, Modifier.weight(1f, fill = false),
+                hairlineStart = io.github.excusemi.pulsesquared.ui.design.ListRowTextStart, listTag = WORKOUTS_SELECT_LIST_TAG, initialIndex = first) { w -> WorkoutListRow(w, ui, events, miles) }
         }
         SwButton(stringResource(R.string.workout_share), { sheet = true }, Modifier.fillMaxWidth().testTag(WORKOUTS_ACTIONS_TAG),
             kind = ButtonKind.FILLED, enabled = selection.isNotEmpty(), busy = ui.busy)
@@ -227,7 +232,11 @@ internal fun formatName(f: WorkoutFormat): String = when (f) {
 @Composable
 internal fun UploadNoteLine(note: UploadNote) {
     if (note.failed != null) {
-        io.github.excusemi.pulsesquared.ui.design.ProblemText(stringResource(R.string.workout_save_failed, note.failed))
+        io.github.excusemi.pulsesquared.ui.design.ProblemText(stringResource(when (note.failed) {
+            io.github.excusemi.pulsesquared.ui.health.history.SaveFailure.NO_SPACE -> R.string.workout_save_failed_space
+            io.github.excusemi.pulsesquared.ui.health.history.SaveFailure.FOLDER -> R.string.workout_save_failed_folder
+            io.github.excusemi.pulsesquared.ui.health.history.SaveFailure.OTHER -> R.string.workout_save_failed_other
+        }))
         return
     }
     InfoNote(pluralStringResource(R.plurals.workout_saved_files, note.count, note.count, note.folder.replace("/", " > "), note.site.folder),

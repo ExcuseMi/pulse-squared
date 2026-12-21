@@ -48,7 +48,7 @@ class CaseTitleFitUiTest {
     /** Landscape, the configuration still saying a portrait width: all conditions, as the row has room. */
     @Test @Config(qualifiers = "nl-w800dp-h360dp-450dpi") fun wideRowNamesAllWhateverTheConfigurationSays() {
         show(384) { it() }
-        rule.onNodeWithText("Binnen 1 u na het wakker worden, nacht gelezen").assertExists()
+        rule.onNodeWithText("Binnen 1 u na het wakker worden, slaap binnen").assertExists()
     }
 
     /** A narrow row in a wide configuration: the short title, never three lines. */

@@ -73,6 +73,8 @@ class RoutinePageEnv(
     val sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
     /** The sources this build cannot sense. */
     val notInBuild: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
+    /** Android's notification access is on: off, a routine on phone notifications never runs and says so. */
+    val notificationAccess: Boolean = true,
 )
 
 const val ROUTINE_PICKER = "routine-param"
@@ -117,39 +119,57 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
     when (val t = spec.type) {
         is ParamType.Enum -> if (t.dynamic) {
             val kind = RefKinds.option("$owner/${spec.id}")
-            RefsSheet(spec.label, kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(kind), t.multi, { onDone(Arg.Refs(it)) }, onDismiss)
+            RefsSheet(spec.label, kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
+                allowNone = !spec.required)
         } else if (t.multi) {
             val picked = Params.ids(current).toSet()
-            ToggleSheet(spec.label, t.options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids })) }, onDismiss)
+            // Days: in the order of the week's first day, with Every day, Weekdays and Weekend on top.
+            val days = t.options.map { it.id } == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DAY_IDS
+            val options = if (days) dayOrder(t.options) else t.options
+            // An optional param can go back to none: Done with nothing picked removes the arg.
+            ToggleSheet(spec.label, options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids }).takeIf { ids.isNotEmpty() }) }, onDismiss,
+                allowNone = !spec.required, quick = if (days) dayPicks() else emptyList())
         } else {
             val ids = t.options.map { it.id }
             ChoiceDialog(spec.label, t.options.map { it.label }, ids.indexOf(Params.ids(current).firstOrNull()), { onDone(Arg.Ids(listOf(ids[it]))) }, onDismiss)
         }
         is ParamType.Duration -> MinutesDialog(spec.label, Params.minutes(current), MinutesSpec(t.min..t.max, max = if (t.multi) 5 else 1, quick = t.picks),
-            label = { durationText(it) }, addTitle = stringResource(R.string.minutes_add),
+            // A lead before a start: 0 is "at the start", not "0 min".
+            label = { if (t.lead && it == 0) stringResource(R.string.rt_v_at_start) else durationText(it) }, addTitle = stringResource(R.string.minutes_add),
             onConfirm = { list, _ -> onDone(if (t.multi) Arg.Ids(list.sorted().map { it.toString() }) else list.firstOrNull()?.let { Arg.Scalar(it.toString()) }) },
-            onDismiss = onDismiss)
-        is ParamType.Number -> { val range = stringResource(R.string.range_from_to, t.min.toInt(), t.max.toInt()); TextDialog(spec.label, Params.text(current).orEmpty(), number = false, check = { s ->
+            onDismiss = onDismiss, note = spec.help)
+        is ParamType.Number -> {
+            // The range with its unit, said from the start as the field's quiet line (none for a spec without one), red once wrong.
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            val range = NumberRange.text(t, locale)?.let { (a, b) -> stringResource(R.string.range_text, a, b) + (t.unit?.let { " $it" } ?: "") }
+            TextDialog(spec.label, Params.text(current).orEmpty(), number = false,
+            // The decimal keyboard may have no minus: a number that can be below 0 gets the full keyboard.
+            keyboard = if (t.min < 0) androidx.compose.ui.text.input.KeyboardType.Text else androidx.compose.ui.text.input.KeyboardType.Decimal, check = { s ->
             if (s.replace(',', '.').trim().toDoubleOrNull()?.let { it in t.min..t.max } == true) null
-            else range
-        }, onConfirm = { onDone(Arg.Scalar(it.trim().replace(',', '.'))) }, onDismiss = onDismiss) }
+            else range ?: ""
+        }, onConfirm = { onDone(Arg.Scalar(it.trim().replace(',', '.'))) }, onDismiss = onDismiss, suffix = t.unit, hint = range) }
         ParamType.Time -> {
             val m = Params.clock(current) ?: (8 * 60)
-            TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(h, min))) }, onDismiss)
+            TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(java.util.Locale.ROOT, h, min))) }, onDismiss, title = spec.label)
         }
         is ParamType.Text -> TextValueDialog(spec.label, Params.text(current).orEmpty(), t, if (t.placeholders) values else emptyList(),
-            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss)
+            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss, help = spec.help)
         ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
-        is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it)) }, onDismiss,
-            onAdd = onAddNew?.let { add -> { add(t.kind) } })
+        is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
+            onAdd = onAddNew?.let { add -> { add(t.kind) } }, allowNone = !spec.required)
         ParamType.AlertPattern -> {
             val ids = env.patterns.map { it.id }
             ChoiceDialog(spec.label, env.patterns.map { it.label }, ids.indexOf(Params.text(current)), { onDone(Arg.Scalar(ids[it])) }, onDismiss)
         }
         ParamType.WatchSettings -> {
             val now = settingsOf(current)
+            val context = androidx.compose.ui.platform.LocalContext.current
             io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, now.keys.toList(), emptyMap(), onDone = { picked ->
-                onDone(Arg.Scalar(settingsJson(picked.associateWith { now[it].orEmpty() })))
+                // A newly ticked setting starts from a real value: a switch the other way than the watch has it, the
+                // rest as the watch has them, else the row's own first value ([io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.changed]).
+                val fresh = picked.filter { now[it].isNullOrEmpty() }
+                val seed = if (fresh.isEmpty()) emptyMap() else io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.changed(context, fresh)
+                onDone(Arg.Scalar(settingsJson(settingsPicked(picked, now, seed))))
             }, onDismiss = onDismiss)
         }
     }
@@ -159,16 +179,26 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
 fun settingsOf(a: Arg?): Map<String, String> = io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.values(
     mapOf(io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.F_SETTINGS to Params.text(a).orEmpty()))
 
+/**
+ * The settings a step keeps after a pick: a setting it had keeps its value, a new one takes its [seed] value. A setting
+ * with no value at all (none known and none to start from) is left out: never an empty value kept, which would make
+ * every run of the step fail. Pure.
+ */
+fun settingsPicked(picked: List<String>, now: Map<String, String>, seed: Map<String, String>): Map<String, String> =
+    picked.mapNotNull { id -> (now[id]?.takeIf { it.isNotEmpty() } ?: seed[id]?.takeIf { it.isNotEmpty() })?.let { id to it } }.toMap()
+
 fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().apply { m.forEach { (k, v) -> addProperty(k, v) } }.toString()
 
 /**
  * Several (or one) of [items] picked in a sheet; [onDone] gets the ids picked, by its button (several) or the tap
  * (one).
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, multi: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
-    add: Pair<String, () -> Unit>? = null) {
+    add: Pair<String, () -> Unit>? = null, empty: String? = null, allowNone: Boolean = false,
+    /** Picks of several at once on top (Every day, Weekdays, Weekend): a tap ticks just those. */
+    quick: List<Pair<String, Set<String>>> = emptyList()) {
     var picked by remember { mutableStateOf(initial) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val shown = items.map { i ->
@@ -178,19 +208,26 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
                     tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }))
         }
+        val addHeader: (@Composable () -> Unit)? = add?.let { (text, onAdd) -> {
+            // A new one is made on its own page; the routine's page takes it in on the way back.
+            io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
+                io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = onAdd)
+            })
+        } }
+        val quickHeader: (@Composable () -> Unit)? = if (quick.isEmpty()) null else ({
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                quick.forEach { (label, ids) ->
+                    androidx.compose.foundation.layout.Box(Modifier.testTag(ROUTINE_PICKER_QUICK + label)) { SwChip(label, picked == ids) { picked = ids } }
+                }
+            }
+        })
         PickerList(title, shown, { item ->
             if (!multi) onDone(setOf(item.id))
             else picked = if (item.id in picked) picked - item.id else picked + item.id
-        }, ROUTINE_PICKER_TAGS, header = if (!multi && add == null) null else ({
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // A new one is made on its own page; the routine's page takes it in on the way back.
-                add?.let { (text, onAdd) ->
-                    io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
-                        io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = onAdd)
-                    })
-                }
-                if (multi) SwButton(stringResource(R.string.ok), { onDone(picked) }, Modifier.testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
-            }
+        }, ROUTINE_PICKER_TAGS, noMatch = empty?.takeIf { items.isEmpty() } ?: stringResource(R.string.picker_none), header = addHeader ?: quickHeader, startOpen = true, footer = if (!multi) null else ({
+            // Done stays in sight under the list, however far it is scrolled.
+            SwButton(stringResource(R.string.picker_done), { onDone(picked) }, Modifier.fillMaxWidth().testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED,
+                enabled = picked.isNotEmpty() || allowNone)
         }))
     }
 }
@@ -201,7 +238,7 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
  */
 @Composable
 fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, multi: Boolean, onDone: (List<Ref>) -> Unit, onDismiss: () -> Unit,
-    onAdd: (() -> Unit)? = null) {
+    onAdd: (() -> Unit)? = null, allowNone: Boolean = false) {
     val gone = current.filter { c -> all.none { it.id == c.id } }
     val list = gone + all
     val goneLine = stringResource(R.string.rp_gone_ref)
@@ -214,13 +251,56 @@ fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, m
     ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids ->
         // Kept in the order of the list; a pick keeps its chip settings.
         onDone(list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) })
-    }, onDismiss, add = onAdd?.let { a -> addText to a })
+    }, onDismiss, add = onAdd?.let { a -> addText to a }, allowNone = allowNone, empty = when (kind) {
+        // An empty list is said as such, not as a search that found nothing.
+        RefKinds.PLACE -> stringResource(R.string.rp_no_places)
+        RefKinds.CALENDAR -> stringResource(R.string.rp_no_calendars)
+        else -> null
+    })
 }
 
-/** A text, with the moment's values as chips that put `{value}` where the cursor is; a value it does not know is said. */
+/** The days in the order of the week's first day (the While editor's), Monday first by default. */
+fun dayOrder(options: List<Option>, first: java.time.DayOfWeek = io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay): List<Option> =
+    io.github.excusemi.pulsesquared.i18n.WeekDays.of(first).map { options[it.ordinal] }
+
+/** Every day, Weekdays, Weekend: the day picks on top of the days sheet (label to day ids). */
+@Composable
+private fun dayPicks(): List<Pair<String, Set<String>>> {
+    val all = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DAY_IDS
+    return listOf(
+        stringResource(R.string.rp_pick_every_day) to all.toSet(),
+        stringResource(R.string.rp_pick_weekdays) to all.take(5).toSet(),
+        stringResource(R.string.rp_pick_weekend) to all.drop(5).toSet(),
+    )
+}
+
+/** A quick pick on top of a sheet, by its label. */
+const val ROUTINE_PICKER_QUICK = "routine-param-quick:"
+
+/**
+ * A number param's range as words, the step's decimals kept ("0,5" with a step of 0.5); null for a spec without a
+ * real range (a provider's number field, -1e9 to 1e9). Pure.
+ */
+object NumberRange {
+    const val OPEN = 1e9
+
+    fun text(t: ParamType.Number, locale: java.util.Locale): Pair<String, String>? {
+        if (t.min <= -OPEN && t.max >= OPEN) return null
+        val decimals = if (t.step % 1.0 == 0.0) 0 else t.step.toBigDecimal().stripTrailingZeros().scale().coerceIn(1, 3)
+        fun f(v: Double) = if (v <= -OPEN || v >= OPEN) null else String.format(locale, "%.${decimals}f", v)
+        val a = f(t.min) ?: return null
+        val b = f(t.max) ?: return null
+        return a to b
+    }
+}
+
+/**
+ * A text, with the moment's values as chips that put `{value}` where the cursor is; a value it does not know is said.
+ * [help]: the param's own line under the field ("Words, separated by commas").
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit) {
+fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit, help: String? = null) {
     var v by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
     val unknown = if (values.isEmpty()) emptyList() else RoutineText.unknown(v.text, values)
     SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onDone(v.text) }, dismiss = stringResource(R.string.cancel)) {
@@ -233,7 +313,8 @@ fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values
             }, Modifier.fillMaxWidth().testTag("routine-text-field"),
                 visualTransformation = if (values.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None else ValueTokens.Transformation(values, tokenStyle),
                 singleLine = type.lines <= 1, minLines = type.lines.coerceAtLeast(1),
-                supportingText = unknown.takeIf { it.isNotEmpty() }?.let { u -> { Text(stringResource(R.string.rp_unknown_value, u.joinToString(", ") { "{$it}" })) } },
+                supportingText = unknown.takeIf { it.isNotEmpty() }?.let { u -> { Text(stringResource(R.string.rp_unknown_value, u.joinToString(", ") { "{$it}" })) } }
+                    ?: help?.takeIf { it.isNotBlank() }?.let { h -> { Text(h) } },
                 isError = unknown.isNotEmpty())
             if (values.isNotEmpty()) {
                 Text(stringResource(R.string.rp_values), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -243,8 +324,8 @@ fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values
                             val ins = "{${value.id}}"
                             val s = v.selection.min
                             val e = v.selection.max
-                            val text = (v.text.substring(0, s) + ins + v.text.substring(e)).take(type.max)
-                            v = TextFieldValue(text, TextRange((s + ins.length).coerceAtMost(text.length)))
+                            // A value that does not fit whole is not put in (cut, it left half a "{token").
+                            ValueTokens.insert(v.text, s, e, ins, type.max)?.let { text -> v = TextFieldValue(text, TextRange(s + ins.length)) }
                         } }
                     }
                 }

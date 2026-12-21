@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -111,6 +112,8 @@ fun SentContent(rows: List<SentRow>, env: RoutinePageEnv, onBack: () -> Unit = {
 fun RoutineRunScreen(id: String, onBack: () -> Unit, onOpenRoutine: (String) -> Unit, vm: RoutineRunViewModel = hiltViewModel(key = "routine-run-$id")) {
     LaunchedEffect(id) { vm.open(id) }
     val ui by vm.run.collectAsState()
+    val failed by vm.failed.collectAsState()
+    if (failed && ui == null) { LaunchedEffect(Unit) { onBack() }; return }
     val (env, u) = ui ?: run { SwScreen(stringResource(R.string.rp_why_title), onBack = onBack) {}; return }
     RoutineRunContent(u, env, onBack, onOpenRoutine)
 }
@@ -125,8 +128,10 @@ fun SentScreen(onBack: () -> Unit, onOpenRun: (String) -> Unit, vm: RoutineRunVi
 
 @Composable
 fun RoutinePageScreen(id: String, onBack: () -> Unit, links: RoutinePageLinks, vm: RoutinePageViewModel = hiltViewModel(key = "routine-$id")) {
+    // The first read at once (the page has its routine while it slides in), then one on each return to it.
+    var resumed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(id) { vm.open(id) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(id) { vm.open(id); onPauseOrDispose { } }
+    androidx.lifecycle.compose.LifecycleResumeEffect(id) { if (resumed) vm.open(id) else resumed = true; onPauseOrDispose { } }
     val ui by vm.ui.collectAsState()
     val gone by vm.gone.collectAsState()
     if (gone && ui == null) { LaunchedEffect(Unit) { onBack() }; return }

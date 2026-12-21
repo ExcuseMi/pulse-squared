@@ -81,6 +81,8 @@ object AppLocale {
         val now = runCatching { read(context) }.getOrNull() ?: return
         val old = current
         val events = synchronized(this) { changes(current, now).also { current = now } }
+        // The routines' declarations (Ideas, kinds) are named in the app's language: named again (emu479b).
+        if (old.languageTags != now.languageTags || old.appLanguage != now.appLanguage) io.github.excusemi.pulsesquared.routine.live.LiveRoutines.languageChanged()
         // The watch shows 12 or 24 hours as the phone does.
         if (old.hour24 != now.hour24) io.github.excusemi.pulsesquared.ui.settings.WatchClock.follow(context)
         // The context holds the locale as state: LOCALE_CHANGED, UNITS_CHANGED, TIMEZONE_CHANGED for what changed.

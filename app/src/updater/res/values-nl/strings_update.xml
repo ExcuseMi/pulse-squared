@@ -9,6 +9,7 @@
     <string name="misc_updates">Updates</string>
     <string name="update_checking">Bezig met controleren...</string>
     <string name="update_no_channel">Geen updatekanaal ingesteld</string>
+    <string name="update_local_build">Lokale build: geen updates</string>
     <string name="update_up_to_date">Up-to-date (%1$s)</string>
     <string name="update_ready">Update %1$s staat klaar</string>
     <string name="update_refused">Update geweigerd: %1$s (%2$s)</string>

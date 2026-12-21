@@ -137,7 +137,7 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
     /** Landscape on a phone (about 2250 px wide): every title names all its conditions. */
     @Test @Config(qualifiers = "nl-w800dp-h360dp-450dpi") fun caseTitlesDutchLandscape() = snap("while_case_titles_nl_land", false, before = {
         composeRule.onNodeWithTag(whileCaseTag(4)).performScrollTo()
-        composeRule.onNodeWithText("Binnen 1 u na het wakker worden, nacht gelezen").assertExists(); Unit
+        composeRule.onNodeWithText("Binnen 1 u na het wakker worden, slaap binnen").assertExists(); Unit
     }, content = titlesPage)
     private val titlesPage = @androidx.compose.runtime.Composable { WhileRoutineContent(page.copy(routine = titles, now = null, last = null)) }
     @Test @Config(qualifiers = "+nl") fun caseTitlesDutch() = snap("while_case_titles_nl", false, content = titlesPage)

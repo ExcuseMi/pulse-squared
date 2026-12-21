@@ -74,7 +74,7 @@ class SyncVisitRunner(
         // Its watch, known once it is ready: its key with several watches, else its reported or its link's address.
         val address = sessionManager.addressOfSession(session) ?: return
         val name = state.watch.name.ifBlank { null }
-        AppLog.log(LogSource.App, "Session: ${name ?: address} ($address) ready, ${WatchRoles.describe(address, name ?: WatchRoles.nameOf(address))}")
+        AppLog.log(LogSource.App, "Session: ${name ?: io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} ready, ${WatchRoles.describe(address, name ?: WatchRoles.nameOf(address))}")
         // What its model has, kept for its pages while it is away (its own link's info, never the focused watch's).
         repository.onWatch(address) {
             io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.info?.let { info ->
@@ -94,7 +94,7 @@ class SyncVisitRunner(
         // NORMAL is also what it says when nothing was read).
         val normalPressed = runCatching { io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.isNormalButtonPressed() }.getOrNull() == true
         val kind = SyncVisits.kindOf(session.state.value.button, normalPressed)
-        val who = "$name (${address.uppercase()})"
+        val who = io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: name
         SyncVisits.run(address, name, object : SyncVisits.Steps {
             /**
              * [findPhone] or its lower-right press, run as its own work: null when they ran within [BUTTON_LIMIT_MS],
@@ -149,13 +149,27 @@ class SyncVisitRunner(
                 // What its pages show while it is away (alarms, cities, reminders, timer), read on its own link.
                 io.github.excusemi.pulsesquared.watchkept.ClassicRead.run(context, repository, address, name)
                 if (!io.github.excusemi.pulsesquared.watchvalues.WatchCaps.has(org.avmedia.gshockapi.driver.Keys.LIFELOG)) return@onWatch "none (the watch keeps no health data)"
+                // Its profile (0x4F) when due, on its own link, before the LifeLog read: the read's store never waits for it
+                // ([io.github.excusemi.pulsesquared.history.RestHrSources]).
+                io.github.excusemi.pulsesquared.history.RestHrSources.readOnLinkIfDue(context, key)
+                readLifeLog()
+            } ?: "no link"
+
+            override fun quietNight(): Boolean = io.github.excusemi.pulsesquared.utils.NightGuard.holdsNow(key) != null
+
+            override suspend fun lifeLog(): String = repository.onWatch(address) {
+                if (!io.github.excusemi.pulsesquared.watchvalues.WatchCaps.has(org.avmedia.gshockapi.driver.Keys.LIFELOG)) return@onWatch "none (the watch keeps no health data)"
+                readLifeLog()
+            } ?: "no link"
+
+            private suspend fun readLifeLog(): String {
                 val data = repository.getStepCount()
                 withContext(Dispatchers.IO) {
                     HistoryStore.record(context, data, key)
                 }
                 AppStores.watchStore(context).put(key, KEY_LAST_SYNC, System.currentTimeMillis().toString())
-                "${data.currentDaySteps ?: "no"} steps today, stored under its own key"
-            } ?: "no link"
+                return "${data.currentDaySteps ?: "no"} steps today, stored under its own key"
+            }
 
             override suspend fun settings(): String = repository.onWatch(address) {
                 val queue = EntryPointAccessors.fromApplication(context.applicationContext, SmartAlarmRunner.WatchEntry::class.java).catalog().queue

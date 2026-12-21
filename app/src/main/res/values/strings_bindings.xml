@@ -10,7 +10,6 @@
     <string name="bind_f_title">Title</string>
     <string name="bind_f_text">Text</string>
 
-    <string name="device_group_automations">My routines</string>
 
     <!-- A plugin's trigger: its name, then the plugin's name. -->
 

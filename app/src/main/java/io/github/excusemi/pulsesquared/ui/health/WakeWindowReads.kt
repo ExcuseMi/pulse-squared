@@ -27,12 +27,15 @@ object WakeWindowReads {
     /**
      * Whether the night of a wake-up whose window opened at [openedMs] is read on every connected watch that keeps
      * nights: a record that ended after [NIGHT_BEFORE_MS] before the window opened. No watch connected (the watch ends
-     * its link itself between reads): not read yet.
+     * its link itself between reads, or is away): the watches linked in this process are asked, so a night read
+     * before the link dropped counts (morning 12-19: read at 11:42, the watch away at 12:10, and the 4 min reads
+     * started "until the night is read"). No watch linked at all: not read yet.
      */
     @Volatile var nightRead: (openedMs: Long) -> Boolean = { opened ->
         val since = NightGuard.local(opened - NIGHT_BEFORE_MS)
         runCatching {
-            val keys = io.github.excusemi.pulsesquared.watch.PerWatch.live().map(io.github.excusemi.pulsesquared.watch.WatchIds::of)
+            val watches = io.github.excusemi.pulsesquared.watch.PerWatch.live().ifEmpty { io.github.excusemi.pulsesquared.watch.PerWatch.linked() }
+            val keys = watches.map(io.github.excusemi.pulsesquared.watch.WatchIds::of)
             keys.isNotEmpty() && keys.filter { runCatching { NightGuard.keepsNights(it) }.getOrDefault(true) }
                 .all { NightGuard.nightReadAt(it)?.ended?.isAfter(since) == true }
         }.getOrDefault(true)

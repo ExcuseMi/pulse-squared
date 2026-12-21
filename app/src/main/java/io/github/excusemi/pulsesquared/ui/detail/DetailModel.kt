@@ -16,7 +16,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** The units a value is shown in: energy in kJ ([kj]) or kcal, distance in miles ([miles]) or km. */
-data class DisplayUnits(val kj: Boolean = false, val miles: Boolean = false)
+data class DisplayUnits(val kj: Boolean = false, val miles: Boolean = false, /** The hour unit of the app's language ("h", "u" in Dutch). */ val hours: String = "h")
 
 /**
  * A measure with a detail screen: the charts of Today's trends and of Sleep's nights. [nightly]: one value per night
@@ -34,6 +34,9 @@ enum class Measure(@StringRes val title: Int, @StringRes val unit: Int, val nigh
     NIGHT_HEART(R.string.trend_night_heart, R.string.detail_unit_bpm, nightly = true, lines = true),
     NIGHT_BREATHING(R.string.trend_night_breathing, R.string.trend_unit_breaths, nightly = true, lines = true),
     NIGHT_CHARGE(R.string.trend_night_charge, R.string.trend_unit_charge, nightly = true, lines = true);
+
+    /** A counter of the day that runs until midnight: its average leaves today out, as the stats do ([io.github.excusemi.pulsesquared.history.Trends.days]). */
+    val counter: Boolean get() = this == STEPS || this == ACTIVITY || this == ENERGY || this == DISTANCE
 
     @Composable
     fun color(): Color = when (this) {
@@ -55,7 +58,7 @@ enum class Measure(@StringRes val title: Int, @StringRes val unit: Int, val nigh
         HEART, NIGHT_HEART -> "${Math.round(v)} bpm"
         CARDIO -> String.format(locale, "%.1f", v)
         ACTIVITY -> "${Math.round(v)} min"
-        SLEEP -> String.format(locale, "%.1f h", v)
+        SLEEP -> String.format(locale, "%.1f %s", v, u.hours)
         ENERGY -> NumberFormat.getIntegerInstance(locale).format(Math.round(v)) + " " + io.github.excusemi.pulsesquared.utils.Energy.unit(u.kj)
         DISTANCE -> String.format(locale, "%.2f %s", v, io.github.excusemi.pulsesquared.utils.Distance.unit(u.miles))
         SLEEP_SCORE -> "${Math.round(v)}"
@@ -102,12 +105,15 @@ data class DetailValue(val date: LocalDate, val value: Float?)
 
 /** The values of a detail screen. Pure. */
 object DetailModel {
+    /** A picked custom period: both ends at today at the latest, so it never runs into the future. Pure. */
+    fun picked(a: LocalDate, b: LocalDate, today: LocalDate): DetailPeriod = DetailPeriod.custom(minOf(a, today), minOf(b, today))
+
     /** Each day of [p] with the value of [m] in the units of [u]; a night counts on its evening. */
     fun values(m: Measure, days: List<DayRow>, nights: List<NightRow>, p: DetailPeriod, u: DisplayUnits = DisplayUnits()): List<DetailValue> =
         if (m.nightly) {
             val byEvening = NightEvening.byEvening(nights)
             dates(p).map { d -> DetailValue(d, byEvening[d]?.let { night(m, it) }) }
-        } else series(days, p) { pick(m, it, u) }.let { v -> dates(p).zip(v) { d, x -> DetailValue(d, x) } }
+        } else series(if (m == Measure.HEART) io.github.excusemi.pulsesquared.history.RestHr.cleaned(days) else days, p) { pick(m, it, u) }.let { v -> dates(p).zip(v) { d, x -> DetailValue(d, x) } }
 
     /** The value of a per-day measure on [d], in the units of [u]; null when the watch sent none. */
     fun pick(m: Measure, d: DayRow, u: DisplayUnits = DisplayUnits()): Float? = when (m) {
@@ -140,6 +146,28 @@ object DetailModel {
 
     /** The mean of the days with a value; null without one. */
     fun average(v: List<DetailValue>): Float? = v.mapNotNull { it.value }.takeIf { it.isNotEmpty() }?.average()?.toFloat()
+
+    /**
+     * The period's average as its Trends card has it: for a day counter ([Measure.counter]) of a period that reaches
+     * [today], without today (its counter is still running, [averagedPeriod]); else of the period's days. Null when
+     * that leaves no day.
+     */
+    fun average(m: Measure, days: List<DayRow>, nights: List<NightRow>, p: DetailPeriod, today: LocalDate, u: DisplayUnits = DisplayUnits()): Float? =
+        averagedPeriod(m, p, today)?.let { average(values(m, days, nights, it, u)) }
+
+    /**
+     * The days [average] is of: [p]; for a day counter reaching [today], a preset range (week, month, ...) as many full
+     * days before today ([fullDays]), a custom range its own days before today. Null when that leaves no day.
+     */
+    fun averagedPeriod(m: Measure, p: DetailPeriod, today: LocalDate): DetailPeriod? = when {
+        !m.counter || p.to.isBefore(today) -> p
+        p.range != DetailRange.CUSTOM -> fullDays(p.days, today)
+        p.from.isBefore(today) -> p.copy(to = today.minusDays(1))
+        else -> null
+    }
+
+    /** The [n] full days before [today]. */
+    fun fullDays(n: Int, today: LocalDate): DetailPeriod = DetailPeriod(DetailRange.CUSTOM, today.minusDays(n.toLong()), today.minusDays(1))
 
     /** The oldest day the store has for [m]; null when it has none. */
     fun oldest(m: Measure, days: List<DayRow>, nights: List<NightRow>): LocalDate? = when {

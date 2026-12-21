@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="content_tile_sub">Wat de app invult</string>
     <string name="content_title">Op het horloge</string>
     <string name="content_row_sub">Welke functie elk vak vult</string>
     <string name="content_slot_face">Wijzerplaat</string>

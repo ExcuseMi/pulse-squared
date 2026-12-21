@@ -56,7 +56,7 @@ object PluginDetails {
 
     fun reads(access: PluginAccess, w: Words = Words.English): DetailSection {
         val all = access.reads.sortedBy { it.ordinal }.map { AccessGuard.words(it, w) }
-        val title = w.t("detail_reads", "Reads")
+        val title = w.t("detail_reads", "Uses from the app")
         // Everything the watch gives: one line; each kind (also the phone's) behind the tap.
         if (access.reads.containsAll(DataUse.WATCH)) return DetailSection(title, w.t("detail_everything", "everything your watch provides"), all)
         val (line, more) = short(all, w.t("detail_nothing", "nothing"), w)
@@ -79,11 +79,13 @@ object PluginDetails {
         val access = runCatching { plugin.access }.getOrNull() ?: PluginAccess()
         val permissions = PluginPermissions.required(access)
         val none = w.t("detail_none", "none")
+        // Where it sends first, then what it uses from the app; a part with nothing in it is left out.
         return listOfNotNull(
-            reads(access, w),
-            controls(access, w),
             short(ownList(plugin, "sends_to", access.sendsTo), w.t("detail_nowhere", "nowhere"), w, shown = 1).let { (l, m) -> DetailSection(w.t("detail_sends_to", "Sends to"), l, m) },
-            short(ownList(plugin, "stores", access.stores), w.t("detail_nothing", "nothing"), w, shown = 1).let { (l, m) -> DetailSection(w.t("detail_stores", "Stores"), l, m) },
+            reads(access, w),
+            controls(access, w).takeIf { access.controls.isNotEmpty() },
+            short(ownList(plugin, "stores", access.stores), w.t("detail_nothing", "nothing"), w, shown = 1).let { (l, m) -> DetailSection(w.t("detail_stores", "Stores"), l, m) }
+                .takeIf { access.stores.isNotEmpty() },
             // No "Works with": the app works only with the H5600 family, and a connection works with each of them.
             DetailSection(
                 w.t("detail_permissions", "Permissions"),

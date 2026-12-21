@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -69,17 +71,25 @@ fun SettingRowFrame(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     below: (@Composable ColumnScope.() -> Unit)? = null,
+    /** False: the row is shown disabled (dimmed, no tap, disabled for TalkBack) without a [RowText.disabledReason] line. */
+    enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val on = enabled && text.enabled
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null && text.enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(when {
+                onClick == null -> Modifier
+                on -> Modifier.clickable(onClick = onClick)
+                // A row that taps when it can: one node TalkBack reads as disabled.
+                else -> Modifier.semantics(mergeDescendants = true) { disabled() }
+            })
             .padding(horizontal = Space.inner, vertical = 12.dp)
             .testTag("setting:" + text.title),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).alpha(if (text.enabled) 1f else 0.55f)) {
+            Column(Modifier.weight(1f).alpha(if (on) 1f else 0.55f)) {
                 Text(text.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val line = text.disabledReason ?: text.subtitle
                 if (line != null) {
@@ -100,7 +110,7 @@ fun SettingRowFrame(
                 Spacer(Modifier.width(12.dp))
                 // A value kept from an earlier read: the clock before it (a switch keeps its colours, the clock says it).
                 if (text.stale) { StaleMark(); Spacer(Modifier.width(6.dp)) }
-                Box(Modifier.alpha(if (text.enabled) 1f else 0.55f)) { StaleInk(text.stale) { trailing() } }
+                Box(Modifier.alpha(if (on) 1f else 0.55f)) { StaleInk(text.stale) { trailing() } }
             }
         }
         if (below != null) StaleInk(text.stale) { Column { below() } }
@@ -136,13 +146,22 @@ fun SettingSwitchRow(text: RowText, checked: Boolean?, onChange: (Boolean) -> Un
     }
 }
 
-/** One of [options]; a tap opens the list. [selected] is the position, null when nothing was read. */
+/**
+ * One of [options]; a tap opens the list. [selected] is the position, null when nothing was read. [unlisted]: the
+ * value held is none of the options ("1 min"): shown as it is, the list opens with nothing picked and a pick replaces it.
+ */
 @Composable
-fun SettingChoiceRow(text: RowText, options: List<String>, selected: Int?, lines: List<String>? = null, onPick: (Int) -> Unit) {
+fun SettingChoiceRow(text: RowText, options: List<String>, selected: Int?, lines: List<String>? = null, unlisted: String? = null, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRowFrame(text, onClick = { if (selected != null) open = true }) { RowValue(selected?.let(options::getOrNull)) }
-    if (open && selected != null) ChoiceDialog(text.title, options, selected, { open = false; onPick(it) }, { open = false }, lines)
+    val at = selected ?: if (unlisted != null) -1 else null
+    SettingRowFrame(text, onClick = { if (at != null) open = true }) { RowValue(selected?.let(options::getOrNull) ?: unlisted) }
+    if (open && at != null) ChoiceDialog(text.title, options, at, { open = false; onPick(it) }, { open = false }, lines)
 }
+
+/** Why a value held is none of a choice's options, as a row says it under its title. */
+@Composable
+fun unlistedProblem(c: io.github.excusemi.pulsesquared.catalog.Control.Choice): String =
+    c.numbers?.let { stringResource(R.string.choice_not_between, it.first, it.last) } ?: stringResource(R.string.choice_not_offered)
 
 /** A whole number changed in [step]s with minus and plus, inside [range]. */
 @Composable
@@ -185,7 +204,7 @@ fun SettingSliderRow(text: RowText, value: Int?, range: IntRange, onChange: (Int
 fun SettingTimeRow(text: RowText, time: Pair<Int, Int>?, onPick: (Int, Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRowFrame(text, onClick = { if (time != null) open = true }) { RowValue(time?.let { io.github.excusemi.pulsesquared.i18n.ClockText.time(it.first, it.second, io.github.excusemi.pulsesquared.i18n.hour24()) }) }
-    if (open && time != null) TimeDialog(time.first, time.second, { h, m -> open = false; onPick(h, m) }, { open = false })
+    if (open && time != null) TimeDialog(time.first, time.second, { h, m -> open = false; onPick(h, m) }, { open = false }, title = text.title)
 }
 
 /**
@@ -222,7 +241,11 @@ fun SettingTextRow(
 /** Enter a text; [check] says why it cannot be taken (shown under the field), null when it can. */
 @Composable
 fun TextDialog(title: String, initial: String, number: Boolean, check: (String) -> String?, onConfirm: (String) -> Unit, onDismiss: () -> Unit, placeholder: String? = null, clean: ((String) -> String)? = null,
-    maxLength: Int = 64, secret: Boolean = false) {
+    maxLength: Int = 64, secret: Boolean = false,
+    /** The keyboard, where [number] (digits only) is too strict: a decimal or a negative number. */
+    keyboard: KeyboardType? = null,
+    /** The unit after the field ("bpm"); [hint]: its quiet line while the value is fine (the range). */
+    suffix: String? = null, hint: String? = null) {
     var value by remember { mutableStateOf(initial) }
     val problem = check(value)
     SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onConfirm(value) }, dismiss = stringResource(R.string.cancel), confirmEnabled = problem == null) {
@@ -232,10 +255,11 @@ fun TextDialog(title: String, initial: String, number: Boolean, check: (String) 
             singleLine = true,
             visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             placeholder = placeholder?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else if (secret) KeyboardType.Password else KeyboardType.Text).let {
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard ?: if (number) KeyboardType.Number else if (secret) KeyboardType.Password else KeyboardType.Text).let {
                 if (clean != null) it.copy(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters) else it
             },
-            supportingText = problem?.let { { Text(it) } },
+            suffix = suffix?.takeIf { it.isNotEmpty() }?.let { u -> { Text(u) } },
+            supportingText = (problem ?: hint)?.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
             isError = problem != null,
         )
     }
@@ -245,7 +269,10 @@ fun TextDialog(title: String, initial: String, number: Boolean, check: (String) 
 @Composable
 fun SettingDateRow(text: RowText, date: java.time.LocalDate?, onPick: (java.time.LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRowFrame(text, onClick = { if (date != null) open = true }) { RowValue(date?.toString()) }
+    // In the phone's date format ("15 Jun 1990", "Jun 15, 1990"), not the stored 1990-06-15.
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val shown = date?.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+    SettingRowFrame(text, onClick = { if (date != null) open = true }) { RowValue(shown) }
     if (open && date != null) {
         val context = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(Unit) {

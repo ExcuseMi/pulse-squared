@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,5 +64,25 @@ fun HintSheet(hints: List<Pair<String, Hint>>, onOpenSetting: (String) -> Unit, 
                 }
             }
         }
+    }
+}
+
+/**
+ * A note kept to one short [text] with a small "Why?" that opens the whole explanation ([more]) in a bottom sheet:
+ * a page's top stays for its content, the long text is one tap away.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InfoNoteMore(text: String, more: String, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        LabelAction(stringResource(R.string.why_question), { open = true })
+    }
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Text(more, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(bottom = 24.dp).testTag("info-note-more"))
     }
 }

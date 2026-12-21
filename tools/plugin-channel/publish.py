@@ -4,9 +4,8 @@
 Usage: publish.py [--definitions] [--github | --out DIR] [--key PEM]
   --definitions  the watch definitions (app/src/main/assets/definitions/watch-families.json) instead of the plugins
   --github       the public channels: the plugins as one new release of ExcuseMi/pulse-squared-official-plugins
-                 (gh CLI; its assets index.json, index.json.sig and the zips, read through releases/latest/download/),
-                 the definitions into channel/definitions/ of this repository (commit and push it: the app reads it
-                 from raw.githubusercontent.com)
+                 (gh CLI; its assets index.json, index.json.sig and the zips, read through releases/latest/download/);
+                 not with --definitions: the public builds read no definitions channel (they use the bundled set)
   --out DIR      write the channel into DIR (default: the testing server over ssh, see below)
   --key PEM      the channel's private key (default: PULSESQUARED_CHANNEL_KEY or pulsesquared.channelKey)
 
@@ -31,7 +30,6 @@ SRC = os.path.join(ROOT, "plugins-js")
 CHANNELS_KT = os.path.join(ROOT, "plugins/jsruntime/src/main/java/io/github/excusemi/pulsesquared/plugin/jsruntime/Channels.kt")
 DEFS = os.path.join(ROOT, "app/src/main/assets/definitions/watch-families.json")
 PLUGINS_REPO = "ExcuseMi/pulse-squared-official-plugins"
-DEFS_GITHUB = os.path.join(ROOT, "channel", "definitions")
 
 
 def local_setting(env, prop):
@@ -156,6 +154,8 @@ def write(files, out, www):
 
 
 def definitions(a):
+    if a.github:
+        die("--definitions --github: the public builds read no definitions channel; they use the bundled set")
     data = open(DEFS, "rb").read()
     o = json.loads(data)
     version = o.get("version")
@@ -164,11 +164,8 @@ def definitions(a):
     file = "watch-families-%d.json" % version
     sha = hashlib.sha256(data).hexdigest()
     index = (json.dumps({"kind": "watch-definitions", "version": version, "url": file, "sha256": sha}, indent=1) + "\n").encode()
-    write([(file, data), ("index.json.sig", sign(index, a.key).encode()), ("index.json", index)],
-          DEFS_GITHUB if a.github else a.out, "definitions")
+    write([(file, data), ("index.json.sig", sign(index, a.key).encode()), ("index.json", index)], a.out, "definitions")
     print("watch-definitions %d %s" % (version, sha[:12]))
-    if a.github:
-        print("written to %s: commit and push it" % os.path.relpath(DEFS_GITHUB, ROOT))
 
 
 def main():

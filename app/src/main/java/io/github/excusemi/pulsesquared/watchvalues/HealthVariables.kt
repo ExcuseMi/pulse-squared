@@ -62,7 +62,11 @@ object HealthVariables {
      * The values of [data]. Of a read recorded before [today] (the watch's date, as the phone's) the values that count
      * today ([ContextNames.HEALTH_TODAY]) are empty: yesterday's energy is not today's after midnight.
      */
-    fun values(data: StepCounterData?, today: LocalDate = LocalDate.now()): Map<String, Any?> {
+    fun values(
+        data: StepCounterData?,
+        today: LocalDate = LocalDate.now(),
+        rest: io.github.excusemi.pulsesquared.history.RestHr.Source = io.github.excusemi.pulsesquared.history.RestHrSources.current(),
+    ): Map<String, Any?> {
         val h = data?.h5600
         val hr = h?.heartRate
         val recent = h?.recentHeartRate
@@ -74,7 +78,7 @@ object HealthVariables {
                 (0..intervals.maxOf { it.index }).map { byIndex[it] }
             }
         }
-        val all = base(data, h, hr, recent, act, slots) + HeartRateDayVariables.values(data) + SleepVariables.values(data)
+        val all = base(data, h, hr, recent, act, slots, rest) + HeartRateDayVariables.values(data) + SleepVariables.values(data)
         val day = data?.timestamp?.toLocalDate()
         return if (day == null || !day.isBefore(today)) all else all.mapValues { (k, v) -> if (k in ContextNames.HEALTH_TODAY) null else v }
     }
@@ -86,6 +90,7 @@ object HealthVariables {
         recent: HeartRateSamples?,
         act: ActivitySeconds?,
         slots: List<Int?>?,
+        rest: io.github.excusemi.pulsesquared.history.RestHr.Source,
     ): Map<String, Any?> {
         val closed = h?.closedDays?.lastOrNull()
         return linkedMapOf(
@@ -98,7 +103,8 @@ object HealthVariables {
             "health.closed_day_date" to closed?.date?.toString(),
             "health.closed_day_steps" to closed?.steps,
             "health.closed_day_active_seconds" to closed?.activity?.activeSeconds,
-            "health.hr_rest" to hr?.restingBpm,
+            // The watch's profile value, not a measurement, while that is unknown or set by hand.
+            "health.hr_rest" to io.github.excusemi.pulsesquared.history.RestHr.watchValue(hr?.restingBpm, rest),
             "health.hr_min" to hr?.minBpm,
             "health.hr_max" to hr?.maxBpm,
             "health.hr_recent_avg" to recent?.averageBpm,

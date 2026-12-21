@@ -116,6 +116,7 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
         PerWatch.onWatch = { a, block -> repository.onWatch(a) { block() } }
         WatchRoles.resetForTest()
         WatchRoles.nameOf = { a -> spec(a)?.name }
+        WatchRoles.addresses = { specs.map { it.address } }
         WatchRoles.canKeep = { name -> "H5600" in name }
         KeepConnected.resetForTest(*this.specs.filter { !it.sync }.map { it.address }.toTypedArray())
         LinkKeeper.resetForTest()
@@ -156,9 +157,9 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
         every { hub.buttonPressed(any<String>()) } answers { recorder.add(firstArg<String?>(), Kind.PLUGIN, "ButtonPressed") }
         every { actions.runActionForConnection(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "connection") }
         every { actions.runActionForAlwaysConnected(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "always connected") }
-        every { actions.runActionsForActionButton(any(), any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "action button"); thirdArg<() -> Unit>().invoke() }
+        every { actions.runActionsForActionButton(any(), any(), any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "action button"); thirdArg<() -> Unit>().invoke() }
         every { actions.runActionsForAutoTimeSetting(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "auto time") }
-        every { actions.runActionFindPhone(any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "find phone") }
+        every { actions.runActionFindPhone(any(), any(), any(), any()) } answers { recorder.add(secondArg<String>(), Kind.ACTION, "find phone") }
         every { actions.runForVisit(any(), any(), any(), any(), any()) } answers {
             recorder.add(secondArg<String>(), Kind.ACTION, if (thirdArg<Boolean>()) "visit find phone" else "visit actions")
             arg<() -> Unit>(3).invoke()
@@ -340,10 +341,17 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
 
         fun add(address: String?, kind: Kind, what: String) { all += Effect(w.label(address), kind, what) }
 
-        /** An App log line: with the first watch it names (address or key), none when it names none. */
+        /** An App log line: with the first watch it names (address, key or its log name), none when it names none. */
         fun log(tag: String, text: String) {
-            val watch = w.specs.firstOrNull { s -> s.address in text.uppercase() || s.key in text }?.label
+            val watch = (w.specs.firstOrNull { s -> s.address in text.uppercase() || s.key in text }
+                ?: w.specs.mapNotNull { s -> named(text, s)?.let { s to it } }.minByOrNull { it.second }?.first)?.label
             all += Effect(watch, Kind.LOG, "$tag: $text")
+        }
+
+        /** Where [text] first names [s] as the log names a watch ([WatchLabel]), its name not followed by a twin's tail; null when it does not. */
+        private fun named(text: String, s: Spec): Int? {
+            val label = io.github.excusemi.pulsesquared.session.WatchLabel.of(s.address) ?: return null
+            return Regex(Regex.escape(label) + "(?! \\.\\.)").find(text)?.range?.first
         }
 
         fun of(kind: Kind): List<Effect> = all.filter { it.kind == kind }

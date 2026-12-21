@@ -40,4 +40,16 @@ class AppStepsTest {
         assertEquals(WatchMessageRecord.MIRROR_LATER, r.outcome)
         assertEquals(Routine.ALL, r.watch)
     }
+
+    // A queued message waits for the next link only when it surely did not reach the watch (held back, or the link
+    // down by the end); an unconfirmed write that went out is not sent again, it is said as unconfirmed.
+    @Test fun aQueuedMessageIsSentAgainOnlyWhenItSurelyDidNotReachTheWatch() {
+        val all = org.avmedia.gshockapi.casio.NotificationSender.Outcome::class.java.enumConstants!!
+        fun of(up: Boolean) = all.associate { it.name to AppSteps.queuedOutcome(it, up).outcome }
+        assertEquals(mapOf("SENT" to WatchMessageRecord.SENT, "HELD_TOO_LONG" to WatchMessageRecord.QUEUED,
+            "WRITE_FAILED" to WatchMessageRecord.FAILED, "EMPTY" to WatchMessageRecord.FAILED), of(up = true))
+        assertEquals(WatchMessageRecord.QUEUED, of(up = false)["WRITE_FAILED"])
+        val unconfirmed = AppSteps.queuedOutcome(org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED, linkUp = true).said
+        assertEquals("unconfirmed on the new link (it may be on the watch); not sent again", unconfirmed)
+    }
 }

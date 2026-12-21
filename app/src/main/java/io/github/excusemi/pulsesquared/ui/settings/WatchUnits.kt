@@ -59,7 +59,36 @@ object WatchUnits {
 
     fun write(context: Context, miles: Boolean) {
         val app = context.applicationContext
-        scope.launch { runCatching { writeNow(app, miles) }.onFailure { Timber.w(it, "Units: the watch's length unit was not written") } }
+        scope.launch { runCatching { writeOrKeep(app, miles) }.onFailure { Timber.w(it, "Units: the watch's length unit was not written") } }
+    }
+
+    /** The person's change made while no watch was connected: told to the watch at its next connection ([followNow]). */
+    @Volatile internal var waiting: Boolean? = null
+        private set
+
+    /** Test seams: whether a watch is connected, and the write to it. */
+    internal var live: () -> Boolean = { SmartAlarmRunner.live != null }
+    internal var send: suspend (Context, Boolean) -> Unit = { c, miles -> writeNow(c, miles) }
+
+    internal suspend fun writeOrKeep(context: Context, miles: Boolean) {
+        if (!live()) {
+            waiting = miles
+            AppLog.log(LogSource.App, "Units: ${valueOf(miles)}, the watch's length unit follows at its next connection")
+            return
+        }
+        waiting = null
+        send(context, miles)
+    }
+
+    /**
+     * After a connection: a Units change made while the watch was away goes to it now. Only that change: a unit changed
+     * on the watch itself meanwhile is not overwritten when the app's was not changed. Never throws.
+     */
+    suspend fun followNow(context: Context) {
+        val miles = waiting ?: return
+        if (!live()) return
+        waiting = null
+        runCatching { send(context.applicationContext, miles) }.onFailure { Timber.w(it, "Units: the watch's length unit was not written") }
     }
 
     private suspend fun writeNow(context: Context, miles: Boolean) {

@@ -65,16 +65,32 @@ object LiveZones {
     fun install(context: Context) {
         val app = context.applicationContext
         StandardHeartRate.onPresence = { present -> ZoneStore(app).liveHeartRate = present }
+        io.github.excusemi.pulsesquared.history.RestHrSources.install(app)
         // Every read of the watch's profile (0x4F's highest heart rate, the birth date) is kept, whichever screen asked.
         scope.launch {
             runCatching {
                 // Every watch's driver events, each from the moment its link opens.
-                io.github.excusemi.pulsesquared.data.repository.Watches.events().collect { (_, e) ->
+                io.github.excusemi.pulsesquared.data.repository.Watches.events().collect { (w, e) ->
+                    // Whether that watch's profile resting heart rate is set by hand: its day values follow it ([io.github.excusemi.pulsesquared.history.RestHr]).
+                    restProfileOf(w.key, e)?.let { (watch, byHand, rest) -> io.github.excusemi.pulsesquared.history.RestHrSources.profileRead(app, watch, byHand, rest) }
                     val p = profileOf(e) ?: return@collect
                     ZoneStore(app).mergeProfile(p.first, p.second, p.third)
                 }
             }.onFailure { Timber.w(it, "Zones: profile reads not followed") }
         }
+    }
+
+    /**
+     * The watch id ([io.github.excusemi.pulsesquared.watch.WatchIds], from the read's own address, else its link [link]),
+     * the "set by the user" flag and the number of the resting heart rate a 0x4F setting read event carries; null for any
+     * other event.
+     */
+    fun restProfileOf(link: String, e: WatchEvent): Triple<String, Boolean, Int>? {
+        val read = (e as? WatchEvent.Data)?.takeIf { it.kind == Keys.WATCH_DATA }?.value as? WatchDataTap.Read ?: return null
+        if (read.kind != "setting") return null
+        val (byHand, rest) = io.github.excusemi.pulsesquared.history.RestHr.profileOf(read.raw) ?: return null
+        val watch = io.github.excusemi.pulsesquared.watch.WatchIds.of(read.watch.ifBlank { link }).ifBlank { return null }
+        return Triple(watch, byHand, rest)
     }
 
     /** The profile values a setting read event carries ([ZoneStore.profileOf]); null for any other event. Pure. */
@@ -83,12 +99,13 @@ object LiveZones {
         return if (read.kind == "setting") ZoneStore.profileOf(read.raw) else null
     }
 
-    fun start(context: Context, activity: Int) {
+    /** [watch]: the watch whose history and profile the zones are made from. */
+    fun start(context: Context, activity: Int, watch: String) {
         val app = context.applicationContext
         if (_state.value != null) return
         scope.launch {
             val store = ZoneStore(app)
-            val zones = store.zones(app) ?: return@launch
+            val zones = store.zones(app, watch) ?: return@launch
             val target = store.settings.targets[activity]
             val now = System.currentTimeMillis()
             synchronized(lock) {
@@ -173,9 +190,9 @@ object LiveZones {
             if (alert == ZoneAlert.TOO_HIGH) R.string.zones_alert_high else R.string.zones_alert_low,
             bpm, s.zones.of(bpm), s.target ?: 0,
         )
-        AppLog.log(LogSource.Workouts, "Zones: $text")
+        AppLog.log(LogSource.Workouts, alert.logLine(bpm, s.zones.of(bpm), s.target ?: 0))
         // Shown on the watch as a notification: held while notifications to the watch are paused.
         if (io.github.excusemi.pulsesquared.notifications.NotificationPause.held("zone alert")) return
-        WatchWakeUpBuzz.using(hub, title, text).times(if (alert == ZoneAlert.TOO_HIGH) HIGH_BUZZES else LOW_BUZZES)
+        WatchWakeUpBuzz.using(hub, title, text, io.github.excusemi.pulsesquared.plugins.PluginHub.ZONE_ALERT_BUZZ).times(if (alert == ZoneAlert.TOO_HIGH) HIGH_BUZZES else LOW_BUZZES)
     }
 }

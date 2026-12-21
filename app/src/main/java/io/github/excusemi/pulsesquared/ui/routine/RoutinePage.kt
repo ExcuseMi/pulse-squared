@@ -19,9 +19,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +58,7 @@ import io.github.excusemi.pulsesquared.ui.design.ChoiceDialog
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.InfoNote
 import io.github.excusemi.pulsesquared.ui.design.PickItem
+import io.github.excusemi.pulsesquared.ui.design.Picker
 import io.github.excusemi.pulsesquared.ui.design.PickerSheet
 import io.github.excusemi.pulsesquared.ui.design.PickerTags
 import io.github.excusemi.pulsesquared.ui.design.RowText
@@ -93,17 +94,19 @@ class RoutinePageLinks(
     val addNew: (kind: String) -> Unit = {},
     /** The kinds [addNew] can make. */
     val canAdd: Set<String> = emptySet(),
+    /** Android's notification access for this app, for a routine on phone notifications. */
+    val openNotificationAccess: () -> Unit = {},
 )
 
 const val ROUTINE_PAGE_TAG = "routine-page"
 const val ROUTINE_ON_TAG = "routine-on"
 const val ROUTINE_PROBLEMS_TAG = "routine-problems"
+const val ROUTINE_ACCESS_TAG = "routine-notification-access"
 const val ROUTINE_ADD_CONDITION_TAG = "routine-add-condition"
 const val ROUTINE_ADD_STEP_TAG = "routine-add-step"
 const val ROUTINE_DELETE_TAG = "routine-delete"
 const val ROUTINE_WHEN_TAG = "routine-when"
 const val ROUTINE_WHEN_MORE_TAG = "routine-when-more"
-const val ROUTINE_CHANGE_TRIGGER_TAG = "routine-change-trigger"
 fun routineChipTag(path: ArgPath) = "routine-chip:" + path.code
 fun routineRunTag(id: String) = "routine-run:$id"
 
@@ -131,6 +134,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     val onApp = { path: ArgPath, ref: io.github.excusemi.pulsesquared.routine.model.Ref -> filtering = path to ref.id }
     var addCondition by rememberSaveable { mutableStateOf(false) }
     var changeTrigger by rememberSaveable { mutableStateOf(false) }
+    /** The condition whose two ways are offered (its index). */
+    var turning by rememberSaveable { mutableStateOf<Int?>(null) }
     var addStep by rememberSaveable { mutableStateOf(false) }
     var otherwiseOpen by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -141,9 +146,24 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         if (picking == null) RoutineEdit.openAsks(r, ui.asks, env.catalog).firstOrNull { it.code !in asked }?.let { asked = asked + it.code; picking = it }
     }
     val title = r.name?.takeIf { it.isNotBlank() } ?: trigger?.name ?: stringResource(R.string.rp_title)
+    // A routine on phone notifications without Android's notification access never runs: said on top, with the fix,
+    // and asked for when it is turned on.
+    val accessMissing = !env.notificationAccess && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.readsNotifications(r)
+    var askAccess by rememberSaveable { mutableStateOf(false) }
+    if (askAccess) SwDialog(stringResource(R.string.rp_access_ask_title), onDismiss = { askAccess = false },
+        confirm = stringResource(R.string.settings2_pn_access), onConfirm = { askAccess = false; links.openNotificationAccess() },
+        dismiss = stringResource(R.string.rp_access_not_now)) { Text(stringResource(R.string.rp_access_ask_text)) }
     SwScreen(title, onBack = links.back, modifier = Modifier.testTag(ROUTINE_PAGE_TAG)) {
+        if (accessMissing) {
+            InfoNote(stringResource(R.string.rp_access_note), signal = true)
+            GroupCard(Modifier.testTag(ROUTINE_ACCESS_TAG), rows = listOf {
+                SwListRow(stringResource(R.string.settings2_pn_access), icon = Icons.Filled.Notifications, opens = true, onClick = links.openNotificationAccess)
+            })
+        }
         if (problems.isNotEmpty()) {
-            InfoNote(stringResource(if (ui.health.broken) R.string.rp_broken_note else R.string.rp_degraded_note), signal = true)
+            // A routine not finished yet (an idea's value to pick) is not called broken.
+            InfoNote(stringResource(when { ui.health.unfinished -> R.string.rp_unfinished_note; ui.health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
+                signal = !ui.health.unfinished)
             GroupCard(Modifier.testTag(ROUTINE_PROBLEMS_TAG), rows = problems.distinct().map { p ->
                 @Composable {
                     SwListRow(say.problem(r, p, env.catalog, env.providerName), trailing = fixButton(p, r, { picking = it }, links, { addStep = true }, onChange))
@@ -152,29 +172,29 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         }
         GroupCard(Modifier.testTag(ROUTINE_ON_TAG), rows = listOf {
             val line = if (!r.on) stringResource(R.string.rp_off_line) else if (ui.health.broken) null else ui.next?.let { stringResource(R.string.rp_next, say.time(it, ui.now)) }
-            SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)) }
+            SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)); if (it && accessMissing) askAccess = true }
         })
 
         SectionLabel(stringResource(R.string.rp_section_when))
         val when0 = stringResource(R.string.rp_when, MARK)
         GroupCard(rows = buildList {
             add @Composable {
-                // A tap on the words (not a chip): another start can be chosen.
-                var menu by remember { mutableStateOf(false) }
-                Row(Modifier.testTag(ROUTINE_WHEN_TAG).clickable { menu = true }, verticalAlignment = Alignment.CenterVertically) {
+                // A tap on the words (not a chip) or on the button: the starts to choose another from, at once.
+                Row(Modifier.testTag(ROUTINE_WHEN_TAG).clickable { changeTrigger = true }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         if (trigger == null) SwListRow(r.summary.ifBlank { say.missing(r.trigger.key, env.providerName) })
                         else SentenceRow(when0, Sentence.clause(trigger.sentence), trigger.params, r.trigger, Part.Trigger, problems, say, onApp) { picking = it }
                     }
-                    IconButton(onClick = { menu = true }, modifier = Modifier.testTag(ROUTINE_WHEN_MORE_TAG)) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.rp_change_trigger), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.rp_change_trigger)) }, onClick = { menu = false; changeTrigger = true },
-                            modifier = Modifier.testTag(ROUTINE_CHANGE_TRIGGER_TAG))
+                    IconButton(onClick = { changeTrigger = true }, modifier = Modifier.testTag(ROUTINE_WHEN_MORE_TAG)) {
+                        Icon(Icons.Filled.SwapHoriz, contentDescription = stringResource(R.string.rp_change_trigger), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+            // How often it fires, where the sentence cannot say it ("Once a day at most, not again within 3 days").
+            trigger?.about?.let { line -> add @Composable {
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_TRIGGER_ABOUT_TAG))
+            } }
             trigger?.let { t -> extraRows(t.params, t.sentence, r.trigger, Part.Trigger, problems, say, { picking = it }) { p, a -> onChange(RoutineEdit.set(r, p, a)) } }?.let(::addAll)
         })
 
@@ -184,12 +204,27 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 val d = env.catalog.condition(c.call.key)
                 val part = Part.Condition(i)
                 add @Composable {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val dark = c.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DARK
+                    // A tap on the words (not a chip): the condition's two ways to choose from ("You are asleep", "You are not asleep").
+                    Row(Modifier.testTag(ROUTINE_CONDITION_TAG + i).then(if (d == null || dark) Modifier else Modifier.clickable { turning = i }),
+                        verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             if (d == null) SwListRow(say.missing(c.call.key, env.providerName))
+                            // Dark: by day or at night, as the chips beside it say.
+                            else if (dark) SentenceRow(null, stringResource(if (c.not) R.string.when_s_not_dark else R.string.when_s_dark), emptyList(), c.call, part, problems, say) { }
                             else SentenceRow(null, d.line(c.not), d.params, c.call, part, problems, say, onApp) { picking = it }
                         }
-                        ConditionMenu({ onChange(RoutineEdit.turnAround(r, i)) }, { onChange(RoutineEdit.removeCondition(r, i)) })
+                        // Dark: day or night, its two values on the row, one tap to change.
+                        if (dark) io.github.excusemi.pulsesquared.conditions.DayNightChips(!c.not, ROUTINE_DAY_NIGHT_TAG + i) { night ->
+                            if (night == c.not) onChange(RoutineEdit.turnAround(r, i))
+                        }
+                        // Its other way, one tap: the same two ways as a tap on the words (dark has its chips).
+                        if (d != null && !dark) IconButton(onClick = { turning = i }, modifier = Modifier.testTag(ROUTINE_CONDITION_TURN_TAG + i)) {
+                            Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.rp_turn), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { onChange(RoutineEdit.removeCondition(r, i)) }, modifier = Modifier.testTag(ROUTINE_CONDITION_REMOVE_TAG + i)) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.when_remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 d?.let { addAll(extraRows(it.params, it.sentence, c.call, part, problems, say, { p -> picking = p }) { p, a -> onChange(RoutineEdit.set(r, p, a)) }) }
@@ -197,8 +232,10 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     add @Composable {
                         val link = io.github.excusemi.pulsesquared.conditions.LocalWhenLinks.current.phoneEvents?.takeIf { s !in env.notInBuild }
                         val name = stringResource(io.github.excusemi.pulsesquared.conditions.sourceName(s))
+                        // What is off and what that means, with a button that turns it on (its page).
                         SwListRow(stringResource(if (s in env.notInBuild) R.string.when_row_not_in_build else R.string.when_row_needs, name),
-                            Modifier.testTag(ROUTINE_SOURCE_OFF_TAG + i), subtitle = stringResource(R.string.rp_source_off_sub), subtitleLines = 3, opens = true, onClick = link)
+                            Modifier.testTag(ROUTINE_SOURCE_OFF_TAG + i), subtitle = stringResource(R.string.rp_source_off_sub), subtitleLines = 3, onClick = link,
+                            trailing = link?.let { l -> { SwTextButton(stringResource(R.string.rp_fix_turn_on), l) } })
                     }
                 }
             }
@@ -207,7 +244,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
             }
             if (r.conditions.isNotEmpty()) add @Composable {
                 val wait = RoutineEdit.otherwise(r, trigger) is Otherwise.Wait
-                SwListRow(stringResource(R.string.rp_otherwise), subtitle = stringResource(if (wait) R.string.rp_otherwise_wait else R.string.rp_otherwise_skip),
+                SwListRow(stringResource(R.string.rp_otherwise), subtitle = if (wait) otherwiseWaitText(trigger) else stringResource(R.string.rp_otherwise_skip),
                     onClick = { otherwiseOpen = true })
             }
         })
@@ -224,7 +261,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                         }
                     })
                 }
-                d?.params?.forEach { p -> add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } } }
+                // A message step shows only the fields its way of sending uses, "To" in that way's words.
+                d?.params?.let { SendRows.shown(s.call, it, sendWords()) }?.forEach { p -> add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } } }
                 // A settings step: each setting's value, as the While routines set them.
                 d?.params?.firstOrNull { it.type == ParamType.WatchSettings }?.let { p ->
                     val values = settingsOf(Params.of(s.call, p))
@@ -247,7 +285,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         GroupCard(rows = buildList {
             add @Composable {
                 SettingTextRow(RowText(stringResource(R.string.rp_name)), r.name.orEmpty(), { onChange(r.copy(name = it.trim().ifBlank { null })) },
-                    placeholder = stringResource(R.string.rp_name_auto), maxLength = 60)
+                    // Empty: the name the page shows now (its start's name), not a description of where it comes from.
+                    placeholder = trigger?.name ?: stringResource(R.string.rp_name_auto), maxLength = 60)
             }
             if (env.watches.size > 1) add @Composable {
                 val keys = listOf(Routine.ALL) + env.watches.map { it.id }
@@ -280,46 +319,95 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         else AppFilterSheet(chip, env.appNames(chip.id), { ref -> filtering = null; onChange(RoutineEdit.setRef(r, path, id, ref)) },
             { filtering = null; onChange(RoutineEdit.setRef(r, path, id, null)) }, { filtering = null })
     }
-    if (changeTrigger) {
-        PickerSheet(stringResource(R.string.rp_change_trigger), triggerItems(env, say).filter { it.id != r.trigger.key }, { item ->
-            changeTrigger = false
-            val t = env.catalog.trigger(item.id) ?: return@PickerSheet
+    if (changeTrigger) ChangeTriggerSheet(r.otherwise != null, triggerItems(env, say).filter { it.id != r.trigger.key }.map { item ->
+        // What this start would drop of the routine, under it.
+        val dropped = env.catalog.trigger(item.id)?.let { t -> dropped(r, RoutineEdit.changeTrigger(r, t, env.catalog), env, say) }.orEmpty()
+        if (dropped.isEmpty()) item else item.copy(below = {
+            Text(stringResource(R.string.rp_change_drops, dropped.joinToString(", ")), style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag(ROUTINE_CHANGE_DROPS_TAG + item.id))
+        })
+    }, { id ->
+        changeTrigger = false
+        env.catalog.trigger(id)?.let { t ->
             val next = RoutineEdit.changeTrigger(r, t, env.catalog)
             onChange(next)
             t.params.firstOrNull { it.required && it.default == null }?.let { picking = ArgPath(Part.Trigger, it.id) }
-        }, { changeTrigger = false }, tags = TRIGGER_PICKER_TAGS)
+        }
+    }) { changeTrigger = false }
+    turning?.let { i ->
+        val c = r.conditions.getOrNull(i)
+        val d = c?.let { env.catalog.condition(it.call.key) }
+        if (c == null || d == null) turning = null
+        else {
+            // Its two ways as they would read, the one it is now picked.
+            val ways = listOf(false, true).map { not -> say.fill(d.line(not), d.params, c.call) }
+            ChoiceDialog(ways[if (c.not) 1 else 0], ways, if (c.not) 1 else 0, { w -> turning = null; if ((w == 1) != c.not) onChange(RoutineEdit.turnAround(r, i)) }, { turning = null })
+        }
     }
     if (addCondition) {
         val list = RoutineEdit.conditions(env.catalog, trigger)
-        PickerSheet(stringResource(R.string.rp_add_condition), list.map { c -> PickItem(c.key, c.name, c.sentence.takeIf { '{' !in it }, group = c.group.id, groupName = say.group(c.group)) }
-            .sortedBy { io.github.excusemi.pulsesquared.routine.model.Group.of(it.group).ordinal }, { item ->
+        val dayNight = dayNightWords()
+        PickerSheet(stringResource(R.string.rp_add_condition), offeredConditions(list, r).flatMap { c -> conditionItems(c, say, dayNight) }
+            .sortedBy { groupRank(it.group) }, { item ->
             addCondition = false
-            val d = list.first { it.key == item.id }
-            val next = RoutineEdit.addCondition(r, d)
+            val (key, not) = pickedCondition(item.id)
+            val d = list.first { it.key == key }
+            val next = RoutineEdit.addCondition(r, d, not = not)
             onChange(next)
             d.params.firstOrNull { it.required && it.default == null }?.let { picking = ArgPath(Part.Condition(next.conditions.lastIndex), it.id) }
-        }, { addCondition = false }, tags = PickerTags("routine-conditions"))
+        }, { addCondition = false }, tags = PickerTags("routine-conditions"), startOpen = true, noMatch = stringResource(R.string.when_search_none))
     }
     if (addStep) {
         val list = RoutineEdit.steps(env.catalog, trigger)
-        PickerSheet(stringResource(R.string.rp_add_step), list.map { s -> PickItem(s.key, s.name) }, { item ->
+        PickerSheet(stringResource(R.string.rp_add_step), stepItems(list, env, say), { item ->
             addStep = false
             val d = list.first { it.key == item.id }
             val next = RoutineEdit.addStep(r, d)
             onChange(next)
             d.params.firstOrNull { it.required && it.default == null }?.let { picking = ArgPath(Part.Step(next.steps.last().id), it.id) }
-        }, { addStep = false }, tags = PickerTags("routine-steps"))
+        }, { addStep = false }, tags = PickerTags("routine-steps"), startOpen = true)
     }
     if (otherwiseOpen) {
         val wait = RoutineEdit.otherwise(r, trigger) is Otherwise.Wait
-        ChoiceDialog(stringResource(R.string.rp_otherwise), listOf(stringResource(R.string.rp_otherwise_wait), stringResource(R.string.rp_otherwise_skip)),
-            if (wait) 0 else 1, { i -> otherwiseOpen = false; onChange(r.copy(otherwise = if (i == 0) Otherwise.Wait() else Otherwise.Skip)) }, { otherwiseOpen = false })
+        ChoiceDialog(stringResource(R.string.rp_otherwise), listOf(otherwiseWaitText(trigger), stringResource(R.string.rp_otherwise_skip)),
+            if (wait) 0 else 1, { i -> otherwiseOpen = false; onChange(r.copy(otherwise = RoutineEdit.pickOtherwise(r, trigger, wait = i == 0))) }, { otherwiseOpen = false })
     }
     if (confirmDelete) SwDialog(stringResource(R.string.rp_delete_ask), { confirmDelete = false }, confirm = stringResource(R.string.rp_remove),
         onConfirm = { confirmDelete = false; onDelete() }, dismiss = stringResource(R.string.cancel), destructive = true) {
         Text(stringResource(R.string.rp_delete_body), style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+/**
+ * "What starts the routine?" to change it: the other starts, each with what it would drop, and a line that the old
+ * start's values go ([otherwise]: and the routine's own choice for a condition not met).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ChangeTriggerSheet(otherwise: Boolean, items: List<PickItem>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        TriggerPicker(items, onPick, header = {
+            Text(stringResource(R.string.rp_change_trigger_line) + if (otherwise) " " + stringResource(R.string.rp_change_otherwise) else "",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(ROUTINE_CHANGE_LINE_TAG))
+        })
+    }
+}
+
+/** What going from [r] to [next] (another start) drops: its conditions and steps that do not fit, as their rows say them. */
+fun dropped(r: Routine, next: Routine, env: RoutinePageEnv, say: RoutineSay): List<String> {
+    val conds = r.conditions.filter { it !in next.conditions }.map { c ->
+        env.catalog.condition(c.call.key)?.let { d -> say.fill(d.line(c.not), d.params, c.call) } ?: c.call.key
+    }
+    val steps = r.steps.filter { s -> next.steps.none { it.id == s.id && it.call == s.call } }.map { s -> env.catalog.step(s.call.key)?.name ?: s.call.key }
+    return conds + steps
+}
+
+/** The line of what a start would drop, under it: "<tag><trigger key>". */
+const val ROUTINE_CHANGE_DROPS_TAG = "routine-change-drops:"
+const val ROUTINE_CHANGE_LINE_TAG = "routine-change-line"
+/** A condition row's turn-around button: "<tag><index>". */
+const val ROUTINE_CONDITION_TURN_TAG = "routine-condition-turn:"
 
 /** Where the routine's own words go in "When %1$s". */
 private const val MARK = "\u0001"
@@ -341,19 +429,96 @@ private fun fixButton(p: Problem, r: Routine, pick: (ArgPath) -> Unit, links: Ro
     }
 }
 
+/** The by-day pick of dark ("not dark") in the condition picker: its key with this after it. */
+const val DAY_SUFFIX = "#day"
+/** The "not" pick of a two-way condition ([TWO_PICKS]): its key with this after it. */
+const val NOT_SUFFIX = "#not"
+/** A dark condition row's Day and Night: "<tag><index>:day", "<tag><index>:night". */
+const val ROUTINE_DAY_NIGHT_TAG = "routine-day-night:"
+/** A condition's row ("<tag><index>"); a tap on its words offers its two ways. */
+const val ROUTINE_CONDITION_TAG = "routine-condition:"
+/** A condition row's cross: "<tag><index>". */
+const val ROUTINE_CONDITION_REMOVE_TAG = "routine-condition-remove:"
+
+/** Day or night's picks and words: by day, at night, their lines and what search finds them by. */
+data class DayNightWords(val day: String, val night: String, val dayLine: String, val nightLine: String, val words: String)
+
 @Composable
-private fun ConditionMenu(onTurn: () -> Unit, onRemove: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Column {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.rp_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+fun dayNightWords() = DayNightWords(stringResource(R.string.when_s_not_dark), stringResource(R.string.when_s_dark),
+    stringResource(R.string.when_l_day), stringResource(R.string.when_l_night),
+    listOf(R.string.when_e_dark, R.string.when_dark_day, R.string.when_dark_night, R.string.when_c_dark, R.string.when_c_not_dark,
+        R.string.when_s_dark, R.string.when_s_not_dark).map { stringResource(it) }.joinToString(" "))
+
+private typealias B = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
+private typealias K = io.github.excusemi.pulsesquared.conditions.ConditionKind
+
+/** The app's yes/no conditions offered as two picks, as in the While editor ("Asleep", "Awake"): their kind there. */
+val TWO_PICKS = mapOf(B.FREE_DAY to K.FREE_DAY, B.ASLEEP to K.ASLEEP, B.DRIVING to K.DRIVING, B.DND to K.DND)
+
+/** The conditions under Time and days, and under You and the phone (else by their own group). */
+private val TIME_KEYS = setOf(B.WINDOW, B.DAYS_C, B.DARK, B.FREE_DAY)
+private val YOU_KEYS = setOf(B.DND, B.DRIVING)
+
+/** The While editor's kind of a condition, for its search words ("weekend", "car", "home"). */
+private val KINDS = TWO_PICKS + mapOf(B.DAYS_C to K.DAYS, B.AT to K.IN_AREA, B.AWAY to K.AWAY)
+
+/** A pick's condition key and whether it is added turned around (by day, the "not" of a two-way pick). */
+fun pickedCondition(id: String): Pair<String, Boolean> = when {
+    id.endsWith(DAY_SUFFIX) -> id.removeSuffix(DAY_SUFFIX) to true
+    id.endsWith(NOT_SUFFIX) -> id.removeSuffix(NOT_SUFFIX) to true
+    else -> id to false
+}
+
+/**
+ * The conditions the picker offers [r]: a yes/no one already there (no value: asleep, dark) is left out with its other
+ * way; one with a value may come again ("between 9 and 17" and "not between 12 and 13").
+ */
+fun offeredConditions(list: List<io.github.excusemi.pulsesquared.routine.model.ConditionDef>, r: Routine): List<io.github.excusemi.pulsesquared.routine.model.ConditionDef> {
+    val used = r.conditions.map { it.call.key }.toSet()
+    return list.filter { c -> c.key !in used || c.params.isNotEmpty() }
+}
+
+/**
+ * A condition's picks: one, found also by how its row reads either way and its words; dark as two, by day (kept as not
+ * dark) and at night, and a yes/no condition as two ([TWO_PICKS]), so the value is chosen with it. Time and days come
+ * first, then You and the phone. A pick's line is how its row will read (the night hours say what they are); a two-way
+ * pick's name says it all.
+ */
+fun conditionItems(c: io.github.excusemi.pulsesquared.routine.model.ConditionDef, say: RoutineSay, dn: DayNightWords): List<PickItem> {
+    val kind = KINDS[c.key]
+    val extra = listOfNotNull(kind?.let { io.github.excusemi.pulsesquared.conditions.kindWords(it) }?.let(say::text))
+    val (group, groupName) = when (c.key) {
+        in TIME_KEYS -> TIME_GROUP to say.text(R.string.when_g_time)
+        in YOU_KEYS -> YOU_GROUP to say.text(R.string.when_g_you)
+        else -> c.group.id to say.group(c.group)
+    }
+    val two = TWO_PICKS[c.key]
+    return when {
+        c.key == B.DARK -> {
+            val words = Picker.keywords(listOf(c.name, c.line(false), c.line(true), dn.words) + extra)
+            listOf(PickItem(c.key + DAY_SUFFIX, dn.day, dn.dayLine, group = group, groupName = groupName, keywords = words),
+                PickItem(c.key, dn.night, dn.nightLine, group = group, groupName = groupName, keywords = words))
         }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.rp_not)) }, onClick = { open = false; onTurn() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.rp_remove)) }, onClick = { open = false; onRemove() })
+        two != null -> listOf(false, true).map { not ->
+            val mode = if (not) io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN else io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN
+            // Named as its row will read ("You are not asleep"); the While editor's name ("Awake") found too.
+            PickItem(if (not) c.key + NOT_SUFFIX else c.key, c.line(not), null,
+                group = group, groupName = groupName, keywords = Picker.keywords(listOf(c.name, say.text(io.github.excusemi.pulsesquared.conditions.pickTitle(two, mode))) + extra))
+        }
+        else -> {
+            val line = if (c.key == B.NIGHT) say.text(R.string.rt_c_night_about)
+                else say.fill(c.line(false), c.params, Params.defaults(c.key, c.params), UNSET)
+            listOf(PickItem(c.key, c.name, line, group = group, groupName = groupName, keywords = Picker.keywords(listOf(c.name, c.line(false), c.line(true)) + extra)))
         }
     }
 }
+
+/** The steps by where they come from: the app's own first, then each plugin and Home Assistant by its name. */
+fun stepItems(list: List<io.github.excusemi.pulsesquared.routine.model.StepDef>, env: RoutinePageEnv, say: RoutineSay): List<PickItem> = list.map { s ->
+    val provider = s.key.substringBeforeLast('/')
+    val own = s.key.startsWith("app:")
+    PickItem(s.key, s.name, group = if (own) "app" else provider, groupName = if (own) say.text(R.string.rp_g_app_steps) else env.providerName(provider) ?: provider)
+}.sortedBy { if (it.group == "app") 0 else 1 }
 
 /**
  * A sentence with its params as chips: words in ink, each chip framed, a chip with a problem marked. [lead]: words
@@ -410,7 +575,8 @@ private fun Chip(text: String, bad: Boolean, modifier: Modifier = Modifier, icon
         border = BorderStroke(1.dp, if (bad) Sw.colors.signal else MaterialTheme.colorScheme.outline)) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (bad) {
-                Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = Sw.colors.signal, modifier = Modifier.size(16.dp))
+                // Said to a screen reader too: the chip's words are the same as a good one's.
+                Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = Sw.colors.signal, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
             }
             if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
@@ -426,10 +592,55 @@ private fun Chip(text: String, bad: Boolean, modifier: Modifier = Modifier, icon
 private fun extraRows(params: List<ParamSpec>, sentence: String, call: Call, part: Part, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
     onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit): List<@Composable () -> Unit> {
     val named = Sentence.params(sentence)
-    return params.filter { it.id !in named }.map { p -> @Composable { ParamRow(p, call, ArgPath(part, p.id), problems, say, onPick, onSet = onSet) } }
+    return io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.shownParams(call, params.filter { it.id !in named }).map { p -> @Composable { ParamRow(p, call, ArgPath(part, p.id), problems, say, onPick, onSet = onSet) } }
 }
 
-/** One param as a row: its label, its value under it (a switch at its end); a tap opens its picker. */
+/** How long "Do it later" waits for the conditions, as the engine has it for [trigger]. */
+sealed interface WaitLimit {
+    /** A moment: until it has passed. */
+    data object Moment : WaitLimit
+    /** A phone notification: while it is there. */
+    data object Notification : WaitLimit
+    /** At most this many hours (an ntfy message or an email: their runners' deadline; the app's other starts: 12 h). */
+    data class Hours(val hours: Int) : WaitLimit
+    /** A plugin's start: its own deadline when it gives one, else 12 h; not known here. */
+    data object WhileItHolds : WaitLimit
+    /** While what started it still holds (not left again), at most this many hours ([TriggerDef.endedBy]). */
+    data class WhileStartHolds(val hours: Int) : WaitLimit
+
+    companion object {
+        private const val HOUR_MS = 3_600_000L
+
+        fun of(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): WaitLimit = when {
+            trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MOMENT -> Moment
+            trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MIRROR -> Notification
+            trigger?.endedBy != null ->
+                WhileStartHolds((io.github.excusemi.pulsesquared.routine.engine.RoutineEngine.EVENT_WAIT_MS / HOUR_MS).toInt())
+            trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NTFY ->
+                Hours((io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.DEADLINE_MS / HOUR_MS).toInt())
+            trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.EMAIL ->
+                Hours((io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.DEADLINE_MS / HOUR_MS).toInt())
+            trigger != null && trigger.key.startsWith("app:") ->
+                Hours((io.github.excusemi.pulsesquared.routine.engine.RoutineEngine.EVENT_WAIT_MS / HOUR_MS).toInt())
+            else -> WhileItHolds
+        }
+    }
+}
+
+/** "Do it later, once all are met" with how long it waits ([WaitLimit]). */
+@Composable
+internal fun otherwiseWaitText(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): String = when (val w = WaitLimit.of(trigger)) {
+    WaitLimit.Moment -> stringResource(R.string.rp_otherwise_wait_moment)
+    WaitLimit.Notification -> stringResource(R.string.rp_otherwise_wait_mirror)
+    is WaitLimit.Hours -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_h, w.hours, w.hours)
+    WaitLimit.WhileItHolds -> stringResource(R.string.rp_otherwise_wait_plugin)
+    is WaitLimit.WhileStartHolds -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_start, w.hours, w.hours)
+}
+
+/** The quiet line under a trigger that says how often it fires. */
+const val ROUTINE_TRIGGER_ABOUT_TAG = "routine-trigger-about"
+
+/** One param as a row: its label, its value under it and its help (a switch at its end); a tap opens its picker. */
 @Composable
 private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
     values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec> = emptyList(), onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit) {
@@ -448,11 +659,36 @@ private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Pro
                 Text(p.label, style = MaterialTheme.typography.bodyLarge)
                 Text(ValueTokens.shown(text, values, ValueTokens.style()).text, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
+                p.help?.takeIf { it.isNotBlank() }?.let { HelpLine(it) }
             }
-            if (bad) Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = Sw.colors.signal, modifier = Modifier.size(20.dp))
+            if (bad) Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = Sw.colors.signal, modifier = Modifier.size(20.dp))
         }
         return
     }
     SwListRow(p.label, Modifier.testTag(routineChipTag(path)), subtitle = say.arg(p, a) ?: stringResource(if (p.required) R.string.rp_pick else R.string.not_set), subtitleLines = 3,
-        icon = if (bad) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, onClick = { onPick(path) })
+        icon = if (bad) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, onClick = { onPick(path) },
+        // What the field takes ("Email addresses, separated by commas"), under its value.
+        below = p.help?.takeIf { it.isNotBlank() }?.let { h -> { HelpLine(h) } })
 }
+
+/** A field's help, quiet, under its value. */
+@Composable
+private fun HelpLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).testTag(ROUTINE_HELP_TAG))
+}
+
+/** A field's help line on the routine page. */
+const val ROUTINE_HELP_TAG = "routine-param-help"
+
+/** The words of the message step's "To" per way of sending, in the app's language. */
+@Composable
+private fun sendWords(): SendRows.Words = SendRows.Words(
+    to = mapOf(
+        io.github.excusemi.pulsesquared.messages.ChannelKind.NTFY to (stringResource(R.string.msg_to_ntfy) to stringResource(R.string.msg_to_ntfy_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.HA to (stringResource(R.string.msg_to_ha) to stringResource(R.string.msg_to_ha_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.SMS to (stringResource(R.string.msg_to_sms) to stringResource(R.string.msg_to_sms_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.TELEGRAM to (stringResource(R.string.msg_to_telegram) to stringResource(R.string.msg_to_telegram_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK to (stringResource(R.string.msg_to_talk) to stringResource(R.string.msg_to_talk_about)),
+        io.github.excusemi.pulsesquared.messages.ChannelKind.WEB to (stringResource(R.string.msg_to_web) to stringResource(R.string.msg_to_web_about)),
+    ),
+)

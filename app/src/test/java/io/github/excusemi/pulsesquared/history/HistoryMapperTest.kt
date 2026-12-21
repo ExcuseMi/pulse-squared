@@ -6,6 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HistoryMapperTest {
+    @Test fun aRestingHeartRateSetByHandIsNotStored() {
+        val t = HistoryTestData.transfer()
+        val closed = org.avmedia.gshockapi.model.ClosedDay(
+            date = java.time.LocalDate.of(2026, 11, 19), zoneQuarterHours = 4, energyKcal = 400, steps = 7000, stepGoal = 8000, goalPercent = 87, activity = null,
+            heartRate = org.avmedia.gshockapi.model.HeartRateSummary(maxBpm = 130, minBpm = 50, restingBpm = 40),
+        )
+        val data = t.copy(h5600 = t.h5600!!.copy(closedDays = listOf(closed)))
+        val byUser = HistoryMapper.map(data, RestHr.Source(byHand = true, typed = 40)).days
+        assertTrue(byUser.all { it.hrRest == null })
+        assertEquals(54, byUser.single { it.date == "2026-11-20" }.hrMin)
+        assertEquals(7000, byUser.single { it.date == "2026-11-19" }.steps)
+        val measured = HistoryMapper.map(data, RestHr.Source.MEASURED).days
+        assertEquals(58, measured.single { it.date == "2026-11-20" }.hrRest)
+        assertEquals(40, measured.single { it.date == "2026-11-19" }.hrRest)
+    }
+
     @Test fun oneTransferGivesOneRowPerDayHourAndNight() {
         val b = HistoryMapper.map(HistoryTestData.transfer())
         val day = b.days.single { it.date == "2026-11-20" }
@@ -89,6 +105,15 @@ class HistoryMapperTest {
         assertEquals(1057, y.otherSec)
         assertNull(y.stillSec)
         assertEquals(listOf(78, 40, 142), listOf(y.hrRest, y.hrMin, y.hrMax))
+        // The goal that day had, kept with the day.
+        assertEquals(8000, y.stepGoal)
+        assertEquals(8000, y.over(DayRow("2026-11-19", stepGoal = 6000)).stepGoal)
+        assertEquals(6000, DayRow("2026-11-19").over(DayRow("2026-11-19", stepGoal = 6000)).stepGoal)
+        // A goal the watch cannot hold is not kept.
+        for ((bad, kept) in listOf(50 to null, 120_000 to 120_000, 250_000 to null)) {
+            val c = HistoryMapper.map(t.copy(h5600 = t.h5600!!.copy(closedDays = listOf(closed.copy(stepGoal = bad))))).days.single { it.date == "2026-11-19" }
+            assertEquals(kept, c.stepGoal)
+        }
         // Laid over the row the reads of that day stored, the final totals win where they are larger.
         val stored = DayRow("2026-11-19", steps = 5100, kcal = 3908, activeMin = 104, walkSec = 3500, hrMin = 43, hrMax = 130, spo2 = 96)
         val merged = y.over(stored)

@@ -136,9 +136,9 @@ class PluginAccessTest {
     @Test fun everythingIsOneLine() {
         val all = FakePluginWith(PluginAccess(reads = DataUse.ALL - DataUse.PHONE_LOCATION, controls = io.github.excusemi.pulsesquared.plugin.api.Control.ALL))
         val s = PluginDetails.sections(all, emptyList()).associateBy { it.title }
-        assertTrue(s.getValue("Reads").line, s.getValue("Reads").line.startsWith(PluginDetails.EVERYTHING))
+        assertTrue(s.getValue("Uses from the app").line, s.getValue("Uses from the app").line.startsWith(PluginDetails.EVERYTHING))
         assertEquals(PluginDetails.ALL_CONTROLS, s.getValue("Controls").line)
-        assertEquals("the person can still see each kind", (DataUse.ALL - DataUse.PHONE_LOCATION).size, s.getValue("Reads").more.size)
+        assertEquals("the person can still see each kind", (DataUse.ALL - DataUse.PHONE_LOCATION).size, s.getValue("Uses from the app").more.size)
         val few = PluginDetails.reads(PluginAccess(reads = setOf(DataUse.STEPS)))
         assertEquals("a plugin that reads little keeps its list", "steps, distance and energy", few.line)
     }
@@ -150,8 +150,8 @@ class PluginAccessTest {
 
     @Test fun theDetailsListTheDeclaration() {
         val s = PluginDetails.sections(FakePlugin(), listOf("GBX-H5600 (all features)")).associateBy { it.title }
-        assertEquals("steps, distance and energy, heart rate and 1 more", s.getValue("Reads").line)
-        assertEquals(listOf("steps, distance and energy", "heart rate", "sleep"), s.getValue("Reads").more)
+        assertEquals("steps, distance and energy, heart rate and 1 more", s.getValue("Uses from the app").line)
+        assertEquals(listOf("steps, distance and energy", "heart rate", "sleep"), s.getValue("Uses from the app").more)
         assertEquals("show notifications on the watch, change watch settings", s.getValue("Controls").line)
         assertEquals("your Home Assistant server", s.getValue("Sends to").line)
         assertEquals("Home Assistant address and token", s.getValue("Stores").line)

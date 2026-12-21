@@ -49,6 +49,7 @@ class BootReceiver : BroadcastReceiver() {
                     // Joins an attempt that runs already.
                     connect = { application.companionDeviceCoordinator.connectNow(it) },
                     log = { AppLog.log(LogSource.App, it) },
+                    label = { io.github.excusemi.pulsesquared.session.WatchLabel.of(it) ?: "?" },
                 )
             }.onFailure { Timber.w(it, "Reconnect after the restart failed") }
         }

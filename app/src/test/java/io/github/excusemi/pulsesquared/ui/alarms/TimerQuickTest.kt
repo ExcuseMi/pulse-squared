@@ -58,6 +58,33 @@ class TimerQuickTest {
         assertEquals(1, writes.size)
     }
 
+    /** Both wheels at 0 (0:00, which the watch cannot take): nothing is written; left alone, the watch's value comes back. */
+    @Test fun zeroIsNotWrittenAndTheWatchsValueComesBackWhenLeftAlone() {
+        val writes = mutableListOf<Pair<String, Any>>()
+        rule.setContent { TimerGroup(smart(300)) { id, v -> writes += id to v } }
+        rule.onNodeWithTag(TIMER_MINUTES_TAG).performScrollToIndex(0)
+        rule.mainClock.advanceTimeBy(TIMER_WRITE_DELAY_MS + 200)
+        rule.waitForIdle()
+        assertEquals(emptyList<Pair<String, Any>>(), writes)
+        rule.mainClock.advanceTimeBy(TIMER_PENDING_IDLE_MS + 200)
+        rule.waitForIdle()
+        rule.onNodeWithTag(timerQuickTag(5)).assertIsSelected()
+        assertEquals(emptyList<Pair<String, Any>>(), writes)
+    }
+
+    /** Minutes to 0, then seconds to 30: 0:30 is written, built on the pending 0:00, not on the watch's 5:00. */
+    @Test fun aPickAfterZeroBuildsOnThePendingWheels() {
+        val writes = mutableListOf<Pair<String, Any>>()
+        rule.setContent { TimerGroup(smart(300)) { id, v -> writes += id to v } }
+        rule.onNodeWithTag(TIMER_MINUTES_TAG).performScrollToIndex(0)
+        rule.mainClock.advanceTimeBy(TIMER_WRITE_DELAY_MS + 200)
+        rule.waitForIdle()
+        rule.onNodeWithTag(TIMER_SECONDS_TAG).performScrollToIndex(30)
+        rule.mainClock.advanceTimeBy(TIMER_WRITE_DELAY_MS + 200)
+        rule.waitForIdle()
+        assertEquals(listOf("countdown_timer" to 30), writes)
+    }
+
     @Test fun everyChipIsInRange() {
         TIMER_QUICK_MIN.forEach { assert(it * 60 in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE) }
     }

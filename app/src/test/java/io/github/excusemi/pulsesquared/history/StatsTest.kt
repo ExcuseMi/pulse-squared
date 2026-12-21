@@ -109,6 +109,17 @@ class StatsTest {
         assertNull(StepStreaks.of(emptyList(), today, 8000))
     }
 
+    /** A past day is held to the goal it had; today and a day stored without one to the goal now. */
+    @Test fun aPastDayKeepsItsOwnGoal() {
+        val rows = listOf(day(0, 9000), day(1, 7000).copy(stepGoal = 6000), day(2, 7000), day(3, 9000).copy(stepGoal = 10000))
+        val r = StepStreaks.of(rows, today, 8000)!!
+        assertEquals(2, r.current)
+        assertEquals(1, r.reached)
+        assertEquals(3, r.counted)
+        // Today's own stored goal does not replace the goal now.
+        assertEquals(0, StepStreaks.of(listOf(day(0, 7000).copy(stepGoal = 6000)), today, 8000)!!.current)
+    }
+
     @Test fun theEarlierOfTwoEqualBestDaysWins() =
         assertEquals(today.minusDays(3), StepStreaks.of(listOf(day(1, 9000), day(3, 9000)), today, 8000)!!.bestDate)
 

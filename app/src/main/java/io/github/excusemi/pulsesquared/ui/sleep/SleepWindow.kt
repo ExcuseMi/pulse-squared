@@ -29,6 +29,24 @@ object SleepWindow {
 
     /** The pair shown while the hours are set automatically (the other pair holds the same times). */
     val NIGHT = setOf("night_start", "night_end")
+
+    /** How a time set automatically compares with the watch: the same, kept (within the change step), not on it, not read. */
+    enum class AutoState { SAME, KEPT, NOT_ON_WATCH, NOT_READ }
+
+    /** What a row shows while the hours are set automatically: the watch's time ([watch], "HH:MM") and how the plan's [plan] compares. */
+    data class AutoShown(val minutes: Int, val plan: Int, val state: AutoState)
+
+    fun autoShown(watch: Any?, plan: Int): AutoShown {
+        val now = io.github.excusemi.pulsesquared.utils.HhMm.minutes(watch as? String)
+            ?: return AutoShown(plan, plan, AutoState.NOT_READ)
+        val d = Math.abs(now - plan).let { minOf(it, 1440 - it) }
+        val state = when {
+            d == 0 -> AutoState.SAME
+            d < io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.CHANGE_MIN -> AutoState.KEPT
+            else -> AutoState.NOT_ON_WATCH
+        }
+        return AutoShown(now, plan, state)
+    }
 }
 
 const val SLEEP_TIMES_LINK_TAG = "sleep-times-link"
@@ -49,7 +67,8 @@ data class AutoWindowUi(val on: Boolean, val plan: io.github.excusemi.pulsesquar
  * "Sleep recording hours" at the bottom of Sleep: Night starts, Night ends, Usual bedtime and Usual wake-up of Profile
  * and goals ([ui] is that category), written as there, with the values of the last read, the reading and the
  * connection states of every settings page. While the automatic hours are on with a plan, Night starts and Night ends
- * show the plan's times with "Set automatically", not to be changed by hand (the usual times are the same, not shown).
+ * show the watch's times with "Set automatically", not to be changed by hand (the usual times are the same, not shown);
+ * the plan is named in the row's text when the watch has another time.
  * Nothing for a watch without them.
  */
 @Composable
@@ -62,7 +81,7 @@ fun SleepWindowCard(ui: CategoryUi, auto: AutoWindowUi? = null, onAuto: (Boolean
     val title = stringResource(R.string.sleep_window_title)
     // The status line has little room: the short name there.
     val short = stringResource(R.string.sleep_window_work)
-    TrackWork(ui.loading, stringResource(R.string.work_reading, short))
+    TrackWork(ui.loading, stringResource(R.string.load_reading))
     TrackSave(ui.saver.save, stringResource(R.string.work_saving, short))
     val hasValues = rows.any { ui.saver.shown[it.id] != null }
     val planned = auto?.plan?.takeIf { auto.on }
@@ -71,7 +90,7 @@ fun SleepWindowCard(ui: CategoryUi, auto: AutoWindowUi? = null, onAuto: (Boolean
         Modifier.testTag("sleep-window"), title = title, note = stringResource(R.string.sleep_window_note),
         // Set automatically, the usual bedtime and wake-up are the night's start and end: one pair, read-only.
         rows = (if (planned != null) rows.filter { it.id in SleepWindow.NIGHT }.ifEmpty { rows }
-            .map { s -> @Composable { AutoTimeRow(s, if (s.id in SleepWindow.STARTS) planned.start else planned.end) } }
+            .map { s -> @Composable { AutoTimeRow(s, SleepWindow.autoShown(ui.saver.shown[s.id], if (s.id in SleepWindow.STARTS) planned.start else planned.end)) } }
         else if (hasValues) rows.map { s -> @Composable { SettingRow(s, ui, onChange) } } else listOf<@Composable () -> Unit>({
             InfoNote(stringResource(if (ui.load == Load.Reading) R.string.load_reading else R.string.load_connect_settings))
         })) + listOfNotNull(auto?.let { a -> @Composable { AutoWindowRow(a, onAuto) } }),
@@ -79,13 +98,21 @@ fun SleepWindowCard(ui: CategoryUi, auto: AutoWindowUi? = null, onAuto: (Boolean
     )
 }
 
-/** A time of the card while the automatic hours set it: the time [minutes] it set, read-only. */
+/** A time of the card while the automatic hours set it: the watch's time, read-only; the plan in the text when it differs. */
 @Composable
-private fun AutoTimeRow(s: io.github.excusemi.pulsesquared.catalog.CatalogSetting, minutes: Int) {
+private fun AutoTimeRow(s: io.github.excusemi.pulsesquared.catalog.CatalogSetting, shown: SleepWindow.AutoShown) {
     val t = io.github.excusemi.pulsesquared.ui.catalog.catalogStrings()
-    val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(minutes / 60, minutes % 60, io.github.excusemi.pulsesquared.i18n.hour24())
+    val h = io.github.excusemi.pulsesquared.i18n.hour24()
+    fun clock(m: Int) = io.github.excusemi.pulsesquared.i18n.ClockText.time(m / 60, m % 60, h)
+    val time = clock(shown.minutes)
+    val sub = when (shown.state) {
+        SleepWindow.AutoState.SAME -> stringResource(R.string.sleep_auto_window_row)
+        SleepWindow.AutoState.KEPT -> stringResource(R.string.sleep_auto_window_row_kept, clock(shown.plan))
+        SleepWindow.AutoState.NOT_ON_WATCH -> stringResource(R.string.sleep_auto_window_row_not_on_watch, clock(shown.plan))
+        SleepWindow.AutoState.NOT_READ -> stringResource(R.string.sleep_auto_window_row_not_read)
+    }
     androidx.compose.foundation.layout.Box(Modifier.searchTarget(io.github.excusemi.pulsesquared.search.SearchKeys.catalog(s.id))) {
-        io.github.excusemi.pulsesquared.ui.design.SettingRowFrame(io.github.excusemi.pulsesquared.ui.design.RowText(t.title(s), stringResource(R.string.sleep_auto_window_row))) {
+        io.github.excusemi.pulsesquared.ui.design.SettingRowFrame(io.github.excusemi.pulsesquared.ui.design.RowText(t.title(s), sub)) {
             io.github.excusemi.pulsesquared.ui.design.RowValue(time)
         }
     }

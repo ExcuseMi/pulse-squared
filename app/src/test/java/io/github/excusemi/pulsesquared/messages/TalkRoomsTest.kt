@@ -75,7 +75,10 @@ class TalkRoomsTest {
 
     @Test fun notTalkSaysWhyWithoutTheWholeReply() {
         val why = TalkSend.notTalkWhy(HttpReply(200, "<html>\n<head><title>Login</title></head>" + "y".repeat(500), contentType = "text/html; charset=UTF-8"))
-        assertEquals("HTTP 200, text/html; charset=UTF-8, 540 chars: <html> <head><title>Login</title></head>" + "y".repeat(80), why)
+        assertEquals("HTTP 200, text/html; charset=UTF-8, 540 chars, starts as HTML or XML", why)
+        // Review 12-18 05-M6: a room list cut short names no conversation in the log.
+        val cut = TalkSend.notTalkWhy(HttpReply(200, """{"ocs":{"data":[{"token":"abc123","displayName":"Family chat""", contentType = "application/json"))
+        assertEquals("HTTP 200, application/json, 60 chars, starts as JSON", cut)
         assertEquals("HTTP 404, no content type, 0 chars", TalkSend.notTalkWhy(HttpReply(404)))
     }
 

@@ -73,6 +73,15 @@ internal object StatText {
     /** "+12%", "-5%"; null for no change to show. */
     fun percent(p: Int?): String? = p?.takeIf { it != 0 }?.let { "%+d%%".format(Locale.US, it) }
 
+    /**
+     * Whether a trend reads "same": the change rounds to 0 % or to 0 in its own unit. A period before that averaged 0
+     * has no percent: then only an unchanged 0 is "same", anything else says nothing.
+     */
+    fun same(t: Trend): Boolean {
+        val d = t.difference ?: return false
+        return t.percent == 0 || kotlin.math.abs(d) < 0.5
+    }
+
     /** "+2 bpm", "-15 min"; null when the rounded difference is 0. */
     fun signed(difference: Double?, unit: String): String? = difference?.roundToInt()?.takeIf { it != 0 }?.let { "%+d %s".format(Locale.US, it, unit) }
 
@@ -105,7 +114,7 @@ private fun TrendRow(label: String, value: String?, change: String?, needs: Stri
 /** A [Trend] as a [TrendRow]: [value] writes the mean, [change] the difference (null = nothing to show). */
 @Composable
 private fun TrendRow(label: String, t: Trend, length: Int, value: (Double) -> String, change: (Trend) -> String?) =
-    TrendRow(label, t.now?.let { value(it.average) }, change(t), pluralStringResource(R.plurals.stats_needs_days, Trends.minCount(length), Trends.minCount(length)), same = t.before != null)
+    TrendRow(label, t.now?.let { value(it.average) }, change(t), pluralStringResource(R.plurals.stats_needs_days, Trends.minCount(length), Trends.minCount(length)), same = StatText.same(t))
 
 /** Today: the last 7 or 30 full days next to the days before: steps, distance, active time, energy and resting heart rate. */
 @Composable
@@ -119,7 +128,7 @@ fun TrendsCard(days: List<DayRow>, today: LocalDate, length: Int, miles: Boolean
         TrendRow(stringResource(R.string.stats_distance_per_day), Trends.days(days, today, length) { it.distanceM }, length, { Distance.text(it / 1000.0, miles) }) { StatText.percent(it.percent) }
         TrendRow(stringResource(R.string.stats_active_per_day), Trends.days(days, today, length) { it.activeMin }, length, { "${it.roundToInt()} min" }) { StatText.percent(it.percent) }
         TrendRow(stringResource(R.string.stats_energy_per_day), Trends.days(days, today, length) { it.kcal }, length, { io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale) }) { StatText.percent(it.percent) }
-        TrendRow(stringResource(R.string.resting_heart_rate), Trends.days(days, today, length) { it.hrRest }, length, { "${it.roundToInt()} bpm" }) { StatText.signed(it.difference, "bpm") }
+        TrendRow(stringResource(R.string.resting_heart_rate), Trends.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, length) { it.hrRest }, length, { "${it.roundToInt()} bpm" }) { StatText.signed(it.difference, "bpm") }
         Note(pluralStringResource(R.plurals.stats_trends_note, length, length))
     }
 }
@@ -157,10 +166,19 @@ internal fun cardioWord(feedback: Int?): Int? = when (feedback) {
     else -> null
 }
 
+/**
+ * No cardio load at all: strain and tolerance both 0. The watch counts only workouts recorded with heart rate, so its
+ * word and status say nothing then; one line says so instead.
+ */
+internal fun cardioNone(d: DayRow): Boolean = d.cardioStrain == 0 && d.cardioTolerance == 0
+
+/** The watch's word of [d] as the charts show it: null without a day or without any load ([cardioNone]). */
+internal fun cardioShownFeedback(d: DayRow?): Int? = d?.takeUnless(::cardioNone)?.cardioFeedback
+
 /** The load status with one decimal, at most 9.9. */
 internal fun cardioStatusText(v: Float, locale: java.util.Locale): String = String.format(locale, "%.1f", (kotlin.math.floor(v * 10f + 0.5f) / 10f).coerceAtMost(9.9f))
 
-/** Today's heart card: the watch's cardio load, its word and status in one row with the word's meaning under it. Nothing until the watch has sent every value of it. */
+/** Today's heart card: the watch's cardio load, its word and status in one row, its strain and tolerance, and the word's meaning under it. Nothing until the watch has sent every value of it. */
 @Composable
 fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
     val d = newestCardio(days, today) ?: return
@@ -174,6 +192,15 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
     }
     val label = runCatching { LocalDate.parse(d.date) }.getOrNull()?.takeIf { it != today }
         ?.let { stringResource(R.string.today_cardio_of, StatText.date(it, locale)) } ?: stringResource(R.string.stats_load_title)
+    if (cardioNone(d)) {
+        Column(Modifier.testTag("today-cardio")) {
+            // An earlier day's word still says which day it is.
+            if (d.date != today.toString()) Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("today-cardio-date"))
+            Text(stringResource(R.string.cardio_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     Column(Modifier.testTag("today-cardio")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
@@ -182,7 +209,51 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
             Spacer(Modifier.width(8.dp))
             Text(cardioStatusText(d.cardioRatio!!, locale), style = SwType.value)
         }
+        // The two loads the status compares: the watch's strain and tolerance.
+        Text(stringResource(R.string.cardio_strain_line, d.cardioStrain!!, d.cardioTolerance!!), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("today-cardio-loads"))
         Note(stringResource(text))
+    }
+}
+
+/**
+ * The newest breathing exercise as one row of its card ([io.github.excusemi.pulsesquared.ui.today.BreathingCard]): the
+ * day ("Today" or its date), the time, its length, and under it the time in each of the watch's zones. Nothing when the
+ * watch sent none.
+ */
+@Composable
+fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate) {
+    b ?: return
+    val locale = LocalConfiguration.current.locales[0]
+    val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(b.at.hour, b.at.minute, hour24(), locale)
+    val day = b.at.toLocalDate()
+    val label = if (day == today) stringResource(R.string.today) else StatText.date(day, locale)
+    fun m(sec: Int?) = io.github.excusemi.pulsesquared.history.BreathingShown.minutes(sec, locale)
+    Column(Modifier.testTag("today-breathing")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Text(time, style = SwType.value)
+            Spacer(Modifier.width(8.dp))
+            Text(m(b.totalSec), style = SwType.value)
+        }
+        Note(stringResource(R.string.today_breathing_zones, m(b.optimalSec), m(b.veryGoodSec), m(b.goodSec)))
+    }
+}
+
+/** The newest blood oxygen reading of the last 24 hours as one row: its time ("yesterday" before it when not today) and value. Nothing without one. */
+@Composable
+fun BloodOxygenRow(s: io.github.excusemi.pulsesquared.ui.today.Spo2Shown?, today: LocalDate) {
+    s ?: return
+    val locale = LocalConfiguration.current.locales[0]
+    val clock = io.github.excusemi.pulsesquared.i18n.ClockText.time(s.at.hour, s.at.minute, hour24(), locale)
+    val time = if (s.at.toLocalDate() == today) clock else stringResource(R.string.today_spo2_yesterday, clock)
+    Row(Modifier.fillMaxWidth().testTag("today-spo2"), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.today_blood_oxygen), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text(time, style = SwType.value)
+        Spacer(Modifier.width(8.dp))
+        Text("${s.percent}%", style = SwType.value)
     }
 }
 

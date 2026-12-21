@@ -88,15 +88,21 @@ class CatalogStore @Inject constructor(
         }
         // The watch of the tap, taken now: the write goes to it on its own link, its facts are its own.
         val address = targetAddress()
-        busyHold(address, setting, value)?.let { return it }
-        return onWatchOrFail(address) {
+        // The person's tap goes to a watch in a measurement or exercise screen too (said once here); a watch busy until
+        // its next link (reason 4) refuses writes, so there it waits as before.
+        val through = WatchBusyGate.shared.measuring(watchKeyOf(address))
+        if (through) {
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                "Settings: ${setting.id} written although ${org.avmedia.gshockapi.io.WatchQuiet.BUSY}: the person's tap goes through [${watchKeyOf(address)}]")
+        } else busyHold(address, setting, value)?.let { return it }
+        return kotlinx.coroutines.withContext(if (through) org.avmedia.gshockapi.io.WatchQuiet.Through("the person's tap") else kotlin.coroutines.EmptyCoroutineContext) { onWatchOrFail(address) {
             UserRequests.run(
                 EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
                 after = { request, answer ->
                     if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id)
                 },
             ) { writeNow(setting, value) }
-        }
+        } }.also { if (through) queue.afterThrough(watchKeyOf(address), setting.id, it) }
     }
 
     /**

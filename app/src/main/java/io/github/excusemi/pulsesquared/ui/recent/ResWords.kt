@@ -39,7 +39,7 @@ class ResWords(private val context: Context) : Words {
 
     override fun decimal(v: Double): String = String.format(locale, "%.1f", v)
 
-    override fun settingTitle(key: String): String = SettingsCatalog.find(key)?.let { catalog.title(it) } ?: Words.English.settingTitle(key)
+    override fun settingTitle(key: String): String = SettingsCatalog.find(key)?.let { catalog.eventTitle(it) } ?: Words.English.settingTitle(key)
 
     override fun settingValue(key: String, value: Any): String {
         val s: CatalogSetting = SettingsCatalog.find(key) ?: return value.toString()

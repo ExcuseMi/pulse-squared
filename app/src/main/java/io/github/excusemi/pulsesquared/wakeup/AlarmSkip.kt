@@ -72,6 +72,23 @@ object AlarmSkip {
         return SkipStep.Skip(n.instant, woke)
     }
 
+    /**
+     * When to look again ([step]) for a skipped alarm whose time has not come while the phone says asleep since
+     * [asleepSince] (after the wake-up that skipped it): once asleep for [ASLEEP_AGAIN], before the alarm. Null: no
+     * skipped alarm to bring back, not asleep, asleep that long already (this is that look), or too late. The app's own 2 min loop does not run in Doze.
+     */
+    fun recheckAt(now: Instant, marks: List<SkipMark>, asleepSince: Instant?): Instant? {
+        val asleep = asleepSince ?: return null
+        val mark = marks.filter { it.skipped && now.isBefore(it.alarm) && asleep.isAfter(it.upAt) }.minByOrNull { it.alarm } ?: return null
+        // Asleep that long already: this look is the one (no new look until a new asleep).
+        if (!now.isBefore(asleep + ASLEEP_AGAIN)) return null
+        val at = asleep + ASLEEP_AGAIN + RECHECK_SLACK
+        return at.takeIf { it.isBefore(mark.alarm) }
+    }
+
+    /** The look comes this long after [ASLEEP_AGAIN] is reached. */
+    val RECHECK_SLACK: Duration = Duration.ofSeconds(30)
+
     /** [marks] after [s] at [now]: the past ones dropped, at most [KEEP]. */
     fun apply(marks: List<SkipMark>, s: SkipStep, now: Instant): List<SkipMark> {
         val kept = marks.filter { it.alarm.isAfter(now - Duration.ofDays(1)) }

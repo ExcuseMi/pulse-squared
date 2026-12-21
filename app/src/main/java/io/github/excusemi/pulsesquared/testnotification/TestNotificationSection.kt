@@ -27,7 +27,6 @@ import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.notifications.PhoneNotificationDelivery
 import io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner
-import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.RowText
@@ -164,7 +163,8 @@ private fun Field(label: String, value: String, max: Int?, single: Boolean = tru
     OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = single, maxLines = if (single) 1 else 4,
         isError = over,
-        supportingText = if (over) ({ Text(stringResource(R.string.testnotif_too_long), color = Sw.colors.signal) }) else null,
+        // The field's error state is the mark; the words stay in ink.
+        supportingText = if (over) ({ Text(stringResource(R.string.testnotif_too_long), color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
@@ -184,6 +184,11 @@ private fun SendRow(ui: TestNotificationUi, onSend: () -> Unit) {
             Text(line, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp),
                 color = if (ui.result == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
         }
+        // The watch took it: its silent mode (which the app cannot see) is the usual reason nothing was heard or lit.
+        if (ui.result == TestResult.Sent) {
+            Text(stringResource(R.string.silent_mode_test), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp).testTag(TEST_SILENT_TAG))
+        }
     }
 }
 
@@ -199,6 +204,8 @@ private fun resultText(r: TestResult): String = when (r) {
         NotificationSender.Outcome.SENT, null -> R.string.testnotif_why_error
     }))
 }
+
+const val TEST_SILENT_TAG = "testnotif-silent"
 
 /** The test notification's Alert pattern row. */
 const val TEST_PATTERN_TAG = "testnotif-pattern"

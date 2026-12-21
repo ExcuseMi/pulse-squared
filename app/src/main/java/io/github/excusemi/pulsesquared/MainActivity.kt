@@ -29,8 +29,6 @@ import io.github.excusemi.pulsesquared.ui.common.PopupMessageReceiver
 import io.github.excusemi.pulsesquared.utils.BluetoothHelper
 import io.github.excusemi.pulsesquared.utils.CheckPermissions
 import timber.log.Timber
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -40,6 +38,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var pluginHub: io.github.excusemi.pulsesquared.plugins.PluginHub
+
+    @Inject
+    lateinit var sessionManager: io.github.excusemi.pulsesquared.session.SessionManager
 
     /** The plugins' permission requests, one at a time: each answer goes back to the plugin that asked. */
     private val pluginAsks = io.github.excusemi.pulsesquared.plugins.PermissionQueue<io.github.excusemi.pulsesquared.plugins.PluginHub.PermissionRequest>()
@@ -92,6 +93,9 @@ class MainActivity : ComponentActivity() {
         io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
         // Once per intent: not again when the activity is made anew over the same one.
         if (savedInstanceState == null) takeImport(intent)
+        // Started with the watch away: the watch opened last shows on its stored data, not the watch list.
+        if (savedInstanceState == null) io.github.excusemi.pulsesquared.session.OpenedWatch.openAtStart(
+            sessionManager.sessions.value.values.any { it.state.value.phase is io.github.excusemi.pulsesquared.session.SessionPhase.Ready })
 
         val requestBluetoothLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -128,8 +132,7 @@ class MainActivity : ComponentActivity() {
                 onBluetoothEnabled = {},
                 onBluetoothNotEnabled = {
                     AppSnackbar(getString(R.string.bluetooth_is_not_enabled))
-                    Executors.newSingleThreadScheduledExecutor()
-                        .schedule({ finish() }, 3L, TimeUnit.SECONDS)
+                    lifecycleScope.launch { kotlinx.coroutines.delay(3_000L); finish() }
                 }
             )
 
@@ -137,7 +140,7 @@ class MainActivity : ComponentActivity() {
             // The watch drawings' LCD shows the phone's time (screenshots and previews leave it unset: a fixed time).
             CompositionLocalProvider(
                 LocalWatchFeatureManager provides watchFeatureManager,
-                io.github.excusemi.pulsesquared.ui.devices.LocalLcdClock provides java.time.Clock.systemDefaultZone(),
+                io.github.excusemi.pulsesquared.ui.devices.LocalLcdClock provides io.github.excusemi.pulsesquared.ui.devices.PhoneClock,
             ) {
                 PulseSquaredTheme {
                     var isInitialized by remember { mutableStateOf(false) }
@@ -174,20 +177,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setupGlobalExceptionHandler() {
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+    companion object {
+        /** The uncaught-exception handler is installed once per process. */
+        internal val handlerInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
-                Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to log uncaught exception")
-            } finally {
-                defaultHandler?.uncaughtException(thread, throwable)
+        internal fun setupGlobalExceptionHandler() {
+            // Once per process: each new activity wrapped the handler again (the chain grew, every error logged again).
+            if (!handlerInstalled.compareAndSet(false, true)) return
+            val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                try {
+                    Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to log uncaught exception")
+                } finally {
+                    defaultHandler?.uncaughtException(thread, throwable)
+                }
             }
-        }
 
-        Timber.i("Global exception handler installed")
+            Timber.i("Global exception handler installed")
+        }
     }
 }

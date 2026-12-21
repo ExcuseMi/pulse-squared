@@ -88,6 +88,13 @@ object WatchFacts {
     }
 
     /** The settings the app or a plugin wrote: the watch's state now, after the write [causedBy] (where known). */
+    /**
+     * Whether a settings write's result [r] put the values on the watch now: not one kept for the next connection, held
+     * by a busy watch or the quiet night (those are no new value on the watch yet; its next read says what it has).
+     */
+    fun writtenNow(r: io.github.excusemi.pulsesquared.plugin.api.PluginResult<io.github.excusemi.pulsesquared.plugin.api.Delivered>): Boolean =
+        r is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Ok && r.value == io.github.excusemi.pulsesquared.plugin.api.Delivered.NOW
+
     fun settingsWritten(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null): List<Event> =
         settings(watch, values, causedBy, reason) { _, _ -> EventText.Change.WRITE }
 

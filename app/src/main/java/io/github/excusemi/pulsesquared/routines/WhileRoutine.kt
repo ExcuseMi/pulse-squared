@@ -46,6 +46,22 @@ object SettingValue {
     }
 
     /**
+     * Why [raw] is not a value of [s], in English for the log ("not between 2 and 20"); null when it is one (or nothing
+     * is kept). A routine kept before a setting's values narrowed can hold one.
+     */
+    fun problem(s: CatalogSetting, raw: String): String? {
+        if (raw.isEmpty() || raw == LEAVE || decode(s, raw) != null) return null
+        val range = when (val c = s.control) {
+            is Control.Choice -> c.numbers
+            is Control.Stepper -> c.range
+            is Control.Slider -> c.range
+            is Control.Number -> c.range
+            else -> null
+        }
+        return if (range != null && raw.toIntOrNull() != null) "not between ${range.first} and ${range.last}" else "not one of its values"
+    }
+
+    /**
      * The value a row shows for [s] while none is kept, kept as it is shown: off, the first choice, the lowest number,
      * midnight. Never a value shown that is not kept.
      */
@@ -221,8 +237,8 @@ class WhileStore(private val watches: WatchStore) {
                     val o = e.asJsonObject
                     val cases = ValueRulesCodec.decode(o.get("cases").asString, ::decodeValues) ?: return@runCatching null
                     WhileRoutine(o.get("id").asString, o.get("name")?.asString.orEmpty(), o.getAsJsonArray("sets").map { it.asString }, cases,
-                        // Kept without its switch (written before it had one): on, so it keeps working.
-                        o.get("on")?.asBoolean ?: true, o.get("onlyWorn")?.asBoolean ?: true)
+                        // Kept without its switch (hand-made, or written before it had one): off, as new things start.
+                        o.get("on")?.asBoolean ?: false, o.get("onlyWorn")?.asBoolean ?: true)
                 }.getOrNull()
             }.distinctBy { it.id }
         }

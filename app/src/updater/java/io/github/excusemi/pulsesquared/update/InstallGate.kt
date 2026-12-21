@@ -17,10 +17,14 @@ object InstallGate {
     /** Whether the install may start now; true holds the gate until [release] or [MAX_MS]. */
     @Synchronized
     fun tryStart(now: Long = clock()): Boolean {
-        if (since != 0L && now - since in 0 until MAX_MS) return false
+        if (runs(now)) return false
         since = now
         return true
     }
+
+    /** Whether an install holds the gate now (started, no answer yet, within [MAX_MS]). */
+    @Synchronized
+    fun runs(now: Long = clock()): Boolean = since != 0L && now - since in 0 until MAX_MS
 
     /** The install ended (installed, failed, fell back to the system installer): the next tap may start one. */
     @Synchronized

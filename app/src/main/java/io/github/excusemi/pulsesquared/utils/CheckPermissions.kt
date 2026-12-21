@@ -34,9 +34,9 @@ import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.SwButton
 
 /**
- * The permissions asked when the app starts. Only what the watch link cannot work without ([essential]) holds the
- * app back; the others ([optional]: notifications, location from Android 12) are asked with it on the first start
- * and may be denied: the Permissions page and Today's notice show what is missing. Pure.
+ * The permissions asked when the app starts: only what the watch link cannot work without ([essential]), after a
+ * screen that says why. Notifications are asked after the first pairing (Today's Get started), location by the
+ * feature that uses it (tide, last seen, plugins). Pure.
  */
 object StartPermissions {
     /** Bluetooth's own permissions from Android 12; before that a Bluetooth search needs location. */
@@ -44,21 +44,15 @@ object StartPermissions {
         if (sdk >= Build.VERSION_CODES.S) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
         else listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
 
-    fun optional(sdk: Int): List<String> = buildList {
-        if (sdk >= Build.VERSION_CODES.S) {
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            add(Manifest.permission.REQUEST_COMPANION_PROFILE_WATCH)
-        }
-        if (sdk >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-    }
+    /** Granted without a dialog (a normal permission): asked with the essential ones. */
+    fun optional(sdk: Int): List<String> = if (sdk >= Build.VERSION_CODES.S) listOf(Manifest.permission.REQUEST_COMPANION_PROFILE_WATCH) else emptyList()
 
     /** Whether the watch link can work: each essential one allowed (before Android 12: either location). */
     fun linkAllowed(sdk: Int, granted: (String) -> Boolean): Boolean =
         if (sdk >= Build.VERSION_CODES.S) essential(sdk).all(granted) else essential(sdk).any(granted)
 
     /**
-     * What to ask now: nothing once the link can work (an optional one denied is not asked again at each start);
-     * else every essential and optional one still missing, as on the first start.
+     * What to ask now: nothing once the link can work; else every essential and optional one still missing.
      */
     fun toAsk(sdk: Int, granted: (String) -> Boolean): List<String> =
         if (linkAllowed(sdk, granted)) emptyList() else (essential(sdk) + optional(sdk)).filterNot(granted)
@@ -67,7 +61,7 @@ object StartPermissions {
     fun essentialTitle(sdk: Int): Int = if (sdk >= Build.VERSION_CODES.S) R.string.perm_bluetooth else R.string.perm_location
 }
 
-/** Where the start's permissions are: [ASKING] Android's dialogs are up, [DENIED] the link's own were denied. */
+/** Where the start's permissions are: [ASKING] why, with Allow (then Android's dialog), [DENIED] the link's own were denied. */
 enum class StartPermissionPhase { ASKING, READY, DENIED, DENIED_FOR_GOOD }
 
 const val START_PERMISSIONS_TAG = "start-permissions"
@@ -87,8 +81,6 @@ fun CheckPermissions(onPermissionsGranted: @Composable () -> Unit) {
     var phase by rememberSaveable {
         mutableStateOf(if (StartPermissions.linkAllowed(sdk, ::has)) StartPermissionPhase.READY else StartPermissionPhase.ASKING)
     }
-    // Asked once per start: a turned screen does not ask again while Android's dialog is up.
-    var asked by rememberSaveable { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val denied = results.filterValues { !it }.keys.map { it.substringAfterLast('.') }
@@ -101,12 +93,8 @@ fun CheckPermissions(onPermissionsGranted: @Composable () -> Unit) {
             if (phase == StartPermissionPhase.READY) "the app goes on" else "the watch link waits for ${StartPermissions.essential(sdk).joinToString { it.substringAfterLast('.') }}")
     }
 
-    LaunchedEffect(Unit) {
-        if (asked) return@LaunchedEffect
-        asked = true
-        val ask = StartPermissions.toAsk(sdk, ::has)
-        if (ask.isEmpty()) phase = StartPermissionPhase.READY else launcher.launch(ask.toTypedArray())
-    }
+    // Android's dialog only after the screen that says why, on Allow.
+    LaunchedEffect(Unit) { if (StartPermissions.toAsk(sdk, ::has).isEmpty()) phase = StartPermissionPhase.READY }
 
     // Back from Android's settings page with the permission allowed: go on.
     androidx.lifecycle.compose.LifecycleResumeEffect(phase) {
@@ -123,7 +111,7 @@ fun CheckPermissions(onPermissionsGranted: @Composable () -> Unit) {
         StartPermissionsContent(
             phase = phase,
             essential = stringResource(StartPermissions.essentialTitle(sdk)),
-            onAllow = { launcher.launch(StartPermissions.essential(sdk).toTypedArray()) },
+            onAllow = { launcher.launch(StartPermissions.toAsk(sdk, ::has).ifEmpty { StartPermissions.essential(sdk) }.toTypedArray()) },
             onSettings = {
                 AppLog.log(LogSource.App, "Permissions at start: opened the app's page in Android settings")
                 AppPermissions.open(context, AppPermissions.appInfo(context))
@@ -143,6 +131,7 @@ fun StartPermissionsContent(phase: StartPermissionPhase, essential: String, onAl
             Text(stringResource(R.string.start_perm_title), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
             Text(stringResource(R.string.start_perm_text, essential), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
             when (phase) {
+                StartPermissionPhase.ASKING -> SwButton(stringResource(R.string.perm_allow), onAllow, Modifier.testTag("start-perm-allow"), ButtonKind.FILLED)
                 StartPermissionPhase.DENIED -> {
                     Text(stringResource(R.string.start_perm_denied, essential), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
                     SwButton(stringResource(R.string.perm_allow), onAllow, Modifier.testTag("start-perm-allow"), ButtonKind.FILLED)

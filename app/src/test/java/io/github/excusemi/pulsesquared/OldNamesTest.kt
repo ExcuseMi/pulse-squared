@@ -32,7 +32,6 @@ class OldNamesTest {
         ("NOTICE" to "This app is based on G-Shock Smart Sync by Ivo Zivkov") to "licence attribution (Apache 2.0)",
         ("NOTICE" to "(https://github.com/izivkov/CasioGShockSmartSync), licensed under the Apache License 2.0,") to "licence attribution (Apache 2.0)",
         ("README.md" to "started from his [G-Shock Smart Sync](https://github.com/izivkov/CasioGShockSmartSync). Full credits: [NOTICE](NOTICE).") to "credit: the app this one grew from",
-        ("app/src/main/java/io/github/excusemi/pulsesquared/ui/settings/AboutScreen.kt" to "\"G-Shock Smart Sync by Ivo Zivkov\" to \"Apache License 2.0. The app this one grew from: github.com/izivkov/CasioGShockSmartSync\",") to "credit in About: the app this one grew from",
     )
 
     /** Files that may name that app, for pointing owners of other models to it (About > Watches), to the reason. */

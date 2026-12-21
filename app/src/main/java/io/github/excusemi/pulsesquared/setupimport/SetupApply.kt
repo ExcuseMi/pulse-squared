@@ -51,17 +51,33 @@ class SetupApply(
                 }
             }
         } catch (t: Throwable) {
-            undo(SetupUndo(rec.before, placesBefore, emptyList(), plan.watch, routinesBefore))
+            undo(SetupUndo(rec.before, placesBefore, todo, plan.watch, routinesBefore))
             throw t
         }
         return SetupUndo(rec.before.toMap(), placesBefore, todo, plan.watch, routinesBefore)
     }
 
-    /** Puts back what [u] holds. */
+    /**
+     * Puts back what [u] holds. Of the routines only those the import touched go back as they were (gone when it added
+     * them): one made or changed after the import stays.
+     */
     fun undo(u: SetupUndo) {
         kv.putAll(u.keys)
         u.places?.let(places::restore)
-        u.routines?.let { r -> routines?.save(r) }
+        u.routines?.let { before -> routines?.let { st -> st.save(routinesUndone(st.all.value, before, u.done)) } }
+    }
+
+    companion object {
+        /** [now] with the routines [done] touched (their ids and the ones they replaced) as they were in [before]. Pure. */
+        fun routinesUndone(
+            now: List<io.github.excusemi.pulsesquared.routine.model.Routine>, before: List<io.github.excusemi.pulsesquared.routine.model.Routine>, done: List<SetupChange>,
+        ): List<io.github.excusemi.pulsesquared.routine.model.Routine> {
+            val touched = done.filterIsInstance<SetupChange.RoutineChange>().flatMap { listOfNotNull(it.routine.id, it.replaces) }.toSet()
+            val back = before.filter { it.id in touched }.associateBy { it.id }
+            // In place where they still are; the ones the import replaced or that are gone come back at the end.
+            val kept = now.filter { it.id !in touched || it.id in back }.map { back[it.id] ?: it }
+            return kept + back.values.filter { b -> kept.none { it.id == b.id } }
+        }
     }
 
     private fun place(p: Place, isNew: Boolean) {

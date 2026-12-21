@@ -62,6 +62,7 @@ data class TodayCardInfo(val title: String, val line: String)
 internal fun todayCardInfo(id: String, plugins: Map<String, TodayPluginCard>): TodayCardInfo = when (id) {
     TodayCards.STEPS -> TodayCardInfo(stringResource(R.string.steps), stringResource(R.string.today_card_steps_line))
     TodayCards.HEART -> TodayCardInfo(stringResource(R.string.today_heart_rate), stringResource(R.string.today_card_heart_line))
+    TodayCards.BREATHING -> TodayCardInfo(stringResource(R.string.body_breathing), stringResource(R.string.today_card_breathing_line))
     TodayCards.NIGHT -> TodayCardInfo(stringResource(R.string.today_last_night), stringResource(R.string.today_card_night_line))
     TodayCards.DAY -> TodayCardInfo(stringResource(R.string.today_day_title), stringResource(R.string.today_card_day_line))
     TodayCards.WORKOUT -> TodayCardInfo(stringResource(R.string.today_last_workout), stringResource(R.string.today_card_workout_line))

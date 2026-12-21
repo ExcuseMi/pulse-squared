@@ -4,26 +4,19 @@ import androidx.compose.foundation.background
 import io.github.excusemi.pulsesquared.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.github.excusemi.pulsesquared.ui.common.AppTimePicker
@@ -58,29 +51,13 @@ private fun RadioDialog(title: String, options: List<String>, selected: Int, onP
     }
 }
 
-/** Enter a whole number inside [range]; [onConfirm] only gets a valid one. */
-@Composable
-fun NumberDialog(title: String, initial: Int, range: IntRange, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(initial.toString()) }
-    val value = text.toIntOrNull()?.takeIf { it in range }
-    SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { value?.let(onConfirm) }, dismiss = stringResource(R.string.cancel), confirmEnabled = value != null) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it.filter { c -> c.isDigit() }.take(7) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            supportingText = { Text(stringResource(R.string.range_from_to, range.first, range.last)) },
-            isError = value == null,
-        )
-    }
-}
-
-/** Pick a time of day, in 24 or 12 hours as the phone shows it. */
+/** Pick a time of day, in 24 or 12 hours as the phone shows it; [title] says which time ("From", "To"). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun TimeDialog(initialHour: Int, initialMinute: Int, onConfirm: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+fun TimeDialog(initialHour: Int, initialMinute: Int, onConfirm: (Int, Int) -> Unit, onDismiss: () -> Unit, title: String? = null) {
     Dialog(onDismissRequest = onDismiss) {
-        Box(Modifier.background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(16.dp)) {
+        Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(16.dp)) {
+            title?.let { Text(it, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp).testTag(TIME_DIALOG_TITLE_TAG)) }
             AppTimePicker(
                 onConfirm = { state -> onConfirm(state.hour, state.minute) },
                 onDismiss = onDismiss,
@@ -92,3 +69,6 @@ fun TimeDialog(initialHour: Int, initialMinute: Int, onConfirm: (Int, Int) -> Un
         }
     }
 }
+
+/** The title of a [TimeDialog]. */
+const val TIME_DIALOG_TITLE_TAG = "time-dialog-title"

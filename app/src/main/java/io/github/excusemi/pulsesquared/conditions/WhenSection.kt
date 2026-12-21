@@ -106,83 +106,6 @@ data class WhenUi(
     val allowed: Set<ConditionKind>? = null,
 )
 
-@HiltViewModel
-class WhenViewModel @Inject constructor(@param:ApplicationContext private val context: Context) : ViewModel() {
-    private val _ui = MutableStateFlow<WhenUi?>(null)
-    val ui: StateFlow<WhenUi?> = _ui
-    private var feature: WhenFeature? = null
-    private var scope: String? = null
-    private var scopeName: String? = null
-    private var watchOverride: String? = null
-    private var fallback: WhenChoice? = null
-
-    /**
-     * [scope]: one of several rules of [f] (a calendar's id), [name] its name for the log. [watch]: the rule kept under
-     * another watch than the one the app shows (a source the same on all watches: its pseudo watch); while it has none,
-     * the shown watch's own. [fallback]: the choice of a rule never set (a source's default).
-     */
-    fun open(f: WhenFeature, scope: String? = null, name: String? = null, watch: String? = null, fallback: WhenChoice? = null) {
-        if (feature != f || this.scope != scope || watchOverride != watch) { feature = f; this.scope = scope; _ui.value = WhenUi(f) }
-        scopeName = name
-        watchOverride = watch
-        this.fallback = fallback
-        refresh()
-    }
-
-    fun refresh() {
-        val f = feature ?: return
-        viewModelScope.launch { _ui.value = withContext(Dispatchers.IO) { runCatching { read(f) }.getOrNull() } ?: _ui.value }
-    }
-
-    private fun read(f: WhenFeature): WhenUi {
-        val watch = SmartAlarmRunner.watchKey(context)
-        val store = WhenRunner.store(context)
-        val choice = watchOverride?.let { store.saved(it, f, scope) } ?: fallback?.let { store.saved(watch, f, scope) ?: it } ?: store.choice(watch, f, scope)
-        val rule = choice.rule(f)
-        val snapshot = if (rule != null) runCatching { LiveConditions(context, watch).snapshot() }.getOrNull() else null
-        val now = if (choice.on && rule != null && snapshot != null) When.evaluate(rule, snapshot) else null
-        val sources = runCatching { PhoneEventsRuntime.settings(context) }.getOrNull()
-        val off = PHONE_SOURCES.filter { s -> sources?.state(s)?.on != true }
-        val id = WhenRunner.TARGETS[f]
-        val waiting = id?.let { runCatching {
-            EntryPointAccessors.fromApplication(context, SmartAlarmRunner.WatchEntry::class.java).catalog().queue.of(watch)[it]?.value as? Boolean
-        }.getOrNull() }
-        val facts = if (ConditionKind.PROVIDER_FACT !in f.allowed) emptyList() else runCatching {
-            val reg = io.github.excusemi.pulsesquared.providers.core.ProviderRegistry.app
-            FactRows.of(reg.refresh().let { reg.conditions() }, io.github.excusemi.pulsesquared.providers.core.FactStore.app.all.value, choice.rule(f), System.currentTimeMillis())
-        }.getOrDefault(emptyList())
-        return WhenUi(f, choice, SmartAlarmRunner.live != null, store.state(watch, f), now,
-            runCatching { PhonePlaces.of(context).all() }.getOrDefault(emptyList()), off, io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing(),
-            waiting, facts, snapshot)
-    }
-
-    private companion object {
-        val PHONE_SOURCES = listOf(PhoneSource.SLEEP, PhoneSource.DRIVING, PhoneSource.HOME, PhoneSource.DND)
-    }
-
-    fun change(c: WhenChoice) {
-        val f = feature ?: return
-        _ui.value = _ui.value?.copy(choice = c)
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { WhenRunner.choose(context, watchOverride ?: SmartAlarmRunner.watchKey(context), f, c, scope, scopeName, fallback) }
-            refresh()
-            // The check runs on its own: its result a moment later.
-            delay(1_500)
-            refresh()
-        }
-    }
-}
-
-/** The "Automatically" card under a setting a rule may switch (the step reminder ...). */
-@Composable
-fun WhenSection(feature: WhenFeature, scope: String? = null, scopeName: String? = null,
-    watch: String? = null, fallback: WhenChoice? = null, lead: String? = null,
-    viewModel: WhenViewModel = hiltViewModel(key = "when-" + feature.name + (scope?.let { "@$it" } ?: ""))) {
-    LaunchedEffect(feature, scope, watch) { viewModel.open(feature, scope, scopeName, watch, fallback) }
-    val ui by viewModel.ui.collectAsState()
-    ui?.takeIf { it.feature == feature }?.let { WhenContent(it, viewModel::change, lead) }
-}
-
 /** "Off now: not a free day", "On now, sleep not known", or the person's change that holds. */
 @Composable
 internal fun statusText(ui: WhenUi): String? {
@@ -227,11 +150,11 @@ fun conditionText(c: Condition, met: Boolean, places: List<Place>, facts: List<F
             else stringResource(if (fact) r(R.string.when_c_in, R.string.when_n_in) else r(R.string.when_c_not_in, R.string.when_n_not_in), places.firstOrNull { it.id == c.id }?.name ?: stringResource(R.string.when_area_missing))
         is Condition.Away -> stringResource(if (fact) r(R.string.when_c_away, R.string.when_n_away) else r(R.string.when_c_not_away, R.string.when_n_not_away))
         is Condition.Dark -> if (c.offsetMin == 0) stringResource(if (fact) r(R.string.when_c_dark, R.string.when_n_dark) else r(R.string.when_c_not_dark, R.string.when_n_not_dark))
-            else lowerFirst(conditionPhrase(c)).let { if (fact) it else stringResource(R.string.when_c_not_phrase, it) }
+            else lowerFirst(if (fact) conditionPhrase(c) else notPhrase(c))
         is Condition.Dnd -> stringResource(if (fact) r(R.string.when_c_dnd, R.string.when_n_dnd) else r(R.string.when_c_not_dnd, R.string.when_n_not_dnd))
         is Condition.Fact -> factPhrase(c.key, facts.firstOrNull { it.key == c.key }).let { if (short) lowerFirst(it).let { n -> if (fact) n else stringResource(R.string.when_c_not_phrase, n) } else stringResource(if (fact) R.string.when_c_fact else R.string.when_c_not_fact, lowerFirst(it)) }
         is Condition.NightWindow, is Condition.AfterWaking, is Condition.StepGoal, is Condition.NightRead,
-        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> lowerFirst(conditionPhrase(c)).let { if (fact) it else stringResource(R.string.when_c_not_phrase, it) }
+        is Condition.HeartRateHigh, is Condition.NearTidePort, is Condition.SleepLeft -> lowerFirst(if (fact) conditionPhrase(c) else notPhrase(c))
     }
 }
 

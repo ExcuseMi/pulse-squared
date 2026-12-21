@@ -209,15 +209,25 @@ fun interface IcsFetcher {
 
 class IcsFetchError(message: String) : Exception(message)
 
-object UrlIcsFetcher : IcsFetcher {
-    private const val TIMEOUT = 15_000
-
+/**
+ * Fetching over HTTP: [connectMs] to connect, [readMs] per read, and [totalMs] for the whole fetch, checked between
+ * reads (a body that is complete is kept), so a server that trickles its answer ends with `too_slow` instead of
+ * holding the fetch lock for minutes.
+ */
+open class IcsHttpFetcher(
+    private val connectMs: Int = 10_000,
+    private val readMs: Int = 10_000,
+    private val totalMs: Long = 20_000L,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+) : IcsFetcher {
     override fun fetch(url: String): String = (fetchIf(url, null) as IcsResult.Body).text
 
     override fun fetchIf(url: String, kept: IcsValidators?): IcsResult {
+        val deadline = now() + totalMs
+        fun inTime() { if (now() > deadline) throw IcsFetchError("too_slow") }
         val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: Exception) { throw IcsFetchError("not_an_address") }
         try {
-            c.connectTimeout = TIMEOUT; c.readTimeout = TIMEOUT
+            c.connectTimeout = connectMs; c.readTimeout = readMs
             c.setRequestProperty("User-Agent", "Pulse Squared"); c.setRequestProperty("Accept", "text/calendar, text/plain, */*")
             kept?.etag?.let { c.setRequestProperty("If-None-Match", it) }
             kept?.lastModified?.let { c.setRequestProperty("If-Modified-Since", it) }
@@ -234,6 +244,9 @@ object UrlIcsFetcher : IcsFetcher {
                     if (n < 0) break
                     out.write(buf, 0, n)
                     if (out.size() > Ics.MAX_BYTES) throw IcsFetchError("too_large")
+                    // A body that is complete (its end of stream, or its declared length) is kept past the deadline.
+                    if (declared >= 0 && out.size() >= declared) break
+                    inTime()
                 }
             }
             val text = out.toString(Charsets.UTF_8)
@@ -243,6 +256,8 @@ object UrlIcsFetcher : IcsFetcher {
         } catch (e: java.io.IOException) { throw IcsFetchError("offline") } finally { c.disconnect() }
     }
 }
+
+object UrlIcsFetcher : IcsHttpFetcher()
 
 /**
  * The calendars shared with plugins: the phone calendars the person switched on and the ICS links, with the links
@@ -262,7 +277,7 @@ class CalendarHub(
 ) : SharedCalendars {
     private val parsed = mutableMapOf<String, Pair<String, IcsFeed>>()
 
-    /** One fetch at a time: a second [refreshDue] waits for the first and then finds its links fetched. */
+    /** One fetch at a time: a forced [refreshDue] waits for the running one, a due one skips while one runs. */
     private val fetching = java.util.concurrent.locks.ReentrantLock()
     private val settings = Any()
 
@@ -274,6 +289,9 @@ class CalendarHub(
 
     /** The last "unused" state said in the App log (a line when it changes, not at every wake-up). */
     @Volatile private var saidUnused = false
+
+    /** The fetch lines go under the runtime's tag; they name the link, never its address (it may hold a token). */
+    private val log get() = Timber.tag(JsRuntimePlugin.RUNTIME_ID)
 
     fun hasPhonePermission(): Boolean = phone.hasPermission()
 
@@ -337,28 +355,30 @@ class CalendarHub(
         fetching.lock()
         try {
             val url = link.url
+            val started = clock()
+            fun took() = " (${clock() - started} ms)"
             // The App log names the link and its result, never its address (it may hold a token).
-            if (url == null) { store.fetched(link.id, clock(), null, "address_missing"); Timber.w(CalendarNotes.notFetched(link.name, "address_missing")) }
+            if (url == null) { store.fetched(link.id, clock(), null, "address_missing"); log.w(CalendarNotes.notFetched(link.name, "address_missing")) }
             else try {
                 // Conditional only while the copy is kept (on disk or in memory): without it the whole body is needed.
                 val kept = IcsValidators(link.etag, link.lastModified).takeIf { (it.etag != null || it.lastModified != null) && store.body(link.id) != null }
                 when (val r = fetcher.fetchIf(url, kept)) {
                     IcsResult.NotModified -> {
                         store.fetched(link.id, clock(), null, null)
-                        Timber.i(CalendarNotes.unchanged(link.name))
+                        log.i(CalendarNotes.unchanged(link.name) + took())
                     }
                     is IcsResult.Body -> {
                         store.fetched(link.id, clock(), r.text, null, r.etag, r.lastModified)
                         val count = runCatching { feed(link.id, zone())?.size ?: 0 }
-                        Timber.i(CalendarNotes.fetched(link.name, count.getOrNull(), count.exceptionOrNull()?.javaClass?.simpleName))
+                        log.i(CalendarNotes.fetched(link.name, count.getOrNull(), count.exceptionOrNull()?.javaClass?.simpleName) + took())
                     }
                 }
             } catch (e: IcsFetchError) {
                 store.fetched(link.id, clock(), null, e.message ?: "failed")
-                Timber.w(CalendarNotes.notFetched(link.name, e.message ?: "failed"))
+                log.w(CalendarNotes.notFetched(link.name, e.message ?: "failed") + took())
             } catch (e: Exception) {
                 store.fetched(link.id, clock(), null, "failed")
-                Timber.w(CalendarNotes.notFetched(link.name, "failed: ${e.javaClass.simpleName}"))
+                log.w(CalendarNotes.notFetched(link.name, "failed: ${e.javaClass.simpleName}") + took())
             }
         } finally {
             fetching.unlock()
@@ -366,15 +386,19 @@ class CalendarHub(
         onChange()
     }
 
-    /** Fetches the links not fetched for [REFRESH_MS] while something uses them ([inUse]; [force]: always); true when there are any links. */
+    /**
+     * Fetches the links not fetched for [REFRESH_MS] while something uses them ([inUse]; [force]: always); true when
+     * there are any links. A due refresh while a fetch runs returns at once: that fetch brings the links up to date.
+     */
     fun refreshDue(force: Boolean = false): Boolean {
-        fetching.lock()
+        if (force) fetching.lock()
+        else if (!fetching.tryLock()) { log.i(CalendarNotes.BUSY); return store.links().isNotEmpty() }
         try {
             // Read under the lock: what a refresh before this one fetched is not due any more.
             val links = store.links()
             if (!force && links.isNotEmpty()) {
                 val unused = !runCatching { inUse() }.getOrDefault(true)
-                if (unused != saidUnused) { saidUnused = unused; if (unused) Timber.i(CalendarNotes.UNUSED) }
+                if (unused != saidUnused) { saidUnused = unused; if (unused) log.i(CalendarNotes.UNUSED) }
                 if (unused) return true
             }
             links.filter { force || it.fetchedAt == null || clock() - it.fetchedAt >= REFRESH_MS || (it.error != null && clock() - it.fetchedAt >= RETRY_MS) }.forEach(::refresh)
@@ -557,6 +581,8 @@ object CalendarNotes {
     fun unchanged(name: String) = "Calendar link $name: unchanged (304)"
 
     const val UNUSED = "Calendar links: not fetched, no feature or plugin uses calendars"
+
+    const val BUSY = "Calendar links: a fetch is under way, not started again"
 
     /** [holiday]: why the held ones are held (null: none held). */
     fun due(plugin: String, due: Int, held: Int, holiday: Boolean?): String =

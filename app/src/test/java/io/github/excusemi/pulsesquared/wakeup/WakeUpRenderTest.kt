@@ -1,0 +1,152 @@
+package io.github.excusemi.pulsesquared.wakeup
+
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.test.core.app.ApplicationProvider
+import java.time.Duration
+import java.time.Instant
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * Review 12-18: [WakeUpService]'s render wiring. Each transition that needs the person (the first ring, the loud ring,
+ * the ring after a snooze, "Still in bed?", a heavy sleeper's next stretch, "Are you awake?") reaches the foreground
+ * under a new id, so Android opens its full screen; updates inside a phase keep the id.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class WakeUpRenderTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val manager get() = shadowOf(context.getSystemService(NotificationManager::class.java))
+    private var kept = Wake()
+    private lateinit var controller: WakeUpController
+    private val now = Instant.now()
+    private val alarm = now - Duration.ofMinutes(30)
+    private fun at(min: Long) = alarm + Duration.ofMinutes(min)
+
+    private val noPort = object : WakeUpController.Port {
+        override fun keepRunning() = Unit
+        override fun snoozeAlarm(at: Instant?) = Unit
+        override fun backupAlarm(at: Instant?) = Unit
+        override fun record(r: WakeUpRecord) = Unit
+        override fun capped(alarm: Instant) = Unit
+        override fun missed(alarm: Instant) = Unit
+        override fun replan() = Unit
+    }
+
+    private fun shared(c: WakeUpController?) =
+        WakeUpRuntime::class.java.getDeclaredField("shared").apply { isAccessible = true }.set(null, c)
+
+    @Before fun setUp() {
+        context.getSharedPreferences("wake_up", Context.MODE_PRIVATE).edit().clear().commit()
+        PageHold.current = PageHold()
+        controller = WakeUpController(noPort, object : WakeUpController.Memory {
+            override fun load() = kept
+            override fun save(w: Wake) { kept = w }
+        }, machine = { WakeUpMachine(snoozes = 1) { WakeUpProof.Sum(20, 22) } })
+        shared(controller)
+    }
+
+    @After fun tearDown() { shared(null); PageHold.current = PageHold() }
+
+    private fun service(first: WakeState): WakeUpService {
+        kept = Wake(first)
+        controller.reload()
+        val s = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
+            .create().startCommand(0, 1).get()
+        ShadowLooper.idleMainLooper()
+        return s
+    }
+
+    /** The service renders [s]; the id its foreground notification is under, the only one of the service showing. */
+    private fun render(service: WakeUpService, s: WakeState): Int {
+        kept = Wake(s)
+        controller.reload()
+        ShadowLooper.idleMainLooper()
+        val id = shadowOf(service).lastForegroundNotificationId
+        assertEquals(listOf(id), manager.activeNotifications.map { it.id }.filter { it == WakeUpNotifications.ID_SERVICE || it == WakeUpNotifications.ID_ATTENTION })
+        return id
+    }
+
+    private fun assertNew(before: Int, after: Int, what: String) {
+        assertNotEquals("$what is a new post", before, after)
+        val n = manager.getNotification(after)
+        assertNotNull("$what opens full screen", n.fullScreenIntent)
+    }
+
+    @Test fun eachPhaseThatNeedsThePersonIsANewId() {
+        // The window, then the watch buzzing: quiet, one id.
+        val service = service(WakeState.Early(now + Duration.ofMinutes(10)))
+        val quiet = shadowOf(service).lastForegroundNotificationId
+        val buzz = render(service, WakeState.Buzzing(alarm, at(0), phone = true))
+        assertEquals(quiet, buzz)
+
+        // Not awake: the loud ring.
+        val loud = WakeState.Ringing(alarm, at(5), WakeUpProof.Sum(20, 22), snoozesLeft = 0, loud = true)
+        val loudId = render(service, loud)
+        assertNew(buzz, loudId, "the loud ring")
+        // A wrong sum shown: an update inside the phase keeps the id.
+        assertEquals(loudId, render(service, loud.copy(proof = WakeUpProof.Sum(20, 22, wrong = true))))
+
+        // A heavy sleeper's next stretch.
+        val stretch = render(service, loud.copy(since = at(15), stretch = 1))
+        assertNew(loudId, stretch, "the next stretch")
+
+        // Stopped: the awake check, quiet, then "Are you awake?".
+        val check = WakeState.AwakeCheck(alarm, at(16), at(76), at(16))
+        assertEquals(stretch, render(service, check))
+        val askId = render(service, check.copy(asked = at(21)))
+        assertNew(stretch, askId, "the question")
+
+        // Stopped again, the check after it, then "Still in bed?".
+        val checking = render(service, WakeState.Checking(alarm, at(23), at(23)))
+        assertEquals(askId, checking)
+        val still = WakeState.Ringing(alarm, at(28), WakeUpProof.Sum(20, 22), snoozesLeft = 0, stillInBed = true, reRings = 1)
+        val stillId = render(service, still)
+        assertNew(checking, stillId, "Still in bed?")
+        assertEquals(stillId, render(service, still.copy(proof = WakeUpProof.Sum(20, 22, wrong = true))))
+    }
+
+    @Test fun ringingAndTheQuestionAreShownAtOnce() {
+        // Android 12+ may hold a new foreground notification back up to 10 s without it.
+        val ring = WakeState.Ringing(alarm, at(0), WakeUpProof.Sum(20, 22), snoozesLeft = 1)
+        assertEquals(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE,
+            WakeUpNotifications.ringingBuilder(context, ring, WakeUpNotifications.RINGING).foregroundServiceBehavior)
+        assertEquals(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE,
+            WakeUpNotifications.ringingBuilder(context, ring.copy(stillInBed = true), WakeUpNotifications.RINGING).foregroundServiceBehavior)
+        val ask = WakeState.AwakeCheck(alarm, at(1), at(61), at(1), asked = at(6))
+        assertEquals(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE, WakeUpNotifications.askBuilder(context, ask, at(6)).foregroundServiceBehavior)
+    }
+
+    @Test fun theFirstRingAndTheRingAfterASnoozeAreNewPosts() {
+        val service = service(WakeState.Early(now + Duration.ofMinutes(10)))
+        val quiet = shadowOf(service).lastForegroundNotificationId
+        val first = render(service, WakeState.Ringing(alarm, at(0), WakeUpProof.Sum(20, 22), snoozesLeft = 1))
+        assertNew(quiet, first, "the first ring")
+        // Snoozed: the service leaves the foreground with its notification and stops.
+        kept = Wake(WakeState.Snoozed(alarm, at(9), 0))
+        controller.reload()
+        ShadowLooper.idleMainLooper()
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertTrue(manager.activeNotifications.none { it.id == WakeUpNotifications.ID_SERVICE || it.id == WakeUpNotifications.ID_ATTENTION })
+        service.onDestroy()
+        // The ring after the snooze starts the service again: a new post, full screen.
+        val next = service(WakeState.Ringing(alarm, at(9), WakeUpProof.Sum(20, 22), snoozesLeft = 0))
+        val id = shadowOf(next).lastForegroundNotificationId
+        assertNotNull(manager.getNotification(id).fullScreenIntent)
+        assertEquals(WakeUpNotifications.ID_ATTENTION, id)
+    }
+}

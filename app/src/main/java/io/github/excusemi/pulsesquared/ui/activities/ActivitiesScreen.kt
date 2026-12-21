@@ -3,7 +3,9 @@ package io.github.excusemi.pulsesquared.ui.activities
 import io.github.excusemi.pulsesquared.ui.recent.recentWords
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,6 +81,8 @@ fun ActivitiesScreen(actions: @Composable RowScope.() -> Unit, onWatch: (() -> U
     onOpenPlugin: ((String) -> Unit)? = null) {
     val vm: WorkoutsViewModel = hiltViewModel()
     val ui by vm.ui.collectAsState()
+    // The app kept alive for days: "This month" and "last 30 days" follow the date when the tab shows again.
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.resumed(); onPauseOrDispose { } }
     val miles by AppUnits.miles.collectAsState()
     if (ui.selected != null) BackHandler { vm.events.onSelect(null) }
     else if (ui.selection != null) BackHandler { vm.events.onCloseSelection() }
@@ -86,6 +90,7 @@ fun ActivitiesScreen(actions: @Composable RowScope.() -> Unit, onWatch: (() -> U
     val context = androidx.compose.ui.platform.LocalContext.current
     // Pull to refresh reads the watch as Today does: the read brings new workouts first, then the day's data.
     val health: io.github.excusemi.pulsesquared.ui.health.HealthViewModel = hiltViewModel()
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(health.reads)
     val hs by health.state.collectAsState()
     // The workout that runs now with the phone's GPS: followed only while this tab shows (and the app is in front).
     val live by remember { io.github.excusemi.pulsesquared.runlocation.LiveWorkout.snapshots() }.collectAsStateWithLifecycle(null)
@@ -174,7 +179,7 @@ fun ActivitiesContent(
         if (!ui.loaded) {
             io.github.excusemi.pulsesquared.ui.design.StoredLoadLine(true)
         } else if (ui.workouts.isEmpty()) {
-            SwCard { EmptyLine(stringResource(R.string.activities_no_workouts_yet)) }
+            io.github.excusemi.pulsesquared.ui.design.EmptyCard(Icons.Filled.DirectionsRun, stringResource(R.string.activities_no_workouts_yet))
         } else {
             WorkoutsTab(ui, events, miles, marks, shareSheet = actionSheet && ui.selection == null, live = liveCard)
             WorkoutRecordsCard(ui.workouts, miles, ui.zone) { events.onSelect(it) }
@@ -366,6 +371,11 @@ private fun WorkoutDetailContent(d: WorkoutDetail, ui: WorkoutsUi, miles: Boolea
         ui.uploadNote?.let { UploadNoteLine(it) }
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         WorkoutHeader(w, ui, miles, sent)
+        // A sport whose record layout is not known (treadmill, motion sensor): read with its running or walking layout.
+        if (org.avmedia.gshockapi.io.WorkoutSportFamily.isInferred(w.sport)) {
+            Text(stringResource(R.string.workout_values_may_be_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().testTag(WORKOUT_GUESSED_TAG))
+        }
         // Against the other workouts of its own sport: its place, its pace against the usual, a bar per figure.
         WorkoutCompareCard(w, ui.workouts, miles)
         // The newest of the runs on which the watch's distance kept differing from GPS: the hint to reset the stride.
@@ -379,7 +389,7 @@ private fun WorkoutDetailContent(d: WorkoutDetail, ui: WorkoutsUi, miles: Boolea
         val zoneChanges by io.github.excusemi.pulsesquared.zones.ZoneStore.changed.collectAsState()
         val fromWatch = remember(w) { w.hrHighestSet?.let { io.github.excusemi.pulsesquared.zones.HeartZones.zones(it, io.github.excusemi.pulsesquared.zones.MaxSource.WATCH, io.github.excusemi.pulsesquared.zones.ZoneMethod.PERCENT_MAX, null) } }
         val zones by androidx.compose.runtime.produceState(fromWatch, w, zoneChanges) {
-            value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(zoneContext).zones(zoneContext) }.getOrNull() ?: fromWatch
+            value = runCatching { io.github.excusemi.pulsesquared.zones.ZoneStore(zoneContext).zones(zoneContext, io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(zoneContext)) }.getOrNull() ?: fromWatch
         }
         val ranges = io.github.excusemi.pulsesquared.history.WorkoutStats.heartRanges(d.samples, zones)
         // Heart rate and pace (speed on a bike) over the workout's own time; a pause or a hole is not drawn, each lap's end is a faint line,
@@ -391,9 +401,10 @@ private fun WorkoutDetailContent(d: WorkoutDetail, ui: WorkoutsUi, miles: Boolea
             if (chart != null && chart.pauses.isNotEmpty()) Text(stringResource(R.string.activities_pause_bands), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val pausedLabel = stringResource(R.string.activities_live_paused)
-        // Pinch zooms the time axis; the heart rate and pace (speed) charts share one window, so both show the same minutes.
+        // Pinch zooms the time axis; the heart rate, pace (speed) and cadence charts share one window, so all show the same minutes.
         val hrZoom = io.github.excusemi.pulsesquared.ui.health.history.rememberChartZoom(w.startMs, w.sport)
         val paceZoom = remember(hrZoom) { hrZoom.linked() }
+        val cadenceZoom = remember(hrZoom) { hrZoom.linked() }
         val zoomLabels: ((IntRange) -> List<String?>)? = chart?.let { c -> { view -> ChartLabels.elapsed(c.elapsed, view) } }
         if (hasHr || ranges != null) {
             SwCard {
@@ -408,14 +419,16 @@ private fun WorkoutDetailContent(d: WorkoutDetail, ui: WorkoutsUi, miles: Boolea
         val moved = WorkoutText.hasDistance(w)
         val unit = io.github.excusemi.pulsesquared.utils.Distance.unit(miles)
         val perUnit = if (miles) io.github.excusemi.pulsesquared.utils.Distance.KM_PER_MILE.toFloat() else 1f
-        if (chart != null && moved && !WorkoutChartModel.showsPace(w.sport) && chart.speed.any { it != null }) {
+        val speedShown = chart != null && moved && !WorkoutChartModel.showsPace(w.sport) && chart.speed.any { it != null }
+        val paceShown = !speedShown && chart != null && moved && chart.pace.any { it != null }
+        if (speedShown && chart != null) {
             SwCard {
                 SectionLabel(stringResource(R.string.activities_speed), dot = Sw.colors.steps)
                 HistoryChart(listOf(ChartSeries(chart.speed.map { it?.div(perUnit) }, Sw.colors.steps)), ChartKind.LINES, ChartAxes(io.github.excusemi.pulsesquared.utils.Distance.speedUnit(miles, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), ChartLabels.elapsed(chart.elapsed)),
                     grid = grid, gapColor = grid, dots = false, vLines = chart.lapMarks, spans = chart.pauses, spanLabel = pausedLabel, zoom = paceZoom, zoomLabels = zoomLabels)
                 if (!hasHr) lapNote()
             }
-        } else if (chart != null && moved && chart.pace.any { it != null }) {
+        } else if (paceShown && chart != null) {
             SwCard {
                 SectionLabel(stringResource(R.string.activities_pace), dot = Sw.colors.steps)
                 HistoryChart(
@@ -426,23 +439,20 @@ private fun WorkoutDetailContent(d: WorkoutDetail, ui: WorkoutsUi, miles: Boolea
                 if (!hasHr) lapNote()
             }
         }
-        if (d.laps.isNotEmpty()) {
-            var allLaps by androidx.compose.runtime.saveable.rememberSaveable(w.startMs, w.sport) { androidx.compose.runtime.mutableStateOf(false) }
+        // Cadence over the workout, as the watch recorded it per sample; none when it recorded no cadence.
+        if (chart != null && chart.cadence.any { it != null }) {
             SwCard {
-                SectionLabel(stringResource(R.string.activities_laps))
-                val fastest = io.github.excusemi.pulsesquared.history.WorkoutStats.fastestLap(d.laps)
-                (if (allLaps) d.laps else d.laps.take(LAPS_SHOWN)).forEach { l ->
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(if (l.manual) stringResource(R.string.activities_lap_manual, l.idx + 1) else "${l.idx + 1}", style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(0.3f))
-                        Text(WorkoutText.lapLine(l, miles, recentWords()).let { if (l.idx == fastest) stringResource(R.string.stats_lap_fastest, it) else it }, style = SwType.value, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    }
-                }
+                SectionLabel(stringResource(R.string.workout_cadence), dot = Sw.colors.steps)
+                HistoryChart(listOf(ChartSeries(chart.cadence, Sw.colors.steps)), ChartKind.LINES, ChartAxes("spm", ChartLabels.elapsed(chart.elapsed)),
+                    grid = grid, gapColor = grid, dots = false, vLines = chart.lapMarks, spans = chart.pauses, spanLabel = pausedLabel, zoom = cadenceZoom, zoomLabels = zoomLabels,
+                    modifier = Modifier.testTag(WORKOUT_CADENCE_CHART_TAG))
+                // The lap and pause note once: under the first chart that has the lines.
+                if (!hasHr && !speedShown && !paceShown) lapNote()
             }
-            if (!allLaps && d.laps.size > LAPS_SHOWN) GroupCard(rows = listOf {
-                SwListRow(pluralStringResource(R.plurals.activities_all_laps, d.laps.size, d.laps.size), onClick = { allLaps = true }, modifier = Modifier.testTag(WORKOUT_ALL_LAPS_TAG))
-            })
         }
+        LapsCard(w, d.laps, stringResource(R.string.activities_laps), WORKOUT_ALL_LAPS_TAG, miles, fastestMark = true, allText = R.plurals.activities_all_laps)
+        // A walking workout's one-minute laps, shown as its laps are.
+        LapsCard(w, d.minuteLaps, stringResource(R.string.activities_minute_laps), WORKOUT_ALL_MINUTE_LAPS_TAG, miles, fastestMark = false, allText = R.plurals.activities_all_minute_laps)
         // The rest of the figures, said once: the basic ones, then the watch's own scores with what they mean behind the info mark.
         val words = recentWords()
         val kj = io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow()
@@ -512,7 +522,47 @@ internal fun WorkoutFigures(w: WorkoutRow, miles: Boolean, style: androidx.compo
 
 const val LAPS_SHOWN = 6
 const val WORKOUT_ALL_LAPS_TAG = "workout-all-laps"
+const val WORKOUT_ALL_MINUTE_LAPS_TAG = "workout-all-minute-laps"
+const val WORKOUT_GUESSED_TAG = "workout-guessed"
 const val WORKOUT_MORE_TAG = "workout-more"
 const val WORKOUT_ABOUT_TAG = "workout-about"
 const val WORKOUT_SHARE_TAG = "workout-share"
 const val WORKOUT_HR_CHART_TAG = "workout-hr-chart"
+const val WORKOUT_CADENCE_CHART_TAG = "workout-cadence-chart"
+
+/**
+ * A list of laps ([laps], numbered from 0): the first [LAPS_SHOWN], then a row ([allText] with the count of this list only)
+ * that opens all of them in place. Nothing without laps.
+ */
+@Composable
+private fun LapsCard(w: WorkoutRow, laps: List<io.github.excusemi.pulsesquared.history.WorkoutLapRow>, title: String, allTag: String, miles: Boolean, fastestMark: Boolean,
+    @androidx.annotation.PluralsRes allText: Int) {
+    if (laps.isEmpty()) return
+    var allLaps by androidx.compose.runtime.saveable.rememberSaveable(w.startMs, w.sport, title) { androidx.compose.runtime.mutableStateOf(false) }
+    SwCard {
+        SectionLabel(title)
+        val fastest = if (fastestMark) io.github.excusemi.pulsesquared.history.WorkoutStats.fastestLap(laps) else null
+        // A tap on a lap shows its other values under it (one lap at a time); a lap without any is not tappable.
+        var open by androidx.compose.runtime.saveable.rememberSaveable(w.startMs, w.sport, title) { androidx.compose.runtime.mutableStateOf(-1) }
+        val words = recentWords()
+        (if (allLaps) laps else laps.take(LAPS_SHOWN)).forEach { l ->
+            val more = WorkoutText.lapMore(l, miles, words)
+            Column(Modifier.fillMaxWidth().then(if (more.isEmpty()) Modifier else Modifier.clickable(onClickLabel = stringResource(R.string.activities_lap_details)) {
+                open = if (open == l.idx) -1 else l.idx
+            }).testTag("workout-lap-${l.idx}")) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(if (l.manual) stringResource(R.string.activities_lap_manual, l.idx + 1) else "${l.idx + 1}", style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(0.3f))
+                    Text(WorkoutText.lapLine(l, miles, words).let { if (l.idx == fastest) stringResource(R.string.stats_lap_fastest, it) else it }, style = SwType.value, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+                if (open == l.idx && more.isNotEmpty()) Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(0.3f))
+                    Text(more, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f).testTag("workout-lap-more"))
+                }
+            }
+        }
+    }
+    if (!allLaps && laps.size > LAPS_SHOWN) GroupCard(rows = listOf {
+        SwListRow(pluralStringResource(allText, laps.size, laps.size), onClick = { allLaps = true }, modifier = Modifier.testTag(allTag))
+    })
+}

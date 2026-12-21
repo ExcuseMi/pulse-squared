@@ -16,6 +16,8 @@ data class WorkoutChartData(
     val lapMarks: List<Float>,
     /** The spans the workout was paused, as shares (0 to 1) of the time axis, from the workout's own pause data ([WorkoutChartModel.pauses]). */
     val pauses: List<ClosedFloatingPointRange<Float>> = emptyList(),
+    /** The cadence of the samples, steps per minute; empty or all null when the watch recorded none. */
+    val cadence: List<Float?> = emptyList(),
 ) {
     /** The elapsed seconds each slot stands for (its start; the last one the workout's end), for the labels of the time axis. */
     val elapsed: List<Int> get() = List(bins) { i -> if (i == bins - 1) totalSec else Math.round(i.toFloat() * totalSec / bins) }
@@ -73,7 +75,7 @@ object WorkoutChartModel {
         }
         val paused = pauses(timed, activeSec)
         return WorkoutChartData(total, bins, hr, pace, speed, lapMarks(laps, total, paused),
-            paused.map { (it.first.toFloat() / total).coerceIn(0f, 1f)..(it.last.toFloat() / total).coerceIn(0f, 1f) })
+            paused.map { (it.first.toFloat() / total).coerceIn(0f, 1f)..(it.last.toFloat() / total).coerceIn(0f, 1f) }, mean { it.cadence })
     }
 
     /** Pauses closer together than this are one (a few samples between two pauses are the watch waking up, not a walk). */

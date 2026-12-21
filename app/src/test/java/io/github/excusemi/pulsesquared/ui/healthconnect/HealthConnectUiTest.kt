@@ -154,7 +154,7 @@ class HealthConnectUiTest {
 
     @Test fun theFirstRunStepIsDoneWhenOn() {
         show { FirstRunContent(profileDone = true, appsDone = true, healthConnectDone = true) }
-        rule.onNodeWithText("On: new data goes to Health Connect").assertExists()
+        rule.onNodeWithText("On: data goes to Health Connect").assertExists()
         rule.onNodeWithText("Done").assertExists()
     }
 

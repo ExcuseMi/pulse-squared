@@ -166,4 +166,14 @@ class WatchDecodersTest {
         assertEquals(29, v["watch.temperature"])
         assertEquals(0, rawAsked.get())
     }
+
+    // An emptied slot answers with no name; no answer (or another frame) is not taken for one.
+    @Test fun anEmptiedWorldCitySlotIsToldFromNoAnswer() {
+        assertTrue(WatchDecoders.worldCityAnswered(garbage, 1))
+        assertNull(WatchDecoders.worldCityName(garbage, 1))
+        assertTrue(WatchDecoders.worldCityAnswered(brussels, 0))
+        assertFalse(WatchDecoders.worldCityAnswered(brussels, 1))
+        assertFalse(WatchDecoders.worldCityAnswered(null, 1))
+        assertFalse(WatchDecoders.worldCityAnswered("0x1D 01 02", 1))
+    }
 }

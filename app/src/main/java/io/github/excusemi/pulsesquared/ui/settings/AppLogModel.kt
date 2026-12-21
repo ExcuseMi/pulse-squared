@@ -28,6 +28,9 @@ class AppLogModel(private val read: () -> List<String> = ::ownLines) {
         parsed = out
     }
 
+    /** The sources that have lines: only those get a filter. */
+    fun sources(): Set<LogSource> = parsed.mapNotNullTo(HashSet()) { it.line.source }
+
     /** The first [limit] lines that pass [filter] (null = all sources) and [showRaw]. */
     fun page(filter: LogSource?, showRaw: Boolean, limit: Int): List<ShownLine> {
         val out = ArrayList<ShownLine>(minOf(limit, parsed.size))
@@ -53,8 +56,12 @@ class AppLogModel(private val read: () -> List<String> = ::ownLines) {
             store: io.github.excusemi.pulsesquared.log.NumberedLog? = io.github.excusemi.pulsesquared.log.LogStore.current,
             logcat: () -> List<String> = { io.github.excusemi.pulsesquared.log.Logcat.read() },
             crashes: () -> List<String> = { io.github.excusemi.pulsesquared.log.CrashLog.lines() },
+            recent: () -> List<String> = { AppLog.recentLines() },
         ): List<String> {
-            val lines = store?.since(0)?.map { it.text } ?: logcat().ifEmpty { AppLog.recentLines() }
+            // Logcat's buffer is shared: other lines (a library's, Android's) can fill it so that none of ours is left.
+            // Then the last lines in memory, not an empty log.
+            val lines = store?.since(0)?.map { it.text }
+                ?: logcat().filter { io.github.excusemi.pulsesquared.log.Logcat.parse(it)?.source != null }.ifEmpty { recent() }
             val kept = crashes().let { c -> if (store == null || c.isEmpty()) c else lines.toHashSet().let { have -> c.filter { it !in have } } }
             return io.github.excusemi.pulsesquared.log.CrashLog.merge(lines, kept)
         }

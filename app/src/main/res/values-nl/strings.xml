@@ -15,6 +15,8 @@
     <string name="disconnected_due_to_inactivity">Verbinding verbroken wegens inactiviteit.</string>
     <string name="link_reconnecting">Opnieuw verbinden met het horloge…</string>
     <string name="link_lost">Horloge niet meer verbonden</string>
+    <string name="find_phone_stop">Stop het bellen</string>
+    <string name="find_phone_stopped">Gestopt. De telefoon belt niet meer.</string>
     <string name="when_found_lift_phone_to_stop_ringing">Gevonden? Til de telefoon op om het bellen te stoppen</string>
     <string name="unable_to_get_default_sound_uri">Kan het standaardgeluid niet vinden</string>
     <string name="sorry_your_device_does_not_support_bluetooth_exiting">Sorry, dit toestel heeft geen Bluetooth. De app sluit…</string>
@@ -38,11 +40,24 @@
     <string name="value_missing">%1$s: nog niet gemeten</string>
     <string name="no_value_yet">Nog niet gemeten</string>
     <string name="how_question">Hoe?</string>
+    <string name="why_question">Waarom?</string>
     <string name="this_value">Deze waarde</string>
     <string name="open_setting">%1$s openen</string>
     <string name="off">Uit</string>
     <string name="minutes_short">%1$d min</string>
     <string name="minutes_field">Minuten</string>
+    <string name="minutes_hours_field">Uren</string>
+    <string name="minutes_unit_h">u</string>
+    <string name="minutes_unit_min">min</string>
+    <string name="minutes_err_hours">Uren 0 tot 23</string>
+    <string name="minutes_err_minutes">Minuten 0 tot 59</string>
+    <string name="minutes_days_field">Dagen</string>
+    <string name="minutes_unit_d">d</string>
+    <plurals name="minutes_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagen</item>
+    </plurals>
+    <string name="range_text">%1$s tot %2$s</string>
     <string name="minutes_add">Toevoegen</string>
     <string name="minutes_other">Anders</string>
     <string name="minutes_remove">%1$s verwijderen</string>
@@ -72,7 +87,7 @@
     <string name="plugins">Plug-ins</string>
     <string name="plugins_on">%1$d aan</string>
     <string name="phone_events">Plaatsen en telefoon</string>
-    <string name="phone_events_line">Thuis en gebieden, rijden, slapen, Niet storen, opladen</string>
+    <string name="phone_events_line">Thuis en plaatsen, rijden, slapen, Niet storen, opladen</string>
     <string name="about">Over</string>
     <plurals name="background_read_every">
         <item quantity="one">Elke minuut zolang het horloge verbonden is. Nieuwe gegevens worden in de app bewaard en gedeeld met je koppelingen.</item>
@@ -84,13 +99,13 @@
     <string name="catalog_cat_watch_subtitle">Licht, eenheden en tijd</string>
     <string name="catalog_sec_watch_light_title">Licht</string>
     <string name="catalog_set_auto_light_title">Automatisch licht</string>
-    <string name="catalog_set_auto_light_subtitle">Licht aan als je het horloge naar je toe draait</string>
+    <string name="catalog_set_auto_light_subtitle">Licht aan bij een polsdraai</string>
     <string name="catalog_set_light_duration_title">Lichtduur</string>
     <string name="catalog_set_light_duration_subtitle">Hoe lang het licht aan blijft</string>
     <string name="catalog_opt_light_duration_short">Kort</string>
     <string name="catalog_opt_light_duration_long">Lang</string>
     <string name="catalog_set_classic_auto_light_title">Automatisch licht</string>
-    <string name="catalog_set_classic_auto_light_subtitle">Licht aan als je het horloge naar je toe draait</string>
+    <string name="catalog_set_classic_auto_light_subtitle">Licht aan bij een polsdraai</string>
     <string name="catalog_set_classic_light_duration_title">Lichtduur</string>
     <string name="catalog_set_classic_light_duration_subtitle">Hoe lang het licht aan blijft</string>
     <string name="catalog_opt_classic_light_duration_2s">Kort</string>
@@ -136,7 +151,7 @@
     <string name="catalog_opt_classic_font_standard">Standaard</string>
     <string name="catalog_opt_classic_font_classic">Klassiek</string>
     <string name="catalog_cat_health_title">Profiel en doelen</string>
-    <string name="catalog_cat_health_subtitle">Profiel, stappendoel en hartslag</string>
+    <string name="catalog_cat_health_subtitle">Profiel, stapdoel en hartslag</string>
     <string name="catalog_sec_health_profile_title">Profiel</string>
     <string name="catalog_sec_health_profile_note">Het horloge gebruikt het profiel voor afstand, calorieën en hartslagzones.</string>
     <string name="catalog_set_profile_height_cm_title">Lengte</string>
@@ -193,7 +208,7 @@
     <string name="catalog_set_night_end_title">Nacht eindigt</string>
     <string name="catalog_set_night_end_subtitle">Het horloge stopt met slaap zoeken</string>
     <string name="catalog_sec_health_steps_title">Stappen</string>
-    <string name="catalog_set_step_goal_title">Stappendoel</string>
+    <string name="catalog_set_step_goal_title">Stapdoel</string>
     <string name="catalog_set_step_goal_subtitle">Stappen per dag</string>
     <string name="catalog_unit_steps">stappen</string>
     <string name="catalog_set_step_reminder_title">Beweegherinnering</string>
@@ -241,6 +256,7 @@
     <string name="catalog_set_smart_alarm_title">Slimme wekker</string>
     <string name="catalog_set_smart_alarm_subtitle">Wekt je in lichte slaap voor de tijd</string>
     <string name="catalog_set_smart_alarm_time_title">Tijd</string>
+    <string name="catalog_set_smart_alarm_time_event_title">Tijd slimme wekker</string>
     <string name="catalog_set_smart_alarm_time_subtitle">De laatste tijd waarop het je wekt</string>
     <string name="catalog_reason_the_smart_alarm_is_off">De slimme wekker staat uit</string>
     <string name="catalog_set_smart_alarm_window_min_title">Bereik slimme wekker</string>
@@ -278,7 +294,7 @@
     <string name="catalog_opt_notification_off_at_night_except_night">\'s Nachts</string>
     <string name="catalog_opt_notification_off_at_night_except_training_or_night">Tijdens training en \'s nachts</string>
     <string name="catalog_opt_notification_off_at_night_off">Altijd (meldingen uit)</string>
-    <string name="catalog_sec_notifications_how_note">Nacht is de slaapmeting van het horloge: van Nacht begint tot Nacht eindigt, op de pagina Slaap.</string>
+    <string name="catalog_sec_notifications_how_note">Nacht is de slaapmeting van het horloge, in te stellen op de pagina Slaap.</string>
     <string name="catalog_reason_connect_the_watch_to_change_this">Verbind het horloge om dit te wijzigen</string>
     <string name="catalog_reason_the_watch_is_sending_health_data_try_again_in_a">Het horloge stuurt gezondheidsgegevens; probeer het over een minuut opnieuw</string>
     <string name="catalog_reason_read_from_the_watch_not_changed_here">Gelezen van het horloge, hier niet te wijzigen</string>
@@ -324,6 +340,7 @@
     <string name="data_import">Terugzetten</string>
     <string name="data_import_line">Uit een bestand van \"Back-up maken\"</string>
     <string name="data_exported">Back-up gemaakt. Wachtwoorden, tokens en webhookadressen staan niet in het bestand.</string>
+    <string name="data_exported_routines_sensitive">De ontvangers van berichten in de routines (telefoonnummers, e-mailadressen, chat-id\'s) en weblinks met sleutels staan wel in het bestand, zodat hun stappen blijven werken. Deel dit bestand voorzichtig.</string>
     <string name="data_failed">Dat lukte niet (%1$s).</string>
     <string name="data_import_newer">Dit bestand komt van een nieuwere Pulse Squared (formaat %1$d). Werk de app bij en importeer het opnieuw.</string>
     <string name="data_import_not_ours">Dit is geen back-up van Pulse Squared, of het bestand is beschadigd.</string>
@@ -357,6 +374,19 @@
         <item quantity="one">%1$d voedingsregel, bij die van hier</item>
         <item quantity="other">%1$d voedingsregels, bij die van hier</item>
     </plurals>
+    <plurals name="data_import_routines">
+        <item quantity="one">%1$d routine. Die komt in de plaats van de routines op deze telefoon (nu %2$d).</item>
+        <item quantity="other">%1$d routines. Die komen in de plaats van de routines op deze telefoon (nu %2$d).</item>
+    </plurals>
+    <plurals name="data_import_routines_unread">
+        <item quantity="one">%1$d routine in het bestand is niet te lezen en blijft weg.</item>
+        <item quantity="other">%1$d routines in het bestand zijn niet te lezen en blijven weg.</item>
+    </plurals>
+    <plurals name="data_import_routines_kept">
+        <item quantity="one">De %1$d routine in het bestand heeft een ander formaat en is niet te lezen: de routines op deze telefoon blijven zoals ze zijn.</item>
+        <item quantity="other">De %1$d routines in het bestand hebben een ander formaat en zijn niet te lezen: de routines op deze telefoon blijven zoals ze zijn.</item>
+    </plurals>
+    <string name="data_import_routines_sensitive">De routines bevatten ontvangers van berichten (telefoonnummers, e-mailadressen, chat-id\'s) of weblinks met sleutels. Ze komen mee zodat de stappen blijven werken; deel dit bestand voorzichtig.</string>
     <string name="data_import_reenter">Na het importeren opnieuw invullen: %1$s</string>
     <string name="data_merge">Samenvoegen</string>
     <string name="data_replace">Vervangen</string>
@@ -370,7 +400,7 @@
     <string name="not_set">Niet ingesteld</string>
     <string name="data_import_unnamed">Horloge zonder naam (eindigt op %1$s)</string>
     <string name="data_import_modes_note">Samenvoegen: houd wat hier staat en voeg het bestand toe. Vervangen: wis eerst wat hier staat.</string>
-    <string name="load_reading">Het horloge wordt uitgelezen…</string>
+    <string name="load_reading">Horloge uitlezen…</string>
     <string name="stale_not_read_yet">Nog niet uitgelezen</string>
     <string name="load_loading">Laden…</string>
     <string name="load_not_connected">Verbind het horloge om dit te lezen.</string>
@@ -395,7 +425,6 @@
     <string name="hr_sensor_line_workouts">Slaapscore zonder hartslag of herstel, wekker op stappen; minste batterij</string>
     <string name="hr_sensor_line_off">Het horloge meet je hartslag niet, ook niet bij trainingen</string>
     <string name="hr_sensor_missed">Vannacht zonder hartslag: het horloge was niet op tijd bereikbaar</string>
-    <string name="work_reading">%1$s lezen…</string>
     <string name="work_saving">%1$s opslaan…</string>
     <string name="work_saving_changes">Wijzigingen opslaan…</string>
     <string name="work_not_saved">Niet opgeslagen: %1$s</string>
@@ -405,15 +434,16 @@
     <string name="load_loading_history">Geschiedenis laden…</string>
     <!-- A long list to pick from: its search field. -->
     <string name="picker_search">Zoek</string>
-    <string name="picker_none">Niets gevonden</string>
+    <string name="picker_none">Niets gevonden. Probeer een ander woord of wis de zoekterm.</string>
     <string name="picker_selected">Gekozen</string>
     <string name="catalog_set_phone_almanac_location_title">Zonsopkomst en -ondergang hier</string>
     <string name="catalog_set_phone_almanac_location_subtitle">Stuurt bij elke sync de plek van de telefoon naar het horloge</string>
     <string name="catalog_sec_health_running_title">Hardloopdoel per maand</string>
     <string name="catalog_sec_health_running_note">0 betekent geen doel. Het horloge toont de voortgang van de maand op de wijzerplaat.</string>
     <string name="catalog_set_monthly_run_km_title">Afstand</string>
-    <string name="catalog_set_monthly_run_km_subtitle">Kilometers hardlopen per maand</string>
+    <string name="catalog_set_monthly_run_km_subtitle">Per maand, in km op het horloge</string>
     <string name="catalog_set_monthly_run_hours_title">Tijd</string>
+    <string name="catalog_set_monthly_run_hours_event_title">Doel looptijd</string>
     <string name="catalog_set_monthly_run_hours_subtitle">Uren hardlopen per maand</string>
     <string name="catalog_unit_km">km</string>
     <string name="catalog_unit_h">u</string>
@@ -436,4 +466,7 @@
     <string name="location_off_title">Locatie staat uit</string>
     <string name="location_off_text">Android heeft Locatie nodig om het horloge via Bluetooth te vinden. Deze app gebruikt je locatie niet. Android vraagt erom.</string>
     <string name="location_off_open">Instellingen openen</string>
+    <string name="picker_done">Klaar</string>
+    <string name="data_full_password_gone">Er is niets bewaard: de app werd gesloten terwijl je het bestand koos. Begin de volledige back-up opnieuw.</string>
+    <string name="catalog_set_monthly_run_km_event_title">Doel loopafstand</string>
 </resources>

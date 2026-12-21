@@ -10,6 +10,7 @@ import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,6 +135,30 @@ class TimersServiceTest {
         again.onEvent(WatchEvent.Wake)
         assertEquals(1, again.views["ticker"]!!.runs.size)
         again.deactivate()
+    }
+
+    // A write that cannot be interrupted holds up only the background work: the Wake callback ends at once when the
+    // app stops waiting, so the app never counts the runtime as blocked.
+    @Test fun aWakeCancelledInASlowWriteEndsAtOnceAndItsWorkEndsInTheBackground() = runBlocking {
+        var now = ms("2026-11-26T10:00")
+        val host = FakeHost()
+        UserPluginStore(host.storage()).save(stored("every(15, () => log('tick'));"))
+        val rt = JsRuntimePlugin(QuickJsEngine()) { now }
+        rt.activate(host)
+        rt.onEvent(WatchEvent.Wake)
+        now += 15 * 60_000L
+        (host.storage() as MemStorage).putMillis = 1_500
+        val wake = launch(kotlinx.coroutines.Dispatchers.Default) { rt.onEvent(WatchEvent.Wake) }
+        kotlinx.coroutines.delay(200)
+        val t0 = System.currentTimeMillis()
+        wake.cancel()
+        wake.join()
+        val took = System.currentTimeMillis() - t0
+        assertTrue("the callback ended in $took ms", took < 500)
+        until { rt.views["ticker"]!!.runs.size == 1 }
+        assertEquals("timer every 15 min", rt.views["ticker"]!!.runs.single().kind)
+        (host.storage() as MemStorage).putMillis = 0
+        rt.deactivate()
     }
 
     @Test fun aTimerWithNoWatchConnectedSendsNothing() = runBlocking {

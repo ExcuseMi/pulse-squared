@@ -62,6 +62,9 @@ object LiveTriggers {
         return e
     }
 
+    /** When trigger [key] last fired (kept over a restart); null: never, or not kept. */
+    fun lastFiredAt(key: String): Long? = store?.let { s -> read(s)[key]?.last?.at }
+
     /** A fire of [key] was refused ([why]): an App log line and the last refusal (Remote help). */
     fun refused(key: String, why: String, by: String) {
         AppLog.log(LogSource.App, "Triggers: $key refused ($by): $why")

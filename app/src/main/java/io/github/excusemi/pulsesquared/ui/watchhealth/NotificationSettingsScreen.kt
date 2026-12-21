@@ -3,6 +3,7 @@ package io.github.excusemi.pulsesquared.ui.watchhealth
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.search.searchTarget
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,7 +40,11 @@ fun NotificationSettingsScreen(
     alarms: io.github.excusemi.pulsesquared.ui.alarms.AlarmViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { catalog.open(SettingsCatalog.NOTIFICATIONS.id) }
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(catalog.reread)
     val ui by viewModel.ui.collectAsState()
+    // Opened while the watch was away: read again once it is back, while the page is on screen.
+    io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, viewModel::refresh, viewModel.reads)
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(alarms.reads)
     val cat by catalog.ui.collectAsState()
     val list by alarms.alarms.collectAsState()
     // The modes this page wrote with the masks: the catalog shows them as the watch has them (the beep style's rule).
@@ -60,7 +65,15 @@ internal fun canSound(): Boolean = true
 
 /** The watch can vibrate (its button vibration flag): without it, the alerts are sound only. */
 @Composable
-internal fun canVibrate(): Boolean = io.github.excusemi.pulsesquared.ui.common.LocalWatchFeatureManager.current.isFeatureSupported("operation_tone.vibrate")
+internal fun canVibrate(): Boolean = io.github.excusemi.pulsesquared.ui.common.LocalWatchFeatureManager.current.let {
+    vibrateOffered(it.getWatchName(), it.isFeatureSupported("operation_tone.vibrate"))
+}
+
+/**
+ * Vibration is offered unless the watch's model is known and has none. The model not known (its link ends and its info
+ * is cleared, so every flag reads false): nothing is taken away, and the page keeps its full title, not "Sound".
+ */
+internal fun vibrateOffered(model: String, vibrate: Boolean): Boolean = model.isBlank() || vibrate
 
 @Composable
 fun NotificationSettingsContent(
@@ -91,7 +104,7 @@ fun NotificationSettingsContent(
     })
     SwScreen(title, onBack = onBack, refreshing = cat.loading || (ui.working && ui.sounds == null), onRefresh = onRefresh,
         save = shown, saveLabel = stringResource(R.string.work_saving, title),
-        readingLabel = stringResource(R.string.work_reading, title)) {
+        readingLabel = stringResource(R.string.load_reading)) {
         io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> SettingsCatalog.NOTIFICATIONS.settings.any { it.id == id } })
         // Until the watch gave the settings: the line that says so, no switch that looks off.
         if (!io.github.excusemi.pulsesquared.ui.catalog.CategoryLoadLine(cat, onRefresh)) {
@@ -129,7 +142,10 @@ fun NotificationSettingsContent(
             } },
             row("notification_pattern"),
         )
-        if (alertRows.isNotEmpty()) GroupCard(title = stringResource(R.string.notify_group_alerts), rows = alertRows)
+        // The watch's silent mode is not sent over Bluetooth: said here, with the app's own scheduled way.
+        if (alertRows.isNotEmpty()) GroupCard(title = stringResource(R.string.notify_group_alerts), rows = alertRows,
+            note = stringResource(R.string.silent_mode_help) + " " + stringResource(R.string.silent_mode_app))
+        s?.let { SilentModeWarning(it) }
         if (s != null && s.on) {
             // One part only on this watch: the short words ("Sound", "Off").
             val short = !canSound || !canVibrate
@@ -174,26 +190,62 @@ fun NotificationSettingsContent(
 /**
  * Alert patterns' "How the watch alerts" group: Calls and Notifications (events 0 and 1), each sound and vibration,
  * sound only or vibration only (no Off: that is the Watch alerts switch and Quiet). Shown only once the watch's value
- * was read; written as the watch page writes an event ([WatchAlerts.withEvent]).
+ * was read; written as the watch page writes an event ([WatchAlerts.withEvent]). With Watch alerts off the rows wait
+ * for the switch (the kept choices stay as they are).
  */
 @Composable
 fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolean?) -> Unit = { _, _, _ -> }, canSound: Boolean = true,
-    canVibrate: Boolean = true, enabled: Boolean = true) {
-    val sounds = ui.sounds ?: return
+    canVibrate: Boolean = true, enabled: Boolean = true, onResume: () -> Unit = {}) {
+    // Back on the page: Watch alerts may have been turned on or off elsewhere meanwhile, so the rows follow the watch.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { onResume(); onPauseOrDispose { } }
+    val sounds = ui.sounds
+    if (sounds == null) {
+        // Not read (the watch away, or no answer): the group says so in place of its rows, never just gone.
+        val connected = io.github.excusemi.pulsesquared.ui.design.LocalWatchConnected.current
+        val line = when {
+            ui.working -> stringResource(R.string.load_reading)
+            // The failed read's note (it says to connect the watch where that is the reason).
+            ui.message != null -> ui.message
+            !connected -> stringResource(R.string.load_not_connected)
+            else -> stringResource(R.string.load_failed)
+        }
+        GroupCard(androidx.compose.ui.Modifier.testTag(PHONE_ALERTS_NOT_READ_TAG), title = stringResource(R.string.notify_group_how), reading = ui.working,
+            rows = listOf { io.github.excusemi.pulsesquared.ui.design.EmptyLine(line) })
+        return
+    }
     val s = WatchAlerts.shown(sounds, canSound, canVibrate)
     val short = !canSound || !canVibrate
     val choices = eventChoices(if (canSound) null else false, if (canVibrate) null else false) - EventAlert.OFF
-    GroupCard(title = stringResource(R.string.notify_group_how), note = stringResource(if (canVibrate) R.string.notify_how_note else R.string.notify_how_note_sound), rows = PHONE_EVENTS.map { (event, label) ->
+    GroupCard(title = stringResource(R.string.notify_group_how), note = stringResource(if (canVibrate) R.string.notify_how_note else R.string.notify_how_note_sound) +
+        " " + stringResource(R.string.silent_mode_help), rows = PHONE_EVENTS.map { (event, label) ->
         {
             val now = EventAlert.of(s.soundOn(event), s.vibrationOn(event))
-            EventRow(stringResource(label), now, choices, enabled && !ui.working, short,
-                androidx.compose.ui.Modifier.searchTarget(if (event == 0) "buzz/watch_calls" else "buzz/watch_notifications")) { pick ->
+            // Watch alerts off (or no watch): shown disabled; while a write runs the rows only ignore taps.
+            EventRow(stringResource(label), now, choices, enabled && !ui.working && s.on, short,
+                androidx.compose.ui.Modifier.searchTarget(if (event == 0) "buzz/watch_calls" else "buzz/watch_notifications"), shownEnabled = enabled && s.on) { pick ->
                 if (pick != now) onEvent(event, pick.sound.takeIf { canSound }, pick.vibration.takeIf { canVibrate })
             }
         }
     })
+    // Watch alerts off: the rows show what the watch does now (nothing) and wait for the switch on Watch sound.
+    if (s.on) SilentModeWarning(s) else InfoNote(stringResource(R.string.notify_how_alerts_off))
     ui.message?.let { InfoNote(it, signal = true) }
 }
+
+/**
+ * Beep and vibration both off for calls or notifications (or Watch alerts off): the watch only lights up for them, and
+ * with its silent mode on not even that. The app cannot see silent mode, so it says so whenever it applies.
+ */
+@Composable
+private fun SilentModeWarning(s: WatchAlerts.Shown) {
+    if (PHONE_EVENTS.none { (event, _) -> !s.soundOn(event) && !s.vibrationOn(event) }) return
+    InfoNote(stringResource(R.string.silent_mode_no_vibration), signal = true, modifier = androidx.compose.ui.Modifier.testTag(SILENT_WARNING_TAG))
+}
+
+const val SILENT_WARNING_TAG = "notify-silent-warning"
+
+/** Alert patterns' "How the watch alerts" group while the watch's value is not read. */
+const val PHONE_ALERTS_NOT_READ_TAG = "phone-alerts-not-read"
 
 /** Calls and other notifications (events 0 and 1): on Alert patterns, beside how many times. */
 internal val PHONE_EVENTS: List<Pair<Int, Int>> = listOf(0 to R.string.notify_how_calls, 1 to R.string.notify_how_notifications)
@@ -233,9 +285,9 @@ internal fun eventChoices(soundFixed: Boolean?, vibrationFixed: Boolean?): List<
 /** One event: what it does as the value; a tap (while the watch is there) offers [choices]. */
 @Composable
 private fun EventRow(name: String, now: EventAlert, choices: List<EventAlert>, enabled: Boolean, short: Boolean,
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onPick: (EventAlert) -> Unit) {
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, shownEnabled: Boolean = true, onPick: (EventAlert) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRowFrame(RowText(name), modifier, onClick ={ if (enabled) open = true }) { io.github.excusemi.pulsesquared.ui.design.RowValue(stringResource(now.label(short))) }
+    SettingRowFrame(RowText(name), modifier, onClick = { if (enabled) open = true }, enabled = shownEnabled) { io.github.excusemi.pulsesquared.ui.design.RowValue(stringResource(now.label(short))) }
     if (open) io.github.excusemi.pulsesquared.ui.design.ChoiceDialog(name, choices.map { stringResource(it.label(short)) }, choices.indexOf(now),
         { open = false; onPick(choices[it]) }, { open = false })
 }

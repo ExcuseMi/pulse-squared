@@ -18,6 +18,8 @@ import io.github.excusemi.pulsesquared.ui.alarms.WakeAlarmEditor
 import io.github.excusemi.pulsesquared.ui.alarms.WATCH_ALARMS_TAG
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -105,12 +107,12 @@ class AlarmsScreenshotTest : ScreenshotTest() {
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sheetNewDutch() = snap("wakealarm_sheet_new_nl", false) {
         SwFrame { WakeAlarmEditor(WakeAlarm("wake-4", days = WakeAlarm.WORK_DAYS, free = FreeRule(Mode.OFF)), true, ui, at("2026-11-30T07:00"), {}) }
     }
-    /** "Also when I'm already up" in its closed group, off by default. */
+    /** "Also when you're already up" in its closed group, off by default. */
     private fun openNameGroup() { composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.alarms.WAKEALARM_GROUP_UP_TAG).performScrollTo().performClick() }
     @Test fun sheetAlsoWhenUpLight() = snap("wakealarm_sheet_also_when_up", false,
-        before = { openNameGroup(); composeRule.onNodeWithText("Also when I'm already up").performScrollTo(); Unit }, content = sheetWatch)
+        before = { openNameGroup(); composeRule.onNodeWithText("Also when you're already up").performScrollTo(); Unit }, content = sheetWatch)
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sheetAlsoWhenUpDutch() = snap("wakealarm_sheet_also_when_up_nl", false,
-        before = { openNameGroup(); composeRule.onNodeWithText("Ook als ik al op ben").performScrollTo(); Unit }, content = sheetWatch)
+        before = { openNameGroup(); composeRule.onNodeWithText("Ook als je al op bent").performScrollTo(); Unit }, content = sheetWatch)
     @Test fun askLight() = snap("wakeup_awake_ask", false, content = ask)
     @Test fun askDark() = snap("wakeup_awake_ask", true, content = ask)
     @Test fun sheetApptLight() = snap("wakealarm_sheet_appointment", false, content = sheetAppt)
@@ -148,6 +150,18 @@ class AlarmsScreenshotTest : ScreenshotTest() {
         val history = composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.alarms.HISTORY_TAG).fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(watch.top >= alarms.bottom && watch.bottom <= history.top)
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.wakeup_once_title)).assertExists()
+    }
+
+    /** "Before the appointment" reads as one duration in the row, the dialog's value and its picks ("1 h", "1 h 30 min"). */
+    @Test fun beforeTheAppointmentIsOneDurationText() {
+        composeRule.setContent { io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) { androidx.compose.material3.Surface {
+            SwFrame { WakeAlarmEditor(appt, false, ui, at("2026-11-30T07:15"), {}) } } } }
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("1 h", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("setting:" + str(io.github.excusemi.pulsesquared.R.string.wakealarm_before))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.design.MinutesTags.VALUE + 60).assertTextEquals("1 h")
+        composeRule.onNodeWithText("1 h 30 min", useUnmergedTree = true).assertExists()
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithText("60 min", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
     /** "Before the appointment": any minutes; the quick picks replace the one value, Other types it. */

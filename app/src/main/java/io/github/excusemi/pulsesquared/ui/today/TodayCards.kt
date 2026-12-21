@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +40,10 @@ import io.github.excusemi.pulsesquared.ui.design.SignalLine
 import io.github.excusemi.pulsesquared.ui.design.StatRow
 import io.github.excusemi.pulsesquared.ui.design.SwButton
 import io.github.excusemi.pulsesquared.ui.design.SwCard
+import io.github.excusemi.pulsesquared.ui.design.SwHeroCard
+import io.github.excusemi.pulsesquared.ui.design.HeroProgress
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Schedule
 import io.github.excusemi.pulsesquared.ui.health.history.WorkoutText
 import io.github.excusemi.pulsesquared.ui.health.history.text
 import io.github.excusemi.pulsesquared.ui.recent.recentWords
@@ -103,11 +108,14 @@ internal fun FirstSyncCard(problem: String?, syncing: Boolean, onSync: () -> Uni
 }
 
 @Composable
-internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, today: LocalDate, reading: Boolean = false, usual: List<Float?>? = null) {
+internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, today: LocalDate, reading: Boolean = false, usual: List<Float?>? = null,
+    /** The steps and the goal are in the [StepsHero] above: this card keeps the distance, energy, active time and the day. */
+    hero: Boolean = false) {
     val c = Sw.colors.steps
     SwCard(reading = reading, stale = ui.stale) {
         SectionLabel(stringResource(R.string.steps), dot = c)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // With the hero the distance, energy and active time are its tiles ([StepsStatTiles]): this card is the day per hour.
+        if (!hero) Row(verticalAlignment = Alignment.CenterVertically) {
             val fraction = (ui.steps ?: 0) / ui.goal.toFloat()
             ProgressRing(fraction, c, size = 116.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -120,15 +128,58 @@ internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, on
                 Metric(TodayModel.steps(ui.steps), stringResource(R.string.today_unit_steps))
                 Text(stringResource(R.string.today_goal, TodayModel.steps(ui.goal)), style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(2.dp))
-                StatRow(stringResource(R.string.distance), ui.distanceKm?.let { Distance.text(it.toDouble(), miles) } ?: "--")
-                StatRow(stringResource(R.string.today_energy), ui.kcal?.let { io.github.excusemi.pulsesquared.utils.Energy.text(it, io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(), androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) } ?: "--")
-                StatRow(stringResource(R.string.today_active), ui.activeMin?.let { "$it min" } ?: "--")
+                StepsStats(ui, miles)
             }
         }
         // Today per hour, with the usual day behind it.
         ui.dayline?.let { DayStepsChart(it, usual, hour24(), onOpenSetting) }
         StepGoalLine(ui.days, today, ui.goal)
         EmptyHints(listOf(stringResource(R.string.steps) to "steps".takeIf { ui.steps == null }, stringResource(R.string.today_energy) to "energy".takeIf { ui.kcal == null && ui.steps != null }), hints, onOpenSetting)
+    }
+}
+
+/** Distance, energy and active time of today as three small tiles, right under the [StepsHero]. */
+@Composable
+internal fun StepsStatTiles(ui: TodayUi, miles: Boolean) {
+    fun parts(text: String?): Pair<String, String> = text?.let { it.substringBeforeLast(' ', it) to it.substringAfterLast(' ', "") } ?: ("--" to "")
+    val distance = parts(ui.distanceKm?.let { Distance.text(it.toDouble(), miles) })
+    val energy = parts(ui.kcal?.let { io.github.excusemi.pulsesquared.utils.Energy.text(it, io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(), LocalConfiguration.current.locales[0]) })
+    io.github.excusemi.pulsesquared.ui.design.StatTiles(listOf(
+        io.github.excusemi.pulsesquared.ui.design.StatTile(stringResource(R.string.distance), distance.first, distance.second),
+        io.github.excusemi.pulsesquared.ui.design.StatTile(stringResource(R.string.today_energy), energy.first, energy.second),
+        io.github.excusemi.pulsesquared.ui.design.StatTile(stringResource(R.string.today_active), ui.activeMin?.toString() ?: "--", if (ui.activeMin != null) "min" else ""),
+    ), Modifier.testTag("today-hero-stats"), stale = ui.stale)
+}
+
+/** Distance, energy and active time of today, one row each. */
+@Composable
+private fun StepsStats(ui: TodayUi, miles: Boolean) {
+    StatRow(stringResource(R.string.distance), ui.distanceKm?.let { Distance.text(it.toDouble(), miles) } ?: "--")
+    StatRow(stringResource(R.string.today_energy), ui.kcal?.let { io.github.excusemi.pulsesquared.utils.Energy.text(it, io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(), androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) } ?: "--")
+    StatRow(stringResource(R.string.today_active), ui.activeMin?.let { "$it min" } ?: "--")
+}
+
+/**
+ * Today's one big number at the top: the steps of today on the accent hero card, a bar to the step goal and
+ * "48% of your 8,000 step goal". Steps kept from an earlier read carry the small clock beside the number.
+ */
+@Composable
+internal fun StepsHero(ui: TodayUi, reading: Boolean = false) {
+    val steps = ui.steps ?: return
+    val goal = ui.goal.coerceAtLeast(1)
+    val percent = (steps.toLong() * 100 / goal).toInt().coerceAtMost(999)
+    SwHeroCard(Modifier.testTag("today-hero"), reading = reading) { inks ->
+        io.github.excusemi.pulsesquared.ui.design.HeroLabel(stringResource(R.string.today_hero_steps), androidx.compose.material.icons.Icons.AutoMirrored.Filled.DirectionsWalk, inks)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(TodayModel.steps(steps), style = SwType.hero, color = inks.number, maxLines = 1, modifier = Modifier.testTag("today-hero-steps"))
+            if (ui.stale) {
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, contentDescription = stringResource(R.string.stale_not_read_yet),
+                    tint = inks.text, modifier = Modifier.size(18.dp).testTag("stale-mark"))
+            }
+        }
+        HeroProgress(steps / goal.toFloat(), inks, Modifier.padding(top = 6.dp, bottom = 2.dp))
+        Text(stringResource(R.string.today_hero_goal, percent, TodayModel.steps(goal)), style = MaterialTheme.typography.bodyMedium, color = inks.text)
     }
 }
 
@@ -160,8 +211,9 @@ internal fun HeartCard(
             Column(Modifier.weight(1f)) {
                 Metric(ui.hrNow?.toString() ?: "--", "bpm")
                 // The value is the newest 2-minute slot: its age, not "now", when it is known.
-                val age = ui.hrNowAtMs?.let { ageMinutesText(nowMs - it) } ?: stringResource(R.string.today_now)
-                Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
+                // No value: no age line ("--" with "now" under it said nothing true).
+                val age = ui.hrNowAtMs?.let { ageMinutesText(nowMs - it) } ?: if (ui.hrNow != null) stringResource(R.string.today_now) else ""
+                if (age.isNotEmpty()) Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 MiniStat(stringResource(R.string.today_rest), ui.hrRest)
@@ -183,6 +235,8 @@ internal fun HeartCard(
             modifier = Modifier.fillMaxWidth().testTag("today-hr-missed").padding(vertical = 4.dp))
         // The watch's cardio load of the last days, as one row of this card.
         CardioLoadRow(ui.days, today)
+        // The newest blood oxygen reading of the last 24 hours, as one row of this card.
+        io.github.excusemi.pulsesquared.ui.stats.BloodOxygenRow(ui.spo2, today)
     }
 }
 
@@ -269,4 +323,17 @@ internal fun average(values: List<Float?>, @StringRes text: Int): String {
     val v = values.filterNotNull()
     if (v.isEmpty()) return stringResource(R.string.today_no_data)
     return stringResource(text, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(Math.round(v.average())))
+}
+
+/**
+ * The newest breathing exercise of the last 7 days as its own card, so it is easy to find: when, its length, and the
+ * time in each of the watch's zones. Nothing without one.
+ */
+@Composable
+internal fun BreathingCard(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate, reading: Boolean = false) {
+    b ?: return
+    SwCard(Modifier.testTag("today-breathing-card"), reading = reading) {
+        SectionLabel(stringResource(R.string.body_breathing), dot = Sw.colors.heart)
+        io.github.excusemi.pulsesquared.ui.stats.BreathingRow(b, today)
+    }
 }

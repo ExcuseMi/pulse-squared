@@ -14,8 +14,8 @@ object Flavor {
     /** The phone's sensing: Android's LocationManager; no activity recognition or sleep detection. */
     val sensing: io.github.excusemi.pulsesquared.phoneevents.PhoneSensing = io.github.excusemi.pulsesquared.phoneevents.PlatformSensing
 
-    /** The watch definitions channel (signed with the official key). */
-    val definitionsUrl: String = io.github.excusemi.pulsesquared.catalog.DefinitionsUpdate.URL
+    /** No watch definitions channel: the bundled set. */
+    val definitionsUrl: String? = null
 
     /** The official plugin repository's branch: the stable one ("main"). */
     val pluginBranch: String = io.github.excusemi.pulsesquared.plugin.jsruntime.OfficialPlugins.STABLE_BRANCH

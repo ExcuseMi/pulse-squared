@@ -45,14 +45,21 @@ fun shownIn(id: String, values: Map<String, String>, otherwise: Boolean): Boolea
 @Composable
 fun nowText(r: WhileRoutine, p: Pick<Map<String, String>>, places: List<io.github.excusemi.pulsesquared.phoneevents.Place> = emptyList(),
     facts: List<io.github.excusemi.pulsesquared.conditions.FactRow> = emptyList()): String {
-    return stringResource(R.string.wr_now, saidText(io.github.excusemi.pulsesquared.routines.WhileSaid.of(r, p), places, facts))
+    return stringResource(R.string.wr_now, saidText(io.github.excusemi.pulsesquared.routines.WhileSaid.of(r, p), places, facts, otherwise = p.otherwise))
 }
 
-/** "Light on, long (dark)": values and the conditions that held, in the person's language. */
+/**
+ * "Light on, long (dark)": values and the conditions that held, in the person's language. [otherwise]: Otherwise
+ * applied ("no rule holds"); a winning rule without conditions says "always".
+ */
 @Composable
 fun saidText(s: io.github.excusemi.pulsesquared.routines.WhileSaid, places: List<io.github.excusemi.pulsesquared.phoneevents.Place> = emptyList(),
-    facts: List<io.github.excusemi.pulsesquared.conditions.FactRow> = emptyList()): String {
-    val why = if (s.held.isEmpty()) stringResource(R.string.rules_otherwise_mid) else lowerFirst(ruleSummary(io.github.excusemi.pulsesquared.conditions.Rule(s.held), places, facts))
+    facts: List<io.github.excusemi.pulsesquared.conditions.FactRow> = emptyList(), otherwise: Boolean = false): String {
+    val why = when {
+        otherwise -> stringResource(R.string.wr_now_no_rule)
+        s.held.isEmpty() -> stringResource(R.string.rules_always_mid)
+        else -> lowerFirst(ruleSummary(io.github.excusemi.pulsesquared.conditions.Rule(s.held), places, facts))
+    }
     return "${valuesWords(s.values)} ($why)"
 }
 
@@ -122,9 +129,9 @@ fun caseName(ui: WhileRoutineUi, i: Int): String = ui.routine.cases.rules[i].nam
 @Composable
 private fun caseGroups(ui: WhileRoutineUi, i: Int): List<List<String>> = ui.routine.cases.rules[i].rule.groups.map { g ->
     g.map { c ->
-        if (c is io.github.excusemi.pulsesquared.conditions.Condition.NightRead) stringResource(R.string.rules_t_night_read).let {
-            if (c.mode == io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN) it else stringResource(R.string.when_c_not_phrase, it)
-        } else conditionText(c, met = true, ui.base.places, ui.base.facts, short = true)
+        if (c is io.github.excusemi.pulsesquared.conditions.Condition.NightRead)
+            stringResource(if (c.mode == io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN) R.string.rules_t_night_read else R.string.rules_t_not_night_read)
+        else conditionText(c, met = true, ui.base.places, ui.base.facts, short = true)
     }
 }
 

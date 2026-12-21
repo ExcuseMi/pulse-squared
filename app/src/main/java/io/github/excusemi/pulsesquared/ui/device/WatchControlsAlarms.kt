@@ -63,6 +63,7 @@ internal fun wakeControl(w: WakePick, save: (WakeAlarm) -> Unit): Pair<ControlAl
 @Composable
 internal fun rememberOwnAlarm(): Pair<ControlAlarm, (Boolean) -> Unit>? {
     val vm: io.github.excusemi.pulsesquared.ui.alarms.AlarmViewModel = hiltViewModel(key = WatchControlsKeys.ALARMS)
+    io.github.excusemi.pulsesquared.ui.design.WhileShown(vm.reads)
     val list by vm.alarms.collectAsState()
     val i = nextOwnAlarm(list, LocalTime.now()) ?: return null
     val a = list[i]

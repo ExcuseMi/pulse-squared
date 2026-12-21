@@ -49,7 +49,7 @@ internal class PresenceDropLog(
         val w = pending.remove(address) ?: return
         w.cancel()
         val gone = now() - w.since
-        if (gone >= AWAY_AFTER_MS) log("Watch away: not back ${AWAY_AFTER_MS / 1000} s after companion presence lost it at ${clock(w.since)}, back after ${gone / 1000} s ($address)")
+        if (gone >= AWAY_AFTER_MS) log("Watch away: not back ${AWAY_AFTER_MS / 1000} s after companion presence lost it at ${clock(w.since)}, back after ${gone / 1000} s (${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)})")
     }
 
     @Synchronized
@@ -58,7 +58,7 @@ internal class PresenceDropLog(
         if (linked(address)) return
         val late = now() - w.since
         val at = if (late - AWAY_AFTER_MS > LATE_MS) " at ${clock(w.since)} (said ${late / 1000} s after it: the phone slept)" else ""
-        log("Watch away: not back ${AWAY_AFTER_MS / 1000} s after companion presence lost it$at ($address)")
+        log("Watch away: not back ${AWAY_AFTER_MS / 1000} s after companion presence lost it$at (${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)})")
     }
 
     private fun clock(at: Long): String = TIME.format(Instant.ofEpochMilli(at).atZone(zone()))

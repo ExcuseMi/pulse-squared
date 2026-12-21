@@ -42,6 +42,11 @@ class WakeUpReceiver : BroadcastReceiver() {
             io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.replanAsync(context, "the alarms due to change by time")
             return
         }
+        if (intent.action == WakeUpRuntime.ACTION_UP_CHECK) {
+            val pending = goAsync()
+            WakeUpRuntime.checkUpLater(context) { pending.finish() }
+            return
+        }
         val event = WakeUpRuntime.eventOf(intent.action, intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0), intent.getBooleanExtra(WakeUpRuntime.EXTRA_PHONE, true))
         if (event != null) {
             deliver(context, event)

@@ -34,7 +34,8 @@ class StoredHealthTest {
         // The newest stored slot (10:00 to 10:02, capped at the read at 10:01) with its time, not "--".
         assertEquals(60, ui.hrNow)
         assertEquals(now.minusMinutes(4).toInstant(java.time.ZoneOffset.UTC).toEpochMilli(), ui.hrNowAtMs)
-        assertEquals(55, ui.hrMin)
+        // The day's low is the steady low of today's stored slots (60 to 69), not the watch's raw 55.
+        assertEquals(60, ui.hrMin)
     }
 
     @Test

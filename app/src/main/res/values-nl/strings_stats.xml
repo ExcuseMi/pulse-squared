@@ -10,7 +10,7 @@
     </plurals>
     <string name="stats_distance_per_day">Afstand per dag</string>
     <string name="stats_active_per_day">Actieve tijd per dag</string>
-    <string name="stats_energy_per_day">Energie per dag</string>
+    <string name="stats_energy_per_day">Energie per dag (rust inbegrepen)</string>
     <plurals name="stats_needs_days">
         <item quantity="one">%1$d dag nodig</item>
         <item quantity="other">%1$d dagen nodig</item>

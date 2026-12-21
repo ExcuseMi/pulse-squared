@@ -148,6 +148,21 @@ class SetupApplyTest {
         SetupApply(kv, places).apply(again, again.all())
         assertEquals(listOf("sound"), WhileStore(store).all("W1").map { it.id })
     }
+
+    // Undo of an import puts back only the routines it touched: one made after it stays.
+    @Test fun undoPutsBackOnlyTheRoutinesTheImportTouched() {
+        val rt = io.github.excusemi.pulsesquared.routine.model.Routine("ra", name = "A", trigger = io.github.excusemi.pulsesquared.routine.model.Call("app:health/battery_low"))
+        val before = listOf(rt, rt.copy(id = "rb", name = "B"), rt.copy(id = "rold", name = "Old"))
+        val done = listOf<SetupChange>(
+            SetupChange.RoutineChange(1, rt.copy(name = "A from the file"), "ra", emptySet()),
+            SetupChange.RoutineChange(2, rt.copy(id = "rnew", name = "New"), null, emptySet()),
+            SetupChange.RoutineChange(3, rt.copy(id = "rrep", name = "Replaces old"), "rold", emptySet()),
+        )
+        val now = listOf(rt.copy(name = "A from the file"), rt.copy(id = "rb", name = "B changed later"), rt.copy(id = "rnew", name = "New"),
+            rt.copy(id = "rrep", name = "Replaces old"), rt.copy(id = "rlater", name = "Made after"))
+        val undone = SetupApply.routinesUndone(now, before, done)
+        assertEquals(listOf("ra" to "A", "rb" to "B changed later", "rlater" to "Made after", "rold" to "Old"), undone.map { it.id to it.name })
+    }
 }
 
 /** The state an import is read against, from the test's stores. */

@@ -128,7 +128,7 @@ object WatchAlarmMapper {
     fun brokeOffReading(readFailed: Boolean, writing: Boolean): Boolean = readFailed || !writing
 
     /** "HH:MM", or "off". */
-    fun shown(on: Boolean, minutes: Int): String = if (on) "%02d:%02d".format(minutes / 60, minutes % 60) else "off"
+    fun shown(on: Boolean, minutes: Int): String = if (on) "%02d:%02d".format(java.util.Locale.ROOT, minutes / 60, minutes % 60) else "off"
 
     /** One difference of a check: [what] ("smart alarm", "alarm 4") on the watch and in the plan. */
     fun difference(what: String, watch: String, plan: String): String = "$what: watch $watch, plan $plan"

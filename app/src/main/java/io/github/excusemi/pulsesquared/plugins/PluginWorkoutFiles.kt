@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.plugins
 
 import android.content.Context
+import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.history.HistoryDb
 import io.github.excusemi.pulsesquared.history.WorkoutFiles
 import io.github.excusemi.pulsesquared.history.WorkoutFormat
@@ -22,11 +23,22 @@ import java.time.ZoneId
  * permission first.
  */
 object PluginWorkoutFiles {
-    fun source(context: Context): WorkoutFileSource = WorkoutFileSource { watch, id, format -> withContext(Dispatchers.IO) { read(context.applicationContext, watch, id, format) } }
+    fun source(context: Context): WorkoutFileSource = WorkoutFileSource { watch, id, format ->
+        withContext(Dispatchers.IO) {
+            val app = context.applicationContext
+            read(app, watch, id, format) { w -> runCatching { app.appEntry().pluginHub().knowsWatch(w) }.getOrDefault(false) }
+        }
+    }
 
-    fun read(context: Context, watch: WatchId, id: String, format: String): PluginResult<WorkoutFile> {
+    /**
+     * The file of workout [id] of [watch]; a watch the app does not know ([known], as the host's history and route
+     * reads) is refused before its history database is opened: a plugin names the watch, and a made-up id would leave
+     * a database, a store key and a ghost watch.
+     */
+    fun read(context: Context, watch: WatchId, id: String, format: String, known: (WatchId) -> Boolean): PluginResult<WorkoutFile> {
         val f = WorkoutFormat.entries.firstOrNull { it.ext == format && it != WorkoutFormat.CSV }
             ?: return PluginResult.Failed(FailReason.INVALID, "format one of fit, gpx, tcx")
+        if (watch.key.isBlank() || !known(watch)) return PluginResult.Failed(FailReason.INVALID, "unknown watch")
         val dao = HistoryDb.forWatch(context, watch.key).dao()
         val w = dao.allWorkouts().firstOrNull { HistoryRecords.workoutId(it) == id }
             ?: return PluginResult.Failed(FailReason.INVALID, "no stored workout $id")

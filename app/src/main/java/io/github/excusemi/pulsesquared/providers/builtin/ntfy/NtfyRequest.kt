@@ -11,17 +11,23 @@ object NtfyRequest {
 
     fun topicValid(topic: String): Boolean = TOPIC.matches(topic)
 
-    /** "ntfy.example.org/" to "https://ntfy.example.org"; blank to [DEFAULT_SERVER]; null when it is not an http(s) address. */
+    /**
+     * "ntfy.example.org/" to "https://ntfy.example.org"; blank to [DEFAULT_SERVER]; null when it is not an https
+     * address (the app sends nothing in the clear, so an http:// server could never be reached).
+     */
     fun server(raw: String?): String? {
         val s = raw?.trim().orEmpty().trimEnd('/')
         if (s.isEmpty()) return DEFAULT_SERVER
         val withScheme = if ("://" in s) s else "https://$s"
         val scheme = withScheme.substringBefore("://").lowercase()
-        if (scheme != "https" && scheme != "http") return null
+        if (scheme != "https") return null
         val host = withScheme.substringAfter("://").substringBefore('/').substringBefore('?')
         if (host.isBlank() || '@' in host || ' ' in withScheme || '?' in withScheme || '#' in withScheme) return null
         return scheme + "://" + withScheme.substringAfter("://")
     }
+
+    /** A stored server of before https only: Android blocks it, the subscription is never reached. */
+    fun cleartext(server: String?): Boolean = server?.trim()?.lowercase()?.startsWith("http://") == true
 
     /** The host the log names (never the token, the user or the full topic). */
     fun host(server: String): String = server.substringAfter("://").substringBefore('/').substringAfter('@').ifBlank { server }

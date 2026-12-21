@@ -167,6 +167,18 @@
             android:name=".services.EveningCheckReceiver"
             android:exported="false" />
 
+        <!-- "Sleep left drops below" and its conditions: the alarm at the next crossing; the clock, the time zone or the
+             exact alarm permission changed: plan again. -->
+        <receiver
+            android:name=".sleepleft.SleepLeftAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- The routines' one exact alarm; the clock or the time zone changed: plan again. -->
         <receiver
             android:name=".routine.live.RoutineAlarmReceiver"
@@ -217,6 +229,7 @@
         <activity
             android:name=".wakeup.WakeUpActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:showWhenLocked="true"

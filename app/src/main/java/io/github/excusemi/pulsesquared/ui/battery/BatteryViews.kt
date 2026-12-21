@@ -108,14 +108,13 @@ fun BatteryGlyph(percent: Int, steps: Boolean, modifier: Modifier = Modifier, wi
 @Composable
 fun LowBatteryCard(now: BatteryNow, onOpen: () -> Unit) {
     val res = LocalContext.current.resources
-    val red = MaterialTheme.colorScheme.error
     SwCard(Modifier.testTag("low_battery_card"), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The H5600's level is the glyph alone ("Charge your watch"), a screen reader gets its word.
             BatteryGlyph(now, width = 34.dp, description = if (now.steps) batterySpoken(now.percent, true) else null)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(BatteryTexts.lowTitle(res, now, level = !now.steps), style = MaterialTheme.typography.titleSmall, color = red)
+                Text(BatteryTexts.lowTitle(res, now, level = !now.steps), style = MaterialTheme.typography.titleSmall)
                 Text(BatteryTexts.lowNote(res, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

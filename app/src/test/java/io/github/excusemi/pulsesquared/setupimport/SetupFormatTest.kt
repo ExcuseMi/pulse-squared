@@ -139,4 +139,15 @@ class SetupFormatTest {
         assertEquals("matched by its one label; the one that matches nothing stays as it is", listOf("cal:9", "cal:2"), cals.map { it.id })
         assertEquals("matched by id, its label refreshed", "Chat", (r.routine.trigger.args["apps"] as io.github.excusemi.pulsesquared.routine.model.Arg.Refs).v.single().label)
     }
+
+    // One routine whose values have the wrong JSON type is left out with its reason; the file and the rest still read.
+    @Test fun aRoutineOfTheWrongShapeIsLeftOutNotTheFile() {
+        val p = plan("""
+            "routines": [
+              {"name": "Odd", "trigger": {"key": "app:health/battery_low", "args": []}, "steps": [{"key": "app:watch/message", "args": {"title": ["a", {"b": 1}]}}], "conditions": "x", "on": {"a": 1}},
+              {"name": "Battery", "trigger": {"key": "app:health/battery_low"}}
+            ]""")
+        assertEquals(listOf("Battery"), p.changes.filterIsInstance<SetupChange.RoutineChange>().map { it.routine.name })
+        assertEquals(listOf("Odd"), p.skipped.map { it.name })
+    }
 }

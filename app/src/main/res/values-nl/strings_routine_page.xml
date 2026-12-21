@@ -13,12 +13,17 @@
     <string name="rp_when">Als %1$s</string>
     <string name="rp_next">Volgende: %1$s</string>
     <string name="rp_broken">Werkt niet</string>
+    <string name="rp_unfinished">Niet af: een waarde te kiezen</string>
     <string name="rp_group_broken">%1$s, %2$d werkt niet</string>
     <string name="rp_search">Zoek in routines</string>
+    <plurals name="rp_show_group">
+        <item quantity="one">%1$d routine tonen</item>
+        <item quantity="other">%1$d routines tonen</item>
+    </plurals>
     <string name="rp_new">Nieuwe routine</string>
     <string name="rp_new_sub">Kies wat hem start</string>
     <string name="rp_ideas">Ideeën</string>
-    <string name="rp_ideas_sub">Kant-en-klare routines om mee te beginnen</string>
+    <string name="rp_ideas_sub">Kant-en-klare routines</string>
     <string name="rp_sent">Naar het horloge gestuurd</string>
     <string name="rp_sent_sub">Welke routine wat stuurde, en waarom</string>
     <string name="rp_none">Nog geen routines. Begin met een idee of maak er zelf een.</string>
@@ -39,11 +44,16 @@
     <string name="rp_section_recent">Laatste keren</string>
     <string name="rp_add_condition">Voorwaarde toevoegen</string>
     <string name="rp_add_step">Stap toevoegen</string>
-    <string name="rp_otherwise">Als een voorwaarde niet klopt</string>
-    <string name="rp_otherwise_wait">Wachten tot het klopt, zolang het nog zin heeft</string>
-    <string name="rp_otherwise_skip">Deze keer overslaan</string>
-    <string name="rp_not">Omdraaien</string>
-    <string name="rp_more">Meer</string>
+    <string name="rp_otherwise">Klopt een voorwaarde niet?</string>
+    <plurals name="rp_otherwise_wait_start">
+        <item quantity="one">Later alsnog, zodra alles klopt (tot het weer voorbij is, hooguit %1$d uur)</item>
+        <item quantity="other">Later alsnog, zodra alles klopt (tot het weer voorbij is, hooguit %1$d uur)</item>
+    </plurals>
+    <plurals name="rp_otherwise_wait_h">
+        <item quantity="one">Later alsnog, zodra alles klopt (hooguit %1$d uur)</item>
+        <item quantity="other">Later alsnog, zodra alles klopt (hooguit %1$d uur)</item>
+    </plurals>
+    <string name="rp_otherwise_skip">Deze keer niet</string>
     <string name="rp_name">Naam</string>
     <string name="rp_name_auto">Geen: de zin hierboven</string>
     <string name="rp_watch">Horloge</string>
@@ -53,7 +63,7 @@
     <string name="rp_delete_body">Hij stopt en is weg.</string>
     <string name="rp_recent_none">Nog niets</string>
     <string name="rp_pick">kies</string>
-    <string name="rp_source_off_sub">Tot dan is het niet bekend, en gaat de routine door alsof het klopt</string>
+    <string name="rp_source_off_sub">Tot het aan staat, gaat de routine door alsof dit klopt</string>
     <string name="rp_gone_ref">Niet meer gevonden</string>
     <string name="rp_values">Waarde invoegen</string>
     <string name="rp_unknown_value">Geen waarde van dit moment: %1$s</string>
@@ -89,11 +99,19 @@
     <string name="rp_fix_edit">Aanpassen</string>
     <string name="rp_add_place">Nieuwe plaats toevoegen</string>
     <string name="rp_add_calendar">Agenda toevoegen</string>
+    <string name="rp_no_calendars">Nog geen agenda\'s</string>
+    <string name="rp_no_places">Nog geen plaatsen</string>
     <string name="rp_add_new">Nieuwe toevoegen</string>
     <string name="rp_fix_pick">Kies</string>
     <string name="rp_fix_turn_on">Aanzetten</string>
     <string name="rp_fix_plugins">Plug-ins</string>
     <string name="rp_broken_note">Werkt niet. Los het hier op; daarna werkt hij weer als hij aan staat.</string>
+    <string name="rp_unfinished_note">Kies wat hieronder gemarkeerd is om hem af te maken.</string>
+    <string name="rp_access_note">Android geeft deze app geen toegang tot meldingen, dus deze routine krijgt geen meldingen.</string>
+    <string name="rp_access_row">Geblokkeerd: toegang tot meldingen staat uit</string>
+    <string name="rp_access_ask_title">Toegang tot meldingen toestaan</string>
+    <string name="rp_access_ask_text">Deze routine start bij telefoonmeldingen. Android toont ze deze app alleen met toegang tot meldingen; die zet je aan in de Android-instellingen.</string>
+    <string name="rp_access_not_now">Niet nu</string>
     <string name="rp_degraded_note">Werkt deels: hij werkt voor de rest.</string>
 
     <string name="rp_r_fired">Uitgevoerd</string>
@@ -139,12 +157,15 @@
 
     <string name="rp_ideas_title">Ideeën voor routines</string>
     <string name="rp_ideas_for">Wat %1$s voor je kan doen</string>
-    <string name="rp_idea_made">Je hebt er al een</string>
+    <string name="rp_idea_made">Je hebt er al een: tik om die te openen</string>
     <plurals name="rp_ideas_n">
         <item quantity="one">%1$d kant-en-klare routine</item>
         <item quantity="other">%1$d kant-en-klare routines</item>
     </plurals>
     <string name="rp_ideas_off">Elk begint uit: zet hem aan op zijn pagina.</string>
+    <string name="rp_ideas_plugins">Meer ideeën uit plug-ins</string>
+    <string name="rp_ideas_plugins_sub">Zoals het weer: regen, pollen en luchtkwaliteit op het horloge</string>
+    <string name="rp_ideas_plugins_get">Haal %1$s op</string>
 
     <string name="rt_sg_calendar">Herinnering voor afspraken</string>
     <string name="rt_sg_calendar_about">Een bericht op het horloge 10 min voor een afspraak begint</string>
@@ -162,4 +183,17 @@
     <string name="rt_sg_email_about">Wie schreef en het onderwerp, niet terwijl je slaapt</string>
     <string name="rt_sg_plugin">Berichten van %1$s</string>
     <string name="rt_sg_plugin_about">Wat %1$s stuurt, als bericht op het horloge</string>
+    <string name="rp_kind_while_head">Of: iets zo houden</string>
+    <string name="rp_change_trigger_line">Waarden van het oude begin vervallen.</string>
+    <string name="rp_g_app_steps">Horloge en telefoon</string>
+    <string name="rp_change_drops">Valt weg: %1$s</string>
+    <string name="rp_change_otherwise">Klopt een voorwaarde niet? gaat terug naar wat bij het nieuwe begin hoort.</string>
+    <string name="rp_turn">Andersom</string>
+    <string name="rp_mark_problem">Moet aangepast worden</string>
+    <string name="rp_otherwise_wait_moment">Later alsnog, zodra alles klopt (tot het moment voorbij is)</string>
+    <string name="rp_otherwise_wait_mirror">Later alsnog, zodra alles klopt (zolang de melding er is)</string>
+    <string name="rp_pick_every_day">Elke dag</string>
+    <string name="rp_pick_weekdays">Werkdagen</string>
+    <string name="rp_pick_weekend">Weekend</string>
+    <string name="rp_otherwise_wait_plugin">Later alsnog, zodra alles klopt (zolang het nog geldt)</string>
 </resources>

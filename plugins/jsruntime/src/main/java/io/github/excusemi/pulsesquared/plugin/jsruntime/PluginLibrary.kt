@@ -72,7 +72,11 @@ class PluginLibrary(private val store: UserPluginStore, private val engine: JsEn
         if (!already) store.setPending(id, PendingVersion(files.files, source, clock()))
         // Also a version that already waits: it may have been offered by an app that counted more as new (one that
         // could not read the current version's permissions), and asks for nothing new now.
-        if (autoInstall && current != null && change(id)?.newPermissions?.isEmpty() == true) return Offer.Ready
+        // Only from the kind of source it came from, or the official repository for one of its own: another repository's
+        // folder for a plugin of a legacy source (folder, import; example unless official) replaces another's code, so
+        // it waits for the OK, its summary naming where it comes from.
+        val sameSource = current != null && (current.source.kind == source.kind || sameOfficial)
+        if (autoInstall && sameSource && change(id)?.newPermissions?.isEmpty() == true) return Offer.Ready
         return if (already) Offer.StillWaiting else Offer.Waiting
     }
 

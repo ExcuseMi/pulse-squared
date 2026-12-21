@@ -1,0 +1,241 @@
+package io.github.excusemi.pulsesquared.pairing
+
+import android.app.AlarmManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import io.github.excusemi.pulsesquared.data.repository.GShockRepository
+import io.github.excusemi.pulsesquared.multiwatch.harness.FakeClock
+import io.github.excusemi.pulsesquared.session.KeepConnected
+import io.github.excusemi.pulsesquared.session.LinkKeeper
+import io.github.excusemi.pulsesquared.session.LinkRedial
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * emu481: Android froze the cached app mid-try; the try's delays and the next wait's alarm only ran when something else
+ * woke it, and no redial alarm was pending meanwhile. A guard alarm now lies under each try.
+ */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@Config(sdk = [33])
+class RedialTryGuardTest {
+    private val address = "AA:BB:CC:DD:EE:41"
+    private val clock = FakeClock()
+    private var coordinator: CompanionDeviceCoordinator? = null
+    private val min = 60_000L
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    /** Connects running now and the most at once. */
+    private var inFlight = 0
+    private var mostAtOnce = 0
+    private var calls = 0
+
+    @Before fun setUp() {
+        KeepConnected.resetForTest(address)
+        LinkKeeper.resetForTest()
+        clock.install()
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+    }
+
+    @After fun tearDown() {
+        coordinator?.coordinatorScope?.cancel()
+        RedialAlarm.cancel(context, address)
+        clock.uninstall()
+        KeepConnected.resetForTest()
+        LinkKeeper.resetForTest()
+    }
+
+    /** Connects that never succeed; the first one waits for [firstEnds] (never completed: a frozen try). */
+    private fun coordinator(firstEnds: CompletableDeferred<Unit>): CompanionDeviceCoordinator {
+        val repository = mockk<GShockRepository>(relaxed = true)
+        every { repository.isConnectedTo(any()) } returns false
+        coEvery { repository.waitForConnection(address) } coAnswers {
+            calls++
+            inFlight++
+            mostAtOnce = maxOf(mostAtOnce, inFlight)
+            try {
+                if (calls == 1) firstEnds.await()
+                throw IllegalStateException("status 0x93")
+            } finally {
+                inFlight--
+            }
+        }
+        return CompanionDeviceCoordinator(context, repository).also {
+            it.coordinatorScope = CoroutineScope(SupervisorJob() + clock.dispatcher)
+            it.clock = clock::now
+            coordinator = it
+        }
+    }
+
+    private class Alarm(val at: Long, val guard: Boolean)
+
+    private fun alarm(): Alarm? = shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        .map { it to shadowOf(it.operation).savedIntent }
+        .firstOrNull { (_, i) -> i.getStringExtra(RedialAlarm.EXTRA_ADDRESS) == address }
+        ?.let { (a, i) -> Alarm(a.triggerAtTime, i.getBooleanExtra(RedialAlarm.EXTRA_GUARD, false)) }
+
+    @Test fun aGuardAlarmIsPendingDuringTheTryAndTheWaitsAlarmReplacesIt() {
+        val firstEnds = CompletableDeferred<Unit>()
+        val c = coordinator(firstEnds)
+        val plan = LinkRedial.Plan(clock.now(), firstTry = 1)
+        val start = clock.now()
+        c.startRedial(address, plan, now = true)
+        clock.advance(1_000)
+        assertEquals("the try runs", 1, calls)
+        val guard = alarm()
+        assertNotNull("an alarm is pending during the try", guard)
+        assertTrue(guard!!.guard)
+        assertEquals(start + RedialAlarm.TRY_GUARD_MS, guard.at)
+
+        firstEnds.complete(Unit)
+        clock.advance(min)
+        val wait = alarm()
+        assertNotNull(wait)
+        assertFalse("the wait's own alarm replaced the guard", wait!!.guard)
+        assertEquals(plan.dueAt, wait.at)
+        assertTrue(plan.dueAt > clock.now())
+    }
+
+    @Test fun aFrozenTryIsRecoveredByItsAlarmWithoutASecondAttemptBesideIt() {
+        val firstEnds = CompletableDeferred<Unit>()
+        val c = coordinator(firstEnds)
+        val plan = LinkRedial.Plan(clock.now(), firstTry = 1)
+        c.startRedial(address, plan, now = true)
+        clock.advance(1_000)
+        assertEquals(1, calls)
+
+        // Frozen: the wall clock moves, no delay runs. The guard wakes the app: the try goes on, guarded again.
+        clock.jump(RedialAlarm.TRY_GUARD_MS)
+        c.onRedialAlarm(address, guard = true)
+        clock.advance(0)
+        assertEquals("no second attempt", 1, calls)
+        assertTrue(alarm()!!.guard)
+        assertEquals(clock.now() + RedialAlarm.TRY_GUARD_MS, alarm()!!.at)
+
+        // Still not ended at the second guard: the redial goes on from its next wait, with its alarm.
+        clock.jump(RedialAlarm.TRY_GUARD_MS)
+        c.onRedialAlarm(address, guard = true)
+        clock.advance(0)
+        val wait = alarm()
+        assertNotNull(wait)
+        assertFalse(wait!!.guard)
+        assertTrue("a wait runs", plan.dueAt > clock.now())
+        assertEquals(plan.dueAt, wait.at)
+
+        // Its next try joins the stuck attempt (one claim): no connect beside it.
+        clock.advance(plan.dueAt - clock.now() + 1_000)
+        assertEquals("joined, not doubled", 1, calls)
+
+        // The stuck attempt ends; later tries connect again, one at a time, and the chain of alarms goes on.
+        firstEnds.complete(Unit)
+        clock.advance(30 * min)
+        assertTrue("tried again: $calls", calls > 1)
+        assertEquals("never two attempts at once", 1, mostAtOnce)
+        assertNotNull("an alarm is still pending", alarm())
+    }
+
+    @Test fun anAlarmDuringATryNeitherOverlapsItNorCutsTheNextWait() {
+        val firstEnds = CompletableDeferred<Unit>()
+        val c = coordinator(firstEnds)
+        val plan = LinkRedial.Plan(clock.now(), firstTry = 1)
+        c.startRedial(address, plan, now = true)
+        clock.advance(1_000)
+        // An ordinary alarm (or the guard) during the try: no poke, so no try at once after it.
+        c.onRedialAlarm(address)
+        clock.advance(0)
+        assertEquals(1, calls)
+        firstEnds.complete(Unit)
+        clock.advance(LinkRedial.WINDOW_MS + 5_000)
+        val afterTry = calls
+        val due = plan.dueAt
+        assertTrue("a wait runs", due > clock.now() + 30_000)
+        clock.advance(due - clock.now() - 1_000)
+        assertEquals("the wait is not cut short", afterTry, calls)
+        clock.advance(5_000)
+        assertTrue("the next try at its time", calls > afterTry)
+        assertEquals(1, mostAtOnce)
+    }
+
+    /** A plan of a watch unseen for 6 h whose next wait is 4 h. */
+    private fun fourHourPlan(): LinkRedial.Plan = LinkRedial.Plan(clock.now() - 6 * 60 * min, firstTry = 12).also { p ->
+        repeat(3) { p.nextWait(clock.now(), present = null, saver = false) }
+    }
+
+    @Test fun aRedialForgottenDuringItsWaitLeavesNoPlanForAPresenceEventToArm() {
+        val c = coordinator(CompletableDeferred<Unit>().also { it.complete(Unit) })
+        c.startRedial(address, fourHourPlan(), now = false)
+        clock.advance(min)
+        assertNotNull(alarm())
+        c.forget(address, "was removed")
+        clock.advance(1_000)
+        assertEquals(null, alarm())
+        c.onPresenceAppeared(address)
+        assertEquals("no alarm for a redial that ended", null, alarm())
+    }
+
+    @Test fun aStrayAlarmDoesNotRedialAWatchLetGoSinceItsDrop() {
+        val c = coordinator(CompletableDeferred<Unit>().also { it.complete(Unit) })
+        LinkKeeper.intendedDisconnect(address)
+        clock.advance(5_000)
+        c.onRedialAlarm(address)
+        clock.advance(10 * min)
+        assertEquals("no try", 0, calls)
+        assertEquals(null, alarm())
+    }
+
+    @Test fun anOlderLoopsTryStillEndingIsNoTryOfTheNewLoop() {
+        val firstEnds = CompletableDeferred<Unit>()
+        val c = coordinator(firstEnds)
+        c.startRedial(address, LinkRedial.Plan(clock.now(), firstTry = 1), now = true)
+        clock.advance(1_000)
+        assertEquals(1, calls)
+        // A new loop replaces it while the old try still runs (it is not cancellable).
+        val plan2 = LinkRedial.Plan(clock.now(), firstTry = 1)
+        c.startRedial(address, plan2, now = false)
+        clock.advance(1_000)
+        val wait = alarm()!!
+        assertFalse(wait.guard)
+        assertEquals(plan2.dueAt, wait.at)
+        // Its wait's alarm pokes the new loop: a try (joining the old attempt), not a guard strike on the old try.
+        c.onRedialAlarm(address)
+        clock.advance(1_000)
+        assertEquals("the new loop tried", 2, plan2.n)
+        assertEquals("joined, not doubled", 1, calls)
+        firstEnds.complete(Unit)
+        clock.advance(min)
+        assertEquals(1, mostAtOnce)
+    }
+
+    @Test fun anOrdinaryAlarmEarlyInATryIsNoStrikeAndKeepsTheGuard() {
+        val firstEnds = CompletableDeferred<Unit>()
+        val c = coordinator(firstEnds)
+        val start = clock.now()
+        c.startRedial(address, LinkRedial.Plan(clock.now(), firstTry = 1), now = true)
+        clock.advance(5_000)
+        c.onRedialAlarm(address)
+        clock.advance(0)
+        val guard = alarm()!!
+        assertTrue(guard.guard)
+        assertEquals("the guard is not re-armed", start + RedialAlarm.TRY_GUARD_MS, guard.at)
+        // A guard alarm at its time is a strike: re-armed from now.
+        clock.jump(RedialAlarm.TRY_GUARD_MS)
+        c.onRedialAlarm(address, guard = true)
+        clock.advance(0)
+        assertEquals(clock.now() + RedialAlarm.TRY_GUARD_MS, alarm()!!.at)
+        firstEnds.complete(Unit)
+    }
+}

@@ -46,6 +46,18 @@ class WorkoutDbTest {
         assertEquals(6, dao.allLaps().size)
     }
 
+    @Test fun minuteLapsAreKeptApartFromTheLaps() {
+        val lap = org.avmedia.gshockapi.model.WorkoutLap(index = 0, atSeconds = 60, lapSeconds = 60, manual = false, distance = 80.0, pace = 750)
+        val s = WorkoutTestData.session(sport = 5, laps = 2).copy(minuteLaps = List(3) { lap.copy(index = it) })
+        dao.upsert(WorkoutMapper.map(s, 1L))
+        assertEquals(listOf(0, 1), dao.lapsOf(WorkoutTestData.START, 5).map { it.idx })
+        assertEquals(listOf(0, 1, 2), dao.minuteLapsOf(WorkoutTestData.START, 5).map { it.idx })
+        assertEquals(5, dao.allLaps().size)
+        // A later read without them replaces the set.
+        dao.upsert(WorkoutMapper.map(WorkoutTestData.session(sport = 5, laps = 2), 2L))
+        assertEquals(0, dao.minuteLapsOf(WorkoutTestData.START, 5).size)
+    }
+
     /** The Home Assistant sensors read this: before, only a workout of the running app session was sent. */
     @Test fun theNewestStoredWorkoutIsFoundWithoutADownloadInThisSession() {
         assertNull(dao.newestWorkout())

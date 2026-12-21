@@ -50,17 +50,6 @@ fun TimeSourceRows(settings: TimeSourceSettings, onChange: (TimeSourceSettings) 
     }
 }
 
-/** "Set from internet time, 1:03 PM", "Set from the phone, 1:03 PM", or "Not set yet". */
-@Composable
-internal fun lastSentText(last: TimeSyncRecord?): String {
-    if (last == null) return stringResource(R.string.time_last_sent_never)
-    val whenText = lastSetWhen(last)
-    return when (last.source) {
-        TimeSource.PHONE -> stringResource(R.string.time_last_sent_phone, whenText)
-        TimeSource.NTP -> stringResource(R.string.time_last_sent_ntp, whenText)
-    }
-}
-
 /** "Last set: +35 ms against the phone's clock"; null unless the last set was internet time. */
 @Composable
 internal fun lastSentDetail(last: TimeSyncRecord?): String? =

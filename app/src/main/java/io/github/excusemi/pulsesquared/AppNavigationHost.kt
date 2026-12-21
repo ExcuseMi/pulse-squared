@@ -53,7 +53,7 @@ fun AppNavigationHost(
             AppScreen.INITIAL, AppScreen.PRE_CONNECTION, AppScreen.ERROR -> DevicesScreen()
             AppScreen.CONTENT_SELECTOR, AppScreen.MAIN_NAVIGATION -> MainScreens(viewModel)
             AppScreen.RUN_ACTIONS -> RunActionsScreen()
-            AppScreen.FIND_PHONE -> RunFindPhoneScreen()
+            AppScreen.FIND_PHONE -> RunFindPhoneScreen(onBack = viewModel::showMainNavigation)
             AppScreen.WATCH_LIST -> {
                 // From a watch's screens (its chip): the back gesture, or a tap on a card, returns to a watch's screens.
                 androidx.activity.compose.BackHandler(onBack = viewModel::closeWatchList)

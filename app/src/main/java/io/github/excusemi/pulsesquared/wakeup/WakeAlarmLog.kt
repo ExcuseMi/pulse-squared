@@ -27,7 +27,10 @@ object WakeAlarmLog {
             if (was == a) return@mapNotNull null
             val now = describe(a)
             val then = describe(was)
-            "Wake-up alarm changed ${by.words}: $now (" + (if (now != then) "was $then" else "changed: ${fields(was, a)}") + ")"
+            // The line names the time, days and on or off; the rest that changed follows with old and new values.
+            val rest = fields(was, a)
+            "Wake-up alarm changed ${by.words}: $now (" + listOfNotNull("was $then".takeIf { now != then }, rest?.let { "changed: $it" }).joinToString("; ")
+                .ifEmpty { "changed: details" } + ")"
         }
         val removed = old.filter { it.id !in after }.map { "Wake-up alarm removed ${by.words}: ${describe(it)}" }
         return added + changed + removed
@@ -51,14 +54,26 @@ object WakeAlarmLog {
         else -> d.sorted().joinToString(",") { it.name.take(3).lowercase().replaceFirstChar(Char::uppercase) }
     }
 
-    private fun fields(a: WakeAlarm, b: WakeAlarm): String = listOfNotNull(
-        "time ${b.time}".takeIf { a.time != b.time },
-        "appointment".takeIf { a.appointment != b.appointment },
-        "days off".takeIf { a.free != b.free || a.holiday != b.holiday },
-        "level ${b.level}".takeIf { a.level != b.level },
-        "window ${b.window} min".takeIf { a.window != b.window },
-        "heavy sleeper ${b.heavy}".takeIf { a.heavy != b.heavy },
-        "awake check ${b.awakeCheck}".takeIf { a.awakeCheck != b.awakeCheck },
-        "also when up ${b.alsoWhenUp}".takeIf { a.alsoWhenUp != b.alsoWhenUp },
-    ).joinToString(", ").ifEmpty { "details" }
+    /** What changed besides the time, days and on or off, each with its old and new value ("days off from 10:00 to 11:00"); null for nothing. */
+    private fun fields(a: WakeAlarm, b: WakeAlarm): String? = listOfNotNull(
+        "appointment from ${appointment(a.appointment)} to ${appointment(b.appointment)}".takeIf { a.appointment != b.appointment },
+        "days off from ${rule(a.free)} to ${rule(b.free)}".takeIf { a.free != b.free },
+        "holiday from ${a.holiday?.let(::rule) ?: "as days off"} to ${b.holiday?.let(::rule) ?: "as days off"}".takeIf { a.holiday != b.holiday },
+        "level from ${a.level} to ${b.level}".takeIf { a.level != b.level },
+        "window from ${a.window} min to ${b.window} min".takeIf { a.window != b.window },
+        "heavy sleeper from ${a.heavy} to ${b.heavy}".takeIf { a.heavy != b.heavy },
+        "awake check from ${a.awakeCheck} to ${b.awakeCheck}".takeIf { a.awakeCheck != b.awakeCheck },
+        "also when up from ${a.alsoWhenUp} to ${b.alsoWhenUp}".takeIf { a.alsoWhenUp != b.alsoWhenUp },
+    ).joinToString(", ").ifEmpty { null }
+
+    /** A days-off rule: "same", "off" or its time. */
+    fun rule(r: io.github.excusemi.pulsesquared.smartalarm.FreeRule): String = when (r.mode) {
+        io.github.excusemi.pulsesquared.smartalarm.Mode.SAME -> "same"
+        io.github.excusemi.pulsesquared.smartalarm.Mode.OFF -> "off"
+        io.github.excusemi.pulsesquared.smartalarm.Mode.OTHER -> java.time.LocalTime.of(r.minutes / 60, r.minutes % 60).toString()
+    }
+
+    private fun appointment(p: FirstAppointment?): String = p?.let {
+        "${it.before} min before, earliest ${it.earliest ?: "none"}, ${if (it.fallback) "own time" else "none"} without one, ${it.calendars.size.takeIf { n -> n > 0 } ?: "all"} calendars"
+    } ?: "none"
 }

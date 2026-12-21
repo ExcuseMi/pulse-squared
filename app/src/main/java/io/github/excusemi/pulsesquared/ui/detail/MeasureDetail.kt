@@ -78,7 +78,7 @@ import io.github.excusemi.pulsesquared.i18n.DateText
 fun MeasureDetailScreen(measure: Measure, onBack: () -> Unit) {
     val vm: HistoryViewModel = hiltViewModel()
     val ui by vm.ui.collectAsState()
-    MeasureDetailContent(measure, ui.days, ui.nights, ui.today, onBack = onBack, selectedHours = ui.selectedHours,
+    MeasureDetailContent(measure, ui.days, ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), onBack = onBack, selectedHours = ui.selectedHours,
         onSelectDay = { vm.events.onSelect(it) }, loading = !ui.loaded, hrRanges = ui.hrRanges, selectedSlots = ui.selectedSlots)
 }
 
@@ -137,10 +137,13 @@ fun MeasureDetailContent(
         if (oldest != null && oldest > period.from) Text(stringResource(R.string.detail_kept_from, oldest.format(fmt)),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("detail-kept"))
         SwCard(Modifier.testTag("detail-chart")) {
-            val avg = DetailModel.average(rows)
+            val avg = DetailModel.average(measure, days, nights, period, today, units)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(measure.title), Modifier.weight(1f), dot = measure.color())
-                Text(avg?.let { stringResource(R.string.today_average, measure.text(it, locale, units)) } ?: stringResource(R.string.today_no_data),
+                // A day counter with no day before today to average: today's value, labelled so.
+                val todayOnly = if (avg == null && measure.counter) rows.firstOrNull { it.date == today }?.value else null
+                Text(avg?.let { stringResource(R.string.today_average, measure.text(it, locale, units)) }
+                    ?: todayOnly?.let { stringResource(R.string.today_value_today, measure.text(it, locale, units)) } ?: stringResource(R.string.today_no_data),
                     style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val labels = ChartLabels.days(period.to, n, locale, every = DetailModel.labelEvery(n))
@@ -148,7 +151,7 @@ fun MeasureDetailContent(
             when (measure) {
                 Measure.ACTIVITY -> {
                     val c = DayCompare.of(days, period.to, n, null)
-                    ActiveBars(c, period.to, Modifier.fillMaxWidth().height(220.dp))
+                    ActiveBars(c, period.to, Modifier.fillMaxWidth().height(220.dp), realToday = today)
                 }
                 Measure.HEART -> {
                     // Each day's lowest to highest (trusted samples) behind the resting heart rate.
@@ -162,7 +165,7 @@ fun MeasureDetailContent(
                     // The watch's word on the newest day of the period that has one, over its point.
                     val load = rows.map { it.value }
                     val byDate = days.associateBy { it.date }
-                    val mark = io.github.excusemi.pulsesquared.ui.today.cardioWordMark(load, DetailModel.dates(period).map { byDate[it.toString()]?.cardioFeedback })
+                    val mark = io.github.excusemi.pulsesquared.ui.today.cardioWordMark(load, DetailModel.dates(period).map { io.github.excusemi.pulsesquared.ui.stats.cardioShownFeedback(byDate[it.toString()]) })
                     HistoryChart(listOf(ChartSeries(load, Sw.colors.heart)), ChartKind.LINES,
                         ChartAxes(stringResource(R.string.stats_load_unit), labels, yFormat = { v, _ -> String.format(locale, "%.1f", v) }),
                         Modifier.testTag("detail-cardio-chart").semantics { mark?.let { contentDescription = it.label } },
@@ -184,7 +187,7 @@ fun MeasureDetailContent(
         SwCard(Modifier.testTag("detail-days")) {
             val dayFmt = DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH)
             // The cardio load's days also carry the watch's word on that day.
-            val words = if (measure == Measure.CARDIO) days.associate { it.date to it.cardioFeedback } else emptyMap()
+            val words = if (measure == Measure.CARDIO) days.associate { it.date to io.github.excusemi.pulsesquared.ui.stats.cardioShownFeedback(it) } else emptyMap()
             shown.forEachIndexed { i, r ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 val isOpen = open == r.date.toString()
@@ -221,7 +224,7 @@ fun MeasureDetailContent(
                     val b = state.selectedEndDateMillis ?: a
                     if (a != null && b != null) {
                         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        period = DetailPeriod.custom(day(a), minOf(day(b), today))
+                        period = DetailModel.picked(day(a), day(b), today)
                     }
                     picking = false
                 }, Modifier.testTag("detail-pick-ok"))
@@ -238,6 +241,7 @@ fun MeasureDetailContent(
 fun displayUnits(): DisplayUnits = DisplayUnits(
     kj = io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(),
     miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value,
+    hours = stringResource(R.string.sleep_unit_hours),
 )
 
 /** The y-axis numbers of a measure: whole numbers, or one decimal with the decimal sign of [locale] for a step under 1. */

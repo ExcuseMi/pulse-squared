@@ -39,6 +39,33 @@ class WorkoutExtrasTest {
         assertEquals("40", WorkoutText.lines(run.copy(runIndex = 40, runRating = 0)).toMap()["Running index"])
     }
 
+    /** The watch's summary has a best pace and a highest cadence: stored and shown with the average ones. */
+    @Test fun bestPaceAndHighestCadence() {
+        val s = WorkoutTestData.session().let { it.copy(summary = it.summary.copy(fastestPace = 301, cadenceMax = 188)) }
+        val w = WorkoutMapper.map(s, 1L).workout
+        assertEquals(301, w.bestPace)
+        assertEquals(188, w.cadenceMax)
+        val r = WorkoutRow(1, 1, "Running", totalSec = 1800, distance = 5.0, avgPace = 360, bestPace = 301, cadenceAvg = 170, cadenceMax = 188)
+        val lines = WorkoutText.lines(r).toMap()
+        assertEquals("5:01 min/km", lines["Best pace"])
+        assertEquals("188 spm", lines["Highest cadence"])
+        assertTrue("Best pace" in WorkoutText.more(r).map { it.first })
+        // Without a distance no pace; 0 is no value.
+        assertNull(WorkoutText.lines(r.copy(distance = null)).toMap()["Best pace"])
+        assertNull(WorkoutText.lines(r.copy(bestPace = 0, cadenceMax = 0)).toMap()["Highest cadence"])
+    }
+
+    /** A tapped lap's other values; none without any. The cadence of the samples for the chart. */
+    @Test fun lapDetailsAndCadenceChart() {
+        val lap = io.github.excusemi.pulsesquared.history.WorkoutLapRow(1, 1, 0, lapSec = 300, hrMax = 165, hrMin = 140, cadence = 172, ascent = 12, descent = 0)
+        assertEquals("max 165 bpm, min 140 bpm, 172 spm, ascent 12 m", WorkoutText.lapMore(lap))
+        assertEquals("", WorkoutText.lapMore(io.github.excusemi.pulsesquared.history.WorkoutLapRow(1, 1, 0, lapSec = 300)))
+        val samples = List(10) { io.github.excusemi.pulsesquared.history.WorkoutSampleRow(1, 1, it, elapsedSec = it * 10, cadence = if (it < 5) 160 else null) }
+        val chart = io.github.excusemi.pulsesquared.history.WorkoutChartModel.of(samples)!!
+        assertTrue(chart.cadence.any { it == 160f })
+        assertTrue(chart.cadence.any { it == null })
+    }
+
     @Test fun sevenRatingsAndFiveEffects() {
         assertEquals(listOf("Very low", "Low", "Fair", "Moderate", "Good", "Very good", "Elite"), (1..7).map { WorkoutText.rating(it) })
         assertNull(WorkoutText.rating(0))

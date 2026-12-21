@@ -16,7 +16,7 @@ data class SwPalette(
     val muted: Color,
     /**
      * Values (and their labels) kept from an earlier read that are not the watch's now: clearly lighter, near halfway
-     * between [fg] and [surface], and still at least 4.5:1 on [surface] (light 4.5:1 at 42 %, dark 4.7:1 at halfway).
+     * between [fg] and [surface], and still at least 4.5:1 on [surface] (light 4.5:1 at 42 %, dark 4.5:1 at halfway).
      * Back to [fg] and [muted] once read again.
      */
     val stale: Color,
@@ -61,12 +61,12 @@ data class SwPalette(
 
 /**
  * "Graphite and LCD cyan": plain grey neutrals and one teal accent, the colour of a backlit LCD. The teal is for actions,
- * the selected or on state, links and the current value; icon squares and resting chips are graphite. Heart (also errors) is a
- * rose, warnings are amber-orange.
+ * the selected or on state, links and the current value, and it tints the list rows' icon badges and fills a screen's one hero card;
+ * resting chips are graphite. Heart (also errors) is a rose, warnings are amber-orange.
  */
 object SwTokens {
     val Dark = SwPalette(
-        bg = Color(0xFF0E0E0E), surface = Color(0xFF181818), line = Color(0xFF2E2E2E),
+        bg = Color(0xFF0A0A0A), surface = Color(0xFF1B1B1B), line = Color(0xFF2E2E2E),
         fg = Color(0xFFEDEDED), muted = Color(0xFF9D9D9D), stale = Color(0xFF838383), accent = Color(0xFF35D0E0), onAccent = Color(0xFF08191C),
         heart = Color(0xFFEB6263), steps = Color(0xFF0AAC23), sleep = Color(0xFF338CED), tide = Color(0xFF00A888),
         signal = Color(0xFFF4A540),

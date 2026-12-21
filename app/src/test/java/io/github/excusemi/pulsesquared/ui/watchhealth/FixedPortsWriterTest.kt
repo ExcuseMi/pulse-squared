@@ -28,7 +28,9 @@ class FixedPortsWriterTest {
         val frames = mutableMapOf(2 to byteArrayOf(0x2E, 2, 0, 17, 0, 0, 0, 0)).apply {
             for (n in 1..3) put(TideUserPointCodec.unit(n), byteArrayOf(0x2E, TideUserPointCodec.unit(n).toByte()) + TideUserPointCodec.encode(TideUserPointCodec.FACTORY)!!)
         }
+        val reads = mutableListOf<Int>()
         override fun sendRequest(bytes: ByteArray) {
+            if (bytes.size == 2 && bytes[0] == 0x2E.toByte()) reads += bytes[1].toInt()
             if (bytes.size == 2 && bytes[0] == 0x2E.toByte()) frames[bytes[1].toInt()]?.let { f -> TestWatchLink.link.rawSettings.offer(f.joinToString(" ", "0x") { "%02X".format(it) }) }
         }
         override fun sendPacket(packet: IntArray) = Unit
@@ -48,7 +50,8 @@ class FixedPortsWriterTest {
     private val sender = TidePortSender(access, ApplicationProvider.getApplicationContext()).apply { watchKey = { key }; transfer = { log += "record"; null } }
     private val brussels = ZoneId.of("Europe/Brussels")
     private var clock = ZonedDateTime.of(2026, 11, 29, 9, 0, 0, 0, brussels).toInstant()
-    private val writer = FixedPortsWriter(access, sender, ApplicationProvider.getApplicationContext()).apply { now = { clock }; zone = { brussels } }
+    private var night = false
+    private val writer = FixedPortsWriter(access, sender, ApplicationProvider.getApplicationContext()).apply { now = { clock }; zone = { brussels }; quietNight = { night } }
     // The app's own list (the asset and the person's stations), as the screen and the refresh use it.
     private val stations = sender.stations().filter(io.github.excusemi.pulsesquared.tide.TideHarmonics::canPredict)
     private val oostende = stations.firstOrNull { it.name.startsWith("Oostende") } ?: stations[0]
@@ -114,6 +117,20 @@ class FixedPortsWriterTest {
         assertEquals(listOf("2E 03", "2E 04"), log)
     }
 
+    /** A link back at 00:40 in the quiet night: the day's own points wait for the morning, then go once. */
+    @Test fun theDailyRefreshWaitsForTheEndOfTheQuietNight() = runBlocking {
+        writer.setMode(TideMode.FIXED)
+        writer.setPicks(listOf(oostende, a, b, null))
+        night = true
+        assertNull(writer.refreshOnConnect())
+        assertNull(writer.refreshIfDue(stations))
+        assertEquals(emptyList<String>(), log)
+        assertTrue(writer.refreshDue(stations))
+        night = false
+        writer.refreshOnConnect()
+        assertEquals(listOf("2E 03", "2E 04"), log)
+    }
+
     private val nearOostende = io.github.excusemi.pulsesquared.tide.Place("", oostende.latitude, oostende.longitude)
 
     @Test fun automaticWithoutAnAutomaticPortWritesNothing() = runBlocking {
@@ -125,6 +142,19 @@ class FixedPortsWriterTest {
         log.clear()
         assertNull(writer.refreshOnConnect())
         assertEquals(emptyList<String>(), log)
+    }
+
+    @Test fun automaticReadsNothingAtNight() = runBlocking {
+        writer.here = { nearOostende }
+        sender.send(oostende, auto = true)
+        log.clear(); watch.reads.clear()
+        night = true
+        assertNull(writer.refreshOnConnect())
+        assertEquals("the tide setting (2E 02) is not read at night", emptyList<Int>(), watch.reads)
+        assertEquals(emptyList<String>(), log)
+        night = false
+        assertTrue(writer.refreshOnConnect() != null)
+        assertTrue("the morning's writes: $log", "2E 03" in log)
     }
 
     @Test fun automaticWritesTheNextThreeNearestIntoTheFreeOwnPoints() = runBlocking {

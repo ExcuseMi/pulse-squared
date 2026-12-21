@@ -14,6 +14,6 @@ object WatchPairing {
         WatchList.pairingEnded()
         // Admitted by KeepConnected.admits for two minutes, and opened by OpenOnConnect once connected.
         OpenOnConnect.waitFor(a, scope)
-        OpenedWatch.open(a)
+        OpenedWatch.open(a, byPerson = true)
     }
 }

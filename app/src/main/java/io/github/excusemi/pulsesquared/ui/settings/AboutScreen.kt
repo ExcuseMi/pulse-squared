@@ -44,12 +44,16 @@ import io.github.excusemi.pulsesquared.ui.watchhealth.ValueRow
 import org.avmedia.gshockapi.io.TideStations
 import io.github.excusemi.pulsesquared.plugin.api.PluginApi
 
-/** The credits About shows; the full notices (the app this one grew from, the fonts) are in the NOTICE file, also inside the app as an asset. */
-internal val CREDITS: List<Pair<String, String>> = listOf(
-    "G-Shock Smart Sync by Ivo Zivkov" to "Apache License 2.0. The app this one grew from: github.com/izivkov/CasioGShockSmartSync",
-    "GShockAPI by Ivo Zivkov" to "MIT License. The library the app talks to the watch with.",
-    "Tide data" to TideStations.ATTRIBUTION,
-    "Weather and marine data" to "Open-Meteo.com, licensed CC BY 4.0.",
+/**
+ * The credits About shows, as (title, text) in the app's language; names, licences and the tide data's citation stay as
+ * written. The full notices (the app this one grew from, the fonts) are in the NOTICE file, also inside the app as an asset.
+ */
+@Composable
+internal fun credits(): List<Pair<String, String>> = listOf(
+    "G-Shock Smart Sync by Ivo Zivkov" to stringResource(R.string.about_credit_smartsync),
+    "GShockAPI by Ivo Zivkov" to stringResource(R.string.about_credit_gshockapi),
+    stringResource(R.string.about_credit_tide) to TideStations.ATTRIBUTION,
+    stringResource(R.string.about_credit_weather) to stringResource(R.string.about_credit_weather_text),
 )
 
 /** Settings > About: the version with the updates, the watches and the licences. The App log and the rest for a bug report are under Troubleshooting. */
@@ -105,31 +109,28 @@ internal fun AboutContent(
     appVersion: String,
     libraryVersion: String,
     onBack: () -> Unit = {},
-    /** The update rows and their note, between the App version and Details (none where the build has no updater). */
+    /** The update rows and their note, between the App version and the library's (none where the build has no updater). */
     updates: @Composable () -> List<@Composable () -> Unit> = { emptyList() },
-    /** The plugin interface's version, for plugin makers; under Details beside the library's. */
+    /** The plugin interface's version, for plugin makers; beside the library's. */
     pluginApi: String? = null,
     /** Opens About > Licences (the whole NOTICE). */
     onLicences: () -> Unit = {},
 ) {
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(R.string.settings2_about), onBack = onBack) {
         // One Version group: the app's version (what a person is asked for), the update rows with where they come
-        // from, then the library's and the plugin interface's versions for a bug report, behind "Details".
-        val details = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+        // from, then the library's and the plugin interface's versions for a bug report, each a row of its own.
         GroupCard(title = stringResource(R.string.settings2_version), rows = listOf<@Composable () -> Unit>(
             { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_app_version), appVersion,
                 modifier = Modifier.testTag("about-version").searchTarget("about/version")) },
-        ) + updates() + listOf<@Composable () -> Unit>(
-            { SwListRow(stringResource(R.string.misc_details), subtitle = stringResource(R.string.settings2_details_sub), onClick = { details.value = !details.value },
-                modifier = Modifier.testTag("about-details").searchTarget("about/details")) },
-        ) + if (!details.value) emptyList() else listOfNotNull<@Composable () -> Unit>(
-            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_library_version), libraryVersion) },
+        ) + updates() + listOfNotNull<@Composable () -> Unit>(
+            { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_library_version), libraryVersion,
+                modifier = Modifier.testTag("about-library").searchTarget("about/library")) },
             pluginApi?.let { v -> { io.github.excusemi.pulsesquared.ui.watchhealth.ValueLine(stringResource(R.string.settings2_plugin_interface), v) } },
         ))
         WatchesGroup()
         io.github.excusemi.pulsesquared.ui.design.SectionLabel(stringResource(R.string.settings2_licences))
         io.github.excusemi.pulsesquared.ui.design.SwCard {
-            CREDITS.forEach { (title, text) ->
+            credits().forEach { (title, text) ->
                 Column {
                     Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(text, style = MaterialTheme.typography.bodySmall)
@@ -150,7 +151,7 @@ internal fun WatchesGroup() {
     GroupCard(title = stringResource(R.string.watches_title), rows = listOf<@Composable () -> Unit>(
         { SwListRow(stringResource(R.string.watches_supported), subtitle = stringResource(R.string.watches_supported_sub), subtitleLines = 2) },
         { SwListRow(stringResource(R.string.watches_other), subtitle = stringResource(R.string.watches_other_sub), subtitleLines = 4,
-            onClick = { runCatching { uri.openUri(io.github.excusemi.pulsesquared.watch.WatchSupport.SMART_SYNC_URL) } },
+            onClick = { runCatching { uri.openUri(io.github.excusemi.pulsesquared.watch.WatchSupport.OTHER_MODELS_APP_URL) } },
             modifier = Modifier.testTag("about-smart-sync")) },
     ))
 }

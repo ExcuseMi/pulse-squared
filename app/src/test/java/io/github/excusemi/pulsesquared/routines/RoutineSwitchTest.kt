@@ -27,10 +27,12 @@ class RoutineSwitchTest {
         assertEquals(light, back.copy(on = true))
     }
 
-    @Test fun aRoutineKeptWithoutItsSwitchIsOn() {
+    /** 03-L7: a routine kept without its switch reads as off (a new thing starts off). */
+    @Test fun aRoutineKeptWithoutItsSwitchIsOff() {
         val text = WhileStore.encode(listOf(light)).replace(",\"on\":true", "")
         assertFalse(text.contains("\"on\""))
-        assertTrue(WhileStore.decode(text).single().on)
+        assertFalse(WhileStore.decode(text).single().on)
+        assertTrue(WhileStore.decode(WhileStore.encode(listOf(light))).single().on)
     }
 
     @Test fun anOffRoutineOwnsNoSetting() {

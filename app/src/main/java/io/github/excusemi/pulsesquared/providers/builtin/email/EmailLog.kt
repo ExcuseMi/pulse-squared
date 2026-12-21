@@ -47,9 +47,10 @@ object EmailLog {
     }
 
     fun failure(who: String, o: EmailOutcome): String = when (o) {
-        is EmailOutcome.AuthFailed -> "$who: the server refused the sign-in (${o.why}), check the user and app password"
+        // The server's own words may name the user's address: hidden in the line.
+        is EmailOutcome.AuthFailed -> "$who: the server refused the sign-in (${io.github.excusemi.pulsesquared.messages.Recipients.hide(o.why)}), check the user and app password"
         is EmailOutcome.NoConnection -> "$who: no connection (${o.why}), polled again as planned"
-        is EmailOutcome.Failed -> "$who: failed (${o.why}), polled again as planned"
+        is EmailOutcome.Failed -> "$who: failed (${io.github.excusemi.pulsesquared.messages.Recipients.hide(o.why)}), polled again as planned"
         is EmailOutcome.Invalid -> "$who: not polled, the ${o.why} is missing"
         is EmailOutcome.Ok -> "$who: ok"
     }

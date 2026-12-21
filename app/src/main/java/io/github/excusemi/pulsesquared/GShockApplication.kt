@@ -122,13 +122,31 @@ class GShockApplication : Application() {
             .forEach { it.get() }
         // First: a crash from here on is kept for the App log and told at the next start.
         CrashLog.install(File(filesDir, "crash"), BuildConfig.VERSION_NAME)
+        // A find phone ring cut by the process ending: the alarm volume it found is put back.
+        runCatching { io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.restoreIfCut(this) }
         // A pause of notifications to the watch (Watch controls) holds over a restart.
         io.github.excusemi.pulsesquared.notifications.NotificationPause.init(this)
+        // A watch that is not associated or not bonded gets no session and no connect (emu479b: a removed watch came back).
+        // Not in a Robolectric test: its companion service has no associations, and the hook outlives the test's app.
+        if (android.os.Build.FINGERPRINT != "robolectric") {
+            io.github.excusemi.pulsesquared.session.WatchPaired.state = { io.github.excusemi.pulsesquared.pairing.PairedState.read(applicationContext, it) }
+        }
         // Only a supported watch's screens open; for another model a supported watch's, else none.
         io.github.excusemi.pulsesquared.session.OpenedWatch.supported = { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(applicationContext, it) }
         io.github.excusemi.pulsesquared.session.OpenedWatch.fallback = {
             runCatching { io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext) }.getOrDefault(emptyList())
                 .firstOrNull { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(applicationContext, it) }
+        }
+        // The watch opened last opens again when the app starts with it away (OpenedWatch.openAtStart).
+        io.github.excusemi.pulsesquared.session.OpenedWatch.paired = {
+            io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext)
+        }
+        io.github.excusemi.pulsesquared.session.OpenedWatch.last = {
+            io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(applicationContext, io.github.excusemi.pulsesquared.session.OpenedWatch.KEY_LAST)
+        }
+        io.github.excusemi.pulsesquared.session.OpenedWatch.remember = { a ->
+            if (io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(applicationContext, io.github.excusemi.pulsesquared.session.OpenedWatch.KEY_LAST) != a)
+                io.github.excusemi.pulsesquared.utils.LocalDataStorage.put(applicationContext, io.github.excusemi.pulsesquared.session.OpenedWatch.KEY_LAST, a)
         }
         // The last sync of each watch outlives the process: the pages of a watch that comes now and then show it.
         io.github.excusemi.pulsesquared.sync.SyncVisits.kept = io.github.excusemi.pulsesquared.watchkept.KeptSyncs(
@@ -146,7 +164,7 @@ class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.session.LinkIdleSetting.install(applicationContext)
         // Every line goes through Timber to logcat; the App log screen reads the app's own logcat.
         if (BuildConfig.DEBUG) {
-            Timber.plant(Timber.DebugTree())
+            Timber.plant(io.github.excusemi.pulsesquared.log.MaskedDebugTree())
             Timber.d("Timber planted for Debug")
         } else {
             Timber.plant(InfoLogTree())
@@ -183,6 +201,11 @@ class GShockApplication : Application() {
         runCatching { io.github.excusemi.pulsesquared.phoneevents.AwakeWatch.install(this) }.onFailure { Timber.w(it, "Awake signs not installed") }
         // The morning's alarm skipped when you are up already, back on when asleep again.
         runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.installUpCheck(this) }.onFailure { Timber.w(it, "Wake-up: up check not installed") }
+        // A silent wake-up check under way when the process died: its service starts again to watch for signs of being
+        // up, after the rest of the start.
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching { WakeUpRuntime.resume(this) }.onFailure { Timber.w(it, "Wake-up: resume failed") }
+        }
         // Out of bed after each wake-up alarm, from the watch's steps.
         runCatching { io.github.excusemi.pulsesquared.wakeup.OutOfBedRunner.install(this) }.onFailure { Timber.w(it, "Out of bed not installed") }
         // A crash of the run before: one Recent row, once.
@@ -196,6 +219,10 @@ class GShockApplication : Application() {
             // The night read for the quiet night, from whichever read brought it.
             runCatching { io.github.excusemi.pulsesquared.hrsensor.HrSensor.stored(applicationContext, data, watch) }
         }
+        // The watch's profile (0x4F) with its LifeLog read when due: whether its resting heart rate is set by hand.
+        H5600Session.beforeStore = { watch -> io.github.excusemi.pulsesquared.history.RestHrSources.readOnLinkIfDue(applicationContext, watch) }
+        // One the quiet night held: after the read that ended it was stored.
+        H5600Session.afterStore = { watch -> io.github.excusemi.pulsesquared.history.RestHrSources.readAfterStore(applicationContext, watch) }
         H5600Session.dayMerger =
             { HistoryStore.mergeDay(applicationContext, it) }
         H5600Session.dayMergerOf =
@@ -349,7 +376,7 @@ class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.log.AppLog.log(
             LogSource.App,
             "App start: session events, plugins, background reads and the watch coordinator ready; " +
-                "Keep connected in background: ${io.github.excusemi.pulsesquared.session.KeepConnected.kept.value.ifEmpty { setOf("none") }.joinToString()}",
+                "Keep connected in background: ${io.github.excusemi.pulsesquared.session.KeepConnected.kept.value.map { io.github.excusemi.pulsesquared.session.WatchLabel.of(it) ?: "?" }.ifEmpty { listOf("none") }.joinToString()}",
         )
         // The version before this start, what Android allows and the phone's state as kept: one line per start.
         io.github.excusemi.pulsesquared.log.StartupLine.log(this, startedLocked)

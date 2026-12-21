@@ -80,7 +80,7 @@ class PluginOwnPagesScreenshotTest : ScreenshotTest() {
     }
 
     private val haStorage = mapOf(
-        "ha.url" to "https://home.example.org", "dashboard.state.gbx" to "managed", "dashboard.lang.gbx" to "en",
+        "ha.url" to "https://home.example.org", "ha.token" to "demo-token", "dashboard.state.gbx" to "managed", "dashboard.lang.gbx" to "en",
         // Conditions for your routines: two entities mapped.
         "facts.mappings" to """[{"id":"f1","name":"Someone home","entity":"zone.home","op":"greater","value":"0"},{"id":"f2","name":"Front door open","entity":"binary_sensor.front_door","op":"equals","value":"on"}]""",
     )
@@ -96,7 +96,14 @@ class PluginOwnPagesScreenshotTest : ScreenshotTest() {
         )
     }
 
-    private val ha by lazy { attached(HomeAssistantPlugin(), haStorage) }
+    /** Set up and connected, as the row's "On, connected" says (the connection itself is not started here). */
+    private val ha by lazy {
+        attached(HomeAssistantPlugin(), haStorage).also { p ->
+            @Suppress("UNCHECKED_CAST")
+            (p.javaClass.getDeclaredField("_status").apply { isAccessible = true }.get(p) as kotlinx.coroutines.flow.MutableStateFlow<String>).value =
+                "Connected through Home Assistant" // HaTexts' status_connected_ha
+        }
+    }
     private val trmnl by lazy { attached(TrmnlPlugin()) }
     private val toDashboards = { composeRule.onNodeWithText(HA_DASHBOARD_WATCH).performScrollTo(); Unit }
 

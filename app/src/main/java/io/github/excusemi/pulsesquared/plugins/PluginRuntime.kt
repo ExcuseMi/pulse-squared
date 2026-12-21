@@ -44,7 +44,33 @@ data class PluginLimits(
     val graceMs: Long = 1_000,
     /** At stop: how long a running onEvent may take to end before deactivate (skipped when it does not end). */
     val stopWaitMs: Long = 5_000,
+    /** A built-in runtime blocked starts again at most this often in [restartWindowMs]; past that it stays off. */
+    val restartsPerWindow: Int = 3,
+    val restartWindowMs: Long = 3_600_000,
+    /** How long a restart waits for the blocked callback before it says so (then it goes on waiting). */
+    val restartJoinMs: Long = 60_000,
 )
+
+/**
+ * The restarts of a built-in runtime after a block: one is taken when fewer than [max] were in the last [windowMs], so
+ * a block days after the last one starts it again, and a runtime that blocks over and over stops. Not thread safe.
+ */
+class RestartBudget(private val max: Int, private val windowMs: Long) {
+    private val times = ArrayDeque<Long>()
+
+    fun take(now: Long): Boolean {
+        while (times.isNotEmpty() && now - times.first() >= windowMs) times.removeFirst()
+        if (times.size >= max) return false
+        times.addLast(now)
+        return true
+    }
+
+    /** When the next restart is in the budget again (the oldest one leaves the window); null: one is free now. */
+    fun freeAt(now: Long): Long? {
+        while (times.isNotEmpty() && now - times.first() >= windowMs) times.removeFirst()
+        return if (times.size < max) null else times.first() + windowMs
+    }
+}
 
 /** A host object the runtime revokes when its plugin stops ([io.github.excusemi.pulsesquared.plugin.api.FailReason.STOPPED]). */
 interface RevocableHost {
@@ -55,9 +81,10 @@ interface RevocableHost {
  * Runs the plugins: each active plugin has its own event queue and its own coroutine, so a slow or blocked plugin never
  * delays another or the watch. Every callback runs in a job of its own with a time limit that time inside host calls
  * does not use up ([enterHost]); a callback that ignores its cancellation (blocked in a socket, `Thread.sleep`) turns
- * the plugin off at once. An exception (or a time limit) is caught, logged once and counted;
- * [PluginLimits.maxFailures] in a row turn the plugin off ([PluginState.Failed]). Each plugin has its own lifecycle
- * lock. Stopping revokes the plugin's host and drops its queued events and commands ([dropCommands]). Android-free.
+ * the plugin off at once (a [restartable] one starts again, once, after that callback ended). An exception (or a time
+ * limit) is caught, logged once and counted; [PluginLimits.maxFailures] in a row turn the plugin off
+ * ([PluginState.Failed]). Each plugin has its own lifecycle lock. Stopping revokes the plugin's host and drops its queued
+ * events and commands ([dropCommands]); a callback that does not end has deactivate wait for it. Android-free.
  */
 class PluginRuntime(
     private val scope: CoroutineScope,
@@ -85,6 +112,8 @@ class PluginRuntime(
      * plugins on for it.
      */
     private val onFor: (id: String, watch: WatchId) -> Boolean = { _, _ -> true },
+    /** A runtime built into the app (not a third-party plugin): blocked once, it starts again instead of staying off. */
+    private val restartable: (id: String) -> Boolean = { false },
 ) {
     private class Slot(val id: String, val plugin: WatchPlugin) {
         val access: PluginAccess = runCatching { plugin.access }.getOrDefault(PluginAccess())
@@ -110,6 +139,12 @@ class PluginRuntime(
         /** Waiting for this plugin to handle an event ([dispatchAndWait]). */
         val eventWaiters = java.util.concurrent.ConcurrentLinkedQueue<Pair<WatchEvent, kotlinx.coroutines.CompletableDeferred<Unit>>>()
         val connectedSeen: MutableSet<WatchId> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        /** Deactivate waiting for a callback that did not end at stop: no new start before it ran. */
+        @Volatile var lateStop: Job? = null
+        /** Its restarts after a block ([restartable]), [PluginLimits.restartsPerWindow] per window; past that a block turns it off. */
+        var restarts: RestartBudget? = null
+        /** Off past its restart budget: the first event at or after this time starts it again ([retryIfDue]). */
+        @Volatile var retryAt: Long? = null
     }
 
     private enum class Outcome { OK, FAILED, BLOCKED }
@@ -147,6 +182,7 @@ class PluginRuntime(
         val slot = slot(id) ?: return false
         return slot.lifecycle.withLock {
             if (slot.state == PluginState.Active) return@withLock true
+            if (slot.lateStop?.isActive == true) { log(id, "not started: a callback of its last run has not ended"); return@withLock false }
             if (!PluginApi.compatible(slot.apiVersion, hostApiVersion)) {
                 setState(slot, PluginState.Incompatible(slot.apiVersion))
                 log(id, "not started: built for plugin interface ${slot.apiVersion}, this app has $hostApiVersion")
@@ -206,8 +242,17 @@ class PluginRuntime(
         revoke(slot)
         runCatching { dropCommands(slot.id) }
         if (!wasActive) return
-        if (ended) call(slot, "stop", limits.deactivateTimeoutMs, count = false) { slot.plugin.deactivate() }
-        else log(slot.id, "stop: a callback did not end in ${limits.stopWaitMs / 1000} s, not deactivated")
+        if (ended) { call(slot, "stop", limits.deactivateTimeoutMs, count = false) { slot.plugin.deactivate() }; return }
+        log(slot.id, "stop: a callback did not end in ${limits.stopWaitMs / 1000} s, deactivated once it ends")
+        // Never left half stopped (its timers, sockets and scope alive): deactivate runs when the callback ends.
+        slot.lateStop = scope.launch {
+            consumer?.join(); running?.join()
+            slot.lifecycle.withLock {
+                if (slot.state == PluginState.Active) return@withLock
+                log(slot.id, "stop: the callback ended, deactivated")
+                call(slot, "stop", limits.deactivateTimeoutMs, count = false) { slot.plugin.deactivate() }
+            }
+        }
     }
 
     private fun revoke(slot: Slot) {
@@ -218,8 +263,18 @@ class PluginRuntime(
 
     /** Puts [event] in the queue of every active (or starting) plugin ([WatchEvent.ButtonPressed] only for those that asked). */
     fun dispatch(event: WatchEvent) {
+        retryDue()
+        // The watch is gone: every plugin may be told of it again, whether this event reaches it or not.
+        if (event is WatchEvent.Disconnected) forgetConnected(event.watch)
         val targets = synchronized(slots) { slots.values.filter { it.accepting } }
-        for (slot in targets) deliver(slot, event)
+        // A plugin told of the watch already (turned on while it connected: [dispatchTo] at its start) is not told twice.
+        for (slot in targets) if (!(event is WatchEvent.Connected && event.watch in slot.connectedSeen)) deliver(slot, event)
+    }
+
+    /** [watch]'s link went down or its session ended: its next Connected reaches every plugin again. */
+    fun forgetConnected(watch: WatchId) {
+        val all = synchronized(slots) { slots.values.toList() }
+        all.forEach { it.connectedSeen -= watch }
     }
 
     /**
@@ -227,6 +282,7 @@ class PluginRuntime(
      * ids of the plugins it went to.
      */
     suspend fun dispatchAndWait(event: WatchEvent, timeoutMs: Long = 10_000): List<String> {
+        retryDue()
         val targets = synchronized(slots) { slots.values.filter { it.accepting } }
         val waits = ArrayList<kotlinx.coroutines.CompletableDeferred<Unit>>()
         val got = targets.filter { s ->
@@ -324,6 +380,9 @@ class PluginRuntime(
         )
     }
 
+    /** The active plugins that want values of the watch read (their ids), for the log. */
+    fun wanting(): List<String> = synchronized(slots) { slots.values.filter { it.state == PluginState.Active && covered(it).values.orEmpty().isNotEmpty() }.map { it.id } }
+
     /** The needs of [id] while it is active. */
     fun needsOf(id: String): PluginNeeds? = synchronized(slots) { slots[id]?.takeIf { it.state == PluginState.Active }?.let { covered(it) } }
 
@@ -359,6 +418,7 @@ class PluginRuntime(
     }
 
     private fun wake(nowMillis: Long, waits: MutableList<kotlinx.coroutines.CompletableDeferred<Unit>>?): List<String> {
+        retryDue()
         val due = synchronized(slots) {
             slots.values.filter { s ->
                 val every = covered(s).wakeEveryMinutes ?: return@filter false
@@ -395,12 +455,60 @@ class PluginRuntime(
         slot.eventWaiters.removeAll { (e, d) -> (event == null || e == event).also { if (it) d.complete(Unit) } }
     }
 
+    /** The next use of the runtime: each built-in one off past its budget whose window passed starts again. */
+    private fun retryDue() {
+        val off = synchronized(slots) { slots.values.filter { it.retryAt != null } }
+        off.forEach(::retryIfDue)
+    }
+
+    /** A built-in runtime off past its restart budget whose window passed: started again (this event finds it not running yet). */
+    private fun retryIfDue(slot: Slot) {
+        val at = slot.retryAt ?: return
+        if (clock() < at || slot.state !is PluginState.Failed) return
+        slot.retryAt = null
+        scope.launch {
+            slot.lateStop?.join()
+            if (slot.state is PluginState.Failed && activate(slot.id)) log(slot.id, "started again: the hour after its blocks passed")
+        }
+    }
+
+    /** A restart after a block is in [slot]'s budget now (taken). */
+    private fun restartAllowed(slot: Slot): Boolean = synchronized(slot) {
+        (slot.restarts ?: RestartBudget(limits.restartsPerWindow, limits.restartWindowMs).also { slot.restarts = it }).take(clock())
+    }
+
     private suspend fun consume(slot: Slot, queue: PluginEventQueue) {
         while (true) {
             val event = queue.take() ?: return
             val outcome = call(slot, event::class.simpleName ?: "event", limits.eventTimeoutMs) { slot.plugin.onEvent(event) }
             if (event == WatchEvent.Wake) releaseWakeWaiters(slot)
             releaseEventWaiters(slot, event)
+            if (outcome == Outcome.BLOCKED && runCatching { restartable(slot.id) }.getOrDefault(false) && restartAllowed(slot)) {
+                log(slot.id, "blocked in ${event::class.simpleName}: stopped, starts again once the callback ended")
+                scope.launch {
+                    slot.lifecycle.withLock { if (slot.state == PluginState.Active) stop(slot, PluginState.Off) }
+                    slot.lateStop?.let { late ->
+                        if (withTimeoutOrNull(limits.restartJoinMs) { late.join() } == null) {
+                            val still = "blocked in ${event::class.simpleName}: the callback has not ended after ${limits.restartJoinMs / 1000} s, starts again when it does"
+                            log(slot.id, still)
+                            runCatching { onCaught(slot.id, still) }
+                            late.join()
+                        }
+                    }
+                    if (slot.state == PluginState.Off && activate(slot.id)) log(slot.id, "started again after the block")
+                }
+                return
+            }
+            // A built-in runtime past its budget: off for now, not for good; the next event after the window starts it.
+            if (outcome == Outcome.BLOCKED && runCatching { restartable(slot.id) }.getOrDefault(false)) {
+                val at = synchronized(slot) { slot.restarts?.freeAt(clock()) } ?: clock()
+                slot.retryAt = at
+                val reason = "turned off: blocked in ${event::class.simpleName} ${limits.restartsPerWindow + 1} times within ${limits.restartWindowMs / 60_000} min, " +
+                    "starts again at its next event after ${(at - clock()).coerceAtLeast(0) / 60_000} min"
+                log(slot.id, reason)
+                scope.launch { slot.lifecycle.withLock { if (slot.state == PluginState.Active) stop(slot, PluginState.Failed(reason)) } }
+                return
+            }
             val reason = when {
                 outcome == Outcome.BLOCKED -> "turned off: blocked in ${event::class.simpleName}"
                 outcome == Outcome.FAILED && slot.failures >= limits.maxFailures -> "turned off after ${slot.failures} failures in a row"

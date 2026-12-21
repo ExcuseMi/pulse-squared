@@ -103,6 +103,12 @@ class AlarmViewModel @Inject constructor(
     val waiting: StateFlow<Boolean> = saver.state.map { KEY in it.waiting }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** The page's reads wait for the watch's setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads(viewModelScope) {
+        // Several watches: the opened watch's own session, never the focused one's; none: the read goes (and fails) as before.
+        io.github.excusemi.pulsesquared.session.ScreenWatch.opened()?.let { sessionManager.sessionOf(it)?.state } ?: sessionManager.sessionState
+    }
+
     init {
         viewModelScope.launch {
             // A failed write puts the confirmed alarms back on screen.
@@ -169,7 +175,12 @@ class AlarmViewModel @Inject constructor(
         // Several watches: the opened watch is away: its own kept alarms show (or none), never the connected watch's.
         if (!io.github.excusemi.pulsesquared.session.ScreenWatch.linkIsShown()) { _loading.value = false; return@launch }
         _loading.value = true
-        try { fetchAndApplyAlarms() } finally { _loading.value = false }
+        try {
+            // On the watch's way back the read waits for its setup of the link, never goes in front of it; given up (no
+            // page on screen, the wait ran out, the watch gone): it reads once the watch is ready and a page shows.
+            if (!reads.ready(::refresh)) return@launch
+            fetchAndApplyAlarms()
+        } finally { _loading.value = false }
     }
 
     /** Reads the alarms again (the refresh of the screen). */
@@ -208,6 +219,8 @@ class AlarmViewModel @Inject constructor(
             WatchAlarms.keep(appContext, shownAddress, newAlarms)
             ProgressEvents.onNext("AlarmsLoaded")
         }.onFailure {
+            // The page was left during the read: a cancelled read is no error of the watch (it ended the link).
+            if (it is kotlinx.coroutines.CancellationException) throw it
             // A read of an opened watch that is away is no error of a session: its kept values stay.
             if (it !is io.github.excusemi.pulsesquared.session.ScreenWatch.NotShown) sessionManager.onError(address = watch, error = it)
         }
@@ -296,40 +309,45 @@ class AlarmViewModel @Inject constructor(
     }
 
     /**
-     * Sends the enabled alarms from the app to the phone's native Alarm Clock application.
-     *
-     * This creates an alarm intent for each enabled alarm in the list and starts it.
-     * It includes a delay between intents to ensure they are processed correctly.
+     * Sends the enabled alarms to the phone's clock app, one a second. [backupSlot]: the wake-up alarm's backup on the
+     * watch while a wake-up alarm is on; it is left out (the wake-up rings on the phone itself, a daily copy would ring
+     * every day next to it). No clock app (disabled, a work profile): one line, never a crash.
      */
-    fun sendAlarmsToPhone() {
+    fun sendAlarmsToPhone(backupSlot: Int? = null) {
         val days = arrayListOf(
             Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
             Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY
         )
 
         viewModelScope.launch {
-            _alarms.value
-                .withIndex()
-                .filter { it.value.enabled }
-                .forEach { (_, alarm) ->
-                    val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                        putExtra(AlarmClock.EXTRA_MESSAGE, alarm.name)
-                        putExtra(AlarmClock.EXTRA_HOUR, alarm.hour)
-                        putExtra(AlarmClock.EXTRA_MINUTES, alarm.minute)
-                        putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
-                        putExtra(AlarmClock.EXTRA_DAYS, days)
-                        putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-
-                    api.preventReconnection()
-                    appContext.startActivity(intent)
-                    delay(kotlin.time.Duration.parse("1s")) // Wait 1 second before processing the next one
+            for (alarm in toCopy(_alarms.value, backupSlot)) {
+                val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                    putExtra(AlarmClock.EXTRA_MESSAGE, alarm.name)
+                    putExtra(AlarmClock.EXTRA_HOUR, alarm.hour)
+                    putExtra(AlarmClock.EXTRA_MINUTES, alarm.minute)
+                    putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+                    putExtra(AlarmClock.EXTRA_DAYS, days)
+                    putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
+
+                api.preventReconnection()
+                val started = runCatching { appContext.startActivity(intent) }
+                if (started.isFailure) {
+                    timber.log.Timber.w(started.exceptionOrNull(), "Alarms: no clock app took the alarm")
+                    io.github.excusemi.pulsesquared.ui.common.AppSnackbar(appContext.getString(io.github.excusemi.pulsesquared.R.string.alarms_no_clock_app))
+                    return@launch
+                }
+                delay(kotlin.time.Duration.parse("1s")) // Wait 1 second before processing the next one
+            }
         }
     }
 
-    private companion object {
+    companion object {
+        /** The alarms copied to the phone's clock: those that are on, the wake-up's backup slot left out. Pure. */
+        fun toCopy(alarms: List<Alarm>, backupSlot: Int?): List<Alarm> =
+            alarms.filterIndexed { i, a -> a.enabled && i != backupSlot }
+
         const val KEY = "alarms"
     }
 }

@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +67,9 @@ fun LabelAction(text: String, onClick: () -> Unit, selected: Boolean = true) {
 
 /** A number with its unit: the number in the text ink ([color] only for a warning tone), the unit muted. */
 @Composable
-fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorScheme.onSurface, style: TextStyle = SwType.big, modifier: Modifier = Modifier) {
+fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorScheme.onSurface, style: TextStyle = SwType.big, modifier: Modifier = Modifier,
+    /** The [StaleMark] beside a number kept from an earlier read; false where the card's main number carries it already. */
+    mark: Boolean = true) {
     // The unit goes under the value where both do not fit on one line ("stappen" on a small phone), never cut.
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.Bottom) {
         Text(value, style = style, color = color, maxLines = 1)
@@ -74,7 +78,7 @@ fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorS
                 modifier = Modifier.padding(bottom = 3.dp))
         }
         // A number kept from an earlier read: the clock beside it.
-        if (LocalStale.current) StaleMark(Modifier.padding(bottom = 4.dp))
+        if (mark && LocalStale.current) StaleMark(Modifier.padding(bottom = 4.dp))
     }
 }
 
@@ -104,7 +108,8 @@ fun SwListRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     icon: ImageVector? = null,
-    iconTint: Color = MaterialTheme.colorScheme.onSurface,
+    /** The icon's colour and its badge's tint: the accent, or the colour of the row's subject (a sport, a warning, delete). */
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     onClick: (() -> Unit)? = null,
     /** [onClick] goes to another page in the app: the row ends in an arrow (when it has no [trailing]). */
     opens: Boolean = false,
@@ -146,10 +151,7 @@ fun SwListRow(
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { leading() }
             Spacer(Modifier.width(14.dp))
         } else if (icon != null) {
-            Box(
-                Modifier.size(36.dp).alpha(if (muted) 0.5f else 1f).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.tertiaryContainer),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp)) }
+            IconBadge(iconTint, Modifier.alpha(if (muted) 0.5f else 1f)) { Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.width(14.dp))
         }
         val titleInk = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified
@@ -189,6 +191,23 @@ fun SwListRow(
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/**
+ * The mark of a row: a 36 dp badge tinted with [tint] (the accent unless the row's subject has its own colour) and the
+ * icon in [tint] on it, so each row has a clear mark in the light and the dark theme alike.
+ */
+@Composable
+fun IconBadge(tint: Color, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 36.dp, content: @Composable () -> Unit) {
+    Box(modifier.size(size).clip(MaterialTheme.shapes.small).background(badgeContainer(tint)), contentAlignment = Alignment.Center) { content() }
+}
+
+/** A badge's fill: [tint] faint over the card's surface (a little stronger in the dark theme, where the card is dark). */
+@Composable
+fun badgeContainer(tint: Color): Color {
+    val card = MaterialTheme.colorScheme.surfaceContainer
+    val dark = card.luminance() < 0.5f
+    return tint.copy(alpha = if (dark) 0.20f else 0.12f).compositeOver(card)
 }
 
 /**

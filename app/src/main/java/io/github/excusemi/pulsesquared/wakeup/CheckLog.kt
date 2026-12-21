@@ -64,6 +64,9 @@ object CheckLog {
                         ?.let { "; no question at ${clock(it)}: under $a min left to answer before the hour's end" }.orEmpty()
                 else -> "Wake-up: awake check ended, the next alarm starts"
             }
+            // "I'm awake" on the buzz after an unanswered question: the buzz and the check end.
+            o == null && old.inAwakeHour && new is WakeState.Idle && event == WakeEvent.Answer ->
+                "Wake-up: awake check ended while the alarm rang again: answered \"I'm awake\" on the phone"
             old is WakeState.Ringing && old.stillInBed && new is WakeState.Checking && event is WakeEvent.TurnOff ->
                 "Wake-up: \"Still in bed?\" turned off, the check goes on until ${clock(new.dismissed + WakeUpMachine.CHECK)}"
             old is WakeState.Buzzing && new is WakeState.Checking && new.afterBuzz ->
@@ -80,7 +83,7 @@ object CheckLog {
                     "Wake-up: no sign of being up for $q min; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), the check ends"
                 else "Wake-up: the check ended at ${clock(at)}, up since ${clock(old.firstSign ?: old.dismissed)} (last sign of being up ${clock(old.lastSign)})"
             new is WakeState.Snoozed && old !is WakeState.Snoozed ->
-                "Wake-up: snoozed until ${clock(new.until)}, ${new.snoozesLeft} snooze${if (new.snoozesLeft == 1) "" else "s"} left"
+                "Wake-up: snoozed until ${clock(new.until)}, ${new.snoozesLeft} more snooze${if (new.snoozesLeft == 1) "" else "s"} after this one"
             old is WakeState.Snoozed && new is WakeState.Ringing -> "Wake-up: snooze over, the phone rings again"
             else -> null
         }

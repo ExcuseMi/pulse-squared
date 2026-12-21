@@ -10,6 +10,9 @@ import io.github.excusemi.pulsesquared.ui.health.HealthState
 import org.avmedia.gshockapi.model.HeartRateSlot
 
 /** What the Steps & HR screen shows. Null is "no value yet", never 0. */
+/** A blood oxygen reading as Today shows it: [percent] and when it was taken (phone's clock). */
+data class Spo2Shown(val percent: Int, val at: LocalDateTime)
+
 data class TodayUi(
     val steps: Int? = null,
     val goal: Int = 8000,
@@ -44,9 +47,10 @@ data class TodayUi(
      */
     val stale: Boolean = false,
     val days: List<DayRow> = emptyList(),
-    /** The latest blood oxygen reading, percent, and when the latest breathing exercise started; null when none. */
-    val spo2: Int? = null,
-    val breathingAt: LocalDateTime? = null,
+    /** The newest blood oxygen reading of the last 24 hours ([TodayModel.spo2]); null when none. */
+    val spo2: Spo2Shown? = null,
+    /** The newest breathing exercise, stored or of the last read; null when none. */
+    val breathing: io.github.excusemi.pulsesquared.history.BreathingShown? = null,
     /** The hours of the last days, for the steps of an average day. */
     val hours: List<io.github.excusemi.pulsesquared.history.HourRow> = emptyList(),
     /** The stored days, nights and workouts were read: before that nothing is known, not even "no data yet". */
@@ -106,6 +110,22 @@ object TodayModel {
     fun stale(readAt: LocalDateTime?, live: Boolean, now: LocalDateTime): Boolean =
         !live || readAt == null || java.time.Duration.between(readAt, now).toMillis() > STALE_MS
 
+    /** A blood oxygen reading older than this is not shown on Today. */
+    const val SPO2_HOURS = 24L
+
+    /**
+     * The newest blood oxygen reading of the last read ([read], phone's clock) and the stored ones ([stored]) that was
+     * taken within [SPO2_HOURS] of [now] (and not more than 5 minutes after it); null when there is none. A value
+     * outside 1 to 100 % is no reading. Readings are filtered first, so a wrong one never hides a good one.
+     */
+    fun spo2(read: List<org.avmedia.gshockapi.model.Spo2Reading>, stored: List<io.github.excusemi.pulsesquared.history.Spo2Row>, now: LocalDateTime): Spo2Shown? {
+        val live = read.map { Spo2Shown(it.percent, it.time) }
+        val kept = stored.mapNotNull { r -> runCatching { LocalDateTime.parse(r.time) }.getOrNull()?.let { Spo2Shown(r.percent, it) } }
+        return (live + kept)
+            .filter { it.percent in 1..100 && it.at.isAfter(now.minusHours(SPO2_HOURS)) && !it.at.isAfter(now.plusMinutes(5)) }
+            .maxByOrNull { it.at }
+    }
+
     /** A heart rate slot this recent counts as "now". */
     const val NOW_MINUTES = 30L
 
@@ -120,30 +140,43 @@ object TodayModel {
         storageRead: Boolean = true,
         connected: Boolean = true,
         zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+        storedSpo2: List<io.github.excusemi.pulsesquared.history.Spo2Row> = emptyList(),
+        restSource: io.github.excusemi.pulsesquared.history.RestHr.Source = io.github.excusemi.pulsesquared.history.RestHrSources.current(),
     ): TodayUi {
         val data = health.stepCounterData
-        val h = data.h5600
-        val slots = h?.heartRateSlots.orEmpty()
+        // The read's own date: a read of yesterday (the last one before the quiet night, a restart in the morning before
+        // the first read) is never shown as today's. Its day totals are left out; today's stored row, else "--".
+        val ofToday = data.timestamp?.toLocalDate()?.let { it == now.toLocalDate() } ?: true
+        val h = data.h5600?.takeIf { ofToday }
+        val liveSteps = data.currentDaySteps?.takeIf { ofToday }
+        val slots = data.h5600?.heartRateSlots.orEmpty()
         // The heart rate now: the newest 2-minute slot when recent, the one value the zones of an app workout show too.
         // A value the watch does not trust (just put on) is not the heart rate now.
         val sample = io.github.excusemi.pulsesquared.hrnow.HeartRateNow.latest(slots.filter { io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.reliability) }, data.timestamp, zone)
             ?.takeIf { slots.maxOf { it.time } >= now.minusMinutes(NOW_MINUTES) }
-        val hrNow = sample?.bpm ?: h?.recentHeartRate?.averageBpm
-        // No live read (the watch is not connected): today's stored row of the opened watch.
-        val stored = days.firstOrNull { it.date == now.toLocalDate().toString() }.takeIf { data.currentDaySteps == null }
+        // The watch's recent average when no slot is recent: it is as old as the read, said by its age, never "now".
+        val recent = h?.recentHeartRate?.averageBpm?.takeIf { sample == null }
+        val hrNow = sample?.bpm ?: recent
+        val hrNowAt = sample?.atMs ?: recent?.let { data.timestamp?.atZone(zone)?.toInstant()?.toEpochMilli() }
+        // No live read of today (the watch is not connected, or the read is of yesterday): today's stored row of the opened watch.
+        val stored = days.firstOrNull { it.date == now.toLocalDate().toString() }.takeIf { liveSteps == null }
         // Right after midnight the watch's low and high span the night before: with slots, only once today has enough of
         // its own. Without any slot (measurement off, a stored row only) they show as they are.
         val enoughToday = slots.isEmpty() || slots.count { it.time.toLocalDate() == now.toLocalDate() } >= MIN_SLOTS_FOR_RANGE
         return TodayUi(
-            steps = data.currentDaySteps ?: stored?.steps,
+            steps = liveSteps ?: stored?.steps,
             goal = health.stepGoal.takeIf { it > 0 } ?: 8000,
-            distanceKm = health.distanceKm.takeIf { data.currentDaySteps != null && it > 0f } ?: stored?.distanceM?.let { it / 1000f },
+            distanceKm = health.distanceKm.takeIf { liveSteps != null && it > 0f } ?: stored?.distanceM?.let { it / 1000f },
             kcal = h?.energyKcal ?: stored?.kcal,
             activeMin = h?.activity?.activeSeconds?.let { it / 60 } ?: stored?.activeMin,
             hrNow = hrNow,
-            hrNowAtMs = sample?.atMs,
-            hrRest = h?.heartRate?.restingBpm ?: stored?.hrRest,
-            hrMin = (h?.heartRate?.minBpm ?: stored?.hrMin)?.takeIf { enoughToday },
+            hrNowAtMs = hrNowAt,
+            // The watch's rest is its profile's value: none while that is unknown or set by hand (this watch's, [RestHrSources]); a stored day only when it holds ([RestHr.valid]).
+            hrRest = io.github.excusemi.pulsesquared.history.RestHr.watchValue(h?.heartRate?.restingBpm, restSource)
+                ?: stored?.let { io.github.excusemi.pulsesquared.history.RestHr.valid(days)[it.date] },
+            // The day's low: the lowest of today's values that has a close neighbour (a lone dip is a sensor slip), else the watch's.
+            hrMin = (io.github.excusemi.pulsesquared.history.HourlyHeart.steadyLowest(slots.filter { it.time.toLocalDate() == now.toLocalDate() && !it.time.isAfter(now) })?.bpm
+                ?: h?.heartRate?.minBpm ?: stored?.hrMin)?.takeIf { enoughToday },
             hrMax = (h?.heartRate?.maxBpm ?: stored?.hrMax)?.takeIf { enoughToday },
             slots = slots,
             battery = battery?.takeIf { it in 0..100 },
@@ -155,15 +188,15 @@ object TodayModel {
             readFailed = health.readFailed,
             refreshing = health.updating || health.lifeLogLoading,
             readingLifeLog = health.lifeLogLoading,
-            stale = stale(data.timestamp, data.currentDaySteps != null, now),
+            stale = stale(data.timestamp, liveSteps != null, now),
             days = days,
-            spo2 = h?.body?.spo2?.lastOrNull()?.percent,
-            breathingAt = h?.body?.breathingSessions?.lastOrNull()?.time,
+            spo2 = spo2(data.h5600?.body?.spo2.orEmpty(), storedSpo2, now),
+            breathing = io.github.excusemi.pulsesquared.history.BreathingShown.newest(days, data.h5600?.body?.breathingSessions.orEmpty(), now.toLocalDate()),
             hours = hours,
             stored = storageRead,
             connected = connected,
             // The live read where it is of today, else today's stored row.
-            activity = h?.activity?.takeIf { data.timestamp?.toLocalDate()?.let { it == now.toLocalDate() } ?: true }?.let(DayActivity::of)
+            activity = h?.activity?.let(DayActivity::of)
                 ?: days.firstOrNull { it.date == now.toLocalDate().toString() }?.let(DayActivity::of),
             dayline = DayTimelineModel.of(now.toLocalDate(), now, data.hourlyByHour, data.timestamp?.toLocalDate(), hours, slots, nights,
                 // Today's step reminders: the stored ones and those of a read of today.

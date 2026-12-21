@@ -72,14 +72,17 @@ object StepStreaks {
 
     /**
      * Null without a goal or a day with steps. A day without a step count ends a run (it cannot be shown to have
-     * reached the goal). Today counts once it has reached the goal and does not end the run before that.
+     * reached the goal). Today counts once it has reached the goal and does not end the run before that. A past day
+     * is held to the goal it had ([DayRow.stepGoal]); [goal], the goal now, for today and for a day stored without one.
      */
     fun of(rows: List<DayRow>, today: LocalDate, goal: Int): StepRecord? {
         if (goal <= 0) return null
-        val steps = rows.mapNotNull { r -> r.steps?.let { s -> runCatching { LocalDate.parse(r.date) }.getOrNull()?.let { it to s } } }
-            .filter { !it.first.isAfter(today) }.toMap()
+        val dated = rows.mapNotNull { r -> runCatching { LocalDate.parse(r.date) }.getOrNull()?.let { it to r } }.filter { !it.first.isAfter(today) }
+        val steps = dated.mapNotNull { (d, r) -> r.steps?.let { d to it } }.toMap()
+        val goals = dated.mapNotNull { (d, r) -> r.stepGoal?.takeIf { it > 0 && d != today }?.let { d to it } }.toMap()
+        fun goalOf(d: LocalDate) = goals[d] ?: goal
         val best = steps.maxWithOrNull(compareBy<Map.Entry<LocalDate, Int>> { it.value }.thenByDescending { it.key }) ?: return null
-        fun reached(d: LocalDate) = (steps[d] ?: -1) >= goal
+        fun reached(d: LocalDate) = (steps[d] ?: -1) >= goalOf(d)
         var longest = 0
         var run = 0
         var prev: LocalDate? = null
@@ -91,8 +94,8 @@ object StepStreaks {
         var d = if (reached(today)) today else today.minusDays(1)
         var current = 0
         while (reached(d)) { current++; d = d.minusDays(1) }
-        val window = (1..WINDOW).mapNotNull { steps[today.minusDays(it.toLong())] }
-        return StepRecord(current, longest, best.key, best.value, window.count { it >= goal }, window.size)
+        val window = (1..WINDOW).map { today.minusDays(it.toLong()) }.filter { it in steps }
+        return StepRecord(current, longest, best.key, best.value, window.count { reached(it) }, window.size)
     }
 }
 

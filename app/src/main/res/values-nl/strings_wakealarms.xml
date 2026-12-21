@@ -32,7 +32,7 @@
     <string name="wakealarm_all_alarms">Alle wekkers</string>
     <string name="wakealarm_phone_title">Als de telefoon afgaat</string>
     <string name="wakealarm_phone_note">Alleen voor Horloge, dan telefoon, als het horloge je niet wakker kreeg.</string>
-    <string name="wakealarm_device_sub">Het horloge wekt je, de telefoon als reserve</string>
+    <string name="wakealarm_device_sub">Horloge wekt je, telefoon als reserve</string>
     <string name="wakealarm_managed_note">Zolang een wekker aanstaat, zet die de slimme wekker en een alarm hieronder als reserve.</string>
     <plurals name="freedays_alarms_n">
         <item quantity="one">%1$d wekker volgt ze</item>
@@ -49,7 +49,7 @@
     <string name="wakealarm_name_none">Geen</string>
     <string name="wakealarm_rings">Gaat af</string>
     <string name="wakealarm_at_time">Op een vaste tijd</string>
-    <string name="wakealarm_before_first">Voor 1e afspraak</string>
+    <string name="wakealarm_before_first">Voor je 1e afspraak</string>
     <string name="wakealarm_time">Tijd</string>
     <string name="wakealarm_before">Voor de afspraak</string>
     <string name="wakealarm_before_pick">Hoe lang ervoor</string>
@@ -81,10 +81,11 @@
 
     <!-- Terwijl hij je wekt -->
     <string name="wakeup_buzz_title">Wekker %1$s</string>
-    <string name="wakeup_buzz_text">Tijd om op te staan</string>
-    <string name="wakeup_buzz_note">Het horloge trilt tot je het stopt, op het horloge of hier.</string>
+    <string name="wakeup_buzz_note">Het horloge trilt tot je het hier stopt.</string>
     <string name="wakeup_buzz_note_phone">Het horloge trilt. Niet op om %1$s, dan gaat de telefoon luid af.</string>
     <string name="wakeup_stop">Stop</string>
+    <string name="wakeup_buzz_again">Geen antwoord op tijd, dus de wekker begon opnieuw.</string>
+    <string name="wakeup_buzz_stop_again">Stop beëindigt alleen dit trillen: de wakker-check gaat door. Ik ben wakker beëindigt hem.</string>
     <string name="wakeup_quiet_early_phone">Het horloge wekt je uiterlijk om %1$s. Slaap je door, dan gaat de telefoon om %2$s af.</string>
     <string name="wakeup_watch_edited_smart">Slimme wekker op het horloge gewijzigd: blijft tot de volgende wekker het wijzigt</string>
     <string name="wakeup_watch_edited_slot">Het reserve-alarm op het horloge is gewijzigd: blijft tot de volgende wekker het wijzigt</string>
@@ -97,7 +98,6 @@
         <item quantity="one">Deze week: gemiddeld %1$d min na de wekker</item>
         <item quantity="other">Deze week: gemiddeld %1$d min na de wekker</item>
     </plurals>
-    <string name="wakealarm_free_mornings">Weekendochtenden: %1$s</string>
     <string name="wakealarm_hr_always">Ziet aan je hartslag en stappen dat je wakker wordt</string>
     <string name="wakealarm_hr_sensor_steps">Alleen stappen (Hartslagsensor: %1$s)</string>
     <string name="wakeup_locked_title">Opstaan %1$s</string>
@@ -135,4 +135,22 @@
     <string name="wakealarm_first_tomorrow">Morgen word je om %1$s gewekt door %2$s</string>
     <string name="wakealarm_first_day">Op %1$s word je om %2$s gewekt door %3$s</string>
     <string name="wakealarm_first_unnamed">de nieuwe wekker</string>
+    <string name="wakealarm_dayoff_today">Vandaag is een vrije dag.</string>
+    <string name="wakealarm_dayoff_tomorrow">Morgen is een vrije dag.</string>
+    <string name="wakealarm_dayoff_today_not">Vandaag is geen vrije dag.</string>
+    <string name="wakealarm_dayoff_tomorrow_not">Morgen is geen vrije dag.</string>
+    <string name="wakealarm_dayoff_next">Volgende vrije dag: %1$s.</string>
+    <string name="wakealarm_dayoff_holiday_until">Vakantie tot %1$s: elke dag is een vrije dag.</string>
+    <string name="wakealarm_dayoff_holiday_open">Vakantie tot je het uitzet: elke dag is een vrije dag.</string>
+    <string name="wakealarm_stays_time">Volgende wekker blijft %1$s; %2$s geldt vanaf %3$s.</string>
+    <string name="wakealarm_stays_off">Volgende wekker blijft %1$s; geen wekker op vrije dagen vanaf %2$s.</string>
+    <string name="wakealarm_moved">%1$s: volgende wekker is nu %2$s (was %3$s).</string>
+    <string name="wakealarm_moved_new">%1$s: volgende wekker is nu %2$s.</string>
+    <string name="wakealarm_moved_none">%1$s: nu geen wekker in de komende twee weken (was %2$s).</string>
+    <string name="holiday_end_title">Vakantie beëindigen</string>
+    <string name="holiday_end_now">Nu beëindigen</string>
+    <string name="holiday_end_after_today">Na vandaag beëindigen</string>
+    <string name="holiday_end_line_at">%1$s vandaag om %2$s</string>
+    <string name="holiday_end_line_none">%1$s: geen wekker vandaag</string>
+    <string name="holiday_ends_after_today">Vakantie eindigt na vandaag.</string>
 </resources>

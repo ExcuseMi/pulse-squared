@@ -42,6 +42,8 @@ class UpdatedReceiver : BroadcastReceiver() {
         val application = app as? GShockApplication ?: return
         // Presence observed again: a watch nearby is told to the companion service as at a start.
         application.init()
+        // A process frozen soon after this returns never ends the wait below: the redial alarm wakes it for the try.
+        runCatching { backstop(app) }.onFailure { Timber.w(it, "Reconnect alarm after the update not set") }
         scope.launch {
             delay(RECONNECT_AFTER_MS)
             runCatching {
@@ -58,6 +60,17 @@ class UpdatedReceiver : BroadcastReceiver() {
 
     companion object {
         const val RECONNECT_AFTER_MS = 20_000L
+
+        /** The backstop's alarm comes this long after the in-process try (connected by then: it does nothing). */
+        const val BACKSTOP_AFTER_MS = RECONNECT_AFTER_MS + 15_000L
+
+        /** A redial alarm for each kept watch [BACKSTOP_AFTER_MS] from [now]: the watches it was set for. */
+        internal fun backstop(context: Context, now: Long = System.currentTimeMillis()): List<String> {
+            KeepConnected.ensureLoaded(context)
+            return KeepConnected.kept.value.filter { address ->
+                KeepConnected.admits(LocalDataStorage.getDeviceName(context, address).orEmpty(), address, background = false, waitingFor = null)
+            }.onEach { io.github.excusemi.pulsesquared.pairing.RedialAlarm.set(context, it, now + BACKSTOP_AFTER_MS, afterUpdate = true) }
+        }
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

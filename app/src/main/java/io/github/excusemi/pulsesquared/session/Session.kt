@@ -68,6 +68,26 @@ internal fun errorShowsSnackbar(cause: ConnectionCause): Boolean = cause == Conn
 /** The own link of the watch [watch] (address); null without one. */
 private fun linkOf(watch: String?): org.avmedia.gshockapi.WatchApi? = io.github.excusemi.pulsesquared.data.repository.Watches.of(watch)
 
+/** The watch's setup of one link: whether it is done now ([done]); [await] waits for it, looking every [pollMs]. */
+class LinkSetup(val done: () -> Boolean, private val pollMs: Long = 100) {
+    suspend fun await() { while (!done()) delay(pollMs) }
+
+    companion object {
+        /**
+         * The setup of a link is done for the pages' reads: the kind is known and the library's own setup steps have
+         * ended (done, after a deferral or a hold too, or ended by their watchdog), on every kind. Not running is not
+         * enough: before the kind's setup starts, deferred by a transfer or held for a busy watch it does not run either.
+         * The watch's `47 01` counts too, when it comes first; the reads never wait for it (on kinds 13 and 14 it comes
+         * 15 to 16 s after the link, kinds 0 and 10 get none).
+         */
+        fun done(s: org.avmedia.gshockapi.ConnectionSetupState): Boolean = s.done || (s.kind != null && s.ended)
+    }
+}
+
+/** The setup of the current link of the watch [address] ([LinkSetup.done]); null without a link. */
+internal fun linkSetupOf(address: String): LinkSetup? =
+    runCatching { linkOf(address) }.getOrNull()?.let { w -> LinkSetup({ LinkSetup.done(w.connectionSetup) }) }
+
 /**
  * Connection-scoped Session object managing a single active watch connection lifetime.
  * Owns its own [CoroutineScope], connection state, watch snapshot, and component pending save flags.
@@ -85,15 +105,22 @@ class Session(
     private val reconnectWindowMs: Long = RECONNECT_WINDOW_MS,
     /** How long the watch is away before the screen shows it ([SessionState.shownLink]). */
     private val linkBarAfterMs: Long = LINK_BAR_AFTER_MS,
-    private val clock: () -> Long = System::currentTimeMillis,
+    /** Monotonic, counting the phone's sleep too: the time away from a drop. */
+    private val clock: () -> Long = ::elapsed,
+    /** The wall clock, for when the watch was judged gone ([SessionState.lostAt]). */
+    private val wall: () -> Long = System::currentTimeMillis,
     /** One watch's own session: an error close lets only its own watch go. */
     private val keyed: Boolean = false,
+    /** The watch's setup of its current link, by address ([linkSetupOf]); a test seam. */
+    private val setupOf: (String) -> LinkSetup? = ::linkSetupOf,
 ) {
     companion object {
         /** How long an always-connected watch may stay away before the session shows "disconnected". */
         const val RECONNECT_WINDOW_MS = 3 * 60 * 1000L
         /** The watch ends the link after every transfer and is back in 2 to 4 s: a drop shorter than this shows no bar. */
         const val LINK_BAR_AFTER_MS = 5_000L
+        /** How long the pages' reads wait for the watch's setup of a link ([SessionState.watchSetUp]) before they go on. */
+        const val SETUP_WAIT_MS = 25_000L
     }
 
     /** The connected device. May be attached after creation, once the library reports it. */
@@ -173,6 +200,19 @@ class Session(
         }
     }
 
+    /**
+     * The phone stopped ringing: a session the watch's find phone button opened (the Find phone screen) moves on to
+     * the main screens, so neither the app nor a relaunch stays on a finished Find phone screen. Others are unchanged.
+     */
+    fun leaveFindPhone() {
+        updateIfActive {
+            val phase = it.phase
+            if (it.button == ConnectionButton.FIND && phase is SessionPhase.Ready && phase.entryReason == EntryReason.CONTENT_SELECTOR)
+                it.copy(phase = SessionPhase.Ready(EntryReason.NORMAL))
+            else it
+        }
+    }
+
     /** The watch asked the app to run its actions ("RunActions"). Only meaningful while Ready. */
     fun beginRunActions() {
         updateIfActive {
@@ -192,9 +232,10 @@ class Session(
      */
     fun onLinkDropped(): Boolean {
         val applied = updateIfActive {
-            if (it.phase is SessionPhase.Ready && it.link == LinkState.UP) it.copy(link = LinkState.RECONNECTING, linkBarShown = false) else it
+            if (it.phase is SessionPhase.Ready && it.link == LinkState.UP) it.copy(link = LinkState.RECONNECTING, linkBarShown = false, watchSetUp = false) else it
         }
         if (!applied || _state.value.link != LinkState.RECONNECTING) return false
+        setupWait?.cancel()
         linkAwaySince = clock()
         linkTimer?.cancel()
         // A delay does not run while the phone sleeps: the lines say the real time away ([clock] from the drop), and the
@@ -207,7 +248,7 @@ class Session(
                 logLinkBar("Link: Reconnecting shown in the header, the watch is away ${seconds(away(barAfter))} (longer than a link change after a transfer)")
             }
             delay(reconnectWindowMs - away(barAfter).coerceAtMost(reconnectWindowMs))
-            updateIfActive { if (it.link == LinkState.RECONNECTING) it.copy(link = LinkState.LOST, linkBarShown = true) else it }
+            updateIfActive { if (it.link == LinkState.RECONNECTING) it.copy(link = LinkState.LOST, linkBarShown = true, lost = it.lost + 1, lostAt = wall()) else it }
             if (_state.value.link == LinkState.LOST) logLinkBar("Link: Watch disconnected bar shown, away ${seconds(away(reconnectWindowMs))}")
         }
         return true
@@ -217,7 +258,15 @@ class Session(
     fun onLinkRestored() {
         linkTimer?.cancel()
         val before = _state.value
-        updateIfActive { if (it.link == LinkState.UP) it else it.copy(link = LinkState.UP, linkBarShown = false) }
+        // Away past the window while the timer could not run (the phone slept): gone all the same, from drop + window.
+        val late = clock() - linkAwaySince - reconnectWindowMs
+        updateIfActive {
+            when {
+                it.link == LinkState.UP -> it
+                it.link == LinkState.RECONNECTING && late >= 0 -> it.copy(link = LinkState.UP, linkBarShown = false, lost = it.lost + 1, lostAt = wall() - late)
+                else -> it.copy(link = LinkState.UP, linkBarShown = false)
+            }
+        }
         if (before.link != LinkState.UP && _state.value.link == LinkState.UP) {
             val away = seconds(clock() - linkAwaySince)
             logLinkBar(when {
@@ -225,6 +274,32 @@ class Session(
                 before.link == LinkState.LOST -> "Link: back after $away, Watch disconnected bar hidden"
                 else -> "Link: back after $away, Reconnecting gone from the header"
             })
+        }
+        followWatchSetup()
+    }
+
+    @Volatile private var setupWait: Job? = null
+
+    /**
+     * The link is up ([markSetupComplete], [onLinkRestored]): [SessionState.watchSetUp] is false until the watch's setup
+     * of this link is done ([LinkSetup.done]), at most [SETUP_WAIT_MS]; the pages' reads wait for it ([SessionState.readsReady]),
+     * so a read never goes out in front of the setup. Nothing else waits on it: the setup, the time sync and the
+     * alarm check run as before. No link known (a test, the watch not named yet): nothing to wait for.
+     */
+    private fun followWatchSetup() {
+        setupWait?.cancel()
+        setupWait = null
+        val address = _state.value.watch.address.ifBlank { runCatching { device?.address }.getOrNull().orEmpty() }
+        val setup = address.takeIf { it.isNotBlank() }?.let { runCatching { setupOf(it) }.getOrNull() }
+        if (setup == null || runCatching { setup.done() }.getOrDefault(true)) {
+            updateIfActive { if (it.watchSetUp) it else it.copy(watchSetUp = true) }
+            return
+        }
+        if (!updateIfActive { it.copy(watchSetUp = false) }) return
+        setupWait = sessionScope.launch {
+            val done = kotlinx.coroutines.withTimeoutOrNull(SETUP_WAIT_MS) { setup.await() } != null
+            if (!done && _state.value.link == LinkState.UP) logLinkBar("Link: the watch's setup did not end in ${SETUP_WAIT_MS / 1000} s; the pages read now")
+            updateIfActive { if (it.link == LinkState.UP) it.copy(watchSetUp = true) else it }
         }
     }
 
@@ -245,6 +320,7 @@ class Session(
 
     fun markSetupComplete() {
         updateIfActive { it.copy(isSetupComplete = true) }
+        followWatchSetup()
     }
 
     fun markPendingSave(component: ComponentId) {
@@ -291,6 +367,8 @@ class Session(
         deviceHint: BluetoothDevice? = null,
         isError: Boolean = false,
         cause: String = "",
+        /** The watch the closing event named (its key), for an error close of a session that does not know it. */
+        address: String? = null,
     ) {
         var alreadyClosed = false
         _state.update {
@@ -318,7 +396,8 @@ class Session(
 
         if (isError) {
             // An error close has no device payload: release the connection itself.
-            val own = if (keyed) _state.value.watch.address.ifBlank { (device ?: deviceHint)?.address.orEmpty() }.takeIf { it.isNotBlank() } else null
+            // Its own watch's link (also for a session not made keyed): the library's single link only when no watch is known.
+            val own = _state.value.watch.address.ifBlank { address ?: (device ?: deviceHint)?.address.orEmpty() }.takeIf { it.isNotBlank() }
             runCatching { if (own != null) repository.disconnect(own) else repository.disconnect() }
                 .onFailure { e -> Timber.e(e, "Error disconnecting GShockAPI in Session") }
         }
@@ -353,3 +432,6 @@ class Session(
         return applied
     }
 }
+
+/** [android.os.SystemClock.elapsedRealtime]; off a device (the unit tests) a monotonic clock of the JVM. */
+private fun elapsed(): Long = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrElse { System.nanoTime() / 1_000_000 }

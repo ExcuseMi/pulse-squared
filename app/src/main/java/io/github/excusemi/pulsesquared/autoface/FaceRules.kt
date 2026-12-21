@@ -10,6 +10,7 @@ import io.github.excusemi.pulsesquared.conditions.ValueRule
 import io.github.excusemi.pulsesquared.conditions.ValueRules
 import io.github.excusemi.pulsesquared.conditions.ValueRulesCodec
 import io.github.excusemi.pulsesquared.conditions.ValueRulesEval
+import io.github.excusemi.pulsesquared.conditions.ThisNight
 import io.github.excusemi.pulsesquared.conditions.Wake
 import io.github.excusemi.pulsesquared.phoneevents.AwakeSigns
 import java.time.Instant
@@ -70,6 +71,22 @@ object FaceRules {
 
 /** The facts the face rules read, kept in [AutoFaceState] between events. Pure. */
 object FaceFacts {
+    /**
+     * The end of the face line when the rules change nothing: "no change", or, while the app's last choice still waits
+     * to be written ([face] and [item] waiting changes of the watch, [busy]: the watch is busy), that it waits: the
+     * watch does not show it yet.
+     */
+    fun noChange(face: Any?, item: Any?, busy: Boolean): String {
+        val parts = listOfNotNull(face?.let { "$it" }, item?.let { "item $it" })
+        if (parts.isEmpty()) return "no change"
+        return "no change in the rules, ${parts.joinToString(" ")} not on the watch yet: it waits " +
+            if (busy) "while the watch is busy (0x28 b8 bit 04)" else "for the watch"
+    }
+
+    /** The line of a face write that went to the queue ([detail]: why it waits) instead of the watch. */
+    fun waitsLine(face: String, item: String?, detail: String?): String =
+        "Automatic watch face: $face${item?.let { " $it" }.orEmpty()} not written yet, it waits (${detail ?: "for the watch"})"
+
     fun nightRead(st: AutoFaceState) = st.sleepDate != null && st.sleepDate != st.sleepBefore
 
     /** The shared judgement ([io.github.excusemi.pulsesquared.autolight.Worn.worn]) on the kept times. */
@@ -77,14 +94,25 @@ object FaceFacts {
 
     private fun marks(st: AutoFaceState) = io.github.excusemi.pulsesquared.autolight.WornMarks(st.wornAt, st.offAt, st.steps, st.hr)
 
-    /** [st] after [input]: the morning's reset at 05:00, the health values, waking up, the heart rate marks, asleep, driving, the tide port. */
-    fun step(st: AutoFaceState, input: AutoFaceInput, zone: ZoneId, marks: Pair<Int, Int>, recentMin: Int = 0): AutoFaceState {
+    /**
+     * Whether a sleep of the night now ([ThisNight]) is known, so a morning sign (steps, a drive's end) can be its waking
+     * up: asleep now, the phone's sleep began this night ([slept]), or the watch's record of this night is in. Awake all
+     * night there is none, and nobody woke up.
+     */
+    fun sleptThisNight(st: AutoFaceState, now: Long, zone: ZoneId, slept: Boolean) =
+        slept || st.asleep || ThisNight.recordOf(st.sleepDate, now, zone)
+
+    /**
+     * [st] after [input]: the morning's reset at 05:00, the health values, waking up, the heart rate marks, asleep, driving,
+     * the tide port. [slept]: the phone's sleep began this night ([ThisNight.slept]); without it, or the state's asleep or
+     * this night's record, the first steps of the morning are no waking up.
+     */
+    fun step(st: AutoFaceState, input: AutoFaceInput, zone: ZoneId, marks: Pair<Int, Int>, recentMin: Int = 0, slept: Boolean = false): AutoFaceState {
         val now = input.at
         var s = st
         // 05:00 crossed since the last step: last night is the one read so far; a new morning to wake up in.
         val t = Instant.ofEpochMilli(now).atZone(zone)
-        val today5 = t.toLocalDate().atTime(5, 0).atZone(zone).toInstant().toEpochMilli()
-        val last5 = if (now >= today5) today5 else t.toLocalDate().minusDays(1).atTime(5, 0).atZone(zone).toInstant().toEpochMilli()
+        val last5 = ThisNight.rollover(now, zone)
         if (s.tick != 0L && s.tick < last5) s = s.copy(sleepBefore = s.sleepDate ?: s.sleepBefore, wokeUpAt = 0)
         if (s.wokeUpAt != 0L && s.wokeUpAt < last5) s = s.copy(wokeUpAt = 0)
         // The recent reading window: no reading kept it high for that long, so it is over (a new reading over the mark starts it again).
@@ -99,6 +127,7 @@ object FaceFacts {
                 val lastHr = s.hr ?: input.hr
                 // Worn is the shared judgement: the runner's kept one when given, else the same rule on this state.
                 val worn = input.worn ?: io.github.excusemi.pulsesquared.autolight.Worn.read(marks(s), input.at, input.steps, input.hr, input.offWrist, input.hrAt)
+                val hadRecord = ThisNight.recordOf(s.sleepDate, now, zone)
                 s = s.copy(
                     wornAt = worn.wornAt, offAt = worn.offAt,
                     steps = input.steps ?: s.steps, hr = input.hr ?: s.hr, stepGoal = input.stepGoal ?: s.stepGoal,
@@ -106,8 +135,13 @@ object FaceFacts {
                 )
                 // The first steps of the morning (05:00 to 11:00), not while driving: waking up. While asleep only a rise
                 // that is walking, as for the sleep detector's awake: a turn in bed or a short trip is not getting up.
+                // Awake all night (no sleep of this night known) the morning's steps are no waking up.
                 if (s.wokeUpAt == 0L && morning && input.steps != null && lastSteps != null && input.steps > lastSteps &&
-                    !s.driving && (!s.asleep || input.steps - lastSteps >= AwakeSigns.WAKE_STEPS)) s = s.copy(wokeUpAt = input.at)
+                    !s.driving && (!s.asleep || input.steps - lastSteps >= AwakeSigns.WAKE_STEPS) && sleptThisNight(s, now, zone, slept)) s = s.copy(wokeUpAt = input.at)
+                // This night's record came in with this read while awake: the night has ended, so woken up by now, also after
+                // 11:00 (past the steps' window) and without new steps.
+                if (s.wokeUpAt == 0L && minute >= FaceRules.MORNING_MIN && !hadRecord && ThisNight.recordOf(s.sleepDate, now, zone) &&
+                    !s.asleep && !s.driving) s = s.copy(wokeUpAt = input.at)
                 val hr = input.hr
                 if (hr != null && lastHr != null) {
                     // With a window, any fresh reading over the mark starts it (also right after it lapsed on a steady high);
@@ -135,12 +169,12 @@ object FaceFacts {
             // A morning drive is waking up when no steps said it (steps while driving do not): the waking face after it.
             is AutoFaceInput.Driving -> s = if (input.driving) s.copy(driving = true, drivingSince = input.at)
                 else if (s.driving) s.copy(driving = false, driveStoppedAt = input.at,
-                    wokeUpAt = if (s.wokeUpAt == 0L && morning && !s.asleep) input.at else s.wokeUpAt)
+                    wokeUpAt = if (s.wokeUpAt == 0L && morning && !s.asleep && sleptThisNight(s, now, zone, slept)) input.at else s.wokeUpAt)
                 else s
             // Arriving at one of the person's places ends the drive at once: the place's face shows within seconds.
             // Leaving it while the phone still drives is the runner's (it steps Driving again).
             is AutoFaceInput.Area -> if (input.inside && s.driving) s = s.copy(driving = false, driveStoppedAt = input.at,
-                wokeUpAt = if (s.wokeUpAt == 0L && morning && !s.asleep) input.at else s.wokeUpAt)
+                wokeUpAt = if (s.wokeUpAt == 0L && morning && !s.asleep && sleptThisNight(s, now, zone, slept)) input.at else s.wokeUpAt)
             is AutoFaceInput.Position -> TidePortRule.near(input.place, input.ports)?.let { s = s.copy(inTide = it) }
             is AutoFaceInput.Tick, is AutoFaceInput.Refresh -> Unit
         }
@@ -214,9 +248,11 @@ object FaceRulesPlan {
         tide: Boolean, marks: Pair<Int, Int> = FaceRules.hrMarks(rules), recentMin: Int = FaceRules.hrRecentMin(rules),
         /** Rules passed over and not named: a case of the routine without a condition yet. */
         skip: Set<Int> = emptySet(),
+        /** The phone's sleep began this night ([ThisNight.slept]): a morning sign can be waking up. */
+        slept: Boolean = false,
     ): FaceDecision {
         val fresh = st.tick == 0L
-        val s1 = FaceFacts.step(st, input, zone, marks, recentMin)
+        val s1 = FaceFacts.step(st, input, zone, marks, recentMin, slept)
         val now = input.at
         val snap = FaceFacts.snapshot(base, s1, now, zone)
         val pick = ValueRulesEval.pick(rules, snap, { FaceRules.usable(it, s1, tide) }, Face.CUSTOM_STEPS, skip)

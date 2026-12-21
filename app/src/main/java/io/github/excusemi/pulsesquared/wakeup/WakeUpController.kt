@@ -85,6 +85,12 @@ class WakeUpController(
 
         /** The wake-up proved the person awake ([WakeSleep.proven]): the sleep state becomes awake. */
         fun proven(alarm: Instant, why: String) {}
+
+        /**
+         * Whether the watch is read every 4 min ([WakeState.readsOften]), told at every step: a state the service never
+         * renders (a remote turn off or an expiry during a snooze) still ends the reads. The same value again does nothing.
+         */
+        fun readsOften(on: Boolean) {}
     }
 
     private var wake: Wake = memory.load()
@@ -123,7 +129,8 @@ class WakeUpController(
             _state.value = new.state
         }
         val s = new.state
-        if (s is WakeState.Early || s is WakeState.Buzzing || s is WakeState.Ringing || s is WakeState.Checking || s is WakeState.AwakeCheck) port.keepRunning()
+        port.readsOften(s.readsOften)
+        if (s.needsService) port.keepRunning()
         val oldSnooze = (old.state as? WakeState.Snoozed)?.until
         val newSnooze = (s as? WakeState.Snoozed)?.until
         if (oldSnooze != newSnooze) port.snoozeAlarm(newSnooze)
@@ -172,11 +179,13 @@ object WakeTransitions {
             WakeEvent.Answer -> "ANSWER"
             else -> null
         }
-        // Stopped by the person: not by its cap, not a snooze.
-        if (ringing(old) && !ringing(new) && new !is WakeState.Snoozed && !capped && how != null && how != "ANSWER") add(WakeTransition.ALARM_STOPPED to how)
+        // Stopped by the person: not by its cap, not a snooze. "I'm awake" on the buzz after an unanswered question stops it too.
+        if (ringing(old) && !ringing(new) && new !is WakeState.Snoozed && !capped && how != null) add(WakeTransition.ALARM_STOPPED to how)
         // Answered, or a clear sign of being up: the check ends (or, asked, a sign right after a stop clears the question).
         val ended = new is WakeState.Idle || (old as? WakeState.AwakeCheck)?.asked != null && new is WakeState.AwakeCheck && new.asked == null
-        if (old is WakeState.AwakeCheck && ended && (event == WakeEvent.Answer || event is WakeEvent.Sign)) {
+        // Or "I'm awake" on the buzz after an unanswered question (a late answer).
+        val late = old.inAwakeHour && old !is WakeState.AwakeCheck && new is WakeState.Idle && event == WakeEvent.Answer
+        if (old is WakeState.AwakeCheck && ended && (event == WakeEvent.Answer || event is WakeEvent.Sign) || late) {
             add(WakeTransition.AWAKE_CHECK_CONFIRMED to how!!)
         }
         if (old is WakeState.AwakeCheck && ringing(new)) add(WakeTransition.AWAKE_CHECK_MISSED to "NO_ANSWER")
@@ -219,7 +228,7 @@ object WakeSleep {
                 is WakeUpProof.Upright -> "upright"
                 is WakeUpProof.WatchButton -> "watch button"
             } + ")"
-        old is WakeState.AwakeCheck && new is WakeState.Idle && event == WakeEvent.Answer -> "answered \"I'm awake\""
+        old.inAwakeHour && new is WakeState.Idle && event == WakeEvent.Answer -> "answered \"I'm awake\""
         old is WakeState.AwakeCheck && new is WakeState.Idle && event is WakeEvent.Sign ->
             "a sign of being up in the awake check" + event.what.let { if (it.isBlank()) "" else " ($it)" }
         old is WakeState.Early && (new is WakeState.Checking || new is WakeState.AwakeCheck) -> "up in the window (${windowWhy(event)})"

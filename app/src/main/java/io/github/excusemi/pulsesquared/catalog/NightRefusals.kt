@@ -81,6 +81,8 @@ object NightRefusals {
                 // The quiet night's lines, the routines after it, the morning read: after a window moved above, so a
                 // window that starts now is said in the same check.
                 runCatching { io.github.excusemi.pulsesquared.utils.QuietNight.tick(app) }.onFailure { timber.log.Timber.w(it, "Quiet night: not checked") }
+                // A zone with summer time but no Casio rule: the time right after its change.
+                runCatching { io.github.excusemi.pulsesquared.time.DstFollow.tick(app) }.onFailure { timber.log.Timber.w(it, "Summer time follow: not checked") }
                 kotlinx.coroutines.delay(2 * 60_000L)
             }
         }

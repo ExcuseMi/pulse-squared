@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +67,8 @@ private fun AppLogPage(onBack: () -> Unit) {
     LaunchedEffect(reload) { withContext(Dispatchers.Default) { model.load() }; loaded++ }
     var lines by remember { mutableStateOf<List<ShownLine>>(emptyList()) }
     var paged by remember { mutableStateOf(false) }
-    LaunchedEffect(loaded, filter, showRaw, limit) { lines = withContext(Dispatchers.Default) { model.page(filter, showRaw, limit) }; if (loaded > 0) paged = true }
+    var sources by remember { mutableStateOf<Set<LogSource>?>(null) }
+    LaunchedEffect(loaded, filter, showRaw, limit) { lines = withContext(Dispatchers.Default) { model.page(filter, showRaw, limit) }; sources = model.sources(); if (loaded > 0) paged = true }
     AppLogContent(
         shown = lines,
         filter = filter,
@@ -78,8 +80,11 @@ private fun AppLogPage(onBack: () -> Unit) {
         onClear = { AppLog.clear(); reload++ },
         onBack = onBack,
         loading = !paged,
+        sources = sources,
     )
 }
+
+const val APP_LOG_CLEAR_TAG = "app-log-clear"
 
 /** For previews and screenshots: plain lines, ids by position. */
 @Composable
@@ -109,15 +114,23 @@ internal fun AppLogContent(
     loading: Boolean = false,
     /** Send logs automatically (Settings > About > App log); none in the pictures that do not show it. */
     upload: (@Composable () -> Unit)? = null,
+    /** The sources with lines: a filter only for those (and the one picked); null: every source. */
+    sources: Set<LogSource>? = null,
 ) {
+    var askClear by remember { mutableStateOf(false) }
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(R.string.settings2_app_log), onBack = onBack, scroll = false, actions = {
         androidx.compose.material3.IconButton(onClick = onShare) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = stringResource(R.string.settings2_share))
         }
-        androidx.compose.material3.IconButton(onClick = onClear, enabled = shown.isNotEmpty()) {
+        androidx.compose.material3.IconButton(onClick = { askClear = true }, enabled = shown.isNotEmpty(), modifier = Modifier.testTag(APP_LOG_CLEAR_TAG)) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.settings2_clear))
         }
     }) {
+        // Clear sits next to Share: asked first, so a slip does not hide the lines a bug report needs.
+        if (askClear) io.github.excusemi.pulsesquared.ui.design.SwDialog(stringResource(R.string.settings2_clear_ask), { askClear = false },
+            confirm = stringResource(R.string.settings2_clear), onConfirm = { askClear = false; onClear() }, dismiss = stringResource(R.string.cancel), destructive = true) {
+            Text(stringResource(R.string.settings2_clear_ask_body), style = MaterialTheme.typography.bodyMedium)
+        }
         io.github.excusemi.pulsesquared.ui.design.InfoNote(stringResource(R.string.settings2_log_note))
         if (upload != null) {
             // Taller than the screen on a small phone: it scrolls and the log keeps its place below.
@@ -125,7 +138,7 @@ internal fun AppLogContent(
         }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             FilterChip(selected = filter == null, onClick = { onFilter(null) }, label = { Text(stringResource(R.string.settings2_all)) }, colors = io.github.excusemi.pulsesquared.ui.design.swChipColors(), modifier = Modifier.padding(end = 6.dp))
-            LogSource.entries.forEach { s ->
+            LogSource.entries.filter { sources == null || it in sources || it == filter }.forEach { s ->
                 FilterChip(selected = filter == s, onClick = { onFilter(s) }, label = { Text(sourceName(s)) }, colors = io.github.excusemi.pulsesquared.ui.design.swChipColors(), modifier = Modifier.padding(end = 6.dp))
             }
             FilterChip(selected = showRaw, onClick = { onShowRaw(!showRaw) }, label = { Text(stringResource(R.string.settings2_raw)) }, colors = io.github.excusemi.pulsesquared.ui.design.swChipColors(), modifier = Modifier.padding(end = 6.dp))

@@ -12,4 +12,9 @@
     <string name="photo_close">Close the camera</string>
     <string name="torch_action">Flashlight</string>
     <string name="torch_buzz_failed">Flashlight unchanged</string>
+    <string name="torch_step">Flashlight on or off</string>
+    <string name="torch_f_mode">Flashlight</string>
+    <string name="torch_on">On</string>
+    <string name="torch_off">Off</string>
+    <string name="torch_toggle">Toggle</string>
 </resources>

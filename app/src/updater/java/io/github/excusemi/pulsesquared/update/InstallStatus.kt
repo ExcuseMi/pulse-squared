@@ -13,7 +13,8 @@ object InstallStatus {
         ONE_TAP,
         /**
          * Android's verification answered "failed" while the install may still go on (the process is then replaced a
-         * few seconds later): nothing opens, the update row offers the one-tap install, the next start says which it was.
+         * few seconds later): nothing opens, the update row offers the one-tap install. When this process still runs
+         * [VERIFY_WAIT_MS] later the install did not land and that is said then; else the next start says which it was.
          */
         VERIFYING,
         /**
@@ -70,6 +71,19 @@ object InstallStatus {
     fun outcome(code: Int, version: String, runningCode: Int): String =
         if (runningCode >= code) "Update $version installed (after Android's verification answered $VERIFICATION_FAILURE)"
         else "Update $version not installed: Android's verification refused it; Install update in Settings > About installs it with one tap"
+
+    /**
+     * How long after a [Next.VERIFYING] answer this process waits to be replaced by the install; still running then, the
+     * update is not installed. Within the watch link hold (LinksBeforeInstall.HOLD_MS, 3 min), which it then ends.
+     */
+    const val VERIFY_WAIT_MS = 2 * 60_000L
+
+    /**
+     * Whether the wait after a [Next.VERIFYING] answer decides now: the install it waited for ([armed]) is still the
+     * one kept ([kept]: not decided yet), no later answer started its own wait ([latest]), and no new install runs.
+     */
+    fun verifyDecisionDue(kept: String?, armed: String, latest: Boolean, installRuns: Boolean): Boolean =
+        kept == armed && latest && !installRuns
 
     const val VERIFICATION_FAILURE = "INSTALL_FAILED_VERIFICATION_FAILURE"
     const val DUPLICATE_PACKAGE = "INSTALL_FAILED_DUPLICATE_PACKAGE"

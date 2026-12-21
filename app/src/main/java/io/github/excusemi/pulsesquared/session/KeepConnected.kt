@@ -102,10 +102,13 @@ object KeepConnected {
      * an always-connected watch only with Keep connected, in a background window, or while the person waits for it
      * after tapping its card.
      */
+    /** Whether Keep connected holds [address] ([name] its model): chosen, or fixed on for its model. */
+    fun keeps(name: String, address: String): Boolean = holds(address) || fixedOn(name)
+
     fun admits(name: String, address: String, background: Boolean, waitingFor: String?): Boolean {
         if (OpenOnConnect.sameAddress(waitingFor, address)) return true
         // Choosing another watch never pauses a kept watch's own reconnects.
-        val kept = holds(address) || fixedOn(name)
+        val kept = keeps(name, address)
         return !WatchModelOverride.isAlwaysConnected(name) || kept || background
     }
 

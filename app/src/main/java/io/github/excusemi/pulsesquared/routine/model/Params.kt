@@ -19,6 +19,19 @@ object Params {
         ParamType.WatchSettings -> a is Arg.Scalar
     }
 
+    /**
+     * A settings step holding a setting without a value (older routines kept "" for a newly ticked one): only that step
+     * fails at its run, the routine's other steps run, so it is no bad param; the editor shows it as needing a value
+     * ([RoutineHealth], degraded).
+     */
+    fun hasEmptySetting(a: Arg): Boolean = a is Arg.Scalar && settingValues(a.v)?.any { it.isBlank() } == true
+
+    /** The values of a settings step's JSON object (catalog id to value); null when it is no object of texts. */
+    private fun settingValues(json: String): List<String>? = runCatching {
+        if (json.isBlank()) return@runCatching emptyList()
+        com.google.gson.JsonParser.parseString(json).asJsonObject.entrySet().map { it.value.asString }
+    }.getOrNull()
+
     /** The minutes of a duration arg (one or several). */
     fun minutes(a: Arg?): List<Int> = a?.texts?.mapNotNull { it.trim().toIntOrNull() }.orEmpty()
 

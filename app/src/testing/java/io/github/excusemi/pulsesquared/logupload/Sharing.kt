@@ -23,6 +23,15 @@ object UploadServer {
     fun pick(overrideAddress: String, overrideToken: String, builtInAddress: String, builtInToken: String): Pair<String, String> =
         if (overrideAddress.isNotBlank()) overrideAddress.trim() to overrideToken.trim() else builtInAddress.trim() to builtInToken.trim()
 
+    /**
+     * The one-time copy of a build's built-in server into the entered settings, so the entered pair keeps working in a
+     * later build without one: the pair to save when nothing is entered (address and token both blank) and the build
+     * has both a built-in address and token; else null (nothing to copy, an entered value is never replaced).
+     */
+    fun carryOver(enteredAddress: String, enteredToken: String, builtInAddress: String, builtInToken: String): Pair<String, String>? =
+        if (enteredAddress.isNotBlank() || enteredToken.isNotBlank() || builtInAddress.isBlank() || builtInToken.isBlank()) null
+        else builtInAddress.trim() to builtInToken.trim()
+
     /** A header value as the server indexes it (app version, watch model): plain characters, at most 64. */
     fun headerValue(s: String): String = s.replace(Regex("""[^A-Za-z0-9 ._()+/-]"""), "").trim().take(64)
 }

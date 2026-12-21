@@ -99,7 +99,7 @@
     <string name="jsruntime_records_oxygen">blood oxygen</string>
     <string name="jsruntime_records_food">what you ate (every plugin\'s food entries)</string>
     <string name="jsruntime_github_title">GitHub</string>
-    <string name="jsruntime_github_hint">Every folder with a manifest.yaml in a repository is a plugin. A new plugin waits for your OK; an update that asks no new permission installs by itself. Checked when you open the app, at most every 15 minutes.</string>
+    <string name="jsruntime_github_hint">A new plugin waits for your OK; an update that asks no new permission installs by itself. Checked when you open the app, at most every 15 minutes.</string>
     <string name="jsruntime_github_repo">Public repository (owner/name or its link)</string>
     <string name="jsruntime_github_branch">Branch (empty: main)</string>
     <string name="jsruntime_github_add">Add repository</string>
@@ -109,10 +109,13 @@
         <item quantity="other">%1$d plugins wait for your OK</item>
     </plurals>
     <string name="jsruntime_waiting_none">Nothing waits for your OK.</string>
-    <string name="jsruntime_github_add_note">Plugins from a public GitHub repository, by its name or link. The app keeps them up to date; a new plugin waits for your OK.</string>
+    <string name="jsruntime_github_add_note">Plugins from a public GitHub repository, by its name or link. Every folder with a manifest.yaml in it is a plugin. The app keeps them up to date; a new plugin waits for your OK.</string>
     <string name="jsruntime_official_note">Made for Pulse Squared. A plugin you pick is installed off: turn it on on its page.</string>
     <string name="jsruntime_official_looking">Looking for plugins…</string>
     <string name="jsruntime_official_retry">Look again</string>
+    <string name="jsruntime_official_none">No plugins found. Looked at %1$s.</string>
+    <string name="jsruntime_official_none_for_app">No plugins for this version of the app yet. Looked at %1$s. They come with a later look or an app update.</string>
+    <string name="jsruntime_checked_at">Last look at %1$s</string>
     <string name="jsruntime_github_trust">Trust this repository</string>
     <string name="jsruntime_github_trust_sub">Install new plugins (switched off) and new permissions without asking</string>
     <string name="jsruntime_github_trusted">Trusted</string>
@@ -121,10 +124,10 @@
     <string name="jsruntime_read_calendar">Read your calendars that you shared with plugins</string>
     <string name="jsruntime_cal_title">Manage calendars</string>
     <string name="jsruntime_cal_phone">Phone calendars</string>
-    <string name="jsruntime_cal_phone_note">Plugins and wake-up alarms that read calendars see only the calendars you switch on here. To leave a calendar\'s messages out on days off, give its routine the condition Day off, turned around: \"it is a working day\".</string>
-    <string name="jsruntime_cal_work">Work</string>
+    <string name="jsruntime_cal_phone_note">Plugins and wake-up alarms that read calendars see only the calendars you switch on here. Work calendar: no reminders from it on days off.</string>
+    <string name="jsruntime_cal_work">Work calendar</string>
     <string name="jsruntime_cal_exact">Reminders may come late: allow exact alarms</string>
-    <string name="jsruntime_cal_phone_allow">Share a phone calendar</string>
+    <string name="jsruntime_cal_phone_allow">Use a phone calendar</string>
     <string name="jsruntime_cal_phone_allow_sub">Android asks first. Nothing is shared until you switch a calendar on.</string>
     <string name="jsruntime_cal_phone_none">No calendars on this phone.</string>
     <string name="jsruntime_cal_links">Calendar links</string>
@@ -160,6 +163,7 @@
     <string name="jsruntime_cal_err_large">larger than 2 MB</string>
     <string name="jsruntime_cal_err_not_calendar">not a calendar</string>
     <string name="jsruntime_cal_err_offline">no connection</string>
+    <string name="jsruntime_cal_err_too_slow">the calendar did not answer in time</string>
     <string name="jsruntime_cal_err_address">not an address</string>
     <string name="jsruntime_cal_err_address_missing">the address is not on this phone, enter it again</string>
     <string name="jsruntime_cal_err_failed">something went wrong</string>

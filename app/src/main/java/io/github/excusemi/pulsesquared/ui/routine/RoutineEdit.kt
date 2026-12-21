@@ -81,7 +81,8 @@ object RoutineEdit {
         return a == null || a.texts.all { it.isBlank() }
     }
 
-    fun addCondition(r: Routine, d: ConditionDef): Routine = r.copy(conditions = r.conditions + ConditionCall(Params.defaults(d.key, d.params)))
+    /** [d] added at the end; [not]: turned around (dark picked as by day). */
+    fun addCondition(r: Routine, d: ConditionDef, not: Boolean = false): Routine = r.copy(conditions = r.conditions + ConditionCall(Params.defaults(d.key, d.params), not = not))
 
     fun removeCondition(r: Routine, index: Int): Routine = r.copy(conditions = r.conditions.filterIndexed { i, _ -> i != index })
 
@@ -93,6 +94,13 @@ object RoutineEdit {
 
     /** What the routine does when a condition does not hold: its own choice, else its trigger's default. */
     fun otherwise(r: Routine, t: TriggerDef?): Otherwise = r.otherwise ?: t?.defaultOtherwise ?: Otherwise.Skip
+
+    /**
+     * The routine's choice after "Wait" ([wait]) or "Skip" is picked: a Wait it has already keeps its limit; a switch to
+     * Wait takes the trigger's own Wait (with its limit) when it has one. Pure.
+     */
+    fun pickOtherwise(r: Routine, t: TriggerDef?, wait: Boolean): Otherwise =
+        if (!wait) Otherwise.Skip else (otherwise(r, t) as? Otherwise.Wait) ?: (t?.defaultOtherwise as? Otherwise.Wait) ?: Otherwise.Wait()
 
     /** The steps that may follow [t]: one that needs another shape is not offered. */
     fun steps(catalog: RoutineCatalog, t: TriggerDef?): List<StepDef> = catalog.steps().filter { it.needs == null || it.needs == t?.shape }
@@ -151,7 +159,7 @@ data class RoutineRow(val routine: Routine, val title: String, val group: Group,
 
 /** A group of the page with its rows; [broken]: how many of them do not work (said in the header even when closed). */
 data class RoutineGroup(val group: Group, val rows: List<RoutineRow>) {
-    val broken: Int get() = rows.count { it.health.broken }
+    val broken: Int get() = rows.count { it.health.broken && !it.health.unfinished }
 }
 
 /** The Routines page's list: rows by group in the groups' order, on before off, then by title. Pure. */

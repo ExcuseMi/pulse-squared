@@ -7,5 +7,6 @@
     <string name="act_this_one">This one</string>
     <string name="act_log_sub">Every line, with filters, Share and Clear</string>
     <string name="act_log_chip">App log (English)</string>
+    <string name="settings_activity_tile_sub">What happened, and when</string>
     <string name="settings_activity_sub">What the watch, notifications and routines did</string>
 </resources>

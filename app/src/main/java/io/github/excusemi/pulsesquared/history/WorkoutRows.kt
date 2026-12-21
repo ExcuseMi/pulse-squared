@@ -44,6 +44,9 @@ data class WorkoutRow(
     val strideAvg: Int? = null,
     /** How much the workout loaded the heart (training effect): 1 very low to 5 very high, 0 none. */
     val loadFeedback: Int? = null,
+    /** The best (fastest) pace of the workout in s/km and the highest cadence in steps/min, as the watch's summary has them. */
+    val bestPace: Int? = null,
+    val cadenceMax: Int? = null,
 )
 
 @Entity(tableName = "workout_lap", primaryKeys = ["startMs", "sport", "idx"])
@@ -62,7 +65,15 @@ data class WorkoutLapRow(
     val ascent: Int? = null,
     val descent: Int? = null,
     val cadence: Int? = null,
-)
+) {
+    companion object {
+        /**
+         * The one-minute laps of a walking workout share this table: stored with [idx] from this number on, so they
+         * travel with the workout (joins, deletes) and the laps of [HistoryDao.lapsOf] stay the watch's laps.
+         */
+        const val MINUTE_IDX_BASE = 100_000
+    }
+}
 
 @Entity(tableName = "workout_sample", primaryKeys = ["startMs", "sport", "idx"])
 data class WorkoutSampleRow(

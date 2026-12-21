@@ -52,6 +52,10 @@ class WatchSettingsTimeScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun gbxDutch() = snap("watch_settings_time_gbx_nl_360", false, before = toGroup) { Gbx() }
 
     /** World time opens its page; on the GBX-H5600 the sunrise and sunset row opens the tide settings. */
+    // The face read gave nothing: its state and Try again under the heading, not an empty heading.
+    private val faceNone = CategoryUi(SettingsCatalog.FACES, SaverState(), TestCaps.GBX_H5600, connected = true, read = true)
+    @Test fun faceNotReadLight() = snap("watch_settings_face_not_read", false) { WatchSettingsContent(gbx, faceNone, time = time) }
+
     @Test fun theRowsOpenTheirPages() {
         val opened = mutableListOf<String>()
         composeRule.setContent {

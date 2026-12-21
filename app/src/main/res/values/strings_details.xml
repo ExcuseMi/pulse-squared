@@ -3,7 +3,7 @@
     <string name="detail_everything">everything your watch provides</string>
     <string name="detail_all_controls">all watch settings and notifications</string>
     <string name="detail_and_more">%1$s and %2$d more</string>
-    <string name="detail_reads">Reads</string>
+    <string name="detail_reads">Uses from the app</string>
     <string name="detail_controls">Controls</string>
     <string name="detail_nothing">nothing</string>
     <string name="detail_nowhere">nowhere</string>
@@ -34,7 +34,7 @@
     <string name="detail_use_calendar">your calendars that you shared with plugins</string>
     <string name="detail_use_routes">workout routes (where you went)</string>
     <string name="detail_use_workout_location">location during workouts</string>
-    <string name="detail_use_food">what you ate (food entries of plugins)</string>
+    <string name="detail_use_food">food entries from plugins</string>
     <string name="detail_control_notifications">show notifications on the watch</string>
     <string name="detail_control_watch_settings">change watch settings</string>
     <string name="detail_control_watch_face">change the watch face</string>

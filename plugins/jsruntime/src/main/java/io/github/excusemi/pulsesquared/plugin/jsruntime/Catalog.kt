@@ -91,6 +91,8 @@ data class CatalogState(
     val ready: Boolean = false,
     /** The person has the official repository on; off, nothing of it is offered. */
     val on: Boolean = true,
+    /** Plugins the repository has that this app cannot run (made for another plugin interface) at the last look that worked. */
+    val leftOut: Int = 0,
 ) {
     /** The plugins offered that are not installed. */
     val available: List<CatalogEntry> get() = if (!on) emptyList() else entries.filter { it.id !in installed }
@@ -100,8 +102,11 @@ data class CatalogState(
 sealed interface CatalogRead {
     /** The same commit as the one cached. */
     data object Same : CatalogRead
-    /** A new commit: its plugins, and [errors] naming each folder left out (over the size limit, bad files). */
-    data class Fresh(val sha: String, val entries: List<CatalogEntry>, val errors: List<String> = emptyList()) : CatalogRead
+    /**
+     * A new commit: its plugins, [errors] naming each folder left out (over the size limit, bad files), and
+     * [otherInterface] the manifests of plugins made for another plugin interface than this app's ("weather/manifest.yaml").
+     */
+    data class Fresh(val sha: String, val entries: List<CatalogEntry>, val errors: List<String> = emptyList(), val otherInterface: List<String> = emptyList()) : CatalogRead
     /** Offline, GitHub did not answer or the zip could not be read; [limited]: GitHub's API limit was reached. */
     data class Failed(val limited: Boolean = false) : CatalogRead
 }
@@ -128,7 +133,9 @@ class PluginCatalog(fetch: GitHubFetch, private val branch: String = OfficialPlu
         }
         val tree = (ZipTree.read(bytes) as? ZipTree.Result.Ok)?.tree ?: return CatalogRead.Failed()
         val scan = PluginTree.scan(tree)
-        return CatalogRead.Fresh(sha, entries(scan), scan.errors.map { it.toString() })
+        // A manifest for another plugin interface is refused by its spi line: one per plugin folder.
+        val other = scan.errors.filter { it.field == "spi" }.map { it.file }.distinct()
+        return CatalogRead.Fresh(sha, entries(scan), scan.errors.map { it.toString() }, other)
     }
 
     companion object {
@@ -142,6 +149,8 @@ class PluginCatalog(fetch: GitHubFetch, private val branch: String = OfficialPlu
         const val SPI_KEY = "catalog.spi"
         /** The app's version at the last look that worked: another one (any app update) makes a look due at once. */
         const val APP_KEY = "catalog.app"
+        /** How many plugins the last look that worked left out for another plugin interface ([CatalogState.leftOut]). */
+        const val LEFT_OUT_KEY = "catalog.leftout"
 
         private val gson = Gson()
 

@@ -23,13 +23,19 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The routines of the app as the pages read and change them: the store, the engine's records, the declarations. */
 object RoutineData {
     /** A suggestion's asks for a routine just made from it, until its page took them. */
     private val asks = ConcurrentHashMap<String, List<String>>()
+
+    /** The pages' saves and deletes: one at a time in the order made, and not cancelled when a page is left. */
+    val writing = kotlinx.coroutines.sync.Mutex()
+    val saves = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     fun env(c: Context): RoutinePageEnv {
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
@@ -58,7 +64,8 @@ object RoutineData {
         val sources = runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.settings(c) }.getOrNull()
         val off = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filterTo(HashSet()) { s -> sources?.state(s)?.on != true }
         return RoutinePageEnv(LiveRoutines.catalog(c), refs, refs::all, patterns, watches, { id -> providers.firstOrNull { it.id.value == id }?.name }, settings, appNames,
-            off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()))
+            off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()),
+            notificationAccess = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true))
     }
 
     /** Each routine's next moment: the earliest one waiting to fire. */
@@ -78,7 +85,7 @@ object RoutineData {
     fun page(c: Context, id: String, env: RoutinePageEnv): RoutinePageUi? {
         val r = RoutineStore.of(c).get(id) ?: return null
         val runs = runCatching { LiveRoutines.engine?.state?.runs(id, 20).orEmpty() }.getOrDefault(emptyList())
-        return RoutinePageUi(RoutineHealth.refreshLabels(r, env.refs), RoutineHealth.of(r, env.catalog, env.refs), next()[id], runs, asks[id].orEmpty())
+        return RoutinePageUi(RoutineHealth.refreshLabels(r, env.refs), RoutineHealth.of(r, env.catalog, env.refs), next()[id], runs)
     }
 
     /** Keeps [r], its sentence as the summary shown while its plugin is gone. */
@@ -90,6 +97,12 @@ object RoutineData {
         if (before == null) AppLog.log(LogSource.App, "Routine ${r.id}: made on ${r.trigger.key}" + (r.origin?.let { " from $it" } ?: "") + ", off")
         else if (before.on != r.on) AppLog.log(LogSource.App, "Routine ${r.id}: turned ${if (r.on) "on" else "off"} on its page")
     }
+
+    /** The asks of the routine [id] for its page, once: a page opened again later does not ask again. */
+    fun takeAsks(id: String): List<String> = asks.remove(id).orEmpty()
+
+    /** For tests: [id] has the asks [list], as if just made from a suggestion. */
+    internal fun putAsks(id: String, list: List<String>) { asks[id] = list }
 
     fun delete(c: Context, id: String) {
         RoutineStore.of(c).remove(id)
@@ -105,12 +118,30 @@ object RoutineData {
         return r.id
     }
 
-    /** A routine made from [s], off, kept, its asks to be filled first on its page; its id. */
+    /**
+     * A routine made from [s], off, kept, its asks to be filled first on its page; its id. An idea already made opens
+     * the routine made from it ([Routine.origin]), never a second one.
+     */
     fun take(c: Context, s: SuggestionDef, env: RoutinePageEnv = env(c)): String {
+        made(RoutineStore.of(c).all.value, s.key)?.let { return it }
         val r = RoutineEdit.fromSuggestion(s)
         save(c, r, env)
         if (s.asks.isNotEmpty()) asks[r.id] = s.asks
         return r.id
+    }
+
+    /** The id of the routine made from the idea [key], null when none was. Pure. */
+    fun made(routines: List<io.github.excusemi.pulsesquared.routine.model.Routine>, key: String): String? = routines.firstOrNull { it.origin == key }?.id
+
+    /**
+     * The routine of the idea "Phone notifications on the watch": the one taken from it before, else a new one taken
+     * now (off, its app picker opens first). Its id.
+     */
+    fun phoneNotifications(c: Context): String? {
+        val key = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.SUGGEST + "/phone"
+        RoutineStore.of(c).all.value.firstOrNull { it.origin == key }?.let { return it.id }
+        val s = LiveRoutines.catalog(c).suggestions().firstOrNull { it.key == key } ?: return null
+        return take(c, s)
     }
 
     /** The suggestions of [provider] (null: all), and the origins already taken. */
@@ -183,17 +214,28 @@ class RoutinePageViewModel @Inject constructor(@param:ApplicationContext private
     private var id = ""
     /** Whether the routine was found at least once (a deleted one closes its page). */
     val gone = MutableStateFlow(false)
+    /** Changes made on the page: a read that started before one is not shown over it. */
+    @Volatile private var edits = 0
+    /** A suggestion's asks, taken once by this page (they stay while it is open, also over later reads). */
+    private var asks: List<String>? = null
 
     fun open(id: String) {
         this.id = id
+        val started = edits
         viewModelScope.launch {
-            val read = withContext(Dispatchers.IO) {
-                runCatching { LiveRoutines.install(context); val env = RoutineData.env(context); RoutineData.page(context, id, env)?.let { env to it } }.getOrNull()
+            // Read after the saves queued before it: never an older routine than the one being stored.
+            val read = RoutineData.writing.withLock {
+                withContext(Dispatchers.IO) {
+                    runCatching { LiveRoutines.install(context); val env = RoutineData.env(context); RoutineData.page(context, id, env)?.let { env to it } }.getOrNull()
+                }
             }
             if (read == null) gone.value = true else {
-                _ui.value = read
-                // Back from making a place or a calendar link the picker asked for: it goes into the arg.
+                // A change made while it was read is newer than the read: the page keeps it.
+                if (edits != started) return@launch
                 val (env, page) = read
+                val taken = asks ?: RoutineData.takeAsks(id).also { asks = it }
+                _ui.value = env to page.copy(asks = taken)
+                // Back from making a place or a calendar link the picker asked for: it goes into the arg.
                 RefReturn.take(page.routine, env.all, env.catalog)?.let(::change)
             }
         }
@@ -201,9 +243,11 @@ class RoutinePageViewModel @Inject constructor(@param:ApplicationContext private
 
     fun change(r: Routine) {
         val (env, page) = _ui.value ?: return
+        edits++
         _ui.value = env to page.copy(routine = r, health = RoutineHealth.of(r, env.catalog, env.refs))
+        // Stored in the routines' own scope: leaving the page right after a change does not cancel its save.
+        RoutineData.saves.launch { RoutineData.writing.withLock { RoutineData.save(context, r, env) } }
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { RoutineData.save(context, r, env) }
             // The engine plans again on a change: the next moment follows.
             kotlinx.coroutines.delay(400)
             _ui.value?.let { (e, p) -> if (p.routine.id == r.id) _ui.value = e to p.copy(next = RoutineData.next()[r.id]) }
@@ -211,7 +255,8 @@ class RoutinePageViewModel @Inject constructor(@param:ApplicationContext private
     }
 
     fun delete(then: () -> Unit) {
-        viewModelScope.launch { withContext(Dispatchers.IO) { RoutineData.delete(context, id) }; then() }
+        val gone = id
+        viewModelScope.launch { RoutineData.saves.async { RoutineData.writing.withLock { RoutineData.delete(context, gone) } }.await(); then() }
     }
 }
 
@@ -223,6 +268,9 @@ class RoutineRunViewModel @Inject constructor(@param:ApplicationContext private 
     private val _sent = MutableStateFlow<Pair<RoutinePageEnv, List<SentRow>>?>(null)
     val sent: StateFlow<Pair<RoutinePageEnv, List<SentRow>>?> = _sent
 
+    /** The run could not be read: its page goes back rather than stay blank. */
+    val failed = MutableStateFlow(false)
+
     fun open(runId: String) {
         viewModelScope.launch {
             _run.value = withContext(Dispatchers.IO) {
@@ -233,6 +281,7 @@ class RoutineRunViewModel @Inject constructor(@param:ApplicationContext private 
                     env to RoutineRunUi(run, run?.let { RoutineStore.of(context).get(it.routine) }, RoutineData.messages(runId))
                 }.getOrNull()
             }
+            if (_run.value == null) failed.value = true
         }
     }
 

@@ -21,7 +21,7 @@ sealed interface ReadinessResult {
     data class NotEnough(val asleepMin: Int, val nights: Int, val needed: Int) : ReadinessResult
 
     /**
-     * [score] 0 to 100. [usualMin] the usual time asleep it was measured against; [hrDelta] this morning's resting heart
+     * [score] 0 to 100. [usualMin] the person's own usual time asleep (the median, the score keeps it within 6 to 9 h); [hrDelta] this morning's resting heart
      * rate minus its baseline (null: no heart rate, or too few days for a baseline). [drag] the biggest other reason
      * for a lower score, null when nothing else stands out.
      */
@@ -63,7 +63,7 @@ object Readiness {
     const val AWAKE_ZERO = 75
     const val LOAD_HIGH = 1.3f
     const val LOAD_MAX_PENALTY = 10
-    /** A part below this is worth naming in the why line. */
+    /** A part below this, and below its usual, is worth naming in the why line. */
     const val DRAG_BELOW = 60
 
     fun compute(nights: List<NightRow>, days: List<DayRow>, today: LocalDate): ReadinessResult {
@@ -73,7 +73,9 @@ object Readiness {
         val prior = (1..WINDOW_DAYS).mapNotNull { main[today.minusDays(it.toLong())] }
         if (prior.size < MIN_NIGHTS) return ReadinessResult.NotEnough(asleep, prior.size, MIN_NIGHTS)
 
-        val usual = median(prior.map { it.totalMin!! }).coerceIn(USUAL_MIN_FLOOR, USUAL_MIN_CEIL)
+        // The score measures against the median kept within 6 to 9 h; the why line says the person's own median.
+        val ownUsual = median(prior.map { it.totalMin!! })
+        val usual = ownUsual.coerceIn(USUAL_MIN_FLOOR, USUAL_MIN_CEIL)
         val parts = mutableListOf<Pair<Int, Int>>()
         parts += W_SLEEP to sleepPart(asleep, usual)
 
@@ -90,10 +92,19 @@ object Readiness {
         val penalty = loadPenalty(days.firstOrNull { it.date == today.minusDays(1).toString() }?.cardioRatio)
         val score = (parts.sumOf { it.first * it.second }.toDouble() / parts.sumOf { it.first } - penalty).roundToInt().coerceIn(0, 100)
 
+        // A part is named only when it is low and also below its usual: the median of the earlier nights' same part.
+        fun usualOf(d: Drag): Int? = prior.mapNotNull { p ->
+            when (d) {
+                Drag.AWAKE -> p.awakeMin?.let(::awakePart)
+                Drag.STAGES -> stagesPart(p)
+                Drag.SLEEP_SCORE -> p.score?.coerceIn(0, 100)
+                Drag.HEAVY_DAY -> null
+            }
+        }.takeIf { it.isNotEmpty() }?.let(::median)
         val drag = listOfNotNull(awake?.let { Drag.AWAKE to it }, stages?.let { Drag.STAGES to it }, watchScore?.let { Drag.SLEEP_SCORE to it })
-            .filter { it.second < DRAG_BELOW }.minByOrNull { it.second }?.first
+            .filter { (d, v) -> v < DRAG_BELOW && usualOf(d).let { u -> u == null || v < u } }.minByOrNull { it.second }?.first
             ?: Drag.HEAVY_DAY.takeIf { penalty > 0 }
-        return ReadinessResult.Score(score, asleep, usual, hr?.first, hr?.second, night.awakeMin, drag)
+        return ReadinessResult.Score(score, asleep, ownUsual, hr?.first, hr?.second, night.awakeMin, drag)
     }
 
     fun sleepPart(asleepMin: Int, usualMin: Int): Int {
@@ -124,7 +135,7 @@ object Readiness {
     fun restingHr(night: NightRow, prior: List<NightRow>, days: List<DayRow>, today: LocalDate): Pair<Int, HrSource>? {
         val nightBase = prior.mapNotNull { it.hr?.takeIf { hr -> hr > 0 } }
         if (night.hr != null && night.hr > 0 && nightBase.size >= MIN_HR_DAYS) return (night.hr - nightBase.average().roundToInt()) to HrSource.NIGHT
-        val byDate = days.associateBy { it.date }
+        val byDate = io.github.excusemi.pulsesquared.history.RestHr.cleaned(days).associateBy { it.date }
         val day = listOf(today, today.minusDays(1)).firstOrNull { (byDate[it.toString()]?.hrRest ?: 0) > 0 } ?: return null
         val base = (1..WINDOW_DAYS).mapNotNull { byDate[day.minusDays(it.toLong()).toString()]?.hrRest?.takeIf { hr -> hr > 0 } }
         if (base.size < MIN_HR_DAYS) return null

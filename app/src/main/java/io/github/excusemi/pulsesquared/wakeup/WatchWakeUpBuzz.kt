@@ -70,7 +70,7 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
          * GBX-H5600 with Remote help's buzz test), and the entry is deleted when the buzzing ends. Before, every buzz was
          * a new notification, about a hundred per alarm, pushing the person's notifications out of the watch's list.
          */
-        fun using(hub: PluginHub, title: String, text: String): WatchWakeUpBuzz {
+        fun using(hub: PluginHub, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ): WatchWakeUpBuzz {
             val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
             return WatchWakeUpBuzz(
                 sendIfConnected = {
@@ -78,15 +78,16 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
                         val address = live ?: return@eachLive
                         if (io.github.excusemi.pulsesquared.watch.PerWatch.featureOn(hub.context, address, "wake_up_buzz")) {
                             val id = ids.getOrPut(address) { org.avmedia.gshockapi.NotificationIds.next() }
-                            hub.buzzWatch(address, id, title, text)
+                            hub.buzzWatch(address, id, title, text, reason)
                         }
                     }
                 },
                 finish = {
                     ids.forEach { (address, id) ->
-                        val ok = hub.deleteBuzz(address, id)
+                        // Each watch on its own: one that fails never keeps the others' entries on screen.
+                        val ok = runCatching { hub.deleteBuzz(address, id, reason) }.getOrDefault(false)
                         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-                            "Wake-up buzz on $address ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
+                            "${reason.replaceFirstChar { it.uppercase() }} on ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
                     }
                 },
             )
@@ -102,6 +103,18 @@ object WakeSigns {
     fun heartRose(base: Int, now: Int): Boolean = base > 0 && now - base >= HEART_RISE
 
     /**
+     * The phone in use: screen on and unlocked. A screen on over the lock screen (a message lighting it) is no sign, nor
+     * a screen the wake-up page holds ([PageHold]: shown, or lit by its full-screen post and not touched since).
+     */
+    fun phoneInUse(interactive: Boolean, locked: Boolean, pageHolds: Boolean = false): Boolean = interactive && !locked && !pageHolds
+
+    /**
+     * The phone's asleep ended (a SLEEP_STOPPED, also the Sleep API's night segment) is a sign only in the early window;
+     * the checks after the alarm wait for a direct sign (an answer, steps, a watch button, the phone in use).
+     */
+    fun sleepStoppedIsSign(s: WakeState): Boolean = s is WakeState.Early
+
+    /**
      * The sign of a SLEEP_STOPPED in the early window, by its [basis]: what ended the phone's asleep ([AwakeSign], the
      * Sleep API's night segment or its readings).
      */
@@ -113,6 +126,13 @@ object WakeSigns {
                 io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_HEART_RATE -> "the phone's sleep detection"
                 else -> "the phone's sleep state"
             })
+
+    /**
+     * The kind of a SLEEP_STOPPED's sign in the early window: the phone used once is one kind of sign and waits for a
+     * second (the alarm still rings); any other basis is known awake, up on its own.
+     */
+    fun awakeKind(basis: String?): SignKind =
+        if (basis == io.github.excusemi.pulsesquared.phoneevents.AwakeSigns.BASIS_PHONE_USED) SignKind.PHONE_USE else SignKind.AWAKE
 
     /** The sign of being up already as for skipping the alarm ([AlarmSkip.up]): awake since [woke]. */
     fun upWhat(woke: String): String = "up already: awake since $woke, the night over or active since"

@@ -26,7 +26,7 @@ object Sw {
 /** The Material colour scheme made from the tokens only (no wallpaper colours: the palette is the app's). */
 fun colorSchemeOf(p: SwPalette, dark: Boolean): ColorScheme {
     val tint = p.accent.copy(alpha = if (dark) 0.18f else 0.12f).compositeOver(p.surface)
-    // Graphite, for icon squares and resting bars: the accent is kept for actions and the selected or on state.
+    // Graphite, for the event log's icon squares and resting bars; list rows tint their badge with the accent (IconBadge).
     val tile = p.fg.copy(alpha = if (dark) 0.10f else 0.07f).compositeOver(p.surface)
     val raised = p.fg.copy(alpha = if (dark) 0.04f else 0.03f).compositeOver(p.surface)
     val base = if (dark) darkColorScheme() else lightColorScheme()

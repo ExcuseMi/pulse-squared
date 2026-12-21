@@ -53,11 +53,7 @@ object Sentence {
 class RoutineSay(private val res: Resources, private val hour24: Boolean = true, private val patterns: List<Option> = emptyList()) {
     private val locale get() = res.configuration.locales[0] ?: java.util.Locale.getDefault()
 
-    fun duration(m: Int): String = when {
-        m < 60 -> res.getString(R.string.when_v_minutes, m)
-        m % 60 == 0 -> res.getString(R.string.rules_v_hours, m / 60)
-        else -> res.getString(R.string.rules_v_hours_minutes, m / 60, m % 60)
-    }
+    fun duration(m: Int): String = io.github.excusemi.pulsesquared.conditions.durationText(res, m)
 
     fun clock(hhmm: String): String = io.github.excusemi.pulsesquared.i18n.ClockText.time(hhmm, hour24, locale)
 
@@ -110,7 +106,12 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
                 else if (t.options.map { it.id } == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DAY_IDS)
                     days(Params.ids(a), { id -> t.options.first { it.id == id }.label }, adverb)
                 else or(Params.ids(a).map { id -> t.options.firstOrNull { it.id == id }?.label ?: id })
-            is ParamType.Duration -> and(Params.minutes(a).sorted().map { duration(it) })
+            // A lead before a start: "10 min and 1 h before" (one "before"), 0 "at the start": "at the start, 10 min before".
+            is ParamType.Duration -> Params.minutes(a).sorted().let { ms ->
+                if (!t.lead) and(ms.map(::duration))
+                else listOfNotNull(res.getString(R.string.rt_v_at_start).takeIf { 0 in ms },
+                    ms.filter { it > 0 }.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.rt_v_before, and(it.map(::duration))) }).joinToString(", ")
+            }
             is ParamType.Number -> Params.text(a).orEmpty() + (t.unit?.let { " $it" } ?: "")
             ParamType.Time -> Params.text(a)?.let(::clock)
             is ParamType.Text -> Params.text(a)
@@ -137,12 +138,12 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
         res.getString(R.string.rp_when, fill(Sentence.clause(t.sentence), t.params, r.trigger))
     }
 
-    /** "I am not asleep", as the routine has it, to follow "Only if" ("ik niet slaap"). */
+    /** "I am not asleep", as the routine has it, to follow "Only if" ("je niet slaapt"). */
     fun condition(c: ConditionCall, catalog: RoutineCatalog): String? = catalog.condition(c.call.key)?.let { d ->
         fill(if (c.not) d.notSentence else d.sentence, d.params, c.call)
     }
 
-    /** The condition standing alone, as a row says it ("Ik slaap niet"). */
+    /** The condition standing alone, as a row says it ("Je slaapt niet"). */
     fun conditionLine(c: ConditionCall, catalog: RoutineCatalog): String? = catalog.condition(c.call.key)?.let { d ->
         fill(d.line(c.not), d.params, c.call)
     }
@@ -154,6 +155,9 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
     /** What the list and the top bar call [r]: its own name, else its sentence, else the one it had when saved. */
     fun title(r: Routine, catalog: RoutineCatalog): String =
         r.name?.takeIf { it.isNotBlank() } ?: trigger(r, catalog) ?: r.summary.ifBlank { res.getString(R.string.rp_title) }
+
+    /** A string of the app in the page's language. */
+    fun text(id: Int): String = res.getString(id)
 
     fun group(g: Group): String = res.getString(when (g) {
         Group.AGENDA -> R.string.rp_g_agenda

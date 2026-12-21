@@ -46,7 +46,7 @@ class WatchSettingsAccess @Inject constructor() {
     }
 
     /** The watch the running work is for asks not to be changed ([io.github.excusemi.pulsesquared.catalog.WatchBusyGate]). */
-    private fun busyHeld(): Boolean = runCatching {
+    private suspend fun busyHeld(): Boolean = !org.avmedia.gshockapi.io.WatchQuiet.through() && runCatching {
         val address = io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.session.ScreenWatch.address()
         val key = if (address.isBlank()) io.github.excusemi.pulsesquared.watch.CurrentWatch.key() else io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
         key.isNotBlank() && io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.holds(key)

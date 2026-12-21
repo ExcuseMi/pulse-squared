@@ -30,7 +30,17 @@ class CatalogStrings(private val context: Context) {
     fun note(c: Category, s: Section) = s.note?.let { get(CatalogText.sectionNote(c, s), it) }
     fun title(s: CatalogSetting) = get(CatalogText.title(s), s.title)
     fun subtitle(s: CatalogSetting) = get(CatalogText.subtitle(s), s.subtitle)
+
+    /** Its name outside its section (Recent, the App log): [CatalogSetting.eventTitle], else its title. */
+    fun eventTitle(s: CatalogSetting) = s.eventTitle?.let { get(CatalogText.eventTitle(s), it) } ?: title(s)
     fun reason(text: String?) = text?.takeIf { it.isNotBlank() }?.let { get(CatalogText.reason(it), it) } ?: text
+
+    /** [text] (a kept English reason) in the app's language; null when there is no text for it (only English). */
+    @SuppressLint("DiscouragedApi")
+    fun reasonOrNull(text: String): String? {
+        val id = context.resources.getIdentifier(CatalogText.reason(text), "string", context.packageName)
+        return if (id == 0) null else context.resources.getString(id)
+    }
     fun unit(unit: String?) = unit?.let { if (it in CatalogText.SAME_UNITS) it else get(CatalogText.unit(it), it) }
     fun measurement(m: Measurement) = get(CatalogText.measurement(m), m.title)
 

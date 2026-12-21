@@ -463,6 +463,33 @@ class CatalogTest {
         rt.deactivate()
     }
 
+    /** A plugin made for another plugin interface is not listed but counted: the list can say none fits this app. */
+    @Test fun aPluginForAnotherInterfaceIsCountedNotListed() = runBlocking {
+        val repo = FakeRepo(extra = mapOf("old/manifest.yaml" to "id: old\nname: Old\nversion: 0.1.3\nspi: 0.4.9\ndescription: Old.\n", "old/index.js" to ""))
+        val (rt, host) = runtime(repo)
+        rt.refreshCatalogIfStale(force = true)
+        val state = JsRuntimePlugin.catalog.value
+        assertEquals(listOf("github_notifications"), state.entries.map { it.id })
+        assertEquals(1, state.leftOut)
+        assertFalse(state.unreachable)
+        assertEquals("1", host.storage().get(PluginCatalog.LEFT_OUT_KEY))
+        rt.deactivate()
+    }
+
+    /** The cached list holds only what the app of its look could run: an app with another interface reads the same commit again. */
+    @Test fun anotherInterfaceReadsTheSameCommitAgain() = runBlocking {
+        var now = 1_800_000_000_000L
+        val repo = FakeRepo()
+        val (rt, host) = clocked(repo) { now }
+        rt.sync()
+        host.storage().put(PluginCatalog.SPI_KEY, "0.4.9")
+        repo.asked.clear()
+        now += 60_000L
+        rt.sync()
+        assertTrue(repo.asked.toString(), repo.asked.any { it != "refs" })
+        rt.deactivate()
+    }
+
     /** Any app update makes the repository due at the next sync, once: the look after it waits a day again. */
     @Test fun aNewAppVersionMakesALookDueOnce() = runBlocking {
         var now = 1_800_000_000_000L

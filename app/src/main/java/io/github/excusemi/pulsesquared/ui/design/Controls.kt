@@ -183,6 +183,31 @@ fun GroupCard(
     }
 }
 
+/**
+ * A [GroupCard] for a long list: the rows are composed only as they scroll in, inside the card (its own scroll). A
+ * hairline between rows starts at [hairlineStart] (where the rows' text starts), up to the inner edge. Give it a
+ * bounded height (a weight). [initialIndex]: the row shown first when the card opens.
+ */
+@Composable
+fun <T> LazyGroupCard(items: List<T>, modifier: Modifier = Modifier, hairlineStart: androidx.compose.ui.unit.Dp = Space.inner, listTag: String? = null, initialIndex: Int = 0, row: @Composable (T) -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = swCardBorder(),
+    ) {
+        val state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = initialIndex.coerceIn(0, maxOf(0, items.size - 1)))
+        androidx.compose.foundation.lazy.LazyColumn(if (listTag != null) Modifier.testTag(listTag) else Modifier, state = state) {
+            items(items.size) { i ->
+                if (i > 0) Box(Modifier.fillMaxWidth().padding(start = hairlineStart, end = Space.inner).height(1.dp)
+                    .background(MaterialTheme.colorScheme.outline))
+                row(items[i])
+            }
+        }
+    }
+}
+
 /** A selected chip is filled with the accent: the selected state is one of the few places for it. */
 @Composable
 fun swChipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(

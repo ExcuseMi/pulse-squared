@@ -47,11 +47,12 @@
     <string name="si_undone">Import ongedaan gemaakt</string>
     <string name="si_failed">Importeren mislukt, er is niets veranderd (%1$s)</string>
     <string name="si_row">Routines importeren</string>
-    <string name="si_row_line">Laat een AI het schrijven: deel docs/IMPORT.md</string>
-    <string name="si_copy_link">Link kopiëren</string>
+    <string name="si_row_line">Uit een bestand of het klembord</string>
+    <string name="si_copy_link">Hulplink kopiëren</string>
     <string name="si_copied">Link gekopieerd</string>
     <string name="si_open_file">Een bestand openen</string>
     <string name="si_paste">Plakken van het klembord</string>
     <string name="si_clipboard_empty">Op het klembord staat geen importbestand of -link.</string>
     <string name="si_part_routine">Routine %1$d</string>
+    <string name="si_unnamed_routine">een routine zonder naam</string>
 </resources>

@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Keeps the official watch definitions current: a check at the start of the app and about once a day
  * ([DefinitionsUpdate]). A newer valid set replaces the official file and is used at once; anything else leaves the
- * set in use (built-in or the last good one) and says why in the App log.
+ * set in use (built-in or the last good one) and says why in the App log. Only a build with a channel
+ * (Flavor.definitionsUrl, the testing server's) checks; the public builds use the bundled set and check nothing.
  */
 object WatchDefinitions {
     private const val DAILY = "watch-definitions-daily"
@@ -34,6 +35,12 @@ object WatchDefinitions {
         runCatching {
             val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val wm = WorkManager.getInstance(context)
+            if (io.github.excusemi.pulsesquared.flavor.Flavor.definitionsUrl == null) {
+                // No channel: the bundled set. A check queued by an earlier build is dropped.
+                wm.cancelUniqueWork(DAILY)
+                wm.cancelUniqueWork(NOW)
+                return@runCatching
+            }
             wm.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE,
                 PeriodicWorkRequestBuilder<DefinitionsWorker>(1, TimeUnit.DAYS).setConstraints(network).build())
             wm.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<DefinitionsWorker>().setConstraints(network).build())
@@ -41,7 +48,7 @@ object WatchDefinitions {
     }
 
     /** One check; the new set is written to [officialFile] whole or not at all. */
-    fun checkOnce(builtIn: String, officialFile: File, fetch: Fetch = HttpFetch, url: String = io.github.excusemi.pulsesquared.flavor.Flavor.definitionsUrl, key: String = Channels.OFFICIAL_KEY): DefinitionsCheck {
+    fun checkOnce(builtIn: String, officialFile: File, fetch: Fetch = HttpFetch, url: String, key: String = Channels.OFFICIAL_KEY): DefinitionsCheck {
         val current = officialFile.takeIf { it.isFile }?.readText()?.takeIf { FamilyProfiles.version(it) > FamilyProfiles.version(builtIn) }
         val result = DefinitionsUpdate(fetch, url, key).check(builtIn, current)
         when (result) {
@@ -60,7 +67,10 @@ object WatchDefinitions {
         return result
     }
 
-    fun checkOnce(context: Context): DefinitionsCheck = checkOnce(FamilyProfiles.builtIn(context), FamilyProfiles.officialFile(context))
+    /** One check against the build's channel; null when the build has none. */
+    fun checkOnce(context: Context): DefinitionsCheck? = io.github.excusemi.pulsesquared.flavor.Flavor.definitionsUrl?.let {
+        checkOnce(FamilyProfiles.builtIn(context), FamilyProfiles.officialFile(context), url = it)
+    }
 }
 
 /** The definitions check as a job. Never fails: an unreachable channel is tried again later. */

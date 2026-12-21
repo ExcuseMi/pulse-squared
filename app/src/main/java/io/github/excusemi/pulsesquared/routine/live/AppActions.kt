@@ -121,7 +121,9 @@ object AppActions {
                     p[AutomationsProvider.F_TEXT].orEmpty())
                 if (why == null) StepResult.done("shown") else StepResult.failed(why)
             }
-            AutomationsProvider.FLASHLIGHT -> thrown { io.github.excusemi.pulsesquared.watchbutton.Torch.press(c, target) }
+            AutomationsProvider.FLASHLIGHT -> thrown {
+                io.github.excusemi.pulsesquared.watchbutton.Torch.press(c, target, io.github.excusemi.pulsesquared.watchbutton.TorchRule.want(p[AutomationsProvider.F_TORCH]))
+            }
             AutomationsProvider.PLAY_PAUSE -> thrown { io.github.excusemi.pulsesquared.watchbutton.MediaKeys.press(c, io.github.excusemi.pulsesquared.watchbutton.MediaKey.PLAY_PAUSE, target) }
             AutomationsProvider.NEXT_TRACK -> thrown { io.github.excusemi.pulsesquared.watchbutton.MediaKeys.press(c, io.github.excusemi.pulsesquared.watchbutton.MediaKey.NEXT, target) }
             AutomationsProvider.PREVIOUS_TRACK -> thrown { io.github.excusemi.pulsesquared.watchbutton.MediaKeys.press(c, io.github.excusemi.pulsesquared.watchbutton.MediaKey.PREVIOUS, target) }
@@ -159,9 +161,9 @@ object AppActions {
         val nid = org.avmedia.gshockapi.NotificationIds.next()
         var sent = 0
         try {
-            io.github.excusemi.pulsesquared.notifications.BuzzPlayer.play(pattern) { if (hub.buzzWatch(address, nid, title, text)) sent++; true }
+            io.github.excusemi.pulsesquared.notifications.BuzzPlayer.play(pattern) { if (hub.buzzWatch(address, nid, title, text, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ)) sent++; true }
         } finally {
-            hub.deleteBuzz(address, nid)
+            hub.deleteBuzz(address, nid, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ)
         }
         val n = pattern.count
         return if (sent == 0) StepResult.failed(StepReasons.NOT_WRITTEN_TO_WATCH)

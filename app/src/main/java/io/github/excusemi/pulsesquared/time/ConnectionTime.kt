@@ -91,6 +91,7 @@ object ConnectionTime {
     /** The decision for the watch [address] (the link's key) and [kind]; [lastZone] its last sync's "zone|offset|ms". */
     fun decide(address: String, kind: Int?, lastZone: (String) -> String?, zone: String = io.github.excusemi.pulsesquared.ui.actions.zoneNow()): Boolean {
         val key = keyOf(address)
+        if (measuring(key)) return false
         val own = runCatching { io.github.excusemi.pulsesquared.session.BusyRelink.ownRelink(key) }.getOrDefault(false)
         val cause = connectionTimeCause(kind, zone, io.github.excusemi.pulsesquared.ui.actions.parseLastZone(runCatching { lastZone(key) }.getOrNull()), own)
         if (cause == null) {
@@ -99,6 +100,16 @@ object ConnectionTime {
         }
         if (!NightTime.allows(cause.first, key, cause.second)) return false
         log("Time: sent at the connection, ${cause.second} [$key]")
+        return true
+    }
+
+    /**
+     * The watch is in a measurement or exercise screen (0x28 b8 bit 04): no time goes to it, as the watch's own app
+     * leaves the time adjustment out then. One line.
+     */
+    fun measuring(key: String, gate: io.github.excusemi.pulsesquared.catalog.WatchBusyGate = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared): Boolean {
+        if (!gate.measuring(key)) return false
+        log("Time: not sent, ${org.avmedia.gshockapi.io.WatchQuiet.BUSY} [$key]")
         return true
     }
 
@@ -111,6 +122,6 @@ object ConnectionTime {
         org.avmedia.gshockapi.casio.TimeAtSetup.decide = { address, kind ->
             decide(address, kind, { key -> io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(app, "lastTimeZone_$key") })
         }
-        org.avmedia.gshockapi.casio.TimeAtSetup.watchAsks = { address -> NightTime.allows(NightTime.Cause.WATCH_ASKED, keyOf(address), "the watch asked (39 02)") }
+        org.avmedia.gshockapi.casio.TimeAtSetup.watchAsks = { address -> !measuring(keyOf(address)) && NightTime.allows(NightTime.Cause.WATCH_ASKED, keyOf(address), "the watch asked (39 02)") }
     }
 }

@@ -73,6 +73,9 @@ class TidePageViewModel @Inject constructor(
     private val source = OpenMeteo(OkHttpGet())
     private val loader = TideLoader(source::fetch, MarineCache(kv))
     private val watch get() = CurrentWatch.keyOrLast(context)
+
+    /** The page's reads of the watch wait for its setup of the link ([io.github.excusemi.pulsesquared.ui.design.PageReads]). */
+    val reads = io.github.excusemi.pulsesquared.ui.design.PageReads.of(context, viewModelScope)
     private var job: kotlinx.coroutines.Job? = null
 
     // The choice is read at once (one stored value): the page decides on the permission question with it.
@@ -94,6 +97,10 @@ class TidePageViewModel @Inject constructor(
                     is Resolved.Missing -> _ui.value.copy(choice = choice, problem = TideText.missing(r.fix), needsPermission = r.fix == PhoneFix.NoPermission)
                     is Resolved.Ok -> {
                         val l = loader.load(r.place)
+                        // Why the source failed is for the App log; the page says only that it did not answer.
+                        (l.problem as? io.github.excusemi.pulsesquared.tide.MarineProblem.SourceDown)?.let {
+                            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Tide: Open-Meteo did not answer: ${it.detail}")
+                        }
                         val stations = port.stations()
                         // A station within 50 km predicts the sea level: the marine source's open-sea cell runs early and low near the coast.
                         val sea = l.data?.let { TideSeaLevel.apply(it, stations, System.currentTimeMillis() / 1000) }
@@ -115,15 +122,31 @@ class TidePageViewModel @Inject constructor(
     private fun readWatch(autoAllowed: Boolean) {
         if (watchJob?.isActive == true) return
         watchJob = viewModelScope.launch {
-            val setting = withContext(Dispatchers.IO) { runCatching { port.readSetting() }.getOrNull() }
-            val sent = port.sent()
+            // On the watch's way back after its setup of the link; no page on screen any more: once one shows.
+            if (!reads.ready { readWatch(autoAllowed) }) return@launch
+            val setting = showWatch()
             val near = _ui.value.near
-            _ui.update { it.copy(onWatch = WatchPortRules.onWatch(setting, sent, emptyList()), setTo = near?.station?.takeIf { WatchPortRules.offerSet(setting, sent, near) }) }
-            // Automatic follows the phone only: a preset place on this page does not move the watch's port.
-            if (autoAllowed && _ui.value.choice == TideLocation.Automatic && WatchPortRules.autoSendDue(setting, sent, near, System.currentTimeMillis())) {
-                send(near!!.station, auto = true)
+            // Automatic follows the phone only: a preset place on this page does not move the watch's port. Opening the
+            // page is no tap: the app's own send (the watch content gate, not in the quiet night), never as the person's.
+            if (autoAllowed && near != null && _ui.value.choice == TideLocation.Automatic && WatchPortRules.autoSendDue(setting, port.sent(), near, System.currentTimeMillis())) {
+                if (port.quietNight(port.watch)) return@launch
+                val before = _ui.value.watchMessage
+                _ui.update { it.copy(sending = true, watchMessage = context.getString(io.github.excusemi.pulsesquared.R.string.tide_msg_sending, near.station.name)) }
+                val line = withContext(Dispatchers.IO) { port.autoSendIfDue(setting, near) }
+                // Nothing went (no longer due): the line before stays.
+                _ui.update { it.copy(sending = false, watchMessage = line ?: before) }
+                if (line != null) showWatch()
             }
         }
+    }
+
+    /** Reads the watch's tide setting and shows what it holds; the setting read (null when it could not be read). */
+    private suspend fun showWatch(): org.avmedia.gshockapi.io.TideSettingCodec.Setting? {
+        val setting = withContext(Dispatchers.IO) { runCatching { port.readSetting() }.getOrNull() }
+        val sent = port.sent()
+        val near = _ui.value.near
+        _ui.update { it.copy(onWatch = WatchPortRules.onWatch(setting, sent, emptyList()), setTo = near?.station?.takeIf { WatchPortRules.offerSet(setting, sent, near) }) }
+        return setting
     }
 
     /** "Set watch to <nearest>": sends it (a job on the link); from the phone's position it becomes the automatic port. */
@@ -133,6 +156,7 @@ class TidePageViewModel @Inject constructor(
         viewModelScope.launch { send(station, auto = _ui.value.choice == TideLocation.Automatic) }
     }
 
+    /** The person's tap: sent as theirs. */
     private suspend fun send(station: TideStation, auto: Boolean) {
         _ui.update { it.copy(sending = true, watchMessage = context.getString(io.github.excusemi.pulsesquared.R.string.tide_msg_sending, station.name)) }
         val line = withContext(Dispatchers.IO) { port.send(station, auto, byUser = true) }
@@ -153,7 +177,7 @@ class TidePageViewModel @Inject constructor(
         viewModelScope.launch {
             _ui.update { it.copy(searching = true, searchProblem = null) }
             val (found, problem) = withContext(Dispatchers.IO) {
-                runCatching { source.search(query) }.fold({ it to (if (it.isEmpty()) context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_none) else null) }, { emptyList<Place>() to (it.message ?: context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_failed)) })
+                runCatching { source.search(query) }.fold({ it to (if (it.isEmpty()) context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_none) else null) }, { timber.log.Timber.w("Tide place search failed: %s", it.javaClass.simpleName); emptyList<Place>() to context.getString(io.github.excusemi.pulsesquared.R.string.tide_search_failed) })
             }
             _ui.update { it.copy(searching = false, results = found, searchProblem = problem) }
         }

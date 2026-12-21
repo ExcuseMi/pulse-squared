@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="content_tile_sub">What the app fills in</string>
     <string name="content_title">On the watch</string>
     <string name="content_row_sub">Which feature fills each slot</string>
     <string name="content_slot_face">Watch face</string>

@@ -14,7 +14,7 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Last night's sleep score and the last workout.
 - Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, heart rate range and resting).
 - Cardio load, recent against usual.
-- Morning readiness and weekly insights (Mondays), sent to the watch if you turn them on.
+- Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
 
@@ -35,58 +35,63 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Night recovery and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
 - Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
-- Quiet night: no reads, writes or time sync from the start of the night until the night is read.
+- Quiet night: from the start of the night until the night is read, the light, hourly signal, sleep hours and heart
+  rate measurement are not changed automatically (a routine's change waits until morning); the time is sent only when
+  the watch asks or the time zone changes.
+- In the evening: how much sleep is left if you go to bed now.
 
 ## Routines
-<img src="gallery/rework2_routines_fresh.png" alt="Routines" width="260">
-- Ready-made routines: one tap turns one on; nothing new is on by default.
-- Watch settings that follow the situation: watch face, light, hourly signal, step reminder, sound, heart rate sensor.
-- Each such routine has cases in order (first one that holds wins) and an Otherwise.
-- "When this happens, do that" routines with steps in order and what to do if one fails.
+<img src="gallery/routines_v2_list.png" alt="Routines" width="260">
+- Ready-made routines (Ideas): a tap makes one, switched off; you turn it on on its page. Nothing new is on by default.
+- Watch settings that follow the situation: most of the watch's settings (face, light, hourly signal, sound, heart rate
+  sensor and more; not your profile).
+- Each such routine has rules in order (the first that applies counts) and an Otherwise.
+- "When this happens, do that" routines with steps in order.
 - Activity page: what each routine did and why.
 
-**Conditions:** between two times, days, free day, asleep, driving, Do Not Disturb, dark outside, at home or an area,
-in a calendar event, conditions from plugins (the Weather plugin: rain within N min, colder than, pollen high, windy,
-poor air quality).
+**Conditions:** between two times, days, day off, holiday, night time, asleep, after waking up, last night read,
+less sleep left than, driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
+conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colder than, windy, poor air quality, pollen
+high).
 "Only when" and "Or when" groups.
 
-**Triggers:** watch button, watch connected or disconnected, arrived at or left home or an area, fell asleep, woke up,
-wake-up alarm stopped, awake check answered or missed, a calendar event starts or ends, a condition turns yes or no,
-plugin triggers (the Weather plugin: rain starts within 15 min).
+**Triggers:** at a time, a calendar event (a chosen time before it starts), watch button, watch connected or
+disconnected, arrived at or left home or an area, fell asleep, woke up, sleep left before your alarm, wake-up alarm stopped, awake
+check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
+plugin triggers (the Weather plugin: rain starts soon).
 
 **Actions:** buzz the watch, send a message to the watch, set watch settings, ring the phone, show a phone notification,
-send a message (see below), Home Assistant and plugin actions.
+send a message (see below), flashlight, play or pause, next or previous track, take a photo, save a waypoint, Home
+Assistant and plugin actions. All are steps of any routine.
 
-**Ideas:** calendar reminders, bins the evening before, find my
-phone on the watch button, "On my way home", watch battery low, quiet watch on Do Not Disturb (quiet watch or hold
-notifications), light only when it's useful (on after dark, off while asleep), night face, time-only face while
-driving, last night after waking, heart rate face when it runs high, tide face at the coast and low tide walk
-(GBX-H5600), hourly signal only while awake, step reminder in work hours, quiet watch while asleep, heart rate sensor
-around the night. A face idea asks for the face of the rest of the time when the face routine has none.
+**Ideas:** calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
+messages, new email, messages from a plugin; plugins can add their own.
 
 ## Watch
-<img src="gallery/rework_watch_tab.png" alt="Watch tab" width="260">
+<img src="gallery/main_device.png" alt="Watch tab" width="260">
 - Light: auto light, light duration.
 - Profile and goals: height, weight, birth date, sex, energy unit, wrist, wear detection.
 - Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor always, in workouts or off.
-- Step goal, step reminder, monthly running goal (distance and time), breathing exercise length.
+- Step goal, step reminder, monthly running goal (distance and time), breathing exercise length (2 to 20 min).
 - Workout list on the watch: which sports, in which order.
 - Watch functions: drag to reorder.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
-- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright), awake check, log of mornings.
+- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings.
 - Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice.
-- Time sync with the phone, accuracy and when it was last set.
+- Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
 - Sunrise and sunset: the phone's place sent at each time sync.
 - Tide: next 30 hours, waves, swell and wind (Open-Meteo); tide ports and mode sent to the watch on the GBX-H5600.
 - Watch button: actions on a press (find phone, routines, plugins).
 - Settings changed while the watch is away wait for its next connection.
+- While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
+  notifications still go through.
 
 ## Messages and notifications
 - Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
-- Calendar reminders per calendar and per watch, several per event, earlier when you arrive somewhere.
+- Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
 - Health alerts: resting heart rate higher than usual, no movement, step goal reached, battery low.
@@ -102,22 +107,27 @@ around the night. A face idea asks for the face of the rest of the time when the
 ## Connections and plugins
 <img src="gallery/js_plugins_list.png" alt="Plugins" width="260">
 - Home Assistant: each watch as an MQTT device (sensors, settings as controls, notifications, button trigger), history, dashboard.
-- Health Connect: writes steps, heart rate, sleep with stages, blood oxygen, breathing and workouts with routes.
+- Health Connect: writes steps, heart rate, resting heart rate, sleep with stages, blood oxygen, breathing, workouts
+  with distance, energy and routes, and food entries from plugins.
 - TRMNL: pushes watch values to an e-paper display through a webhook.
 - Tasker: events, states and actions for Tasker, MacroDroid and Automate.
 - Workout routes: the route map on a workout and during one.
-- JavaScript plugins: your own or from public GitHub repositories, each with its own permissions; new ones install off.
+- JavaScript plugins: from the official plugin repository (a switch, on by default) or public GitHub repositories
+  you add, each with its own permissions; new ones install off.
 
 ## Data and privacy
 - Health history, workouts and settings stay on the phone; no account.
 - Export history or workouts as CSV or JSON; one workout as GPX, TCX, FIT or CSV.
-- Back up and restore to a file: history, settings, your plugins; passwords and tokens left out.
-- Android backup leaves out passwords and tokens.
+- Back up and restore to a file: history, settings, your plugins, without passwords and tokens; or a full backup
+  locked with a password that holds them too.
+- Android backup (when on) holds the health history and settings and leaves out passwords and tokens. Private
+  calendar links are in it; the app drops them after a restore.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
-- Updater: checks and downloads new versions by itself; installs only when you tap Install update.
+- Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 
 ## Languages
 - English and Dutch.
 
 ## Testing builds
-Testing builds add support tools (log sharing, remote help). They are off until turned on and not part of the public app.
+Testing builds (the pre-release `testing`) add support tools (log sharing, remote help). They are off until turned on
+and not in the release APKs.

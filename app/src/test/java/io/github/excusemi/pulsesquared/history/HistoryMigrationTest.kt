@@ -71,6 +71,16 @@ class HistoryMigrationTest {
             val extras = WorkoutMapper.map(WorkoutTestData.session(), 1L).let { WorkoutBatch(it.workout.copy(fuelCarb = 30, fuelProtein = 5, fuelFat = 65, runIndex = 50, runRating = 5, strideAvg = 100, loadFeedback = 3), it.laps, it.samples) }
             db.dao().upsert(extras)
             assertEquals(extras.workout, db.dao().allWorkouts().single())
+            // Version 15: the day's own step goal, the best pace and the highest cadence are there, empty for the old
+            // rows, and kept once written.
+            assertEquals(null, db.dao().allDays().single().stepGoal)
+            db.dao().upsert(HistoryBatch(listOf(DayRow("2026-11-20", stepGoal = 9000)), emptyList(), emptyList()))
+            assertEquals(9000, db.dao().allDays().single().stepGoal)
+            assertEquals(5000, db.dao().allDays().single().steps)
+            db.dao().upsert(WorkoutBatch(extras.workout.copy(bestPace = null, cadenceMax = null), extras.laps, extras.samples))
+            assertEquals(listOf(null, null), db.dao().allWorkouts().single().let { listOf(it.bestPace, it.cadenceMax) })
+            db.dao().upsert(WorkoutBatch(extras.workout.copy(bestPace = 318, cadenceMax = 186), extras.laps, extras.samples))
+            assertEquals(listOf(318, 186), db.dao().allWorkouts().single().let { listOf(it.bestPace, it.cadenceMax) })
         } finally {
             db.close()
             java.util.TimeZone.setDefault(zone)

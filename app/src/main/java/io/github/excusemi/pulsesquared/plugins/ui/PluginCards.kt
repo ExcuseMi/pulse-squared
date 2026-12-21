@@ -167,17 +167,14 @@ internal fun onSummary(states: Map<String, PluginState>, count: Int): String {
 }
 
 /**
- * A plugin's icon as every list row's icon: ink on the grey tile (36 dp, the icon 20 dp), as [SwListRow] draws its
- * own; the host's plugin icon when it gives none. The accent stays for what can be tapped.
+ * A plugin's icon as every list row's icon: the accent on its tinted badge (36 dp, the icon 20 dp), as [SwListRow]
+ * draws its own; the host's plugin icon when it gives none.
  */
 @Composable
 internal fun PluginIconView(icon: PluginIcon?, modifier: Modifier = Modifier) {
-    val tint = MaterialTheme.colorScheme.onSurface
+    val tint = MaterialTheme.colorScheme.primary
     val m = Modifier.size(20.dp)
-    androidx.compose.foundation.layout.Box(
-        modifier.size(36.dp).then(Modifier.clip(MaterialTheme.shapes.small)).background(MaterialTheme.colorScheme.tertiaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
+    io.github.excusemi.pulsesquared.ui.design.IconBadge(tint, modifier) {
         when (val shown = iconOf(icon)) {
             is PluginIcon.Drawable -> Icon(painterResource(shown.id), contentDescription = null, tint = tint, modifier = m)
             is PluginIcon.Vector -> Icon(shown.image, contentDescription = null, tint = tint, modifier = m)

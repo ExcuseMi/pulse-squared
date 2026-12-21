@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import io.github.excusemi.pulsesquared.data.repository.GShockRepository
 import io.github.excusemi.pulsesquared.scratchpad.ActionsStorage
 import io.github.excusemi.pulsesquared.scratchpad.AlarmNameStorage
@@ -84,6 +85,9 @@ constructor(
 
     private val actionMap = mutableMapOf<Class<out Action>, Action>()
 
+    /** Set only while [runFor] runs the actions of a watch's find phone button: where [FindPhoneAction] hands its ring id. */
+    private var findPhoneRing: ((Long) -> Unit)? = null
+
     private companion object {
     }
 
@@ -117,7 +121,7 @@ constructor(
     }
 
     // Loads the persisted action data once per watch session, as soon as the session is Ready.
-    // runFor() waits on isDataLoaded, so actions never run before this has finished.
+    // runFor() reads them itself when this read failed (loadOn), so actions never run unread.
     // Each session once (a focus change does not load again), read from that session's own watch.
     private fun observeSessions() {
         containerScope.launch {
@@ -127,11 +131,33 @@ constructor(
                     if (state.phase is SessionPhase.Ready) {
                         val watch = sessionManager.addressOfSession(session).orEmpty()
                         if (watch.isNotBlank() && io.github.excusemi.pulsesquared.session.WatchRoles.isSync(watch)) return@launch
-                        api.onWatch(watch) { updateActionsAndMap(loadData(appContext)) }
+                        // A failed read (0x22 or the scratchpad not there) must not end this collector or the app:
+                        // the next run of the actions reads them again (ensureLoaded).
+                        loadOn(watch)
                     }
                 }
             }
         }
+    }
+
+    private val loadLock = kotlinx.coroutines.sync.Mutex()
+
+    /** A run whose actions could not be read waits this long for one more read on the same link. */
+    @Volatile internal var readRetryMs = 30_000L
+
+    /** The runs waiting for that read, by watch and kind. */
+    private val deferred = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, RunEnvironment>>()
+
+    /** Reads the actions on [watch]'s link once; false when that failed or the watch has no link. One read at a time. */
+    private suspend fun loadOn(watch: String): Boolean = loadLock.withLock {
+        if (!isDataLoaded.isCompleted) {
+            runCatching { api.onWatch(watch) { updateActionsAndMap(loadData(appContext)) } }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    AppLog.log(LogSource.App, "Actions: not read on the watch's link (${it.javaClass.simpleName}); read again when they run next")
+                }
+        }
+        isDataLoaded.isCompleted
     }
 
     // Method to load the initial list of actions
@@ -212,8 +238,11 @@ constructor(
         }
 
         override fun run(context: Context) {
-            // The session of the watch whose button asked: its end stops the ring.
-            PhoneFinder.ring(context, sessionManager.sessionOf(actingWatch()))
+            // The session of the watch whose button asked: its end stops the ring. The ring's id goes to the run of the
+            // watch's find phone button that asked for it, if one did ([runActionFindPhone]).
+            val hand = findPhoneRing
+            findPhoneRing = null
+            PhoneFinder.ring(context, sessionManager.sessionOf(actingWatch())) { id -> hand?.invoke(id) }
         }
     }
 
@@ -364,8 +393,8 @@ constructor(
         }
 
         override suspend fun load(context: Context, actionsStorage: ActionsStorage) {
-            alarmHour = LocalDataStorage.get(context, this.javaClass.simpleName + ".hour", "8")!!.toInt()
-            alarmMinute = LocalDataStorage.get(context, this.javaClass.simpleName + ".minute", "0")!!.toInt()
+            alarmHour = LocalDataStorage.get(context, this.javaClass.simpleName + ".hour", "8")?.toIntOrNull() ?: 8
+            alarmMinute = LocalDataStorage.get(context, this.javaClass.simpleName + ".minute", "0")?.toIntOrNull() ?: 0
             super.load(context, actionsStorage)
         }
     }
@@ -581,20 +610,53 @@ constructor(
         /** [afterRun] only once the ASYNC actions ended too (a visit lets its watch go after it). */
         join: Boolean = false,
         afterRun: () -> Unit = {},
+        /** Not run: the actions could not be read (never [afterRun], which says they ran); with [onRing]: no ring was started. */
+        notRun: () -> Unit = {},
+        /** Find phone: the id of the ring the run started or joined ([PhoneFinder.ring]). */
+        onRing: ((Long) -> Unit)? = null,
     ) {
         containerScope.launch {
-            isDataLoaded.await()
+            // Not read yet (the read at Ready failed): read now on [watch]'s link, else once more [readRetryMs] later
+            // on the same link (the time setting at connection is not lost to one slow read). One deferred run per
+            // watch and kind: a second one meanwhile is dropped, so nothing fires in a burst.
+            if (!loadOn(watch)) {
+                val what = "Actions (${environment.name.lowercase()})"
+                val slot = watch.uppercase() to environment
+                if (!deferred.add(slot)) {
+                    AppLog.log(LogSource.App, "$what: not read yet, one run already waits for the next read; this one is dropped")
+                    notRun()
+                    return@launch
+                }
+                try {
+                    AppLog.log(LogSource.App, "$what: not read on the watch's link; read again in ${readRetryMs / 1000} s")
+                    // Real time off the main thread (the main looper's own delay is not the wall clock in every process state).
+                    kotlinx.coroutines.withContext(Dispatchers.Default) { delay(readRetryMs) }
+                    if (!loadOn(watch)) {
+                        AppLog.log(LogSource.App, "$what: not run, they could not be read again; left to the next trigger (the hourly check, the next connection or button)")
+                        notRun()
+                        return@launch
+                    }
+                } finally {
+                    deferred.remove(slot)
+                }
+            }
             // The actions are the work of [watch] (the one whose connection or button started them), whichever is focused.
             val ran = api.onWatch(watch) {
                 val actions = _actions.value.filter { it.shouldRun(environment) }
                 if (announce) ProgressEvents.onNext("ActionNames", actions.map { it.title })
-                val async = io.github.excusemi.pulsesquared.ui.actions.WatchActions.running { runFilteredActions(context, actions) }
+                var rang = false
+                findPhoneRing = onRing?.let { hand -> { id: Long -> rang = true; hand(id) } }
+                val async = try {
+                    io.github.excusemi.pulsesquared.ui.actions.WatchActions.running { runFilteredActions(context, actions) }
+                } finally {
+                    findPhoneRing = null
+                }
                 if (join) async.forEach { it.join() }
-                afterRun()
+                if (onRing != null && !rang) notRun() else afterRun()
             }
             if (ran == null) {
                 AppLog.log(LogSource.App, "Actions (${environment.name.lowercase()}) of $watch: not run, the watch has no link now")
-                afterRun()
+                if (onRing != null) notRun() else afterRun()
             }
         }
     }
@@ -602,8 +664,8 @@ constructor(
     /** The watch the running action works for (the one [runFor] runs as); null outside an action run. */
     private fun actingWatch(): String? = io.github.excusemi.pulsesquared.watch.PerWatch.acting()
 
-    fun runActionsForActionButton(context: Context, watch: String, afterRun: () -> Unit = {}) =
-        runFor(RunEnvironment.ACTION_BUTTON_PRESSED, context, watch, announce = true, afterRun = afterRun)
+    fun runActionsForActionButton(context: Context, watch: String, afterRun: () -> Unit = {}, notRun: () -> Unit = {}) =
+        runFor(RunEnvironment.ACTION_BUTTON_PRESSED, context, watch, announce = true, afterRun = afterRun, notRun = notRun)
 
     /**
      * A short-link watch's button on its sync visit ([io.github.excusemi.pulsesquared.sync.SyncVisits]): its lower-right
@@ -614,11 +676,7 @@ constructor(
      */
     fun runForVisit(context: Context, watch: String, findPhone: Boolean, afterRun: () -> Unit = {}, notRun: (String) -> Unit = {}) {
         containerScope.launch {
-            if (!isDataLoaded.isCompleted) {
-                runCatching { api.onWatch(watch) { updateActionsAndMap(loadData(appContext)) } }
-                    .onFailure { Timber.w(it, "Actions of $watch: not read on its visit") }
-            }
-            if (!isDataLoaded.isCompleted) {
+            if (!loadOn(watch)) {
                 AppLog.log(LogSource.App, "Actions of ${io.github.excusemi.pulsesquared.session.WatchLabel.of(watch) ?: watch}: not run, they could not be read on its visit")
                 notRun("its actions could not be read")
                 return@launch
@@ -635,8 +693,12 @@ constructor(
     fun runActionForAlwaysConnected(context: Context, watch: String) =
         runFor(RunEnvironment.ALWAYS_CONNECTED, context, watch)
 
-    fun runActionFindPhone(context: Context, watch: String) =
-        runFor(RunEnvironment.FIND_PHONE_PRESSED, context, watch)
+    /**
+     * The watch's find phone button: [onRing] gets the id of the ring it started or joined (when the actions really run,
+     * maybe after a read retry); [notRun] when no ring was started (actions not read, the run dropped, no link).
+     */
+    fun runActionFindPhone(context: Context, watch: String, onRing: (Long) -> Unit = {}, notRun: () -> Unit = {}) =
+        runFor(RunEnvironment.FIND_PHONE_PRESSED, context, watch, notRun = notRun, onRing = onRing)
 
     fun runActionsForAutoTimeSetting(context: Context, watch: String) =
         runFor(RunEnvironment.AUTO_TIME_ADJUSTMENT, context, watch, announce = true) {
@@ -677,11 +739,11 @@ constructor(
                     // For now, mirroring previous behavior but avoiding the custom static
                     // scope.
                     started += CoroutineScope(watchContext + Dispatchers.Main).launch {
-                        println("Running action ASYNC: ${it.title}")
+                        Timber.d("Running action ASYNC: ${it.title}")
                         runItSuspend(it, context)
                     }
                 } else {
-                    println("Running action SYNC: ${it.title}")
+                    Timber.d("Running action SYNC: ${it.title}")
                     runIt(it, context)
                 }
             }

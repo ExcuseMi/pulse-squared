@@ -1,6 +1,11 @@
 # jsruntime changelog
 
 ## Unreleased
+- Calendar links are fetched after the Wake's timers and reminders; the Wake waits for the fetch up to 18 s (so its
+  wake-up holds the network), then the fetch goes on in the background: a slow server no longer makes the Wake take
+  too long (5 in a row turned all JS plugins off). A fetch while one runs is skipped; each link has 10 s to connect,
+  10 s per read and 20 s in all (`too_slow`, the earlier copy is kept; a body that is complete is kept); each result is
+  a line with its time.
 - A plugin may be 512 KB (was 48 KB; a repository's zip 8 MB, was 2 MB): its files, a waiting version, the previous one and a removed plugin are kept in
   parts of the storage, so removing a plugin that was updated once (Weather, Prayer times, Stress) works again. A
   folder over a limit is named in the App log and the repository's errors; a followed repository's other plugins are

@@ -24,13 +24,21 @@ class WaypointsBackupTest {
         val saved = listOf(Waypoint("b", 2_000, 52.07, 4.30, 9f, "Work"), Waypoint("a", 1_000, 51.9, 4.4))
         saved.forEach(store::add)
         val file = File(context.cacheDir, "export.zip")
-        AppDataFiles.export(context, Uri.fromFile(file))
+        offMain { AppDataFiles.export(context, Uri.fromFile(file)) }
 
         context.getSharedPreferences(WaypointsAndroid.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         assertEquals(0, store.count())
 
         val read = AppDataFiles.read(context, Uri.fromFile(file)) as ArchiveRead.Ok
-        AppDataFiles.import(context, read.content, emptyMap())
+        offMain { AppDataFiles.import(context, read.content, emptyMap()) }
         assertEquals(saved, WaypointsAndroid.store(context).all())
+    }
+
+    /** Export and import read the history databases, which Room refuses on the main thread. */
+    private fun offMain(block: () -> Unit) {
+        var error: Throwable? = null
+        val t = Thread { try { block() } catch (e: Throwable) { error = e } }
+        t.start(); t.join()
+        error?.let { throw it }
     }
 }

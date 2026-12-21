@@ -5,7 +5,6 @@
     <string name="misc_tab_sleep">Slaap</string>
     <!-- Read after a tab's name when a new night or workout waits there (its dot). -->
     <string name="misc_tab_new">nieuw</string>
-    <string name="misc_tab_tide">Getijden</string>
     <string name="misc_tab_device">Horloge</string>
     <string name="misc_alarm_failed">Wekker op het horloge zetten mislukt</string>
     <string name="misc_action_failed">Actie %1$s kon niet lopen. Reden: %2$s</string>

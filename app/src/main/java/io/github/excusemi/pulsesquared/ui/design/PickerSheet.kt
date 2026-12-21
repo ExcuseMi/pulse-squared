@@ -67,12 +67,26 @@ object Picker {
 
     fun long(count: Int) = count > SHORT_MAX
 
-    /** The items whose texts (title, subtitle, group, keywords) hold every word of [query], case and accents aside. */
+    /**
+     * The items whose texts (title, subtitle, group, keywords) hold every word of [query], case and accents aside. Filler
+     * words ([STOP]: "niet", "zolang", "the") count only when the query has nothing else; a query of only apostrophes
+     * finds nothing.
+     */
     fun <T> search(items: List<T>, query: String, texts: (T) -> List<String>): List<T> {
-        val words = fold(query).split(' ').filter { it.isNotBlank() }
-        if (words.isEmpty()) return items
+        if (query.isBlank()) return items
+        val all = fold(query).split(' ').filter { it.isNotBlank() }
+        if (all.isEmpty()) return emptyList()
+        val words = all.filter { it !in STOP }.ifEmpty { all }
         return items.filter { i -> val hay = texts(i).joinToString(" ") { fold(it) }; words.all { it in hay } }
     }
+
+    /** Words that say little alone, in English and Dutch: left out of [keywords] and of a query that has other words. */
+    val STOP = setOf("niet", "not", "geen", "no", "zolang", "while", "als", "when", "if", "het", "it", "is", "je", "you", "ik", "i", "am", "ben", "bent",
+        "are", "de", "the", "een", "a", "an", "op", "on", "at", "bij", "in", "van", "of", "mijn", "my", "your", "en", "and", "dan", "than", "staat")
+
+    /** [texts] as search words: a {param} left out (its sentence kept), filler words ([STOP]) dropped, each word once. */
+    fun keywords(texts: List<String>): String = texts.joinToString(" ") { it.replace(Regex("\\{[^\\}]*\\}"), " ") }
+        .split(Regex("[\\s,:;.()…]+")).filter { it.isNotBlank() && fold(it) !in STOP }.distinctBy { fold(it) }.joinToString(" ")
 
     fun search(items: List<PickItem>, query: String): List<PickItem> =
         search(items, query) { listOfNotNull(it.title, it.subtitle, it.groupName, it.keywords) }
@@ -83,7 +97,8 @@ object Picker {
     /** Whether a group of [size] starts closed: only with a heading, among several groups, while nothing is searched. */
     fun closable(query: String, size: Int, named: Boolean, groups: Int) = query.isBlank() && named && groups > 1 && size > OPEN_MAX
 
-    fun fold(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    /** Lower case without accents and apostrophes: "'s Nachts", "’s nachts" and "s nachts" are one. */
+    fun fold(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("[\\p{M}'‘’`´]+"), "")
 
     /** A plain list of options as items, one group, [selected] marked; [lines] go under them. Ids are the positions. */
     fun items(options: List<String>, selected: Int = -1, lines: List<String>? = null): List<PickItem> = options.mapIndexed { i, o ->
@@ -109,13 +124,20 @@ fun PickerList(
     belowSearch: (@Composable () -> Unit)? = null,
     /** The groups start open (a list of two named halves). */
     startOpen: Boolean = false,
+    /** Drawn under the list, always in sight (the Done of a list where several are ticked). */
+    footer: (@Composable () -> Unit)? = null,
+    /** Drawn after the groups, with what is searched (the new routine's other kind, after the starts). */
+    afterGroups: (@Composable (query: String) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val shown = Picker.search(items, query)
     val groups = Picker.groups(shown)
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag(tags.picker),
+    // The title stays in place; the rest scrolls under it (a scrolled title went under the sheet's handle).
+    Column(Modifier.fillMaxWidth().testTag(tags.picker)) {
+    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = Space.row))
+    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        .padding(bottom = if (footer == null) 24.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(Space.row)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
         header?.invoke()
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(tags.search), singleLine = true,
             placeholder = { Text(searchHint) },
@@ -125,7 +147,8 @@ fun PickerList(
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
         groups.forEach { (id, list) ->
             val heading = list.first().groupName
-            val closable = Picker.closable(query, list.size, heading.isNotEmpty(), groups.size)
+            // A list that starts open has no fold at all: everything in sight, nothing to tap first.
+            val closable = !startOpen && Picker.closable(query, list.size, heading.isNotEmpty(), groups.size)
             // A group with a picked item starts open: what is picked is in sight.
             var open by rememberSaveable(id) { mutableStateOf(startOpen || list.any { it.selected }) }
             Column(Modifier.testTag(tags.group + id), verticalArrangement = Arrangement.spacedBy(Space.row)) {
@@ -135,6 +158,9 @@ fun PickerList(
                 if (!closable || open) GroupCard(rows = list.map { item -> { PickerRow(item, tags) { onPick(item) } } })
             }
         }
+        afterGroups?.invoke(query)
+    }
+    footer?.let { Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 24.dp)) { it() } }
     }
 }
 
@@ -142,7 +168,7 @@ fun PickerList(
 private fun PickerRow(item: PickItem, tags: PickerTags, onClick: () -> Unit) {
     Column(Modifier.testTag(tags.pick + item.id)) {
         // A line that says the name again ("Awake": awake) is left out.
-        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, onClick = onClick, trailing = when {
+        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 3, onClick = onClick, trailing = when {
             item.trailing != null -> item.trailing
 
             item.adds -> { { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } }
@@ -163,9 +189,11 @@ fun PickerSheet(
     onDismiss: () -> Unit,
     tags: PickerTags = PickerTags("picker"),
     header: (@Composable () -> Unit)? = null,
+    startOpen: Boolean = false,
+    noMatch: String = stringResource(R.string.picker_none),
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        PickerList(title, items, onPick, tags, header = header)
+        PickerList(title, items, onPick, tags, header = header, startOpen = startOpen, noMatch = noMatch)
     }
 }
 

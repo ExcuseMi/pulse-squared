@@ -8,12 +8,18 @@ import io.github.excusemi.pulsesquared.utils.NightGuard
 /**
  * The watch's heart rate near now: the median [bpm] of its recent slots, the person's resting rate and their usual
  * heart rate of the recent nights ([nightBpm], the median of the watch's night records), each if known; [slots]: how
- * many slots the median is of (null: not known).
+ * many slots the median is of (null: not known); [lowBpm] and [highBpm]: the lowest and highest of those slots (for the log).
  */
-data class HeartRateNow(val bpm: Int, val restingBpm: Int? = null, val nightBpm: Int? = null, val slots: Int? = null)
+data class HeartRateNow(
+    val bpm: Int, val restingBpm: Int? = null, val nightBpm: Int? = null, val slots: Int? = null,
+    val lowBpm: Int? = null, val highBpm: Int? = null,
+)
 
-/** One reading of Google's Sleep API (SleepClassifyEvent, about every 10 minutes): [confidence] 0 to 100 that the person sleeps. */
-data class SleepReading(val confidence: Int, val atMs: Long)
+/**
+ * One reading of Google's Sleep API (SleepClassifyEvent, about every 10 minutes): [confidence] 0 to 100 that the person
+ * sleeps; [motion] and [light] its own motion and light values (for the log; null: not known).
+ */
+data class SleepReading(val confidence: Int, val atMs: Long, val motion: Int? = null, val light: Int? = null)
 
 /**
  * The watch's last health read: when ([atMs]), the steps it added ([steps]; null when not known, a day's total alone)
@@ -30,7 +36,8 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  * - The watch's heart rate counts only when its slots are recent (the runtime takes the last 20 minutes). It is
  *   "sleeping" at most [SLEEP_MARGIN] over the resting rate ([DEFAULT_RESTING] when the watch gave none), "awake" more
  *   than [AWAKE_MARGIN] over it, in between it says nothing.
- * - Start: [ASLEEP_IN_A_ROW] asleep readings in a row, or one when the heart rate is sleeping. A heart rate that is not
+ * - Start: [ASLEEP_IN_A_ROW] asleep readings in a row, or one when the heart rate is sleeping (in the night window
+ *   only when well inside the band, [notSure]). A heart rate that is not
  *   sleeping holds the start back: the phone lying still on a table is no sleep. In the night window without a recent
  *   watch heart rate the phone alone needs more ([phoneAlone]): a person sitting still awake in the dark is no sleep.
  * - Stop: [AWAKE_IN_A_ROW] awake readings in a row over [AWAKE_SPAN_MS] (one low reading of a person dozing is no
@@ -47,7 +54,7 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  *   asleep needs the same heart rate proof ([dayProof]) as outside the bedtime hours. Outside the bedtime hours (the night window from
  *   [BEDTIME_LEAD_MIN] before its start, [bedtime]) asleep also needs the watch's heart rate at sleep level, and
  *   clearly so ([dayProof]: at least [BELOW_RESTING] under the resting rate or at most [NEAR_NIGHT] over the usual
- *   night's; a person sitting at their resting rate is in the sleep band too), and [STILL_MIN] minutes without activity, and [ASLEEP_IN_A_ROW] asleep readings in a row over [ASLEEP_SPAN_MS] whatever
+ *   night's; a person sitting at their resting rate is in the sleep band too), and [STILL_MIN] minutes without activity ([WAKE_UP_STILL_MIN] while the wake-up alarm goes on), and [ASLEEP_IN_A_ROW] asleep readings in a row over [ASLEEP_SPAN_MS] whatever
  *   the heart rate (as awake needs two awake readings): the phone lying still, or the person sitting or lying down
  *   awake by day or in the evening, is no sleep. Such an asleep ends at the first steps the watch counts ([AwakeSigns]).
  * - A sleeping heart rate now does not count as sleeping when the watch's fresh last read had one over the sleep
@@ -227,7 +234,10 @@ class SleepDetector(
         return Heart.UNSURE
     }
 
-    private fun slotsText(hr: HeartRateNow): String = hr.slots?.let { " (${if (it == 1) "1 slot" else "$it slots"})" } ?: ""
+    private fun slotsText(hr: HeartRateNow): String = hr.slots?.let { n ->
+        val range = if (hr.lowBpm != null && hr.highBpm != null && n > 1) ", ${hr.lowBpm} to ${hr.highBpm}" else ""
+        " (${if (n == 1) "1 slot" else "$n slots"}$range)"
+    } ?: ""
 
     /** Why asleep may not start at [atMs] yet; null when it may. */
     private fun holdBack(atMs: Long, heart: Heart, hr: HeartRateNow?): String? {
@@ -240,7 +250,7 @@ class SleepDetector(
         if (awakeMs != null && awakeMs in 0 until AGAIN_MIN * 60_000 && minute in MORNING_FROM_MIN until MORNING_UNTIL_MIN && inARow < ASLEEP_IN_A_ROW) {
             return "awake ${awakeMs / 60_000} min ago in the morning: asleep again needs $ASLEEP_IN_A_ROW asleep readings in a row after it"
         }
-        if (NightGuard.inside(window, minute)) return phoneAlone(atMs, heart)
+        if (NightGuard.inside(window, minute)) return notSure(heart, hr) ?: phoneAlone(atMs, heart)
         if (bedtimeHours(window, minute)) {
             // In the hour before the night window lying down awake looks the same to the phone: the heart rate proves sleep.
             return dayProof(hr)?.let { "$it, in the $BEDTIME_LEAD_MIN min before the night window (${NightGuard.text(window)})" }
@@ -251,15 +261,33 @@ class SleepDetector(
         val hours = "outside the bedtime hours (${NightGuard.text(window)}, from $BEDTIME_LEAD_MIN min before)"
         // Within the sleep band yet at the resting rate is a person sitting awake: by day and in the evening it must be lower.
         dayProof(hr)?.let { return "$it, $hours" }
+        // Lying in bed awake after getting up looks like a nap for half an hour: by day asleep needs a longer still
+        // spell. Not while the wake-up alarm goes on: its "Still in bed?" keeps the rule it had.
+        val still = if (runCatching(wakeUpGoesOn).getOrNull() != null) WAKE_UP_STILL_MIN else STILL_MIN
         lastActiveMs()?.let { active ->
             val ago = (atMs - active) / 60_000
-            if (ago < STILL_MIN) return "active $ago min ago, $hours asleep needs $STILL_MIN min without phone use, steps or moving"
+            if (ago < still) return "$hours asleep needs $still min still (no phone use, steps or moving): active $ago min ago"
         }
         // As awake needs two awake readings: one reading of a person sitting still is no sleep, even with a low heart rate.
         if (inARow < ASLEEP_IN_A_ROW || atMs - (asleepFrom ?: atMs) < ASLEEP_SPAN_MS) {
             return "$inARow asleep reading${if (inARow == 1) "" else "s"}, $hours asleep needs $ASLEEP_IN_A_ROW in a row over ${ASLEEP_SPAN_MS / 60_000} min"
         }
         return null
+    }
+
+    /**
+     * Why one asleep reading with a sleeping heart rate [hr] may not start asleep in the night window; null when it may.
+     * One reading starts it only when the heart rate is well inside the sleep band ([sure]); between that and the band's
+     * edge it takes [ASLEEP_IN_A_ROW] readings in a row: a person awake in bed at night can sit at the band's edge. Not
+     * while the wake-up alarm goes on ([wakeUpGoesOn]): its "Still in bed?" keeps the rule it had.
+     */
+    private fun notSure(heart: Heart, hr: HeartRateNow?): String? {
+        if (heart != Heart.SLEEPING || hr == null || inARow >= ASLEEP_IN_A_ROW || sure(hr)) return null
+        if (runCatching(wakeUpGoesOn).getOrNull() != null) return null
+        val rest = hr.restingBpm ?: DEFAULT_RESTING
+        return "1 asleep reading with heart rate ${hr.bpm} bpm near the sleep band's edge (resting $rest, at most ${rest + SLEEP_MARGIN}): " +
+            "one reading starts asleep only at most ${rest + SURE_MARGIN}" + (hr.nightBpm?.let { " or the usual night's $it + $SURE_MARGIN" } ?: "") +
+            ", otherwise it needs $ASLEEP_IN_A_ROW in a row"
     }
 
     /**
@@ -313,7 +341,8 @@ class SleepDetector(
         val read = runCatching(lastRead).getOrNull()?.let { w ->
             ", last watch read at ${hm(w.atMs)}: " + listOfNotNull(w.steps?.let { "$it steps" } ?: "steps not known", w.hr?.let { "heart rate ${it.bpm} bpm" }).joinToString(", ")
         } ?: ""
-        return "Asleep (from: Android sleep detection, confidence ${r.confidence}, $count, $hrText, $still$read, $hours, night window ${NightGuard.text(window)})"
+        val sensed = listOfNotNull(r.motion?.let { ", motion $it" }, r.light?.let { ", light $it" }).joinToString("")
+        return "Asleep (from: Android sleep detection, confidence ${r.confidence}$sensed, $count, $hrText, $still$read, $hours, night window ${NightGuard.text(window)})"
     }
 
     /** The App log line of a stop by a reading: what decided it, so a short asleep can be checked. */
@@ -374,8 +403,18 @@ class SleepDetector(
                 " (at most $belowRest)" + (hr.nightBpm?.let { " nor near the usual night's $it bpm (at most $nearNight)" } ?: ", no night's heart rate known")
         }
 
-        /** Outside the bedtime hours asleep needs this many minutes without activity before it. */
-        const val STILL_MIN = 30L
+        /** Outside the bedtime hours asleep needs this many minutes without activity before it... */
+        const val STILL_MIN = 60L
+        /** ...and this many while the wake-up alarm goes on ([wakeUpGoesOn]), as before. */
+        const val WAKE_UP_STILL_MIN = 30L
+        /** In the night window one asleep reading starts asleep only at most this far over the resting rate or the usual night's ([sure]). */
+        const val SURE_MARGIN = 5
+
+        /** The heart rate [hr] is well inside the sleep band: at most [SURE_MARGIN] over the resting rate or the usual night's. */
+        fun sure(hr: HeartRateNow): Boolean {
+            val rest = hr.restingBpm ?: DEFAULT_RESTING
+            return hr.bpm <= rest + SURE_MARGIN || hr.nightBpm?.let { hr.bpm <= it + SURE_MARGIN } == true
+        }
         /** In the night window without a recent watch heart rate asleep needs this many minutes without activity ([phoneAlone])... */
         const val PHONE_ALONE_STILL_MIN = 40L
         /** ...and this many asleep readings in a row... */

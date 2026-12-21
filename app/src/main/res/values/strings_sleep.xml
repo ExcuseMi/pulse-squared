@@ -50,7 +50,7 @@
     <string name="sleep_window_work">sleep hours</string>
     <string name="sleep_window_note">The watch only records sleep in these hours. Sleep outside them, such as a nap, is not recorded.</string>
     <string name="sleep_auto_window">Set the hours automatically</string>
-    <string name="sleep_auto_window_sub">Follows your nights, workdays, free days and alarms. Set in the afternoon, never while you sleep.</string>
+    <string name="sleep_auto_window_sub">Follows your nights, days and alarms</string>
     <plurals name="sleep_auto_window_status">
         <item quantity="one">Set automatically from your last %1$d night: asleep about %2$s, up about %3$s</item>
         <item quantity="other">Set automatically from your last %1$d nights: asleep about %2$s, up about %3$s</item>
@@ -78,7 +78,7 @@
     <string name="sleep_hrv_band_line">Band: your normal range, %1$s to %2$s ms</string>
     <string name="sleep_times_group">Sleep</string>
     <string name="sleep_times_link">Usual bedtime and wake-up</string>
-    <string name="sleep_times_link_sub">On the Sleep page, with the sleep recording hours</string>
+    <string name="sleep_times_link_sub">On the Sleep page</string>
     <string name="sleep_usual_better">Better than usual: %1$s</string>
     <string name="sleep_usual_worse">Worse than usual: %1$s</string>
     <string name="sleep_usual_same">As usual: time asleep and score close to your last nights</string>

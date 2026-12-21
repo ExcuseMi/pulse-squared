@@ -171,6 +171,15 @@ fun PermissionsSettingsRow(attention: Int, onClick: () -> Unit) {
     )
 }
 
+/** Permissions as a tile of App settings ([io.github.excusemi.pulsesquared.ui.design.TileGrid]): the same words and count as [PermissionsSettingsRow]. */
+@Composable
+fun permissionsTile(attention: Int, onClick: () -> Unit) = io.github.excusemi.pulsesquared.ui.design.ActionTile(
+    stringResource(R.string.perm_title), Icons.Filled.VerifiedUser, onClick,
+    subtitle = if (attention > 0) pluralStringResource(R.plurals.perm_settings_attention, attention, attention) else stringResource(R.string.perm_settings_sub),
+    mark = if (attention > 0) { { CountMark(attention) } } else null,
+    modifier = Modifier.testTag(SETTINGS_PERMISSIONS_TAG).searchTarget("settings/permissions"),
+)
+
 /** A small round mark in the signal colour with a count. */
 @Composable
 fun CountMark(n: Int) {

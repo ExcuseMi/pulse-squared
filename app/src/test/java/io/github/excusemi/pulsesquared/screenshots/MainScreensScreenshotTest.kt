@@ -143,7 +143,8 @@ class MainScreensScreenshotTest : ScreenshotTest() {
 
     @Test fun aReadOfFreshValuesShowsOnlyTheLine() {
         composeRule.setContent { TodayContent(todayReadingUi, today = today) }
-        org.junit.Assert.assertEquals(2, composeRule.onAllNodesWithTag("card-reading").fetchSemanticsNodes().size)
+        // The steps hero, the Steps card and the Heart rate card.
+        org.junit.Assert.assertEquals(3, composeRule.onAllNodesWithTag("card-reading").fetchSemanticsNodes().size)
         org.junit.Assert.assertEquals(0, composeRule.onAllNodesWithTag("stale", useUnmergedTree = true).fetchSemanticsNodes().size)
         org.junit.Assert.assertEquals(0, composeRule.onAllNodesWithText(str(io.github.excusemi.pulsesquared.R.string.today_reading_heart)).fetchSemanticsNodes().size)
     }
@@ -151,7 +152,8 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     @Test fun staleValuesAfterAFailedReadHaveNoLine() {
         composeRule.setContent { TodayContent(todayStaleUi, today = today) }
         org.junit.Assert.assertEquals(0, composeRule.onAllNodesWithTag("card-reading").fetchSemanticsNodes().size)
-        org.junit.Assert.assertEquals(2, composeRule.onAllNodesWithTag("stale", useUnmergedTree = true).fetchSemanticsNodes().size)
+        // The Steps card, the Heart rate card and the hero's three stat tiles (distance, energy, active).
+        org.junit.Assert.assertEquals(5, composeRule.onAllNodesWithTag("stale", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
     @Test fun todayEmptyLight() = snap("main_today_empty", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED", refreshing = true), today = today) }
     @Test fun todayEmptyDark() = snap("main_today_empty", true) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED", refreshing = true), today = today) }

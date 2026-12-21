@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -86,7 +87,7 @@ class WorldTimeScreenshotTest : ScreenshotTest() {
         var cancelled = 0
         composeRule.setContent { WorldTimePage(away, onCancel = { cancelled++ }) }
         composeRule.onNodeWithTag("worldtime-waits:4", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("worldtime-cancel").performClick()
+        composeRule.onNodeWithTag("worldtime-cancel").performScrollTo().performClick()
         assertEquals(1, cancelled)
         // Kept values show their small clock; the waiting pick does not.
         assertEquals(4, composeRule.onAllNodesWithTag("stale-mark", useUnmergedTree = true).fetchSemanticsNodes().size)

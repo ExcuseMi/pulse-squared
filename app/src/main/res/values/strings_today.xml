@@ -9,6 +9,11 @@
     <string name="today_of_goal">of goal</string>
     <string name="today_unit_steps">steps</string>
     <string name="today_goal">Goal %1$s</string>
+    <string name="today_greeting_morning">Good morning</string>
+    <string name="today_greeting_afternoon">Good afternoon</string>
+    <string name="today_greeting_evening">Good evening</string>
+    <string name="today_hero_steps">Steps today</string>
+    <string name="today_hero_goal">%1$d%% of your %2$s step goal</string>
     <string name="today_energy">Energy</string>
     <string name="today_active">Active</string>
     <string name="today_blood_oxygen">Blood oxygen</string>

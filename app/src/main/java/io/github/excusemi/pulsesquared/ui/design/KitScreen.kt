@@ -63,6 +63,8 @@ fun SwScreen(
     save: SaveState = SaveState.Idle,
     saveLabel: String? = null,
     onRetrySave: (() -> Unit)? = null,
+    /** One quiet line under the title (Today's date under its greeting); none in a short window. */
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // The header's one indicator says what runs ([Work]): this screen's read and save are two of its operations.
@@ -71,7 +73,7 @@ fun SwScreen(
     // Inside the tabs the navigation takes the system back itself (predictive back, the slide); elsewhere the screen does.
     if (onBack != null && !LocalHostedBack.current) androidx.activity.compose.BackHandler(onBack = onBack)
     SwFrame(modifier) {
-        SwTopBar(title, refreshing, onRefresh, onBack, actions, titleTrailing)
+        SwTopBar(title, refreshing, onRefresh, onBack, actions, titleTrailing, subtitle)
         val plainBody = @Composable { m: Modifier ->
             Column(
                 m
@@ -198,6 +200,7 @@ fun SwTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     titleTrailing: (@Composable (compact: Boolean) -> Unit)? = null,
+    subtitle: String? = null,
 ) {
     val status = LocalTopStatus.current.takeIf { onBack == null }
     if (LocalCompactHeight.current) return CompactTopBar(title, onRefresh, onBack, actions, status)
@@ -220,12 +223,14 @@ fun SwTopBar(
             Box(Modifier.weight(1f).padding(start = if (narrow) 4.dp else 8.dp), contentAlignment = Alignment.CenterEnd) { WorkIndicator(onRefresh) }
             actions()
         }
-        val titleModifier = Modifier.padding(horizontal = Space.gutter).padding(top = 4.dp, bottom = Space.row)
+        val titleModifier = Modifier.padding(horizontal = Space.gutter).padding(top = 4.dp, bottom = if (subtitle == null) Space.row else 0.dp)
         if (titleTrailing == null) Text(
             title,
             style = MaterialTheme.typography.headlineMedium,
             modifier = titleModifier.fillMaxWidth().testTag("top_bar_title"),
         ) else TitleRow(title, titleModifier, titleTrailing)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.gap).testTag("top_bar_subtitle"))
     }
 }
 

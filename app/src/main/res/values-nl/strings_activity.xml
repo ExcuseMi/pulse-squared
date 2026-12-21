@@ -6,5 +6,6 @@
     <string name="act_this_one">Deze</string>
     <string name="act_log_sub">Elke regel, met filters, Delen en Wissen</string>
     <string name="act_log_chip">App-logboek (Engels)</string>
+    <string name="settings_activity_tile_sub">Wat er gebeurde, en wanneer</string>
     <string name="settings_activity_sub">Wat het horloge, meldingen en routines deden</string>
 </resources>

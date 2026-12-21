@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="watchmodes_title">Horlogefuncties</string>
-    <string name="watchmodes_row_sub">Welke het horloge toont, en in welke volgorde</string>
+    <string name="watchmodes_row_sub">Kies en orden ze</string>
     <string name="watchmodes_intro">De functies die het horloge na Tijd en datum met de modusknop doorloopt, in deze volgorde. Sleep aan een greep om er een te verplaatsen.</string>
     <string name="watchmodes_shown">Op het horloge</string>
     <string name="watchmodes_hidden">Verborgen</string>
@@ -49,6 +49,6 @@
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
     <!-- Watch settings > Time and button: the sunrise and sunset place. -->
     <string name="watchsettings_almanac">Zonsopkomst en -ondergang</string>
-    <string name="watchsettings_almanac_tide">Van de getijdenhaven op het horloge</string>
+    <string name="watchsettings_almanac_tide">Van de getijdenhaven</string>
     <string name="watchsettings_almanac_not_checked">Zonsopkomst en -ondergang hier is nog niet op een horloge gecontroleerd.</string>
 </resources>

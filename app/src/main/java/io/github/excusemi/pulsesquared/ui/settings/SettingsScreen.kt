@@ -35,6 +35,8 @@ import io.github.excusemi.pulsesquared.plugins.ui.rows
 import io.github.excusemi.pulsesquared.plugins.ui.sectionsOf
 import io.github.excusemi.pulsesquared.plugins.ui.userRows
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
+import io.github.excusemi.pulsesquared.ui.design.ActionTile
+import io.github.excusemi.pulsesquared.ui.design.TileGrid
 import io.github.excusemi.pulsesquared.ui.design.RowText
 import io.github.excusemi.pulsesquared.ui.design.SectionLabel
 import io.github.excusemi.pulsesquared.ui.design.SettingChoiceRow
@@ -154,12 +156,10 @@ fun SettingsContent(
       // A search field on top: typing shows the results in place of the rows.
       io.github.excusemi.pulsesquared.search.PageSearch {
         // What happened, first: it was an icon of the top bar before.
-        GroupCard(rows = listOf(
-            {
-                SwListRow(stringResource(R.string.act_title), subtitle = stringResource(R.string.settings_activity_sub), icon = Icons.Filled.History,
-                    opens = true, onClick = links.activity, modifier = Modifier.testTag(SETTINGS_ACTIVITY_TAG).searchTarget("settings/activity"))
-            },
-            { PermissionsSettingsRow(ui.permissionsAttention, links.permissions) },
+        TileGrid(listOf(
+            ActionTile(stringResource(R.string.act_title), Icons.Filled.History, links.activity, subtitle = stringResource(R.string.settings_activity_tile_sub),
+                modifier = Modifier.testTag(SETTINGS_ACTIVITY_TAG).searchTarget("settings/activity")),
+            permissionsTile(ui.permissionsAttention, links.permissions),
         ))
         GroupCard(rows = listOf(
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/units")) { UnitsRow(ui.miles, onMiles) } },
@@ -191,18 +191,13 @@ fun SettingsContent(
         UsesRows(ui.uses, links)
         data()
         SectionLabel(stringResource(R.string.rt_about_updates))
-        GroupCard(rows = listOf(
-            {
-                SwListRow(stringResource(R.string.about),
-                    subtitle = if (newUpdate) stringResource(R.string.update_new_version) else stringResource(R.string.settings_about_line, BuildConfig.VERSION_NAME),
-                    icon = Icons.Filled.Info, opens = true, onClick = links.about,
-                    titleMark = if (newUpdate) { { io.github.excusemi.pulsesquared.ui.design.NewDot() } } else null,
-                    modifier = Modifier.testTag("settings-about").searchTarget("settings/about"))
-            },
-            {
-                SwListRow(stringResource(R.string.settings2_troubleshooting), subtitle = stringResource(R.string.settings_troubleshooting_sub), icon = Icons.AutoMirrored.Filled.HelpOutline,
-                    opens = true, onClick = links.troubleshooting, modifier = Modifier.testTag("settings-troubleshooting").searchTarget("settings/troubleshooting"))
-            },
+        TileGrid(listOf(
+            ActionTile(stringResource(R.string.about), Icons.Filled.Info, links.about,
+                subtitle = if (newUpdate) stringResource(R.string.update_new_version) else stringResource(R.string.settings_about_line, BuildConfig.VERSION_NAME),
+                mark = if (newUpdate) { { io.github.excusemi.pulsesquared.ui.design.NewDot() } } else null,
+                modifier = Modifier.testTag("settings-about").searchTarget("settings/about")),
+            ActionTile(stringResource(R.string.settings2_troubleshooting), Icons.AutoMirrored.Filled.HelpOutline, links.troubleshooting,
+                subtitle = stringResource(R.string.settings_troubleshooting_sub), modifier = Modifier.testTag("settings-troubleshooting").searchTarget("settings/troubleshooting")),
         ))
       }
     }
@@ -219,26 +214,24 @@ const val SETTINGS_PLUGINS_TAG = "settings-plugins"
 @Composable
 private fun UsesRows(u: UsesUi, links: SettingsLinks) {
     val onLine = @Composable { n: Int -> if (n == 0) stringResource(R.string.rt_all_off) else androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, n, n) }
-    GroupCard(rows = listOf<@Composable () -> Unit>(
-        {
-            SwListRow(stringResource(R.string.rt_places), subtitle = onLine(u.placesOn), icon = Icons.Filled.PhoneAndroid, opens = true, onClick = links.phoneEvents,
-                modifier = Modifier.testTag(SETTINGS_PLACES_TAG).searchTarget("settings/places"))
+    val pluginsLine = when {
+        u.pluginsWaiting > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_plugins_waiting, u.pluginsWaiting, u.pluginsWaiting)
+        u.pluginsTotal == 0 -> stringResource(R.string.rt_none_yet)
+        u.pluginsOn == 0 -> stringResource(R.string.rt_nothing_on)
+        else -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, u.pluginsOn, u.pluginsOn)
+    }
+    TileGrid(listOfNotNull(
+        ActionTile(stringResource(R.string.rt_places), Icons.Filled.PhoneAndroid, links.phoneEvents, subtitle = onLine(u.placesOn),
+            modifier = Modifier.testTag(SETTINGS_PLACES_TAG).searchTarget("settings/places")),
+        ActionTile(stringResource(R.string.rt_connections), Icons.Filled.Hub, links.connections, subtitle = onLine(u.connectionsOn),
+            modifier = Modifier.testTag(SETTINGS_CONNECTIONS_TAG).searchTarget("settings/connections")),
+        ActionTile(stringResource(R.string.rt_plugins), Icons.Filled.Extension, links.myPlugins, subtitle = pluginsLine,
+            modifier = Modifier.testTag(SETTINGS_PLUGINS_TAG).searchTarget("settings/plugins")),
+        links.calendars?.let { open ->
+            ActionTile(stringResource(R.string.settings_calendars), Icons.Filled.CalendarMonth, open, subtitle = stringResource(R.string.settings_calendars_sub),
+                modifier = Modifier.testTag(SETTINGS_CALENDARS_TAG).searchTarget("settings/calendars"))
         },
-        {
-            SwListRow(stringResource(R.string.rt_connections), subtitle = onLine(u.connectionsOn), icon = Icons.Filled.Hub, opens = true, onClick = links.connections,
-                modifier = Modifier.testTag(SETTINGS_CONNECTIONS_TAG).searchTarget("settings/connections"))
-        },
-        {
-            val line = when {
-                u.pluginsWaiting > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_plugins_waiting, u.pluginsWaiting, u.pluginsWaiting)
-                u.pluginsTotal == 0 -> stringResource(R.string.rt_none_yet)
-                u.pluginsOn == 0 -> stringResource(R.string.rt_nothing_on)
-                else -> androidx.compose.ui.res.pluralStringResource(R.plurals.rt_on, u.pluginsOn, u.pluginsOn)
-            }
-            SwListRow(stringResource(R.string.rt_plugins), subtitle = line, icon = Icons.Filled.Extension, opens = true, onClick = links.myPlugins,
-                modifier = Modifier.testTag(SETTINGS_PLUGINS_TAG).searchTarget("settings/plugins"))
-        },
-    ) + listOfNotNull<@Composable () -> Unit>(links.calendars?.let { open -> @Composable { CalendarsRow(open) } }))
+    ))
 }
 
 /** The link to Calendars: the phone calendars shared and the calendar links, where a link is added or changed. */

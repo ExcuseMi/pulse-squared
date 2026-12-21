@@ -32,7 +32,7 @@
     <string name="wakealarm_all_alarms">All alarms</string>
     <string name="wakealarm_phone_title">When the phone rings</string>
     <string name="wakealarm_phone_note">Only for Watch, then phone, when the watch did not wake you.</string>
-    <string name="wakealarm_device_sub">The watch wakes you, the phone as backup</string>
+    <string name="wakealarm_device_sub">Watch wakes you, phone as backup</string>
     <string name="wakealarm_managed_note">While a wake-up alarm is on, it sets the smart alarm and one alarm below as a backup.</string>
     <plurals name="freedays_alarms_n">
         <item quantity="one">%1$d wake-up alarm follows them</item>

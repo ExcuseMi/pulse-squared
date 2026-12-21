@@ -44,6 +44,7 @@
     <string name="value_missing">%1$s: not measured yet</string>
     <string name="no_value_yet">Not measured yet</string>
     <string name="how_question">How?</string>
+    <string name="why_question">Why?</string>
     <string name="this_value">This value</string>
     <string name="open_setting">Open %1$s</string>
     <string name="off">Off</string>
@@ -108,13 +109,13 @@
     <string name="catalog_cat_watch_subtitle">Light, units and time</string>
     <string name="catalog_sec_watch_light_title">Light</string>
     <string name="catalog_set_auto_light_title">Auto light</string>
-    <string name="catalog_set_auto_light_subtitle">Light on when you turn the watch to look at it</string>
+    <string name="catalog_set_auto_light_subtitle">Light on when you turn to look</string>
     <string name="catalog_set_light_duration_title">Light duration</string>
     <string name="catalog_set_light_duration_subtitle">How long the light stays on</string>
     <string name="catalog_opt_light_duration_short">Short</string>
     <string name="catalog_opt_light_duration_long">Long</string>
     <string name="catalog_set_classic_auto_light_title">Auto light</string>
-    <string name="catalog_set_classic_auto_light_subtitle">Light on when you turn the watch to look at it</string>
+    <string name="catalog_set_classic_auto_light_subtitle">Light on when you turn to look</string>
     <string name="catalog_set_classic_light_duration_title">Light duration</string>
     <string name="catalog_set_classic_light_duration_subtitle">How long the light stays on</string>
     <string name="catalog_opt_classic_light_duration_2s">Short</string>

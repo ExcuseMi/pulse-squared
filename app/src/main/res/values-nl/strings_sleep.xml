@@ -49,7 +49,7 @@
     <string name="sleep_window_work">Slaapuren</string>
     <string name="sleep_window_note">Het horloge meet alleen slaap in deze uren. Slaap daarbuiten, zoals een dutje, wordt niet vastgelegd.</string>
     <string name="sleep_auto_window">Uren automatisch instellen</string>
-    <string name="sleep_auto_window_sub">Volgt je nachten, werk- en vrije dagen en wekkers. \'s Middags ingesteld, nooit terwijl je slaapt.</string>
+    <string name="sleep_auto_window_sub">Volgt je nachten, dagen en wekkers</string>
     <plurals name="sleep_auto_window_status">
         <item quantity="one">Automatisch ingesteld uit je laatste %1$d nacht: in slaap rond %2$s, op rond %3$s</item>
         <item quantity="other">Automatisch ingesteld uit je laatste %1$d nachten: in slaap rond %2$s, op rond %3$s</item>
@@ -77,7 +77,7 @@
     <string name="sleep_hrv_band_line">Band: je normale bereik, %1$s tot %2$s ms</string>
     <string name="sleep_times_group">Slaap</string>
     <string name="sleep_times_link">Gewone bedtijd en tijd van opstaan</string>
-    <string name="sleep_times_link_sub">Op de pagina Slaap, bij de uren van de slaapmeting</string>
+    <string name="sleep_times_link_sub">Op de pagina Slaap</string>
     <string name="sleep_usual_better">Beter dan normaal: %1$s</string>
     <string name="sleep_usual_worse">Slechter dan normaal: %1$s</string>
     <string name="sleep_usual_same">Zoals normaal: slaap en score dicht bij je laatste nachten</string>

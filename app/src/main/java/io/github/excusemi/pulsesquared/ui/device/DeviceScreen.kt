@@ -57,6 +57,8 @@ import io.github.excusemi.pulsesquared.time.TimeSyncStatus
 import io.github.excusemi.pulsesquared.ui.catalog.watchCapabilities
 import io.github.excusemi.pulsesquared.ui.common.LocalWatchFeatureManager
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
+import io.github.excusemi.pulsesquared.ui.design.ActionTile
+import io.github.excusemi.pulsesquared.ui.design.TileGrid
 import io.github.excusemi.pulsesquared.ui.design.Load
 import io.github.excusemi.pulsesquared.ui.design.LoadLine
 import io.github.excusemi.pulsesquared.ui.design.SectionLabel
@@ -282,7 +284,7 @@ fun DeviceContent(
                 // A narrow phone with large text: a smaller drawing leaves the model and the connection their one line each.
                 val config = androidx.compose.ui.platform.LocalConfiguration.current
                 val narrow = config.screenWidthDp / config.fontScale < 340f
-                WatchPicture(ui.watchKey, ui.name, size = if (narrow) 48.dp else 64.dp, picked = ui.look)
+                WatchPicture(ui.watchKey, ui.name, size = if (narrow) 48.dp else 72.dp, picked = ui.look)
                 Spacer(Modifier.width(if (narrow) 12.dp else 16.dp))
                 WatchHeaderText(ui, links.battery, Modifier.weight(1f))
             }
@@ -292,52 +294,39 @@ fun DeviceContent(
         }))
         // Alarms first, then the watch's own settings in one page and what the app fills on it; then what reaches the
         // watch. Routines are under Routines; workouts on the watch under Workouts.
-        GroupCard(rows = listOfNotNull<@Composable () -> Unit>(
-            {
-                SwListRow(stringResource(R.string.alarms_title), subtitle = stringResource(R.string.wakealarm_device_sub), icon = Icons.Filled.Alarm,
-                    opens = true, onClick = links.alarms, modifier = Modifier.testTag(ALARMS_ROW_TAG).searchTarget("device/alarms"))
-            },
+        // Tiles, two beside each other: these pages are peers ([TileGrid]).
+        TileGrid(listOfNotNull(
+            ActionTile(stringResource(R.string.alarms_title), Icons.Filled.Alarm, links.alarms, subtitle = stringResource(R.string.wakealarm_device_sub),
+                modifier = Modifier.testTag(ALARMS_ROW_TAG).searchTarget("device/alarms")),
             // The watch's countdown timer: its own page, the start time in the line.
             timer?.let { tl ->
-                @Composable {
-                    SwListRow(stringResource(R.string.alarms_timer_section),
-                        subtitle = tl.start?.let { stringResource(R.string.device_timer_sub, io.github.excusemi.pulsesquared.ui.alarms.timerMinSec(it)) }
-                            ?: stringResource(R.string.timer_start_on_watch),
-                        icon = Icons.Filled.Timer, opens = true, onClick = links.timer,
-                        modifier = Modifier.testTag(TIMER_ROW_TAG))
-                }
+                ActionTile(stringResource(R.string.alarms_timer_section), Icons.Filled.Timer, links.timer,
+                    subtitle = tl.start?.let { stringResource(R.string.device_timer_sub, io.github.excusemi.pulsesquared.ui.alarms.timerMinSec(it)) }
+                        ?: stringResource(R.string.timer_start_on_watch),
+                    modifier = Modifier.testTag(TIMER_ROW_TAG))
             },
-            {
-                SwListRow(stringResource(R.string.rt_watch_settings), subtitle = watchSettingsLine(ui.caps.health), icon = Icons.Filled.Tune,
-                    opens = true, onClick = links.watchSettings, modifier = Modifier.testTag(WATCH_SETTINGS_ROW_TAG).searchTarget("device/settings"))
+            ActionTile(stringResource(R.string.rt_watch_settings), Icons.Filled.Tune, links.watchSettings, subtitle = watchSettingsLine(ui.caps.health),
+                modifier = Modifier.testTag(WATCH_SETTINGS_ROW_TAG).searchTarget("device/settings")),
+            // What it fills is listed on its page; the tile keeps to one short line.
+            ui.onTheWatch?.let {
+                ActionTile(stringResource(R.string.content_title), Icons.Filled.Widgets, links.onTheWatch, subtitle = stringResource(R.string.content_tile_sub),
+                    modifier = Modifier.testTag(ON_THE_WATCH_ROW_TAG).searchTarget("device/on_the_watch"))
             },
-            ui.onTheWatch?.let { line ->
-                @Composable {
-                    SwListRow(stringResource(R.string.content_title), subtitle = line, icon = Icons.Filled.Widgets,
-                        opens = true, onClick = links.onTheWatch, modifier = Modifier.testTag(ON_THE_WATCH_ROW_TAG).searchTarget("device/on_the_watch"))
-                }
+            waypoints?.let { n ->
+                ActionTile(stringResource(R.string.wp_title), Icons.Filled.Place, links.waypoints,
+                    subtitle = if (n == 0) stringResource(R.string.wp_row_empty) else pluralStringResource(R.plurals.wp_row_count, n, n),
+                    modifier = Modifier.testTag(WAYPOINTS_ROW_TAG).searchTarget("device/waypoints"))
             },
-        ) + listOfNotNull<@Composable () -> Unit>(waypoints?.let { n ->
-            @Composable {
-                SwListRow(stringResource(R.string.wp_title), subtitle = if (n == 0) stringResource(R.string.wp_row_empty) else pluralStringResource(R.plurals.wp_row_count, n, n),
-                    icon = Icons.Filled.Place, opens = true, onClick = links.waypoints, modifier = Modifier.testTag(WAYPOINTS_ROW_TAG).searchTarget("device/waypoints"))
-            }
-        }))
+        ))
         // What reaches the watch: notifications, how it alerts, its sound, a test, and the morning messages.
-        SectionLabel(stringResource(R.string.rt_group_reaches))
-        GroupCard(rows = listOfNotNull(
-            {
-                SwListRow(stringResource(R.string.bz_title), subtitle = stringResource(R.string.bz_sub), icon = Icons.Filled.Vibration,
-                    opens = true, onClick = links.patterns, modifier = Modifier.testTag(WATCH_PATTERNS_ROW_TAG).searchTarget("device/buzz_patterns"))
-            },
-            if (ui.caps.notifications) ({
-                SwListRow(stringResource(R.string.notify_page_title), subtitle = stringResource(R.string.notify_page_sub), subtitleLines = 3, icon = Icons.AutoMirrored.Filled.VolumeUp,
-                    opens = true, onClick = links.watchSound, modifier = Modifier.testTag(WATCH_SOUND_ROW_TAG).searchTarget("device/watch_sound"))
-            }) else null,
-            {
-                SwListRow(stringResource(R.string.testnotif_page), subtitle = stringResource(R.string.testnotif_page_sub), subtitleLines = 3, icon = Icons.AutoMirrored.Filled.Send,
-                    opens = true, onClick = links.testNotification, modifier = Modifier.testTag(TEST_NOTIFICATION_ROW_TAG).searchTarget("device/test_notification"))
-            },
+        SectionLabel(stringResource(R.string.rt_group_reaches), Modifier.padding(top = 4.dp))
+        TileGrid(listOfNotNull(
+            ActionTile(stringResource(R.string.bz_title), Icons.Filled.Vibration, links.patterns, subtitle = stringResource(R.string.bz_sub),
+                modifier = Modifier.testTag(WATCH_PATTERNS_ROW_TAG).searchTarget("device/buzz_patterns")),
+            if (ui.caps.notifications) ActionTile(stringResource(R.string.notify_tile_title), Icons.AutoMirrored.Filled.VolumeUp, links.watchSound,
+                subtitle = stringResource(R.string.notify_page_sub), modifier = Modifier.testTag(WATCH_SOUND_ROW_TAG).searchTarget("device/watch_sound")) else null,
+            ActionTile(stringResource(R.string.testnotif_page), Icons.AutoMirrored.Filled.Send, links.testNotification, subtitle = stringResource(R.string.testnotif_page_sub),
+                modifier = Modifier.testTag(TEST_NOTIFICATION_ROW_TAG).searchTarget("device/test_notification")),
         ))
         insights?.invoke()
         // About this watch: always shown, never folded.

@@ -70,7 +70,9 @@ val IDEAS_TAGS = PickerTags("routine-ideas")
  */
 @Composable
 fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: RoutineRowLinks, now: Long = System.currentTimeMillis(),
-    suggestions: List<SuggestionDef> = env?.catalog?.suggestions().orEmpty(), taken: Set<String> = rows.mapNotNull { it.routine.origin }.toSet()) {
+    suggestions: List<SuggestionDef> = env?.catalog?.suggestions().orEmpty(), taken: Set<String> = rows.mapNotNull { it.routine.origin }.toSet(),
+    /** More tiles beside Sent to the watch (the wake-up alarms of the Routines tab). */
+    more: List<io.github.excusemi.pulsesquared.ui.design.ActionTile> = emptyList()) {
     var query by rememberSaveable { mutableStateOf("") }
     // The groups closed stay closed: kept on the phone (page state, not a setting).
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -79,13 +81,16 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
     var ideasOpen by rememberSaveable { mutableStateOf(false) }
     val say = env?.let { rememberSay(it) }
     // Shown while a query still filters too: 3 rows left after a delete, the field (and a way to clear it) stays.
-    if (showSearch(rows.size, query)) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true,
+    if (showSearch(rows.size, query)) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true, shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         placeholder = { Text(stringResource(R.string.rp_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
     if (rows.isEmpty()) InfoNote(stringResource(R.string.rp_none))
     // New routine and Ideas at the top, under the search: apart from the groups, not part of the last one.
-    GroupCard(rows = listOf(
-        { SwListRow(stringResource(R.string.rp_new), Modifier.testTag(ROUTINES_NEW_TAG), subtitle = stringResource(R.string.rp_new_sub), icon = Icons.Filled.Add, onClick = { newOpen = true }) },
-        { SwListRow(stringResource(R.string.rp_ideas), Modifier.testTag(ROUTINES_IDEAS_TAG), subtitle = stringResource(R.string.rp_ideas_sub), icon = Icons.Filled.Lightbulb, onClick = { ideasOpen = true }) },
+    // Two tiles beside each other: the two ways to start a routine are peers. Each opens a sheet, so no arrow.
+    io.github.excusemi.pulsesquared.ui.design.TileGrid(listOf(
+        io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.rp_new), Icons.Filled.Add, { newOpen = true }, subtitle = stringResource(R.string.rp_new_sub),
+            modifier = Modifier.testTag(ROUTINES_NEW_TAG), opens = false),
+        io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.rp_ideas), Icons.Filled.Lightbulb, { ideasOpen = true }, subtitle = stringResource(R.string.rp_ideas_sub),
+            modifier = Modifier.testTag(ROUTINES_IDEAS_TAG), opens = false),
     ))
     RoutineListing.groups(rows, query).forEach { g ->
         val open = query.isNotBlank() || g.group.id !in closed
@@ -115,9 +120,11 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
             })
         }
     }
-    GroupCard(rows = listOf(
-        { SwListRow(stringResource(R.string.rp_sent), Modifier.testTag(ROUTINES_SENT_TAG), subtitle = stringResource(R.string.rp_sent_sub), icon = Icons.Filled.Watch, opens = true, onClick = links.sent) },
-    ))
+    // Sent to the watch, and beside it the pages the tab gives ([more]: the wake-up alarms), as tiles.
+    io.github.excusemi.pulsesquared.ui.design.TileGrid(listOf(
+        io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.rp_sent), Icons.Filled.Watch, links.sent, subtitle = stringResource(R.string.rp_sent_sub),
+            modifier = Modifier.testTag(ROUTINES_SENT_TAG)),
+    ) + more)
     if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }) { newOpen = false }
     if (ideasOpen && say != null) SuggestionsSheet(stringResource(R.string.rp_ideas_title), suggestions, taken, say, { ideasOpen = false; links.take(it) },
         plugins = links.addPlugin?.let { add -> { IdeasFromPlugins { ideasOpen = false; add() } } }) { ideasOpen = false }

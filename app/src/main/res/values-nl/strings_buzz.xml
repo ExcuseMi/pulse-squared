@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="bz_title">Meldingspatronen</string>
-    <string name="bz_sub">Hoe het horloge waarschuwt, per app en routine</string>
+    <string name="bz_sub">Waarschuwing per app en routine</string>
     <string name="bz_pattern">Meldingspatroon</string>
     <string name="bz_normal">Normaal</string>
     <string name="bz_important">Belangrijk</string>

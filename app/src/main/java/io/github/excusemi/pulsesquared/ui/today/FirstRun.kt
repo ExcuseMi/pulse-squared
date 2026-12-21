@@ -35,7 +35,9 @@ import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.ui.design.ButtonKind
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.SwButton
-import io.github.excusemi.pulsesquared.ui.design.SwCard
+import io.github.excusemi.pulsesquared.ui.design.Space
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 
@@ -148,10 +150,24 @@ fun FirstRunContent(
     profileDone: Boolean, appsDone: Boolean, connected: Boolean = true, onProfile: () -> Unit = {}, onApps: () -> Unit = {}, onFinish: () -> Unit = {},
     healthConnectDone: Boolean? = null, onHealthConnect: () -> Unit = {},
 ) {
-    SwCard(Modifier.testTag("first-run")) {
-        Text(stringResource(R.string.firstrun_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.firstrun_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        GroupCard(rows = listOf<@Composable () -> Unit>(
+    // One compact card: the title with "1 of 4 done" and Skip (Done once all are) on one line, a thin bar, then the steps.
+    val steps = listOfNotNull(true, profileDone, appsDone, healthConnectDone)
+    val all = profileDone && appsDone && healthConnectDone != false
+    GroupCard(Modifier.testTag("first-run"), rows = listOf<@Composable () -> Unit>(
+            {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = Space.inner, end = 6.dp, top = 6.dp, bottom = 14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.firstrun_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.firstrun_progress, steps.count { it }, steps.size), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("first-run-progress"))
+                        }
+                        SwButton(stringResource(if (all) R.string.firstrun_done else R.string.firstrun_skip), onFinish,
+                            kind = if (all) ButtonKind.FILLED else ButtonKind.TEXT, modifier = Modifier.padding(end = if (all) 10.dp else 0.dp).testTag("first-run-finish"))
+                    }
+                    io.github.excusemi.pulsesquared.ui.design.SwProgressBar(steps.count { it } / steps.size.toFloat(), Modifier.padding(top = 8.dp, end = 10.dp))
+                }
+            },
             { Step(stringResource(R.string.firstrun_pair), stringResource(if (connected) R.string.firstrun_pair_done else R.string.firstrun_pair_away), Icons.Filled.CheckCircle, true, null, "first-run-pair") },
             { Step(stringResource(R.string.firstrun_profile), stringResource(R.string.firstrun_profile_sub), Icons.Filled.Person, profileDone, onProfile, "first-run-profile", opens = true) },
             { Step(stringResource(R.string.firstrun_apps), stringResource(R.string.firstrun_apps_sub), Icons.Filled.Notifications, appsDone, onApps, "first-run-apps", opens = true) },
@@ -159,16 +175,10 @@ fun FirstRunContent(
             Step(stringResource(R.string.firstrun_hc), stringResource(if (done) R.string.firstrun_hc_done else R.string.firstrun_hc_sub), Icons.Filled.MonitorHeart, done,
                 onHealthConnect.takeIf { !done }, "first-run-health-connect")
         } }))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            val all = profileDone && appsDone && healthConnectDone != false
-            SwButton(stringResource(if (all) R.string.firstrun_done else R.string.firstrun_skip), onFinish,
-                kind = if (all) ButtonKind.FILLED else ButtonKind.TEXT, modifier = Modifier.testTag("first-run-finish"))
-        }
-    }
 }
 
 @Composable
 private fun Step(title: String, line: String, icon: androidx.compose.ui.graphics.vector.ImageVector, done: Boolean, onClick: (() -> Unit)?, tag: String, opens: Boolean = false) {
-    SwListRow(title, subtitle = line, icon = if (done) Icons.Filled.CheckCircle else icon, iconTint = if (done) Sw.colors.steps else MaterialTheme.colorScheme.onSurface,
+    SwListRow(title, subtitle = line, icon = if (done) Icons.Filled.CheckCircle else icon, iconTint = if (done) Sw.colors.steps else MaterialTheme.colorScheme.primary,
         onClick = onClick, opens = opens, modifier = Modifier.testTag(tag))
 }

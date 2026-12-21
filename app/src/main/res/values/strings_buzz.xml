@@ -2,7 +2,7 @@
 <resources>
     <!-- Alert patterns: one list, app-wide, of how the watch alerts you (a buzz, or a beep on a watch without vibration). Neutral words: no "buzz". -->
     <string name="bz_title">Alert patterns</string>
-    <string name="bz_sub">How the watch alerts you, for every app and routine</string>
+    <string name="bz_sub">Alerts per app and routine</string>
     <string name="bz_pattern">Alert pattern</string>
     <string name="bz_normal">Normal</string>
     <string name="bz_important">Important</string>

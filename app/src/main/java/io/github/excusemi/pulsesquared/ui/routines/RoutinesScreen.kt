@@ -161,20 +161,18 @@ fun RoutinesContent(
             },
             { SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, opens = true, onClick = links.watches) },
         ))
-        if (ui.pausedForNight) InfoNote(stringResource(R.string.rt_paused_night), modifier = Modifier.testTag(ROUTINES_PAUSED_TAG))
+        if (ui.pausedForNight) io.github.excusemi.pulsesquared.ui.design.InfoNoteMore(stringResource(R.string.rt_paused_night_short), stringResource(R.string.rt_paused_night), Modifier.testTag(ROUTINES_PAUSED_TAG))
         // The routines by group, then the second kind: watch settings kept a certain way, each with its switch.
         androidx.compose.foundation.layout.Column(Modifier.testTag(ROUTINES_MINE_TAG).searchTarget("routines/mine"),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.gap)) {
-            io.github.excusemi.pulsesquared.ui.routine.RoutineRowsSection(rows, env, rowLinks)
+            // The wake-up alarms have a page of their own; a tile beside Sent to the watch, so every routine-like thing is in one place.
+            io.github.excusemi.pulsesquared.ui.routine.RoutineRowsSection(rows, env, rowLinks, more = listOf(
+                io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.wakealarm_title), Icons.Filled.Alarm, links.alarms,
+                    subtitle = ui.nextAlarm?.let { io.github.excusemi.pulsesquared.ui.alarms.nextLine(it) } ?: stringResource(R.string.rp_wake_sub),
+                    modifier = Modifier.testTag(ROUTINES_ALARMS_TAG))))
         }
         if (list.whiles.isNotEmpty()) io.github.excusemi.pulsesquared.ui.design.SectionLabel(stringResource(R.string.rp_settings_kind))
         io.github.excusemi.pulsesquared.providers.ui.RoutineList(list.copy(places = list.places.ifEmpty { ui.places }), listLinks)
-        // The wake-up alarms have a page of their own; listed here so every routine-like thing is in one place.
-        GroupCard(rows = listOf {
-            SwListRow(stringResource(R.string.wakealarm_title), Modifier.testTag(ROUTINES_ALARMS_TAG),
-                subtitle = ui.nextAlarm?.let { io.github.excusemi.pulsesquared.ui.alarms.nextLine(it) } ?: stringResource(R.string.rp_wake_sub),
-                icon = Icons.Filled.Alarm, opens = true, onClick = links.alarms)
-        })
         // A feature a routine of the list sets has no card of its own: the routine's row says what it sets now.
         val auto = ChangingNow.active(ui.changing).filter { r -> list.whiles.none { it.routine.on && r.kind.setting in it.routine.sets } }
         if (auto.isNotEmpty()) io.github.excusemi.pulsesquared.ui.device.AutomaticRowsCard(auto, ui.places, links.auto)

@@ -32,7 +32,7 @@
     <string name="wakealarm_all_alarms">Alle wekkers</string>
     <string name="wakealarm_phone_title">Als de telefoon afgaat</string>
     <string name="wakealarm_phone_note">Alleen voor Horloge, dan telefoon, als het horloge je niet wakker kreeg.</string>
-    <string name="wakealarm_device_sub">Het horloge wekt je, de telefoon als reserve</string>
+    <string name="wakealarm_device_sub">Horloge wekt je, telefoon als reserve</string>
     <string name="wakealarm_managed_note">Zolang een wekker aanstaat, zet die de slimme wekker en een alarm hieronder als reserve.</string>
     <plurals name="freedays_alarms_n">
         <item quantity="one">%1$d wekker volgt ze</item>

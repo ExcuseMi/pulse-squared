@@ -16,14 +16,14 @@
     <string name="settings_waiting_banner_sub">Tap to see what changes</string>
     <!-- First run, on Today after the first watch is paired. -->
     <string name="firstrun_title">Get started</string>
-    <string name="firstrun_body">A few steps to set up the watch. You can skip them; they are shown once.</string>
+    <string name="firstrun_progress">%1$d of %2$d done</string>
     <string name="firstrun_pair">Pair your watch</string>
     <string name="firstrun_pair_done">Paired and connected</string>
-    <string name="firstrun_pair_away">Paired, not connected now: keep it near the phone</string>
+    <string name="firstrun_pair_away">Not connected: keep it near</string>
     <string name="firstrun_profile">Profile and step goal</string>
-    <string name="firstrun_profile_sub">Height, weight and steps a day, for distance and calories</string>
+    <string name="firstrun_profile_sub">For distance and calories</string>
     <string name="firstrun_apps">Pick notification apps</string>
-    <string name="firstrun_apps_sub">Which phone apps notify the watch</string>
+    <string name="firstrun_apps_sub">Apps that notify the watch</string>
     <string name="firstrun_skip">Skip</string>
     <string name="firstrun_done">Done</string>
     <string name="today_connect_button">Connect</string>

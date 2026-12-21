@@ -23,8 +23,9 @@
     <string name="notify_alert_off">Off</string>
     <string name="notify_alert_sound_short">Sound</string>
     <string name="notify_alert_vibration_short">Vibration</string>
+    <string name="notify_tile_title">Sound and vibration</string>
     <string name="notify_page_title">Watch sound and vibration</string>
-    <string name="notify_page_sub">The watch\'s own alerts, quiet times, other sounds</string>
+    <string name="notify_page_sub">Watch sounds and quiet times</string>
     <string name="notify_group_alerts">Alerts</string>
     <string name="notify_alerts_switch">Watch alerts</string>
     <string name="notify_alerts_on_sub">Each event alerts as chosen below</string>

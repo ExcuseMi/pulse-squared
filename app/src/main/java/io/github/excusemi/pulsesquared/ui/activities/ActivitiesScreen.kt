@@ -179,7 +179,7 @@ fun ActivitiesContent(
         if (!ui.loaded) {
             io.github.excusemi.pulsesquared.ui.design.StoredLoadLine(true)
         } else if (ui.workouts.isEmpty()) {
-            SwCard { EmptyLine(stringResource(R.string.activities_no_workouts_yet)) }
+            io.github.excusemi.pulsesquared.ui.design.EmptyCard(Icons.Filled.DirectionsRun, stringResource(R.string.activities_no_workouts_yet))
         } else {
             WorkoutsTab(ui, events, miles, marks, shareSheet = actionSheet && ui.selection == null, live = liveCard)
             WorkoutRecordsCard(ui.workouts, miles, ui.zone) { events.onSelect(it) }

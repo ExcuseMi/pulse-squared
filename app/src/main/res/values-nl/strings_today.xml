@@ -9,6 +9,11 @@
     <string name="today_of_goal">van doel</string>
     <string name="today_unit_steps">stappen</string>
     <string name="today_goal">Doel %1$s</string>
+    <string name="today_greeting_morning">Goedemorgen</string>
+    <string name="today_greeting_afternoon">Goedemiddag</string>
+    <string name="today_greeting_evening">Goedenavond</string>
+    <string name="today_hero_steps">Stappen vandaag</string>
+    <string name="today_hero_goal">%1$d%% van je doel van %2$s stappen</string>
     <string name="today_energy">Energie</string>
     <string name="today_active">Actief</string>
     <string name="today_blood_oxygen">Bloedzuurstof</string>

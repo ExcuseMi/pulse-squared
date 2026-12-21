@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoMode
 import androidx.compose.material.icons.filled.Bedtime
@@ -31,9 +35,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -490,37 +491,57 @@ private fun TabIcon(tab: MainTab, label: String, new: Boolean) {
     }
 }
 
-/** The bottom bar: two to five tabs, the selected one in the accent colour on a tinted pill; [dots]: the routes with a [TabIcon] dot. */
+/**
+ * The bottom bar: two to five tabs on one floating pill (the card's surface on the page, a margin around it, no line
+ * above); the selected tab on its own accent-tinted pill, its icon in the accent and its label in the text ink. [dots]: the routes with a [TabIcon] dot.
+ */
 @Composable
 fun MainBottomBar(tabs: List<MainTab>, current: String?, dots: Set<String> = emptySet(), onSelect: (String) -> Unit) {
     val labels = tabs.map { stringResource(it.label) }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(start = BAR_MARGIN, end = BAR_MARGIN, top = 6.dp, bottom = 8.dp),
+    ) {
         // One size for every label: the largest at which each fits its tab with a margin (a large font size in Dutch
         // made one label smaller than the rest and the outer ones touch the screen's edges).
-        val labelSize = tabLabelSize(labels, maxWidth)
-        Column {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline))
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+        val labelSize = tabLabelSize(labels, maxWidth - BAR_INSET * 2 - 12.dp)
+        androidx.compose.material3.Surface(
+            Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant, shadowElevation = 3.dp,
+        ) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.padding(BAR_INSET).height(androidx.compose.foundation.layout.IntrinsicSize.Min).selectableGroup(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
                 tabs.forEachIndexed { i, tab ->
-                    NavigationBarItem(
-                        selected = tab.route == current || (current == null && tab.route == Screens.Today.route),
-                        onClick = { onSelect(tab.route) },
-                        icon = { TabIcon(tab, labels[i], tab.route in dots) },
-                        label = { TabLabel(labels[i], labelSize) },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
+                    val selected = tab.route == current || (current == null && tab.route == Screens.Today.route)
+                    // Colour on the mark, the word in ink: the selected icon in the accent, its label in the text ink.
+                    val iconInk = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val labelInk = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                            .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.Tab, onClick = { onSelect(tab.route) })
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) {
+                        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides iconInk) { TabIcon(tab, labels[i], tab.route in dots) }
+                        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides labelInk) {
+                            androidx.compose.foundation.layout.Spacer(Modifier.height(2.dp))
+                            TabLabel(labels[i], labelSize)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** The floating bar's margin to the screen's sides, and the room between its edge and the tabs. */
+private val BAR_MARGIN = 12.dp
+private val BAR_INSET = 6.dp
 
 /** Room between two tabs (the bar's spacing) and kept free on both sides of a label. */
 private val TAB_GAP = 8.dp

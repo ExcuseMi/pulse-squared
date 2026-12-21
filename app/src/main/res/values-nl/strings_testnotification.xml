@@ -27,5 +27,5 @@
     <string name="testnotif_default_text">Een testmelding van de app.</string>
     <string name="testnotif_default_short">Test</string>
     <string name="testnotif_page">Testmelding versturen</string>
-    <string name="testnotif_page_sub">Probeer een melding en haar meldingspatroon op het horloge</string>
+    <string name="testnotif_page_sub">Probeer een melding op het horloge</string>
 </resources>

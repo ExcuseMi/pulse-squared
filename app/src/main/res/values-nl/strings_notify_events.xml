@@ -23,8 +23,9 @@
     <string name="notify_alert_off">Uit</string>
     <string name="notify_alert_sound_short">Geluid</string>
     <string name="notify_alert_vibration_short">Trillen</string>
+    <string name="notify_tile_title">Geluid en trillen</string>
     <string name="notify_page_title">Geluid en trillen van het horloge</string>
-    <string name="notify_page_sub">Eigen waarschuwingen van het horloge, stille tijden, andere geluiden</string>
+    <string name="notify_page_sub">Horlogegeluiden en stille tijden</string>
     <string name="notify_group_alerts">Waarschuwingen</string>
     <string name="notify_alerts_switch">Waarschuwingen op het horloge</string>
     <string name="notify_alerts_on_sub">Elke gebeurtenis waarschuwt zoals hieronder gekozen</string>

@@ -61,9 +61,9 @@ object SettingsCatalog {
     val WATCH = Category(
         "watch", "Light and time", "Light, units and time", CategoryIcon.WATCH, "accent", listOf(
             Section("light", "Light", listOf(
-                coded("auto_light", "Auto light", "Light on when you turn the watch to look at it", Control.Switch),
+                coded("auto_light", "Auto light", "Light on when you turn to look", Control.Switch),
                 coded("light_duration", "Light duration", "How long the light stays on", choice(listOf("Short", "Long"))),
-                classic("classic_auto_light", "Auto light", "Light on when you turn the watch to look at it", Control.Switch,
+                classic("classic_auto_light", "Auto light", "Light on when you turn to look", Control.Switch,
                     ClassicField.AUTO_LIGHT, "light.auto_light"),
                 classic("classic_light_duration", "Light duration", "How long the light stays on", Control.Choice(listOf("2s", "4s"), listOf("Short", "Long")),
                     ClassicField.LIGHT_DURATION, "light.duration"),

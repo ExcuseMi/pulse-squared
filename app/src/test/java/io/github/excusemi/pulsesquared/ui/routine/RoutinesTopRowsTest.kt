@@ -42,8 +42,11 @@ class RoutinesTopRowsTest {
         show(rows)
         val first = routineGroupTag(RoutineListing.groups(rows).first().group.id)
         val last = routineGroupTag(RoutineListing.groups(rows).last().group.id)
-        val order = listOf(ROUTINES_SEARCH_TAG, ROUTINES_NEW_TAG, ROUTINES_IDEAS_TAG, first, last, ROUTINES_SENT_TAG).map(::top)
+        val order = listOf(ROUTINES_SEARCH_TAG, ROUTINES_NEW_TAG, first, last, ROUTINES_SENT_TAG).map(::top)
         assertTrue("order $order", order.zipWithNext().all { (a, b) -> a < b })
+        // New routine and Ideas are two tiles beside each other: New first.
+        assertTrue(top(ROUTINES_NEW_TAG) == top(ROUTINES_IDEAS_TAG))
+        assertTrue(compose.onNodeWithTag(ROUTINES_NEW_TAG).getUnclippedBoundsInRoot().left < compose.onNodeWithTag(ROUTINES_IDEAS_TAG).getUnclippedBoundsInRoot().left)
     }
 
     @Test fun whileSearchingTheyStay() {

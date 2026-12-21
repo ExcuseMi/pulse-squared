@@ -49,7 +49,7 @@ val Typography = Typography(
 
 /**
  * Numbers: proportional Plex Sans with tabular digits ("tnum"), so digits line up in columns but
- * "7 h 26" and "6,420" keep normal spacing. [big] for the one value a card is about, [value] in rows,
+ * "7 h 26" and "6,420" keep normal spacing. [hero] for the one number of a screen, [big] for the one value a card is about, [value] in rows,
  * [small] under charts, [axis] for the numbers and hours on a chart's axes (recessive: the chart colours it muted).
  */
 object SwType {
@@ -57,6 +57,17 @@ object SwType {
     val big = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 40.sp,
         fontFeatureSettings = TNUM,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both))
+    /** The one hero number of a screen (Today's steps), on the accent hero card. */
+    val hero = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Normal, fontSize = 60.sp, lineHeight = 64.sp,
+        fontFeatureSettings = TNUM,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both))
+    /** The big clock of a page (World time's home city): the watch's own display face, hours over minutes. */
+    val clock = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.Bold, fontSize = 104.sp, lineHeight = 84.sp,
+        fontFeatureSettings = TNUM, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both))
+    /** A time at the end of a row (a world city's time). */
+    val time = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 34.sp,
+        fontFeatureSettings = TNUM)
     val medium = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp,
         fontFeatureSettings = TNUM)
     val value = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp,

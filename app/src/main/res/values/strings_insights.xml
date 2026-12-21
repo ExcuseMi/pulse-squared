@@ -39,8 +39,8 @@
     <string name="insight_settings_section">Morning insights</string>
     <string name="insight_settings_title">Insights</string>
     <string name="insight_settings_readiness">Morning readiness</string>
-    <string name="insight_settings_readiness_sub">A score from last night and resting HR, on Today and the watch</string>
+    <string name="insight_settings_readiness_sub">Score from night and resting HR</string>
     <string name="insight_settings_weekly">Weekly insights</string>
-    <string name="insight_settings_weekly_sub">On the first day of the week: the biggest changes against the week before</string>
+    <string name="insight_settings_weekly_sub">The week\'s biggest changes</string>
     <string name="insight_settings_note">Sent to the watch once a morning, after you are up. A rough guide from the watch\'s own data, not medical advice.</string>
 </resources>

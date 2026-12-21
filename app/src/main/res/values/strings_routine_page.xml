@@ -25,7 +25,7 @@
     <string name="rp_new">New routine</string>
     <string name="rp_new_sub">Pick what starts it</string>
     <string name="rp_ideas">Ideas</string>
-    <string name="rp_ideas_sub">Ready-made routines to start from</string>
+    <string name="rp_ideas_sub">Ready-made routines</string>
     <string name="rp_sent">Sent to the watch</string>
     <string name="rp_sent_sub">Which routine sent what, and why</string>
     <string name="rp_none">No routines yet. Start from an idea or make your own.</string>

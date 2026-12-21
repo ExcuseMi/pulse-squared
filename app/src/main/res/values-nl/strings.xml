@@ -40,6 +40,7 @@
     <string name="value_missing">%1$s: nog niet gemeten</string>
     <string name="no_value_yet">Nog niet gemeten</string>
     <string name="how_question">Hoe?</string>
+    <string name="why_question">Waarom?</string>
     <string name="this_value">Deze waarde</string>
     <string name="open_setting">%1$s openen</string>
     <string name="off">Uit</string>
@@ -98,13 +99,13 @@
     <string name="catalog_cat_watch_subtitle">Licht, eenheden en tijd</string>
     <string name="catalog_sec_watch_light_title">Licht</string>
     <string name="catalog_set_auto_light_title">Automatisch licht</string>
-    <string name="catalog_set_auto_light_subtitle">Licht aan als je het horloge naar je toe draait</string>
+    <string name="catalog_set_auto_light_subtitle">Licht aan bij een polsdraai</string>
     <string name="catalog_set_light_duration_title">Lichtduur</string>
     <string name="catalog_set_light_duration_subtitle">Hoe lang het licht aan blijft</string>
     <string name="catalog_opt_light_duration_short">Kort</string>
     <string name="catalog_opt_light_duration_long">Lang</string>
     <string name="catalog_set_classic_auto_light_title">Automatisch licht</string>
-    <string name="catalog_set_classic_auto_light_subtitle">Licht aan als je het horloge naar je toe draait</string>
+    <string name="catalog_set_classic_auto_light_subtitle">Licht aan bij een polsdraai</string>
     <string name="catalog_set_classic_light_duration_title">Lichtduur</string>
     <string name="catalog_set_classic_light_duration_subtitle">Hoe lang het licht aan blijft</string>
     <string name="catalog_opt_classic_light_duration_2s">Kort</string>

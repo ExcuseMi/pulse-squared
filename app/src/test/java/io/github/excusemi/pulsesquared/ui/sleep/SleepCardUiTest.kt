@@ -58,31 +58,31 @@ class SleepCardUiTest {
         val n = NightRow("2026-11-26", score = 63, fellAsleep = "2026-11-26T04:31:00", wokeUp = "2026-11-26T08:15:00", totalMin = 251)
         rule.setContent { PulseSquaredTheme(darkTheme = false) { SleepContent(listOf(n), LocalDate.of(2026, 11, 29), now = LocalDate.of(2026, 11, 29).atTime(20, 0)) } }
         rule.onNodeWithText("No night from the watch since Wed, Nov 25").assertExists()
-        assertEquals("not as last night", 0, rule.onAllNodesWithText("LAST NIGHT").fetchSemanticsNodes().size)
+        assertEquals("not as last night", 0, rule.onAllNodesWithText("Last night").fetchSemanticsNodes().size)
         rule.onNodeWithTag("sleep-advice").assertDoesNotExist()
         rule.onNodeWithTag("compare-2026-11-26").performScrollTo().performClick()
-        rule.onNodeWithText("WED, NOV 25, PICKED FROM HISTORY").assertExists()
+        rule.onNodeWithText("Wed, Nov 25, picked from history").assertExists()
         rule.onNodeWithText("Close").performScrollTo().performClick()
         rule.onNodeWithTag("sleep-picked").assertDoesNotExist()
     }
 
     @Test fun lastNightHasNoSuchLine() {
         show(SampleNight.night)
-        rule.onNodeWithText("LAST NIGHT").assertExists()
+        rule.onNodeWithText("Last night").assertExists()
         rule.onNodeWithTag("sleep-no-night-since").assertDoesNotExist()
     }
     @Test fun aPickedNightIsNamedSoWithTheWayBack() {
         val last = NightRow("2026-11-29", score = 70, fellAsleep = "2026-11-28T23:10:00", wokeUp = "2026-11-29T07:05:00", totalMin = 455)
         val wed = NightRow("2026-11-26", score = 63, fellAsleep = "2026-11-26T04:31:00", wokeUp = "2026-11-26T08:15:00", totalMin = 251)
         rule.setContent { PulseSquaredTheme(darkTheme = false) { SleepContent(listOf(last, wed), LocalDate.of(2026, 11, 29)) } }
-        rule.onNodeWithText("LAST NIGHT").assertExists()
+        rule.onNodeWithText("Last night").assertExists()
         rule.onNodeWithTag("sleep-picked").assertDoesNotExist()
         rule.onNodeWithTag("compare-2026-11-26").performScrollTo().performClick()
-        rule.onNodeWithText("WED, NOV 25, PICKED FROM HISTORY").assertExists()
+        rule.onNodeWithText("Wed, Nov 25, picked from history").assertExists()
         rule.onNodeWithTag("compare-2026-11-26").assertIsSelected()
         rule.onNodeWithText("Back to last night").performScrollTo().performClick()
         rule.onNodeWithTag("sleep-picked").assertDoesNotExist()
-        rule.onNodeWithText("LAST NIGHT").assertExists()
+        rule.onNodeWithText("Last night").assertExists()
     }
 
     @Test fun withoutLastNightTheWayBackIsToTheNewest() {

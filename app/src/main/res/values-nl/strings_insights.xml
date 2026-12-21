@@ -38,8 +38,8 @@
     <string name="insight_settings_section">Ochtendinzichten</string>
     <string name="insight_settings_title">Inzichten</string>
     <string name="insight_settings_readiness">Ochtendgereedheid</string>
-    <string name="insight_settings_readiness_sub">Een score uit de nacht en je rusthartslag, op Vandaag en het horloge</string>
+    <string name="insight_settings_readiness_sub">Score uit nacht en rusthartslag</string>
     <string name="insight_settings_weekly">Weekinzichten</string>
-    <string name="insight_settings_weekly_sub">Op de eerste dag van de week: de grootste veranderingen tegenover de week ervoor</string>
+    <string name="insight_settings_weekly_sub">Grootste veranderingen van de week</string>
     <string name="insight_settings_note">Eén keer per ochtend naar het horloge, als je op bent. Een ruwe aanwijzing uit de gegevens van het horloge, geen medisch advies.</string>
 </resources>

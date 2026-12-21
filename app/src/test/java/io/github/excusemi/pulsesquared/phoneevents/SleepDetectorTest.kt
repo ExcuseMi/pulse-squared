@@ -23,13 +23,15 @@ class SleepDetectorTest {
     private fun read(confidence: Int, hr: HeartRateNow? = null, atMs: Long = 0) = d.onReading(PhoneSignals.sleepReading(confidence, atMs), hr)
     private fun kinds() = got.map { it.first }
 
-    @Test fun twoAsleepReadingsInARowStartSleepFromThePhoneAlone() {
+    @Test fun asleepReadingsInARowStartSleepFromThePhoneAlone() {
         read(80)
         assertTrue("one reading is not enough", got.isEmpty())
         read(50)
         read(80)
         assertTrue("a doubtful reading starts the count again", got.isEmpty())
-        read(90)
+        read(90, atMs = 10 * 60_000L)
+        assertTrue("in the night window the phone alone needs three readings over 20 min", got.isEmpty())
+        read(90, atMs = 20 * 60_000L)
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         assertEquals(SleepDetector.BASIS_PHONE, got[0].second[PhoneEventKinds.BASIS]?.value)
         assertEquals(90L, got[0].second[PhoneEventKinds.CONFIDENCE]?.value)
@@ -47,8 +49,9 @@ class SleepDetectorTest {
         repeat(5) { read(95, HeartRateNow(72, restingBpm = 55)) } // 17 over resting: in between
         repeat(5) { read(95, HeartRateNow(90)) } // awake
         assertTrue(got.isEmpty())
-        read(95)
-        read(95)
+        read(95, atMs = 10 * 60_000L)
+        assertTrue("the phone alone: readings over 20 min", got.isEmpty())
+        read(95, atMs = 20 * 60_000L)
         assertEquals("without a recent heart rate the phone decides", listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
@@ -203,4 +206,90 @@ class SleepDetectorTest {
         det.onReading(SleepReading(80, at(3, 6)), sleeping)
         assertEquals(listOf(EventKind.SLEEP_STARTED), events)
     }
+
+    /**
+     * Made-up evening: night window 22:00 to 09:00, the person last active at 22:55, then sitting still awake in the
+     * dark. The Sleep API is sure of sleep from 23:09 on; the watch is linked and read (0 steps) but gives no recent
+     * heart rate. The phone alone does not start asleep before 40 min without activity and three readings over 20 min.
+     */
+    @Test fun sittingStillAwakeInTheEveningWithoutAWatchHeartRateIsNoSleep() {
+        val lines = ArrayList<String>()
+        val events = ArrayList<EventKind>()
+        var active: Long? = night(22, 55)
+        val det = SleepDetector(asleepNow = { false }, lastStopMs = { null }, log = { lines += it }, zone = { java.time.ZoneOffset.UTC },
+            lastActiveMs = { active }, bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            lastRead = { WatchRead(night(23, 6), steps = 0, hr = null) }) { k, _ -> events += k }
+        det.onReading(SleepReading(93, night(23, 9)), null)
+        det.onReading(SleepReading(95, night(23, 19)), null)
+        assertTrue("two readings, active 24 min ago: held", events.isEmpty())
+        assertEquals(lines.toString(), "Sleep: asleep held back: active 24 min ago, in the night window the phone alone (no recent watch heart rate) " +
+            "needs 40 min without phone use, steps or moving and 3 asleep readings in a row over 20 min", lines.single())
+        det.onReading(SleepReading(95, night(23, 29)), null)
+        assertTrue("three readings over 20 min, active 34 min ago: still held", events.isEmpty())
+        assertEquals("the same rule is logged once", 1, lines.size)
+        // The person picks up the phone: the count starts again.
+        active = night(23, 31); det.onActive()
+        det.onReading(SleepReading(95, night(23, 39)), null)
+        det.onReading(SleepReading(95, night(23, 49)), null)
+        assertTrue(events.isEmpty())
+    }
+
+    /**
+     * Made-up real night: active at 23:30, the Sleep API sure of sleep from 23:40, no recent watch heart rate. Asleep
+     * once still for 40 min with three readings over 20 min, at 00:10.
+     */
+    @Test fun aRealNightFromThePhoneAloneIsStillFound() {
+        val events = ArrayList<Pair<EventKind, Map<String, EventField>>>()
+        val det = SleepDetector(asleepNow = { false }, lastStopMs = { null }, zone = { java.time.ZoneOffset.UTC },
+            lastActiveMs = { night(23, 30) }, bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            lastRead = { WatchRead(night(23, 52), steps = 0, hr = null) }) { k, f -> events += k to f }
+        det.onReading(SleepReading(82, night(23, 40)), null)
+        det.onReading(SleepReading(86, night(23, 50)), null)
+        det.onReading(SleepReading(88, night(24, 0)), null)
+        assertTrue("still 30 min: not yet", events.isEmpty())
+        det.onReading(SleepReading(90, night(24, 10)), null)
+        assertEquals(listOf(EventKind.SLEEP_STARTED), events.map { it.first })
+        assertEquals("Asleep (from: Android sleep detection, confidence 90, 4 readings in a row, no recent watch heart rate, last activity 40 min ago, " +
+            "last watch read at 23:52: 0 steps, in the night window, night window 22:00 to 09:00)", events[0].second[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value)
+    }
+
+    /** Made-up real night with the watch's heart rate at sleep level: asleep at once, as before. */
+    @Test fun aSleepingWatchHeartRateInTheNightStillStartsAtOnce() {
+        val events = ArrayList<EventKind>()
+        val det = SleepDetector(asleepNow = { false }, lastStopMs = { null }, zone = { java.time.ZoneOffset.UTC },
+            lastActiveMs = { night(28, 20) }, bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            lastRead = { WatchRead(night(28, 33), steps = 0, hr = HeartRateNow(66, restingBpm = 64)) }) { k, _ -> events += k }
+        det.onReading(SleepReading(88, night(28, 35)), HeartRateNow(66, restingBpm = 64, slots = 8))
+        assertEquals(listOf(EventKind.SLEEP_STARTED), events)
+    }
+
+    /** Made-up nap by day: last active 11:06, three readings, the watch's heart rate clearly at sleep level: asleep. */
+    @Test fun aNapWithASleepingWatchHeartRateIsStillFound() {
+        val events = ArrayList<EventKind>()
+        val hr = HeartRateNow(61, restingBpm = 74, nightBpm = 62, slots = 6)
+        val det = SleepDetector(asleepNow = { false }, lastStopMs = { night(10, 10) },
+            zone = { java.time.ZoneOffset.UTC }, lastActiveMs = { night(11, 6) },
+            bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            lastRead = { WatchRead(night(11, 30), steps = 0, hr = hr) }) { k, _ -> events += k }
+        det.onReading(SleepReading(90, night(11, 20)), hr)
+        det.onReading(SleepReading(93, night(11, 30)), hr)
+        assertTrue("outside the bedtime hours: 30 min without activity first", events.isEmpty())
+        det.onReading(SleepReading(95, night(11, 40)), hr)
+        assertEquals(listOf(EventKind.SLEEP_STARTED), events)
+    }
+
+    /** While the wake-up alarm's check goes on, asleep again keeps the rule it had: two readings, the phone alone. */
+    @Test fun theWakeUpsCheckKeepsItsAsleepAgain() {
+        val events = ArrayList<EventKind>()
+        val det = SleepDetector(asleepNow = { false }, lastStopMs = { null }, zone = { java.time.ZoneOffset.UTC },
+            lastActiveMs = { night(30, 2) }, bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            wakeUpGoesOn = { "the check after the wake-up alarm goes on" }) { k, _ -> events += k }
+        det.onReading(SleepReading(85, night(30, 5)), null)
+        det.onReading(SleepReading(88, night(30, 12)), null)
+        assertEquals(listOf(EventKind.SLEEP_STARTED), events)
+    }
+
+    /** [h]:[m] on a made-up evening (UTC); hours past 23 are the next day. */
+    private fun night(h: Int, m: Int): Long = LocalDateTime.of(2026, 3, 10, 0, 0).plusHours(h.toLong()).plusMinutes(m.toLong())
+        .toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
 }

@@ -31,7 +31,8 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  *   "sleeping" at most [SLEEP_MARGIN] over the resting rate ([DEFAULT_RESTING] when the watch gave none), "awake" more
  *   than [AWAKE_MARGIN] over it, in between it says nothing.
  * - Start: [ASLEEP_IN_A_ROW] asleep readings in a row, or one when the heart rate is sleeping. A heart rate that is not
- *   sleeping holds the start back: the phone lying still on a table is no sleep.
+ *   sleeping holds the start back: the phone lying still on a table is no sleep. In the night window without a recent
+ *   watch heart rate the phone alone needs more ([phoneAlone]): a person sitting still awake in the dark is no sleep.
  * - Stop: [AWAKE_IN_A_ROW] awake readings in a row over [AWAKE_SPAN_MS] (one low reading of a person dozing is no
  *   awake), or an awake heart rate while the phone is not sure of sleep; or the Sleep API's segment of the night (from,
  *   until, minutes on SLEEP_STOPPED). A segment of a night that was missed gives SLEEP_STOPPED alone.
@@ -239,7 +240,7 @@ class SleepDetector(
         if (awakeMs != null && awakeMs in 0 until AGAIN_MIN * 60_000 && minute in MORNING_FROM_MIN until MORNING_UNTIL_MIN && inARow < ASLEEP_IN_A_ROW) {
             return "awake ${awakeMs / 60_000} min ago in the morning: asleep again needs $ASLEEP_IN_A_ROW asleep readings in a row after it"
         }
-        if (NightGuard.inside(window, minute)) return null
+        if (NightGuard.inside(window, minute)) return phoneAlone(atMs, heart)
         if (bedtimeHours(window, minute)) {
             // In the hour before the night window lying down awake looks the same to the phone: the heart rate proves sleep.
             return dayProof(hr)?.let { "$it, in the $BEDTIME_LEAD_MIN min before the night window (${NightGuard.text(window)})" }
@@ -258,6 +259,26 @@ class SleepDetector(
         if (inARow < ASLEEP_IN_A_ROW || atMs - (asleepFrom ?: atMs) < ASLEEP_SPAN_MS) {
             return "$inARow asleep reading${if (inARow == 1) "" else "s"}, $hours asleep needs $ASLEEP_IN_A_ROW in a row over ${ASLEEP_SPAN_MS / 60_000} min"
         }
+        return null
+    }
+
+    /**
+     * Why the phone alone may not start asleep at [atMs] in the night window yet; null when it may. Without a recent
+     * watch heart rate ([heart] unknown) a person sitting still awake in the dark looks the same to the phone as one
+     * asleep: it needs [PHONE_ALONE_STILL_MIN] min without activity and [PHONE_ALONE_IN_A_ROW] asleep readings in a row
+     * over [PHONE_ALONE_SPAN_MS]. Not while the wake-up alarm goes on ([wakeUpGoesOn]): its "Still in bed?" keeps the
+     * rule it had.
+     */
+    private fun phoneAlone(atMs: Long, heart: Heart): String? {
+        if (heart != Heart.UNKNOWN || runCatching(wakeUpGoesOn).getOrNull() != null) return null
+        val rule = "in the night window the phone alone (no recent watch heart rate) needs $PHONE_ALONE_STILL_MIN min without phone use, steps or moving " +
+            "and $PHONE_ALONE_IN_A_ROW asleep readings in a row over ${PHONE_ALONE_SPAN_MS / 60_000} min"
+        lastActiveMs()?.let { active ->
+            val ago = (atMs - active) / 60_000
+            if (ago < PHONE_ALONE_STILL_MIN) return "active $ago min ago, $rule"
+        }
+        if (inARow < PHONE_ALONE_IN_A_ROW || atMs - (asleepFrom ?: atMs) < PHONE_ALONE_SPAN_MS)
+            return "$inARow asleep reading${if (inARow == 1) "" else "s"} over ${(atMs - (asleepFrom ?: atMs)) / 60_000} min, $rule"
         return null
     }
 
@@ -355,6 +376,12 @@ class SleepDetector(
 
         /** Outside the bedtime hours asleep needs this many minutes without activity before it. */
         const val STILL_MIN = 30L
+        /** In the night window without a recent watch heart rate asleep needs this many minutes without activity ([phoneAlone])... */
+        const val PHONE_ALONE_STILL_MIN = 40L
+        /** ...and this many asleep readings in a row... */
+        const val PHONE_ALONE_IN_A_ROW = 3
+        /** ...the last at least this long after the first. */
+        const val PHONE_ALONE_SPAN_MS = 20 * 60_000L
         /** In the morning, asleep this soon after an awake needs [ASLEEP_IN_A_ROW] readings. */
         const val AGAIN_MIN = 30L
         const val MORNING_FROM_MIN = 5 * 60

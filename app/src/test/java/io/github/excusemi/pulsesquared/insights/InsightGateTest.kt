@@ -35,6 +35,15 @@ class InsightGateTest {
         assertEquals(InsightOutcome.Late("14:00", InsightGate.NO_NIGHT_LATE), InsightGate.readiness(cutoff, cutoff, ReadinessResult.NoNight, null))
     }
 
+    @Test fun aPhoneNightStillToComeIsSaid() {
+        val p = PhoneNight(MONDAY.atTime(4, 30), MONDAY.atTime(11, 5), MONDAY.atTime(11, 7))
+        assertEquals(InsightOutcome.Wait("the watch has no night of this morning; the phone's sleep 04:30 to 11:05 stands in from 12:37 if the watch's does not come by then"),
+            InsightGate.readiness(MONDAY.atTime(11, 30), cutoff, ReadinessResult.NoNight, null, p))
+        // Its end known so late that the cut-off came first: the give-up line says so.
+        assertEquals(InsightOutcome.Late("14:00", "no night of this morning was read (the watch kept none, or no read brought it), and the phone's sleep " +
+            "04:30 to 11:05 came too late to stand in (from 12:37)"), InsightGate.readiness(cutoff, cutoff, ReadinessResult.NoNight, null, p))
+    }
+
     @Test fun aLateWakeUpMovesTheCutOff() {
         assertEquals(MONDAY.atTime(14, 0), InsightGate.cutoff(MONDAY, null))
         assertEquals("an early morning keeps 14:00", MONDAY.atTime(14, 0), InsightGate.cutoff(MONDAY, MONDAY.atTime(7, 30)))

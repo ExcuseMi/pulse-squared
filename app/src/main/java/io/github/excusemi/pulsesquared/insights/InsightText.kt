@@ -19,10 +19,14 @@ class InsightText(private val w: Words = Words.English, private val locale: Loca
     /** "Slept 7 h 26, resting HR normal." */
     fun readinessWhy(r: ReadinessResult.Score): String {
         val slept = TodayModel.hours(r.asleepMin, w)
-        val parts = mutableListOf(
-            if (abs(r.asleepMin - r.usualMin) >= USUAL_SHOWN_MIN) w.t("insight_ready_slept_usual", "Slept %1\$s (usual %2\$s)", slept, TodayModel.hours(r.usualMin, w))
-            else w.t("insight_ready_slept", "Slept %1\$s", slept),
-        )
+        val usual = abs(r.asleepMin - r.usualMin) >= USUAL_SHOWN_MIN
+        // The watch kept no night: the time asleep is the phone's, and the text says so.
+        val parts = mutableListOf(when {
+            r.phoneSleep && usual -> w.t("insight_ready_slept_phone_usual", "Slept %1\$s by the phone (usual %2\$s)", slept, TodayModel.hours(r.usualMin, w))
+            r.phoneSleep -> w.t("insight_ready_slept_phone", "Slept %1\$s by the phone", slept)
+            usual -> w.t("insight_ready_slept_usual", "Slept %1\$s (usual %2\$s)", slept, TodayModel.hours(r.usualMin, w))
+            else -> w.t("insight_ready_slept", "Slept %1\$s", slept)
+        })
         val d = r.hrDelta
         parts += when {
             d == null -> w.t("insight_ready_hr_none", "no resting HR baseline yet")

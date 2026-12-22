@@ -23,7 +23,8 @@ sealed interface ReadinessResult {
     /**
      * [score] 0 to 100. [usualMin] the person's own usual time asleep (the median, the score keeps it within 6 to 9 h); [hrDelta] this morning's resting heart
      * rate minus its baseline (null: no heart rate, or too few days for a baseline). [drag] the biggest other reason
-     * for a lower score, null when nothing else stands out.
+     * for a lower score, null when nothing else stands out. [phoneSleep]: the watch kept no night, the time asleep is the
+     * phone's ([PhoneNight]).
      */
     data class Score(
         val score: Int,
@@ -33,6 +34,7 @@ sealed interface ReadinessResult {
         val hrSource: HrSource? = null,
         val awakeMin: Int? = null,
         val drag: Drag? = null,
+        val phoneSleep: Boolean = false,
     ) : ReadinessResult
 }
 
@@ -46,6 +48,8 @@ sealed interface ReadinessResult {
  * - the watch's own sleep score as it is;
  * - minutes awake in the night: 100 up to 15 min, 0 at 75 min.
  * The day before: a cardio load ratio (the watch's) above 1.3 takes off up to 10 points.
+ * Without the watch's night of this morning the phone's ([phone], [PhoneNight]) stands in: its time asleep only, so
+ * the score is the time asleep and the day's resting heart rate.
  */
 object Readiness {
     const val WINDOW_DAYS = 14
@@ -66,9 +70,12 @@ object Readiness {
     /** A part below this, and below its usual, is worth naming in the why line. */
     const val DRAG_BELOW = 60
 
-    fun compute(nights: List<NightRow>, days: List<DayRow>, today: LocalDate): ReadinessResult {
+    fun compute(nights: List<NightRow>, days: List<DayRow>, today: LocalDate, phone: PhoneNight? = null): ReadinessResult {
         val main = mainNights(nights)
-        val night = main[today] ?: return ReadinessResult.NoNight
+        val night = main[today] ?: phone?.let {
+            NightRow(today.minusDays(1).toString(), fellAsleep = it.from.toString(), wokeUp = it.until.toString(), totalMin = it.minutes)
+        } ?: return ReadinessResult.NoNight
+        val fromPhone = main[today] == null
         val asleep = night.totalMin!!
         val prior = (1..WINDOW_DAYS).mapNotNull { main[today.minusDays(it.toLong())] }
         if (prior.size < MIN_NIGHTS) return ReadinessResult.NotEnough(asleep, prior.size, MIN_NIGHTS)
@@ -104,7 +111,7 @@ object Readiness {
         val drag = listOfNotNull(awake?.let { Drag.AWAKE to it }, stages?.let { Drag.STAGES to it }, watchScore?.let { Drag.SLEEP_SCORE to it })
             .filter { (d, v) -> v < DRAG_BELOW && usualOf(d).let { u -> u == null || v < u } }.minByOrNull { it.second }?.first
             ?: Drag.HEAVY_DAY.takeIf { penalty > 0 }
-        return ReadinessResult.Score(score, asleep, ownUsual, hr?.first, hr?.second, night.awakeMin, drag)
+        return ReadinessResult.Score(score, asleep, ownUsual, hr?.first, hr?.second, night.awakeMin, drag, fromPhone)
     }
 
     fun sleepPart(asleepMin: Int, usualMin: Int): Int {

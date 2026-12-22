@@ -143,4 +143,22 @@ class ReadinessTest {
         val r = score(before(today) + night(today, total = 100, deep = 0, rem = 0, awake = 120, score = 0, hr = 90), listOf(day(today.minusDays(1), cardioRatio = 3f)))
         assertEquals(0, r.score)
     }
+
+    @Test fun withoutTheWatchsNightThePhonesSleepStandsInAndTheTextSaysSo() {
+        // The watch kept no night this morning; the phone saw 04:20 to 10:50 (6 h 30).
+        val phone = PhoneNight(today.atTime(4, 20), today.atTime(10, 50), today.atTime(10, 52))
+        val days = (1..14).map { day(today.minusDays(it.toLong()), hrRest = 55) } + day(today, hrRest = 56)
+        val r = Readiness.compute(before(today), days, today, phone) as ReadinessResult.Score
+        assertTrue(r.phoneSleep)
+        assertEquals(390, r.asleepMin)
+        assertEquals(HrSource.DAY, r.hrSource)
+        // Time asleep and the day's resting heart rate only: (35 x 73 + 25 x 100) / 60 = 84
+        assertEquals(84, r.score)
+        assertEquals("Slept 6 h 30 by the phone (usual 7 h 30), resting HR normal.", InsightText().readinessWhy(r))
+        // The watch's night, when there is one, wins over the phone's.
+        val w = Readiness.compute(before(today) + night(today), days, today, phone) as ReadinessResult.Score
+        assertEquals(false, w.phoneSleep)
+        assertEquals(450, w.asleepMin)
+        assertEquals(ReadinessResult.NoNight, Readiness.compute(before(today), days, today, null))
+    }
 }

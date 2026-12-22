@@ -43,8 +43,11 @@ fun InsightCards(today: LocalDate = LocalDate.now(), readiness: Boolean = true, 
     val dao = remember { InsightsDb.get(context).dao() }
     val readinessRow by remember(today) { dao.watchReadiness(today.toString()) }.collectAsState(null)
     val weekRow by remember(today) { dao.watchWeek(InsightGate.weekStartOf(today, io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).toString()) }.collectAsState(null)
+    // A readiness that took the phone's sleep (the watch kept no night) says so; the row has no place for it.
+    val phoneSleep = remember(readinessRow) { readinessRow != null && InsightsSettings(context).phoneSleepDate == today.toString() }
     InsightCardsContent(
-        readiness = readinessRow?.takeIf { showReadiness && settings.first }?.result(),
+        readiness = readinessRow?.takeIf { showReadiness && settings.first }?.result()
+            ?.let { r -> if (phoneSleep && r is ReadinessResult.Score) r.copy(phoneSleep = true) else r },
         week = weekRow?.takeIf { showWeek && settings.second }?.let { WeekCodec.decode(it.items) },
     )
 }

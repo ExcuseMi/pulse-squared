@@ -40,6 +40,14 @@ class InsightsSettings(context: Context) {
         get() = prefs.getString(KEY_PATTERN, null) ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL
         set(v) { prefs.edit().putString(KEY_PATTERN, v).apply() }
 
+    /**
+     * The morning whose kept readiness took the phone's sleep ([PhoneNight], the watch kept no night): the readiness row
+     * has no place for it, so its text says "by the phone" from this.
+     */
+    var phoneSleepDate: String?
+        get() = prefs.getString(KEY_PHONE_SLEEP, null)
+        set(v) { prefs.edit().apply { if (v == null) remove(KEY_PHONE_SLEEP) else putString(KEY_PHONE_SLEEP, v) }.apply() }
+
     /** How the watch alerts for the week's insights; never set: as readiness. */
     var weeklyPattern: String
         get() = prefs.getString(KEY_WEEKLY_PATTERN, null) ?: pattern
@@ -50,6 +58,7 @@ class InsightsSettings(context: Context) {
         const val FILE = "insights"
         private const val KEY_READINESS = "readiness"
         private const val KEY_WEEKLY = "weekly"
+        private const val KEY_PHONE_SLEEP = "phone_sleep_date"
         const val KEY_PATTERN = "pattern"
         const val KEY_WEEKLY_PATTERN = "weekly_pattern"
         private val changed = MutableStateFlow(0)
@@ -71,7 +80,8 @@ object InsightGate {
     const val WEEK_ALONE_HOUR = 12
 
     const val NO_NIGHT = "the night of this morning is not read yet"
-    const val NO_NIGHT_LATE = "no night of this morning was read (the watch kept none, or no read brought it)"
+    const val NO_NIGHT_LATE = "no night of this morning was read (the watch kept none, or no read brought it), " +
+        "and the phone saw no sleep of ${PhoneNight.MIN_MIN / 60} h or more end this morning"
     val WAITS_FOR_READINESS = "waits for this morning's readiness (until $WEEK_ALONE_HOUR:00)"
     const val WEEK_NOT_ENOUGH = "too little history to compare the week with the one before"
     const val WEEK_SAME = "nothing stood out, much like the week before"
@@ -106,14 +116,23 @@ object InsightGate {
     fun notEnough(r: ReadinessResult.NotEnough): String =
         "too few earlier nights to know what is usual: ${r.nights} of the ${r.needed} needed in the ${Readiness.WINDOW_DAYS} days before"
 
+    /** Why readiness waits while the watch's night has not come but the phone's [p] will stand in for it. */
+    fun phoneWait(p: PhoneNight): String =
+        "the watch has no night of this morning; the phone's sleep ${hhmm(p.from)} to ${hhmm(p.until)} stands in from ${hhmm(p.usableAt)} " +
+            "if the watch's does not come by then"
+
     /**
      * Readiness now, from its [result] and what [hold]s it ([hold]): null to send it, else why not. A readiness sent
-     * already is not asked about.
+     * already is not asked about. [phoneLater]: the phone's night that stands in for a missing watch night once it is
+     * usable ([PhoneNight.usableAt]), not yet now.
      */
-    fun readiness(now: LocalDateTime, cutoff: LocalDateTime, result: ReadinessResult, hold: String?): InsightOutcome? = when {
+    fun readiness(now: LocalDateTime, cutoff: LocalDateTime, result: ReadinessResult, hold: String?, phoneLater: PhoneNight? = null): InsightOutcome? = when {
         result is ReadinessResult.NotEnough -> InsightOutcome.Final(notEnough(result))
-        !now.isBefore(cutoff) -> InsightOutcome.Late(hhmm(cutoff), if (result is ReadinessResult.NoNight) NO_NIGHT_LATE else null)
-        result is ReadinessResult.NoNight -> InsightOutcome.Wait(NO_NIGHT)
+        !now.isBefore(cutoff) -> InsightOutcome.Late(hhmm(cutoff), if (result !is ReadinessResult.NoNight) null else phoneLater?.let {
+            "no night of this morning was read (the watch kept none, or no read brought it), and the phone's sleep ${hhmm(it.from)} to " +
+                "${hhmm(it.until)} came too late to stand in (from ${hhmm(it.usableAt)})"
+        } ?: NO_NIGHT_LATE)
+        result is ReadinessResult.NoNight -> InsightOutcome.Wait(phoneLater?.let(::phoneWait) ?: NO_NIGHT)
         hold != null -> InsightOutcome.Wait(hold)
         else -> null
     }
@@ -172,9 +191,11 @@ object InsightsRunner {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
 
-    fun trigger(context: Context) {
+    fun trigger(context: Context, done: () -> Unit = {}) {
         val app = context.applicationContext
-        scope.launch { runCatching { run(app) }.onFailure { AppLog.failure(LogSource.App, "Insights: failed", it) } }
+        scope.launch {
+            try { runCatching { run(app) }.onFailure { AppLog.failure(LogSource.App, "Insights: failed", it) } } finally { done() }
+        }
     }
 
     suspend fun run(app: Context, now: LocalDateTime = LocalDateTime.now()) = mutex.withLock {
@@ -204,23 +225,39 @@ object InsightsRunner {
         val nights = history.allNights()
         val days = history.allDays()
         val text = InsightText(ResWords(app), app.resources.configuration.locales[0])
-        val wokeUp = Readiness.mainNights(nights)[today]?.wokeUp?.let(Readiness::time)
+        val watchNight = Readiness.mainNights(nights)[today]
+        // The watch kept no night (it sometimes keeps none): the phone's sleep stands in, after time for the watch's.
+        val phone = if (watchNight != null) null else runCatching {
+            PhoneNight.of(PhoneNight.marks(io.github.excusemi.pulsesquared.events.Events.events.value), today, zone)
+        }.getOrNull()
+        val phoneNow = phone?.takeIf { !now.isBefore(it.usableAt) }
+        val wokeUp = watchNight?.wokeUp?.let(Readiness::time) ?: phone?.until
         val cutoff = InsightGate.cutoff(today, wokeUp)
 
         var readiness = dao.readiness(today.toString())
         if (settings.readiness && readiness?.sentAtMs == null) {
-            val result = Readiness.compute(nights, days, today)
-            ReadinessRow.of(today.toString(), result)?.let { row -> if (row != readiness) dao.putReadiness(row); readiness = row }
-            val outcome = InsightGate.readiness(now, cutoff, result, hold) ?: (result as ReadinessResult.Score).let { score ->
+            val result = Readiness.compute(nights, days, today, phoneNow)
+            ReadinessRow.of(today.toString(), result)?.let { row ->
+                val fromPhone = (result as? ReadinessResult.Score)?.phoneSleep == true
+                if (fromPhone) settings.phoneSleepDate = today.toString()
+                else if (settings.phoneSleepDate == today.toString()) settings.phoneSleepDate = null
+                if (row != readiness) dao.putReadiness(row); readiness = row
+            }
+            val outcome = InsightGate.readiness(now, cutoff, result, hold, phone.takeIf { phoneNow == null }) ?: (result as ReadinessResult.Score).let { score ->
                 when (val sent = send(app, text.readinessWatch(score), settings.pattern)) {
                     null -> {
                         readiness = readiness!!.copy(sentAtMs = System.currentTimeMillis()).also { dao.putReadiness(it) }
-                        InsightOutcome.Sent("score ${score.score}, pattern ${patternLog(settings.pattern)}: ${InsightText().readinessWhy(score)}")
+                        val from = phoneNow?.takeIf { score.phoneSleep }
+                            ?.let { "; the watch kept no night, asleep from the phone's sleep ${InsightGate.hhmm(it.from)} to ${InsightGate.hhmm(it.until)}" }.orEmpty()
+                        InsightOutcome.Sent("score ${score.score}, pattern ${patternLog(settings.pattern)}: ${InsightText().readinessWhy(score)}$from")
                     }
                     else -> InsightOutcome.Wait(sent)
                 }
             }
             readinessLog.line(today.toString(), outcome)?.let { AppLog.log(LogSource.App, it) }
+            // Waiting for the phone's sleep to stand in: a run when it may, whatever reads come by then.
+            val later = phone?.takeIf { phoneNow == null }
+            if (later != null && outcome is InsightOutcome.Wait && outcome.reason == InsightGate.phoneWait(later)) InsightsAlarm.at(app, later.usableAt, zone)
         }
 
         var week = dao.week(monday.toString())

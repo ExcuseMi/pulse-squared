@@ -4,6 +4,8 @@
     <string name="insight_ready_title">Gereedheid %1$d</string>
     <string name="insight_ready_slept">%1$s geslapen</string>
     <string name="insight_ready_slept_usual">%1$s geslapen (gewoonlijk %2$s)</string>
+    <string name="insight_ready_slept_phone">%1$s geslapen volgens de telefoon</string>
+    <string name="insight_ready_slept_phone_usual">%1$s geslapen volgens de telefoon (gewoonlijk %2$s)</string>
     <string name="insight_ready_hr_none">nog geen basis voor de rusthartslag</string>
     <string name="insight_ready_hr_up">rusthartslag %1$d boven normaal</string>
     <string name="insight_ready_hr_down">rusthartslag %1$d onder normaal</string>

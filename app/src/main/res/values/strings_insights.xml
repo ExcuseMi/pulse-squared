@@ -5,6 +5,8 @@
     <string name="insight_ready_title">Readiness %1$d</string>
     <string name="insight_ready_slept">Slept %1$s</string>
     <string name="insight_ready_slept_usual">Slept %1$s (usual %2$s)</string>
+    <string name="insight_ready_slept_phone">Slept %1$s by the phone</string>
+    <string name="insight_ready_slept_phone_usual">Slept %1$s by the phone (usual %2$s)</string>
     <string name="insight_ready_hr_none">no resting HR baseline yet</string>
     <string name="insight_ready_hr_up">resting HR %1$d above usual</string>
     <string name="insight_ready_hr_down">resting HR %1$d below usual</string>

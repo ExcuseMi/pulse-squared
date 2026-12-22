@@ -166,6 +166,10 @@
         <receiver
             android:name=".services.EveningCheckReceiver"
             android:exported="false" />
+        <!-- Readiness from the phone's sleep when the watch kept no night: one run when it may stand in. -->
+        <receiver
+            android:name=".insights.InsightsAlarmReceiver"
+            android:exported="false" />
 
         <!-- "Sleep left drops below" and its conditions: the alarm at the next crossing; the clock, the time zone or the
              exact alarm permission changed: plan again. -->

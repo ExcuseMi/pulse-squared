@@ -68,6 +68,8 @@ object NightRefusals {
                 ?: io.github.excusemi.pulsesquared.phoneevents.SleepKeep.saved()?.at)?.let(NightGuard::local)
         }
         NightGuard.phoneWokeAt = { io.github.excusemi.pulsesquared.utils.QuietNight.wokeAt()?.let(NightGuard::local) }
+        // A quiet night over since the last check is said before the next write is judged, not up to 2 minutes later.
+        NightGuard.catchUp = { watch -> io.github.excusemi.pulsesquared.utils.QuietNight.catchUp(app, watch) }
         if (started) return
         started = true
         scope.launch {

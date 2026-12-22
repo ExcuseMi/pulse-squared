@@ -9,6 +9,8 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -59,6 +61,13 @@ class WatchNotifications(
     private val dndFilter: () -> Int = { PhoneDnd.ALL },
     /** The pattern [BuzzPattern.dnd] names, with its count. */
     private val patternOf: (String) -> BuzzPattern = { id -> BuzzPattern.DEFAULTS.firstOrNull { it.id == id } ?: BuzzPattern.NORMAL_PATTERN },
+    /** Whether the phone call with this status bar key rang and is over ([CallAlerts.isOver]): it is never sent then. */
+    private val callOver: (String) -> Boolean = { false },
+    /**
+     * A phone call's entry [id] is on the watch (true) or was deleted (false): the watch shows it as an alert screen
+     * that sets 0x28 b8 bit 04, which must not read as a measurement ([io.github.excusemi.pulsesquared.catalog.OwnAlerts]).
+     */
+    private val callShown: (id: Int, on: Boolean) -> Unit = { _, _ -> },
     /**
      * A notification sent again under its own id: its delete and then it, as one unit on the link, so a pause the watch
      * says between them cannot hold the notification back after its delete went out. The outcome of the notification.
@@ -101,7 +110,10 @@ class WatchNotifications(
         AlertWay.line(pattern, pattern.logText(), null, runCatching { way() }.getOrDefault(AlertWay.BUZZ))?.let(log)
         val mine = latest.incrementAndGet()
         val withId = NotificationIds.assign(if (pattern.silent) n.copy(alert = false) else n)
-        if (!WatchNotificationRules.kept(withId)) return sendRaw(withId).also { if (it == NotificationSender.Outcome.SENT) { list.setLastUpdate(now()); buzzAgain(withId, null, pattern, mine) } }
+        if (!WatchNotificationRules.kept(withId)) {
+            val call = withId.key?.takeIf(ResendPlan::isPhoneKey) ?: return sendRaw(withId).also { if (it == NotificationSender.Outcome.SENT) { list.setLastUpdate(now()); buzzAgain(withId, null, pattern, mine) } }
+            return sendCall(withId, call, pattern, mine)
+        }
         val key = withId.key ?: "own:${now()}:${unnamed.incrementAndGet()}"
         // On its way until it is kept: a start command meanwhile (the send held by a pause of the watch) does not send it too.
         inFlight.add(key)
@@ -129,6 +141,69 @@ class WatchNotifications(
         }
     }
 
+    /**
+     * A phone call on its way to the watch or on it, by its status bar key: [id] the watch's, [sending] its send while it
+     * runs, [sent] once it is on the watch, [replaced] when a newer send of the same call took its place.
+     */
+    private class Call(val id: Int) {
+        @Volatile var sending: Job? = null
+        @Volatile var sent = false
+        @Volatile var replaced = false
+    }
+
+    /** The phone calls sent ([sendCall]): never kept, but taken off the watch when the call stops ringing. */
+    private val calls = java.util.concurrent.ConcurrentHashMap<String, Call>()
+
+    /** Deletes the call entry [id] on the watch: its alert screen is over. */
+    private suspend fun deleteCall(id: Int): NotificationSender.Outcome? {
+        val out = if (connected()) runCatching { deleteRaw(id) }.getOrNull() else null
+        callShown(id, false)
+        return out
+    }
+
+    /**
+     * A phone call [n] (status bar [key]): not kept, never sent again on a new link. A call that is over already (it
+     * ended while the routines forwarded it) is not sent. Its send can wait for the watch (a pause it asked for); a call
+     * that ends meanwhile ([removed]) is dropped before it goes out, never sent late. Once on the watch, the call's end
+     * deletes it there and stops its pattern's buzzes.
+     */
+    private suspend fun sendCall(n: AppNotification, key: String, pattern: BuzzPattern, mine: Long): NotificationSender.Outcome = coroutineScope {
+        val endedLine = "Notifications: a phone call ended before it reached the watch, not sent"
+        if (callOver(key)) { log(endedLine); return@coroutineScope NotificationSender.Outcome.EMPTY }
+        // Known before its send starts, so an end from now on finds it.
+        val mineCall = Call(n.id)
+        calls.put(key, mineCall)?.let { old ->
+            old.replaced = true
+            old.sending?.cancel()
+            if (old.sent) deleteCall(old.id)
+        }
+        // Ended between the check above and now: the end did not see it.
+        if (callOver(key)) { calls.remove(key, mineCall); log(endedLine); return@coroutineScope NotificationSender.Outcome.EMPTY }
+        // Undispatched: the text is in the link's queue when this suspends, in order with the others (as [send]).
+        val sending = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { sendRaw(n) }
+        mineCall.sending = sending
+        val outcome = try {
+            sending.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // This send's caller stopped: as any send. Else the call ended, or a newer send of it took its place.
+            if (!isActive) throw e
+            log(if (mineCall.replaced) "Notifications: a phone call's send was replaced by a newer one of the same call" else endedLine)
+            return@coroutineScope NotificationSender.Outcome.EMPTY
+        }
+        mineCall.sending = null
+        if (outcome != NotificationSender.Outcome.SENT) {
+            calls.remove(key, mineCall)
+            return@coroutineScope outcome
+        }
+        mineCall.sent = true
+        callShown(n.id, true)
+        list.setLastUpdate(now())
+        // Ended or replaced while its text was being written (too late to drop): off the watch at once.
+        if (calls[key] !== mineCall) deleteCall(n.id)
+        else buzzAgain(n, null, pattern, mine, call = key)
+        outcome
+    }
+
     /** The keys of [send]s on their way to the watch (not kept yet): [start] leaves them to that send. */
     private val inFlight: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -139,7 +214,7 @@ class WatchNotifications(
     private val latest = AtomicLong(0)
 
     /** The buzzes after the first of [n] ([key]: its kept key), on their own, after the first write's outcome. */
-    private fun buzzAgain(n: AppNotification, key: String?, pattern: BuzzPattern, mine: Long) {
+    private fun buzzAgain(n: AppNotification, key: String?, pattern: BuzzPattern, mine: Long, call: String? = null) {
         if (pattern.count <= 1 || !n.alert) return
         buzzScope.launch {
             var late: Pair<Int, Long>? = null
@@ -148,6 +223,7 @@ class WatchNotifications(
                 when {
                     latest.get() != mine || !connected() -> false
                     key != null && list.load().none { it.key == key && it.watchId == n.id } -> false
+                    call != null && calls[call]?.id != n.id -> false
                     else -> runCatching { sendRaw(n) }.getOrNull() == NotificationSender.Outcome.SENT
                 }
             }
@@ -163,6 +239,14 @@ class WatchNotifications(
 
     /** The notification with [key] is gone from the phone: off the kept list, and off the watch when it is there. */
     suspend fun removed(key: String) {
+        // A phone call: dropped when it still waits to go out, else deleted on the watch.
+        calls.remove(key)?.let { c ->
+            if (!c.sent) c.sending?.cancel()
+            else {
+                val out = deleteCall(c.id)
+                log("Notifications: a phone call ended, " + if (out == NotificationSender.Outcome.SENT) "deleted on the watch" else "not deleted on the watch (${out ?: "no link"})")
+            }
+        }
         list.removeLeftOut(key)
         val old = list.load().firstOrNull { it.key == key } ?: return
         list.update { l -> l.filter { it.key != key } }
@@ -182,6 +266,8 @@ class WatchNotifications(
     fun linkEnded() {
         // A resync for the link that ended stops here: its sends would wait on a closed link.
         resync.getAndSet(null)?.let { it.ended = true; it.job.cancel() }
+        // The calls on the watch are gone with its list; one still waiting to go out stays until its call ends.
+        calls.entries.filter { it.value.sent }.forEach { (k, c) -> if (calls.remove(k, c)) callShown(c.id, false) }
         newLink.set(true)
         list.update(WatchNotificationRules::offTheWatch)
     }
@@ -269,6 +355,9 @@ class WatchNotifications(
     companion object {
         /** Between two notifications sent again: the watch's own app waits 2 s after each write. */
         const val GAP_MS = 2_000L
+
+        /** The reason a phone call's alert screen is ours ([io.github.excusemi.pulsesquared.catalog.OwnAlerts]). */
+        const val CALL_ALERT = "phone call"
 
         /** The App line of kept notifications whose moment passed at a start of the watch. Pure. */
         fun overLine(n: Int, deleted: Int): String =
@@ -359,6 +448,11 @@ class WatchNotifications(
                     dndFilter = { PhoneDnd.filter() },
                     patternOf = { id -> AppStores.buzzPatterns(context).get(id) },
                     replaceRaw = { replaceOn(address, it) },
+                    callOver = { CallAlerts.shared.isOver(it) },
+                    callShown = { id, on ->
+                        if (on) io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.sent(address, id, CALL_ALERT)
+                        else io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.ended(address, id)
+                    },
                 ).also { it.linkEnded() }
             }
         }

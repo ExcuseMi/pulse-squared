@@ -99,7 +99,7 @@ class CatalogStore @Inject constructor(
             UserRequests.run(
                 EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
                 after = { request, answer ->
-                    if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id)
+                    if (answer == WriteOutcome.Done) { WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id); SettingWrites.wrote(watchKeyOf(address), setting.id) }
                 },
             ) { writeNow(setting, value) }
         } }.also { if (through) queue.afterThrough(watchKeyOf(address), setting.id, it) }
@@ -135,7 +135,7 @@ class CatalogStore @Inject constructor(
                 UserRequests.run(
                     EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
                     after = { request, answer ->
-                        if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id, reason)
+                        if (answer == WriteOutcome.Done) { WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id, reason); SettingWrites.wrote(watchKeyOf(address), setting.id) }
                     },
                     actor = actor, reason = reason,
                 ) { io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(setting.id), watchKeyOf(address))?.let { WriteOutcome.Failed(it) } ?: writeNow(setting, value) }
@@ -207,7 +207,7 @@ class CatalogStore @Inject constructor(
                 UserRequests.run(
                     EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(checked.associate { (r, v) -> r.key to v }), ::outcomeOf,
                     after = { request, answer ->
-                        if (answer == WriteOutcome.Done) WatchFacts.settingsWritten(watch, values.associate { (s, v) -> s.id to v }, request?.id, reason)
+                        if (answer == WriteOutcome.Done) { WatchFacts.settingsWritten(watch, values.associate { (s, v) -> s.id to v }, request?.id, reason); values.forEach { (s, _) -> SettingWrites.wrote(watch, s.id) } }
                     },
                     actor = actor, reason = reason,
                 ) {

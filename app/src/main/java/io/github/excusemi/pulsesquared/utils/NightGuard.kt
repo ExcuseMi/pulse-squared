@@ -279,6 +279,7 @@ object NightGuard {
         earlyPermits.clear()
         earlyUndos.clear()
         overStore = null
+        catchUp = {}
     }
 
     fun minuteNow(): Int = clock().let { it.hour * 60 + it.minute }
@@ -335,8 +336,17 @@ object NightGuard {
         return startOf(dateTimeNow(), current(watch = w)) == null
     }
 
+    /**
+     * Before a write is judged: a quiet night of the watch with key [watch] that ended since the last 2-minute check
+     * is said now ([QuietNight.catchUp], set by the app), so the "Quiet night: off" line comes before the first write
+     * after its end. On 12-21 a routine's 0x13 write at 11:01:10, after the guard ended at 11:01:00 (2 h after the
+     * window), came before that line (11:01:54) and read as a write in the quiet night.
+     */
+    @Volatile var catchUp: (watch: String?) -> Unit = {}
+
     /** The refusal of a write of [keys] to the watch with key [watch] now (its own night settings); null when it may go. */
     fun refusalNow(keys: Collection<String>, watch: String? = null): String? {
+        if (installed) runCatching { catchUp(watch) }
         if (keys.any { it in guarded }) return if (earlyStart(keys, watch) || earlyUndo(keys, watch)) null else held(watch)
         // Allowed: in the app's quiet night one line per write, so it can be held against the morning's sleep record.
         if (installed && keys.isNotEmpty() && held(watch) != null) {

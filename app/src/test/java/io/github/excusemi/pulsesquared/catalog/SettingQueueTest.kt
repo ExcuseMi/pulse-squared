@@ -5,6 +5,7 @@ import io.github.excusemi.pulsesquared.watch.WatchKeys
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import io.github.excusemi.pulsesquared.watchvalues.SettingReasons
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -287,5 +288,45 @@ class SettingQueueTest {
             NightRefusals.clear()
             NightRefusals.log = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) }
         }
+    }
+
+    @Test fun aHeldChangeNeverUndoesANewerWriteMadeWhileItWaited() = runTest {
+        // 12-21: auto light off held for the night; at the night's end a routine writes on while the held change waits.
+        SettingWrites.clearWritten()
+        val q = queue()
+        onWatch["auto_light"] = true
+        q.change(light, false, was = true)
+        connected = true
+        val routine = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // The routine's write of the same packet runs: the queue waits for it.
+        val writing = launch { SettingWrites.during(setOf("auto_light")) { routine.await() } }
+        runCurrent()
+        val sending = launch { q.send() }
+        runCurrent()
+        onWatch["auto_light"] = true
+        SettingWrites.wrote(watch, "auto_light")
+        routine.complete(Unit)
+        writing.join()
+        advanceTimeBy(1_000)
+        sending.join()
+        // The held value is not written after the newer one: the watch keeps the routine's.
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        assertEquals(true, onWatch["auto_light"])
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+        assertTrue(logs.any { it.contains("auto_light waiting change dropped, a newer write of it went out first") })
+        SettingWrites.clearWritten()
+    }
+
+    @Test fun aHeldChangeWithNoNewerWriteStillGoesOut() = runTest {
+        SettingWrites.clearWritten()
+        val q = queue()
+        onWatch["auto_light"] = true
+        SettingWrites.wrote(watch, "auto_light")
+        // Kept after that write: it is the newer one.
+        q.change(light, false, was = true)
+        connected = true
+        q.send()
+        assertEquals(listOf("auto_light" to false), written)
+        SettingWrites.clearWritten()
     }
 }

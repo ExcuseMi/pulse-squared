@@ -3,6 +3,7 @@ package io.github.excusemi.pulsesquared.utils
 import android.content.Context
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.launch
 
 /**
  * The quiet night: while the night guard holds for a watch
@@ -214,6 +215,31 @@ object QuietNight {
     }
 
     /**
+     * Whether the quiet night said on for [watch] is over by now (the guard no longer holds) and not said yet: the
+     * 2-minute check lags the guard's own end. Pure but for [NightGuard]'s seams.
+     */
+    fun endedUnsaid(watch: String?): Boolean {
+        val key = watch?.ifBlank { null } ?: return false
+        return on.containsKey(key) && NightGuard.holdsNow(key) == null
+    }
+
+    private val followScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /**
+     * A write to [watch] is about to be judged ([NightGuard.catchUp]): a quiet night over since the last check is said
+     * now, before the write; what follows its end (held changes, the routines' check, a held time sync) runs right
+     * after, on its own, as the 2-minute check runs it.
+     */
+    fun catchUp(context: Context, watch: String?) {
+        if (!endedUnsaid(watch)) return
+        val key = watch!!
+        val address = io.github.excusemi.pulsesquared.watch.PerWatch.live().firstOrNull { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) == key } ?: return
+        val app = context.applicationContext
+        val step = check(key, io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, key))
+        if (step.left || step.morningRead) followScope.launch { runCatching { follow(app, address, key, step) } }
+    }
+
+    /**
      * Every 2 minutes for each connected watch ([io.github.excusemi.pulsesquared.catalog.NightRefusals]' loop): the log
      * lines, and after the night the routines' one check; the morning read.
      */
@@ -221,22 +247,26 @@ object QuietNight {
         val app = context.applicationContext
         io.github.excusemi.pulsesquared.watch.PerWatch.live().forEach { address ->
             val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
-            val step = check(key, io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, key))
-            if (step.left) {
-                runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.check(app) }
-                sendHeld(app, address)
-                // A time sync held for the night (the first one, the phone's clock set; [io.github.excusemi.pulsesquared.time.NightTime]).
-                io.github.excusemi.pulsesquared.time.NightTime.takeHeldWhy(key)?.let { why -> runCatching {
-                    val updater = dagger.hilt.android.EntryPointAccessors.fromApplication(app, io.github.excusemi.pulsesquared.di.AppEntryPoint::class.java).watchTimeUpdater()
-                    io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(address) {
-                        updater.updateTimeOrLog("$why, held for the quiet night")
-                    }
-                } }
-            }
-            if (step.morningRead) runCatching {
-                dagger.hilt.android.EntryPointAccessors.fromApplication(app, io.github.excusemi.pulsesquared.di.AppEntryPoint::class.java)
-                    .backgroundHealthSync().readNow(address)
-            }
+            follow(app, address, key, check(key, io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, key)))
+        }
+    }
+
+    /** What a [check]'s [step] of the watch [address] (key [key]) asks: after the night, the routines and the held changes; the morning read. */
+    private suspend fun follow(app: Context, address: String, key: String, step: Step) {
+        if (step.left) {
+            runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.check(app) }
+            sendHeld(app, address)
+            // A time sync held for the night (the first one, the phone's clock set; [io.github.excusemi.pulsesquared.time.NightTime]).
+            io.github.excusemi.pulsesquared.time.NightTime.takeHeldWhy(key)?.let { why -> runCatching {
+                val updater = dagger.hilt.android.EntryPointAccessors.fromApplication(app, io.github.excusemi.pulsesquared.di.AppEntryPoint::class.java).watchTimeUpdater()
+                io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(address) {
+                    updater.updateTimeOrLog("$why, held for the quiet night")
+                }
+            } }
+        }
+        if (step.morningRead) runCatching {
+            dagger.hilt.android.EntryPointAccessors.fromApplication(app, io.github.excusemi.pulsesquared.di.AppEntryPoint::class.java)
+                .backgroundHealthSync().readNow(address)
         }
     }
 }

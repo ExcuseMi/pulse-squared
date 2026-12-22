@@ -35,9 +35,9 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - Night recovery and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
 - Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
-- Quiet night: from the start of the night until the night is read, the sleep hours and the heart rate measurement are
-  not changed automatically (a routine's change waits until morning); the time is sent only when the watch asks or the
-  time zone changes.
+- Quiet night: from the start of the night until the night is read, the light, hourly signal, sleep hours and heart
+  rate measurement are not changed automatically (a routine's change waits until morning); the time is sent only when
+  the watch asks or the time zone changes.
 - In the evening: how much sleep is left if you go to bed now.
 
 ## Routines

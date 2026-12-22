@@ -65,6 +65,27 @@ class QuietNightTest {
         assertEquals("Quiet night: off at 09:01 (watch: 2 h after the night window), the night was not read, held settings go out [w]", lines.last())
     }
 
+    @Test fun aWriteJustAfterTheGuardEndedSaysTheQuietNightOffFirst() {
+        // 12-21: window 22:00 to 09:00, the night not read; the guard holds until 11:00, a routine's 0x13 write at 11:01:10.
+        NightGuard.known = { mapOf("night_start" to "22:00", "night_end" to "09:00") }
+        NightGuard.catchUp = { if (QuietNight.endedUnsaid(it)) QuietNight.check(it!!, null) }
+        at(23, 30, day = 3)
+        QuietNight.check("w", null)
+        at(11, 0)
+        assertNotNull("still held at 11:00", NightGuard.refusalNow(setOf("auto_light"), "w"))
+        assertFalse(QuietNight.endedUnsaid("w"))
+        at(11, 1)
+        assertTrue(QuietNight.endedUnsaid("w"))
+        // The write is judged after the off line, not up to 2 minutes before it.
+        assertNull(NightGuard.refusalNow(setOf("auto_light", "light_duration"), "w"))
+        assertEquals("Quiet night: off at 11:01 (watch: 2 h after the night window), the night was not read, held settings go out [w]", lines.last())
+        assertFalse(QuietNight.endedUnsaid("w"))
+        // The 2-minute check after it says nothing more.
+        val before = lines.size
+        assertFalse(QuietNight.check("w", null).left)
+        assertEquals(before, lines.size)
+    }
+
     @Test fun upFromThePhonesSleepStopElseTheWindowsEnd() {
         at(3, 0)
         assertNull(QuietNight.wokeFrom("w"))

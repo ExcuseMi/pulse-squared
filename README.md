@@ -109,7 +109,8 @@ Permissions:
 While the watch shows a measurement or exercise screen, the app waits with reads, setting changes and time sync;
 notifications still go through.
 
-At night the app leaves the watch's sleep settings alone until the night is read, so the sleep record is not disturbed.
+At night the app leaves the watch's light, signal, sleep hours and heart rate settings alone until the night is read,
+so the sleep record is not disturbed.
 
 More: [Data and privacy](docs/FEATURES.md#data-and-privacy), [privacy policy](docs/privacy.md).
 

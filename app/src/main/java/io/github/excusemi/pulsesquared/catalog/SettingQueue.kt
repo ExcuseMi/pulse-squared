@@ -282,7 +282,14 @@ class SettingQueue(
     /** [keep] and [drop] read and write the waiting map as one: a change kept at the moment of a drop is not lost. */
     private val waitingLock = Any()
 
+    /**
+     * When each waiting change ("watch/id") was kept, on [SettingWrites.clock]; one kept before this run of the app has
+     * none (any write of it since is newer).
+     */
+    private val keptAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false) = synchronized(waitingLock) {
+        keptAt["$watch/$id"] = SettingWrites.clock()
         val all = of(watch)
         // The last value wins (and whose it is); what the watch had stays the one from before the first waiting change.
         set(watch, all + (id to Waiting(value, all[id]?.was ?: was, auto, atNight && !auto)))
@@ -422,7 +429,15 @@ class SettingQueue(
             val key = (s.source as? Source.Coded)?.key ?: s.id
             SettingWrites.awaitIdle(key)
             val out = SettingWrites.during(setOf(key)) {
-                runCatching { write(s, item.value) }.getOrElse { WriteOutcome.Failed(SettingReasons.WRITE_FAILED) }
+                // A newer write of it went out while this one waited (12-21: a routine's value at the quiet night's end,
+                // written while the held one waited for it): the waiting change is older and would undo it.
+                if (of(w)[s.id] != item || SettingWrites.writtenSince(w, s.id, keptAt["$w/${s.id}"] ?: Long.MIN_VALUE)) null
+                else runCatching { write(s, item.value) }.getOrElse { WriteOutcome.Failed(SettingReasons.WRITE_FAILED) }
+            }
+            if (out == null) {
+                synchronized(waitingLock) { if (of(w)[s.id] == item) drop(w, s.id) }
+                log("Settings: ${s.id} waiting change dropped, a newer write of it went out first${tag(w)}")
+                continue
             }
             // A newer change made meanwhile stays: it is the person's latest.
             val same = of(w)[s.id] == item

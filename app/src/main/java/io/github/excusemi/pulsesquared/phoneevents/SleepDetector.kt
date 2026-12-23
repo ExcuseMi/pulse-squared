@@ -37,7 +37,7 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  *   "sleeping" at most [SLEEP_MARGIN] over the resting rate ([DEFAULT_RESTING] when the watch gave none), "awake" more
  *   than [AWAKE_MARGIN] over it, in between it says nothing.
  * - Start: [ASLEEP_IN_A_ROW] asleep readings in a row, or one when the heart rate is sleeping (in the night window
- *   only when well inside the band, [notSure]). A heart rate that is not
+ *   only when clearly sleeping: at or under the resting rate or near the usual night's, [notSure]). A heart rate that is not
  *   sleeping holds the start back: the phone lying still on a table is no sleep. In the night window without a recent
  *   watch heart rate the phone alone needs more ([phoneAlone]): a person sitting still awake in the dark is no sleep.
  * - Stop: [AWAKE_IN_A_ROW] awake readings in a row over [AWAKE_SPAN_MS] (one low reading of a person dozing is no
@@ -96,6 +96,11 @@ class SleepDetector(
     private val post: (EventKind, Map<String, EventField>) -> Unit = { k, f -> PhoneFacts.post(k, f) },
 ) {
     private var inARow = 0
+    /**
+     * Asleep readings in a row whose heart rate (after [againstRead]) is in the sleep band; any other reading ends the
+     * run. [notSure] counts these: two asleep readings with only one heart rate in the band are no proof of sleep.
+     */
+    private var bandInARow = 0
     /** When the run of asleep readings [inARow] began; null: no run. */
     private var asleepFrom: Long? = null
     /** The rule that held the start back in this run of readings (its reason without numbers), logged once per rule; null: none. */
@@ -109,6 +114,7 @@ class SleepDetector(
     @Synchronized
     fun onActive() {
         inARow = 0
+        bandInARow = 0
         asleepFrom = null
         heldLogged = null
     }
@@ -124,8 +130,9 @@ class SleepDetector(
             heart = againstRead(r.atMs, heart, hr)
             awakeRun(null)
             // A reading from before the person's last activity (one handed late) says nothing of now.
-            if (r.atMs <= (lastActiveMs() ?: Long.MIN_VALUE)) { inARow = 0; asleepFrom = null; return }
+            if (r.atMs <= (lastActiveMs() ?: Long.MIN_VALUE)) { inARow = 0; bandInARow = 0; asleepFrom = null; return }
             inARow = if (asleepReading) inARow + 1 else 0
+            bandInARow = if (asleepReading && heart == Heart.SLEEPING) bandInARow + 1 else 0
             if (inARow == 1) asleepFrom = r.atMs
             if (inARow == 0) { heldLogged = null; asleepFrom = null }
             val enough = inARow >= ASLEEP_IN_A_ROW || (inARow >= 1 && heart == Heart.SLEEPING)
@@ -139,6 +146,7 @@ class SleepDetector(
                 }
                 val readings = inARow
                 inARow = 0
+                bandInARow = 0
                 asleepFrom = null
                 heldLogged = null
                 post(EventKind.SLEEP_STARTED, fields(r, hr) + (EventText.LOG to EventField(startLine(r, heart, hr, readings))))
@@ -169,6 +177,7 @@ class SleepDetector(
             }
             val run = if (heartAwake) null else awakeInARow to (r.atMs - (awakeFrom ?: r.atMs))
             inARow = 0
+            bandInARow = 0
             awakeRun(null)
             post(EventKind.SLEEP_STOPPED, fields(r, hr) + (EventText.LOG to EventField(stopLine(r, hr, heart, run))))
         }
@@ -199,6 +208,7 @@ class SleepDetector(
             return
         }
         inARow = 0
+        bandInARow = 0
         val minutes = (s.endMs - s.startMs) / 60_000
         post(EventKind.SLEEP_STOPPED, mapOf(
             EventText.LOG to EventField("Awake, slept ${minutes / 60} h ${"%02d".format(java.util.Locale.ROOT, minutes % 60)} (from: Android sleep segment, " +
@@ -277,16 +287,16 @@ class SleepDetector(
 
     /**
      * Why one asleep reading with a sleeping heart rate [hr] may not start asleep in the night window; null when it may.
-     * One reading starts it only when the heart rate is well inside the sleep band ([sure]); between that and the band's
-     * edge it takes [ASLEEP_IN_A_ROW] readings in a row: a person awake in bed at night can sit at the band's edge. Not
+     * One reading starts it only when the heart rate is clearly sleeping ([sure]); over that inside the band it takes
+     * [ASLEEP_IN_A_ROW] readings in a row each with its heart rate in the band ([bandInARow]): a person lying awake and still in bed sits at or just over the resting rate. Not
      * while the wake-up alarm goes on ([wakeUpGoesOn]): its "Still in bed?" keeps the rule it had.
      */
     private fun notSure(heart: Heart, hr: HeartRateNow?): String? {
-        if (heart != Heart.SLEEPING || hr == null || inARow >= ASLEEP_IN_A_ROW || sure(hr)) return null
+        if (heart != Heart.SLEEPING || hr == null || bandInARow >= ASLEEP_IN_A_ROW || sure(hr)) return null
         if (runCatching(wakeUpGoesOn).getOrNull() != null) return null
         val rest = hr.restingBpm ?: DEFAULT_RESTING
-        return "1 asleep reading with heart rate ${hr.bpm} bpm near the sleep band's edge (resting $rest, at most ${rest + SLEEP_MARGIN}): " +
-            "one reading starts asleep only at most ${rest + SURE_MARGIN}" + (hr.nightBpm?.let { " or the usual night's $it + $SURE_MARGIN" } ?: "") +
+        return "1 asleep reading with heart rate ${hr.bpm} bpm over the resting rate in the sleep band (resting $rest, at most ${rest + SLEEP_MARGIN}): " +
+            "one reading starts asleep only at most the resting rate $rest" + (hr.nightBpm?.let { " or the usual night's $it + $SURE_MARGIN" } ?: "") +
             ", otherwise it needs $ASLEEP_IN_A_ROW in a row"
     }
 
@@ -294,11 +304,19 @@ class SleepDetector(
      * Why the phone alone may not start asleep at [atMs] in the night window yet; null when it may. Without a recent
      * watch heart rate ([heart] unknown) a person sitting still awake in the dark looks the same to the phone as one
      * asleep: it needs [PHONE_ALONE_STILL_MIN] min without activity and [PHONE_ALONE_IN_A_ROW] asleep readings in a row
-     * over [PHONE_ALONE_SPAN_MS]. Not while the wake-up alarm goes on ([wakeUpGoesOn]): its "Still in bed?" keeps the
-     * rule it had.
+     * over [PHONE_ALONE_SPAN_MS]. A watch read at most [PHONE_ALONE_READ_MS] old with a heart rate over the sleep band
+     * holds it back: the person was awake then, and the phone lying still says nothing against it. Not while the wake-up
+     * alarm goes on ([wakeUpGoesOn]): its "Still in bed?" keeps the rule it had.
      */
     private fun phoneAlone(atMs: Long, heart: Heart): String? {
         if (heart != Heart.UNKNOWN || runCatching(wakeUpGoesOn).getOrNull() != null) return null
+        runCatching(lastRead).getOrNull()?.takeIf { atMs - it.atMs in 0..PHONE_ALONE_READ_MS }?.let { read ->
+            read.hr?.takeIf { heart(it) != Heart.SLEEPING }?.let { readHr ->
+                val rest = readHr.restingBpm ?: DEFAULT_RESTING
+                return "the watch's read at ${hm(read.atMs)} had ${readHr.bpm} bpm, over the sleep band (resting $rest, at most ${rest + SLEEP_MARGIN}): " +
+                    "in the night window the phone alone does not start asleep within ${PHONE_ALONE_READ_MS / 60_000} min of it"
+            }
+        }
         val rule = "in the night window the phone alone (no recent watch heart rate) needs $PHONE_ALONE_STILL_MIN min without phone use, steps or moving " +
             "and $PHONE_ALONE_IN_A_ROW asleep readings in a row over ${PHONE_ALONE_SPAN_MS / 60_000} min"
         lastActiveMs()?.let { active ->
@@ -335,7 +353,8 @@ class SleepDetector(
         // The heart rate that decided, not the last read's: the two cover different minutes.
         val hrText = if (heart == Heart.SLEEPING && hr != null) {
             val rest = hr.restingBpm ?: DEFAULT_RESTING
-            "watch heart rate ${hr.bpm} bpm sleeping${slotsText(hr)} (resting $rest, at most ${rest + SLEEP_MARGIN})"
+            "watch heart rate ${hr.bpm} bpm sleeping${slotsText(hr)} (resting $rest, at most ${rest + SLEEP_MARGIN})" +
+                (if (readings == 1) sureWhy(hr)?.let { ", one reading: $it" } ?: "" else "")
         } else "no recent watch heart rate"
         val count = if (readings == 1) "1 reading" else "$readings readings in a row"
         val read = runCatching(lastRead).getOrNull()?.let { w ->
@@ -407,13 +426,23 @@ class SleepDetector(
         const val STILL_MIN = 60L
         /** ...and this many while the wake-up alarm goes on ([wakeUpGoesOn]), as before. */
         const val WAKE_UP_STILL_MIN = 30L
-        /** In the night window one asleep reading starts asleep only at most this far over the resting rate or the usual night's ([sure]). */
+        /** In the night window one asleep reading starts asleep only at most this far over the usual night's ([sure]). */
         const val SURE_MARGIN = 5
 
-        /** The heart rate [hr] is well inside the sleep band: at most [SURE_MARGIN] over the resting rate or the usual night's. */
-        fun sure(hr: HeartRateNow): Boolean {
+        /**
+         * The heart rate [hr] is clearly sleeping: at or under the resting rate, or at most [SURE_MARGIN] over the usual
+         * night's. Just over the resting rate is no proof: a person lying awake and still sits there.
+         */
+        fun sure(hr: HeartRateNow): Boolean = sureWhy(hr) != null
+
+        /** Which rule makes [hr] sure ([sure]), for the log; null when none does. */
+        fun sureWhy(hr: HeartRateNow): String? {
             val rest = hr.restingBpm ?: DEFAULT_RESTING
-            return hr.bpm <= rest + SURE_MARGIN || hr.nightBpm?.let { hr.bpm <= it + SURE_MARGIN } == true
+            return when {
+                hr.bpm <= rest -> "at most the resting rate $rest"
+                hr.nightBpm?.let { hr.bpm <= it + SURE_MARGIN } == true -> "at most the usual night's ${hr.nightBpm} + $SURE_MARGIN"
+                else -> null
+            }
         }
         /** In the night window without a recent watch heart rate asleep needs this many minutes without activity ([phoneAlone])... */
         const val PHONE_ALONE_STILL_MIN = 40L
@@ -421,6 +450,8 @@ class SleepDetector(
         const val PHONE_ALONE_IN_A_ROW = 3
         /** ...the last at least this long after the first. */
         const val PHONE_ALONE_SPAN_MS = 20 * 60_000L
+        /** A watch read with a heart rate over the sleep band holds the phone alone back this long ([phoneAlone]). */
+        const val PHONE_ALONE_READ_MS = 30 * 60_000L
         /** In the morning, asleep this soon after an awake needs [ASLEEP_IN_A_ROW] readings. */
         const val AGAIN_MIN = 30L
         const val MORNING_FROM_MIN = 5 * 60

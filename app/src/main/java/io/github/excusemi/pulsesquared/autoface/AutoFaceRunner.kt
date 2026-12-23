@@ -342,7 +342,10 @@ object AutoFaceRunner {
 
     /** A health read was stored: today's values to the plan. */
     private suspend fun healthRead(context: Context) {
-        val v = HealthVariables.values(H5600Session.data ?: return)
+        val data = H5600Session.data ?: return
+        // One moment for the day check and the steps' stamp: the history's wait below can pass midnight.
+        val readAt = System.currentTimeMillis()
+        val v = HealthVariables.values(data, java.time.Instant.ofEpochMilli(readAt).atZone(ZoneId.systemDefault()).toLocalDate())
         fun n(k: String) = (v[k] as? Number)?.toLong()
         // Worn and taken off are read from the history: this read's heart rate and steps first, not the read's before.
         io.github.excusemi.pulsesquared.history.HistoryStore.settled()
@@ -357,6 +360,7 @@ object AutoFaceRunner {
             offWrist = AutoLightRunner.offWrist(context, caps, now) == true,
             hrAt = AutoLightRunner.lastHeartRate(context, caps, now),
             worn = worn,
+            stepsAt = readAt,
         ))
     }
 

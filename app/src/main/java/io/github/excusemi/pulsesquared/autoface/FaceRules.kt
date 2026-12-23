@@ -130,7 +130,8 @@ object FaceFacts {
                 val hadRecord = ThisNight.recordOf(s.sleepDate, now, zone)
                 s = s.copy(
                     wornAt = worn.wornAt, offAt = worn.offAt,
-                    steps = input.steps ?: s.steps, hr = input.hr ?: s.hr, stepGoal = input.stepGoal ?: s.stepGoal,
+                    steps = input.steps ?: s.steps, stepsAt = if (input.steps != null) input.stepsAt ?: input.at else s.stepsAt,
+                    hr = input.hr ?: s.hr, stepGoal = input.stepGoal ?: s.stepGoal,
                     sleepDate = input.sleepDate ?: s.sleepDate, sleepScore = input.sleepScore ?: s.sleepScore, sleepTotalMin = input.sleepTotalMin ?: s.sleepTotalMin,
                 )
                 // The first steps of the morning (05:00 to 11:00), not while driving: waking up. While asleep only a rise
@@ -197,11 +198,11 @@ object FaceFacts {
     fun nightWords(sleepDate: String?, sleepBefore: String?) = "$sleepDate ($sleepBefore at the last 05:00)"
 
     /** The whole state in one line, for the log (no place, no names). */
-    fun describe(st: AutoFaceState, watch: WatchFace, pending: Face?, now: Long): String {
+    fun describe(st: AutoFaceState, watch: WatchFace, pending: Face?, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
         val worn = (if (st.wornAt == 0L) "never" else "${(now - st.wornAt) / 60_000} min ago") +
             if (st.offAt != 0L && st.offAt >= st.wornAt) " (taken off, seen ${(now - st.offAt) / 60_000} min ago)" else ""
         return "driving ${st.driving}, asleep ${st.asleep}, near a tide port ${st.inTide}, woke up ${st.wokeUpAt != 0L}, heart rate high ${st.hrHighNow}, " +
-            "worn $worn, steps ${st.steps} of ${st.stepGoal}, heart rate ${st.hr} (${st.hrMode}), night ${nightWords(st.sleepDate, st.sleepBefore)}, " +
+            "worn $worn, steps ${st.stepsOn(now, zone) ?: "not read today"} of ${st.stepGoal}, heart rate ${st.hr} (${st.hrMode}), night ${nightWords(st.sleepDate, st.sleepBefore)}, " +
             "rule ${if (st.winnerRule < 0) "otherwise" else (st.winnerRule + 1).toString()} ${st.winner ?: "none yet"}, " +
             "watch ${watch.face}/${watch.item}, waiting face ${pending?.let { it.face + "/" + it.item.orEmpty() } ?: "none"}"
     }
@@ -214,7 +215,8 @@ object FaceFacts {
         driving = st.driving,
         wake = Wake(st.wokeUpAt.takeIf { it != 0L }),
         nightInMs = st.nightInAt.takeIf { it != 0L },
-        stepGoal = (st.steps ?: 0) >= (st.stepGoal ?: AutoFacePlan.DEFAULT_GOAL),
+        // Only steps read today count: after midnight yesterday's count is no goal reached until the first read.
+        stepGoal = (st.stepsOn(now, zone) ?: 0) >= (st.stepGoal ?: AutoFacePlan.DEFAULT_GOAL),
         nightRead = nightRead(st),
         hrHigh = st.hrHighNow,
         hrHighAt = st.hrHighAt.takeIf { it != 0L },

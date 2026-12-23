@@ -406,8 +406,11 @@ class AwakeSignsTest {
         read(at(22, 5))
         read(at(22, 15))
         assertTrue(lines.toString(), got.isEmpty() && lines.any { it.contains("(heart rate 98 bpm, resting 65)") })
-        // Over 20 minutes after the read: it says nothing of now.
+        // Over 20 minutes after the read it vetoes no more, but its heart rate over the sleep band still holds the phone
+        // alone back for 30 min.
         read(at(22, 25))
+        assertTrue(lines.toString(), got.isEmpty() && lines.any { it.contains("the watch's read at 22:00 had 98 bpm, over the sleep band") })
+        read(at(22, 31))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
@@ -487,10 +490,18 @@ class AwakeSignsTest {
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
-    /** In the night window the resting-level heart rate in the sleep band still starts asleep, from one reading, as before. */
-    @Test fun inTheNightTheRestingHeartRateStillStartsAsleep() {
+    /**
+     * In the night window a heart rate just over resting (74, resting 72) is how a person lying awake looks: one reading
+     * is held back, the second in a row starts asleep. At the resting rate one reading still starts it.
+     */
+    @Test fun inTheNightJustOverRestingNeedsTwoReadings() {
         window = listOf(NightGuard.Span(22 * 60, 9 * 60))
         read(at(23, 30), confidence = 90, hr = restingHr)
+        assertTrue(lines.toString(), got.isEmpty() && lines.any { it.startsWith("Sleep: asleep held back: 1 asleep reading with heart rate 74 bpm") })
+        read(at(23, 36), confidence = 90, hr = restingHr)
+        assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+        asleep = false; got.clear(); lines.clear(); detector.onActive()
+        read(at(0, 30, day = 7), confidence = 90, hr = HeartRateNow(72, restingBpm = 72, nightBpm = 57))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         assertTrue(lines.toString(), lines.none { it.startsWith("Sleep: asleep held back") })
     }
@@ -512,8 +523,11 @@ class AwakeSignsTest {
         })
         // A heart rate of 85 is never sleeping, whatever the read.
         assertEquals(SleepDetector.Heart.UNSURE, SleepDetector.heart(HeartRateNow(85, restingBpm = 70)))
-        // Past the read's 20 min the Sleep API decides again in the night window, and the line names the heart rate used.
+        // Past the read's 20 min the heart rate counts as sleeping again, but the readings before did not: at the
+        // band's edge one in-band reading is held back, the second in a row starts it, and the line names the heart rate used.
         read(at(22, 45), confidence = 93, hr = edge)
+        assertTrue(lines.toString(), got.isEmpty())
+        read(at(22, 51), confidence = 93, hr = edge)
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         assertTrue(lines.toString(), (got[0].second[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String)
             .contains("watch heart rate 80 bpm sleeping (2 slots) (resting 70, at most 80)"))
@@ -547,7 +561,7 @@ class AwakeSignsTest {
      */
     @Test fun insideTheWindowTheHeartRateProofIsNotAsked() {
         window = listOf(NightGuard.Span(22 * 60, 9 * 60))
-        read(at(22, 4), confidence = 93, hr = HeartRateNow(74, restingBpm = 72, nightBpm = 57))
+        read(at(22, 4), confidence = 93, hr = HeartRateNow(72, restingBpm = 72, nightBpm = 57))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         asleep = false; got.clear(); detector.onActive()
         read(at(23, 4, 7), confidence = 93)

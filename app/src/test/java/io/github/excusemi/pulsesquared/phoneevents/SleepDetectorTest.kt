@@ -39,10 +39,11 @@ class SleepDetectorTest {
     }
 
     @Test fun aSleepingHeartRateConfirmsAtOnce() {
-        read(80, HeartRateNow(58, restingBpm = 55))
+        // At night one reading needs the heart rate at or under resting: 58 over resting 55 would be held back.
+        read(80, HeartRateNow(54, restingBpm = 55))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         assertEquals(SleepDetector.BASIS_HEART_RATE, got[0].second[PhoneEventKinds.BASIS]?.value)
-        assertEquals(58L, got[0].second[PhoneEventKinds.HEART_RATE]?.value)
+        assertEquals(54L, got[0].second[PhoneEventKinds.HEART_RATE]?.value)
     }
 
     @Test fun aHeartRateThatIsNotSleepingHoldsTheStartBack() {
@@ -189,7 +190,7 @@ class SleepDetectorTest {
         var stopped: Long? = at(8, 26)
         val det = SleepDetector(asleepNow = { false }, lastStopMs = { stopped }, log = { lines += it }, zone = { zone },
             bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) }) { k, _ -> events += k }
-        val sleeping = HeartRateNow(56, restingBpm = 55)
+        val sleeping = HeartRateNow(54, restingBpm = 55)
         det.onReading(SleepReading(80, at(8, 32)), sleeping)
         assertTrue(events.isEmpty())
         assertTrue(lines.toString(), lines.single().startsWith("Sleep: asleep held back: awake 6 min ago in the morning"))
@@ -253,13 +254,48 @@ class SleepDetectorTest {
             "last watch read at 23:52: 0 steps, in the night window, night window 22:00 to 09:00)", events[0].second[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value)
     }
 
+    /**
+     * Made-up night: awake at the PC with the phone lying still, active 26:16 (02:16), the Sleep API sure of sleep from
+     * 26:30 every 7 min, no recent watch heart rate now. [read] is the watch's last read; returns the start lines and
+     * the log lines after the reading at 26:58 (42 min still, 5 readings over 28 min).
+     */
+    private fun phoneAloneNight(read: WatchRead): Pair<List<String>, List<String>> {
+        val lines = ArrayList<String>(); val starts = ArrayList<String>()
+        val det = SleepDetector(asleepNow = { starts.isNotEmpty() }, lastStopMs = { null }, zone = { java.time.ZoneOffset.UTC },
+            log = { lines += it }, lastActiveMs = { night(26, 16) }, bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            lastRead = { read }) { _, f -> starts += f[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String }
+        readEvery7(det, null, 26, 30, 26, 58)
+        return starts to lines
+    }
+
+    /** A 20 min old watch read at 97 bpm (resting 79), over the sleep band, holds the phone alone back. */
+    @Test fun aRecentWatchReadOverTheSleepBandHoldsThePhoneAloneBack() {
+        val (starts, lines) = phoneAloneNight(WatchRead(night(26, 38), steps = 0, hr = HeartRateNow(97, restingBpm = 79)))
+        assertTrue(starts.toString(), starts.isEmpty())
+        assertTrue(lines.toString(), "Sleep: asleep held back: the watch's read at 02:38 had 97 bpm, over the sleep band (resting 79, at most 89): " +
+            "in the night window the phone alone does not start asleep within 30 min of it" in lines)
+    }
+
+    /** A 20 min old watch read at or under resting does not hold the phone alone back. */
+    @Test fun aRecentWatchReadAtRestingDoesNotHoldThePhoneAloneBack() {
+        val (starts, _) = phoneAloneNight(WatchRead(night(26, 38), steps = 0, hr = HeartRateNow(79, restingBpm = 79)))
+        assertEquals(1, starts.size)
+    }
+
+    /** A watch read over the sleep band older than 30 min (02:20 at 02:58) no longer holds the phone alone back. */
+    @Test fun anOldWatchReadOverTheSleepBandDoesNotHoldThePhoneAloneBack() {
+        val (starts, _) = phoneAloneNight(WatchRead(night(26, 20), steps = 0, hr = HeartRateNow(97, restingBpm = 79)))
+        assertEquals(1, starts.size)
+        assertTrue(starts[0], "no recent watch heart rate, last activity 42 min ago" in starts[0])
+    }
+
     /** Made-up real night with the watch's heart rate at sleep level: asleep at once, as before. */
     @Test fun aSleepingWatchHeartRateInTheNightStillStartsAtOnce() {
         val events = ArrayList<EventKind>()
         val det = SleepDetector(asleepNow = { false }, lastStopMs = { null }, zone = { java.time.ZoneOffset.UTC },
             lastActiveMs = { night(28, 20) }, bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
             lastRead = { WatchRead(night(28, 33), steps = 0, hr = HeartRateNow(66, restingBpm = 64)) }) { k, _ -> events += k }
-        det.onReading(SleepReading(88, night(28, 35)), HeartRateNow(66, restingBpm = 64, slots = 8))
+        det.onReading(SleepReading(88, night(28, 35)), HeartRateNow(64, restingBpm = 64, slots = 8))
         assertEquals(listOf(EventKind.SLEEP_STARTED), events)
     }
 
@@ -335,24 +371,87 @@ class SleepDetectorTest {
         val edge = HeartRateNow(87, restingBpm = 77, nightBpm = 73, slots = 6, lowBpm = 84, highBpm = 90)
         det.onReading(SleepReading(88, night(27, 21)), edge)
         assertTrue(starts.isEmpty())
-        assertEquals(lines.toString(), listOf("Sleep: asleep held back: 1 asleep reading with heart rate 87 bpm near the sleep band's edge " +
-            "(resting 77, at most 87): one reading starts asleep only at most 82 or the usual night's 73 + 5, otherwise it needs 2 in a row"), lines)
+        assertEquals(lines.toString(), listOf("Sleep: asleep held back: 1 asleep reading with heart rate 87 bpm over the resting rate in the sleep band " +
+            "(resting 77, at most 87): one reading starts asleep only at most the resting rate 77 or the usual night's 73 + 5, otherwise it needs 2 in a row"), lines)
         det.onReading(SleepReading(90, night(27, 27), motion = 1, light = 2), edge)
         assertEquals(1, starts.size)
         assertTrue(starts[0], starts[0].startsWith("Asleep (from: Android sleep detection, confidence 90, motion 1, light 2, 2 readings in a row, " +
             "watch heart rate 87 bpm sleeping (6 slots, 84 to 90) (resting 77, at most 87)"))
     }
 
-    /** At night a heart rate well inside the band (77, resting 77) starts asleep on one reading, as before. */
-    @Test fun atNightOneReadingWellInsideTheBandStartsIt() {
+    /** At night a heart rate at or under resting (77, resting 77) starts asleep on one reading, and the line says why. */
+    @Test fun atNightOneReadingAtOrUnderRestingStartsIt() {
         val lines = ArrayList<String>(); val starts = ArrayList<String>()
         val det = detector(lines, starts, lastActive = night(1, 40))
-        det.onReading(SleepReading(88, night(28, 40)), HeartRateNow(77, restingBpm = 77, nightBpm = 73))
+        det.onReading(SleepReading(88, night(28, 40)), HeartRateNow(77, restingBpm = 77))
         assertEquals(1, starts.size)
-        // Near the usual night's (78, night 73) is sure as well, though over resting + 5 for a low resting rate.
+        assertTrue(starts[0], "1 reading, watch heart rate 77 bpm sleeping (resting 77, at most 87), one reading: at most the resting rate 77," in starts[0])
         val det2 = detector(lines, starts.also { it.clear() }, lastActive = night(1, 40))
-        det2.onReading(SleepReading(88, night(28, 40)), HeartRateNow(78, restingBpm = 70, nightBpm = 73))
+        det2.onReading(SleepReading(88, night(28, 40)), HeartRateNow(70, restingBpm = 77))
+        assertEquals("under resting", 1, starts.size)
+    }
+
+    /** At night a heart rate near the usual night's (78, night 73) starts asleep on one reading, though over resting 70. */
+    @Test fun atNightOneReadingNearTheUsualNightsStartsIt() {
+        val lines = ArrayList<String>(); val starts = ArrayList<String>()
+        val det = detector(lines, starts, lastActive = night(1, 40))
+        det.onReading(SleepReading(88, night(28, 40)), HeartRateNow(78, restingBpm = 70, nightBpm = 73))
         assertEquals(1, starts.size)
+        assertTrue(starts[0], "one reading: at most the usual night's 73 + 5," in starts[0])
+    }
+
+    /**
+     * Made-up night: lying awake and still in bed, heart rate 75 at resting 70 + 5 and no usual night's rate. One
+     * reading is no proof of sleep; the second in a row starts it.
+     */
+    @Test fun atNightOneReadingJustOverRestingIsHeldBack() {
+        val lines = ArrayList<String>(); val starts = ArrayList<String>()
+        val det = detector(lines, starts, lastActive = night(25, 30))
+        val hr = HeartRateNow(75, restingBpm = 70)
+        det.onReading(SleepReading(80, night(25, 37), motion = 4, light = 1), hr)
+        assertTrue(starts.toString(), starts.isEmpty())
+        assertEquals(lines.toString(), listOf("Sleep: asleep held back: 1 asleep reading with heart rate 75 bpm over the resting rate in the sleep band " +
+            "(resting 70, at most 80): one reading starts asleep only at most the resting rate 70, otherwise it needs 2 in a row"), lines)
+        det.onReading(SleepReading(85, night(25, 43)), hr)
+        assertEquals(1, starts.size)
+        assertTrue(starts[0], "2 readings in a row, watch heart rate 75 bpm sleeping (resting 70, at most 80), last activity" in starts[0])
+    }
+
+    /**
+     * Made-up night, resting 70, no usual night's rate: an asleep reading at 92 bpm (awake), then one at 74 (just over
+     * resting). Two asleep readings in a row, but only one with its heart rate in the band: held back.
+     */
+    @Test fun atNightAnAwakeHeartRateThenOneJustOverRestingIsHeldBack() {
+        val lines = ArrayList<String>(); val starts = ArrayList<String>()
+        val det = detector(lines, starts, lastActive = night(23, 0))
+        det.onReading(SleepReading(80, night(23, 30)), HeartRateNow(92, restingBpm = 70))
+        det.onReading(SleepReading(80, night(23, 40)), HeartRateNow(74, restingBpm = 70))
+        assertTrue(starts.toString(), starts.isEmpty())
+        assertEquals(lines.toString(), listOf("Sleep: asleep held back: 1 asleep reading with heart rate 74 bpm over the resting rate in the sleep band " +
+            "(resting 70, at most 80): one reading starts asleep only at most the resting rate 70, otherwise it needs 2 in a row"), lines)
+    }
+
+    /** Made-up night: two asleep readings in a row both just over resting (74, 76 at resting 70) start asleep. */
+    @Test fun atNightTwoInBandReadingsJustOverRestingStartIt() {
+        val lines = ArrayList<String>(); val starts = ArrayList<String>()
+        val det = detector(lines, starts, lastActive = night(23, 0))
+        det.onReading(SleepReading(80, night(23, 30)), HeartRateNow(74, restingBpm = 70))
+        assertTrue(starts.toString(), starts.isEmpty())
+        det.onReading(SleepReading(80, night(23, 40)), HeartRateNow(76, restingBpm = 70))
+        assertEquals(1, starts.size)
+        assertTrue(starts[0], "2 readings in a row, watch heart rate 76 bpm sleeping" in starts[0])
+    }
+
+    /** Made-up night: in band (74), out of band (85), in band (74), all asleep readings: the out-of-band one resets the count. */
+    @Test fun atNightAnOutOfBandReadingResetsTheInBandCount() {
+        val lines = ArrayList<String>(); val starts = ArrayList<String>()
+        val det = detector(lines, starts, lastActive = night(23, 0))
+        det.onReading(SleepReading(80, night(23, 30)), HeartRateNow(74, restingBpm = 70))
+        det.onReading(SleepReading(80, night(23, 40)), HeartRateNow(85, restingBpm = 70))
+        det.onReading(SleepReading(80, night(23, 50)), HeartRateNow(74, restingBpm = 70))
+        assertTrue(starts.toString(), starts.isEmpty())
+        det.onReading(SleepReading(80, night(24, 0)), HeartRateNow(74, restingBpm = 70))
+        assertEquals("the second in-band reading in a row starts it", 1, starts.size)
     }
 
     /** While the wake-up alarm's check goes on, the old rules hold: 30 min still by day, one reading at the band's edge at night. */

@@ -100,7 +100,10 @@ data class AutoFaceState(
     val wornAt: Long = 0,
     /** The value rules: when the history last said taken off (0 never); worn again only from a [wornAt] after it. */
     val offAt: Long = 0,
+    /** The watch's steps of the day they were read on ([stepsAt]): [stepsOn] gives them only on that local day. */
     val steps: Long? = null,
+    /** When [steps] were read (epoch ms), 0 not known (a state kept before this field): they count on no day. */
+    val stepsAt: Long = 0,
     val hr: Long? = null,
     val stepGoal: Long? = null,
     val sleepDate: String? = null,
@@ -130,7 +133,14 @@ data class AutoFaceState(
     val winner: String? = null,
     /** The value rules: which rule gave [winner] (-1: Otherwise). */
     val winnerRule: Int = -1,
-)
+) {
+    /** Today's steps at [now]: [steps] when read on the same local day, else null (yesterday's count is no step today). */
+    fun stepsOn(now: Long, zone: ZoneId): Long? {
+        if (steps == null || stepsAt == 0L) return null
+        val day = { ms: Long -> Instant.ofEpochMilli(ms).atZone(zone).toLocalDate() }
+        return steps.takeIf { day(stepsAt) == day(now) }
+    }
+}
 
 /** Why the face changes, for the Recent line. [bpm] for the heart rate reasons. */
 enum class Reason { NIGHT, ASLEEP, AWAKE, LAST_NIGHT, MORNING_OVER, NO_STEPS, EVENING, HR_HIGH, HR_BACK, HR_OLD, HR_NOT_MEASURED, HR_MEASURED, STEP_GOAL, DRIVING, DRIVE_OVER, TIDE_IN, TIDE_OUT, PIN_ENDED, AREA_IN, AREA_OUT }
@@ -149,6 +159,11 @@ sealed interface AutoFaceInput {
         val hrAt: Long = 0,
         /** The shared worn judgement after this read ([io.github.excusemi.pulsesquared.autolight.Worn]); null: worked out from the face's state. */
         val worn: io.github.excusemi.pulsesquared.autolight.WornMarks? = null,
+        /**
+         * When [steps] were taken as today's (the moment the read's day was checked, before the history settled);
+         * null: [at]. A read just before midnight handled just after it keeps its own day.
+         */
+        val stepsAt: Long? = null,
     ) : AutoFaceInput
     data class HrMode(override val at: Long, val mode: String) : AutoFaceInput
     /** [hrAt]: as for [Values], the newest trusted heart rate in the history (0: none lately). */

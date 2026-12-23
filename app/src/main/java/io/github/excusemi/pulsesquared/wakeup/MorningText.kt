@@ -17,12 +17,14 @@ object MorningText {
         fun first(w: MorningWhat) = m.steps.firstOrNull { it.what == w }
         val parts = mutableListOf<String>()
         val window = first(MorningWhat.WOKE_IN_WINDOW)
+        val before = first(MorningWhat.UP_BEFORE)
         val buzz = first(MorningWhat.BUZZED)
         val rang = first(MorningWhat.RANG)
         when {
             first(MorningWhat.SKIPPED_HOLIDAY) != null -> parts += r.getString(R.string.mornings_skipped_holiday)
             first(MorningWhat.SKIPPED_WEEKEND) != null -> parts += r.getString(R.string.mornings_skipped_weekend)
             window != null -> parts += r.getString(R.string.mornings_woke_window, t(window))
+            before != null && buzz == null && rang == null -> parts += r.getString(R.string.mornings_up_before)
             buzz != null -> {
                 parts += r.getString(R.string.mornings_rang_watch, t(buzz))
                 first(MorningWhat.PHONE_RANG)?.let { parts += r.getString(R.string.mornings_then_phone, t(it)) }
@@ -74,6 +76,7 @@ object MorningText {
         val r = context.resources
         return when (s.what) {
             MorningWhat.WOKE_IN_WINDOW -> r.getString(R.string.mornings_step_woke_window)
+            MorningWhat.UP_BEFORE -> r.getString(R.string.mornings_step_up_before)
             MorningWhat.BUZZED -> r.getString(R.string.mornings_step_buzzed)
             MorningWhat.RANG -> r.getString(R.string.mornings_step_rang)
             MorningWhat.PHONE_RANG -> r.getString(R.string.mornings_step_phone_rang)

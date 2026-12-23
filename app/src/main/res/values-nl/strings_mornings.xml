@@ -11,6 +11,7 @@
     <string name="mornings_rang_phone">Ging om %1$s op de telefoon</string>
     <string name="mornings_then_phone">daarna om %1$s op de telefoon</string>
     <string name="mornings_woke_window">Om %1$s gewekt door de slimme wekker van het horloge</string>
+    <string name="mornings_up_before">Niet nodig: op voor de wekker</string>
     <string name="mornings_skipped_weekend">Niet gegaan: weekend</string>
     <string name="mornings_skipped_holiday">Niet gegaan: vakantie</string>
     <string name="mornings_missed">Niet gegaan: de wekker kwam te laat</string>
@@ -47,6 +48,7 @@
     <string name="mornings_left_over">de app was intussen gestopt</string>
 
     <string name="mornings_step_woke_window">De slimme wekker van het horloge wekte je, de telefoon bleef stil</string>
+    <string name="mornings_step_up_before">Op voor de wekker, die niet nodig was en niet ging</string>
     <string name="mornings_step_buzzed">Het horloge trilde</string>
     <string name="mornings_step_rang">De telefoon ging</string>
     <string name="mornings_step_phone_rang">Niet wakker na het horloge: de telefoon ging af</string>

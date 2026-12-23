@@ -456,8 +456,8 @@ object WakeUpRuntime {
         override fun record(r: WakeUpRecord) {
             WakeUpStore(context).record(r)
             // The alarm's one result line; the morning's steps are noted before its record.
-            val on = runCatching { WakeResults.rangOn(WakeUpStore(context).mornings().firstOrNull { it.alarm.toEpochMilli() == r.alarm.toEpochMilli() }) }.getOrNull()
-            AppLog.log(LogSource.App, "Wake-up result: ${clock(context, r.alarm)} alarm, " + (on?.let { "rang on ${it.name.lowercase()}" } ?: "nothing rang") + (r.up?.let { ", awake at ${clock(context, it)}" } ?: ", no sign of being up"))
+            val morning = runCatching { WakeUpStore(context).mornings().firstOrNull { it.alarm.toEpochMilli() == r.alarm.toEpochMilli() } }.getOrNull()
+            AppLog.log(LogSource.App, "Wake-up result: " + WakeResults.line(clock(context, r.alarm), morning, r.up?.let { clock(context, it) }))
             // The morning's wake-up is done (also turned off without a sign of being up): readiness may go now.
             io.github.excusemi.pulsesquared.insights.InsightsRunner.trigger(context)
             val text = recordLine(context, r)

@@ -42,6 +42,12 @@ class MorningTextTest {
         assertEquals("Not rung: the alarm came too late", MorningText.line(context, Morning(alarm, listOf(s(31, MorningWhat.MISSED))), true, utc))
     }
 
+    @Test fun upBeforeTheAlarm() {
+        val m = Morning(alarm, listOf(s(-9, MorningWhat.UP_BEFORE), s(-9, MorningWhat.UP)))
+        assertEquals("Not needed: up before the alarm, up 07:51", MorningText.line(context, m, true, utc))
+        assertEquals("Up before the alarm, it was not needed and did not ring", MorningText.step(context, m.steps.first()))
+    }
+
     @Test @Config(qualifiers = "nl") fun inDutch() {
         assertEquals("Ging om 08:00 op het horloge, daarna om 08:05 op de telefoon, om 08:12 uitgezet door de knop vast te houden, zonder stoptaak, geen teken van opstaan",
             MorningText.line(context, today, true, utc))

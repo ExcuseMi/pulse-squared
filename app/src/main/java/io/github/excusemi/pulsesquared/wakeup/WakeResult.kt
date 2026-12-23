@@ -42,10 +42,24 @@ object WakeResults {
         }
     }
 
+    /** Up before the alarm and nothing rang ([MorningWhat.UP_BEFORE]): not needed, neither rung nor missed. Pure. */
+    fun notNeeded(m: Morning?): Boolean = rangOn(m) == null && m?.steps.orEmpty().any { it.what == MorningWhat.UP_BEFORE }
+
+    /** The result line of the morning [m] of the alarm at [alarm] (a clock time), [up]: when awake (a clock time). Pure. */
+    fun line(alarm: String, m: Morning?, up: String?): String {
+        val on = rangOn(m)
+        val awake = up?.let { ", awake at $it" } ?: ", no sign of being up"
+        return "$alarm alarm, " + when {
+            on != null -> "rang on ${on.name.lowercase()}$awake"
+            notNeeded(m) -> "not needed: up before it" + (up?.let { " at $it" } ?: "")
+            else -> "nothing rang$awake"
+        }
+    }
+
     /** Why the morning was missed ([MorningWhat.MISSED] or [MorningWhat.NOT_FIRED]); null: it rang, or no alarm. */
     fun missed(m: Morning): MorningWhat? = if (rangOn(m) != null) null else m.steps.firstOrNull { it.what in MISSES }?.what
 
-    /** The tally of the mornings of the last [DAYS] days whose time has come; skipped mornings are no alarm. */
+    /** The tally of the mornings of the last [DAYS] days whose time has come; skipped and not needed mornings are no alarm. */
     fun tally(mornings: List<Morning>, now: Instant): WakeTally {
         val kept = mornings.filter { it.alarm <= now && it.alarm > now - Duration.ofDays(DAYS) }
         val rang = kept.count { rangOn(it) != null }

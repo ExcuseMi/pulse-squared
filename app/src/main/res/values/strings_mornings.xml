@@ -13,6 +13,7 @@
     <string name="mornings_rang_phone">Rang %1$s on the phone</string>
     <string name="mornings_then_phone">then %1$s on the phone</string>
     <string name="mornings_woke_window">Woken %1$s by the watch\'s smart alarm</string>
+    <string name="mornings_up_before">Not needed: up before the alarm</string>
     <string name="mornings_skipped_weekend">Not rung: weekend</string>
     <string name="mornings_skipped_holiday">Not rung: holiday</string>
     <string name="mornings_missed">Not rung: the alarm came too late</string>
@@ -50,6 +51,7 @@
 
     <!-- The steps of a morning, each after its time -->
     <string name="mornings_step_woke_window">The watch\'s smart alarm woke you, the phone stayed quiet</string>
+    <string name="mornings_step_up_before">Up before the alarm, it was not needed and did not ring</string>
     <string name="mornings_step_buzzed">The watch buzzed</string>
     <string name="mornings_step_rang">The phone rang</string>
     <string name="mornings_step_phone_rang">Not awake after the watch: the phone rang loud</string>

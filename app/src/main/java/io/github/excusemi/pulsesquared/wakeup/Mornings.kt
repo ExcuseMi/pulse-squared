@@ -16,6 +16,11 @@ import java.time.ZonedDateTime
 enum class MorningWhat(val problem: Boolean = false) {
     /** A strong sign in the watch's window: its smart alarm woke you, the phone stayed quiet. */
     WOKE_IN_WINDOW,
+    /**
+     * Known up before the alarm in its window ([SignKind.AWAKE]: the phone saw you up already), nothing rang: the alarm
+     * was not needed. Neither rung nor missed.
+     */
+    UP_BEFORE,
     /** The time came: the watch buzzed. */
     BUZZED,
     /** The time came: the phone rang. */
@@ -85,7 +90,9 @@ object Mornings {
         fun add(what: MorningWhat, count: Int = 0, time: Instant = at) { out += MorningStep(time, what, count) }
         step.missed?.let { add(MorningWhat.MISSED) }
         if (event == WakeEvent.Expire && n != o) add(MorningWhat.LEFT_OVER)
-        if (o is WakeState.Early && (n is WakeState.Checking && n.byWatch || n is WakeState.AwakeCheck)) add(MorningWhat.WOKE_IN_WINDOW)
+        // Two kinds of sign in the window: the watch's smart alarm woke you. Known awake on its own (up already): no ring.
+        if (o is WakeState.Early && (n is WakeState.Checking && n.byWatch || n is WakeState.AwakeCheck))
+            add(if ((event as? WakeEvent.Sign)?.kind == SignKind.AWAKE) MorningWhat.UP_BEFORE else MorningWhat.WOKE_IN_WINDOW)
         if (n is WakeState.Buzzing && (o !is WakeState.Buzzing || o.since != n.since)) add(MorningWhat.BUZZED)
         if (n is WakeState.Ringing && (o !is WakeState.Ringing || o.alarm != n.alarm || o.stillInBed != n.stillInBed || (o.since != n.since && o.stretch == n.stretch))) add(when {
             n.stillInBed -> MorningWhat.STILL_IN_BED

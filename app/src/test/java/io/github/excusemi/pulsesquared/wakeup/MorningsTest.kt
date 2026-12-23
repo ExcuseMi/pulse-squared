@@ -35,8 +35,8 @@ class MorningsTest {
         override fun save(w: Wake) { kept = WakeCodec.encode(w) }
     }
 
-    private fun controller(watch: Boolean, snoozes: Int = 1, proof: () -> WakeUpProof = { WakeUpProof.Steps(20) }) =
-        WakeUpController(port, memory, { WakeUpMachine(snoozes, watchFirst = true, watchConnected = watch, newProof = proof) }, { now })
+    private fun controller(watch: Boolean, snoozes: Int = 1, awakeCheck: Boolean = false, proof: () -> WakeUpProof = { WakeUpProof.Steps(20) }) =
+        WakeUpController(port, memory, { WakeUpMachine(snoozes, watchFirst = true, watchConnected = watch, awakeCheck = awakeCheck, newProof = proof) }, { now })
 
     private fun at(min: Long, sec: Long = 0) { now = alarm + Duration.ofMinutes(min).plusSeconds(sec) }
     private fun whats() = noted.map { it.second.what }
@@ -72,6 +72,37 @@ class MorningsTest {
         at(2 + WakeUpMachine.CHECK.toMinutes()); c.handle(WakeEvent.Tick)
         assertEquals(listOf(MorningWhat.BUZZED, MorningWhat.STOPPED_WATCH, MorningWhat.UP), whats())
         assertEquals(alarm + Duration.ofMinutes(2), noted.last().second.at)
+    }
+
+    /** Known up already in the window (the phone saw it), with or without the awake check: not needed, no watch ring. */
+    @Test fun upAlreadyInTheWindowIsNotAWatchRing() {
+        for (check in listOf(true, false)) {
+            noted.clear(); memory.kept = null
+            val c = controller(watch = true, awakeCheck = check)
+            at(-30); c.handle(WakeEvent.Window(alarm))
+            at(-9); c.handle(WakeEvent.Sign(strong = true, what = "up already", kind = SignKind.AWAKE))
+            val m = Morning(alarm, noted.map { it.second })
+            assertEquals(MorningWhat.UP_BEFORE, whats().first())
+            assertTrue(MorningWhat.WOKE_IN_WINDOW !in whats())
+            assertEquals(null, WakeResults.rangOn(m))
+            assertTrue(WakeResults.notNeeded(m))
+            assertEquals(null, WakeResults.missed(m))
+        }
+    }
+
+    /** Two kinds of sign in the window: the watch's smart alarm woke you, still a watch ring, also with the awake check. */
+    @Test fun twoSignsInTheWindowStayAWatchRing() {
+        for (check in listOf(true, false)) {
+            noted.clear(); memory.kept = null
+            val c = controller(watch = true, awakeCheck = check)
+            at(-30); c.handle(WakeEvent.Window(alarm))
+            at(-9); c.handle(WakeEvent.Sign(strong = true, watchButton = true, kind = SignKind.WATCH_BUTTON))
+            at(-8); c.handle(WakeEvent.Sign(strong = true, kind = SignKind.PHONE_STEPS))
+            val m = Morning(alarm, noted.map { it.second })
+            assertEquals(MorningWhat.WOKE_IN_WINDOW, whats().first())
+            assertEquals(RangOn.WATCH, WakeResults.rangOn(m))
+            assertTrue(!WakeResults.notNeeded(m))
+        }
     }
 
     @Test fun aRepeatedEventAddsNothing() {

@@ -130,6 +130,7 @@ class WakeResultTest {
             m(4, MorningWhat.SKIPPED_WEEKEND),
             m(5, MorningWhat.NOT_FIRED),
             m(6, MorningWhat.WOKE_IN_WINDOW, MorningWhat.UP),
+            m(7, MorningWhat.UP_BEFORE, MorningWhat.UP),
             m(31, MorningWhat.MISSED),
             Morning(now.plus(Duration.ofHours(18)), listOf(MorningStep(now, MorningWhat.NOT_WRITTEN))),
         )
@@ -140,5 +141,12 @@ class WakeResultTest {
         assertEquals(RangOn.WATCH, WakeResults.rangOn(mornings[0]))
         assertEquals(RangOn.BOTH, WakeResults.rangOn(mornings[1]))
         assertEquals(RangOn.PHONE, WakeResults.rangOn(mornings[2]))
+        // Up before the alarm, nothing rang: neither rung nor missed.
+        assertEquals(null, WakeResults.rangOn(mornings[7]))
+        assertTrue(WakeResults.notNeeded(mornings[7]))
+        assertEquals(null, WakeResults.missed(mornings[7]))
+        assertEquals("11:00 alarm, not needed: up before it at 10:51", WakeResults.line("11:00", mornings[7], "10:51"))
+        assertEquals("11:00 alarm, rang on watch, awake at 10:51", WakeResults.line("11:00", mornings[6], "10:51"))
+        assertEquals("11:00 alarm, nothing rang, no sign of being up", WakeResults.line("11:00", null, null))
     }
 }

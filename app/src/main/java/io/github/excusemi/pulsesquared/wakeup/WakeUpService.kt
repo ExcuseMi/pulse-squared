@@ -349,17 +349,22 @@ class WakeUpService : Service() {
         return WakeSigns.heartRose(base, now)
     }
 
+    private var windowSteps = WindowSteps()
+
+    /** Whether the phone's steps are a sign now: in the window only from enough of them ([WindowSteps]), else at once. */
+    private fun windowed(enough: (WindowSteps) -> Boolean): Boolean = controller.state.value !is WakeState.Early || enough(windowSteps)
+
     private fun listenSigns() {
-        if (controller.state.value is WakeState.Early) { heartBase = null; heartLogged = false }
+        if (controller.state.value is WakeState.Early) { heartBase = null; heartLogged = false; windowSteps = WindowSteps() }
         var baseline: Float? = null
         register(Sensor.TYPE_STEP_COUNTER) { e ->
             val total = e.values.firstOrNull() ?: return@register
             val before = baseline
             baseline = total
-            if (before != null && total > before) sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS)
+            if (before != null && total > before && windowed { it.counter(SystemClock.elapsedRealtime(), (total - before).toLong()) }) sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS)
         }
-        // The total can come late or in batches; a single step from the detector is a sign at once.
-        register(Sensor.TYPE_STEP_DETECTOR) { _ -> sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS) }
+        // The total can come late or in batches; a single step from the detector is a sign at once (not in the window).
+        register(Sensor.TYPE_STEP_DETECTOR) { _ -> if (windowed { it.detector(SystemClock.elapsedRealtime()) }) sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_SCREEN_OFF) { PageHold.current.screenOff(); return }
@@ -416,12 +421,12 @@ class WakeUpService : Service() {
     }
 
     /**
-     * In the window: up already as for skipping the alarm ([WakeUpRuntime.upSince]: the phone saw the wake-up, and the
+     * In the window: up already as for skipping the alarm ([WakeUpRuntime.upInWindow]: the phone saw the wake-up, and the
      * night is read or there was activity since), also from before the window opened. Known awake, up on its own.
      */
     private fun upAlready() {
-        if (controller.state.value !is WakeState.Early) return
-        val woke = runCatching { WakeUpRuntime.upSince(this) }.getOrNull() ?: return
+        val early = controller.state.value as? WakeState.Early ?: return
+        val woke = runCatching { WakeUpRuntime.upInWindow(this, early.alarm) }.getOrNull() ?: return
         sign(strong = true, what = WakeSigns.upWhat(WakeUpRuntime.clock(this, woke)), kind = SignKind.AWAKE, now = true)
     }
 

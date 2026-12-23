@@ -1,7 +1,12 @@
 package io.github.excusemi.pulsesquared.wakeup
 
+import io.github.excusemi.pulsesquared.phoneevents.AwakeSigns
+import io.github.excusemi.pulsesquared.phoneevents.SleepDetector
+import io.github.excusemi.pulsesquared.utils.NightGuard
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
@@ -21,7 +26,7 @@ sealed interface SkipStep {
 
 /**
  * The wake-up alarm when you are up already. Once the phone says you are awake before the alarm's window opens, and
- * either the night has ended (read, or its quiet night over) or you were active again [ACTIVE_AFTER] after waking,
+ * either the night's record was read ([nightReadAt]) after a wake-up known from more than the phone ([strongWake]) or you were active again [ACTIVE_AFTER] after waking,
  * that morning's alarm is skipped, on the phone and as the watch's backup. Seen asleep again for [ASLEEP_AGAIN] before
  * the alarm's time, with no activity since, it is back on and rings as set (and stays on that morning). An alarm with
  * "Also when I'm already up" ([WakeOccurrence.alsoWhenUp]) always rings. Pure.
@@ -40,8 +45,8 @@ object AlarmSkip {
 
     /**
      * Whether you are up for the morning at [now]: today (the phone's [zone]) the phone saw you wake ([wokeAt]), it does
-     * not say asleep now ([asleepSince] null), and the night ended ([nightOverAt]) or the last activity ([activeAt])
-     * came [ACTIVE_AFTER] after the wake-up and within [ACTIVE_LATELY].
+     * not say asleep now ([asleepSince] null), and the night's record was read ([nightOverAt], from [nightReadAt], only
+     * with a [strongWake]) or the last activity ([activeAt], of its own: not the use of the phone that woke you) came [ACTIVE_AFTER] after the wake-up and within [ACTIVE_LATELY].
      */
     fun up(now: Instant, nightOverAt: Instant?, wokeAt: Instant?, asleepSince: Instant?, zone: ZoneId, activeAt: Instant? = null): Boolean {
         if (asleepSince != null && !asleepSince.isAfter(now)) return false
@@ -54,18 +59,43 @@ object AlarmSkip {
     }
 
     /**
+     * When this night's record was read, the one proof that the night is over; null: not read. A quiet night that ended
+     * by the phone's wake-up (AWAKE) is that same wake-up again and one that ended by time (LATE) says nothing of the
+     * person, so then only a record read of that night counts. [over]: the watch's last quiet night that is over, not of
+     * [today]: this night's still holds. [read]: the last record read; [nightStart]: when this night's window started.
+     */
+    fun nightReadAt(over: NightGuard.Over?, read: NightGuard.NightRead?, nightStart: LocalDateTime?, today: LocalDate): LocalDateTime? = when {
+        over != null && over.at.toLocalDate() != today -> null
+        over?.by == NightGuard.OverBy.READ -> over.at
+        nightStart == null -> null
+        else -> read?.takeIf { it.of(nightStart) }?.at
+    }
+
+    /**
+     * The wake-up came from more than the phone in use (its [basis] on the SLEEP_STOPPED): steps on the watch, a watch
+     * button or the end of the Sleep API's night segment. Only then a read night completes the proof of being up. The
+     * phone used once never does, and a basis that is not known counts as that.
+     */
+    fun strongWake(basis: String?): Boolean =
+        basis == AwakeSigns.BASIS_WATCH_STEPS || basis == AwakeSigns.BASIS_WATCH_BUTTON || basis == SleepDetector.BASIS_SEGMENT
+
+    /** A skipped alarm of [marks] is still ahead at [now]: seen asleep again, it comes back on. */
+    fun ahead(marks: List<SkipMark>, now: Instant): Boolean = marks.any { it.skipped && now.isBefore(it.alarm) }
+
+    /**
      * One look at [now]. [next]: the next wake-up not skipped; [marks]: those kept. First a skipped alarm whose time has
      * not come and you were asleep again since you were up, for [ASLEEP_AGAIN] with no activity ([activeAt]) since:
      * back on. Else the next alarm, when you are up ([up]) on its day, its window has not opened and you woke within
-     * [UP_WITHIN] before it: skipped.
+     * [UP_WITHIN] before it: skipped. [upActiveAt]: the activity that counts for [up]; [activeAt] is any, also a phone left lit.
      */
-    fun step(now: Instant, next: WakeOccurrence?, marks: List<SkipMark>, nightOverAt: Instant?, wokeAt: Instant?, asleepSince: Instant?, zone: ZoneId, activeAt: Instant? = null): SkipStep {
+    fun step(now: Instant, next: WakeOccurrence?, marks: List<SkipMark>, nightOverAt: Instant?, wokeAt: Instant?, asleepSince: Instant?, zone: ZoneId, activeAt: Instant? = null,
+        upActiveAt: Instant? = activeAt): SkipStep {
         val asleepLong = asleepSince != null && Duration.between(asleepSince, now) >= ASLEEP_AGAIN && (activeAt == null || activeAt.isBefore(asleepSince))
         if (asleepLong) marks.firstOrNull { it.skipped && now.isBefore(it.alarm) && asleepSince!!.isAfter(it.upAt) }
             ?.let { return SkipStep.BackOn(it.alarm, asleepSince!!) }
         val n = next ?: return SkipStep.None
         if (n.alsoWhenUp || marks.any { it.alarm == n.instant }) return SkipStep.None
-        if (!now.isBefore(n.windowStart) || !up(now, nightOverAt, wokeAt, asleepSince, zone, activeAt)) return SkipStep.None
+        if (!now.isBefore(n.windowStart) || !up(now, nightOverAt, wokeAt, asleepSince, zone, upActiveAt)) return SkipStep.None
         if (n.at.withZoneSameInstant(zone).toLocalDate() != now.atZone(zone).toLocalDate()) return SkipStep.None
         val woke = wokeAt!!
         if (Duration.between(woke, n.instant) > UP_WITHIN) return SkipStep.None

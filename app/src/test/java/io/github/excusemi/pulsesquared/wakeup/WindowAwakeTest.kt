@@ -43,6 +43,7 @@ class WindowAwakeTest {
         assertEquals(SignKind.PHONE_USE, WakeSigns.awakeKind(AwakeSigns.BASIS_PHONE_USED))
         assertEquals(SignKind.AWAKE, WakeSigns.awakeKind(AwakeSigns.BASIS_NIGHT_READ))
         assertEquals(SignKind.AWAKE, WakeSigns.awakeKind(SleepDetector.BASIS_SEGMENT))
+        assertEquals("not known: as the phone used", SignKind.PHONE_USE, WakeSigns.awakeKind(null))
         val wm = WakeUpMachine(snoozes = 1, watchFirst = true) { proof }
         val early = wm.window(Wake(), alarm, min(-30)).wake
         val used = wm.sign(early, min(-25), strong = true, kind = WakeSigns.awakeKind(AwakeSigns.BASIS_PHONE_USED)).wake

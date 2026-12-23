@@ -248,8 +248,17 @@ class WakeUpStore(context: Context) {
 
     fun markAwakeCheck(alarm: Instant, on: Boolean) = mark("awake_check_for", alarm, on)
 
-    private fun mark(key: String, alarm: Instant, on: Boolean) {
-        val row = "${alarm.toEpochMilli()}:${if (on) 1 else 0}"
+    /** What the wake-up at [alarm] was planned from, kept like [heavyFor]; null: not known. */
+    fun plannedFrom(alarm: Instant): PlannedFrom? = prefs.getString("planned_from", null).orEmpty().split(';')
+        .firstOrNull { it.startsWith("${alarm.toEpochMilli()}:") }?.substringAfter(':')?.split('|', limit = 3)
+        ?.takeIf { it.size == 3 }?.let { (zone, watch, id) -> PlannedFrom(zone, watch, id) }
+
+    fun markPlannedFrom(alarm: Instant, from: PlannedFrom) = mark("planned_from", alarm, "${from.zone}|${from.watch}|${from.alarmId}")
+
+    private fun mark(key: String, alarm: Instant, on: Boolean) = mark(key, alarm, if (on) "1" else "0")
+
+    private fun mark(key: String, alarm: Instant, value: String) {
+        val row = "${alarm.toEpochMilli()}:$value"
         val kept = prefs.getString(key, null).orEmpty().split(';').filter { it.isNotBlank() && !it.startsWith("${alarm.toEpochMilli()}:") }
         prefs.edit().putString(key, (kept.takeLast(3) + row).joinToString(";")).commit()
     }

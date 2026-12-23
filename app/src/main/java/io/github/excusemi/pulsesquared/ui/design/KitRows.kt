@@ -20,6 +20,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,6 +69,21 @@ fun LabelAction(text: String, onClick: () -> Unit, selected: Boolean = true) {
     )
 }
 
+/** [value] on one line, smaller only where it does not fit its place (a large font size in a narrow tile): never cut. */
+@Composable
+private fun WholeNumber(value: String, style: TextStyle, color: Color) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var scale by remember(value, style, configuration, density) { mutableFloatStateOf(1f) }
+    Text(value, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), color = color, maxLines = 1, onTextLayout = { l ->
+        val whole = l.getLineEnd(0, visibleEnd = true) >= value.trimEnd().length && l.getLineRight(0) <= l.size.width + 1f
+        // Again when one step is not enough: a font size does not grow evenly at the largest settings.
+        if (!whole && scale > MIN_NUMBER_SCALE) scale *= (l.layoutInput.constraints.maxWidth / l.multiParagraph.maxIntrinsicWidth).coerceIn(0.5f, 0.95f)
+    })
+}
+
+private const val MIN_NUMBER_SCALE = 0.2f
+
 /** A number with its unit: the number in the text ink ([color] only for a warning tone), the unit muted. */
 @Composable
 fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorScheme.onSurface, style: TextStyle = SwType.big, modifier: Modifier = Modifier,
@@ -72,7 +91,7 @@ fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorS
     mark: Boolean = true) {
     // The unit goes under the value where both do not fit on one line ("stappen" on a small phone), never cut.
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.Bottom) {
-        Text(value, style = style, color = color, maxLines = 1)
+        WholeNumber(value, style, color)
         if (unit.isNotEmpty()) {
             Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 modifier = Modifier.padding(bottom = 3.dp))

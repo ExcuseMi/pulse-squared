@@ -282,6 +282,25 @@ constructor(
     /** The pairing started on the page ended without its watch (cancelled, failed, timed out, the page left). */
     fun pairingEnded() = pairingReports.ended()
 
+    /**
+     * The bond of a watch paired on the page, followed until it ends. This view model is the activity's
+     * (AppNavigationHost), so it stays when the pairing opens the watch's screens and the page goes.
+     */
+    val bond = io.github.excusemi.pulsesquared.pairing.PairingBond(
+        appContext, viewModelScope,
+        onBonded = { device -> if (bondCounts()) paired(device, fromBond = true) },
+        onEnded = { pairingEnded(); WatchList.pairingEnded() },
+        onNotMade = { address, why -> bondNotMade(appContext, address, why) },
+    )
+
+    /** The chooser's answer or the bond broadcast ([fromBond]) reports [device]. */
+    @SuppressLint("MissingPermission")
+    fun paired(device: BluetoothDevice, fromBond: Boolean) {
+        if (!fromBond) bond.cancelTimeout()
+        Timber.i("Pairing success detected: ${io.github.excusemi.pulsesquared.pairing.CompanionDeviceHelper.createDeviceLog(device)}")
+        onPaired(device.address, device.name ?: "", fromBond)
+    }
+
     /** Whether a bond broadcast is this page's pairing ([io.github.excusemi.pulsesquared.pairing.PairingReports.bondCounts]). */
     fun bondCounts(): Boolean = pairingReports.bondCounts()
 
@@ -384,6 +403,7 @@ constructor(
     private val joining: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     override fun onCleared() {
+        bond.stop()
         // The page went: no answer comes for its question, a waiting answer is dropped; the plugins may hear of the watch.
         (joining + listOfNotNull(_rePair.value?.newAddress)).forEach { RePairHold.release(it) }
         joining.clear()

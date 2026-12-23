@@ -77,8 +77,18 @@ class PhoneCallPolicyTest {
         val a = CallAlerts()
         val key = "0|$dialer|7|null|10"
         assertEquals(CallAlerts.Step.RING, a.posted(key, CallState.RINGING))
-        a.removed(key)
+        assertEquals(true, a.removed(key))
+        assertEquals("over already", false, a.removed(key))
         assertEquals(CallAlerts.Step.RING, a.posted(key, CallState.RINGING))
+    }
+
+    /** The listener's wiring: every end of a call takes it off the watch and forgets its forward, in order with the forwards. */
+    @Test fun theListenerTakesEveryEndedCallOffTheWatch() {
+        val service = java.io.File("src/main/java/io/github/excusemi/pulsesquared/services/NotificationMonitorService.kt").readText()
+        val connected = service.substringAfter("override fun onListenerConnected() {").substringBefore("\n    }\n")
+        assertEquals("missed while unbound", true, connected.indexOf("offTheWatch(key, call = true)") > connected.indexOf("CallAlerts.shared.retain(it)"))
+        val off = service.substringAfter("private fun offTheWatch(").substringBefore("\n    }\n")
+        assertEquals("in the routines' queue", true, off.indexOf("AppSteps.callEnded(key)") > off.indexOf("LiveRoutines.submit("))
     }
 
     @Test fun missedRemovalsNeverFillItUp() {
@@ -126,7 +136,9 @@ class PhoneCallPolicyTest {
         val still = "0|$dialer|8|null|10"
         a.posted(gone, CallState.RINGING)
         a.posted(still, CallState.RINGING)
-        a.retain(setOf(still, "0|com.example.chat|1|null|10"))
+        assertEquals("the ended call comes off the watch", listOf(gone), a.retain(setOf(still, "0|com.example.chat|1|null|10")))
+        assertEquals("once", emptyList<String>(), a.retain(setOf(still)))
+        assertEquals("its send still on its way is not sent", true, a.isOver(gone))
         // The key whose removal was missed rings again; the one still in the status bar is still ringing.
         assertEquals(CallAlerts.Step.RING, a.posted(gone, CallState.RINGING))
         assertEquals(CallAlerts.Step.STILL_RINGING, a.posted(still, CallState.RINGING))

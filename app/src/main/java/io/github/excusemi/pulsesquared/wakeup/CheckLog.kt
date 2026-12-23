@@ -34,6 +34,9 @@ object CheckLog {
         val a = WakeUpMachine.ANSWER.toMinutes()
         val what = (event as? WakeEvent.Sign)?.what?.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
         return when {
+            event is WakeEvent.Unplanned && old is WakeState.Early && old != new ->
+                "Wake-up: the window of the ${clock(old.alarm)} alarm closed: it was turned off or moved, it does not ring" +
+                    if (new is WakeState.Early) "; the window of the ${clock(new.alarm)} alarm is open" else ""
             n != null && o == null && !old.inAwakeHour -> if (old is WakeState.Early)
                 "Wake-up: awake check until ${clock(n.until)}: no sign of being up for $q min asks \"Are you awake?\", no answer in $a min rings again"
                 // The stop itself (held, the watch button, the proof) is no awake sign: the check asks after the quiet stretch.

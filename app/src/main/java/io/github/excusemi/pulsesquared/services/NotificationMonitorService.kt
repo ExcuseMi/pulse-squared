@@ -64,9 +64,14 @@ class NotificationMonitorService : NotificationListenerService() {
         isBound = true
         running = this
         Timber.i("Notification listener service connected")
-        // A call that ended while the listener was not bound: its removal was missed, its key must ring again later.
-        runCatching { activeNotifications?.map { it.key }?.toSet() }.getOrNull()
+        // A call that ended (or was answered) while the listener was not bound: its end was missed. Off the watch now, and
+        // its key must ring again later.
+        runCatching { activeNotifications?.filter { callStateOf(it) != io.github.excusemi.pulsesquared.notifications.CallState.NOT_RINGING }?.map { it.key }?.toSet() }.getOrNull()
             ?.let { io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.retain(it) }
+            ?.forEach { key ->
+                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call ended while the notification listener was away: off the watch")
+                offTheWatch(key, call = true)
+            }
     }
 
     override fun onListenerDisconnected() {
@@ -103,7 +108,7 @@ class NotificationMonitorService : NotificationListenerService() {
             }
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.ANSWERED -> {
                 io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call no longer ringing (${getAppName(pkg)}): off the watch")
-                offTheWatch(sbn.key)
+                offTheWatch(sbn.key, call = true)
             }
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.NONE -> Unit
         }
@@ -170,16 +175,17 @@ class NotificationMonitorService : NotificationListenerService() {
 
     /** Gone from the phone (read, dismissed, cancelled): off the watch's list too, as the watch's own app does. */
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.removed(sbn.key)
-        offTheWatch(sbn.key)
+        offTheWatch(sbn.key, call = io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.removed(sbn.key))
     }
 
-    /** The notification [key] is gone (or a call no longer rings): off every watch, its routines' occurrence ended. */
-    private fun offTheWatch(key: String) {
+    /** The notification [key] is gone (or a [call] no longer rings): off every watch, its routines' occurrence ended. */
+    private fun offTheWatch(key: String, call: Boolean) {
         // A dismissal works whatever the routines are now: straight to the mirror layer.
         io.github.excusemi.pulsesquared.notifications.WatchNotifications.removedOnPhone(key)
         io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(key)
         io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification removed") {
+            // In the line behind its forward and before the next call's.
+            if (call) io.github.excusemi.pulsesquared.routine.live.AppSteps.callEnded(key)
             io.github.excusemi.pulsesquared.routine.live.LiveRoutines.end(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION, key)
         }
     }

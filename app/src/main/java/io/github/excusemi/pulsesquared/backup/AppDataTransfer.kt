@@ -163,7 +163,7 @@ object AppDataTransfer {
      * secret; per file the keys left out (this phone's moment: the alarm's running state, what to put back after it).
      */
     val EXPORT_PREFS: Map<String, Set<String>> = mapOf(
-        "wake_up" to setOf("state", "awake", "hr_restore", "heavy_for", "awake_check_for", "planned"),
+        "wake_up" to setOf("state", "awake", "hr_restore", "heavy_for", "awake_check_for", "planned_from", "planned"),
         ZONES_PREFS to emptySet(),
         "insights" to setOf(io.github.excusemi.pulsesquared.insights.InsightLog.READINESS_KEY, io.github.excusemi.pulsesquared.insights.InsightLog.WEEK_KEY),
         "app_language" to emptySet(),

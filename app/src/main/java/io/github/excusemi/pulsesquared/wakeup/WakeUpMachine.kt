@@ -193,6 +193,15 @@ class WakeUpMachine(
     }
 
     /**
+     * [alarm] is no longer planned by the person's settings: its early window closes without counting as rung, as long
+     * as its time has not come; any other state stays. Then the window of [next] opens, if given.
+     */
+    fun unplanned(w: Wake, alarm: Instant, next: WakeEvent.Window?, at: Instant): Step {
+        val closed = if (w.state is WakeState.Early && w.state.alarm == alarm && at < alarm) w.copy(state = WakeState.Idle) else w
+        return if (next == null) Step(closed) else window(closed, next.alarm, at, next.phone)
+    }
+
+    /**
      * Stopped on the watch's buttons or the phone while the watch buzzes: the check after it watches for a strong sign
      * of being up; back asleep, "Still in bed?" rings ([WakeState.Checking.afterBuzz]).
      */

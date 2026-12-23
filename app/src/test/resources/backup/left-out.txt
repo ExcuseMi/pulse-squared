@@ -49,6 +49,7 @@ prefs/wake_up/awake phone only: the alarm running now
 prefs/wake_up/hr_restore phone only: what to put back after the alarm running now
 prefs/wake_up/heavy_for phone only: marks of the alarm running now
 prefs/wake_up/awake_check_for phone only: marks of the alarm running now
+prefs/wake_up/planned_from phone only: marks of the alarm running now
 prefs/wake_up/planned derived: planned again from the alarms at the end of a restore
 prefs/insights/log.* log: which insight was logged already
 prefs/notification_names/* phone only: names seen in this phone's notifications

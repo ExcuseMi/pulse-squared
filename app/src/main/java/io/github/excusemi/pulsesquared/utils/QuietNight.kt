@@ -29,6 +29,13 @@ object QuietNight {
             ?.takeIf { it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STOPPED }?.createdAt
     }
 
+    /** What ended the asleep at [wokeAt] (the basis on that SLEEP_STOPPED); null: not known. */
+    @Volatile var wokeBasis: () -> String? = {
+        io.github.excusemi.pulsesquared.phoneevents.PhoneFacts.latest(io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STOPPED)
+            ?.takeIf { it.kind == io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STOPPED }
+            ?.fields?.get(io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.BASIS)?.value as? String
+    }
+
     @Volatile var log: (String) -> Unit = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) }
 
     /**

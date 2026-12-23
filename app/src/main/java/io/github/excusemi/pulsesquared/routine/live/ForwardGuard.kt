@@ -25,6 +25,10 @@ class ForwardGuard {
         return fresh
     }
 
+    /** The phone call [key] ended: the next call under the same key is a new one, however soon it comes. */
+    @Synchronized
+    fun forget(key: String) { sent.keys.removeIf { it.substringBeforeLast('|') == key } }
+
     companion object {
         const val WINDOW_MS = 10_000L
         const val FORGET_MS = 60_000L

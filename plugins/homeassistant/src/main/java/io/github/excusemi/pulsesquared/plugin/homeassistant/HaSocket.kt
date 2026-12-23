@@ -18,7 +18,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * reconnects after a drop (5 s doubling to 5 minutes; a refused token waits the longest). The token is never logged.
  */
 class HaSocket(private val config: BrokerConfig, private val listener: HaChannel.Listener) : HaChannel {
+    /**
+     * Home Assistant refuses an id not higher than the last one on the connection (id_reuse), so taking an id and
+     * sending its frame happen together under [sendLock]. The ids rise over the plugin's life and are not reset at
+     * connect: a new connection only needs each id higher than the one before, which this keeps.
+     */
     private val ids = AtomicInteger(0)
+    private val sendLock = Any()
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<HaReply>>()
     private val events = ConcurrentHashMap<Int, (Map<String, Any?>) -> Unit>()
     @Volatile private var socket: WebSocket? = null
@@ -109,14 +115,28 @@ class HaSocket(private val config: BrokerConfig, private val listener: HaChannel
         pending.clear()
     }
 
+    /** Takes the next id, runs [register] with it and sends [message] with it, as one step; the id, or null when the send failed. */
+    private inline fun sendWithId(ws: WebSocket, message: Map<String, Any?>, register: (Int) -> Unit = {}): Int? =
+        synchronized(sendLock) {
+            val id = ids.incrementAndGet()
+            register(id)
+            if (ws.send(Json.write(mapOf("id" to id) + message))) id else null
+        }
+
+    /** Tests only: [ws] as the open, authenticated socket. */
+    internal fun attachForTest(ws: WebSocket) {
+        socket = ws
+        authed = true
+    }
+
     override suspend fun call(message: Map<String, Any?>): HaReply {
         val ws = socket
         if (ws == null || !authed) return HaReply.failed("not_connected", "Home Assistant is not connected")
-        val id = ids.incrementAndGet()
         val d = CompletableDeferred<HaReply>()
-        pending[id] = d
-        if (!ws.send(Json.write(mapOf("id" to id) + message))) {
-            pending.remove(id)
+        var taken = 0
+        // The lock is released before the wait below.
+        val id = sendWithId(ws, message) { taken = it; pending[it] = d } ?: run {
+            pending.remove(taken)
             return HaReply.failed("not_connected", "send failed")
         }
         return withTimeoutOrNull(CALL_TIMEOUT_MS) { d.await() } ?: run {
@@ -128,16 +148,15 @@ class HaSocket(private val config: BrokerConfig, private val listener: HaChannel
     override fun send(message: Map<String, Any?>): Boolean {
         val ws = socket ?: return false
         if (!authed) return false
-        return ws.send(Json.write(mapOf("id" to ids.incrementAndGet()) + message))
+        return sendWithId(ws, message) != null
     }
 
     override fun subscribe(message: Map<String, Any?>, onEvent: (Map<String, Any?>) -> Unit): Int? {
         val ws = socket ?: return null
         if (!authed) return null
-        val id = ids.incrementAndGet()
-        events[id] = onEvent
-        if (ws.send(Json.write(mapOf("id" to id) + message))) return id
-        events.remove(id)
+        var taken = 0
+        sendWithId(ws, message) { taken = it; events[it] = onEvent }?.let { return it }
+        events.remove(taken)
         return null
     }
 

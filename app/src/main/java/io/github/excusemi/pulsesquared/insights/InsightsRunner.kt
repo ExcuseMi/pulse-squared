@@ -299,8 +299,12 @@ object InsightsRunner {
 
     private fun patternLog(pattern: String) = io.github.excusemi.pulsesquared.notifications.BuzzPattern.logId(pattern)
 
+    /** Takes the texts in place of the watches (null: taken); a test sets it. */
+    @Volatile internal var sendForTest: ((WatchText) -> String?)? = null
+
     /** Null when the text reached the watch by [pattern], else why not (for the log line). */
     private suspend fun send(app: Context, t: WatchText, pattern: String): String? {
+        sendForTest?.let { return it(t) }
         // Several watches: each connected always-connected watch with insights on; sent when one took it.
         val tried = mutableListOf<Pair<String, String?>>()
         io.github.excusemi.pulsesquared.watch.PerWatch.eachLive { address ->

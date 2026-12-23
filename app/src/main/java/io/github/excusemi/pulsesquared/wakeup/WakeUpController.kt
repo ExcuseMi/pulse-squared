@@ -9,6 +9,11 @@ sealed interface WakeEvent {
     /** [phone]: the alarm is "Watch, then phone". */
     data class Fire(val alarm: Instant, val phone: Boolean = true) : WakeEvent
     data class Window(val alarm: Instant, val phone: Boolean = true) : WakeEvent
+    /**
+     * The person's settings no longer plan [alarm] ([WakePlanner.unplanned]: turned off or moved): its open window
+     * closes, and [next]'s opens at once when it is due (one step, so the service that is watching goes on).
+     */
+    data class Unplanned(val alarm: Instant, val next: Window? = null) : WakeEvent
     /** Stopped on the phone (the notification's Stop) while the watch buzzes. */
     data object Stop : WakeEvent
     /** [watchButton]: the sign was a press of the watch's button (for the morning record). [what]: for the log. */
@@ -107,6 +112,7 @@ class WakeUpController(
         val step = when (event) {
             is WakeEvent.Fire -> m.fire(old, event.alarm, at, event.phone)
             is WakeEvent.Window -> m.window(old, event.alarm, at, event.phone)
+            is WakeEvent.Unplanned -> m.unplanned(old, event.alarm, event.next, at)
             WakeEvent.Stop -> m.stop(old, at)
             is WakeEvent.Sign -> m.sign(old, at, event.strong, event.kind)
             is WakeEvent.Proof -> m.proof(old, event.value, at)

@@ -15,6 +15,7 @@
     <string name="update_refused">Update refused: %1$s (%2$s)</string>
     <string name="update_retry">Check failed, tries again later (%1$s)</string>
     <string name="update_ready_tap">Update %1$s ready: tap Install update</string>
+    <string name="update_not_landed">Update %1$s not installed: Android\'s verification refused it. Tap Install update to try again.</string>
     <string name="update_confirm_status">Update %1$s waits for your confirm</string>
     <string name="update_confirm_title">Update %1$s: confirm once</string>
     <string name="update_confirm_text">Android asks to confirm this install. Tap to open it.</string>

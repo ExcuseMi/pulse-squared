@@ -76,6 +76,9 @@ data class Appointment(val calendarId: String, val start: Instant)
 /** Where an occurrence's time comes from, for the texts. */
 enum class WakeWhy { DAYS, FREE_DAY, ONE_OFF, APPOINTMENT, NO_APPOINTMENT }
 
+/** What a wake-up was planned from: the time zone (its id), the watch whose weekend counted (its key) and the alarm's id. */
+data class PlannedFrom(val zone: String, val watch: String, val alarmId: String)
+
 /** One planned wake-up of one alarm. */
 data class WakeOccurrence(val alarmId: String, val at: ZonedDateTime, val level: WakeLevel, val window: Int, val kind: DayKind, val why: WakeWhy, val heavy: Boolean = false,
     val awakeCheck: Boolean = false, val alsoWhenUp: Boolean = false) {
@@ -133,6 +136,22 @@ object WakePlanner {
     fun next(now: ZonedDateTime, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment> = emptyList(), after: Instant? = null,
         skipped: Set<Instant> = emptySet()): WakeOccurrence? =
         occurrences(now, alarms, oneOffs, free, appts).firstOrNull { (after == null || it.instant > after) && it.instant !in skipped }
+
+    /**
+     * Whether the person's settings no longer plan the wake-up at [alarm], planned before [from]: its alarm was turned
+     * off, removed or moved, or the day was made free. Only when that is sure, else false (it rings): not when it is
+     * unknown what it was planned from, not in another time [zone] or with another [watch]'s weekend, and not when the
+     * calendar decides that alarm's day (a calendar that failed to load looks like one without appointments). A skip
+     * mark or the last rung alarm plays no part.
+     */
+    fun unplanned(alarm: Instant, from: PlannedFrom?, zone: java.time.ZoneId, watch: String, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment>): Boolean {
+        if (from == null || from.zone != zone.id || from.watch != watch) return false
+        val date = alarm.atZone(zone).toLocalDate()
+        if (alarms.any { forDay(date, it, oneOffs, free, appts, zone)?.instant == alarm }) return false
+        val source = alarms.firstOrNull { it.id == from.alarmId } ?: return true
+        val without = source.copy(appointment = source.appointment?.copy(fallback = true))
+        return forDay(date, without, oneOffs, free, emptyList(), zone)?.why != WakeWhy.NO_APPOINTMENT
+    }
 
     /** Each alarm's next wake-up. */
     fun nextOf(now: ZonedDateTime, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment> = emptyList()): Map<String, WakeOccurrence> =

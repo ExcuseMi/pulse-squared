@@ -129,13 +129,17 @@ object WakeSigns {
 
     /**
      * The kind of a SLEEP_STOPPED's sign in the early window: the phone used once is one kind of sign and waits for a
-     * second (the alarm still rings); any other basis is known awake, up on its own.
+     * second (the alarm still rings), and so does a basis that is not known; any other is known awake, up on its own.
      */
     fun awakeKind(basis: String?): SignKind =
-        if (basis == io.github.excusemi.pulsesquared.phoneevents.AwakeSigns.BASIS_PHONE_USED) SignKind.PHONE_USE else SignKind.AWAKE
+        if (basis != io.github.excusemi.pulsesquared.phoneevents.AwakeSigns.BASIS_PHONE_USED && basis in KNOWN_AWAKE) SignKind.AWAKE else SignKind.PHONE_USE
+
+    private val KNOWN_AWAKE = io.github.excusemi.pulsesquared.phoneevents.AwakeSign.entries.map { it.basis } + listOf(
+        io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_SEGMENT, io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_PHONE,
+        io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_HEART_RATE)
 
     /** The sign of being up already as for skipping the alarm ([AlarmSkip.up]): awake since [woke]. */
-    fun upWhat(woke: String): String = "up already: awake since $woke, the night over or active since"
+    fun upWhat(woke: String): String = "up already: awake since $woke, the night read or active since"
 
     /**
      * One LifeLog read in the early window: what it showed and what the app does. The app sees no sleep stages before

@@ -54,7 +54,7 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  *   asleep needs the same heart rate proof ([dayProof]) as outside the bedtime hours. Outside the bedtime hours (the night window from
  *   [BEDTIME_LEAD_MIN] before its start, [bedtime]) asleep also needs the watch's heart rate at sleep level, and
  *   clearly so ([dayProof]: at least [BELOW_RESTING] under the resting rate or at most [NEAR_NIGHT] over the usual
- *   night's; a person sitting at their resting rate is in the sleep band too), and [STILL_MIN] minutes without activity ([WAKE_UP_STILL_MIN] while the wake-up alarm goes on), and [ASLEEP_IN_A_ROW] asleep readings in a row over [ASLEEP_SPAN_MS] whatever
+ *   night's; a person sitting at their resting rate is in the sleep band too), and [STILL_MIN] minutes without activity ([WAKE_UP_STILL_MIN] while the wake-up alarm goes on or a skipped one is still ahead), and [ASLEEP_IN_A_ROW] asleep readings in a row over [ASLEEP_SPAN_MS] whatever
  *   the heart rate (as awake needs two awake readings): the phone lying still, or the person sitting or lying down
  *   awake by day or in the evening, is no sleep. Such an asleep ends at the first steps the watch counts ([AwakeSigns]).
  * - A sleeping heart rate now does not count as sleeping when the watch's fresh last read had one over the sleep
@@ -91,6 +91,8 @@ class SleepDetector(
      * night segment ends asleep, not the alarm or its checks; null: idle or its early window.
      */
     private val wakeUpGoesOn: () -> String? = { null },
+    /** A wake-up alarm skipped because the person was up is still ahead at [it] (ms): asleep again brings it back on. */
+    private val skippedAhead: (Long) -> Boolean = { false },
     /** The watch's last health read ([AwakeSigns.lastRead] with its heart rate); null: none known. */
     private val lastRead: () -> WatchRead? = { null },
     private val post: (EventKind, Map<String, EventField>) -> Unit = { k, f -> PhoneFacts.post(k, f) },
@@ -273,7 +275,8 @@ class SleepDetector(
         dayProof(hr)?.let { return "$it, $hours" }
         // Lying in bed awake after getting up looks like a nap for half an hour: by day asleep needs a longer still
         // spell. Not while the wake-up alarm goes on: its "Still in bed?" keeps the rule it had.
-        val still = if (runCatching(wakeUpGoesOn).getOrNull() != null) WAKE_UP_STILL_MIN else STILL_MIN
+        // Nor while a skipped alarm is ahead: a late asleep would bring it back too late.
+        val still = if (runCatching(wakeUpGoesOn).getOrNull() != null || runCatching { skippedAhead(atMs) }.getOrDefault(false)) WAKE_UP_STILL_MIN else STILL_MIN
         lastActiveMs()?.let { active ->
             val ago = (atMs - active) / 60_000
             if (ago < still) return "$hours asleep needs $still min still (no phone use, steps or moving): active $ago min ago"
@@ -424,7 +427,7 @@ class SleepDetector(
 
         /** Outside the bedtime hours asleep needs this many minutes without activity before it... */
         const val STILL_MIN = 60L
-        /** ...and this many while the wake-up alarm goes on ([wakeUpGoesOn]), as before. */
+        /** ...and this many while the wake-up alarm goes on ([wakeUpGoesOn]) or a skipped one is ahead ([skippedAhead]). */
         const val WAKE_UP_STILL_MIN = 30L
         /** In the night window one asleep reading starts asleep only at most this far over the usual night's ([sure]). */
         const val SURE_MARGIN = 5

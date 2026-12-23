@@ -72,9 +72,37 @@ class InstallStatusTest {
         val log = notLanded.indexOf("AppLog.log")
         assertTrue("logged once", notLanded.indexOf("delete(context, KEY_VERIFYING)") in 0 until log)
         assertTrue("the outcome line", "InstallStatus.outcome(" in notLanded)
-        assertTrue("shown on the update row", "setInstallStatus(context, line)" in notLanded)
+        assertTrue("shown on the update row, in the app's language", "setInstallStatus(context, context.getString(R.string.update_not_landed," in notLanded)
+        for (values in listOf("values", "values-nl")) {
+            val row = File("src/updater/res/$values/strings_update.xml").readText().substringAfter("name=\"update_not_landed\">", "").substringBefore("</string>")
+            assertTrue("$values: $row", "%1\$s" in row)
+        }
         assertTrue("the hold ends", notLanded.indexOf("LinksBeforeInstall.release()") > notLanded.indexOf("LinksBeforeInstall.holds()"))
         assertFalse("the one-tap install stays", "_ready.value = false" in notLanded || "delete()" in notLanded)
+    }
+
+    /** An abandoned session's "aborted" opened the system installer without a tap, or let go of a newer install's gate. */
+    @Test fun onlyTheCurrentSessionsStatusCounts() {
+        val s = InstallSessions()
+        assertTrue("after a process restart: a genuine install's", s.counts(11))
+        s.abandoned(11)
+        assertFalse("dropped, no newer one yet", s.counts(11))
+        s.started(12)
+        assertTrue(s.counts(12))
+        assertFalse(s.counts(11))
+        assertFalse("another old one, answering late", s.counts(10))
+        s.abandoned(12)
+        assertFalse("its confirm was dropped for a newer build", s.counts(12))
+        assertTrue("Android named no session", s.counts(-1))
+    }
+
+    /** A status of a dropped session changes nothing: the gate a newer install holds stays, no installer opens. */
+    @Test fun aDroppedSessionsStatusIsIgnoredBeforeAnythingElse() {
+        val installer = File("src/updater/java/io/github/excusemi/pulsesquared/update/SelfInstaller.kt").readText()
+        val onStatus = installer.substringAfter("fun onStatus(").substringBefore("\n    }\n")
+        assertTrue(onStatus.indexOf("sessions.counts(") in 0 until onStatus.indexOf("InstallGate.release()"))
+        assertEquals("each session given up is noted first", 1, Regex("""installer\.abandonSession\(""").findAll(installer).count())
+        assertTrue(installer.indexOf("sessions.abandoned(s.sessionId)") in 0 until installer.indexOf("installer.abandonSession("))
     }
 
     /** A session refused because another install of the same update was pending is no conflict and no failure. */

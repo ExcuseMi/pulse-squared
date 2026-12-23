@@ -255,7 +255,7 @@ object WakeUpRuntime {
 
     /**
      * Plans the next wake-up on the phone, then the watch (written in the watch sync's own scope when connected). A
-     * window that is open already opens now. Quick: preferences, the calendars and the alarm manager. [why]: what changed
+     * window that is open already opens now; one open for an alarm the settings no longer plan closes. Quick: preferences, the calendars and the alarm manager. [why]: what changed
      * (a calendar, the settings, the holiday, the start), for the watch's line in the App log; [watch] false: the caller
      * writes the watch itself. The watch check it asks for is left out when one just ran for the same plan.
      */
@@ -278,6 +278,12 @@ object WakeUpRuntime {
         val i = inputs(app, now)
         val result = WakeUpScheduler(SchedulerPort(app)).replan(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(app).wake().lastFired, WakeUpStore(app).skipped())
         val next = (result as? WakeUpScheduler.Result.Planned)?.next ?: (result as? WakeUpScheduler.Result.NotAllowed)?.next
+        // The open window's alarm was turned off or moved: it closes, else its timer rings at the old time.
+        val watchKey = SmartAlarmRunner.watchKey(app)
+        val gone = (c.state.value as? WakeState.Early)?.alarm?.takeIf {
+            it > now.toInstant() && WakePlanner.unplanned(it, WakeUpStore(app).plannedFrom(it), now.zone, watchKey, i.alarms, i.oneOffs, i.free, i.appts)
+        }
+        next?.let { WakeUpStore(app).markPlannedFrom(it.instant, PlannedFrom(now.zone.id, watchKey, it.alarmId)) }
         next?.let { WakeUpStore(app).markHeavy(it.instant, it.heavy); WakeUpStore(app).markAwakeCheck(it.instant, it.awakeCheck) }
         WakeUpStore(app).let { it.planned = WakeResults.keepPlanned(it.planned, next?.instant, it.wake().lastFired, now.toInstant()) }
         // A restart before the first unlock: the alarm is set and rung from this copy ([LockedWakeUp]).
@@ -285,10 +291,13 @@ object WakeUpRuntime {
         // No exact alarms allowed: set anyway (it may be late), a notification until it is allowed.
         LateAlarmNotice.update(app, result is WakeUpScheduler.Result.NotAllowed)
         noteSkipped(app, now, i)
-        if (next != null && next.windowStart <= now.toInstant() && next.windowStart < next.instant) {
-            val phone = next.level == WakeLevel.WATCH_THEN_PHONE
-            main.post { c.handle(WakeEvent.Window(next.instant, phone)) }
+        val open = next?.takeIf { it.windowStart <= now.toInstant() && it.windowStart < it.instant }
+            ?.let { WakeEvent.Window(it.instant, it.level == WakeLevel.WATCH_THEN_PHONE) }
+        if (gone != null) main.post {
+            // Closed without a morning's record, which readiness waits for: it may go now.
+            if (c.handle(WakeEvent.Unplanned(gone, open)) is WakeState.Idle) io.github.excusemi.pulsesquared.insights.InsightsRunner.trigger(app)
         }
+        else if (open != null) main.post { c.handle(open) }
         if (watch) SmartAlarmRunner.replanAsync(app, "the wake-up plan made again: $why", coalesce = true)
         // The evening before the alarm: is the watch connected ([EveningCheck]).
         io.github.excusemi.pulsesquared.services.EveningCheck.plan(app)
@@ -297,11 +306,19 @@ object WakeUpRuntime {
         return result
     }
 
-    /** When the night of this morning ended for the app: its quiet night over, else its read; null: not yet. */
-    private fun nightOverAt(app: Context, zone: ZoneId): Instant? = runCatching {
+    /**
+     * When the record of this morning's night was read ([AlarmSkip.nightReadAt]); null: not yet, or the wake-up is
+     * known from the phone in use alone ([AlarmSkip.strongWake]), which no record completes. A quiet night that
+     * ended by the phone's wake-up or by time alone is no proof of being up.
+     */
+    private fun nightOverAt(app: Context, now: ZonedDateTime, basis: String?): Instant? = if (!AlarmSkip.strongWake(basis)) null else runCatching {
         val key = nightWatch(app)
         val guard = io.github.excusemi.pulsesquared.utils.NightGuard
-        (guard.over(key)?.at ?: io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, key)?.at)?.atZone(zone)?.toInstant()
+        val over = guard.over(key)
+        val window = guard.current(watch = key)
+        val local = now.toLocalDateTime()
+        val start = if (over == null) guard.startOf(local, window) ?: guard.lastNight(local, window)?.first else guard.lastNight(over.end, window)?.first
+        AlarmSkip.nightReadAt(over, io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, key), start, now.toLocalDate())?.atZone(now.zone)?.toInstant()
     }.getOrNull()
 
     /**
@@ -317,20 +334,21 @@ object WakeUpRuntime {
     }
 
     /**
-     * When the phone says you are asleep since (null: awake, not known, or the phone lying still the morning after a
-     * night that is over ([io.github.excusemi.pulsesquared.utils.NightGuard.phoneAsleepNotNight])), and when it saw
-     * you wake last.
+     * What the phone says of your sleep: [asleep] since (null: awake or not known), also when the night's logic takes it
+     * for the morning after ([io.github.excusemi.pulsesquared.utils.NightGuard.phoneAsleepNotNight]): asleep, for
+     * whatever reason, never counts as up. [woke]: when it saw you wake last, by [basis] (null: not known).
      */
-    private fun phoneSleep(app: Context): Pair<Instant?, Instant?> = runCatching {
+    private class PhoneSleep(val asleep: Instant? = null, val woke: Instant? = null, val basis: String? = null)
+
+    private fun phoneSleep(): PhoneSleep = runCatching {
         val sleep = EventKind.SLEEP_STARTED
-        val key = nightWatch(app)
-        val morningAfter = runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.phoneAsleepNotNight(key) != null }.getOrDefault(false)
-        val asleep = if (!morningAfter && io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow() == true)
+        val asleep = if (io.github.excusemi.pulsesquared.phoneevents.SleepKeep.asleepNow() == true)
             (io.github.excusemi.pulsesquared.phoneevents.PhoneFacts.latest(sleep)?.takeIf { it.kind == sleep }?.createdAt
                 ?: io.github.excusemi.pulsesquared.phoneevents.SleepKeep.saved()?.at)?.let(Instant::ofEpochMilli)
         else null
-        asleep to io.github.excusemi.pulsesquared.utils.QuietNight.wokeAt()?.let(Instant::ofEpochMilli)
-    }.getOrDefault(null to null)
+        val night = io.github.excusemi.pulsesquared.utils.QuietNight
+        PhoneSleep(asleep, night.wokeAt()?.let(Instant::ofEpochMilli), night.wokeBasis())
+    }.getOrDefault(PhoneSleep())
 
     /** Whether you are up for the morning now ([AlarmSkip.up]): readiness need not wait for a later alarm then. */
     fun upNow(context: Context, now: Instant = Instant.now()): Boolean = upSince(context, now) != null
@@ -338,10 +356,17 @@ object WakeUpRuntime {
     /** When the phone saw you wake, when you are up for the morning now ([AlarmSkip.up]); null: not up. */
     fun upSince(context: Context, now: Instant = Instant.now()): Instant? {
         val app = context.applicationContext
-        val (asleep, woke) = phoneSleep(app)
+        val sleep = phoneSleep()
         val zone = ZoneId.systemDefault()
-        return woke.takeIf { AlarmSkip.up(now, nightOverAt(app, zone), woke, asleep, zone, activeAt()) }
+        return sleep.woke.takeIf { AlarmSkip.up(now, nightOverAt(app, now.atZone(zone), sleep.basis), sleep.woke, sleep.asleep, zone, upActiveAt()) }
     }
+
+    /**
+     * [upSince] for the open window of [alarm]. Null for an alarm that came back on since you were asleep again: what
+     * proved you up before that asleep is no proof after it, so it rings unless the window sees its own signs.
+     */
+    fun upInWindow(context: Context, alarm: Instant, now: Instant = Instant.now()): Instant? =
+        if (WakeUpStore(context).skips().any { it.alarm == alarm && !it.skipped }) null else upSince(context, now)
 
     /**
      * The morning's alarm when you are up already ([AlarmSkip]): skipped before its window, or back on when you were
@@ -368,12 +393,12 @@ object WakeUpRuntime {
         if (i.alarms.none { it.on }) return
         val marks = store.skips()
         val next = WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, store.wake().lastFired, AlarmSkip.skipped(marks))
-        val (asleep, woke) = phoneSleep(app)
-        val step = AlarmSkip.step(now.toInstant(), next, marks, nightOverAt(app, now.zone), woke, asleep, now.zone, activeAt())
+        val sleep = phoneSleep()
+        val step = AlarmSkip.step(now.toInstant(), next, marks, nightOverAt(app, now, sleep.basis), sleep.woke, sleep.asleep, now.zone, activeAt(), upActiveAt())
         val kept = AlarmSkip.apply(marks, step, now.toInstant())
         if (kept != marks) store.saveSkips(kept)
         // A skipped alarm while you lie asleep again: looked at again once asleep long enough, also in Doze.
-        upCheckAlarm(app, if (step is SkipStep.None) AlarmSkip.recheckAt(now.toInstant(), kept, asleep) else null)
+        upCheckAlarm(app, if (step is SkipStep.None) AlarmSkip.recheckAt(now.toInstant(), kept, sleep.asleep) else null)
         val line = when (step) {
             is SkipStep.Skip -> "Alarm of ${clock(app, step.alarm)} skipped: you were up at ${clock(app, step.upAt)}" to
                 app.getString(R.string.wakeup_skip_line, clock(app, step.alarm), clock(app, step.upAt))
@@ -394,6 +419,9 @@ object WakeUpRuntime {
         // Up: readiness need not wait for this alarm.
         if (step is SkipStep.Skip) io.github.excusemi.pulsesquared.insights.InsightsRunner.trigger(app)
     }
+
+    /** The last activity that proves you up ([io.github.excusemi.pulsesquared.phoneevents.AwakeSigns.upActiveMs]). */
+    private fun upActiveAt(): Instant? = runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake.upActiveMs?.let(Instant::ofEpochMilli) }.getOrNull()
 
     /** The last activity the phone saw (unlock, phone use, watch steps or button, moving). */
     private fun activeAt(): Instant? = runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake.lastActiveMs?.let(Instant::ofEpochMilli) }.getOrNull()

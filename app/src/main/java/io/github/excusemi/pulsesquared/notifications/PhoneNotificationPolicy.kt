@@ -155,8 +155,8 @@ class CallAlerts(private val max: Int = MAX, private val clock: () -> Long = Sys
         CallState.NONE -> Step.NONE
     }
 
-    /** The notification [key] is gone from the phone: a call with it later rings anew. */
-    @Synchronized fun removed(key: String) { if (ringing.remove(key)) ended(key) }
+    /** The notification [key] is gone from the phone: a call with it later rings anew. True when it was a ringing call. */
+    @Synchronized fun removed(key: String): Boolean = ringing.remove(key).also { if (it) ended(key) }
 
     /**
      * Whether the call [key] rang and is over (within [OVER_NS]): its send, still on its way from the routines when it
@@ -166,11 +166,11 @@ class CallAlerts(private val max: Int = MAX, private val clock: () -> Long = Sys
 
     /**
      * The listener (re)connected: [active] are the status bar's keys now. A ringing call whose removal was missed
-     * while it was not bound is over, so a later call under its key rings again.
+     * while it was not bound is over, so a later call under its key rings again. The keys of those calls: they come off
+     * the watch now.
      */
-    @Synchronized fun retain(active: Set<String>) {
-        ringing.filter { it !in active }.forEach { ringing.remove(it); ended(it) }
-    }
+    @Synchronized fun retain(active: Set<String>): List<String> =
+        ringing.filter { it !in active }.onEach { ringing.remove(it); ended(it) }
 
     private fun ended(key: String) {
         over[key] = clock()

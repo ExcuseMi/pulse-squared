@@ -15,6 +15,7 @@
     <string name="update_refused">Update geweigerd: %1$s (%2$s)</string>
     <string name="update_retry">Controle mislukt, later opnieuw (%1$s)</string>
     <string name="update_ready_tap">Update %1$s staat klaar: tik op Update installeren</string>
+    <string name="update_not_landed">Update %1$s niet geïnstalleerd: de controle van Android weigerde hem. Tik op Update installeren om het opnieuw te proberen.</string>
     <string name="update_confirm_status">Update %1$s wacht op je bevestiging</string>
     <string name="update_confirm_title">Update %1$s: eenmaal bevestigen</string>
     <string name="update_confirm_text">Android vraagt deze installatie te bevestigen. Tik om te openen.</string>

@@ -3,6 +3,7 @@ package io.github.excusemi.pulsesquared.wakeup
 import io.github.excusemi.pulsesquared.smartalarm.DayKind
 import io.github.excusemi.pulsesquared.smartalarm.FreeDays
 import io.github.excusemi.pulsesquared.notifications.WeekendWindow
+import io.github.excusemi.pulsesquared.utils.NightGuard
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -103,6 +104,38 @@ class AlarmSkipTest {
         assertEquals("activity after the asleep", SkipStep.None, step("09:30", next = null, marks = skipped, asleep = "09:07", active = "09:15"))
         assertEquals("asleep 19 min", SkipStep.None, step("09:26", next = null, marks = skipped, asleep = "09:07", active = "09:00"))
         assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), step("09:27", next = null, marks = skipped, asleep = "09:07", active = "09:00"))
+    }
+
+    /** Only the night's own record is proof that it is over: not the phone's wake-up or the time that ended the quiet night. */
+    @Test fun onlyANightReadCountsAsOver() {
+        fun t(hm: String, day: Int = 6) = java.time.LocalDateTime.parse("2026-12-%02dT%s".format(day, hm))
+        val today = t("00:00").toLocalDate()
+        val start = t("22:00", 5)
+        val read = NightGuard.NightRead(t("09:40"), t("08:50"))
+        fun over(by: NightGuard.OverBy, day: Int = 6) = NightGuard.Over(t("09:00", day), by, t("09:20", day))
+        for (by in listOf(NightGuard.OverBy.AWAKE, NightGuard.OverBy.LATE)) {
+            assertEquals("$by, not read", null, AlarmSkip.nightReadAt(over(by), null, start, today))
+            assertEquals("$by, read since", t("09:40"), AlarmSkip.nightReadAt(over(by), read, start, today))
+            assertEquals("$by, an earlier night's record", null, AlarmSkip.nightReadAt(over(by), NightGuard.NightRead(t("09:40"), t("08:50", 5)), start, today))
+        }
+        assertEquals(t("09:20"), AlarmSkip.nightReadAt(over(NightGuard.OverBy.READ), null, start, today))
+        assertEquals("this night's quiet night still holds", null, AlarmSkip.nightReadAt(over(NightGuard.OverBy.READ, 5), read, start, today))
+        assertEquals("no quiet night known", t("09:40"), AlarmSkip.nightReadAt(null, read, start, today))
+    }
+
+    /** Asleep brings the skipped alarm back and skips none; activity that is no proof of being up skips none either. */
+    @Test fun asleepBringsBackAndNeverSkips() {
+        val skipped = listOf(SkipMark(i("10:00"), i("08:11")))
+        assertTrue(AlarmSkip.ahead(skipped, i("09:59")))
+        assertFalse(AlarmSkip.ahead(skipped, i("10:00")))
+        assertFalse(AlarmSkip.ahead(listOf(skipped.single().copy(backOnAt = i("09:07"))), i("09:30")))
+        fun look(now: String, marks: List<SkipMark>, next: WakeOccurrence?) =
+            AlarmSkip.step(i(now), next, marks, i("08:20"), i("08:11"), i("09:07"), zone, i("08:11"))
+        assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), look("09:27", skipped, null))
+        assertEquals(SkipStep.None, look("09:27", emptyList(), alarm))
+        fun active(any: String, up: String) = AlarmSkip.step(i("08:45"), alarm, emptyList(), null, i("08:11"), null, zone, i(any), upActiveAt = i(up))
+        assertEquals(SkipStep.None, active("08:44", "08:11"))
+        assertEquals(SkipStep.Skip(i("10:00"), i("08:11")), active("08:44", "08:44"))
     }
 
     @Test fun withTwoWatchesTheNightOfTheWornWatchCounts() {

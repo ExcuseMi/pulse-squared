@@ -48,13 +48,26 @@ object SelfInstaller {
         val code = (if (confirm != null) confirmCode else null) ?: notifiedCode(app) ?: return false
         if (!staleConfirm(code, newestCode)) return false
         val installer = app.packageManager.packageInstaller
-        runCatching { installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } } }
+        abandonAll(installer)
         cancelNotification(app)
         confirm = null
         confirmCode = null
         InstallGate.release()
         AppLog.log(LogSource.App, "Update: the confirm for build $code was dropped, the newer build $newestCode waits")
         return true
+    }
+
+    /** Which session's status counts ([InstallSessions]). */
+    private val sessions = InstallSessions()
+
+    /** Gives up every session left; the statuses Android still sends for them change nothing. */
+    private fun abandonAll(installer: PackageInstaller) {
+        runCatching {
+            installer.mySessions.forEach { s ->
+                sessions.abandoned(s.sessionId)
+                runCatching { installer.abandonSession(s.sessionId) }
+            }
+        }
     }
 
     /** Pure: a confirm for [confirmCode] is stale when a newer build ([newestCode]) waits. */
@@ -101,7 +114,7 @@ object SelfInstaller {
     private fun copyInto(app: Context, input: java.io.InputStream, size: Long, version: String, code: Int) {
         val installer = app.packageManager.packageInstaller
         // A session left by an earlier try (a confirm never given, a killed process) would hold a second copy.
-        installer.mySessions.forEach { s -> runCatching { installer.abandonSession(s.sessionId) } }
+        abandonAll(installer)
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
             setSize(size)
@@ -110,6 +123,7 @@ object SelfInstaller {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
         }
         val id = installer.createSession(params)
+        sessions.started(id)
         installer.openSession(id).use { session ->
             session.openWrite("base.apk", 0, size).use { out ->
                 input.copyTo(out, 64 * 1024)
@@ -129,6 +143,10 @@ object SelfInstaller {
         val app = context.applicationContext
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val version = intent.getStringExtra(EXTRA_VERSION).orEmpty()
+        if (!sessions.counts(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1))) {
+            AppLog.log(LogSource.App, "Update $version: status $status of a dropped install session, ignored")
+            return
+        }
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         AppLog.log(LogSource.App, InstallStatus.line(status, version, message))
         when (InstallStatus.next(status, message)) {
@@ -193,6 +211,23 @@ object SelfInstaller {
     fun cancelNotification(context: Context) {
         runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
     }
+}
+
+/**
+ * The install session whose status counts. Abandoning an old one makes Android answer "aborted" for it, which opened the
+ * system installer without a tap, or ended the hold of a newer install. In memory: after a process restart nothing is
+ * known of the sessions before it, and a status that comes then is a genuine install's. Pure.
+ */
+class InstallSessions {
+    private var current: Int? = null
+    private val dropped = mutableSetOf<Int>()
+
+    @Synchronized fun started(id: Int) { current = id; dropped -= id }
+
+    @Synchronized fun abandoned(id: Int) { dropped += id }
+
+    /** Whether the status of session [id] (-1: Android did not say) is the current install's. */
+    @Synchronized fun counts(id: Int): Boolean = id == -1 || (id !in dropped && (current == null || id == current))
 }
 
 /** Android's answer to an install session ([SelfInstaller]). Not exported: only the app's own PendingIntent reaches it. */

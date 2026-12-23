@@ -18,6 +18,17 @@ class ForegroundCheckTest {
         assertTrue("a clock set back", Updater.foregroundCheckDue(t, t - min))
     }
 
+    /** A check that failed or was refused hid the Install update row though the build verified before still waits. */
+    @Test(timeout = 5_000) fun aFailedCheckKeepsTheBuildThatWaits() {
+        val info = UpdateInfo(21, "0.1.21", "https://cloud.example/app.apk", "a".repeat(64), "notes")
+        assertEquals(20, Updater.readyAfter(CheckResult.Retry("download failed")) { 20 })
+        assertEquals(20, Updater.readyAfter(CheckResult.Refused("checksum")) { 20 })
+        assertEquals("nothing on disk", null, Updater.readyAfter(CheckResult.Retry("download failed")) { null })
+        assertEquals(21, Updater.readyAfter(CheckResult.Ready(File("pulsesquared-21.apk"), info)) { 20 })
+        assertEquals(null, Updater.readyAfter(CheckResult.UpToDate) { 20 })
+        assertEquals(null, Updater.readyAfter(CheckResult.NoChannel) { 20 })
+    }
+
     /** Each check is one English App log line, with no URL in it. */
     @Test(timeout = 5_000) fun eachCheckIsOneAppLogLine() {
         val info = UpdateInfo(21, "0.1.21", "https://cloud.example/app.apk", "a".repeat(64), "notes")

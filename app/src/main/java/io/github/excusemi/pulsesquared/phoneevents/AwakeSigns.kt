@@ -58,6 +58,14 @@ class AwakeSigns(
     @Volatile var lastActiveMs: Long? = null
         private set
 
+    /**
+     * The last activity that proves the person up on its own time ([io.github.excusemi.pulsesquared.wakeup.AlarmSkip]):
+     * a watch button, steps, the phone moving, or a new use of the phone ([AwakeWatch.newUse]). Not a use that goes on
+     * or ends (a phone left lit), the wake-up's own page or an answer on it. Not kept across a restart: null, not known.
+     */
+    @Volatile var upActiveMs: Long? = null
+        private set
+
     /** The steps the watch counted since the asleep that started at [stepsOf]. */
     private var steps = 0L
     private var stepsOf: Long? = null
@@ -67,14 +75,14 @@ class AwakeSigns(
     /** The watch's button was pressed at [atMs]. */
     @Synchronized
     fun button(atMs: Long) {
-        active(atMs)
+        active(atMs, up = true)
         wake(AwakeSign.WATCH_BUTTON)
     }
 
-    /** The phone is in use at [atMs] (unlocked, or the screen on without a lock screen). */
+    /** The phone is in use at [atMs] (unlocked, or the screen on without a lock screen); [newUse]: a new use began ([AwakeWatch.newUse]). */
     @Synchronized
-    fun phoneUsed(atMs: Long) {
-        active(atMs)
+    fun phoneUsed(atMs: Long, newUse: Boolean = false) {
+        active(atMs, up = newUse)
         wake(AwakeSign.PHONE_USED)
     }
 
@@ -113,7 +121,7 @@ class AwakeSigns(
 
     /** The phone's activity recognition saw it move (walking, in a vehicle ...) at [atMs]: activity, no wake-up by itself. */
     @Synchronized
-    fun moved(atMs: Long) = active(atMs)
+    fun moved(atMs: Long) = active(atMs, up = true)
 
     /**
      * A health read of [watch] at [atMs]: [added] steps since that watch's read before on the same day, [today] (the
@@ -134,7 +142,7 @@ class AwakeSigns(
         val n = (add ?: today ?: 0L).coerceAtLeast(0)
         val start = if (asleepNow()) startedMs() else null
         if (start == null || atMs <= start) {
-            if (n >= MOVED_STEPS) active(atMs)
+            if (n >= MOVED_STEPS) active(atMs, up = true)
             return
         }
         // An asleep that started outside the bedtime hours is doubtful: any steps since it, even in the first read, end it.
@@ -149,13 +157,13 @@ class AwakeSigns(
         if (n >= MOVED_STEPS && (add != null || counts)) {
             val hr = runCatching { heartAt(atMs) }.getOrNull()
             if (hr != null && SleepDetector.heart(hr) == SleepDetector.Heart.AWAKE) {
-                active(atMs)
+                active(atMs, up = true)
                 wake(AwakeSign.WATCH_STEPS, "$n steps and heart rate ${hr.bpm} bpm (resting ${hr.restingBpm ?: SleepDetector.DEFAULT_RESTING}) in the read at ${hmz(atMs)}, asleep since ${hmz(start)}")
                 return
             }
         }
         if (!counts || n == 0L) return
-        if (n >= MOVED_STEPS) active(atMs)
+        if (n >= MOVED_STEPS) active(atMs, up = true)
         if (stepsOf != start) { stepsOf = start; steps = 0 }
         steps += n
         if (steps >= (if (evening) MOVED_STEPS else WAKE_STEPS)) wake(AwakeSign.WATCH_STEPS, "$steps steps since asleep at ${hm(start)}")
@@ -180,14 +188,15 @@ class AwakeSigns(
         if ((lastRead?.atMs ?: Long.MIN_VALUE) < atMs) lastRead = Read(atMs, added ?: if (today == null) 0L else null)
     }
 
-    /** Activity known from before this process (the event history): the latest counts. */
+    /** Activity known from before this process (the event history): the latest counts. [up]: also for [upActiveMs]. */
     @Synchronized
-    fun seed(atMs: Long) {
+    fun seed(atMs: Long, up: Boolean = false) {
+        if (up && (upActiveMs ?: Long.MIN_VALUE) < atMs) upActiveMs = atMs
         if ((lastActiveMs ?: Long.MIN_VALUE) < atMs) lastActiveMs = atMs
     }
 
-    private fun active(atMs: Long) {
-        seed(atMs)
+    private fun active(atMs: Long, up: Boolean = false) {
+        seed(atMs, up)
         runCatching { keep?.invoke(atMs) }
         onActive()
     }

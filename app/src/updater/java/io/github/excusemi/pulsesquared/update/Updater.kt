@@ -183,7 +183,8 @@ object Updater {
         Timber.i("Update check: $line")
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, checkLogLine(result, BuildConfig.LOCAL_BUILD))
         _status.value = line
-        _ready.value = result is CheckResult.Ready
+        val readyCode = readyAfter(result) { check(context).readyFile()?.let { UpdateCheck.codeOf(it.name) } }
+        _ready.value = readyCode != null
         LocalDataStorage.put(context, KEY_STATUS, line)
         LocalDataStorage.put(context, KEY_LAST_CHECK, System.currentTimeMillis().toString())
         if (result is CheckResult.Ready) {
@@ -192,8 +193,18 @@ object Updater {
             LocalDataStorage.put(context, KEY_READY_NAME, "${result.info.versionCode}:${result.info.versionName}")
             LocalDataStorage.put(context, KEY_READY_NOTES, "${result.info.versionCode}:${UpdateHint.whatsNew(result.info.notes).orEmpty()}")
         }
-        refreshUnseen(context, (result as? CheckResult.Ready)?.info?.versionCode)
+        refreshUnseen(context, readyCode)
         return result
+    }
+
+    /**
+     * Pure: the versionCode of the build ready to install after a check. One that failed or was refused says nothing of
+     * the build verified before: [onDisk], the one still waiting, stays offered.
+     */
+    internal fun readyAfter(result: CheckResult, onDisk: () -> Int?): Int? = when (result) {
+        is CheckResult.Ready -> result.info.versionCode
+        is CheckResult.Refused, is CheckResult.Retry -> onDisk()
+        CheckResult.NoChannel, CheckResult.UpToDate -> null
     }
 
     /** Pure: the App log line of one check, in English (the row's line is in the app's language); no URL in it. */
@@ -245,7 +256,8 @@ object Updater {
         val code = armed.substringBefore(':').toIntOrNull() ?: return
         val line = InstallStatus.outcome(code, armed.substringAfter(':'), BuildConfig.VERSION_CODE)
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
-        setInstallStatus(context, line)
+        // The row's line is in the app's language, the log's stays English.
+        setInstallStatus(context, context.getString(R.string.update_not_landed, armed.substringAfter(':')))
         if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
             io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
             io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,

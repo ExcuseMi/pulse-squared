@@ -8,6 +8,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -229,6 +230,32 @@ class AwakeSignsTest {
         lastAt = at(18, 55)
         after.onReading(SleepReading(90, at(18, 55)), sleepingHr)
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
+    /** What proves the person up on its own: a new use of the phone, the watch, moving; not the same use going on or ending. */
+    @Test fun onlyANewUseOrTheWatchProvesUp() {
+        signs.phoneUsed(at(10, 20), newUse = true)
+        signs.phoneUsed(at(10, 40))
+        signs.phoneLeft(at(10, 52))
+        signs.proven("answered", at(10, 53))
+        assertEquals(at(10, 53), signs.lastActiveMs)
+        assertEquals(at(10, 20), signs.upActiveMs)
+        signs.moved(at(10, 54))
+        assertEquals(at(10, 54), signs.upActiveMs)
+        signs.button(at(10, 55))
+        assertEquals(at(10, 55), signs.upActiveMs)
+        signs.stepsRead(added = 9, today = 100, atMs = at(10, 56))
+        assertEquals(at(10, 55), signs.upActiveMs)
+        signs.stepsRead(added = 10, today = 110, atMs = at(10, 57))
+        assertEquals(at(10, 57), signs.upActiveMs)
+        assertTrue(AwakeWatch.newUse(using = false, secure = true, pageHolds = false))
+        assertFalse("the same use", AwakeWatch.newUse(using = true, secure = true, pageHolds = false))
+        assertFalse("no lock: any lit screen", AwakeWatch.newUse(using = false, secure = false, pageHolds = false))
+        assertFalse("the wake-up's page", AwakeWatch.newUse(using = false, secure = true, pageHolds = true))
+        // Kept across a restart as activity, not as proof.
+        val again = AwakeSigns(asleepNow = { asleep }, startedMs = { startedAt }, post = post)
+        again.seed(at(10, 57))
+        assertEquals(null, again.upActiveMs)
     }
 
     @Test fun signsWhileAwakeChangeNothing() {

@@ -62,6 +62,7 @@ object PhoneEventsRuntime {
         // While the wake-up alarm runs its proof says awake, not a reading ([io.github.excusemi.pulsesquared.wakeup.WakeSleep]).
         wakeUpHold = { app?.let { io.github.excusemi.pulsesquared.wakeup.WakeSleep.holds(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).wake().state) } },
         wakeUpGoesOn = { app?.let { io.github.excusemi.pulsesquared.wakeup.WakeSleep.goesOn(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).wake().state) } },
+        skippedAhead = { ms -> app?.let { io.github.excusemi.pulsesquared.wakeup.AlarmSkip.ahead(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).skips(), java.time.Instant.ofEpochMilli(ms)) } ?: false },
         lastRead = { awake.lastRead?.let { r -> WatchRead(r.atMs, r.steps, heartRateAt(r.atMs)) } },
     )
     /** The watch's heart rate in the minutes before [ms]; null without the app or slots. */

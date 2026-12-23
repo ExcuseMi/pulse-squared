@@ -159,6 +159,9 @@ object AppSteps {
     /** The phone notifications forwarded lately, by key and watch: the strongest pattern wins when two routines forward one to a watch. */
     private val forwarded = ForwardGuard()
 
+    /** The phone call [key] ended ([ForwardGuard.forget]). */
+    fun callEnded(key: String) = forwarded.forget(key)
+
     private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
         val key = ctx.occurrence.source
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")

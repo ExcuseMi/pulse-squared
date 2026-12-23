@@ -143,7 +143,7 @@ class WatchNotifications(
 
     /**
      * A phone call on its way to the watch or on it, by its status bar key: [id] the watch's, [sending] its send while it
-     * runs, [sent] once it is on the watch, [replaced] when a newer send of the same call took its place.
+     * runs (a buzz again too), [sent] once it is on the watch, [replaced] when a newer send of the same call took its place.
      */
     private class Call(val id: Int) {
         @Volatile var sending: Job? = null
@@ -162,6 +162,30 @@ class WatchNotifications(
     }
 
     /**
+     * The call [c] ended or a newer send took its place: its text is dropped when it still waits (for the watch or the
+     * link), and deleted on the watch. Also when it is not known to be there: a text whose first chunk is written goes
+     * out whole whatever its send does, and the delete waits in the line behind it (one that finds nothing changes nothing).
+     */
+    private suspend fun takeOff(c: Call): NotificationSender.Outcome? {
+        // Its text may be on the watch until the delete: that alert screen is ours too.
+        if (!c.sent) callShown(c.id, true)
+        c.sending?.cancel()
+        return deleteCall(c.id)
+    }
+
+    /**
+     * One write of the call [c]'s text [n], which the call's end ([takeOff], [linkEnded]) can still stop.
+     * Undispatched: the text is in the link's queue when this suspends, in order with the others (as [send]).
+     */
+    private suspend fun writeCall(key: String, c: Call, n: AppNotification): NotificationSender.Outcome = coroutineScope {
+        val sending = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { sendRaw(n) }
+        c.sending = sending
+        // Ended just before the line above: the end found nothing to cancel.
+        if (calls[key] !== c) sending.cancel()
+        try { sending.await() } finally { c.sending = null }
+    }
+
+    /**
      * A phone call [n] (status bar [key]): not kept, never sent again on a new link. A call that is over already (it
      * ended while the routines forwarded it) is not sent. Its send can wait for the watch (a pause it asked for); a call
      * that ends meanwhile ([removed]) is dropped before it goes out, never sent late. Once on the watch, the call's end
@@ -174,23 +198,20 @@ class WatchNotifications(
         val mineCall = Call(n.id)
         calls.put(key, mineCall)?.let { old ->
             old.replaced = true
-            old.sending?.cancel()
-            if (old.sent) deleteCall(old.id)
+            // In the line behind its text and before this one's.
+            launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { takeOff(old) }
         }
         // Ended between the check above and now: the end did not see it.
         if (callOver(key)) { calls.remove(key, mineCall); log(endedLine); return@coroutineScope NotificationSender.Outcome.EMPTY }
-        // Undispatched: the text is in the link's queue when this suspends, in order with the others (as [send]).
-        val sending = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { sendRaw(n) }
-        mineCall.sending = sending
         val outcome = try {
-            sending.await()
+            writeCall(key, mineCall, n)
         } catch (e: kotlinx.coroutines.CancellationException) {
             // This send's caller stopped: as any send. Else the call ended, or a newer send of it took its place.
             if (!isActive) throw e
-            log(if (mineCall.replaced) "Notifications: a phone call's send was replaced by a newer one of the same call" else endedLine)
+            log(if (mineCall.replaced) "Notifications: a phone call's send was replaced by a newer one of the same call"
+                else "Notifications: a phone call ended before it reached the watch: dropped, or taken off when its text was on its way")
             return@coroutineScope NotificationSender.Outcome.EMPTY
         }
-        mineCall.sending = null
         if (outcome != NotificationSender.Outcome.SENT) {
             calls.remove(key, mineCall)
             return@coroutineScope outcome
@@ -223,7 +244,8 @@ class WatchNotifications(
                 when {
                     latest.get() != mine || !connected() -> false
                     key != null && list.load().none { it.key == key && it.watchId == n.id } -> false
-                    call != null && calls[call]?.id != n.id -> false
+                    call != null -> calls[call]?.takeIf { it.id == n.id }
+                        ?.let { c -> runCatching { writeCall(call, c, n) }.getOrNull() } == NotificationSender.Outcome.SENT
                     else -> runCatching { sendRaw(n) }.getOrNull() == NotificationSender.Outcome.SENT
                 }
             }
@@ -239,11 +261,11 @@ class WatchNotifications(
 
     /** The notification with [key] is gone from the phone: off the kept list, and off the watch when it is there. */
     suspend fun removed(key: String) {
-        // A phone call: dropped when it still waits to go out, else deleted on the watch.
+        // A phone call: dropped when it still waits to go out, and deleted on the watch.
         calls.remove(key)?.let { c ->
-            if (!c.sent) c.sending?.cancel()
-            else {
-                val out = deleteCall(c.id)
+            val sent = c.sent
+            val out = takeOff(c)
+            if (sent) {
                 log("Notifications: a phone call ended, " + if (out == NotificationSender.Outcome.SENT) "deleted on the watch" else "not deleted on the watch (${out ?: "no link"})")
             }
         }
@@ -267,7 +289,7 @@ class WatchNotifications(
         // A resync for the link that ended stops here: its sends would wait on a closed link.
         resync.getAndSet(null)?.let { it.ended = true; it.job.cancel() }
         // The calls on the watch are gone with its list; one still waiting to go out stays until its call ends.
-        calls.entries.filter { it.value.sent }.forEach { (k, c) -> if (calls.remove(k, c)) callShown(c.id, false) }
+        calls.entries.filter { it.value.sent }.forEach { (k, c) -> if (calls.remove(k, c)) { c.sending?.cancel(); callShown(c.id, false) } }
         newLink.set(true)
         list.update(WatchNotificationRules::offTheWatch)
     }

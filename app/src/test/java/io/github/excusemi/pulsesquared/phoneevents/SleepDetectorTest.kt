@@ -316,6 +316,19 @@ class SleepDetectorTest {
         assertEquals(listOf(EventKind.SLEEP_STARTED), events)
     }
 
+    /** The same nap while a skipped wake-up alarm is still ahead (12:00): 30 min without activity is enough, so it comes back in time. */
+    @Test fun aSkippedAlarmAheadNeedsTheShorterStillTime() {
+        val starts = ArrayList<Long>()
+        val hr = HeartRateNow(61, restingBpm = 74, nightBpm = 62, slots = 6)
+        var at = 0L
+        val det = SleepDetector(asleepNow = { starts.isNotEmpty() }, lastStopMs = { night(10, 10) },
+            zone = { java.time.ZoneOffset.UTC }, lastActiveMs = { night(11, 6) },
+            bedtime = { listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(22 * 60, 9 * 60)) },
+            skippedAhead = { it < night(12, 0) }) { _, _ -> starts += at }
+        for (m in listOf(15, 25, 35, 40)) { at = night(11, m); det.onReading(SleepReading(93, at), hr) }
+        assertEquals("29 min is too short, 34 min is enough", listOf(night(11, 40)), starts)
+    }
+
     /** While the wake-up alarm's check goes on, asleep again keeps the rule it had: two readings, the phone alone. */
     @Test fun theWakeUpsCheckKeepsItsAsleepAgain() {
         val events = ArrayList<EventKind>()

@@ -72,6 +72,29 @@ class HolidayModeTest {
         assertNotNull(s.active(d(29)))
     }
 
+    @Test fun turningItOffAndOnAgainKeepsItsDates() {
+        val s = HolidaySettings(Mem())
+        assertEquals("never set: a week", Holiday(d(24), d(30)), s.again(d(24)))
+        s.set(Holiday(d(20), d(40)), d(24))
+        s.clear()
+        assertNull(s.current(d(24)))
+        assertEquals(Holiday(d(20), d(40)), s.again(d(24)))
+        assertEquals("the last day still counts", Holiday(d(20), d(40)), s.again(d(40)))
+        assertEquals("past: a week from today", Holiday(d(41), d(47)), s.again(d(41)))
+    }
+
+    @Test fun anOpenEndedOneIsNotBroughtBackNorOneFromBeforeTheLastChange() {
+        val s = HolidaySettings(Mem())
+        s.set(Holiday(d(1), null), d(1))
+        s.clear()
+        assertEquals(Holiday(d(24), d(30)), s.again(d(24)))
+        s.set(Holiday(d(20), d(40)), d(20))
+        s.clear()
+        s.set(Holiday(d(20), d(24)), d(24))
+        assertNull("ended by itself", s.active(d(25)))
+        assertEquals("not the older dates", Holiday(d(25), d(31)), s.again(d(25)))
+    }
+
     @Test fun theStoredTextRoundTripsAndABadOneIsNoHoliday() {
         assertEquals(Holiday(d(24), d(30)), Holiday.decode(Holiday(d(24), d(30)).encode()))
         assertEquals(Holiday(d(24), null), Holiday.decode(Holiday(d(24), null).encode()))

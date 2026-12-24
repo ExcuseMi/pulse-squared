@@ -499,4 +499,31 @@ class QuietNightTest {
         }
         assertEquals(1, lines.count { it.contains("the morning read") })
     }
+
+    /** The times of the morning reads from 09:00 to 15:00, the phone asleep since 04:58 until [up]. */
+    private fun readsAsleepUntil(up: LocalDateTime): List<LocalDateTime> {
+        nightFrom2200()
+        asleep = LocalDateTime.of(2026, 12, 4, 4, 58)
+        var t = LocalDateTime.of(2026, 12, 4, 5, 0)
+        val reads = ArrayList<LocalDateTime>()
+        while (!t.isAfter(LocalDateTime.of(2026, 12, 4, 15, 0))) {
+            at(t.hour, t.minute, day = t.dayOfMonth)
+            if (!t.isBefore(up)) { asleep = null; woke = ms(up.hour, up.minute, 4) }
+            if (QuietNight.check("w", null).morningRead) reads += t
+            t = t.plusMinutes(2)
+        }
+        return reads
+    }
+
+    /** Asleep past the window's end (09:00): no read at 10:32, one 90 min after the wake-up inside the guard's hours. */
+    @Test fun sleepingOnPastTheWindowWaitsForTheWakeUp() {
+        assertEquals(listOf(LocalDateTime.of(2026, 12, 4, 12, 0)), readsAsleepUntil(LocalDateTime.of(2026, 12, 4, 10, 30)))
+        assertEquals(listOf("Quiet night: the morning read, 90 min after waking at 10:30 [w]"), lines.filter { it.contains("the morning read") })
+    }
+
+    /** The same with the wake-up after the guard's hours (over at 11:00). */
+    @Test fun sleepingOnPastTheGuardWaitsForTheWakeUp() {
+        assertEquals(listOf(LocalDateTime.of(2026, 12, 4, 12, 36)), readsAsleepUntil(LocalDateTime.of(2026, 12, 4, 11, 6)))
+        assertEquals(listOf("Quiet night: the morning read, 90 min after waking at 11:06 [w]"), lines.filter { it.contains("the morning read") })
+    }
 }

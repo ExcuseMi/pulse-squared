@@ -48,13 +48,27 @@ class HolidaySettings(private val store: KeyValueStore) {
 
     /** Sets it; an end day before the start or already past is the same as off. */
     fun set(h: Holiday, today: LocalDate) {
+        store.delete(LAST_KEY)
         if (h.isOver(today) || (h.until != null && h.until.isBefore(h.from))) store.delete(KEY) else store.put(KEY, h.encode())
     }
 
-    fun clear() = store.delete(KEY)
+    /** Turned off by hand; its dates are kept for turning it on again ([again]). */
+    fun clear() {
+        store.get(KEY)?.let { store.put(LAST_KEY, it) }
+        store.delete(KEY)
+    }
+
+    /**
+     * What turning it on gives at [today]: the dates it had when it was turned off while their last day is not past, else
+     * a week from [today]. One that was open ended is not brought back: its first day can be long ago.
+     */
+    fun again(today: LocalDate): Holiday =
+        Holiday.decode(store.get(LAST_KEY))?.takeIf { it.until != null && !it.isOver(today) } ?: Holiday(today, today.plusDays(6))
 
     companion object {
         const val KEY = "holiday.period"
+        /** The dates of the holiday last turned off by hand. */
+        const val LAST_KEY = "holiday.last"
     }
 }
 

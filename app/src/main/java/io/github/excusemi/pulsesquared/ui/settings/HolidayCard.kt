@@ -75,7 +75,7 @@ fun HolidayCard(onChanged: () -> Unit = {}) {
         notice = movedText(context, moves, is24) ?: if (afterToday) context.getString(R.string.holiday_ends_after_today) else null
         onChanged()
     }
-    HolidayCardContent(holiday, shownToday, notice) { h ->
+    HolidayCardContent(holiday, shownToday, notice, again = settings::again) { h ->
         val on = holiday
         val now = java.time.ZonedDateTime.now()
         // Turned off while it holds a wake-up still to come today: ask whether today still counts.
@@ -127,7 +127,11 @@ object HolidayLog {
 }
 
 @Composable
-fun HolidayCardContent(holiday: Holiday?, today: LocalDate, notice: String? = null, onChange: (Holiday?) -> Unit) {
+fun HolidayCardContent(
+    holiday: Holiday?, today: LocalDate, notice: String? = null,
+    again: (LocalDate) -> Holiday = { Holiday(it, it.plusDays(6)) },
+    onChange: (Holiday?) -> Unit,
+) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()
     fun day(d: LocalDate) = HolidayText.day(d, locale)
@@ -138,7 +142,7 @@ fun HolidayCardContent(holiday: Holiday?, today: LocalDate, notice: String? = nu
     GroupCard(note = notice, rows = buildList {
         add {
             SettingSwitchRow(RowText(stringResource(R.string.holiday_title), holidayWords(holiday, today)), holiday != null) { on ->
-                onChange(if (on) Holiday(today, today.plusDays(6)) else null)
+                onChange(if (on) again(today) else null)
             }
         }
         if (holiday != null) {

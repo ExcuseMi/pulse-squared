@@ -92,6 +92,11 @@ object FaceFacts {
     /** The shared judgement ([io.github.excusemi.pulsesquared.autolight.Worn.worn]) on the kept times. */
     fun worn(st: AutoFaceState, now: Long) = io.github.excusemi.pulsesquared.autolight.Worn.worn(marks(st), now)
 
+    /** Why [worn] says no, for the log: seen taken off, else nothing seen for the whole time worn is kept. */
+    fun notWornWhy(st: AutoFaceState, now: Long): String =
+        if (st.offAt != 0L && st.offAt >= st.wornAt) "taken off, seen ${(now - st.offAt) / 60_000} min ago"
+        else io.github.excusemi.pulsesquared.autolight.Worn.describe(marks(st), now)
+
     private fun marks(st: AutoFaceState) = io.github.excusemi.pulsesquared.autolight.WornMarks(st.wornAt, st.offAt, st.steps, st.hr)
 
     /**
@@ -267,7 +272,7 @@ object FaceRulesPlan {
         // Each rule that starts holding writes its face, as each moment did; the same rule with the same face writes nothing.
         if (!force && enc == st.winner && pick.index == st.winnerRule) return FaceDecision(s1, pick = pick)
         if (!FaceFacts.worn(s1, now)) {
-            return FaceDecision(s1, pick = pick, skipped = "${FaceRules.encode(value).replace('|', ' ').trim()} skipped: not worn (no steps or heart rate change for 2 hours)")
+            return FaceDecision(s1, pick = pick, skipped = "${FaceRules.encode(value).replace('|', ' ').trim()} skipped: not worn (${FaceFacts.notWornWhy(s1, now)})")
         }
         val next = s1.copy(winner = enc, winnerRule = pick.index)
         val reason = if (input is AutoFaceInput.Refresh) Reason.PIN_ENDED else reasonOf(rules, pick, st.winnerRule, s1, zone, now, snap)

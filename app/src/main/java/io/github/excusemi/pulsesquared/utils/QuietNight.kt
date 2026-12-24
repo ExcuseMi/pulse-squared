@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
  * until the night is read, then goes: [io.github.excusemi.pulsesquared.time.NightTime]).
  * The LifeLog reads and the notifications sent again after a new link go on as by day, as the watch's own app does
  * (good nights had 45 to 50 reads and still recorded). A morning read
- * [MORNING_MIN] after waking picks up the final record, for a wake-up the person stayed up after and not inside the
+ * [MORNING_MIN] after waking picks up the final record, for a wake-up the person stayed up after (sleeping on past the
+ * window waits for the phone's wake-up) and not inside the
  * night window while the quiet night is on. The While routines check once when it is over and write
  * their case where it differs. Entering and leaving are each one App log line per watch.
  */
@@ -155,10 +156,10 @@ object QuietNight {
         // The morning read: once per night, about 1.5 h after waking, for a wake-up the person stayed up after. Keyed by
         // the night, not the wake-up: after the window a phone wake-up long before its end becomes the window's end,
         // which must not give the same morning a second read.
-        val woke = wokeFrom(watch, t) ?: lastWoke[watch]
-        if (woke != null) {
-            lastWoke[watch] = woke
-            val key = nightOf(watch, woke)
+        val from = wokeFrom(watch, t)
+        if (from != null) lastWoke[watch] = Woke(from, nightOf(watch, from))
+        val stillAsleep = asleepOn(watch, t, from)
+        lastWoke[watch]?.takeIf { !stillAsleep }?.let { (woke, key) ->
             if (!t.isBefore(woke.plusMinutes(MORNING_MIN)) && t.isBefore(woke.plusHours(6)) && morningDue(watch, woke, t, why != null) &&
                 morningDone.put(watch, key) != key) {
                 log("Quiet night: the morning read, ${MORNING_MIN} min after waking at ${woke.toLocalTime().withSecond(0).withNano(0)} [$watch]")
@@ -168,7 +169,31 @@ object QuietNight {
         return step
     }
 
-    private val lastWoke = ConcurrentHashMap<String, LocalDateTime>()
+    /** A wake-up [at] and the [night] (its start date) it ends. */
+    private data class Woke(val at: LocalDateTime, val night: String)
+
+    private val lastWoke = ConcurrentHashMap<String, Woke>()
+
+    /** Per watch key: the night the phone said asleep in past its [lastWoke] (the window's end, a short wake). */
+    private val sleptOn = ConcurrentHashMap<String, String>()
+
+    /**
+     * Whether the phone still says asleep from the night of [lastWoke]: the window's end is no wake-up then. Once that
+     * asleep ended, also after the guard's hours ([from] is null there), the phone's wake-up is the night's.
+     */
+    private fun asleepOn(watch: String, t: LocalDateTime, from: LocalDateTime?): Boolean {
+        val last = lastWoke[watch] ?: return false
+        val asleep = runCatching { NightGuard.phoneAsleepSince() }.getOrNull()?.takeIf { !it.isAfter(t) }
+        if (asleep != null) {
+            if (NightGuard.phoneAsleepNotNight(watch) != null) return false
+            if (asleep.isAfter(last.at) && nightOf(watch, asleep) != last.night) return false
+            sleptOn[watch] = last.night
+            return true
+        }
+        if (sleptOn.remove(watch) == last.night && from == null)
+            wokeAt()?.let(NightGuard::local)?.takeIf { it.isAfter(last.at) && !it.isAfter(t) }?.let { lastWoke[watch] = last.copy(at = it) }
+        return false
+    }
 
     /** The night a wake-up at [woke] ends: the start of the guarded span it is in, else its own day. */
     private fun nightOf(watch: String, woke: LocalDateTime): String =
@@ -205,7 +230,7 @@ object QuietNight {
 
     /** For tests. */
     fun clear() {
-        on.clear(); startedAt.clear(); morningDone.clear(); lastWoke.clear(); ignored.clear(); windowSaid.clear(); readHeld.clear()
+        on.clear(); startedAt.clear(); morningDone.clear(); lastWoke.clear(); sleptOn.clear(); ignored.clear(); windowSaid.clear(); readHeld.clear()
     }
 
     // ---- The app ----

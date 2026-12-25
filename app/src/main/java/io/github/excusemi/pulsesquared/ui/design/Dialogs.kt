@@ -26,13 +26,15 @@ import io.github.excusemi.pulsesquared.ui.common.AppTimePicker
  * more: the searchable [PickerSheet] ([groups]: per option the heading it is listed under there).
  */
 @Composable
-fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>? = null, groups: List<String>? = null) {
-    if (Picker.long(options.size)) OptionsSheet(title, options, selected, onPick, onDismiss, lines, groups)
-    else RadioDialog(title, options, selected, onPick, onDismiss, lines)
+fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>? = null, groups: List<String>? = null,
+                 /** Under the options, in the dialog: what else can be done there. */
+                 below: (@Composable () -> Unit)? = null) {
+    if (below == null && Picker.long(options.size)) OptionsSheet(title, options, selected, onPick, onDismiss, lines, groups)
+    else RadioDialog(title, options, selected, onPick, onDismiss, lines, below)
 }
 
 @Composable
-private fun RadioDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?) {
+private fun RadioDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?, below: (@Composable () -> Unit)?) {
     SwDialog(title, onDismiss, confirm = stringResource(R.string.cancel), onConfirm = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             options.forEachIndexed { index, name ->
@@ -47,6 +49,7 @@ private fun RadioDialog(title: String, options: List<String>, selected: Int, onP
                     }
                 }
             }
+            below?.invoke()
         }
     }
 }

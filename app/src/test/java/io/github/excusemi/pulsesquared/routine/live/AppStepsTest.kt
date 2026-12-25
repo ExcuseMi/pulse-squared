@@ -83,6 +83,16 @@ class AppStepsTest {
         PhoneMirror.removed("chat")
     }
 
+    /** "Show the app name" is the step's choice: the same post goes with or without it. */
+    @Test fun theStepChoosesTheAppName() {
+        val plain = n(NotificationType.MESSAGE).copy(app = "Anna")
+        val named = plain.copy(app = "Signal: Anna")
+        val p = PhoneMirror.Posted(plain, plain, io.github.excusemi.pulsesquared.notifications.DndWay.PHONE_LET_THROUGH, 1, named)
+        val pattern = io.github.excusemi.pulsesquared.notifications.BuzzPattern("normal", 1)
+        assertEquals("Anna", p.routed(pattern, "w1").shown?.app)
+        assertEquals("Signal: Anna", p.routed(pattern, "w1", appName = true).shown?.app)
+    }
+
     /** What waited says sent once the next link took it, and not sent once it left the phone first. */
     @Test fun aWaitingRecordFollowsWhatHappensToIt() {
         val state = MemoryRoutineState()

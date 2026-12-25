@@ -131,10 +131,11 @@ fun PhoneEventsContent(
         return
     }
     var adding by remember { mutableStateOf<Boolean?>(null) } // true: an area, false: home
-    val homeOn = ui.sources[PhoneSource.HOME]?.on == true
+    // Also with the source off once there is a place: another page may use it (the sunrise and sunset place).
+    val placesShown = ui.sources[PhoneSource.HOME]?.on == true || ui.home != null || ui.areas.isNotEmpty()
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(if (ui.waypointsShown) R.string.wp_page_title else R.string.phoneev_title), onBack = onBack) {
         // The map first: the places as dots or circles with their names, the waypoints as pins; then the two lists, then what the phone tells.
-        val circles = if (homeOn) listOfNotNull(ui.home) + ui.areas else emptyList()
+        val circles = if (placesShown) listOfNotNull(ui.home) + ui.areas else emptyList()
         val pins = if (ui.waypointsShown) ui.waypoints else emptyList()
         if (circles.isNotEmpty() || pins.isNotEmpty()) {
             val homeName = stringResource(R.string.phoneev_place_home)
@@ -147,7 +148,7 @@ fun PhoneEventsContent(
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(240.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).testTag(PLACES_MAP_TAG),
             )
         }
-        if (homeOn) PlacesGroup(ui, onOpen) { adding = it }
+        if (placesShown) PlacesGroup(ui, onOpen) { adding = it }
         if (ui.waypointsShown) WaypointsGroup(ui.waypoints, waypointActions, ui.zone, ui.hour24)
         // What the page is for, then what to turn on; the phone's states now are the result, last.
         Text(stringResource(R.string.phoneev_purpose), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,8 +201,9 @@ private fun PlaceMark() {
     }
 }
 
+/** Adds an area ([area]) or sets home: the name, where, and the radius. */
 @Composable
-private fun PlaceDialog(area: Boolean, onDismiss: () -> Unit, onConfirm: (PlaceInput) -> Unit) {
+internal fun PlaceDialog(area: Boolean, onDismiss: () -> Unit, onConfirm: (PlaceInput) -> Unit) {
     var name by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var radius by remember { mutableIntStateOf(PhonePlaces.DEFAULT_RADIUS) }

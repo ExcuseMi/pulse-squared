@@ -83,7 +83,7 @@ class AwakeSignsTest {
         signs.button(at(1, 30, 7))
         assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())
         assertEquals(AwakeSigns.BASIS_WATCH_BUTTON, basis(1))
-        assertTrue(lines.toString(), lines.any { it == "Awake: watch button pressed (asleep since ${AwakeSigns.hm(at(1, 10, 7))})" })
+        assertTrue(lines.toString(), lines.any { it == "Awake: PHONE FINDER chosen on the watch (asleep since ${AwakeSigns.hm(at(1, 10, 7))})" })
     }
 
     @Test fun theWakeUpsProofEndsAsleepOnce() {

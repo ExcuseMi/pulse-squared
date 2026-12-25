@@ -167,7 +167,7 @@ object AppSteps {
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
         val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL)
         val now = System.currentTimeMillis()
-        val all = posted.routed(pattern, ctx.watch)
+        val all = posted.routed(pattern, ctx.watch, Params.switch(step.call.arg(B.APP_NAME)))
         // Only the watches that did not get it lately with this pattern or a stronger one: a routine for watch B still
         // forwards what a routine for watch A just sent there. None connected: guarded by the routine's watch.
         val targets = all.to.ifEmpty { listOf(ForwardGuard.later(ctx.watch)) }

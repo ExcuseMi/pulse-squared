@@ -6,7 +6,7 @@
  <string name="phone_ev_asleep">Schlafend</string>
  <string name="phone_ev_asleep_hr">Schlafend (Telefon und Herzfrequenz)</string>
  <string name="phone_ev_awake">Wach</string>
- <string name="phone_ev_awake_button">Wach (Uhrtaste)</string>
+ <string name="phone_ev_awake_button">Wach (Phone Finder)</string>
  <string name="phone_ev_awake_phone">Wach (Telefon in Benutzung)</string>
  <string name="phone_ev_awake_steps">Wach (Schritte auf der Uhr)</string>
  <string name="phone_ev_awake_wake_up">Wach (Weckalarm)</string>
@@ -45,7 +45,7 @@
  <string name="phone_ev_walking">beim Gehen</string>
  <string name="phone_ev_yes">Ja</string>
  <string name="recent_at_next_connection">bei der nächsten Verbindung</string>
- <string name="recent_button">Uhrtaste gedrückt</string>
+ <string name="recent_button">PHONE FINDER auf der Uhr gewählt</string>
  <string name="recent_changed_on_watch">Auf der Uhr geändert: %1$s</string>
  <string name="recent_connected">Uhr verbunden</string>
  <string name="recent_disconnected">Uhr getrennt</string>

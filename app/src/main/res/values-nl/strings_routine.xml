@@ -13,13 +13,13 @@
     <string name="rt_t_connected_s">het horloge verbinding maakt</string>
     <string name="rt_t_disconnected">Horloge niet meer verbonden</string>
     <string name="rt_t_disconnected_s">het horloge de verbinding verliest</string>
-    <string name="rt_t_button">Horlogeknop</string>
-    <string name="rt_t_button_s">je kort op de knop rechtsonder van het horloge drukt</string>
-    <string name="rt_t_button_about">PHONE FINDER op het horloge start dit ook</string>
-    <string name="device_button_nothing">Doet nog niets</string>
-    <string name="device_button_does">Een druk doet: %1$s</string>
-    <string name="device_button_how">Wat een korte druk op de knop rechtsonder doet. PHONE FINDER op het horloge doet hetzelfde</string>
-    <string name="device_button_new_sub">Start met de horlogeknop; jij kiest wat hij doet</string>
+    <string name="rt_t_button">Phone Finder</string>
+    <string name="rt_t_button_s">je PHONE FINDER kiest op het horloge</string>
+    <string name="rt_t_button_about">Op het horloge: houd MODE (linksonder) 2 seconden ingedrukt, kies PHONE FINDER, druk op ENTER (linksboven)</string>
+    <string name="device_button_nothing">Doet nog niets. Kan alles starten, niet alleen de telefoon laten rinkelen</string>
+    <string name="device_button_does">Doet: %1$s</string>
+    <string name="device_button_how">Op het horloge: houd MODE (linksonder) 2 seconden ingedrukt, kies PHONE FINDER, druk op ENTER (linksboven). Kan alles starten, niet alleen de telefoon laten rinkelen</string>
+    <string name="device_button_new_sub">Start met PHONE FINDER op het horloge; jij kiest wat het doet</string>
     <string name="rt_t_fell_asleep">In slaap gevallen</string>
     <string name="rt_t_fell_asleep_s">je in slaap valt</string>
     <string name="rt_t_woke">Wakker geworden</string>
@@ -144,6 +144,8 @@
     <string name="rt_p_title">Titel</string>
     <string name="rt_p_text">Tekst</string>
     <string name="rt_p_pattern">Meldingspatroon</string>
+    <string name="rt_p_app_name">Toon de app-naam</string>
+    <string name="rt_p_app_name_help">Chats beginnen ermee: “Signal: Anna”. Er passen ongeveer 15 tekens</string>
 
     <string name="rt_v_title">Titel</string>
     <string name="rt_v_event_title">Titel van de afspraak</string>

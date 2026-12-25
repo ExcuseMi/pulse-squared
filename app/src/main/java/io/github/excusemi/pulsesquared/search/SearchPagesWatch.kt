@@ -22,6 +22,9 @@ private val SKIP_WORDS = listOf("skip", "overslaan", "tomorrow", "morgen", "one-
 /** What Find my phone is looked for by, in the three languages and as the watch's own menu calls it. */
 internal val FIND_PHONE_WORDS = listOf("phone finder", "find phone", "find my phone", "telefoon zoeken", "zoek mijn telefoon", "handy suchen", "telefon suchen", "telefon finden")
 
+/** The names Phone Finder had before. */
+private val WATCH_BUTTON_WORDS = listOf("watch button", "horlogeknop", "uhrtaste")
+
 private val SYNC_WORDS = listOf("sync", "synchroniseren", "read", "lezen", "refresh", "vernieuwen")
 
 /**
@@ -54,7 +57,7 @@ object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.rout
         ) + listOfNotNull(
             // What a press of the watch's button does; with no routine on it, its tap offers Find my phone.
             entry(io.github.excusemi.pulsesquared.ui.device.WATCH_BUTTON_KEY, c.s(R.string.rt_t_button), c.s(R.string.device_button_how), p, r, r, icon = SearchIcon.ROUTINE,
-                words = listOf(c.s(R.string.find_phone)) + FIND_PHONE_WORDS).takeIf { c.watch.button },
+                words = listOf(c.s(R.string.find_phone)) + FIND_PHONE_WORDS + WATCH_BUTTON_WORDS).takeIf { c.watch.button },
             entry("device/on_the_watch", c.s(R.string.content_title), null, p, r, r, icon = SearchIcon.PAGE).takeIf { c.data.slots.isNotEmpty() },
             entry("device/watch_sound", c.s(R.string.notify_page_title), c.s(R.string.notify_page_sub), reaches, r, r, icon = SearchIcon.PAGE,
                 words = listOf(c.s(R.string.notify_alerts_switch), c.s(R.string.notify_group_quiet), c.s(R.string.notify_group_other))).takeIf { c.watch.caps.notifications },
@@ -136,11 +139,11 @@ object WatchSettingsSearch : SearchPage(Screens.WatchSettings.route, Screens.Wat
             entry("functions/page", c.s(R.string.watchmodes_title), null, p, Screens.WatchModes.route, t)
                 .takeIf { org.avmedia.gshockapi.driver.Keys.WATCH_MODES.id in c.watch.catalog },
             entry("time/page", c.s(R.string.device_time), null, p, Screens.WatchTime.route, t),
-            // World time and the sunrise and sunset place, in Time and button.
+            // World time and the sunrise and sunset place, in Time and functions.
             entry("watchsettings/worldtime", c.s(R.string.worldtime_title), c.s(R.string.worldtime_cities), p + c.s(R.string.rt_more_watch), r, t, icon = SearchIcon.PAGE)
                 .takeIf { c.watch.caps.worldCities },
             entry("worldtime/page", c.s(R.string.worldtime_title), null, p, Screens.WorldTime.route, t).takeIf { c.watch.caps.worldCities },
-            entry("watchsettings/almanac", c.s(R.string.catalog_set_phone_almanac_location_title), c.s(R.string.catalog_set_phone_almanac_location_subtitle),
+            entry("watchsettings/almanac", c.s(R.string.almanac_title), c.s(R.string.almanac_automatic_line),
                 p + c.s(R.string.rt_more_watch), r, t).takeIf { org.avmedia.gshockapi.driver.Keys.ALMANAC_LOCATION in c.watch.catalog },
             entry("sound/hourly", c.s(R.string.alarms_hourly), c.s(R.string.alarms_hourly_sub), c.watchTab(c.s(R.string.notify_page_title), c.s(R.string.notify_group_other)),
                 Screens.NotificationSettings.route, Screens.Device.route).takeIf { c.watch.caps.notifications },

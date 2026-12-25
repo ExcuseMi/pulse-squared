@@ -57,7 +57,7 @@ object ButtonCamera {
         val shoot = shutter
         when (PhotoRule.of(granted(c), shoot != null)) {
             PhotoPress.NO_PERMISSION -> {
-                AppLog.log(LogSource.App, "Watch button: photo not taken: no camera permission")
+                AppLog.log(LogSource.App, "Phone Finder: photo not taken: no camera permission")
                 runCatching {
                     val r = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
                     io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
@@ -75,8 +75,8 @@ object ButtonCamera {
                 val opened = runCatching {
                     c.startActivity(Intent(c, CameraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 }
-                AppLog.log(LogSource.App, if (opened.isSuccess) "Watch button: camera screen opened, the next press takes the photo"
-                    else "Watch button: camera screen not opened (${opened.exceptionOrNull()?.javaClass?.simpleName})")
+                AppLog.log(LogSource.App, if (opened.isSuccess) "Phone Finder: camera screen opened, the next PHONE FINDER takes the photo"
+                    else "Phone Finder: camera screen not opened (${opened.exceptionOrNull()?.javaClass?.simpleName})")
                 opened.getOrThrow()
             }
         }
@@ -91,7 +91,7 @@ object ButtonCamera {
 
     /** The result told: one log line, and the watch that pressed buzzes (Normal saved, Important not). */
     suspend fun saved(c: Context, ok: Boolean, why: String? = null) {
-        AppLog.log(LogSource.App, if (ok) "Watch button: photo saved to the gallery" else "Watch button: photo not saved: ${why ?: "unknown"}")
+        AppLog.log(LogSource.App, if (ok) "Phone Finder: photo saved to the gallery" else "Phone Finder: photo not saved: ${why ?: "unknown"}")
         val t = target ?: return
         runCatching {
             val r = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c.applicationContext)

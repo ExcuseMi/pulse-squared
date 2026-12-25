@@ -255,9 +255,6 @@ object WatchVariables {
             Variable("watch.settings.hr_sensor", "Heart rate sensor, the app's choice that sets heart rate measurement: always, workouts (Activity & night time: in activities and during the sleep recording hours) or off", meta = ValueMeta.of(WATCH_SETTINGS, TEXT)) {
                 io.github.excusemi.pulsesquared.hrsensor.HrSensor.mode.value?.id
             },
-            Variable("watch.settings.almanac_location", "True when each time sync sends the phone's place for the watch's sunrise and sunset (H5600 family)", meta = ValueMeta.of(WATCH_SETTINGS, BOOL)) {
-                io.github.excusemi.pulsesquared.almanac.AlmanacPlace.current
-            },
             Variable("watch.settings.night_window", "The night window in which heart rate measurement is not changed: \"22:00 to 09:30\", more spans after a comma", meta = ValueMeta.of(WATCH_SETTINGS, TEXT)) {
                 io.github.excusemi.pulsesquared.utils.NightGuard.text(io.github.excusemi.pulsesquared.utils.NightGuard.current())
             },

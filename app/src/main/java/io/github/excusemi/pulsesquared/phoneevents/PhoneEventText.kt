@@ -19,7 +19,7 @@ object PhoneEventText {
             EventKind.SLEEP_STOPPED -> (f[PhoneEventKinds.MINUTES]?.value as? Number)?.toLong()?.let {
                 w.t("phone_ev_awake_slept", "Awake, slept %1\$d h %2\$s", it / 60, "%02d".format(it % 60))
             } ?: when (s(PhoneEventKinds.BASIS)) {
-                AwakeSigns.BASIS_WATCH_BUTTON -> w.t("phone_ev_awake_button", "Awake (watch button)")
+                AwakeSigns.BASIS_WATCH_BUTTON -> w.t("phone_ev_awake_button", "Awake (Phone Finder)")
                 AwakeSigns.BASIS_PHONE_USED -> w.t("phone_ev_awake_phone", "Awake (phone in use)")
                 AwakeSigns.BASIS_WATCH_STEPS -> w.t("phone_ev_awake_steps", "Awake (steps on the watch)")
                 AwakeSigns.BASIS_WAKE_UP -> w.t("phone_ev_awake_wake_up", "Awake (wake-up alarm)")

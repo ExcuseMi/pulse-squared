@@ -6,7 +6,7 @@
     <string name="phone_ev_asleep">In slaap</string>
     <string name="phone_ev_asleep_hr">In slaap (telefoon en hartslag)</string>
     <string name="phone_ev_awake">Wakker</string>
-    <string name="phone_ev_awake_button">Wakker (horlogeknop)</string>
+    <string name="phone_ev_awake_button">Wakker (Phone Finder)</string>
     <string name="phone_ev_awake_phone">Wakker (telefoon in gebruik)</string>
     <string name="phone_ev_awake_steps">Wakker (stappen op het horloge)</string>
     <string name="phone_ev_awake_wake_up">Wakker (wekker)</string>
@@ -45,7 +45,7 @@
     <string name="phone_ev_walking">aan het wandelen</string>
     <string name="phone_ev_yes">Ja</string>
     <string name="recent_at_next_connection">bij de volgende verbinding</string>
-    <string name="recent_button">Knop op het horloge ingedrukt</string>
+    <string name="recent_button">PHONE FINDER gekozen op het horloge</string>
     <string name="recent_changed_on_watch">Gewijzigd op het horloge: %1$s</string>
     <string name="recent_connected">Horloge verbonden</string>
     <string name="recent_disconnected">Horloge niet meer verbonden</string>

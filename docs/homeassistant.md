@@ -1,7 +1,7 @@
 # Home Assistant plugin
 
 Each watch becomes a device in Home Assistant: battery, steps, heart rate, sleep and workouts as sensors, the watch's
-settings as controls, notifications to the watch, the watch button as a trigger, and hourly history in Home
+settings as controls, notifications to the watch, PHONE FINDER on the watch as a trigger, and hourly history in Home
 Assistant's long-term statistics. It uses MQTT discovery. Full reference: [homeassistant/README.md](../plugins/homeassistant/README.md).
 
 ## Setup

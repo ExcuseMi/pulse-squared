@@ -194,6 +194,22 @@ class RoutineEditTest {
         assertEquals(s.key, f.catalog.suggestions().sortedBy { startRank(it.group.id) }.first().key)
     }
 
+    /** Phone calls on the watch: its app is the phone app already, off, not while asleep. Without a known phone app it asks for one. */
+    @Test fun theCallsIdeaIsOnThePhoneApp() {
+        val key = "${B.SUGGEST}/calls"
+        val s = f.builtin.suggestions().first { it.key == key }
+        val r = RoutineEdit.fromSuggestion(s)
+        assertFalse(r.on)
+        assertEquals(Group.PHONE_NOTIFICATIONS, s.group)
+        assertTrue(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, f.dialer.id))
+        assertFalse(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, f.signal.id))
+        assertEquals(listOf(B.FORWARD), r.steps.map { it.call.key })
+        assertEquals(listOf(B.ASLEEP to true), r.conditions.map { it.call.key to it.not })
+        assertTrue(RoutineEdit.openAsks(r, s.asks, f.catalog).isEmpty())
+        val unknown = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines({ "" }).suggestions().first { it.key == key }
+        assertEquals(listOf("trigger.apps"), RoutineEdit.openAsks(RoutineEdit.fromSuggestion(unknown), unknown.asks, f.catalog).map { it.code })
+    }
+
     /** Only the starts and the ideas put the watch first: the Routines page and the conditions keep their order. */
     @Test fun theWatchFirstIsOnlyForStartsAndIdeas() {
         assertTrue(startRank("watch") < startRank(TIME_GROUP))
@@ -328,7 +344,8 @@ class RoutineEditTest {
         val items = triggerItems(f.env, say)
         val arrived = items.first { it.id == B.ARRIVED }
         assertEquals("Als je aankomt bij $UNSET", arrived.subtitle)
-        assertTrue(items.none { it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
+        // Phone Finder's own line says what to choose on the watch.
+        assertTrue(items.none { it.id != B.BUTTON && it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
     }
 
     /** "Otherwise": OK on Wait keeps a Wait's limit; a switch to Wait takes the trigger's own Wait; Skip is Skip. */

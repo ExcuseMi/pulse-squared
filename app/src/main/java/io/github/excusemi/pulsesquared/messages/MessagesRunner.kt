@@ -118,7 +118,7 @@ object MessagesRunner {
      */
     suspend fun placeholderValues(c: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = false, zoneId: String? = null, log: Boolean = !staleOk): Map<String, String>? {
         val say: ((String) -> Unit)? = if (log) { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) } else null
-        if (!io.github.excusemi.pulsesquared.watch.LastSeenAndroid.granted(c)) {
+        if (!io.github.excusemi.pulsesquared.services.PhonePosition.granted(c)) {
             say?.invoke("Message placeholders: no location access, left out")
             return null
         }

@@ -54,7 +54,7 @@ object LastSeenText {
 fun LastSeenRow(point: LastSeenPoint) {
     val context = LocalContext.current
     var asked by remember { mutableIntStateOf(0) }
-    val granted = remember(asked) { io.github.excusemi.pulsesquared.watch.LastSeenAndroid.granted(context) }
+    val granted = remember(asked) { io.github.excusemi.pulsesquared.services.PhonePosition.granted(context) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked++ }
     LastSeenContent(
         point, granted,

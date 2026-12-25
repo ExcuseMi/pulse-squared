@@ -1,10 +1,6 @@
 package io.github.excusemi.pulsesquared.ui.devices
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.LocationManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -12,7 +8,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.core.content.ContextCompat
 import io.github.excusemi.pulsesquared.battery.WatchBattery
 import io.github.excusemi.pulsesquared.tide.Level
 import io.github.excusemi.pulsesquared.tide.MarineCache
@@ -63,20 +58,8 @@ private fun read(context: Context, nowSec: Long): LcdStored {
     val kv = AppStores.LocalKeyValueStore(context)
     val tide = runCatching { MarineCache(kv).newest() }.getOrNull()
     val zone = ZoneId.systemDefault()
-    val place = tide?.place?.let { it.lat to it.lon } ?: lastKnownPlace(context)
+    val place = tide?.place?.let { it.lat to it.lon } ?: io.github.excusemi.pulsesquared.services.PhonePosition.newest(context)?.let { it.lat to it.lon }
     val sun = place?.let { (lat, lon) -> LcdSun.times(LocalDate.ofInstant(Instant.ofEpochSecond(nowSec), zone), lat, lon, zone) }
     val alarm = runCatching { WatchKeptStore(kv).load(io.github.excusemi.pulsesquared.session.ScreenWatch.key().ifBlank { CurrentWatch.keyOrLast(context) })?.alarms?.any { it.enabled } }.getOrNull() == true
     return LcdStored(sun, tide?.report?.levels.orEmpty(), alarm)
-}
-
-/** The phone's last known position, if the app may read it; never asks for a new fix. */
-@SuppressLint("MissingPermission")
-private fun lastKnownPlace(context: Context): Pair<Double, Double>? {
-    val granted = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-        .any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-    if (!granted) return null
-    val lm = context.getSystemService(LocationManager::class.java) ?: return null
-    return runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
-        .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-        .maxByOrNull { it.time }?.let { it.latitude to it.longitude }
 }

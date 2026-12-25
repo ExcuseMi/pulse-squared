@@ -29,7 +29,7 @@
     <string name="perm_activity">Physical activity</string>
     <string name="perm_activity_why">Counts steps for the wake-up proof and senses driving and sleep. Without it these stay off.</string>
     <string name="perm_location">Location</string>
-    <string name="perm_location_why">Places, sunset, tides and where the watch was last seen. Without it these do not work.</string>
+    <string name="perm_location_why">Places, sunset, tides and where the watch was last seen. The watch gets it for sunrise, to about 1 km.</string>
     <string name="perm_background_location">Location all the time</string>
     <string name="perm_background_location_why">Notices arriving at home and your places while the app is closed. Without it those routines do not start.</string>
     <string name="perm_battery">Battery: unrestricted</string>
@@ -38,12 +38,14 @@
     <string name="perm_health_connect_why">Shares steps, sleep and heart rate with other health apps. Without it nothing is shared.</string>
     <string name="perm_sms">Send SMS</string>
     <string name="perm_sms_why">Sends the text messages of your routines. Without it those steps fail.</string>
+    <string name="perm_calls">Phone calls</string>
+    <string name="perm_calls_why">Shows who calls on the watch: number, or name from your contacts. Without it a call may not reach the watch.</string>
     <string name="perm_calendar">Read calendars</string>
     <string name="perm_calendar_why">Reads the phone\'s calendars you share, for reminders and the wake-up alarm. Without it only calendar links work.</string>
     <string name="perm_tasker">Run Tasker tasks</string>
     <string name="perm_tasker_why">Lets routines start your Tasker tasks. Without it those steps fail.</string>
     <string name="perm_camera">Camera</string>
-    <string name="perm_camera_why">Takes a photo from the watch button. Without it the button cannot take one.</string>
+    <string name="perm_camera_why">Takes a photo with PHONE FINDER on the watch. Without it the watch cannot take one.</string>
     <string name="perm_install_apps">Install updates</string>
     <string name="perm_install_apps_why">Installs a new version of the app when you tap Install. Without it updates cannot install.</string>
     <string name="start_perm_title">Connect your watch</string>

@@ -38,7 +38,7 @@
  <string name="detail_control_notifications">Benachrichtigungen auf der Uhr anzeigen</string>
  <string name="detail_control_watch_settings">Uhreinstellungen ändern</string>
  <string name="detail_control_watch_face">Zifferblatt der Uhr ändern</string>
- <string name="detail_control_button">beim Drücken der Uhrtaste etwas ausführen</string>
+ <string name="detail_control_button">etwas ausführen, wenn du auf der Uhr PHONE FINDER wählst</string>
  <string name="detail_control_user_plugins">eigene Skripte ausführen und für sie schreiben</string>
  <string name="detail_control_food">eintragen, was du gegessen hast</string>
 </resources>

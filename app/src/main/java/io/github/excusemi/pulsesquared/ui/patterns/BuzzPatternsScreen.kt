@@ -47,8 +47,6 @@ class PatternActions(
     val vibrateOnly: Boolean = false,
     val setVibrateOnly: (Boolean) -> Unit = {},
     /** "Show the app name": a chat's first line on the watch starts with its app. */
-    val appName: Boolean = false,
-    val setAppName: (Boolean) -> Unit = {},
 )
 
 /**
@@ -68,13 +66,10 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
     val store = remember { AppStores.buzzPatterns(context) }
     var patterns by remember { mutableStateOf(store.all()) }
     var vibrateOnly by remember { mutableStateOf(store.vibrateOnlyInDnd()) }
-    val phone = remember { AppStores.phoneNotifications(context) }
-    var appName by remember { mutableStateOf(phone.showAppName()) }
     fun write(block: () -> String) = io.github.excusemi.pulsesquared.utils.StoreWrites.launch("buzz pattern") {
         val line = block()
         patterns = store.all()
         vibrateOnly = store.vibrateOnlyInDnd()
-        appName = phone.showAppName()
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
     }
     // The connection is no flow here: read again now and then while the page shows.
@@ -93,8 +88,6 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
             setVibrateOnly = { on ->
                 write { vibrateOnlyChange(on, set = { store.setVibrateOnlyInDnd(on) }, check = { io.github.excusemi.pulsesquared.notifications.DndVibrate.changed(context) }) }
             },
-            appName = appName,
-            setAppName = { on -> write { phone.setShowAppName(on); "Phone notifications: show the app name ${if (on) "on" else "off"}" } },
         )) {
             // How the shown watch alerts for calls and notifications (0x42): only a watch with coded settings has it.
             if (io.github.excusemi.pulsesquared.ui.watchhealth.hasSettingsDriver()) {
@@ -132,13 +125,6 @@ fun BuzzPatternsContent(patterns: List<BuzzPattern>, actions: PatternActions = P
                     actions.vibrateOnly, actions.setVibrateOnly)
             }
         })
-        // The text of the phone's notifications, for all apps.
-        GroupCard(title = stringResource(R.string.rp_g_phone), rows = listOf {
-            Column(Modifier.testTag(APP_NAME_TAG).searchTarget("buzz/app_name")) {
-                io.github.excusemi.pulsesquared.ui.design.SettingSwitchRow(RowText(stringResource(R.string.bz_app_name), stringResource(R.string.bz_app_name_line)),
-                    actions.appName, actions.setAppName)
-            }
-        })
         watch()
     }
     edit?.let { p ->
@@ -153,7 +139,6 @@ fun BuzzPatternsContent(patterns: List<BuzzPattern>, actions: PatternActions = P
 const val VIBRATE_TAG = "bz-dnd-vibrate"
 
 /** The "Show the app name" switch's row. */
-const val APP_NAME_TAG = "bz-app-name"
 
 /** A pattern in words, also outside a screen (the routines' choices). */
 object PatternText {

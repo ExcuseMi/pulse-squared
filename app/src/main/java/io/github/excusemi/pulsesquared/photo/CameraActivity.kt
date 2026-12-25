@@ -74,7 +74,7 @@ class CameraActivity : ComponentActivity() {
                 val p = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
                 providerFuture.get().apply { unbindAll(); bindToLifecycle(this@CameraActivity, CameraSelector.DEFAULT_BACK_CAMERA, p, capture) }
             }.onFailure {
-                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Watch button: camera not started (${it.javaClass.simpleName})")
+                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone Finder: camera not started (${it.javaClass.simpleName})")
                 finish()
             }
         }, ContextCompat.getMainExecutor(this))

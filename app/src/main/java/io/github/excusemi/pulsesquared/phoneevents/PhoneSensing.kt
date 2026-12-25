@@ -5,13 +5,11 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * What a build can sense on the phone. beta and github use Google Play services (fused position, geofences, activity
- * recognition, the Sleep API: app/src/gms); foss uses Android's LocationManager (position and places only:
+ * What a build can sense on the phone. beta and github use Google Play services (geofences, activity
+ * recognition, the Sleep API: app/src/gms); foss uses Android's LocationManager (places only:
  * app/src/foss). A build that lacks one shows its sources as "Not in this version".
  */
 enum class Sensing {
-    /** The phone's current position (the place check, "where the phone is now" for a new place). */
-    POSITION,
     /** Arriving and leaving home and the areas while the app is not open. */
     PLACES,
     /** Activity recognition: still, walking, in a vehicle (driving without Android Auto). */
@@ -22,9 +20,6 @@ enum class Sensing {
 
 /** An activity recognition's activity, as the app names it. */
 enum class PhoneActivity { STILL, WALKING, RUNNING, ON_FOOT, ON_BICYCLE, IN_VEHICLE }
-
-/** A position: [accuracyM] its radius of doubt in metres. */
-data class PhoneFix(val lat: Double, val lon: Double, val accuracyM: Double)
 
 /** What a sensing callback carried, in the app's own types. */
 sealed interface Sensed {
@@ -58,9 +53,6 @@ interface PhoneSensing {
      */
     fun watchPlaces(app: Context, places: List<Place>, to: (String?) -> PendingIntent, onRefused: (String) -> Unit, done: () -> Unit)
     fun stopPlaces(app: Context, to: (String?) -> PendingIntent)
-
-    /** The phone's position now ([precise]: GPS-grade, else battery friendly); null when there is none. */
-    suspend fun position(app: Context, precise: Boolean): PhoneFix?
 
     /** The callback [intent] of [kind] ([Sensing.ACTIVITY], [Sensing.PLACES] or [Sensing.SLEEP]). */
     fun read(kind: Sensing, intent: Intent): List<Sensed>

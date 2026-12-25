@@ -50,8 +50,23 @@
     <string name="catalog_set_energy_unit_subtitle">Calories on the watch</string>
     <string name="catalog_opt_energy_unit_kcal">Kilocalories</string>
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
-    <!-- Watch settings > Time and button: the sunrise and sunset place. -->
-    <string name="watchsettings_almanac_not_checked">Sunrise and sunset here is not checked on a watch yet.</string>
+    <!-- Watch settings > Time and functions: the sunrise and sunset place. -->
+    <string name="watchsettings_almanac_not_checked">The place for sunrise and sunset is not checked on this watch yet.</string>
     <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
     <string name="watchsettings_almanac_choice">On the watch, choose LATEST POSITION in the Almanac settings; with SAME AS TIDE SETTINGS it uses its tide port.</string>
+    <string name="almanac_title">Place for sunrise and sunset</string>
+    <string name="almanac_automatic">Automatic</string>
+    <string name="almanac_automatic_line">The phone\'s location when allowed, else the city of your time zone</string>
+    <string name="almanac_phone">Phone\'s location</string>
+    <string name="almanac_phone_age">Phone\'s location, %1$s</string>
+    <string name="almanac_searching">Looking for your position</string>
+    <string name="almanac_zone">%1$s, from your time zone</string>
+    <string name="almanac_sent">%1$s, sent %2$s</string>
+    <string name="almanac_not_sent">%1$s, goes with the next time sync</string>
+    <string name="almanac_unconfirmed">%1$s, not confirmed by the watch</string>
+    <string name="almanac_gone">Your place was removed. %1$s</string>
+    <string name="almanac_none">No place to send: choose one</string>
+    <string name="almanac_refused">The watch refused the place. It goes again with the next time sync</string>
+    <string name="almanac_not_allowed">The app may not see the phone\'s location, so Automatic uses the city of your time zone.</string>
+    <string name="almanac_allow">Allow location</string>
 </resources>

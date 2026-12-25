@@ -30,7 +30,6 @@ class DriverRowsTest {
 
     private val h5600Watch = listOf("auto_light", "light_duration")
     private val h5600 = mapOf(
-        // "Sunrise and sunset here" is no catalog card row: Watch settings shows it under Time and button.
         "watch" to h5600Watch,
         "health" to listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex", "energy_unit", "wrist_side", "wear_detection", "max_heart_rate",
             "resting_heart_rate", "vo2max", "training_background", "phone_hr_sensor", "step_goal", "step_reminder",

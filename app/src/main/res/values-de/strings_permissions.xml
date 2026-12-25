@@ -29,7 +29,7 @@
  <string name="perm_activity">Körperliche Aktivität</string>
  <string name="perm_activity_why">Zählt Schritte für den Aufwach-Nachweis und erkennt Fahren und Schlaf. Ohne dies bleiben diese Funktionen aus.</string>
  <string name="perm_location">Standort</string>
- <string name="perm_location_why">Orte, Sonnenuntergang, Gezeiten und wo die Uhr zuletzt gesehen wurde. Ohne dies funktionieren diese Funktionen nicht.</string>
+ <string name="perm_location_why">Orte, Sonnenuntergang, Gezeiten und wo die Uhr zuletzt war. Die Uhr erhält ihn auf etwa 1 km genau für den Sonnenaufgang.</string>
  <string name="perm_background_location">Standortzugriff immer erlauben</string>
  <string name="perm_background_location_why">Erkennt das Ankommen zu Hause und an deinen Orten, während die App geschlossen ist. Ohne dies starten diese Routinen nicht.</string>
  <string name="perm_battery">Akku: uneingeschränkt</string>
@@ -38,12 +38,14 @@
  <string name="perm_health_connect_why">Teilt Schritte, Schlaf und Herzfrequenz mit anderen Gesundheits-Apps. Ohne dies wird nichts geteilt.</string>
  <string name="perm_sms">SMS senden</string>
  <string name="perm_sms_why">Sendet die Textnachrichten deiner Routinen. Ohne dies schlagen diese Schritte fehl.</string>
+ <string name="perm_calls">Telefonanrufe</string>
+ <string name="perm_calls_why">Zeigt auf der Uhr, wer anruft: Nummer oder Name aus deinen Kontakten. Ohne dies fehlt manchmal ein Anruf.</string>
  <string name="perm_calendar">Kalender lesen</string>
  <string name="perm_calendar_why">Liest die Kalender, die du auf dem Telefon freigegeben hast, für Erinnerungen und den Weckalarm. Ohne diese Berechtigung funktionieren nur Kalenderlinks.</string>
  <string name="perm_tasker">Tasker-Aufgaben ausführen</string>
  <string name="perm_tasker_why">Lässt Routinen deine Tasker-Aufgaben starten. Ohne dies schlagen diese Schritte fehl.</string>
  <string name="perm_camera">Kamera</string>
- <string name="perm_camera_why">Macht ein Foto über die Uhrtaste. Ohne dies kann die Taste kein Foto aufnehmen.</string>
+ <string name="perm_camera_why">Macht ein Foto mit PHONE FINDER auf der Uhr. Ohne dies kann die Uhr kein Foto aufnehmen.</string>
  <string name="perm_install_apps">Updates installieren</string>
  <string name="perm_install_apps_why">Installiert eine neue Version der App, wenn du auf Installieren tippst. Ohne dies können Updates nicht installiert werden.</string>
  <string name="start_perm_title">Uhr verbinden</string>

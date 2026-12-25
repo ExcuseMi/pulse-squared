@@ -46,6 +46,18 @@ class AppPermissionsTest {
         assertFalse(AppPermissions.needed(AppPermission.EXACT_ALARM, AppPermissions.Features()))
     }
 
+    /** Phone calls: never missed by something on, allowed only with all three, and only the missing ones are asked. */
+    @Test fun phoneCallsAreOptionalAndAskOnlyWhatIsMissing() {
+        val calls = AppPermission.CALLS
+        assertFalse(AppPermissions.needed(calls, AppPermissions.Features(phoneNotifications = true)))
+        assertEquals(calls.manifest, AppPermissions.runtimeAsk(app, calls)!!.toList())
+        shadowOf(app).grantPermissions(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CONTACTS)
+        assertFalse(AppPermissions.granted(app, calls))
+        assertEquals(listOf(Manifest.permission.READ_CALL_LOG), AppPermissions.runtimeAsk(app, calls)!!.toList())
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CALL_LOG)
+        assertTrue(AppPermissions.granted(app, calls))
+    }
+
     /** A runtime row: its state follows Android's grant, Allow asks with Android's dialog for the permission itself. */
     @Test fun activityRecognitionIsAskedWithTheDialog() {
         shadowOf(app).denyPermissions(Manifest.permission.ACTIVITY_RECOGNITION)

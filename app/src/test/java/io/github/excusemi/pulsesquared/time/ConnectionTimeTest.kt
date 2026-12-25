@@ -158,4 +158,11 @@ class ConnectionTimeTest {
         assertTrue(ConnectionTime.measuring("w1", gate))
         assertEquals("Time: not sent, the watch is in a measurement or exercise screen (0x28 b8 bit 04) [w1]", lines.single())
     }
+
+    /** TIME ADJUSTMENT pressed on the watch: by itself on a set up link, not half a minute past the hour. */
+    @Test fun aPressOnTheWatchIsToldFromItsOwnAdjustment() {
+        assertTrue(ConnectionTime.byPerson(live = true, minute = 20))
+        assertEquals(false, ConnectionTime.byPerson(live = true, minute = 0))
+        assertEquals(false, ConnectionTime.byPerson(live = false, minute = 20))
+    }
 }

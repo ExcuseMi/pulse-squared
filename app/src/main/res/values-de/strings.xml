@@ -438,8 +438,6 @@
  <string name="picker_search">Suchen</string>
  <string name="picker_none">Nichts gefunden. Versuche ein anderes Wort oder lösche die Suche.</string>
  <string name="picker_selected">Ausgewählt</string>
- <string name="catalog_set_phone_almanac_location_title">Sonnenauf- und -untergang hier</string>
- <string name="catalog_set_phone_almanac_location_subtitle">Sendet bei jedem Sync den Standort des Telefons an die Uhr</string>
  <string name="catalog_sec_health_running_title">Laufziel pro Monat</string>
  <string name="catalog_sec_health_running_note">0 bedeutet kein Ziel. Die Uhr zeigt den Monatsfortschritt auf dem Zifferblatt an.</string>
  <string name="catalog_set_monthly_run_km_title">Distanz</string>

@@ -27,7 +27,7 @@
  <string name="phoneev_set_home">Zuhause festlegen</string>
  <string name="phoneev_name">Name</string>
  <string name="phoneev_address">Adresse</string>
- <string name="phoneev_address_help">Leer: aktueller Standort des Telefons. Eine Adresse wird von Android ermittelt.</string>
+ <string name="phoneev_address_help">Leer: aktueller Standort des Telefons. Sonst eine Adresse oder Koordinaten wie 50.85, 4.35.</string>
  <string name="phoneev_radius">Radius (m)</string>
  <string name="phoneev_radius_range">%1$d bis %2$d m</string>
  <string name="place_no_position">Der Standort des Telefons konnte nicht ermittelt werden: Versuche es draußen erneut oder gib eine Adresse ein.</string>

@@ -11,7 +11,7 @@ import io.github.excusemi.pulsesquared.autolight.AutoLightRunner
 import io.github.excusemi.pulsesquared.autolight.Place
 import io.github.excusemi.pulsesquared.tide.TideMode
 import io.github.excusemi.pulsesquared.tide.TidePorts
-import io.github.excusemi.pulsesquared.ui.tide.TidePhoneLocation
+import io.github.excusemi.pulsesquared.services.PhonePosition
 import io.github.excusemi.pulsesquared.watchvalues.PhoneLocation
 import io.github.excusemi.pulsesquared.catalog.Capabilities
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
@@ -195,7 +195,7 @@ object AutoFaceRunner {
 
     /** Where the phone is: no permission, the place now, else the last one it gave, else unknown. */
     fun place(context: Context): Place {
-        if (!TidePhoneLocation.granted(context)) return Place.NoPermission
+        if (!PhonePosition.granted(context)) return Place.NoPermission
         val st = store(context)
         val now = runCatching { PhoneLocation.coarse(context) }.getOrNull()?.let { (lat, lon) -> Place.At(lat, lon) }
         if (now != null && now != st.place) st.place = now

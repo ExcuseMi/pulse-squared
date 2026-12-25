@@ -399,7 +399,7 @@ class WakeUpService : Service() {
                 }
                 // Asleep again in the check after the alarm: "Still in bed?" ([WakeUpMachine.asleep]).
                 if (e.kind == EventKind.SLEEP_STARTED) controller.handle(WakeEvent.Asleep)
-                // In the window the phone's asleep ended (the watch's night read, a watch button, steps, the Sleep API's
+                // In the window the phone's asleep ended (the watch's night read, PHONE FINDER on the watch, steps, the Sleep API's
                 // night segment): known awake, up on its own. The phone used once is one kind only: the alarm still rings.
                 if (e.kind == EventKind.SLEEP_STOPPED && WakeSigns.sleepStoppedIsSign(controller.state.value)) {
                     val basis = e.fields[io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.BASIS]?.value as? String
@@ -408,7 +408,7 @@ class WakeUpService : Service() {
                 if (read) upAlready()
                 val button = e.kind == EventKind.WATCH_BUTTON_PRESSED
                 if (button || (e.kind == EventKind.WATCH_HEALTH_READ_DONE && added >= WATCH_STEPS)) {
-                    val what = if (button) "watch button" else "$added new watch steps"
+                    val what = if (button) "Phone Finder" else "$added new watch steps"
                     AppLog.log(LogSource.App, "Wake-up: a sign of being awake ($what)")
                     sign(strong = true, watchButton = button, what = what, kind = if (button) SignKind.WATCH_BUTTON else SignKind.WATCH_STEPS)
                 }

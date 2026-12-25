@@ -38,8 +38,8 @@ object NotificationWho {
 
 /**
  * The title a phone notification has on the watch. A call notification may title itself with the number, or with nothing,
- * and give the caller apart (Android 12's call style): then the caller's name is the title. The phone is not asked who a
- * number is (no contacts permission), and neither the name nor the number goes in the log.
+ * and give the caller apart (Android 12's call style): then the caller's name is the title. The contacts are
+ * not asked here ([PhoneStateCalls] does that), and neither the name nor the number goes in the log.
  */
 object CallerName {
     /** What a written phone number holds besides its digits. */

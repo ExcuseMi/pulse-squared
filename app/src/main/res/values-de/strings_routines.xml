@@ -44,7 +44,7 @@
  <string name="rt_watch_settings">Uhreinstellungen</string>
  <string name="rt_watch_settings_sub">Licht, Uhrzeit</string>
  <string name="rt_watch_settings_sub_face">Licht, Zifferblatt, Uhrzeit</string>
- <string name="rt_more_watch">Uhrzeit und Taste</string>
+ <string name="rt_more_watch">Zeit und Funktionen</string>
 
  <!-- Workouts tab. -->
  <string name="rt_zones_sub">Deine Zonen und maximale Herzfrequenz</string>

@@ -104,6 +104,8 @@ object RoutinesTabSearch : SearchPage(Screens.Routines.route) {
             // Phone notifications on the watch are routines: the hit opens the Routines tab, where their idea is.
             entry("routines/phone_notifications", c.s(R.string.rt_sg_phone), c.s(R.string.rt_sg_phone_about), c.routines(), r, r, block = "routines/mine",
                 icon = SearchIcon.PAGE, words = listOf(c.s(R.string.rt_notifications))),
+            entry("routines/calls", c.s(R.string.rt_sg_calls), c.s(R.string.rt_sg_calls_about), c.routines(c.s(R.string.rp_ideas)), r, r, block = "routines/mine",
+                icon = SearchIcon.ROUTINE),
         ) + listOfNotNull(
             // Find my phone is a routine too: the first of the Ideas there.
             entry("routines/find_phone", c.s(R.string.find_phone), c.s(R.string.rt_sg_find_phone_about), c.routines(c.s(R.string.rp_ideas)), r, r, block = "routines/mine",
@@ -124,8 +126,6 @@ object BuzzPatternsSearch : SearchPage(Screens.BuzzPatterns.route) {
             entry("buzz/list", c.s(R.string.bz_list), c.s(R.string.bz_list_line), p, r),
             entry("buzz/dnd_vibrate", c.s(R.string.bz_dnd_vibrate), c.s(R.string.bz_dnd_vibrate_line), p + c.s(R.string.bz_dnd_group), r,
                 words = listOf(c.s(R.string.bz_dnd))),
-            entry("buzz/app_name", c.s(R.string.bz_app_name), c.s(R.string.bz_app_name_line), p + c.s(R.string.rp_g_phone), r,
-                words = listOf(c.s(R.string.notify_group_text))),
             // How the watch alerts for calls and notifications: the watch's own setting, on watches that show notifications.
             entry("buzz/watch_calls", c.s(R.string.notify_how_calls), c.s(R.string.notify_how_note), p + c.s(R.string.notify_group_how), r,
                 words = listOf(c.s(R.string.notify_alert_both), c.s(R.string.notify_alert_vibration), c.s(R.string.notify_alert_sound))).takeIf { c.watch.caps.notifications },

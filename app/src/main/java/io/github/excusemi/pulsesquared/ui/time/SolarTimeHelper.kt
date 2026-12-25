@@ -5,7 +5,7 @@ import com.batoulapps.adhan2.Coordinates
 import com.batoulapps.adhan2.data.DateComponents
 import com.batoulapps.adhan2.internal.SolarTime
 import io.github.excusemi.pulsesquared.scratchpad.TimeSettingsStorage
-import io.github.excusemi.pulsesquared.services.LocationProvider
+import io.github.excusemi.pulsesquared.services.PhonePosition
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -72,18 +72,18 @@ object SolarTimeHelper {
     }
 
     fun calculateTimeOffset(context: Context, option: TimeSettingsStorage.TimeZoneOption): Long {
-        val location = LocationProvider.getLocation(context) ?: return 0L
+        val location = PhonePosition.newest(context) ?: return 0L
         return when (option) {
             TimeSettingsStorage.TimeZoneOption.SYSTEM -> 0L
             TimeSettingsStorage.TimeZoneOption.LOCAL_MEAN_TIME -> getLocalMeanTimeOffsetMs(
-                location.longitude
+                location.lon
             )
             TimeSettingsStorage.TimeZoneOption.LOCAL_SOLAR_TIME -> getLocalSolarTimeOffsetMs(
-                location.latitude,
-                location.longitude
+                location.lat,
+                location.lon
             )
             TimeSettingsStorage.TimeZoneOption.SIDEREAL_TIME -> getSiderealTimeOffsetMs(
-                location.longitude
+                location.lon
             )
         }
     }

@@ -440,8 +440,6 @@
     <string name="picker_search">Search</string>
     <string name="picker_none">Nothing found. Try another word or clear the search.</string>
     <string name="picker_selected">Chosen</string>
-    <string name="catalog_set_phone_almanac_location_title">Sunrise and sunset here</string>
-    <string name="catalog_set_phone_almanac_location_subtitle">Sends the phone\'s place at each time sync, for sunrise and sunset on the watch</string>
     <string name="catalog_sec_health_running_title">Running goal per month</string>
     <string name="catalog_sec_health_running_note">0 means no goal. The watch shows the month\'s progress on its face.</string>
     <string name="catalog_set_monthly_run_km_title">Distance</string>

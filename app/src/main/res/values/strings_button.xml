@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The watch button: the card on the Device tab and its page. -->
+    <!-- Phone Finder: the card on the Watch tab and its page. -->
     <string name="button_add">Add</string>
     <string name="button_up">Move up</string>
     <string name="button_down">Move down</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -96,12 +97,15 @@ class RoutinePageLinks(
     val canAdd: Set<String> = emptySet(),
     /** Android's notification access for this app, for a routine on phone notifications. */
     val openNotificationAccess: () -> Unit = {},
+    /** Android's own request for the phone calls (state, number, contacts), for a routine on the phone app. */
+    val askCalls: () -> Unit = {},
 )
 
 const val ROUTINE_PAGE_TAG = "routine-page"
 const val ROUTINE_ON_TAG = "routine-on"
 const val ROUTINE_PROBLEMS_TAG = "routine-problems"
 const val ROUTINE_ACCESS_TAG = "routine-notification-access"
+const val ROUTINE_CALLS_TAG = "routine-calls-access"
 const val ROUTINE_ADD_CONDITION_TAG = "routine-add-condition"
 const val ROUTINE_ADD_STEP_TAG = "routine-add-step"
 const val ROUTINE_DELETE_TAG = "routine-delete"
@@ -153,6 +157,12 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     if (askAccess) SwDialog(stringResource(R.string.rp_access_ask_title), onDismiss = { askAccess = false },
         confirm = stringResource(R.string.settings2_pn_access), onConfirm = { askAccess = false; links.openNotificationAccess() },
         dismiss = stringResource(R.string.rp_access_not_now)) { Text(stringResource(R.string.rp_access_ask_text)) }
+    // On the phone app without Android's word for its calls: they come only as its notification says; asked for in the same way.
+    val callsMissing = env.callsAsk != null && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, env.callsAsk)
+    var askCalls by rememberSaveable { mutableStateOf(false) }
+    if (askCalls) SwDialog(stringResource(R.string.rp_calls_ask_title), onDismiss = { askCalls = false },
+        confirm = stringResource(R.string.perm_allow), onConfirm = { askCalls = false; links.askCalls() },
+        dismiss = stringResource(R.string.rp_access_not_now)) { Text(stringResource(R.string.rp_calls_ask_text)) }
     SwScreen(title, onBack = links.back, modifier = Modifier.testTag(ROUTINE_PAGE_TAG)) {
         if (accessMissing) {
             InfoNote(stringResource(R.string.rp_access_note), signal = true)
@@ -160,6 +170,10 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 SwListRow(stringResource(R.string.settings2_pn_access), icon = Icons.Filled.Notifications, opens = true, onClick = links.openNotificationAccess)
             })
         }
+        if (callsMissing) GroupCard(Modifier.testTag(ROUTINE_CALLS_TAG), rows = listOf {
+            SwListRow(stringResource(R.string.rp_calls_row), subtitle = stringResource(R.string.rp_calls_row_sub), subtitleLines = 3, icon = Icons.Filled.Call,
+                opens = true, onClick = { askCalls = true })
+        })
         if (problems.isNotEmpty()) {
             // A routine not finished yet (an idea's value to pick) is not called broken.
             InfoNote(stringResource(when { ui.health.unfinished -> R.string.rp_unfinished_note; ui.health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
@@ -172,7 +186,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         }
         GroupCard(Modifier.testTag(ROUTINE_ON_TAG), rows = listOf {
             val line = if (!r.on) stringResource(R.string.rp_off_line) else if (ui.health.broken) null else ui.next?.let { stringResource(R.string.rp_next, say.time(it, ui.now)) }
-            SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)); if (it && accessMissing) askAccess = true }
+            SettingSwitchRow(RowText(stringResource(R.string.bind_on), line), r.on) { onChange(r.copy(on = it)); if (it && accessMissing) askAccess = true else if (it && callsMissing) askCalls = true }
         })
 
         SectionLabel(stringResource(R.string.rp_section_when))

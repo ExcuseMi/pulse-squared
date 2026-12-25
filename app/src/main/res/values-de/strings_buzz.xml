@@ -27,6 +27,4 @@
  <string name="bz_try_away">Verbinde eine Uhr, um es zu testen</string>
  <string name="bz_try_title">Signalmuster</string>
  <string name="bz_none_tell">Nicht informieren</string>
- <string name="bz_app_name">App-Namen anzeigen</string>
- <string name="bz_app_name_line">Chats beginnen damit: „Signal: Anna“. Etwa 15 Zeichen passen</string>
 </resources>

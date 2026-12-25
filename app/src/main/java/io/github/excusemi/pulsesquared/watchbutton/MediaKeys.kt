@@ -44,10 +44,10 @@ object MediaKeys {
         val now = MediaNow(runCatching { audio.isMusicActive }.getOrDefault(false), sessions(c))
         val why = MediaKeyRule.whyNot(key, now) ?: runCatching { send(audio, key) }.exceptionOrNull()?.let { "not sent (${it.javaClass.simpleName})" }
         if (why == null) {
-            AppLog.log(LogSource.App, "Watch button: ${key.logName} sent" + if (now.playing) "" else " (nothing playing)")
+            AppLog.log(LogSource.App, "Phone Finder: ${key.logName} sent" + if (now.playing) "" else " (nothing playing)")
             return
         }
-        AppLog.log(LogSource.App, "Watch button: ${key.logName} not sent: $why")
+        AppLog.log(LogSource.App, "Phone Finder: ${key.logName} not sent: $why")
         runCatching {
             io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
                 c.getString(R.string.media_buzz_failed), c.getString(titleOf(key)))

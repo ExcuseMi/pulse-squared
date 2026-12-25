@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Send a message (messages/): a step of the watch button and of routines. -->
+    <!-- Send a message (messages/): a step of routines. -->
     <string name="bind_act_send">Send a message</string>
     <string name="bind_f_channel">Send with</string>
     <string name="bind_f_to">To</string>
@@ -58,7 +58,7 @@
     <string name="msg_fail_no_text">Not sent: the text needs the location, which is not known now</string>
     <string name="msg_fail_permission">Not sent: sending SMS is not allowed</string>
     <string name="msg_sms_why_title">Send SMS from this phone?</string>
-    <string name="msg_sms_why">The app sends an SMS only when a step you made says so, such as a press of the watch button, and only to the numbers in that step. Your plan\'s SMS costs apply.</string>
+    <string name="msg_sms_why">The app sends an SMS only when a step you made says so, such as one started with PHONE FINDER on the watch, and only to the numbers in that step. Your plan\'s SMS costs apply.</string>
     <string name="msg_sms_why_go">Continue</string>
     <string name="msg_setup_sms">Allow sending SMS</string>
     <string name="msg_setup_sms_sub">Needed to send from this phone</string>

@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.watch
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import io.github.excusemi.pulsesquared.services.PhoneFix
 
 /**
  * Where and when the phone last had a watch: [atMs] always; [lat], [lon] and [accuracyM] only with the location
@@ -47,9 +48,6 @@ class LastSeenStore(private val store: WatchStore) {
         const val KEEP = 5
     }
 }
-
-/** A position of the phone: where, how sure (metres), and when it was taken (epoch ms; null: not known). */
-data class PhoneFix(val lat: Double, val lon: Double, val accuracyM: Float?, val timeMs: Long? = null)
 
 /**
  * Stores a [LastSeenPoint] when a watch's link drops or it connects: the time always, the phone's position only when

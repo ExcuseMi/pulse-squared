@@ -129,7 +129,7 @@ object AccessGuard {
         Control.NOTIFICATIONS -> w.t("detail_control_notifications", "show notifications on the watch")
         Control.WATCH_SETTINGS -> w.t("detail_control_watch_settings", "change watch settings")
         Control.WATCH_FACE -> w.t("detail_control_watch_face", "change the watch face")
-        Control.BUTTON_PRESS -> w.t("detail_control_button", "run on a press of the watch button")
+        Control.BUTTON_PRESS -> w.t("detail_control_button", "run when you choose PHONE FINDER on the watch")
         Control.USER_PLUGINS -> w.t("detail_control_user_plugins", "run your own scripts and write for them")
         Control.FOOD -> w.t("detail_control_food", "write what you ate")
     }

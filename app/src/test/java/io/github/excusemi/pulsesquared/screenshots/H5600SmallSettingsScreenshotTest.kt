@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The small H5600 settings: the countdown timer on the Alarms page, the running goal and breathing length on Profile and
- * goals, "Sunrise and sunset here" on Watch settings under Time and button, the stride reset on Workouts on the watch and the
+ * goals, the place for sunrise and sunset on Watch settings under Time and functions, the stride reset on Workouts on the watch and the
  * software versions on About this watch.
  */
 class H5600SmallSettingsScreenshotTest : ScreenshotTest() {
@@ -44,10 +44,11 @@ class H5600SmallSettingsScreenshotTest : ScreenshotTest() {
         CategoryContent(CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = healthValues, confirmed = healthValues), TestCaps.H5600_PLAIN, connected = true))
     }
 
-    private val dwValues = mapOf<String, Any>("auto_light" to true, "light_duration" to "short", "phone_almanac_location" to true)
+    private val dwValues = mapOf<String, Any>("auto_light" to true, "light_duration" to "short")
     private val watch = @Composable {
         io.github.excusemi.pulsesquared.ui.device.WatchSettingsContent(CategoryUi(SettingsCatalog.WATCH, SaverState(shown = dwValues, confirmed = dwValues), TestCaps.of("DW-H5600"), connected = true),
-            null, time = "From the phone, last set 1:40 PM", worldTime = "Tokyo", hasWorldTime = true, almanac = io.github.excusemi.pulsesquared.ui.device.AlmanacRow.PHONE)
+            null, time = "From the phone, last set 1:40 PM", worldTime = "Tokyo", hasWorldTime = true, almanac = io.github.excusemi.pulsesquared.ui.device.AlmanacRow.PHONE,
+            almanacUi = io.github.excusemi.pulsesquared.ui.device.AlmanacUi(io.github.excusemi.pulsesquared.almanac.AlmanacStatus(io.github.excusemi.pulsesquared.almanac.AlmanacSource.ZONE, "Berlin")))
     }
 
     private val workouts = @Composable { WorkoutSettingsListContent(WorkoutListUi(activities = listOf(1, 2, 6, 14), phoneLocation = false), {}, {}, {}) }

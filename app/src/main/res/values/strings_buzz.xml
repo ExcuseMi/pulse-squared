@@ -27,6 +27,4 @@
     <string name="bz_try_away">Connect a watch to try it</string>
     <string name="bz_try_title">Alert pattern</string>
     <string name="bz_none_tell">Do not tell</string>
-    <string name="bz_app_name">Show the app name</string>
-    <string name="bz_app_name_line">Chats start with it, as “Signal: Anna”. About 15 characters fit</string>
 </resources>

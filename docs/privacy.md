@@ -2,7 +2,7 @@
 
 Pulse Squared (`io.github.excusemi.pulsesquared`), an open-source Android app for Casio H5600 watches.
 Developer: ExcuseMi. Contact: [GitHub issues](https://github.com/ExcuseMi/pulse-squared/issues).
-Last changed: 2026-12-17.
+Last changed: 2026-12-25.
 
 ## In short
 - No account, no ads, no analytics, no crash reporting.
@@ -16,10 +16,12 @@ Last changed: 2026-12-17.
 | Health and fitness from the watch: steps, heart rate, blood oxygen, breathing, sleep, workouts; your watch profile | The app's screens, the watch's own calculations | Phone and watch |
 | Precise location | Phone GPS during a workout, Home and places (in the background, Home and places off by default) | Phone; a route is part of its workout |
 | Approximate location (rounded to about 1 km) | Tide, surf and wind where you are | Sent to Open-Meteo, only when those are on |
+| Approximate location (rounded to about 1 km) | Sunrise and sunset on an H5600 family watch | Sent to the watch at a time sync, when the location permission is given. A sync you ask for may turn on GPS for up to a minute; an automatic one only on a phone set to GPS alone, at most once in 6 hours. The last position is kept on the phone, rounded, in no backup |
 | Phone notifications (app, title, text) | Showing them on the watch | Sent to the watch over Bluetooth; the text is not kept, recent sender names are kept on the phone for the filter |
+| Phone calls (only when you allow it): that the phone rings, the caller's number, the name in your contacts | Showing the call on the watch | Sent to the watch over Bluetooth; kept on the phone in the routine's last runs, not in Android's backup. The app looks up only the number that calls and does not read your call history |
 | Calendar events | Calendar reminders and routines | Phone and watch |
 | SMS | Sending a text when a routine of yours says so; the app never reads SMS | Sent by your phone to the number you chose |
-| Camera | Watch button > Take a photo | The photo is saved on the phone |
+| Camera | Phone Finder > Take a photo | The photo is saved on the phone |
 | Physical activity | Driving and sleep detection (off by default), steps for the wake-up alarm's proof | Phone |
 
 ## What the app contacts by itself

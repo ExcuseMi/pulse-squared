@@ -219,7 +219,7 @@ class BackupCompletenessTest {
         prefs(app, "notification_names", "com.example.chat" to "Ann\nBob")
         prefs(app, "notification_pause", "until" to 1_764_000_000_000L)
         prefs(app, "startup_line", "version" to "0.1.1")
-        prefs(app, "location_provider_cache", "cached_latitude" to "51.05", "cached_longitude" to "3.72", "has_cached_location" to true)
+        prefs(app, "location_provider_cache", "last" to "51.05,3.72,1700000000000,Europe/Brussels", "zone" to "Europe/Brussels,0", "gps_failed" to 1_764_000_000_000L)
         prefs(app, "wake_up_notice", "late" to true)
         prefs(app, "full_screen_watch", "allowed" to true)
         prefs(app, "plugin_exact_alarm", "at" to 1_764_000_000_000L)
@@ -338,7 +338,8 @@ class BackupCompletenessTest {
             .mapNotNull { w -> AppStores.watchStore(app).get(w, "history.db")?.value?.let { it to w } }.toMap()
         for (name in databases()) raw(name) { db ->
             val logical = history[name]?.let { "history@$it" } ?: name
-            for (table in tables(db)) rows(db, table).takeIf { it.isNotEmpty() }?.let { out["db/$logical/$table"] = it.joinToString("\n") }
+            // An empty feed of the routines is no data: the app's start writes it in the background, at any moment of this test.
+            for (table in tables(db)) rows(db, table).filterNot { name == "routine_state.db" && table == "feed" && it.endsWith("json=[]") }.takeIf { it.isNotEmpty() }?.let { out["db/$logical/$table"] = it.joinToString("\n") }
         }
         return out
     }

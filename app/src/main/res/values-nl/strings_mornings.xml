@@ -28,8 +28,8 @@
         <item quantity="other">om %1$s gestopt met %2$d stappen</item>
     </plurals>
     <plurals name="mornings_by_presses">
-        <item quantity="one">om %1$s gestopt met %2$d druk op het horloge</item>
-        <item quantity="other">om %1$s gestopt met %2$d drukken op het horloge</item>
+        <item quantity="one">om %1$s gestopt met %2$d keer PHONE FINDER op het horloge</item>
+        <item quantity="other">om %1$s gestopt met %2$d keer PHONE FINDER op het horloge</item>
     </plurals>
     <string name="mornings_by_sum">om %1$s gestopt met een som</string>
     <string name="mornings_by_upright">om %1$s gestopt door de telefoon rechtop te houden</string>
@@ -67,13 +67,13 @@
         <item quantity="other">Gestopt met %1$d stappen</item>
     </plurals>
     <plurals name="mornings_step_presses">
-        <item quantity="one">Gestopt met %1$d druk op het horloge</item>
-        <item quantity="other">Gestopt met %1$d drukken op het horloge</item>
+        <item quantity="one">Gestopt met %1$d keer PHONE FINDER op het horloge</item>
+        <item quantity="other">Gestopt met %1$d keer PHONE FINDER op het horloge</item>
     </plurals>
     <string name="mornings_step_sum">Gestopt met een som</string>
     <string name="mornings_step_upright">Gestopt door de telefoon rechtop te houden</string>
     <string name="mornings_step_by_phone">Gestopt op de telefoon</string>
-    <string name="mornings_step_by_watch">Gestopt met de knop van het horloge</string>
+    <string name="mornings_step_by_watch">Gestopt met PHONE FINDER op het horloge</string>
     <string name="mornings_step_by_sign">Gestopt door een teken dat je wakker was</string>
     <string name="mornings_step_turned_off">Uitgezet door de knop vast te houden, zonder stoptaak</string>
     <string name="mornings_step_turned_off_remote">Uitgezet</string>

@@ -7,7 +7,7 @@
  <string name="wp_title">Wegpunkte</string>
  <string name="wp_page_title">Orte und Wegpunkte</string>
  <string name="wp_empty_title">Noch keine Wegpunkte</string>
- <string name="wp_empty">Füge die Funktion „Wegpunkt speichern“ zur Uhrtaste hinzu (Uhreinstellungen, Uhrtaste): Ein Tastendruck speichert dann den aktuellen Standort deines Telefons.</string>
+ <string name="wp_empty">Füge „Wegpunkt speichern“ zu Phone Finder hinzu (Uhr, Phone Finder): PHONE FINDER auf der Uhr speichert dann, wo dein Telefon ist.</string>
  <string name="wp_export">Als GPX exportieren</string>
  <string name="wp_export_sub">Alle Wegpunkte in einer Datei speichern oder senden</string>
  <string name="wp_show">Auf Karte anzeigen</string>
@@ -18,7 +18,7 @@
  <string name="wp_more">Weitere Optionen für diesen Wegpunkt</string>
  <string name="wp_accuracy">auf %1$d m genau</string>
  <string name="wp_no_map_app">Keine Karten-App zum Öffnen verfügbar</string>
- <string name="wp_row_empty">Mit der Uhrtaste einen Wegpunkt speichern</string>
+ <string name="wp_row_empty">Mit PHONE FINDER auf der Uhr einen Wegpunkt speichern</string>
  <plurals name="wp_row_count">
  <item quantity="one">%1$d gespeichert</item>
  <item quantity="other">%1$d gespeichert</item>

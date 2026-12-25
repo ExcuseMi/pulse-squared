@@ -112,6 +112,11 @@
     <string name="rp_access_ask_title">Toegang tot meldingen toestaan</string>
     <string name="rp_access_ask_text">Deze routine start bij telefoonmeldingen. Android toont ze deze app alleen met toegang tot meldingen; die zet je aan in de Android-instellingen.</string>
     <string name="rp_access_not_now">Niet nu</string>
+    <string name="rp_calls_row">Telefoonoproepen toestaan</string>
+    <string name="rp_calls_row_sub">Zo komt elke oproep op het horloge, met de naam in je contacten</string>
+    <string name="rp_calls_ask_title">Oproepen op het horloge tonen</string>
+    <string name="rp_calls_ask_text">Android vertelt deze app dan wanneer de telefoon overgaat, het nummer en de naam in je contacten. Ze blijven op de telefoon en het horloge.</string>
+    <string name="call_unknown">Onbekende beller</string>
     <string name="rp_degraded_note">Werkt deels: hij werkt voor de rest.</string>
 
     <string name="rp_r_fired">Uitgevoerd</string>
@@ -170,9 +175,11 @@
 
     <string name="rt_sg_calendar">Herinnering voor afspraken</string>
     <string name="rt_sg_calendar_about">Een bericht op het horloge 10 min voor een afspraak begint</string>
-    <string name="rt_sg_find_phone_about">Een korte druk op de knop rechtsonder van het horloge laat de telefoon rinkelen</string>
+    <string name="rt_sg_find_phone_about">PHONE FINDER op het horloge laat de telefoon rinkelen</string>
     <string name="rt_sg_phone">Telefoonmeldingen op het horloge</string>
     <string name="rt_sg_phone_about">Stuur de meldingen van de apps die je kiest door, niet terwijl je slaapt</string>
+    <string name="rt_sg_calls">Telefoonoproepen op het horloge</string>
+    <string name="rt_sg_calls_about">Zie wie er belt terwijl de telefoon overgaat, niet terwijl je slaapt</string>
     <string name="rt_sg_battery">Horlogebatterij bijna leeg</string>
     <string name="rt_sg_battery_about">Een bericht als de batterij van het horloge bijna leeg is</string>
     <string name="rt_sg_battery_title">Horlogebatterij bijna leeg</string>

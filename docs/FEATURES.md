@@ -55,7 +55,7 @@ conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colde
 high).
 "Only when" and "Or when" groups.
 
-**Triggers:** at a time, a calendar event (a chosen time before it starts), watch button, watch connected or
+**Triggers:** at a time, a calendar event (a chosen time before it starts), Phone Finder on the watch, watch connected or
 disconnected, arrived at or left home or an area, fell asleep, woke up, sleep left before your alarm, wake-up alarm stopped, awake
 check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
 plugin triggers (the Weather plugin: rain starts soon).
@@ -64,7 +64,7 @@ plugin triggers (the Weather plugin: rain starts soon).
 send a message (see below), flashlight, play or pause, next or previous track, take a photo, save a waypoint, Home
 Assistant and plugin actions. All are steps of any routine.
 
-**Ideas:** find my phone (the watch button rings the phone), calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
+**Ideas:** find my phone (PHONE FINDER on the watch rings the phone), calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
 messages, new email, messages from a plugin; plugins can add their own.
 
 ## Watch
@@ -82,26 +82,32 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice; kept at every read, also while the watch stays connected all day.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
-- Sunrise and sunset on the watch: the phone's place sent at each time sync (a switch, off by default; not checked on a
-  watch yet). On the GBX-H5600 the watch's own Almanac setting chooses between that place and its tide port.
+- Sunrise and sunset on the watch (H5600 family): each time sync sends a place: the phone's location when the app may read it, else the
+  city of the time zone, or one of your own places; the row says which, how old and when it reached the watch. A sync you ask for looks
+  for a new position (network, then GPS, a minute at most) without holding up the time; an automatic one uses GPS only when the phone is
+  set to GPS alone, for a position older than a day. Checked on a GBX-H5600, not yet on a
+  DW or GM. On the GBX-H5600 the watch's own Almanac setting chooses between that place and its tide port.
 - Tide: next 30 hours, waves, swell and wind (Open-Meteo); tide ports and mode sent to the watch on the GBX-H5600.
-- Watch button: a short press, or PHONE FINDER on the watch, starts your routines on it (such as Find my phone) and the
-  plugins that use it; the Watch tab says at the top what a press does now.
+- Phone Finder: PHONE FINDER on the watch (hold MODE, lower left, for 2 seconds, choose it, press ENTER, upper left) starts your routines
+  on it (such as Find my phone) and the plugins that use it; the Watch tab says at the top what it does now.
 - Settings changed while the watch is away wait for its next connection.
 - While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
   notifications still go through.
 
 ## Messages and notifications
-- Phone notifications per app, with filters: people, group chats, words, types, alert pattern. A ringing call that gives
-  only a number as its title shows the caller's name when the notification has it (Android 12 and later).
-- "Show the app name" (off by default, on the Alert patterns page): a chat's first line on the watch starts with its app,
+- Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
+- Phone calls: a ringing call buzzes once and leaves the watch when it is answered, declined or over. With Android's
+  permission (asked on the routine's page) the app hears from the phone that it rings, and shows the contact's name, else
+  the number; the types filter does not apply then. Without it the call comes from the phone app's notification. Calls of
+  chat apps always come from their notification. An idea for it is in Ideas, off as every idea.
+- "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's first line on the watch starts with its app,
   "Signal: Anna". Calls, mail and calendar events stay as they are.
 - Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
 - Health alerts: resting heart rate higher than usual, no movement, step goal reached, battery low.
 - Weather (the official Weather plugin): rain ahead, pollen and air quality.
-- Send a message from a routine or the watch button: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link.
+- Send a message from a routine, also with PHONE FINDER on the watch: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link.
 - Placeholders in messages: `{near}` and `{distance}` (to Home or an area picked in the step).
 
 ## Places and phone

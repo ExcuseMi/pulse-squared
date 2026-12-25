@@ -1,8 +1,6 @@
 package io.github.excusemi.pulsesquared.autolight
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -57,9 +55,7 @@ object AutoLightRunner {
 
     /** Where the phone is: no permission, the place now, else the last one it gave, else unknown. */
     fun place(context: Context): Place {
-        val granted = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        if (!granted) return Place.NoPermission
+        if (!io.github.excusemi.pulsesquared.services.PhonePosition.granted(context)) return Place.NoPermission
         val st = store(context)
         val now = runCatching { PhoneLocation.coarse(context) }.getOrNull()?.let { (lat, lon) -> Place.At(lat, lon) }
         if (now != null && now != st.place()) st.savePlace(now)

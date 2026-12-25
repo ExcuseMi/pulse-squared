@@ -7,7 +7,7 @@
     <string name="wp_title">Waypoints</string>
     <string name="wp_page_title">Plaatsen en waypoints</string>
     <string name="wp_empty_title">Nog geen waypoints</string>
-    <string name="wp_empty">Zet Waypoint opslaan op de horlogeknop (Horloge-instellingen, Horlogeknop): een druk bewaart dan waar je telefoon is.</string>
+    <string name="wp_empty">Zet Waypoint opslaan op Phone Finder (Horloge, Phone Finder): PHONE FINDER op het horloge bewaart dan waar je telefoon is.</string>
     <string name="wp_export">Exporteren als GPX</string>
     <string name="wp_export_sub">Alle waypoints in één bestand, om te bewaren of te versturen</string>
     <string name="wp_show">Op de kaart tonen</string>
@@ -18,7 +18,7 @@
     <string name="wp_more">Meer voor dit waypoint</string>
     <string name="wp_accuracy">binnen %1$d m</string>
     <string name="wp_no_map_app">Geen kaartapp om het in te openen</string>
-    <string name="wp_row_empty">Bewaar er een met de horlogeknop</string>
+    <string name="wp_row_empty">Bewaar er een met PHONE FINDER op het horloge</string>
     <plurals name="wp_row_count">
         <item quantity="one">%1$d bewaard</item>
         <item quantity="other">%1$d bewaard</item>

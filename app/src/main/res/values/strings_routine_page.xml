@@ -114,6 +114,11 @@
     <string name="rp_access_ask_title">Allow notification access</string>
     <string name="rp_access_ask_text">This routine starts on phone notifications. Android shows them to this app only with notification access, which you turn on in Android settings.</string>
     <string name="rp_access_not_now">Not now</string>
+    <string name="rp_calls_row">Allow phone calls</string>
+    <string name="rp_calls_row_sub">So each call reaches the watch, with the name in your contacts</string>
+    <string name="rp_calls_ask_title">Show phone calls on the watch</string>
+    <string name="rp_calls_ask_text">Android then tells this app when the phone rings, the number, and the name in your contacts. They stay on the phone and the watch.</string>
+    <string name="call_unknown">Unknown caller</string>
     <string name="rp_degraded_note">Partly works: it runs for the rest.</string>
 
     <string name="rp_r_fired">Ran</string>
@@ -172,11 +177,13 @@
 
     <string name="rt_sg_calendar">Calendar reminder</string>
     <string name="rt_sg_calendar_about">A message on the watch 10 min before an event starts</string>
-    <string name="rt_sg_find_phone_about">A short press on the watch\'s lower-right button rings the phone</string>
+    <string name="rt_sg_find_phone_about">PHONE FINDER on the watch rings the phone</string>
     <string name="rt_sg_calendar_title" translatable="false">{title}</string>
     <string name="rt_sg_calendar_text" translatable="false">{time}, {location}</string>
     <string name="rt_sg_phone">Phone notifications on the watch</string>
     <string name="rt_sg_phone_about">Pass on the notifications of the apps you pick, not while you sleep</string>
+    <string name="rt_sg_calls">Phone calls on the watch</string>
+    <string name="rt_sg_calls_about">See who calls while the phone rings, not while you sleep</string>
     <string name="rt_sg_battery">Watch battery low</string>
     <string name="rt_sg_battery_about">A message when the watch battery runs low</string>
     <string name="rt_sg_battery_title">Watch battery low</string>

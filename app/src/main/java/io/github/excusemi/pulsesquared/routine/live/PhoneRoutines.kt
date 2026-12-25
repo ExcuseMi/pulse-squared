@@ -6,6 +6,8 @@ import io.github.excusemi.pulsesquared.notifications.Who
 import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
 import io.github.excusemi.pulsesquared.routine.engine.Fire
 import io.github.excusemi.pulsesquared.routine.model.Arg
+import io.github.excusemi.pulsesquared.routine.model.Call
+import io.github.excusemi.pulsesquared.routine.model.Params
 import io.github.excusemi.pulsesquared.routine.model.Routine
 
 /**
@@ -46,6 +48,9 @@ object PhoneRoutines {
     /** Whether [r] starts on a phone notification: without Android's notification access it never runs. */
     fun readsNotifications(r: Routine): Boolean = r.trigger.key == B.NOTIFICATION
 
+    /** Whether the notifications of the app [pkg] start [r]. */
+    fun startsOn(r: Routine, pkg: String): Boolean = readsNotifications(r) && (r.trigger.arg(B.APPS) as? Arg.Refs)?.v.orEmpty().any { it.id == pkg }
+
     /** The routines that are on and forward phone notifications to [watch] (a key): the trigger and a forward step. */
     fun forwarding(routines: List<Routine>, watch: String): List<Routine> = routines.filter { r ->
         r.on && r.trigger.key == B.NOTIFICATION && r.isFor(watch) && r.steps.any { it.call.key == B.FORWARD }
@@ -58,18 +63,24 @@ object PhoneRoutines {
 
     /**
      * The new link's resend as the routines decide (their conditions aside): why [pkg]'s notification with [who] stays
-     * off [watch] (null: a routine forwards it), and whether every routine that forwards it does so silently
-     * ([silent] of a pattern id).
+     * off [watch] (null: a routine forwards it), whether every routine that forwards it does so silently ([count] of a
+     * pattern id: 0), and whether it starts with the app's name: as the step with the strongest pattern says, the first
+     * of equals, the one [ForwardGuard] lets through to the watch.
      */
-    fun resend(routines: List<Routine>, watch: String, pkg: String, who: Who, channel: String? = null, silent: (String) -> Boolean): Pair<String?, Boolean> {
+    fun resend(routines: List<Routine>, watch: String, pkg: String, who: Who, channel: String? = null, count: (String) -> Int): Resend {
         val f = fire("", 0, pkg, "", "", "", who, channel = channel)
         val taking = forwarding(routines, watch).filter { r ->
             (r.trigger.arg(B.APPS) as? Arg.Refs)?.v.orEmpty().any { it.id == pkg } && accepts(r, f.attrs, f.values)
         }
-        if (taking.isEmpty()) return NO_ROUTINE to false
-        val patterns = taking.flatMap { r -> r.steps.filter { it.call.key == B.FORWARD }.map { s -> (s.call.arg(B.PATTERN) as? Arg.Scalar)?.v ?: "normal" } }
-        return null to patterns.all(silent)
+        if (taking.isEmpty()) return Resend(NO_ROUTINE)
+        val steps = taking.flatMap { r -> r.steps.filter { it.call.key == B.FORWARD } }.map { it.call }
+        fun buzzes(c: Call) = count((c.arg(B.PATTERN) as? Arg.Scalar)?.v ?: "normal")
+        val sent = steps.maxBy(::buzzes)
+        return Resend(null, silent = buzzes(sent) == 0, appName = Params.switch(sent.arg(B.APP_NAME)))
     }
+
+    /** What [resend] says: why not ([skip]; null: it goes), [silent] and with the app's name ([appName]). */
+    data class Resend(val skip: String?, val silent: Boolean = false, val appName: Boolean = false)
 
     /** Why a notification stays off a watch on its new link: no routine forwards it there. */
     const val NO_ROUTINE = "no routine forwards it"

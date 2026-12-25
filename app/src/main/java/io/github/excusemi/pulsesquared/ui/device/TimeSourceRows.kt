@@ -59,8 +59,14 @@ internal fun lastSentDetail(last: TimeSyncRecord?): String? =
 @Composable
 internal fun lastSetWhen(last: TimeSyncRecord?): String {
     if (last == null) return stringResource(R.string.time_last_sent_never)
+    return clockOrDay(last.atMs)
+}
+
+/** "1:40 PM" today, "24 Nov, 1:40 PM" before. */
+@Composable
+internal fun clockOrDay(atMs: Long): String {
     val zone = ZoneId.systemDefault()
-    val at = Instant.ofEpochMilli(last.atMs).atZone(zone)
+    val at = Instant.ofEpochMilli(atMs).atZone(zone)
     val today = java.time.LocalDate.now(zone)
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val clock = io.github.excusemi.pulsesquared.i18n.ClockText.time(at.hour, at.minute, io.github.excusemi.pulsesquared.i18n.hour24(), locale)

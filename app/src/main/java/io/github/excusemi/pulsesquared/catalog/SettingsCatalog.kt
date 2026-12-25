@@ -87,10 +87,6 @@ object SettingsCatalog {
                 CatalogSetting("phone_adjustment_notify", "Tell me after an adjustment", "A phone notification after each time adjustment",
                     Control.Switch, Source.Phone(PhoneKey.TIME_ADJUSTMENT_NOTIFY), capability = "time_adjustment.supported",
                     driverKey = Keys.TIME_ADJUSTMENT.id),
-                // The H5600 family: the phone's place for the sunrise and sunset, sent at each time sync. Off until switched on.
-                // Not on the catalog's cards: Watch settings shows its row under Time and button.
-                CatalogSetting("phone_almanac_location", "Sunrise and sunset here", "Sends the phone's place at each time sync, for sunrise and sunset on the watch",
-                    Control.Switch, Source.Phone(PhoneKey.ALMANAC_LOCATION), capability = CODED_SETTINGS, driverKey = Keys.ALMANAC_LOCATION, onPage = false),
                 // No fine adjustment: each sync measures the Bluetooth delay and stamps the time ahead by it (LinkTime).
             )),
             Section("power", "Power", listOf(

@@ -27,7 +27,7 @@
     <string name="phoneev_set_home">Thuis instellen</string>
     <string name="phoneev_name">Naam</string>
     <string name="phoneev_address">Adres</string>
-    <string name="phoneev_address_help">Leeg: waar de telefoon nu is. Een adres zoekt Android op.</string>
+    <string name="phoneev_address_help">Leeg: waar de telefoon nu is. Anders een adres, of coördinaten zoals 50.85, 4.35.</string>
     <string name="phoneev_radius">Straal (m)</string>
     <string name="phoneev_radius_range">%1$d tot %2$d m</string>
     <string name="place_no_position">De positie van de telefoon kon niet gelezen worden: probeer het buiten opnieuw of geef een adres in</string>

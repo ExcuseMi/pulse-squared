@@ -22,9 +22,10 @@ data off the device, also straight to a third party; data that is only processed
 | Health info, Fitness info | No | No | | | From the watch, kept on the phone. Sent out only by the user's own setup (below) |
 | Messages (SMS, other in-app messages) | No | No | | | SEND_SMS sends a routine's text through the phone; notifications go to the watch over Bluetooth |
 | Calendar events | No | No | | | Read on the phone; private calendar links are fetched from the address the user enters |
-| Photos | No | No | | | Watch button photo, saved on the phone |
+| Photos | No | No | | | Phone Finder photo, saved on the phone |
 | App activity > Installed apps | No | No | | | The launcher list for the notification filter, on the phone |
-| Personal info, Contacts, Financial, Audio, Files, Web browsing, App info and performance, Device or other IDs | No | No | | | No account, no analytics, no crash upload, no device ID in the public build |
+| Contacts | No | No | | | The name of a caller's number, looked up on the phone while it rings (optional); goes to the watch over Bluetooth |
+| Personal info, Financial, Audio, Files, Web browsing, App info and performance, Device or other IDs | No | No | | | No account, no analytics, no crash upload, no device ID in the public build |
 
 ## What the app contacts (for the reviewer's questions)
 - By itself: GitHub (plugin list, a check for newer watch definitions; no personal data), Open-Meteo (above), OpenStreetMap tiles, NTP

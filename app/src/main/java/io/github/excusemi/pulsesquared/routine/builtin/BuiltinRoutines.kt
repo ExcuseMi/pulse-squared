@@ -13,6 +13,7 @@ import io.github.excusemi.pulsesquared.routine.model.Option
 import io.github.excusemi.pulsesquared.routine.model.ParamSpec
 import io.github.excusemi.pulsesquared.routine.model.ParamType
 import io.github.excusemi.pulsesquared.routine.model.Params
+import io.github.excusemi.pulsesquared.routine.model.Ref
 import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.Shape
 import io.github.excusemi.pulsesquared.routine.model.StepDef
@@ -23,10 +24,12 @@ import java.time.DayOfWeek
 
 /**
  * The app's own triggers, conditions and steps, declared as a plugin declares its own. [w] gives a string in the
- * app's language; [day] a day's name. The keys are stable: routines, suggestions and setup files name them.
+ * app's language; [dialer] the phone app, for the idea of its calls (null: not known); [day] a day's name. The keys are
+ * stable: routines, suggestions and setup files name them.
  */
-class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWeek) -> String = { it.name.lowercase() }) {
-    private fun p(id: String, label: Int, type: ParamType, required: Boolean = true, default: Arg? = null) = ParamSpec(id, w(label), type, required, default)
+class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> Ref? = { null }, private val day: (DayOfWeek) -> String = { it.name.lowercase() }) {
+    private fun p(id: String, label: Int, type: ParamType, required: Boolean = true, default: Arg? = null, help: Int? = null) =
+        ParamSpec(id, w(label), type, required, default, help?.let(w))
     private fun v(id: String, label: Int, type: ValueType = ValueType.TEXT) = ValueSpec(id, w(label), type)
 
     private val days = ParamType.Enum(DayOfWeek.entries.map { Option(DAY_IDS[it.ordinal], day(it)) }, multi = true)
@@ -164,6 +167,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         )),
         StepDef(FORWARD, w(R.string.rt_s_forward), watch = true, needs = Shape.MIRROR, params = listOf(
             p(PATTERN, R.string.rt_p_pattern, pattern, default = Arg.Scalar("normal")),
+            p(APP_NAME, R.string.rt_p_app_name, ParamType.Switch, required = false, help = R.string.rt_p_app_name_help),
         )),
     )
 
@@ -185,6 +189,9 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             Call(CAL_EVENT, mapOf(BEFORE to Arg.Ids(listOf("10")), KINDS to Arg.Ids(listOf(TIMED)))),
             message(R.string.rt_sg_calendar_title, R.string.rt_sg_calendar_text), asks = listOf("trigger.$CALENDARS")),
         suggestion("phone", R.string.rt_sg_phone, R.string.rt_sg_phone_about, Group.PHONE_NOTIFICATIONS, Call(NOTIFICATION),
+            StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
+        suggestion("calls", R.string.rt_sg_calls, R.string.rt_sg_calls_about, Group.PHONE_NOTIFICATIONS,
+            Call(NOTIFICATION, dialer()?.let { mapOf(APPS to Arg.Refs(listOf(it))) }.orEmpty()),
             StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
         suggestion("battery", R.string.rt_sg_battery, R.string.rt_sg_battery_about, Group.WATCH, Call(HEALTH_BATTERY),
             message(R.string.rt_sg_battery_title, R.string.rt_sg_battery_text), conditions = notAsleep),
@@ -294,6 +301,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val TITLE = "title"
         const val TEXT = "text"
         const val PATTERN = "pattern"
+        /** The forward step's "Show the app name": a chat's first line starts with its app. */
+        const val APP_NAME = "app_name"
         const val NORMAL = "normal"
         const val URGENT_PATTERN = "urgent"
         /** The provider of the app's own suggestions. */

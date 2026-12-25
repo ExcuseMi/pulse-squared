@@ -474,7 +474,7 @@ class WatchNotifications(
                     patternOf = { id -> AppStores.buzzPatterns(context).get(id) },
                     replaceRaw = { replaceOn(address, it) },
                     resent = { io.github.excusemi.pulsesquared.routine.live.AppSteps.mirrorSent(it, watch) },
-                    callOver = { CallAlerts.shared.isOver(it) },
+                    callOver = { CallAlerts.shared.isOver(it) || PhoneStateCalls.isOver(it) },
                     callShown = { id, on ->
                         if (on) io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.sent(address, id, CALL_ALERT)
                         else io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.ended(address, id)

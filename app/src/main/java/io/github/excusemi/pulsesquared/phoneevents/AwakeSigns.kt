@@ -5,7 +5,7 @@ import io.github.excusemi.pulsesquared.events.EventKind
 
 /** Something the person did that shows them awake; [basis] on the SLEEP_STOPPED it gives, [text] for the App log. */
 enum class AwakeSign(val basis: String, val text: String) {
-    WATCH_BUTTON(AwakeSigns.BASIS_WATCH_BUTTON, "watch button pressed"),
+    WATCH_BUTTON(AwakeSigns.BASIS_WATCH_BUTTON, "PHONE FINDER chosen on the watch"),
     PHONE_USED(AwakeSigns.BASIS_PHONE_USED, "phone in use"),
     WATCH_STEPS(AwakeSigns.BASIS_WATCH_STEPS, "steps on the watch"),
     WAKE_UP(AwakeSigns.BASIS_WAKE_UP, "the wake-up alarm"),
@@ -60,7 +60,7 @@ class AwakeSigns(
 
     /**
      * The last activity that proves the person up on its own time ([io.github.excusemi.pulsesquared.wakeup.AlarmSkip]):
-     * a watch button, steps, the phone moving, or a new use of the phone ([AwakeWatch.newUse]). Not a use that goes on
+     * PHONE FINDER on the watch, steps, the phone moving, or a new use of the phone ([AwakeWatch.newUse]). Not a use that goes on
      * or ends (a phone left lit), the wake-up's own page or an answer on it. Not kept across a restart: null, not known.
      */
     @Volatile var upActiveMs: Long? = null

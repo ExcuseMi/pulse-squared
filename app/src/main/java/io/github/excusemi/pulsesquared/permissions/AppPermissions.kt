@@ -39,6 +39,8 @@ enum class AppPermission(
     BATTERY(listOf(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS), R.string.perm_battery, R.string.perm_battery_why, false),
     HEALTH_CONNECT(emptyList(), R.string.perm_health_connect, R.string.perm_health_connect_why, false),
     SMS(listOf(Manifest.permission.SEND_SMS), R.string.perm_sms, R.string.perm_sms_why, true),
+    /** Optional: a call shows by the phone app's notification without it, so nothing that is on ever misses it. */
+    CALLS(listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS), R.string.perm_calls, R.string.perm_calls_why, true),
     CALENDAR(listOf(Manifest.permission.READ_CALENDAR), R.string.perm_calendar, R.string.perm_calendar_why, true),
     TASKER(listOf(AppPermissions.TASKER_RUN), R.string.perm_tasker, R.string.perm_tasker_why, true),
     CAMERA(listOf(Manifest.permission.CAMERA, Manifest.permission.WRITE_EXTERNAL_STORAGE), R.string.perm_camera, R.string.perm_camera_why, true),
@@ -128,11 +130,16 @@ object AppPermissions {
         // Allowed only while its sharing is on with every grant; off it is not needed, never shown as allowed.
         AppPermission.HEALTH_CONNECT -> healthConnect(c) == true
         AppPermission.SMS -> has(c, Manifest.permission.SEND_SMS)
+        AppPermission.CALLS -> calls(sdk).all { has(c, it) }
         AppPermission.CALENDAR -> has(c, Manifest.permission.READ_CALENDAR)
         AppPermission.TASKER -> has(c, TASKER_RUN)
         AppPermission.CAMERA -> io.github.excusemi.pulsesquared.photo.ButtonCamera.granted(c)
         AppPermission.INSTALL_APPS -> sdk < Build.VERSION_CODES.O || c.packageManager.canRequestPackageInstalls()
     }
+
+    /** What a call needs: before Android 9 the number comes with the phone state, without the call log. */
+    fun calls(sdk: Int = Build.VERSION.SDK_INT): List<String> =
+        AppPermission.CALLS.manifest.filter { sdk >= Build.VERSION_CODES.P || it != Manifest.permission.READ_CALL_LOG }
 
     /** Health Connect's own grants: false when its sharing is on and a grant is missing; null when not on or not there. */
     private fun healthConnect(c: Context): Boolean? = runCatching {
@@ -219,6 +226,7 @@ object AppPermissions {
         AppPermission.BATTERY -> false
         AppPermission.HEALTH_CONNECT -> f.healthConnect
         AppPermission.SMS -> f.sms
+        AppPermission.CALLS -> false
         AppPermission.CAMERA -> f.photo
         AppPermission.CALENDAR -> Manifest.permission.READ_CALENDAR in f.plugins
         AppPermission.TASKER -> TASKER_RUN in f.plugins
@@ -260,6 +268,7 @@ object AppPermissions {
             else -> arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         }
         AppPermission.SMS -> arrayOf(Manifest.permission.SEND_SMS)
+        AppPermission.CALLS -> calls().let { all -> all.filterNot { has(context, it) }.ifEmpty { all } }.toTypedArray()
         AppPermission.CALENDAR -> arrayOf(Manifest.permission.READ_CALENDAR)
         AppPermission.TASKER -> arrayOf(TASKER_RUN)
         AppPermission.CAMERA -> io.github.excusemi.pulsesquared.photo.ButtonCamera.permissions()

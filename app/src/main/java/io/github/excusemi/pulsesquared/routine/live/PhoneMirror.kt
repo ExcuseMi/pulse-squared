@@ -13,12 +13,13 @@ import org.avmedia.gshockapi.AppNotification
  * removed. [forwarded] tells which a routine took and how far it got ([Way]), so the others stay silent on a new link.
  */
 object PhoneMirror {
-    data class Posted(val n: AppNotification, val shown: AppNotification?, val dnd: DndWay, val at: Long) {
-        /** As the delivery takes it: to [watch] (a key; [Routine.ALL]: every connected one) with [pattern]. */
-        fun routed(pattern: BuzzPattern, watch: String): RoutedNotification {
+    /** [named]: [shown] with the app's name in front, for a forward step that asks for it. */
+    data class Posted(val n: AppNotification, val shown: AppNotification?, val dnd: DndWay, val at: Long, val named: AppNotification? = shown) {
+        /** As the delivery takes it: to [watch] (a key; [Routine.ALL]: every connected one) with [pattern], with the app's name when [appName]. */
+        fun routed(pattern: BuzzPattern, watch: String, appName: Boolean = false): RoutedNotification {
             val live = io.github.excusemi.pulsesquared.watch.PerWatch.live().toList()
             val to = if (watch == Routine.ALL) live else live.filter { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) == watch }
-            return RoutedNotification(n, to, to.associate { it.uppercase() to pattern }, shown, dnd)
+            return RoutedNotification(n, to, to.associate { it.uppercase() to pattern }, if (appName) named else shown, dnd)
         }
     }
 

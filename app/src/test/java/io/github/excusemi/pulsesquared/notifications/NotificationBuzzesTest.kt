@@ -234,18 +234,6 @@ class NotificationBuzzesTest {
         assertTrue(st.vibrateOnlyInDnd())
     }
 
-    @Test fun showTheAppNameIsOffUntilTurnedOnAndLeavesNothingWhenOff() {
-        val kv = Mem()
-        val st = PhoneNotificationSettings(kv)
-        assertFalse(st.showAppName())
-        st.setShowAppName(true)
-        assertTrue(st.showAppName())
-        assertEquals("on", kv.get("phone_notifications.app_name"))
-        st.setShowAppName(false)
-        assertFalse(st.showAppName())
-        assertEquals(null, kv.get("phone_notifications.app_name"))
-    }
-
     @Test fun sendAMessageBuzzesNormalWhenSentImportantWhenNotUnlessSet() {
         val M = io.github.excusemi.pulsesquared.messages.MessageStep
         assertEquals(BuzzPattern.NORMAL, M.patternOf(emptyMap(), true))

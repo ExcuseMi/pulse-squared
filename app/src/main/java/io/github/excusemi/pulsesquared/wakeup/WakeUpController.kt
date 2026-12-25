@@ -222,7 +222,7 @@ object WakeSleep {
         WakeState.Idle, is WakeState.Early -> null
         is WakeState.Buzzing, is WakeState.Ringing, is WakeState.Snoozed -> "the wake-up alarm goes on until it is stopped"
         is WakeState.Checking -> "the check after the wake-up alarm goes on"
-        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use"
+        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use"
     }
 
     /** What proved the person awake in the step from [old] to [new] by [event]; null: nothing did. */
@@ -232,7 +232,7 @@ object WakeSleep {
                 is WakeUpProof.Sum -> "sum"
                 is WakeUpProof.Steps -> "steps"
                 is WakeUpProof.Upright -> "upright"
-                is WakeUpProof.WatchButton -> "watch button"
+                is WakeUpProof.WatchButton -> "Phone Finder"
             } + ")"
         old.inAwakeHour && new is WakeState.Idle && event == WakeEvent.Answer -> "answered \"I'm awake\""
         old is WakeState.AwakeCheck && new is WakeState.Idle && event is WakeEvent.Sign ->

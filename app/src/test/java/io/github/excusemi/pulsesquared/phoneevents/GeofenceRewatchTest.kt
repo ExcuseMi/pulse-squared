@@ -23,7 +23,7 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(RobolectricTestRunner::class)
 class GeofenceRewatchTest {
     private class FakeSensing : PhoneSensing {
-        override val supported = setOf(Sensing.PLACES, Sensing.POSITION)
+        override val supported = setOf(Sensing.PLACES)
         var watched = 0
         var refuse = false
         override fun startActivity(app: Context, to: PendingIntent, onRefused: (String) -> Unit) = Unit
@@ -35,7 +35,6 @@ class GeofenceRewatchTest {
             if (refuse) onRefused("location off")
         }
         override fun stopPlaces(app: Context, to: (String?) -> PendingIntent) = Unit
-        override suspend fun position(app: Context, precise: Boolean): PhoneFix? = null
         override fun read(kind: Sensing, intent: Intent): List<Sensed> = listOf(Sensed.Problem("GEOFENCE_NOT_AVAILABLE"))
     }
 

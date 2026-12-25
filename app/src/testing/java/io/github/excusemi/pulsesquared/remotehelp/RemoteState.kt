@@ -189,8 +189,9 @@ object RemoteState {
                 addProperty("pinnedUntil", io.github.excusemi.pulsesquared.watchface.FacePin.until.value)
             }
         })
+        fun shownWatch() = io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(app)
         out.add("battery", part {
-            val watch = io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(app)
+            val watch = shownWatch()
             JsonObject().apply {
                 addProperty("watch", watch.ifBlank { null })
                 // Which Battery page this watch gets (level kept by light, or drain) and why.
@@ -200,8 +201,18 @@ object RemoteState {
                 })
             }
         })
-        // Watches that ask not to be changed (0x28 b8 bit 04): the app's settings writes and time adjustment wait.
+        // The place for sunrise and sunset: no coordinate, no place name.
+        out.add("almanac", part {
+            val s = io.github.excusemi.pulsesquared.almanac.AlmanacPlace.status(app, shownWatch())
+            JsonObject().apply {
+                addProperty("source", s.source.name.lowercase())
+                addProperty("ageMin", s.fixAtMs?.let { (System.currentTimeMillis() - it) / 60_000 })
+                addProperty("lastSent", s.writtenAtMs)
+                addProperty("confirmed", s.write?.let { it == io.github.excusemi.pulsesquared.almanac.AlmanacWrite.CONFIRMED })
+            }
+        })
         out.add("phoneDistance", part { io.github.excusemi.pulsesquared.runlocation.PhoneDistance.stateJson() })
+        // Watches that ask not to be changed (0x28 b8 bit 04): the app's settings writes and time adjustment wait.
         out.add("watchBusyGate", part { watchBusyGate(io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared) })
         // The LifeLog reads the watch asked for (0x28 b9 bit 01) and the second reads after a long gap.
         out.add("lifeLogTriggers", part { io.github.excusemi.pulsesquared.ui.health.LifeLogTriggers.stateJson() })
@@ -402,6 +413,9 @@ object RemoteState {
         addProperty("ignoresBatteryOptimisation", app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName))
         addProperty("activityRecognition", Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(app, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED)
         addProperty("stepsProof", WakeUpRuntime.canCountSteps(app))
+        // A phone call on the watch: its ringing, its number, the name from the contacts.
+        listOf("phoneState" to Manifest.permission.READ_PHONE_STATE, "callLog" to Manifest.permission.READ_CALL_LOG, "contacts" to Manifest.permission.READ_CONTACTS)
+            .forEach { (name, p) -> addProperty(name, ContextCompat.checkSelfPermission(app, p) == PackageManager.PERMISSION_GRANTED) }
         // Every row of the Permissions page, the same list: GRANTED, MISSING (needed by something on) or NOT_NEEDED.
         val rows = io.github.excusemi.pulsesquared.permissions.AppPermissions.read(app)
         add("page", JsonObject().apply { rows.forEach { addProperty(it.permission.name, it.state.name) } })

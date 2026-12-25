@@ -67,7 +67,7 @@ const val WATCH_BUTTON_NEW_TAG = "device-watch-button-new"
 fun watchButtonRoutineTag(id: String) = "device-watch-button:$id"
 
 /**
- * "Watch button" at the top of the Watch tab: what a press does now, or that it does nothing yet. A tap opens its
+ * "Phone Finder" at the top of the Watch tab: what PHONE FINDER on the watch does now, or that it does nothing yet. A tap opens its
  * routine; with several, or none, a sheet with them, "Find my phone" while there is none, and a new routine.
  */
 @Composable

@@ -66,7 +66,6 @@ class CatalogStore @Inject constructor(
                     PhoneKey.FINE_ADJUSTMENT -> LocalDataStorage.getFineTimeAdjustment(context)
                     PhoneKey.HR_SENSOR -> io.github.excusemi.pulsesquared.hrsensor.HrSensor.modeFor(context, codedValues[io.github.excusemi.pulsesquared.hrsensor.HrSensor.KEY])
                     PhoneKey.LINK_IDLE_AFTER_TRANSFER -> io.github.excusemi.pulsesquared.session.LinkIdleSetting.get(context)
-                    PhoneKey.ALMANAC_LOCATION -> io.github.excusemi.pulsesquared.almanac.AlmanacPlace.on(context)
                 }
             }
         }
@@ -273,7 +272,6 @@ class CatalogStore @Inject constructor(
                 PhoneKey.FINE_ADJUSTMENT -> LocalDataStorage.setFineTimeAdjustment(context, (value as Number).toInt())
                 PhoneKey.HR_SENSOR -> io.github.excusemi.pulsesquared.hrsensor.HrSensor.choose(context, value.toString())
                 PhoneKey.LINK_IDLE_AFTER_TRANSFER -> io.github.excusemi.pulsesquared.session.LinkIdleSetting.set(context, value.toString())
-                PhoneKey.ALMANAC_LOCATION -> io.github.excusemi.pulsesquared.almanac.AlmanacPlace.set(context, value as Boolean)
             }
             WriteOutcome.Done
         }

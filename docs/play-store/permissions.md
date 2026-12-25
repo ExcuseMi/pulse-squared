@@ -9,6 +9,8 @@ App content > Sensitive app permissions
 | REQUEST_INSTALL_PACKAGES, UPDATE_PACKAGES_WITHOUT_USER_ACTION | Only for browsers, file managers, backup and the like; an app may not update itself outside Play ([policy](https://support.google.com/googleplay/android-developer/answer/12085295), [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/9888379)) | Not allowed. Play build has no updater (as `foss`) |
 | ACCESS_BACKGROUND_LOCATION | Core feature only, in-app prominent disclosure, declaration form with a video ([policy](https://support.google.com/googleplay/android-developer/answer/9799150)) | Declare one feature: At home and areas. Texts below |
 | SEND_SMS | Restricted to default SMS apps and listed exceptions, with a declaration form ([policy](https://support.google.com/googleplay/android-developer/answer/10208820)) | See "SMS" below. Proposal: drop it in the Play build |
+| READ_CALL_LOG | Restricted as SMS: default phone apps and listed exceptions, with a declaration form ([policy](https://support.google.com/googleplay/android-developer/answer/10208820)) | Only gives the number of a ringing call; the call history is never read. "Connected device companion apps" is the exception to ask for. Without it calls still show, by the phone app's notification. Proposal: drop it in the Play build |
+| READ_PHONE_STATE, READ_CONTACTS | Runtime permissions, optional, asked on the page of a routine on the phone app | The phone rings; the name of the caller's number in the contacts. Both stay on the phone and the watch |
 | Notification listener | No declaration form. Falls under [User Data](https://support.google.com/googleplay/android-developer/answer/10144311): prominent in-app disclosure and consent before the access screen opens | Check that the app's screen says what is read and that it goes to the watch only |
 | SCHEDULE_EXACT_ALARM | No declaration; the user grants it. Only USE_EXACT_ALARM is restricted to alarm, timer and calendar apps ([policy](https://support.google.com/googleplay/android-developer/answer/13161072)) | Keep as is (the app does not use USE_EXACT_ALARM) |
 | USE_FULL_SCREEN_INTENT | Granted by default only when alarms or calls are core functionality; declare it in App content, otherwise ask the user ([requirements](https://support.google.com/googleplay/android-developer/answer/13392821)) | Declare "alarm" for the wake-up alarm. If refused, the app already asks the user for it (`wakeup/WakeUpSection.kt`) |
@@ -23,11 +25,13 @@ Form answer (one feature):
 > At home and areas: the user draws home or another area in the app and makes routines that run when the phone
 > arrives there or leaves, for example the watch's light and notification settings at home. Arriving and leaving
 > must be noticed while the app is closed and the phone is in a pocket, so the geofences need location in the
-> background. The feature is off by default. Location never leaves the phone and is not used for ads or analytics.
+> background. The feature is off by default. Location goes to no server for it and is not used for ads or
+> analytics; rounded to about 1 km it goes to the user's own watch at a time sync, for its sunrise and sunset.
 
 In-app disclosure, shown before Android's permission prompt (Google asks for this wording):
 > Pulse Squared collects location data to enable At home and areas, so routines run when you arrive or leave, even
-> when the app is closed or not in use. Your location stays on this phone.
+> when the app is closed or not in use. Your location stays on this phone; rounded to
+> about 1 km it goes to your watch, for sunrise and sunset.
 
 Video script (30 seconds or less, YouTube link, an Android phone):
 1. 0 to 5 s: open the app > Routines > At home and areas (the feature is off).

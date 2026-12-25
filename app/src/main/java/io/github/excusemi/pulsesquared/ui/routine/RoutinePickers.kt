@@ -75,6 +75,8 @@ class RoutinePageEnv(
     val notInBuild: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
     /** Android's notification access is on: off, a routine on phone notifications never runs and says so. */
     val notificationAccess: Boolean = true,
+    /** The phone app while Android does not allow all of the calls (state, number, contacts): a routine on it offers to ask. */
+    val callsAsk: String? = null,
 )
 
 const val ROUTINE_PICKER = "routine-param"

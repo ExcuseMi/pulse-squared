@@ -57,7 +57,7 @@
     <string name="msg_fail_no_text">Niet verstuurd: de tekst heeft de locatie nodig, die nu niet bekend is</string>
     <string name="msg_fail_permission">Niet verstuurd: sms versturen is niet toegestaan</string>
     <string name="msg_sms_why_title">Sms versturen vanaf deze telefoon?</string>
-    <string name="msg_sms_why">De app stuurt alleen een sms als een stap die jij maakte dat zegt, zoals een druk op de horlogeknop, en alleen naar de nummers in die stap. De sms-kosten van je abonnement gelden.</string>
+    <string name="msg_sms_why">De app stuurt alleen een sms als een stap die jij maakte dat zegt, zoals een die start met PHONE FINDER op het horloge, en alleen naar de nummers in die stap. De sms-kosten van je abonnement gelden.</string>
     <string name="msg_sms_why_go">Doorgaan</string>
     <string name="msg_setup_sms">Sms versturen toestaan</string>
     <string name="msg_setup_sms_sub">Nodig om vanaf deze telefoon te versturen</string>

@@ -33,7 +33,9 @@ object RoutineFixtures {
     private val res get() = RuntimeEnvironment.getApplication().resources
     private val nl get() = res.configuration.locales[0].language == "nl"
 
-    val builtin get() = BuiltinRoutines({ res.getString(it) })
+    /** The phone app (made up). */
+    val dialer get() = Ref(RefKinds.APP, "com.example.dialer", if (nl) "Telefoon" else "Phone")
+    val builtin get() = BuiltinRoutines({ res.getString(it) }, { dialer })
 
     const val RAIN = "js:weather/precipitation"
 
@@ -59,7 +61,7 @@ object RoutineFixtures {
     val home get() = Ref(RefKinds.PLACE, B.HOME, if (nl) "Thuis" else "Home")
     val signal get() = Ref(RefKinds.APP, "org.signal", "Signal")
     val chat get() = Ref(RefKinds.APP, "com.example.chat", "Chat")
-    val refs get() = RefResolver.of(work, home, signal, chat, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family"))
+    val refs get() = RefResolver.of(work, home, signal, chat, dialer, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family"))
 
     /** What the phone saw of an app's notifications: made-up names. */
     val appNames get() = AppNames(listOf("Ann", "Bob"), listOf(if (nl) "Buren" else "Neighbours"), true, listOf("msg" to (if (nl) "Berichten" else "Messages"), "promo" to (if (nl) "Aanbiedingen" else "Offers")))
@@ -67,9 +69,9 @@ object RoutineFixtures {
     val patterns get() = listOf(Option("normal", if (nl) "Normaal (1 keer)" else "Normal (once)"), Option("urgent", if (nl) "Dringend (3 keer)" else "Urgent (3 times)"))
 
     val env get() = env()
-    /** [notificationAccess] false: Android's notification access is off. */
-    fun env(notificationAccess: Boolean = true, sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet()) = RoutinePageEnv(catalog, refs, { k -> listOf(work, home, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family")).filter { it.kind == k } },
-        patterns, providerName = { if (it == "js:weather") (if (nl) "Weer" else "Weather") else null }, appNames = { appNames }, sourcesOff = sourcesOff, notificationAccess = notificationAccess)
+    /** [notificationAccess] false: Android's notification access is off. [callsAsk]: the phone app while Android does not allow its calls. */
+    fun env(notificationAccess: Boolean = true, callsAsk: String? = null, sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet()) = RoutinePageEnv(catalog, refs, { k -> listOf(work, home, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family")).filter { it.kind == k } },
+        patterns, providerName = { if (it == "js:weather") (if (nl) "Weer" else "Weather") else null }, appNames = { appNames }, sourcesOff = sourcesOff, notificationAccess = notificationAccess, callsAsk = callsAsk)
 
     /** A calendar reminder: Work, 10 min before, not while asleep, a message. */
     val calendar get() = Routine("rcal", on = true, trigger = Call(B.CAL_EVENT, mapOf(B.CALENDARS to Arg.Refs(listOf(work)), B.BEFORE to Arg.Ids(listOf("10", "60")))),

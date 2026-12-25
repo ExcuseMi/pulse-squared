@@ -44,7 +44,7 @@
     <string name="rt_watch_settings">Watch settings</string>
     <string name="rt_watch_settings_sub">Light, time</string>
     <string name="rt_watch_settings_sub_face">Light, face, time</string>
-    <string name="rt_more_watch">Time and button</string>
+    <string name="rt_more_watch">Time and functions</string>
 
     <!-- Workouts tab. -->
     <string name="rt_zones_sub">Your zones and highest heart rate</string>

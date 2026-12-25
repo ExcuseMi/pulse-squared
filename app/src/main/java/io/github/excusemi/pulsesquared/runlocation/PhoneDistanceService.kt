@@ -73,6 +73,7 @@ class PhoneDistanceService : Service() {
     private fun requestUpdates() {
         val m = getSystemService(LocationManager::class.java) ?: return
         manager = m
+        reading = true
         runCatching { m.requestLocationUpdates(LocationManager.GPS_PROVIDER, PhoneDistanceFilter.MIN_TIME_MS, PhoneDistanceFilter.STEP_M, listener, Looper.getMainLooper()) }
             .onFailure { PhoneDistance.serviceFailed(it.javaClass.simpleName); stopSelf() }
     }
@@ -88,6 +89,7 @@ class PhoneDistanceService : Service() {
 
     private fun onLocation(loc: Location) {
         val ageMs = (SystemClock.elapsedRealtimeNanos() - loc.elapsedRealtimeNanos) / 1_000_000
+        io.github.excusemi.pulsesquared.services.PhonePosition.seen(this, io.github.excusemi.pulsesquared.services.PhoneFix(loc.latitude, loc.longitude, null, System.currentTimeMillis() - ageMs))
         PhoneDistance.onFix(Fix(System.currentTimeMillis() - ageMs, loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy else null, ageMs,
             if (loc.hasSpeed()) loc.speed else null))
     }
@@ -144,6 +146,7 @@ class PhoneDistanceService : Service() {
     }
 
     override fun onDestroy() {
+        reading = false
         handler.removeCallbacks(ticker)
         RouteRecorder.flush()
         runCatching { manager?.removeUpdates(listener) }
@@ -169,6 +172,9 @@ class PhoneDistanceService : Service() {
                 })
             }
         }
+        /** A workout reads the phone's GPS now: Android gives positions in the background too. */
+        @Volatile var reading = false
+            private set
         private const val NOTIFICATION_ID = 0x5D_01
         private const val TICK_MS = 1_000L
         private val setupScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)

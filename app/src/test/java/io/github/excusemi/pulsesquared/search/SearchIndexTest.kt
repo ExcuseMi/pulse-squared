@@ -151,7 +151,6 @@ class SearchIndexTest {
 
     @Test fun onlyInTheListIsAPatternToFind() {
         assertTrue(find("only in the list").any { it.key == "buzz/list" })
-        assertTrue(find("app name").any { it.key == "buzz/app_name" })
     }
 
     @Test fun kindsByNameRoutinesConditionsPluginsPlaces() {
@@ -187,10 +186,22 @@ class SearchIndexTest {
         assertFalse("no row without the button", index(h5600.copy(button = false)).any { it.key in setOf("device/button", "routines/find_phone") })
     }
 
-    /** The sunrise and sunset place is one row for the GBX-H5600 too: the switch, not a link to its tide port. */
-    @Test fun theSunriseAndSunsetPlaceIsTheSwitchOnATideWatchToo() {
+    /** Phone calls on the watch, by the words for a call in the three languages. */
+    @Test fun aCallLeadsToItsIdea() {
+        for (q in listOf("call", "calls", "phone call", "ringing", "oproep", "bellen", "beller", "Anruf", "Anrufe", "Anrufer"))
+            assertTrue("$q: ${find(q).map { it.key }}", find(q).any { it.key == "routines/calls" })
+    }
+
+    /** Phone Finder by the names it had before, too. */
+    @Test fun phoneFinderIsFoundByItsOldNames() {
+        for (q in listOf("Phone Finder", "watch button", "button", "horlogeknop", "knop", "Uhrtaste", "Taste"))
+            assertTrue("$q: ${find(q).map { it.key }}", find(q).any { it.key == io.github.excusemi.pulsesquared.ui.device.WATCH_BUTTON_KEY })
+    }
+
+    /** The sunrise and sunset place is one row for the GBX-H5600 too, not a link to its tide port. */
+    @Test fun theSunriseAndSunsetPlaceIsOneRowOnATideWatchToo() {
         val rows = index().filter { it.key == "watchsettings/almanac" }
-        assertEquals(listOf("Sunrise and sunset here"), rows.map { it.title })
+        assertEquals(listOf("Place for sunrise and sunset"), rows.map { it.title })
         assertTrue(find("sunset").any { it.key == "watchsettings/almanac" })
     }
 

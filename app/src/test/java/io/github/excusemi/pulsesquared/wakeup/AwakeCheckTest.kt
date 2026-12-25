@@ -333,7 +333,7 @@ class AwakeCheckTest {
         // Stopped on the watch's button while it buzzes.
         val buzz = watch.fire(Wake(), alarm, alarm).wake
         assertTrue(CheckLog.line(buzz.state, watch.stop(buzz, min(1)).wake.state, WakeEvent.Sign(true, watchButton = true), min(1), clock)!!
-            .startsWith("Wake-up: stopped at 07:01 (watch button), the stop does not end the awake check"))
+            .startsWith("Wake-up: stopped at 07:01 (Phone Finder), the stop does not end the awake check"))
         val asked = m.tick(c, min(7)).wake
         assertTrue(CheckLog.line(c.state, asked.state, WakeEvent.Tick, min(7), clock)!!.contains("asks \"Are you awake?\""))
         assertEquals("Wake-up: awake check ended: answered \"I'm awake\" on the phone",

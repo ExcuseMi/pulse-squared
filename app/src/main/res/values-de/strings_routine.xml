@@ -14,13 +14,13 @@
  <string name="rt_t_connected_s">die Uhr sich verbindet</string>
  <string name="rt_t_disconnected">Uhr getrennt</string>
  <string name="rt_t_disconnected_s">die Uhr die Verbindung verliert</string>
- <string name="rt_t_button">Uhrtaste</string>
- <string name="rt_t_button_s">du kurz die untere rechte Taste der Uhr drückst</string>
- <string name="rt_t_button_about">PHONE FINDER auf der Uhr startet es auch</string>
- <string name="device_button_nothing">Macht noch nichts</string>
- <string name="device_button_does">Ein Druck bewirkt: %1$s</string>
- <string name="device_button_how">Was ein kurzer Druck auf die untere rechte Taste bewirkt. PHONE FINDER auf der Uhr bewirkt dasselbe</string>
- <string name="device_button_new_sub">Startet mit der Uhrtaste; du wählst, was sie bewirkt</string>
+ <string name="rt_t_button">Phone Finder</string>
+ <string name="rt_t_button_s">du auf der Uhr PHONE FINDER wählst</string>
+ <string name="rt_t_button_about">Auf der Uhr: MODE (links unten) 2 Sekunden halten, PHONE FINDER wählen, ENTER (links oben) drücken</string>
+ <string name="device_button_nothing">Macht noch nichts. Kann alles starten, nicht nur das Telefon klingeln lassen</string>
+ <string name="device_button_does">Macht: %1$s</string>
+ <string name="device_button_how">Auf der Uhr: MODE (links unten) 2 Sekunden halten, PHONE FINDER wählen, ENTER (links oben) drücken. Kann alles starten, nicht nur das Telefon klingeln lassen</string>
+ <string name="device_button_new_sub">Startet mit PHONE FINDER auf der Uhr; du wählst, was passiert</string>
  <string name="rt_t_fell_asleep">Eingeschlafen</string>
  <string name="rt_t_fell_asleep_s">du einschläfst</string>
  <string name="rt_t_woke">Aufgewacht</string>
@@ -145,6 +145,8 @@
  <string name="rt_p_title">Titel</string>
  <string name="rt_p_text">Text</string>
  <string name="rt_p_pattern">Signalmuster</string>
+ <string name="rt_p_app_name">App-Namen anzeigen</string>
+ <string name="rt_p_app_name_help">Chats beginnen damit: „Signal: Anna“. Etwa 15 Zeichen passen</string>
 
  <string name="rt_v_title">Titel</string>
  <string name="rt_v_event_title">Termintitel</string>

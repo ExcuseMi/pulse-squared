@@ -14,15 +14,12 @@ import com.google.android.gms.location.GeofenceStatusCodes
 import com.google.android.gms.location.GeofencingEvent
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.google.android.gms.location.SleepClassifyEvent
 import com.google.android.gms.location.SleepSegmentEvent
 import com.google.android.gms.location.SleepSegmentRequest
-import kotlin.coroutines.resume
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * Sensing by Google Play services (the beta and github builds): the fused position, geofences, activity recognition's
+ * Sensing by Google Play services (the beta and github builds): geofences, activity recognition's
  * transitions and the Sleep API. Every Play services type stays in this folder (app/src/gms); the rest of the app sees
  * [Sensed] only.
  */
@@ -82,16 +79,6 @@ object GmsSensing : PhoneSensing {
         LocationServices.getGeofencingClient(app).removeGeofences(to(null))
     }
 
-    @SuppressLint("MissingPermission")
-    override suspend fun position(app: Context, precise: Boolean): PhoneFix? = suspendCancellableCoroutine { cont ->
-        val priority = if (precise) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
-        runCatching {
-            LocationServices.getFusedLocationProviderClient(app).getCurrentLocation(priority, null)
-                .addOnSuccessListener { l -> if (cont.isActive) cont.resume(l?.let { PhoneFix(it.latitude, it.longitude, it.accuracy.toDouble()) }) }
-                .addOnFailureListener { if (cont.isActive) cont.resume(null) }
-        }.onFailure { if (cont.isActive) cont.resume(null) }
-    }
-
     override fun read(kind: Sensing, intent: Intent): List<Sensed> = when (kind) {
         Sensing.ACTIVITY -> ActivityTransitionResult.extractResult(intent)?.transitionEvents.orEmpty().mapNotNull {
             // The transition's own time: Android repeats the current activity, maybe an old one, when the app registers.
@@ -110,7 +97,6 @@ object GmsSensing : PhoneSensing {
                 add(Sensed.SleepNight(GmsSignals.segment(it.startTimeMillis, it.endTimeMillis, it.status)))
             }
         }
-        Sensing.POSITION -> emptyList()
     }
 }
 

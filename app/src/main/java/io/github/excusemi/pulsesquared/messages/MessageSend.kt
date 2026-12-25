@@ -99,7 +99,7 @@ class MessageSend(
     /** The placeholders' values ({near}, {distance} to the step's place id, null: Home; an unknown one empty); null without a location. Asked only when the text has one. */
     private val placeholders: suspend (String?) -> Map<String, String>? = { null },
 ) {
-    /** [why]: the routine's trigger ("Watch button") or "test"; [feedback]: buzz the watch after it. */
+    /** [why]: the routine's trigger ("Phone Finder") or "test"; [feedback]: buzz the watch after it. */
     suspend fun run(params: Map<String, String>, why: String, feedback: Boolean = true): SendOutcome {
         val ch = channel(params[MessageStep.CHANNEL])
         val kind = ch?.kind ?: ChannelKind.EMAIL
@@ -159,7 +159,7 @@ class MessageSend(
     }
 
     companion object {
-        /** "Send a message (Watch button): email Work, 2 recipients, location added: sent; watch buzzed (sent pattern)". */
+        /** "Send a message (Phone Finder): email Work, 2 recipients, location added: sent; watch buzzed (sent pattern)". */
         /** [untold]: the step's switch keeps the watch out of it ("watch not told (sent)"). */
         fun line(why: String, channel: String?, recipients: Int, place: String, result: SendResult, buzzed: Boolean?, placeholders: String? = null,
             untold: Boolean = false): String = buildString {

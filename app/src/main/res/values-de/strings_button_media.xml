@@ -7,7 +7,7 @@
  <string name="photo_action">Foto aufnehmen</string>
  <string name="photo_buzz_saved">Foto gespeichert</string>
  <string name="photo_buzz_failed">Kein Foto</string>
- <string name="photo_screen_hint">Drücke die Uhrtaste, um ein Foto aufzunehmen. Es wird in der Galerie von Pulse Squared gespeichert.</string>
+ <string name="photo_screen_hint">Wähle PHONE FINDER auf der Uhr, um das Foto aufzunehmen. Es kommt in die Galerie, unter Pulse Squared.</string>
  <string name="photo_shoot">Foto aufnehmen</string>
  <string name="photo_close">Kamera schließen</string>
  <string name="torch_action">Taschenlampe</string>

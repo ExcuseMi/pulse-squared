@@ -16,7 +16,7 @@ object CheckLog {
 
     private fun stoppedBy(event: WakeEvent) = when (event) {
         WakeEvent.Stop -> "Stop on the phone"
-        is WakeEvent.Sign -> if (event.watchButton) "watch button" else "a sign of being up" + event.what.takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+        is WakeEvent.Sign -> if (event.watchButton) "Phone Finder" else "a sign of being up" + event.what.takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
         else -> "stopped"
     }
 
@@ -74,7 +74,7 @@ object CheckLog {
                 "Wake-up: \"Still in bed?\" turned off, the check goes on until ${clock(new.dismissed + WakeUpMachine.CHECK)}"
             old is WakeState.Buzzing && new is WakeState.Checking && new.afterBuzz ->
                 "Wake-up: the buzz stopped at ${clock(at)} (${stoppedBy(event)}), checking until ${clock(new.dismissed + WakeUpMachine.CHECK)}: " +
-                    "asleep again on the phone or no strong sign of being up (steps, unlock, watch button) for $q min rings \"Still in bed?\""
+                    "asleep again on the phone or no strong sign of being up (steps, unlock, Phone Finder) for $q min rings \"Still in bed?\""
             old is WakeState.Checking && new is WakeState.Ringing && new.stillInBed ->
                 "Wake-up: \"Still in bed?\" rings (ring ${new.reRings}): " + if (event == WakeEvent.Asleep) "the phone says asleep again"
                 else "no ${if (old.afterBuzz) "strong " else ""}sign of being up for $q min since ${clock(old.lastSign)}"

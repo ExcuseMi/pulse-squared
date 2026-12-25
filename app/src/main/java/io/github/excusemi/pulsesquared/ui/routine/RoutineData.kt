@@ -65,7 +65,8 @@ object RoutineData {
         val off = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filterTo(HashSet()) { s -> sources?.state(s)?.on != true }
         return RoutinePageEnv(LiveRoutines.catalog(c), refs, refs::all, patterns, watches, { id -> providers.firstOrNull { it.id.value == id }?.name }, settings, appNames,
             off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()),
-            notificationAccess = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true))
+            notificationAccess = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true),
+            callsAsk = io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.run { dialer(c)?.takeIf { missing(c).isNotEmpty() } })
     }
 
     /** Each routine's next moment: the earliest one waiting to fire. */

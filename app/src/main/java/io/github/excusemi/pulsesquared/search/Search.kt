@@ -49,6 +49,7 @@ object SearchSynonyms {
         listOf("sleep", "asleep", "slaap", "slapen", "night", "nacht", "schlaf", "schlafen"),
         listOf("home", "thuis", "place", "places", "location", "locatie", "plaats", "plaatsen", "area", "gebied", "zuhause", "ort", "orte", "standort"),
         listOf("phone", "telefoon", "gsm", "mobile", "smartphone", "handy", "telefon"),
+        listOf("call", "calls", "phone call", "phone calls", "caller", "ringing", "oproep", "oproepen", "bellen", "beller", "gebeld", "telefoontje", "anruf", "anrufe", "anrufer", "telefonat"),
         listOf("watch face", "face", "wijzerplaat", "display", "scherm", "zifferblatt", "anzeige"),
         listOf("time", "clock", "tijd", "klok", "24h", "12h", "hour", "uur", "uhrzeit", "zeit", "stunde"),
         listOf("units", "unit", "km", "kilometres", "miles", "eenheden", "mijlen", "kilometers", "einheiten", "einheit", "meilen"),

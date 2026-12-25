@@ -47,8 +47,23 @@
     <string name="catalog_set_energy_unit_subtitle">Calorieën op het horloge</string>
     <string name="catalog_opt_energy_unit_kcal">Kilocalorieën</string>
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
-    <!-- Watch settings > Time and button: the sunrise and sunset place. -->
-    <string name="watchsettings_almanac_not_checked">Zonsopkomst en -ondergang hier is nog niet op een horloge gecontroleerd.</string>
+    <!-- Watch settings > Time and functions: the sunrise and sunset place. -->
+    <string name="watchsettings_almanac_not_checked">De plaats voor zonsopkomst en -ondergang is op dit horloge nog niet gecontroleerd.</string>
     <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
     <string name="watchsettings_almanac_choice">Kies op het horloge LATEST POSITION bij de almanakinstellingen; met SAME AS TIDE SETTINGS gebruikt het de getijdenhaven.</string>
+    <string name="almanac_title">Plaats voor zonsopkomst en -ondergang</string>
+    <string name="almanac_automatic">Automatisch</string>
+    <string name="almanac_automatic_line">De locatie van de telefoon als dat mag, anders de stad van je tijdzone</string>
+    <string name="almanac_phone">Locatie van de telefoon</string>
+    <string name="almanac_phone_age">Locatie van de telefoon, %1$s</string>
+    <string name="almanac_searching">Zoekt je positie</string>
+    <string name="almanac_zone">%1$s, van je tijdzone</string>
+    <string name="almanac_sent">%1$s, gestuurd %2$s</string>
+    <string name="almanac_not_sent">%1$s, gaat mee met de volgende tijdsync</string>
+    <string name="almanac_unconfirmed">%1$s, niet bevestigd door het horloge</string>
+    <string name="almanac_gone">Je plaats is verwijderd. %1$s</string>
+    <string name="almanac_none">Geen plaats om te sturen: kies er een</string>
+    <string name="almanac_refused">Het horloge weigerde de plaats. Ze gaat opnieuw mee met de volgende tijdsync</string>
+    <string name="almanac_not_allowed">De app mag de locatie van de telefoon niet zien, dus Automatisch gebruikt de stad van je tijdzone.</string>
+    <string name="almanac_allow">Locatie toestaan</string>
 </resources>

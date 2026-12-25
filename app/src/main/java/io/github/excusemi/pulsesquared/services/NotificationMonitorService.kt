@@ -12,7 +12,11 @@ import android.service.notification.StatusBarNotification
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy
 import io.github.excusemi.pulsesquared.notifications.PostedNotification
+import io.github.excusemi.pulsesquared.notifications.CallAlerts
+import io.github.excusemi.pulsesquared.notifications.CallState
+import io.github.excusemi.pulsesquared.notifications.PhoneStateCalls
 import io.github.excusemi.pulsesquared.di.appEntry
+import io.github.excusemi.pulsesquared.routine.live.PhoneForward
 import io.github.excusemi.pulsesquared.session.SessionManager
 import io.github.excusemi.pulsesquared.session.WatchLabel
 import io.github.excusemi.pulsesquared.watch.AppStores
@@ -70,7 +74,7 @@ class NotificationMonitorService : NotificationListenerService() {
             ?.let { io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.retain(it) }
             ?.forEach { key ->
                 io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call ended while the notification listener was away: off the watch")
-                offTheWatch(key, call = true)
+                PhoneForward.gone(this, key, call = true)
             }
     }
 
@@ -92,6 +96,13 @@ class NotificationMonitorService : NotificationListenerService() {
         val call = callStateOf(sbn)
         val posted = PostedNotification(pkg, sbn.notification.flags, importanceOf(sbn), who, sbn.notification.channelId, call)
         rememberNames(posted, sbn)
+        // The phone app's own notification of a call the phone's state tells: not sent too (one that began as a notification ends as one).
+        if (!CallAlerts.shared.rings(sbn.key) && PhoneStateCalls.tells(this, pkg, call, sbn.notification.category,
+                name = { io.github.excusemi.pulsesquared.notifications.CallerName.titleOf(sbn.notification, ringing = true) }, letThrough = { letThrough(sbn) })) {
+            if (call == CallState.RINGING) sayOnce(sbn.key, "Phone call notification of ${getAppName(pkg)} not sent: the phone state tells the call")
+            leftOut(sbn, posted, emptyList())
+            return
+        }
         // What is never a person's choice: this app's own, ongoing ones (a ringing call excepted), group summaries and silent ones.
         val skip = PhoneNotificationPolicy.skipReason(true, true, setOf(pkg), posted, packageName)
         // A call buzzes once: its first ringing post goes on, the same call posted again while it rings does not, and
@@ -101,43 +112,39 @@ class NotificationMonitorService : NotificationListenerService() {
         else io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.NONE
         when (callStep) {
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.RING ->
-                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call ringing (${getAppName(pkg)}): to the routines on its app")
+                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call ringing (notification of ${getAppName(pkg)}): to the routines on its app" +
+                    if (pkg == PhoneStateCalls.dialer(this) && !PhoneStateCalls.on(this)) "; not allowed: ${PhoneStateCalls.missing(this).joinToString()}" else "")
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.STILL_RINGING -> {
                 Timber.i("Phone call still ringing ($pkg): posted again, not sent again")
                 return
             }
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.ANSWERED -> {
                 io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call no longer ringing (${getAppName(pkg)}): off the watch")
-                offTheWatch(sbn.key, call = true)
+                PhoneForward.gone(this, sbn.key, call = true)
             }
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.NONE -> Unit
         }
-        if (skip != null) { leftOut(sbn, posted, emptyList()); return }
+        if (skip != null) { callSkipped(sbn, posted, skip); leftOut(sbn, posted, emptyList()); return }
         val appName = getAppName(pkg)
         processNotification(sbn, pkg)
             .onSuccess { info ->
                 Timber.i("Notification received: ${info.logLine()}")
                 // The phone's key: the same notification posted again replaces itself on the watch, a removed one is deleted there.
                 val n = createAppNotification(info).copy(key = sbn.key)
-                val shown = runCatching {
-                    io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)),
-                        appName = AppStores.phoneNotifications(applicationContext).showAppName())
-                }.getOrNull()
                 // Android's verdict under Do Not Disturb: one it silenced plays its pattern's Do Not Disturb pattern.
                 val dnd = io.github.excusemi.pulsesquared.notifications.DndWay.phone(sbn.notification.category == Notification.CATEGORY_CALL, letThrough(sbn))
-                io.github.excusemi.pulsesquared.routine.live.PhoneMirror.post(sbn.key, io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Posted(n, shown, dnd, sbn.postTime))
-                // The routines on "Notification from [apps]" decide; one that forwards it hands it to the watches. In order
-                // with its removal (and the next post of its key): one queue for both.
+                // A call titled with its number only: its name in the contacts is asked off the main thread, in the routines' line.
+                val byNumber = call == CallState.RINGING && io.github.excusemi.pulsesquared.notifications.CallerName.isNumber(n.title)
+                if (!byNumber) PhoneForward.post(this, sbn.key, n, who, dnd, sbn.postTime)
+                // In order with its removal (and the next post of its key): one queue for both.
                 io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification posted") {
-                    io.github.excusemi.pulsesquared.routine.live.LiveRoutines.fire(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION,
-                        io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.fire(sbn.key, sbn.postTime, pkg, appName, n.title, n.text, who, channel = sbn.notification.channelId))
-                    // A forwarded one is a row in Recent and Activity, as before the routines: sent, or not (yet) with no watch connected.
-                    when (io.github.excusemi.pulsesquared.routine.live.PhoneMirror.wayOf(sbn.key)) {
-                        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Way.SENT -> PhoneNotificationPolicy.decisionEvent(appName, null)
-                        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Way.WAITS -> PhoneNotificationPolicy.decisionEvent(appName, null, waits = true)
-                        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Way.NOT_SENT -> PhoneNotificationPolicy.decisionEvent(appName, PhoneNotificationPolicy.NO_WATCH)
-                        null -> leftOut(sbn, posted, emptyList())
-                    }
+                    val name = if (byNumber) PhoneStateCalls.named(this, pkg, n.title) else n.title
+                    val called = if (name == n.title) n else createAppNotification(info.copy(title = name)).copy(key = sbn.key)
+                    val from = if (name == n.title) who else who.copy(sender = name, text = "$name\n${who.text}")
+                    if (byNumber) PhoneForward.post(this, sbn.key, called, from, dnd, sbn.postTime)
+                    if (PhoneForward.fire(sbn.key, pkg, appName, called, from, sbn.postTime, sbn.notification.channelId) == null) leftOut(sbn, posted, emptyList())
+                    // It ended while its name was looked up: nothing of it stays.
+                    if (byNumber && CallAlerts.shared.isOver(sbn.key)) io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(sbn.key)
                 }
             }
             .onFailure { error ->
@@ -180,21 +187,7 @@ class NotificationMonitorService : NotificationListenerService() {
 
     /** Gone from the phone (read, dismissed, cancelled): off the watch's list too, as the watch's own app does. */
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        offTheWatch(sbn.key, call = io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.removed(sbn.key))
-    }
-
-    /** The notification [key] is gone (or a [call] no longer rings): off every watch, its routines' occurrence ended. */
-    private fun offTheWatch(key: String, call: Boolean) {
-        // A dismissal works whatever the routines are now: straight to the mirror layer.
-        io.github.excusemi.pulsesquared.notifications.WatchNotifications.removedOnPhone(key)
-        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(key)
-        io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification removed") {
-            // Behind its forward: one that waited for a watch is not sent any more.
-            io.github.excusemi.pulsesquared.routine.live.AppSteps.mirrorGone(key)
-            // In the line behind its forward and before the next call's.
-            if (call) io.github.excusemi.pulsesquared.routine.live.AppSteps.callEnded(key)
-            io.github.excusemi.pulsesquared.routine.live.LiveRoutines.end(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION, key)
-        }
+        PhoneForward.gone(this, sbn.key, call = io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.removed(sbn.key))
     }
 
     /** [sbn] as [currentFor] reads it for the watch with key [watch]: left out and silent as the routines forward it. */
@@ -203,17 +196,17 @@ class NotificationMonitorService : NotificationListenerService() {
             .getOrDefault(io.github.excusemi.pulsesquared.notifications.Who.NONE)
         val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn), who, sbn.notification.channelId, callStateOf(sbn))
         val n = createAppNotification(processNotification(sbn).getOrThrow()).copy(key = sbn.key)
+        val patterns = AppStores.buzzPatterns(applicationContext)
+        val again = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.resend(
+            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(applicationContext).all.value, watch, sbn.packageName, who, sbn.notification.channelId) { patterns.get(it).count }
         val shown = runCatching {
             io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)),
-                appName = AppStores.phoneNotifications(applicationContext).showAppName())
+                appName = again.appName)
         }.getOrNull() ?: n
-        val patterns = AppStores.buzzPatterns(applicationContext)
-        val (routineSkip, silent) = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.resend(
-            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(applicationContext).all.value, watch, sbn.packageName, who, sbn.notification.channelId) { patterns.get(it).silent }
         val skip = PhoneNotificationPolicy.skipReason(true, true, setOf(sbn.packageName), posted, packageName)
-            ?: io.github.excusemi.pulsesquared.notifications.NotificationPause.reason() ?: routineSkip
+            ?: io.github.excusemi.pulsesquared.notifications.NotificationPause.reason() ?: again.skip
         return io.github.excusemi.pulsesquared.notifications.PhoneNow(
-            sbn.key, shown, sbn.postTime, sbn.notification.flags, sbn.notification.category, skip = skip, silent = silent,
+            sbn.key, shown, sbn.postTime, sbn.notification.flags, sbn.notification.category, skip = skip, silent = again.silent,
         )
     }
 
@@ -238,7 +231,7 @@ class NotificationMonitorService : NotificationListenerService() {
      * by a package without a launcher entry (an in-call screen) is the phone's default dialer's.
      */
     private fun appOf(sbn: StatusBarNotification): String {
-        if (sbn.notification.category != Notification.CATEGORY_CALL) return sbn.packageName
+        if (!PhoneNotificationPolicy.isCall(sbn.notification.category, callTypeOf(sbn.notification))) return sbn.packageName
         return runCatching {
             val has = launchable.getOrPut(sbn.packageName) { packageManager.getLaunchIntentForPackage(sbn.packageName) != null }
             val dialer = if (has) null else getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
@@ -249,9 +242,36 @@ class NotificationMonitorService : NotificationListenerService() {
     /** A call notification's state ([PhoneNotificationPolicy.callState]): ringing, or no longer. */
     private fun callStateOf(sbn: StatusBarNotification): io.github.excusemi.pulsesquared.notifications.CallState = runCatching {
         val n = sbn.notification
-        PhoneNotificationPolicy.callState(n.category, n.extras?.getInt(PhoneNotificationPolicy.EXTRA_CALL_TYPE, PhoneNotificationPolicy.CALL_TYPE_UNKNOWN)
-            ?: PhoneNotificationPolicy.CALL_TYPE_UNKNOWN, n.fullScreenIntent != null)
+        PhoneNotificationPolicy.callState(n.category, callTypeOf(n), n.fullScreenIntent != null, phoneRings())
     }.getOrDefault(io.github.excusemi.pulsesquared.notifications.CallState.NONE)
+
+    private fun callTypeOf(n: Notification): Int =
+        n.extras?.getInt(PhoneNotificationPolicy.EXTRA_CALL_TYPE, PhoneNotificationPolicy.CALL_TYPE_UNKNOWN) ?: PhoneNotificationPolicy.CALL_TYPE_UNKNOWN
+
+    /** Whether the phone rings for a call right now (Android's audio mode; needs no permission). */
+    private fun phoneRings(): Boolean =
+        runCatching { getSystemService(android.media.AudioManager::class.java)?.mode == android.media.AudioManager.MODE_RINGTONE }.getOrDefault(false)
+
+    /** The last [sayOnce] line per notification key: an answered call is posted again and again. */
+    private val callSkips = LinkedHashMap<String, String>()
+
+    /** A phone app's notification that stays off the watch, said once in the App log with what Android calls it. */
+    private fun callSkipped(sbn: StatusBarNotification, posted: PostedNotification, why: String) {
+        runCatching {
+            val n = sbn.notification
+            val dialer = getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
+            val line = PhoneNotificationPolicy.callSkipLine(getAppName(sbn.packageName), sbn.packageName, dialer, n.category, callTypeOf(n),
+                n.fullScreenIntent != null, phoneRings(), n.flags, posted.importance, why) ?: return
+            sayOnce(sbn.key, line)
+        }
+    }
+
+    /** [line] in the App log, once while the notification [key] is posted again and again. */
+    private fun sayOnce(key: String, line: String) {
+        if (callSkips.put(key, line) == line) return
+        while (callSkips.size > 20) callSkips.remove(callSkips.keys.first())
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
+    }
 
     private fun importanceOf(sbn: StatusBarNotification): Int = try {
         Ranking().let { r -> if (currentRanking.getRanking(sbn.key, r)) r.importance else PhoneNotificationPolicy.IMPORTANCE_UNKNOWN }
@@ -278,15 +298,7 @@ class NotificationMonitorService : NotificationListenerService() {
             )
         }
 
-    private fun getAppName(packageName: String): String {
-        return try {
-            val packageManager = applicationContext.packageManager
-            val applicationInfo = packageManager.getApplicationInfo(packageName, 0)
-            packageManager.getApplicationLabel(applicationInfo).toString()
-        } catch (e: PackageManager.NameNotFoundException) {
-            packageName
-        }
-    }
+    private fun getAppName(packageName: String): String = appName(applicationContext, packageName)
 
     private val knownAppCategories = mapOf(
         "com.google.android.calendar" to NotificationType.CALENDAR,
@@ -320,6 +332,13 @@ class NotificationMonitorService : NotificationListenerService() {
     }
 
     companion object {
+        /** The name of the app [pkg]; its package when Android does not know it. */
+        fun appName(c: Context, pkg: String): String = try {
+            c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            pkg
+        }
+
         private var isBound = false
         @Volatile private var running: NotificationMonitorService? = null
 

@@ -420,7 +420,9 @@ private fun MainPageBody(
         Screens.WhileRoutine -> io.github.excusemi.pulsesquared.ui.routines.WhileRoutineScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
             onOpenRoutine = { open(Screens.WhileRoutine.route(it)) })
         Screens.Routine -> io.github.excusemi.pulsesquared.ui.routine.RoutinePageScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
-            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back, openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
+            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back,
+                askCalls = io.github.excusemi.pulsesquared.ui.settings.rememberPermissionAsk().let { ask -> { ask(io.github.excusemi.pulsesquared.permissions.AppPermission.CALLS) } },
+                openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
                 openProvider = { id -> open(providerRoute(id)) }, openPlugins = { open(Screens.Integrations.route) },
                 addNew = { kind ->
                     if (kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) open(Screens.PhoneEvents.route)

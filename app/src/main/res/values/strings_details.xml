@@ -38,7 +38,7 @@
     <string name="detail_control_notifications">show notifications on the watch</string>
     <string name="detail_control_watch_settings">change watch settings</string>
     <string name="detail_control_watch_face">change the watch face</string>
-    <string name="detail_control_button">run on a press of the watch button</string>
+    <string name="detail_control_button">run when you choose PHONE FINDER on the watch</string>
     <string name="detail_control_user_plugins">run your own scripts and write for them</string>
     <string name="detail_control_food">write what you ate</string>
 </resources>

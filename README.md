@@ -86,13 +86,15 @@ tokens are left out. The public build contacts:
 Permissions:
 - Bluetooth and companion device: find the watch and stay connected.
 - Notifications and notification access: the connection notice, phone notifications to the watch.
+- Phone, call log and contacts: only when you allow them on the page of a routine on your phone app, to show a ringing
+  call on the watch with the number or the contact's name. Used for that only, never in a log.
 - Location: on Android 11 and older also to find the watch over Bluetooth; tide and surf where you are, sunrise and sunset, where the watch was last seen. Precise and "all the
   time" are needed only for the phone's GPS during a workout (the watch can start one while the app is closed) and
   for Home and places (off by default).
 - Physical activity: driving and sleep detection (off by default), steps for the wake-up alarm's proof.
 - Calendar: only when you share a calendar.
 - SMS: only when a routine sends a message by SMS.
-- Camera: only for Watch button > Take a photo.
+- Camera: only for Phone Finder > Take a photo.
 - Exact alarms: the wake-up alarm and reminders on the minute. Full screen: the wake-up alarm over the lock screen.
 - Health Connect: only when you turn on that plugin.
 - Battery unrestricted: keeps phone GPS workouts and the watch link running with the screen off; offered during a
@@ -100,7 +102,7 @@ Permissions:
 - Run Tasker tasks: only for the Tasker plugin's action that starts a Tasker task.
 - Install packages: the built-in updater (not in the foss APK). After you tap Install update, Android 12 and newer
   may install without a second confirm.
-- Storage, on Android 9 and older only: saves the photo of Watch button > Take a photo to the gallery.
+- Storage, on Android 9 and older only: saves the photo of Phone Finder > Take a photo to the gallery.
 - Given by Android at install, never asked: internet, vibrate, start at boot, change audio settings (the volume of
   the wake-up alarm and find my phone), set an alarm in the phone's clock app.
 - Do Not Disturb access: in the manifest but never asked. The app only reads whether Do Not Disturb is on, which

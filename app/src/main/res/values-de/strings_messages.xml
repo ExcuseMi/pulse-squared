@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <!-- Send a message (messages/): a step of the watch button and of routines. -->
+ <!-- Send a message (messages/): a step of routines. -->
  <string name="bind_act_send">Nachricht senden</string>
  <string name="bind_f_channel">Senden mit</string>
  <string name="bind_f_to">An</string>
@@ -58,7 +58,7 @@
  <string name="msg_fail_no_text">Nicht gesendet: Der Text benötigt den Standort, der jetzt nicht bekannt ist</string>
  <string name="msg_fail_permission">Nicht gesendet: SMS senden ist nicht erlaubt</string>
  <string name="msg_sms_why_title">SMS von diesem Telefon senden?</string>
- <string name="msg_sms_why">Die App sendet nur dann eine SMS, wenn ein von dir eingerichteter Schritt dies vorsieht, zum Beispiel ein Druck auf die Uhrtaste, und nur an die Nummern dieses Schritts. Es gelten die SMS-Kosten deines Tarifs.</string>
+ <string name="msg_sms_why">Die App sendet nur dann eine SMS, wenn ein von dir eingerichteter Schritt dies vorsieht, zum Beispiel einer, der mit PHONE FINDER auf der Uhr startet, und nur an die Nummern dieses Schritts. Es gelten die SMS-Kosten deines Tarifs.</string>
  <string name="msg_sms_why_go">Weiter</string>
  <string name="msg_setup_sms">SMS-Versand erlauben</string>
  <string name="msg_setup_sms_sub">Erforderlich, um von diesem Telefon zu senden</string>

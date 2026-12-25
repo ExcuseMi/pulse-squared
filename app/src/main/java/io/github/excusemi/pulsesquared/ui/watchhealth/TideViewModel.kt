@@ -26,6 +26,7 @@ import io.github.excusemi.pulsesquared.tide.PortMethod
 import io.github.excusemi.pulsesquared.tide.SentPort
 import io.github.excusemi.pulsesquared.tide.TidePorts
 import io.github.excusemi.pulsesquared.tide.WatchPortRules
+import io.github.excusemi.pulsesquared.services.PhonePosition
 import io.github.excusemi.pulsesquared.ui.tide.TidePhoneLocation
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import org.avmedia.gshockapi.io.SettingWriteResult
@@ -161,7 +162,7 @@ class TideViewModel @Inject constructor(
         // The first call reads the station asset (some 3400 gauges): never on the main thread.
         val stations = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { port.stations() }
         // Only a position the phone already allows: this screen never asks for the permission itself.
-        val fix = if (TidePhoneLocation.granted(context)) TidePhoneLocation.fix(context) else PhoneFix.NoPermission
+        val fix = if (PhonePosition.granted(context)) TidePhoneLocation.fix(context) else PhoneFix.NoPermission
         val here = (fix as? PhoneFix.At)?.let { Place("", SeaPoint.round(it.lat), SeaPoint.round(it.lon)) }
         val near = here?.let { TidePorts.nearest(it.lat, it.lon, stations) }
         val own = port.customStations()

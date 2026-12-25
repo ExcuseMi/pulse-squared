@@ -30,8 +30,8 @@
         <item quantity="other">stopped %1$s with %2$d steps</item>
     </plurals>
     <plurals name="mornings_by_presses">
-        <item quantity="one">stopped %1$s with %2$d press on the watch</item>
-        <item quantity="other">stopped %1$s with %2$d presses on the watch</item>
+        <item quantity="one">stopped %1$s with PHONE FINDER on the watch, %2$d time</item>
+        <item quantity="other">stopped %1$s with PHONE FINDER on the watch, %2$d times</item>
     </plurals>
     <string name="mornings_by_sum">stopped %1$s with a sum</string>
     <string name="mornings_by_upright">stopped %1$s by holding the phone upright</string>
@@ -70,13 +70,13 @@
         <item quantity="other">Stopped with %1$d steps</item>
     </plurals>
     <plurals name="mornings_step_presses">
-        <item quantity="one">Stopped with %1$d press on the watch</item>
-        <item quantity="other">Stopped with %1$d presses on the watch</item>
+        <item quantity="one">Stopped with PHONE FINDER on the watch, %1$d time</item>
+        <item quantity="other">Stopped with PHONE FINDER on the watch, %1$d times</item>
     </plurals>
     <string name="mornings_step_sum">Stopped with a sum</string>
     <string name="mornings_step_upright">Stopped by holding the phone upright</string>
     <string name="mornings_step_by_phone">Stopped on the phone</string>
-    <string name="mornings_step_by_watch">Stopped on the watch\'s button</string>
+    <string name="mornings_step_by_watch">Stopped with PHONE FINDER on the watch</string>
     <string name="mornings_step_by_sign">Stopped by a sign of being awake</string>
     <string name="mornings_step_turned_off">Turned off by holding the button, without the stop task</string>
     <string name="mornings_step_turned_off_remote">Turned off</string>

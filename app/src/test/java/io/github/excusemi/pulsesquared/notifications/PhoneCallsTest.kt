@@ -1,0 +1,140 @@
+package io.github.excusemi.pulsesquared.notifications
+
+import io.github.excusemi.pulsesquared.notifications.PhoneCallTracker.Step
+import io.github.excusemi.pulsesquared.notifications.PhoneState.IDLE
+import io.github.excusemi.pulsesquared.notifications.PhoneState.OFFHOOK
+import io.github.excusemi.pulsesquared.notifications.PhoneState.RINGING
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** A call told by the phone's state: once, whose it is, and off again. Made-up names and numbers. */
+class PhoneCallsTest {
+    private val number = "+32400000000"
+    private var now = 1_000L
+    private val t = PhoneCallTracker { now++ }
+
+    private fun rings(n: String? = number) = (t.on(RINGING, n) as Step.Rings).call
+
+    @Test fun androidsWords() {
+        assertEquals(listOf(IDLE, RINGING, OFFHOOK, null, null), listOf("IDLE", "RINGING", "OFFHOOK", "x", null).map(PhoneState::of))
+    }
+
+    @Test fun theNumberAfterTheRinging() {
+        val c = rings(null)
+        assertNull(c.number)
+        assertEquals(Step.Number(c), t.on(RINGING, number))
+        assertEquals(number, c.number)
+        assertTrue(t.take(c))
+        assertFalse("one buzz", t.take(c))
+        assertEquals(Step.None, t.on(RINGING, null))
+        assertEquals(Step.None, t.on(RINGING, number))
+    }
+
+    @Test fun theNumberFirst() {
+        val c = rings()
+        assertEquals(number, c.number)
+        assertEquals(Step.None, t.on(RINGING, null))
+        assertEquals(Step.None, t.on(RINGING, ""))
+        assertEquals(number, c.number)
+    }
+
+    @Test fun aNumberAfterTheRoutinesGotItIsNoSecondCall() {
+        val c = rings(null)
+        assertTrue(t.take(c))
+        assertEquals(Step.None, t.on(RINGING, number))
+    }
+
+    @Test fun aHiddenNumberHasNone() = assertNull(rings("").number)
+
+    @Test fun answeredEndedAndSaidOnce() {
+        val a = rings()
+        assertTrue(t.inCall)
+        assertEquals(Step.Over(a, "answered"), t.on(OFFHOOK, number))
+        assertEquals(Step.None, t.on(OFFHOOK, null))
+        assertTrue("going on", t.inCall)
+        assertEquals(Step.None, t.on(IDLE, null))
+        assertFalse(t.inCall)
+        val b = rings()
+        assertEquals(Step.Over(b, "ended"), t.on(IDLE, null))
+        assertTrue("each call its own", a.at != b.at)
+    }
+
+    @Test fun aCallThatIsOverIsNeverHandedOn() {
+        val c = rings(null)
+        t.on(IDLE, null)
+        assertFalse(t.open(c))
+        assertFalse(t.take(c))
+        val next = rings()
+        assertFalse("nor when the next one rings", t.take(c))
+        assertTrue(t.take(next))
+    }
+
+    @Test fun aSecondCallWhileOneGoesOn() {
+        assertEquals(Step.None, t.on(OFFHOOK, null))
+        val c = rings()
+        assertFalse(c.afterIdle)
+        // Answered or declined: Android says OFFHOOK for both.
+        assertEquals(Step.Over(c, "answered or ended"), t.on(OFFHOOK, null))
+        val again = rings()
+        assertFalse(again.afterIdle)
+        assertEquals(Step.Over(again, "ended"), t.on(IDLE, null))
+    }
+
+    private fun own(number: String? = null, afterIdle: Boolean = true, managed: Boolean? = null, simRings: Boolean? = null, dialerRings: Boolean = false) =
+        PhoneCallRules.isPhoneCall(number, afterIdle, managed, simRings, dialerRings)
+
+    @Test fun aChatAppsCallIsNotThePhones() {
+        assertFalse("WhatsApp: no number, not managed", own(managed = false, simRings = false))
+        assertFalse("nor with something as its number", own("someone", managed = false, simRings = false))
+        assertFalse("while a phone call goes on", own(afterIdle = false, managed = true, simRings = false))
+        assertFalse("not known: left to its notification", own())
+    }
+
+    @Test fun aPhoneCallIsThePhones() {
+        assertTrue(own(number, managed = true))
+        assertTrue("not known, but a number", own(number))
+        assertTrue("a hidden number", own(managed = true))
+        assertTrue("a hidden number while a call goes on", own(afterIdle = false, managed = true, simRings = true))
+        assertTrue("the SIM before the rest of the phone", own(managed = false, simRings = true))
+        assertTrue("the phone app shows it", own(dialerRings = true))
+    }
+
+    @Test fun theDialersNotificationOfTheCallAndItsOthers() {
+        fun its(s: CallState, category: String? = "call", ringing: Boolean = false, inCall: Boolean = ringing) = PhoneCallRules.isTheCall(s, category, ringing, inCall)
+        assertTrue("before the phone's state came", its(CallState.RINGING))
+        assertTrue(its(CallState.NOT_RINGING, inCall = true))
+        assertFalse(its(CallState.NOT_RINGING))
+        assertTrue("a dialer without labels", its(CallState.NONE, null, ringing = true))
+        assertFalse(its(CallState.NONE, null, inCall = true))
+        assertFalse("a missed call", its(CallState.NONE, "missed_call", ringing = true))
+        assertFalse("voicemail", its(CallState.NONE, "voicemail", ringing = true))
+    }
+
+    @Test fun whoCalls() {
+        fun who(contact: String? = null, dialer: String? = null, number: String? = null) = PhoneCallRules.caller(contact, dialer, number)
+        assertEquals("Test Contact", who("Test Contact", "Test Caller", number))
+        assertEquals("Test Caller", who(null, "Test Caller", number))
+        assertEquals(number, who(null, "0400 00 00 00", number))
+        assertEquals("0400 00 00 00", who(null, "0400 00 00 00"))
+        assertEquals("Private number", who(" ", "Private number"))
+        assertNull(who())
+    }
+
+    /** The person filter of the app's chip works with the name as shown; a caller who is not known passes no "only from". */
+    @Test fun thePersonFilter() {
+        val ann = AppFilter(people = listOf("Ann"))
+        assertNull(AppFilterPolicy.skipReason(ann, Who(PhoneCallRules.caller("Ann", null, number))))
+        assertEquals(AppFilterPolicy.NOT_PERSON, AppFilterPolicy.skipReason(ann, Who(PhoneCallRules.caller("Bob", null, number))))
+        assertEquals(AppFilterPolicy.NOT_PERSON, AppFilterPolicy.skipReason(ann, Who(null)))
+    }
+
+    @Test fun theLogSaysTheWayAndWhatIsMissing() {
+        assertEquals("Phone call ringing (phone state): to the routines on Phone, with the contact's name",
+            PhoneCallRules.ringLine("Phone", contact = true, dialer = false, number = true, missing = emptyList()))
+        assertEquals("Phone call ringing (phone state): to the routines on Phone, with no name or number; not allowed: READ_CALL_LOG, READ_CONTACTS",
+            PhoneCallRules.ringLine("Phone", contact = false, dialer = false, number = false, missing = listOf("READ_CALL_LOG", "READ_CONTACTS")))
+    }
+}

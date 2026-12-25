@@ -47,7 +47,7 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  *   or a sign of being up ([AwakeSigns]) does. The night segment still ends asleep then, but not the alarm or its
  *   checks; its line says what they still need ([wakeUpGoesOn]).
  * - A segment that ended before the sleep now started (handed again after a restart) does not stop it.
- * - What the person does ([AwakeSigns]: a watch button press, the phone in use, steps) ends asleep there, and so does
+ * - What the person does ([AwakeSigns]: PHONE FINDER on the watch, the phone in use, steps) ends asleep there, and so does
  *   the watch's night read with a wake-up after the asleep started and no asleep reading after it. A reading
  *   from before their last activity ([lastActiveMs]) does not count toward asleep, so falling asleep again needs new
  *   readings. No start while the phone is in use ([inUseNow]). In the [BEDTIME_LEAD_MIN] min before the night window
@@ -162,8 +162,8 @@ class SleepDetector(
             runCatching(wakeUpHold).getOrNull()?.let { why ->
                 awakeRun(null)
                 if (!awakeHeldLogged) log("Sleep: awake reading (confidence ${r.confidence}) left out, still asleep: $why; " +
-                    if (runCatching(wakeUpGoesOn).getOrNull() == null) "awake comes from its proof, an answer, steps, a watch button, the phone in use, the watch's night read or the Sleep API's night segment"
-                    else "awake comes from its proof, an answer, steps, a watch button or the phone in use; the watch's night read or the Sleep API's night segment end asleep but not the wake-up alarm's check")
+                    if (runCatching(wakeUpGoesOn).getOrNull() == null) "awake comes from its proof, an answer, steps, PHONE FINDER on the watch, the phone in use, the watch's night read or the Sleep API's night segment"
+                    else "awake comes from its proof, an answer, steps, PHONE FINDER on the watch or the phone in use; the watch's night read or the Sleep API's night segment end asleep but not the wake-up alarm's check")
                 awakeHeldLogged = true
                 return
             }
@@ -173,7 +173,7 @@ class SleepDetector(
                 val first = awakeFrom ?: r.atMs
                 if (awakeInARow < AWAKE_IN_A_ROW || r.atMs - first < AWAKE_SPAN_MS) {
                     if (awakeInARow == 1) log("Sleep: one awake reading (confidence ${r.confidence}), still asleep: awake needs $AWAKE_IN_A_ROW in a row over " +
-                        "${AWAKE_SPAN_MS / 60_000} min, steps, a watch button or the phone in use")
+                        "${AWAKE_SPAN_MS / 60_000} min, steps, PHONE FINDER on the watch or the phone in use")
                     return
                 }
             }

@@ -59,17 +59,17 @@ object Torch {
         if (camera != null) follow(cm, camera)
         val now = state ?: TorchNow(on = false, available = true)
         if (want != null && now.available && now.on == want) {
-            AppLog.log(LogSource.App, "Watch button: flashlight already ${if (want) "on" else "off"}")
+            AppLog.log(LogSource.App, "Phone Finder: flashlight already ${if (want) "on" else "off"}")
             return
         }
         val why = TorchRule.whyNot(camera != null, now)
             ?: runCatching { cm.setTorchMode(camera!!, !now.on) }.exceptionOrNull()?.let(TorchRule::whyOf)
         if (why == null) {
             state = now.copy(on = !now.on)
-            AppLog.log(LogSource.App, "Watch button: flashlight turned ${if (now.on) "off" else "on"}")
+            AppLog.log(LogSource.App, "Phone Finder: flashlight turned ${if (now.on) "off" else "on"}")
             return
         }
-        AppLog.log(LogSource.App, "Watch button: flashlight not switched: $why")
+        AppLog.log(LogSource.App, "Phone Finder: flashlight not switched: $why")
         runCatching {
             io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
                 c.getString(R.string.torch_buzz_failed), c.getString(R.string.torch_action))

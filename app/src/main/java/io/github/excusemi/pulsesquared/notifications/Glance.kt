@@ -136,7 +136,7 @@ object Glance {
 
     /**
      * A phone notification [n] (app, title, text as the phone has them) with who it is from ([who]). [appName]: a chat's
-     * first line starts with its app ([PhoneNotificationSettings.showAppName]); a call, mail and an event keep theirs.
+     * first line starts with its app (the forward step's "Show the app name"); a call, mail and an event keep theirs.
      */
     fun phone(n: AppNotification, who: Who?, ownNames: Collection<String> = emptyList(), appName: Boolean = false): AppNotification {
         // An app that names a person, or a chat, mail, call or calendar app: the person or event first, not the app.

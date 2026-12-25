@@ -186,7 +186,7 @@ object AppActions {
             location = {
                 // A current position, else a last known one up to half an hour old with its age said; never an older one.
                 val m = io.github.excusemi.pulsesquared.messages.MessageLocation
-                if (!io.github.excusemi.pulsesquared.watch.LastSeenAndroid.granted(c)) null
+                if (!io.github.excusemi.pulsesquared.services.PhonePosition.granted(c)) null
                 else io.github.excusemi.pulsesquared.watch.LastSeenAndroid.fix(c, m.FRESH_MS, staleOk = false, fallbackMs = m.RECENT_MS)?.let { f ->
                     m.text(f.lat, f.lon, f.timeMs?.let { System.currentTimeMillis() - it }) { min -> c.getString(R.string.msg_location_age, min.toInt()) }
                 }

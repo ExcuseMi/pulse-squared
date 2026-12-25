@@ -39,7 +39,7 @@ class R08VisitWaitsForItsAsyncActionsTest {
         every { storage.getAction(io.github.excusemi.pulsesquared.scratchpad.ActionsStorage.Action.SET_TIME) } returns true
         val time = mockk<io.github.excusemi.pulsesquared.ui.actions.WatchTimeUpdater>(relaxed = true)
         val gate = CompletableDeferred<Unit>()
-        coEvery { time.updateTimeOrLog(any()) } coAnswers { gate.await(); true }
+        coEvery { time.updateTimeOrLog(any(), any()) } coAnswers { gate.await(); true }
         val container = ActionContainer(
             w.repository, context, storage, mockk(relaxed = true), time, mockk(relaxed = true),
             mockk<AlarmNameStorage>(relaxed = true), w.sessions, w.hub, mockk(relaxed = true),

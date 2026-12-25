@@ -16,6 +16,11 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Send a message by SMS: asked only when a step's way to send is SMS. A phone without telephony still installs. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Phone calls on the watch, asked on the page of a routine on the phone app: the phone rings, the caller's number, its
+         name in the contacts. Each optional: without them a call shows only as the phone app's notification says. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Bluetooth Permissions -->
@@ -133,6 +138,15 @@
             </intent-filter>
         </service>
 
+
+        <!-- The phone rings, or no longer: only with READ_PHONE_STATE. Not exported: Android itself still reaches it. -->
+        <receiver
+            android:name=".notifications.PhoneStateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
 
         <!-- Holds the watch link only when companion presence is unavailable (LinkKeeper). -->
         <service

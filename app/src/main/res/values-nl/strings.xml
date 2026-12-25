@@ -432,8 +432,6 @@
     <string name="picker_search">Zoek</string>
     <string name="picker_none">Niets gevonden. Probeer een ander woord of wis de zoekterm.</string>
     <string name="picker_selected">Gekozen</string>
-    <string name="catalog_set_phone_almanac_location_title">Zonsopkomst en -ondergang hier</string>
-    <string name="catalog_set_phone_almanac_location_subtitle">Stuurt bij elke sync de plek van de telefoon naar het horloge</string>
     <string name="catalog_sec_health_running_title">Hardloopdoel per maand</string>
     <string name="catalog_sec_health_running_note">0 betekent geen doel. Het horloge toont de voortgang van de maand op de wijzerplaat.</string>
     <string name="catalog_set_monthly_run_km_title">Afstand</string>

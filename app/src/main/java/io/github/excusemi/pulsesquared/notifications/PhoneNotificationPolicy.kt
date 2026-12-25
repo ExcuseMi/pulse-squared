@@ -70,14 +70,29 @@ object PhoneNotificationPolicy {
      * while it rings it is an incoming CallStyle (CALL_TYPE_INCOMING) with a full screen intent, once answered the same
      * key is posted again as an ongoing call (CALL_TYPE_ONGOING, a timer, no full screen intent). Only the ringing
      * state goes to the watch. A dialer without CallStyle gives no call type: its incoming call is told by the full
-     * screen intent, which Android reserves for urgent alerts such as a ringing call. Call screening (the phone answers
-     * for the person) is not ringing.
+     * screen intent, which Android reserves for urgent alerts such as a ringing call, or by the phone ringing right now
+     * ([phoneRings]: Android's audio mode). Call screening (the phone answers for the person) is not ringing.
      */
-    fun callState(category: String?, callType: Int, fullScreen: Boolean): CallState = when {
-        category != CATEGORY_CALL -> CallState.NONE
+    fun callState(category: String?, callType: Int, fullScreen: Boolean, phoneRings: Boolean = false): CallState = when {
+        !isCall(category, callType) -> CallState.NONE
         callType == CALL_TYPE_INCOMING -> CallState.RINGING
-        callType == CALL_TYPE_UNKNOWN && fullScreen -> CallState.RINGING
+        callType == CALL_TYPE_UNKNOWN && (fullScreen || phoneRings) -> CallState.RINGING
         else -> CallState.NOT_RINGING
+    }
+
+    /** A call notification: Android's call category, or a call type (CallStyle) without any category. */
+    fun isCall(category: String?, callType: Int): Boolean = category == CATEGORY_CALL || (category == null && callType != CALL_TYPE_UNKNOWN)
+
+    /**
+     * The App log's line of a phone app's notification that stays off the watch, for finding out why a call did: Android's
+     * labels only, never the caller. Null: [pkg] is no phone app and it is no call.
+     */
+    fun callSkipLine(app: String, pkg: String, dialer: String?, category: String?, callType: Int, fullScreen: Boolean, phoneRings: Boolean, flags: Int, importance: Int, why: String): String? {
+        val phoneApp = pkg == dialer || listOf("incallui", "dialer", "telecom").any { it in pkg }
+        if (!phoneApp && !isCall(category, callType)) return null
+        return "Phone app notification not sent ($app): $why; category ${category ?: "none"}, call type $callType, " +
+            "full screen ${if (fullScreen) "yes" else "no"}, phone rings ${if (phoneRings) "yes" else "no"}, " +
+            "flags 0x${Integer.toHexString(flags)}, importance ${if (importance == IMPORTANCE_UNKNOWN) "unknown" else importance.toString()}"
     }
 
     /**
@@ -90,8 +105,8 @@ object PhoneNotificationPolicy {
 
     /**
      * Why [n] is not sent, in plain words; null = it is sent. A ringing call passes the ongoing rule (the dialer posts
-     * it ongoing and as a foreground service); the other rules hold for it as for any notification: a dialer channel
-     * the person made silent stays silent.
+     * it ongoing and as a foreground service) and the silent rule: the phone rings by itself, whatever the importance
+     * of the notification (some phones post it silent). The other rules hold for it as for any notification.
      */
     fun skipReason(
         on: Boolean, access: Boolean, chosen: Set<String>, n: PostedNotification, ownPackage: String,
@@ -103,7 +118,7 @@ object PhoneNotificationPolicy {
         n.flags and (FLAG_ONGOING_EVENT or FLAG_FOREGROUND_SERVICE) != 0 && n.call != CallState.RINGING ->
             if (n.call == CallState.NOT_RINGING) CALL_NOT_RINGING else "ongoing"
         n.flags and FLAG_GROUP_SUMMARY != 0 -> "group summary"
-        n.importance != IMPORTANCE_UNKNOWN && n.importance < IMPORTANCE_DEFAULT -> "silent"
+        n.call != CallState.RINGING && n.importance != IMPORTANCE_UNKNOWN && n.importance < IMPORTANCE_DEFAULT -> "silent"
         else -> null
     }
 
@@ -164,6 +179,9 @@ class CallAlerts(private val max: Int = MAX, private val clock: () -> Long = Sys
         CallState.NONE -> Step.NONE
     }
 
+    /** Whether the call [key] rings now. */
+    @Synchronized fun rings(key: String): Boolean = key in ringing
+
     /** The notification [key] is gone from the phone: a call with it later rings anew. True when it was a ringing call. */
     @Synchronized fun removed(key: String): Boolean = ringing.remove(key).also { if (it) ended(key) }
 
@@ -210,13 +228,6 @@ class PhoneNotificationSettings(private val store: KeyValueStore, private val wa
     /** The buzz patterns (Normal, Important, Urgent and the person's own), app-wide. */
     val patterns = BuzzPatterns(store)
 
-    /** "Show the app name": a chat's first line on the watch starts with its app ([Glance.phone]), for all apps; off until turned on. */
-    fun showAppName(): Boolean = store.get(APP_NAME) == "on"
-
-    fun setShowAppName(on: Boolean) {
-        if (on) store.put(APP_NAME, "on") else store.delete(APP_NAME)
-    }
-
     /** Holiday mode (the phone's, not the watch's). */
     val holiday = HolidaySettings(store)
 
@@ -225,6 +236,5 @@ class PhoneNotificationSettings(private val store: KeyValueStore, private val wa
 
     private companion object {
         const val W_WEEKEND = "phone_notifications.weekend"
-        const val APP_NAME = "phone_notifications.app_name"
     }
 }

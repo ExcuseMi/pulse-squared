@@ -80,7 +80,7 @@ enum class ClassicField(val onOff: Boolean = false, val driverKey: Key<*>? = nul
 }
 
 /** A value kept on the phone; [onOff] for a true on/off. */
-enum class PhoneKey(val onOff: Boolean = false) { TIME_ADJUSTMENT_NOTIFY(true), FINE_ADJUSTMENT, HR_SENSOR, LINK_IDLE_AFTER_TRANSFER, ALMANAC_LOCATION(true) }
+enum class PhoneKey(val onOff: Boolean = false) { TIME_ADJUSTMENT_NOTIFY(true), FINE_ADJUSTMENT, HR_SENSOR, LINK_IDLE_AFTER_TRANSFER }
 
 enum class Access { READ_WRITE, READ_ONLY }
 

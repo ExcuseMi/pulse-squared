@@ -106,6 +106,9 @@ An argument is a string, a list of strings (choices, minutes) or a list of refer
 `place` reference is matched by its label to the places there and those of the file (`home` is home). A reference
 that matches nothing stays: the routine shows it as not working until it is picked again.
 
+The step `app:phone/forward` (show the phone's notification on the watch) takes `pattern` and `app_name`: `"true"` starts a
+chat's first line with its app ("Signal: Anna"); without it, not.
+
 ```json
 {
   "pulse_squared_import": 2,

@@ -4,9 +4,10 @@ import io.github.excusemi.pulsesquared.R
 import android.content.Context
 import android.location.Geocoder
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
+import io.github.excusemi.pulsesquared.services.PhonePosition
+import io.github.excusemi.pulsesquared.services.PositionNeed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Where a new home or area is: the phone's current position, or an address looked up by Android's geocoder. */
 object PlaceLookup {
@@ -27,14 +28,21 @@ object PlaceLookup {
     fun notFound(context: Context, address: String): String =
         if (address.isBlank()) context.getString(R.string.place_no_position) else context.getString(R.string.place_not_found, address.trim())
 
-    /** The build's precise position ([io.github.excusemi.pulsesquared.flavor.Flavor.sensing]). */
-    private suspend fun here(context: Context): Pair<Double, Double>? = withTimeoutOrNull(20_000) {
-        runCatching { io.github.excusemi.pulsesquared.flavor.Flavor.sensing.position(context.applicationContext, precise = true) }.getOrNull()
-            ?.let { it.lat to it.lon }
-    }
+    private suspend fun here(context: Context): Pair<Double, Double>? =
+        PhonePosition.fresh(context.applicationContext, PositionNeed.PRECISE, HERE_MS)?.let { it.lat to it.lon }
+
+    /** At most this long per provider: GPS needs a while for its first position. */
+    private const val HERE_MS = 15_000L
+
+    private val COORDINATES = Regex("""(-?\d{1,2}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)""")
+
+    /** "50.85, 4.35" typed as the address: used as it is, so a place can be added on a phone without a geocoder. */
+    fun coordinates(text: String): Pair<Double, Double>? = COORDINATES.matchEntire(text.trim())?.destructured
+        ?.let { (lat, lon) -> lat.toDouble() to lon.toDouble() }?.takeIf { it.first in -90.0..90.0 && it.second in -180.0..180.0 }
 
     @Suppress("DEPRECATION")
     private suspend fun address(context: Context, text: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+        coordinates(text)?.let { return@withContext it }
         if (!Geocoder.isPresent()) return@withContext null
         runCatching { Geocoder(context).getFromLocationName(text, 1)?.firstOrNull()?.let { it.latitude to it.longitude } }.getOrNull()
     }

@@ -29,7 +29,7 @@
     <string name="perm_activity">Lichamelijke activiteit</string>
     <string name="perm_activity_why">Telt stappen voor het bewijs van de wekker en merkt rijden en slapen op. Zonder dit blijven die uit.</string>
     <string name="perm_location">Locatie</string>
-    <string name="perm_location_why">Plaatsen, zonsondergang, getijden en waar het horloge laatst was. Zonder dit werken die niet.</string>
+    <string name="perm_location_why">Plaatsen, zonsondergang, getijden en waar het horloge laatst was. Het horloge krijgt ze op 1 km na voor zonsopkomst.</string>
     <string name="perm_background_location">Locatie altijd</string>
     <string name="perm_background_location_why">Merkt aankomst thuis en bij je plaatsen op als de app dicht is. Zonder dit starten die routines niet.</string>
     <string name="perm_battery">Batterij: onbeperkt</string>
@@ -38,12 +38,14 @@
     <string name="perm_health_connect_why">Deelt stappen, slaap en hartslag met andere gezondheidsapps. Zonder dit wordt niets gedeeld.</string>
     <string name="perm_sms">Sms versturen</string>
     <string name="perm_sms_why">Verstuurt de sms\'jes van je routines. Zonder dit mislukken die stappen.</string>
+    <string name="perm_calls">Telefoonoproepen</string>
+    <string name="perm_calls_why">Toont op het horloge wie er belt: nummer, of naam uit je contacten. Zonder dit komt een oproep soms niet aan.</string>
     <string name="perm_calendar">Agenda\'s lezen</string>
     <string name="perm_calendar_why">Leest de agenda\'s van de telefoon die je deelt, voor herinneringen en de wekker. Zonder dit werken alleen agendalinks.</string>
     <string name="perm_tasker">Tasker-taken uitvoeren</string>
     <string name="perm_tasker_why">Laat routines je Tasker-taken starten. Zonder dit mislukken die stappen.</string>
     <string name="perm_camera">Camera</string>
-    <string name="perm_camera_why">Maakt een foto met de horlogeknop. Zonder dit kan de knop er geen maken.</string>
+    <string name="perm_camera_why">Maakt een foto met PHONE FINDER op het horloge. Zonder dit kan het horloge er geen maken.</string>
     <string name="perm_install_apps">Updates installeren</string>
     <string name="perm_install_apps_why">Installeert een nieuwe versie van de app als je op Installeren tikt. Zonder dit kunnen updates niet installeren.</string>
     <string name="start_perm_title">Je horloge verbinden</string>

@@ -114,6 +114,7 @@ object WatchTime {
                 if (watch.isNotBlank()) runCatching { LocalDataStorage.put(app, "lastTimeZone_$watch", "${io.github.excusemi.pulsesquared.ui.actions.zoneNow()}|${System.currentTimeMillis()}") }
                 // A change of the phone's clock so far is done for this watch ([PhoneClock]).
                 if (watch.isNotBlank()) runCatching { PhoneClock.synced(app, watch) }
+                runCatching { io.github.excusemi.pulsesquared.almanac.AlmanacPlace.timeSent(app, watch) }
             },
             log = { line, fallback -> if (fallback) AppLog.failure(LogSource.App, line) else AppLog.log(LogSource.App, line) },
         )

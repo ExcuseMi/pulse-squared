@@ -82,17 +82,6 @@ class BuzzPatternsScreenshotTest : ScreenshotTest() {
         assertEquals(true, on)
     }
 
-    @Test fun theAppNameSwitchIsOffUntilTurnedOn() {
-        var on: Boolean? = null
-        composeRule.setContent {
-            io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) {
-                androidx.compose.material3.Surface { Column { BuzzPatternsContent(list, io.github.excusemi.pulsesquared.ui.patterns.PatternActions(setAppName = { on = it })) } }
-            }
-        }
-        composeRule.onNodeWithText(str(R.string.bz_app_name)).performClick()
-        assertEquals(true, on)
-    }
-
     @Test fun theChoiceIsOneRowAndAShortDialogOfTheFour() {
         var picked: String? = "x"
         composeRule.setContent {

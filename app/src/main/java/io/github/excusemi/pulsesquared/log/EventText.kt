@@ -128,7 +128,7 @@ object EventText {
             EventKind.UNITS_CHANGED, EventKind.TIMEZONE_CHANGED, EventKind.CONDITION_CHANGED -> null
             // The wake-up's own lines say it (WakeUpRuntime); a provider trigger is its binding's line.
             EventKind.WAKEUP_ALARM_STOPPED, EventKind.AWAKE_CHECK_CONFIRMED, EventKind.AWAKE_CHECK_MISSED, EventKind.TRIGGER_FIRED -> null
-            EventKind.WATCH_BUTTON_PRESSED -> w.t("recent_button", "Watch button pressed")
+            EventKind.WATCH_BUTTON_PRESSED -> w.t("recent_button", "PHONE FINDER chosen on the watch")
             EventKind.WATCH_LAST_SEEN_CHANGED -> null
             EventKind.WATCH_MODEL_CHANGED -> w.t("recent_model", "Model set to %1\$s", text(f[MODEL]))
             EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED, EventKind.PHONE_ACTIVITY_CHANGED, EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED, EventKind.HOME_ENTERED,

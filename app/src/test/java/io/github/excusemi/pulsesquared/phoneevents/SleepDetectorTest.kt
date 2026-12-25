@@ -84,7 +84,7 @@ class SleepDetectorTest {
         val det = SleepDetector(asleepNow = { sleeping }, lastStopMs = { null }, log = { lines += it }) { k, _ -> events += k; sleeping = k == EventKind.SLEEP_STARTED }
         det.onReading(SleepReading(20, 100 * m), HeartRateNow(64, restingBpm = 58))
         assertTrue("one reading at confidence 20 keeps asleep", events.isEmpty())
-        assertEquals(listOf("Sleep: one awake reading (confidence 20), still asleep: awake needs 2 in a row over 5 min, steps, a watch button or the phone in use"), lines)
+        assertEquals(listOf("Sleep: one awake reading (confidence 20), still asleep: awake needs 2 in a row over 5 min, steps, PHONE FINDER on the watch or the phone in use"), lines)
         // A doubtful reading in between starts the count again.
         det.onReading(SleepReading(50, 110 * m), null)
         det.onReading(SleepReading(25, 120 * m), null)
@@ -101,13 +101,13 @@ class SleepDetectorTest {
         var hold: String? = "the wake-up alarm's awake check runs"
         val m = 60_000L
         val det = SleepDetector(asleepNow = { true }, lastStopMs = { null }, log = { lines += it }, wakeUpHold = { hold },
-            wakeUpGoesOn = { hold?.let { "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use" } }) { k, _ -> events += k }
+            wakeUpGoesOn = { hold?.let { "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use" } }) { k, _ -> events += k }
         det.onReading(SleepReading(20, 100 * m), HeartRateNow(64, restingBpm = 58))
         det.onReading(SleepReading(10, 110 * m), HeartRateNow(95, restingBpm = 58))
         det.onReading(SleepReading(5, 120 * m), null)
         assertTrue("held: the wake-up decides", events.isEmpty())
         assertEquals(listOf("Sleep: awake reading (confidence 20) left out, still asleep: the wake-up alarm's awake check runs; " +
-            "awake comes from its proof, an answer, steps, a watch button or the phone in use; the watch's night read or the Sleep API's night segment " +
+            "awake comes from its proof, an answer, steps, PHONE FINDER on the watch or the phone in use; the watch's night read or the Sleep API's night segment " +
             "end asleep but not the wake-up alarm's check"), lines)
         // The wake-up over: the readings count again, from a new run.
         hold = null
@@ -132,7 +132,7 @@ class SleepDetectorTest {
     /** The night's segment ends asleep while the awake check runs: the record closes, its line says the check goes on. */
     @Test fun theNightsSegmentDuringTheAwakeCheckSaysTheCheckGoesOn() {
         val h = 3_600_000L
-        val goesOn = "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use"
+        val goesOn = "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use"
         val logs = ArrayList<String>()
         val det = SleepDetector(asleepNow = { true }, lastStopMs = { null }, wakeUpHold = { "the wake-up alarm's awake check runs" },
             wakeUpGoesOn = { goesOn }) { _, f -> logs += f[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String }

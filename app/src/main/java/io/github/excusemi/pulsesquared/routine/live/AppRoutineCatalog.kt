@@ -40,10 +40,11 @@ class AppRoutineCatalog(builtin: BuiltinRoutines, private val providers: List<Pr
         providers.flatMap { it.routines.conditions }
     private val steps: List<StepDef> = builtin.steps() + providers.flatMap { p -> p.actions.mapNotNull { a -> step(p, a) } } +
         providers.flatMap { it.routines.steps }
-    private val suggestions: List<SuggestionDef> = builtin.suggestions() +
+    // Only when the ideas are asked: the phone app is looked up for them.
+    private val suggestions: List<SuggestionDef> by lazy { builtin.suggestions() +
         providers.filter { it.origin == io.github.excusemi.pulsesquared.providers.core.Origin.KOTLIN_PLUGIN && io.github.excusemi.pulsesquared.providers.core.Role.SOURCE in it.roles }
             .map { builtin.pluginMessageSuggestion(it.id.value, it.name) } +
-        providers.flatMap { it.routines.suggestions }
+        providers.flatMap { it.routines.suggestions } }
 
     private val byTrigger = triggers.associateBy { it.key }
     private val byCondition = conditions.associateBy { it.key }

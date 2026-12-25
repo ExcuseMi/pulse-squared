@@ -27,7 +27,7 @@
     <string name="phoneev_set_home">Set home</string>
     <string name="phoneev_name">Name</string>
     <string name="phoneev_address">Address</string>
-    <string name="phoneev_address_help">Empty: where the phone is now. An address is looked up by Android.</string>
+    <string name="phoneev_address_help">Empty: where the phone is now. Else an address, or coordinates such as 50.85, 4.35.</string>
     <string name="phoneev_radius">Radius (m)</string>
     <string name="phoneev_radius_range">%1$d to %2$d m</string>
     <string name="place_no_position">The phone\'s position could not be read: try again outside or enter an address</string>

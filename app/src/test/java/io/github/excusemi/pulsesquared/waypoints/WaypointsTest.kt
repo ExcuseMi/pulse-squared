@@ -1,7 +1,7 @@
 package io.github.excusemi.pulsesquared.waypoints
 
 import io.github.excusemi.pulsesquared.phoneevents.Place
-import io.github.excusemi.pulsesquared.watch.PhoneFix
+import io.github.excusemi.pulsesquared.services.PhoneFix
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest

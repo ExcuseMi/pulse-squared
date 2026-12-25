@@ -45,15 +45,15 @@ class WatchSettingsLinks(
     val worldTime: () -> Unit = {},
 )
 
-/** The sunrise and sunset place row of Time and button: the catalog's switch "Sunrise and sunset here". */
+/** The sunrise and sunset place row of Time and functions: "Place for sunrise and sunset". */
 enum class AlmanacRow {
-    /** The watch takes the phone's place. */
+    /** The watch takes the app's place. */
     PHONE,
     /** As [PHONE], and on the watch it is chosen between that place and its tide port's (the GBX-H5600): the note says so. */
     PHONE_OR_TIDE;
 
     companion object {
-        /** [phone]: the watch takes the phone's place, [tide]: it has a tide port; null: no row. */
+        /** [phone]: the watch takes a place, [tide]: it has a tide port; null: no row. */
         fun of(phone: Boolean, tide: Boolean): AlmanacRow? = if (!phone) null else if (tide) PHONE_OR_TIDE else PHONE
     }
 }
@@ -66,7 +66,7 @@ const val ALMANAC_ROW_TAG = "watch-settings-almanac"
 
 /**
  * Watch settings, one page: the light (and the rest of the watch's own settings), the face (the one home of the face:
- * the current face and its item, and while its routine is on "Keep this face"), then Time and button: Time, World
+ * the current face and its item, and while its routine is on "Keep this face"), then Time and functions: Time, World
  * time, the sunrise and sunset place, the watch button (a link to its routine) and Watch functions. A setting a
  * routine keeps says "Set by your routine <name>" on its row; a setting a routine can set has the routine button.
  */
@@ -94,6 +94,8 @@ fun WatchSettingsScreen(onBack: () -> Unit, links: WatchSettingsLinks, caps: Tab
     val almanac = remember(watchName, caps.tide) {
         AlmanacRow.of(runCatching { io.github.excusemi.pulsesquared.almanac.AlmanacPlace.hasAlmanac(watchName) }.getOrDefault(false), caps.tide)
     }
+    // Where the place comes from and when it reached the watch.
+    val almanacUi = if (almanac != null) rememberAlmanacUi(io.github.excusemi.pulsesquared.session.ScreenWatch.key().ifBlank { io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context) }) else null
     // "Set by your routine ..." on each setting a routine keeps comes with the pages' own values (CategoryUi.setBy);
     // under the face, while its routine is on, "Keep this face".
     WatchSettingsContent(
@@ -104,7 +106,7 @@ fun WatchSettingsScreen(onBack: () -> Unit, links: WatchSettingsLinks, caps: Tab
         },
         time = timeLine(source, TimeSyncStatus.shown(lastByWatch, lastAll)),
         functions = links.functions.takeIf { io.github.excusemi.pulsesquared.watchmodes.WatchModes.offered(watchName) },
-        worldTime = worldTime.takeIf { caps.worldCities }, hasWorldTime = caps.worldCities, almanac = almanac,
+        worldTime = worldTime.takeIf { caps.worldCities }, hasWorldTime = caps.worldCities, almanac = almanac, almanacUi = almanacUi,
         onChangeLight = light::change, onChangeFace = face::change,
         onRefresh = { light.refresh(); if (caps.health) face.refresh() },
         onRetryLight = light::retrySave, onRetryFace = face::retrySave,
@@ -127,8 +129,10 @@ fun WatchSettingsContent(
     /** The World time row's line (the cities, "" none, null never read); shown when [hasWorldTime]. */
     worldTime: String? = null,
     hasWorldTime: Boolean = false,
-    /** The sunrise and sunset place row; null: this watch has none. */
+    /** The note about the sunrise and sunset place; null: this watch takes none. */
     almanac: AlmanacRow? = null,
+    /** What that row shows and does; null with [almanac]. */
+    almanacUi: AlmanacUi? = null,
     onChangeLight: (String, Any) -> Unit = { _, _ -> },
     onChangeFace: (String, Any) -> Unit = { _, _ -> },
     onRefresh: () -> Unit = {},
@@ -161,21 +165,15 @@ fun WatchSettingsContent(
                     else -> worldTime
                 }, icon = Icons.Filled.Public, opens = true, onClick = links.worldTime, modifier = Modifier.testTag(WORLD_TIME_ROW_TAG).searchTarget("watchsettings/worldtime"))
             }) else null,
-            // The catalog's own row: its switch, its waiting and checking marks, its rules.
-            if (almanac != null) SettingsCatalog.find(ALMANAC_SETTING)?.let { s -> {
-                Box(Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac")) { io.github.excusemi.pulsesquared.ui.catalog.SettingRow(s, light, onChangeLight) }
-            } } else null,
+            almanacUi?.let { a -> { AlmanacPlaceRow(a, Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac")) } },
             functions?.let { f -> {
                 SwListRow(stringResource(R.string.watchmodes_title), subtitle = stringResource(R.string.watchmodes_row_sub), icon = Icons.Filled.ViewList,
                     opens = true, onClick = f, modifier = Modifier.testTag(FUNCTIONS_ROW_TAG).searchTarget("watchsettings/functions"))
             } },
         ), note = when (almanac) {
             AlmanacRow.PHONE -> stringResource(R.string.watchsettings_almanac_not_checked)
-            AlmanacRow.PHONE_OR_TIDE -> stringResource(R.string.watchsettings_almanac_not_checked) + " " + stringResource(R.string.watchsettings_almanac_choice)
+            AlmanacRow.PHONE_OR_TIDE -> stringResource(R.string.watchsettings_almanac_choice)
             null -> null
         })
     }
 }
-
-/** The catalog id of "Sunrise and sunset here". */
-const val ALMANAC_SETTING = "phone_almanac_location"

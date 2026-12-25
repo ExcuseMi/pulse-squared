@@ -30,8 +30,8 @@
  <item quantity="other">um %1$s mit %2$d Schritten beendet</item>
  </plurals>
  <plurals name="mornings_by_presses">
- <item quantity="one">um %1$s mit %2$d Tastendruck auf der Uhr beendet</item>
- <item quantity="other">um %1$s mit %2$d Tastendrücken auf der Uhr beendet</item>
+ <item quantity="one">um %1$s mit %2$d-mal PHONE FINDER auf der Uhr beendet</item>
+ <item quantity="other">um %1$s mit %2$d-mal PHONE FINDER auf der Uhr beendet</item>
  </plurals>
  <string name="mornings_by_sum">um %1$s mit einer Rechenaufgabe beendet</string>
  <string name="mornings_by_upright">um %1$s beendet, indem das Telefon aufrecht gehalten wurde</string>
@@ -70,13 +70,13 @@
  <item quantity="other">Mit %1$d Schritten beendet</item>
  </plurals>
  <plurals name="mornings_step_presses">
- <item quantity="one">Mit %1$d Tastendruck auf der Uhr beendet</item>
- <item quantity="other">Mit %1$d Tastendrücken auf der Uhr beendet</item>
+ <item quantity="one">Mit %1$d-mal PHONE FINDER auf der Uhr beendet</item>
+ <item quantity="other">Mit %1$d-mal PHONE FINDER auf der Uhr beendet</item>
  </plurals>
  <string name="mornings_step_sum">Mit einer Rechenaufgabe beendet</string>
  <string name="mornings_step_upright">Durch aufrechtes Halten des Telefons beendet</string>
  <string name="mornings_step_by_phone">Auf dem Telefon beendet</string>
- <string name="mornings_step_by_watch">Mit der Taste der Uhr beendet</string>
+ <string name="mornings_step_by_watch">Mit PHONE FINDER auf der Uhr beendet</string>
  <string name="mornings_step_by_sign">Durch ein Wach-Anzeichen beendet</string>
  <string name="mornings_step_turned_off">Durch Gedrückthalten der Taste ausgeschaltet, ohne Stopp-Aufgabe</string>
  <string name="mornings_step_turned_off_remote">Ausgeschaltet</string>

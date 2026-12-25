@@ -2,7 +2,7 @@ package io.github.excusemi.pulsesquared.waypoints
 
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.phoneevents.PlaceCheck
-import io.github.excusemi.pulsesquared.watch.PhoneFix
+import io.github.excusemi.pulsesquared.services.PhoneFix
 import java.time.Instant
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException

@@ -14,8 +14,8 @@
     <string name="wakeup_proof_upright_do">Sta op en houd je telefoon rechtop en stil.</string>
     <string name="wakeup_upright_progress">%1$d van %2$d s</string>
     <plurals name="wakeup_proof_watch_do">
-        <item quantity="one">Druk één keer op een knop van het horloge.</item>
-        <item quantity="other">Druk %1$d keer op een knop van het horloge.</item>
+        <item quantity="one">Kies één keer PHONE FINDER op het horloge.</item>
+        <item quantity="other">Kies %1$d keer PHONE FINDER op het horloge.</item>
     </plurals>
     <string name="wakeup_watch_progress">%1$d / %2$d</string>
     <string name="wakeup_watch_lost">Het horloge is niet verbonden. De volgende keer vraagt de wekker een som.</string>
@@ -81,14 +81,14 @@
     <string name="wakeup_proof_steps">Lopen</string>
     <string name="wakeup_proof_upright">Telefoon 10 s rechtop en stil</string>
     <string name="wakeup_proof_sum">Een som</string>
-    <string name="wakeup_proof_watch">Horlogeknop</string>
+    <string name="wakeup_proof_watch">Phone Finder</string>
     <plurals name="wakeup_proof_steps_value">
         <item quantity="one">%1$d stap lopen</item>
         <item quantity="other">%1$d stappen lopen</item>
     </plurals>
     <plurals name="wakeup_proof_watch_value">
-        <item quantity="one">Horlogeknop één keer</item>
-        <item quantity="other">Horlogeknop %1$d keer</item>
+        <item quantity="one">Eén keer PHONE FINDER op het horloge</item>
+        <item quantity="other">%1$d keer PHONE FINDER op het horloge</item>
     </plurals>
     <string name="wakeup_proof_steps_missing">Lichamelijke activiteit is niet toegestaan: de wekker vraagt dan een som</string>
     <string name="wakeup_proof_watch_sub">Zonder verbonden horloge vraagt de wekker een som</string>

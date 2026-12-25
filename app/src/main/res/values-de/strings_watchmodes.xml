@@ -50,8 +50,23 @@
  <string name="catalog_set_energy_unit_subtitle">Kalorien auf der Uhr</string>
  <string name="catalog_opt_energy_unit_kcal">Kilokalorien</string>
  <string name="catalog_opt_energy_unit_kj">Kilojoule</string>
- <!-- Watch settings > Time and button: the sunrise and sunset place. -->
- <string name="watchsettings_almanac_not_checked">Sonnenaufgang und Sonnenuntergang an diesem Ort wurden noch nicht auf einer Uhr überprüft.</string>
+ <!-- Watch settings > Time and functions: the sunrise and sunset place. -->
+ <string name="watchsettings_almanac_not_checked">Der Ort für Sonnenauf- und -untergang wurde auf dieser Uhr noch nicht überprüft.</string>
  <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
  <string name="watchsettings_almanac_choice">Wähle auf der Uhr in den Almanach-Einstellungen LATEST POSITION; mit SAME AS TIDE SETTINGS nutzt sie ihren Gezeitenhafen.</string>
+ <string name="almanac_title">Ort für Sonnenauf- und -untergang</string>
+ <string name="almanac_automatic">Automatisch</string>
+ <string name="almanac_automatic_line">Der Standort des Telefons, wenn erlaubt, sonst die Stadt deiner Zeitzone</string>
+ <string name="almanac_phone">Standort des Telefons</string>
+ <string name="almanac_phone_age">Standort des Telefons, %1$s</string>
+ <string name="almanac_searching">Sucht deine Position</string>
+ <string name="almanac_zone">%1$s, aus deiner Zeitzone</string>
+ <string name="almanac_sent">%1$s, gesendet %2$s</string>
+ <string name="almanac_not_sent">%1$s, geht beim nächsten Zeit-Sync mit</string>
+ <string name="almanac_unconfirmed">%1$s, von der Uhr nicht bestätigt</string>
+ <string name="almanac_gone">Dein Ort wurde entfernt. %1$s</string>
+ <string name="almanac_none">Kein Ort zum Senden: Wähle einen</string>
+ <string name="almanac_refused">Die Uhr hat den Ort abgelehnt. Er geht beim nächsten Zeit-Sync erneut mit</string>
+ <string name="almanac_not_allowed">Die App darf den Standort des Telefons nicht sehen, daher nutzt Automatisch die Stadt deiner Zeitzone.</string>
+ <string name="almanac_allow">Standort erlauben</string>
 </resources>

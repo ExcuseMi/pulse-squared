@@ -1,0 +1,48 @@
+package io.github.excusemi.pulsesquared.routine.live
+
+import android.content.Context
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.notifications.DndWay
+import io.github.excusemi.pulsesquared.notifications.Glance
+import io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy
+import io.github.excusemi.pulsesquared.notifications.WatchNotifications
+import io.github.excusemi.pulsesquared.notifications.Who
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
+import org.avmedia.gshockapi.AppNotification
+
+/** What the phone shows on its way to the routines on its app: a notification, or a call the phone's state tells. */
+object PhoneForward {
+    /** [n] as the watch would show it, for the routines' forward step ([PhoneMirror]). */
+    fun post(c: Context, key: String, n: AppNotification, who: Who, dnd: DndWay, at: Long) {
+        fun shown(appName: Boolean) = runCatching { Glance.phone(n, who, listOf(c.getString(R.string.app_name)), appName = appName) }.getOrNull()
+        PhoneMirror.post(key, PhoneMirror.Posted(n, shown(false), dnd, at, named = shown(true)))
+    }
+
+    /** The routines on "Notification from [apps]" decide; how far a forwarded one got, null when none took it. In their line ([LiveRoutines.submit]). */
+    suspend fun fire(key: String, pkg: String, app: String, n: AppNotification, who: Who, at: Long, channel: String? = null): PhoneMirror.Way? {
+        LiveRoutines.fire(B.NOTIFICATION, PhoneRoutines.fire(key, at, pkg, app, n.title, n.text, who, channel = channel))
+        // A forwarded one is a row in Recent and Activity, as before the routines: sent, or not (yet) with no watch connected.
+        return PhoneMirror.wayOf(key).also { way ->
+            when (way) {
+                PhoneMirror.Way.SENT -> PhoneNotificationPolicy.decisionEvent(app, null)
+                PhoneMirror.Way.WAITS -> PhoneNotificationPolicy.decisionEvent(app, null, waits = true)
+                PhoneMirror.Way.NOT_SENT -> PhoneNotificationPolicy.decisionEvent(app, PhoneNotificationPolicy.NO_WATCH)
+                null -> Unit
+            }
+        }
+    }
+
+    /** The notification [key] is gone (or a [call] no longer rings): off every watch, its routines' occurrence ended. */
+    fun gone(c: Context, key: String, call: Boolean) {
+        // A dismissal works whatever the routines are now: straight to the mirror layer.
+        WatchNotifications.removedOnPhone(key)
+        PhoneMirror.removed(key)
+        LiveRoutines.submit(c, "notification removed") {
+            // Behind its forward: one that waited for a watch is not sent any more.
+            AppSteps.mirrorGone(key)
+            // In the line behind its forward and before the next call's.
+            if (call) AppSteps.callEnded(key)
+            LiveRoutines.end(B.NOTIFICATION, key)
+        }
+    }
+}

@@ -90,7 +90,7 @@
     <string name="wakeup_watch_edited_smart">Smart alarm changed on the watch: kept until the next wake-up changes it</string>
     <string name="wakeup_watch_edited_slot">The watch\'s backup alarm was changed: kept until the next wake-up changes it</string>
 
-    <string name="wakealarm_holiday_row">Holiday</string>
+    <string name="wakealarm_holiday_row">Urlaub</string>
     <string name="wakealarm_holiday_as_free">As weekends</string>
     <string name="wakealarm_last">Last: %1$s</string>
     <string name="wakealarm_week_none">This week: no sign of getting up</string>

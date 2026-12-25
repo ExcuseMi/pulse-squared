@@ -81,7 +81,7 @@
     <string name="wakeup_proof_steps">Walk</string>
     <string name="wakeup_proof_upright">Phone upright and still, 10 s</string>
     <string name="wakeup_proof_sum">A sum</string>
-    <string name="wakeup_proof_watch">Watch button</string>
+    <string name="wakeup_proof_watch">Uhrtaste</string>
     <plurals name="wakeup_proof_steps_value">
         <item quantity="one">Walk %1$d step</item>
         <item quantity="other">Walk %1$d steps</item>

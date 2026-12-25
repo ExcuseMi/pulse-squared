@@ -48,8 +48,8 @@
     <string name="today_floors_up">Floors up</string>
     <string name="today_floors_down">Floors down</string>
     <string name="today_sleep_score">Schlafscore</string>
-    <string name="today_fell_asleep">Fell asleep</string>
-    <string name="today_woke_up">Woke up</string>
+    <string name="today_fell_asleep">Eingeschlafen</string>
+    <string name="today_woke_up">Aufgewacht</string>
     <string name="today_total">Total</string>
     <string name="today_hours_minutes">%1$d h %2$d min</string>
     <string name="today_per_min">%1$s per min</string>

@@ -29,7 +29,7 @@
     <string name="conn_reason_off">A permanent notification keeps the app running. Turn it on if the watch keeps disconnecting.</string>
     <string name="settings_connection">Connection</string>
     <string name="settings2_pn_access_off">Notification access is off: phone notifications cannot reach the watch. Turn it on for this app in Android settings.</string>
-    <string name="holiday_title">Holiday</string>
+    <string name="holiday_title">Urlaub</string>
     <string name="holiday_off_sub">Routines with the condition Day off follow it</string>
     <string name="holiday_sub_until">Until %1$s</string>
     <string name="holiday_sub_open">Until you turn it off</string>

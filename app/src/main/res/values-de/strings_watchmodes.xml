@@ -39,7 +39,7 @@
     <string name="catalog_sec_health_wrist_title">On the wrist</string>
     <string name="catalog_set_wrist_side_title">Wrist</string>
     <string name="catalog_set_wrist_side_subtitle">The wrist you wear the watch on</string>
-    <string name="catalog_opt_wrist_side_left">Left</string>
+    <string name="catalog_opt_wrist_side_left">Verlassen</string>
     <string name="catalog_opt_wrist_side_right">Right</string>
     <string name="catalog_set_wear_detection_title">Wear detection</string>
     <string name="catalog_set_wear_detection_subtitle">The back of the watch senses when you wear it</string>

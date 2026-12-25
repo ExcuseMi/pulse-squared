@@ -1,65 +1,65 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <plurals name="stats_trends_title">
- <item quantity="one">Last %1$d day</item>
- <item quantity="other">Last %1$d days</item>
+ <item quantity="one">Zeitraum: %1$d Tag</item>
+ <item quantity="other">Zeitraum: %1$d Tage</item>
  </plurals>
  <plurals name="stats_trends_note">
- <item quantity="one">Average over the last full day, next to the day before. Today is not counted.</item>
- <item quantity="other">Average per day over the last %1$d full days, next to the %1$d days before. Today is not counted.</item>
+ <item quantity="one">Durchschnitt des letzten vollen Tages im Vergleich zum Vortag. Heute wird nicht mitgezählt.</item>
+ <item quantity="other">Tagesdurchschnitt der letzten %1$d vollen Tage im Vergleich zu den %1$d Tagen davor. Heute wird nicht mitgezählt.</item>
  </plurals>
- <string name="stats_distance_per_day">Distance per day</string>
- <string name="stats_active_per_day">Active time per day</string>
- <string name="stats_energy_per_day">Energy per day (rest included)</string>
+ <string name="stats_distance_per_day">Distanz pro Tag</string>
+ <string name="stats_active_per_day">Aktivzeit pro Tag</string>
+ <string name="stats_energy_per_day">Energie pro Tag (Ruheverbrauch eingeschlossen)</string>
  <plurals name="stats_needs_days">
- <item quantity="one">needs %1$d day</item>
- <item quantity="other">needs %1$d days</item>
+ <item quantity="one">benötigt %1$d Tag</item>
+ <item quantity="other">benötigt %1$d Tage</item>
  </plurals>
- <string name="stats_change_same">same</string>
+ <string name="stats_change_same">unverändert</string>
  <plurals name="stats_days">
- <item quantity="one">%1$d day</item>
- <item quantity="other">%1$d days</item>
+ <item quantity="one">%1$d Tag</item>
+ <item quantity="other">%1$d Tage</item>
  </plurals>
  <plurals name="stats_of_days">
- <item quantity="one">%1$d of %2$d day</item>
- <item quantity="other">%1$d of %2$d days</item>
+ <item quantity="one">%1$d von %2$d Tag</item>
+ <item quantity="other">%1$d von %2$d Tagen</item>
  </plurals>
  <string name="stats_load_title">Kardiale Belastung</string>
- <string name="stats_load_chart">Cardio load, recent against usual</string>
- <string name="stats_load_unit">ratio</string>
- <string name="stats_rhythm_title">Sleep rhythm</string>
- <string name="stats_rhythm_average">Average sleep</string>
- <string name="stats_rhythm_score">Average score</string>
+ <string name="stats_load_chart">Kardiale Belastung: aktuell im Vergleich zum Üblichen</string>
+ <string name="stats_load_unit">Verhältnis</string>
+ <string name="stats_rhythm_title">Schlafrhythmus</string>
+ <string name="stats_rhythm_average">Durchschnittliche Schlafdauer</string>
+ <string name="stats_rhythm_score">Durchschnittlicher Score</string>
  <string name="stats_rhythm_bedtime">Übliche Schlafenszeit</string>
- <string name="stats_rhythm_bedtime_spread">Bedtime varies by</string>
+ <string name="stats_rhythm_bedtime_spread">Abweichung der Schlafenszeit</string>
  <string name="stats_rhythm_wake">Übliches Aufwachen</string>
- <string name="stats_rhythm_wake_spread">Weckalarm varies by</string>
+ <string name="stats_rhythm_wake_spread">Abweichung der Weckzeit</string>
  <plurals name="stats_rhythm_note">
- <item quantity="one">From %1$d night. \"Varies by\" is how far a night is from the usual time on average. The change is against the %2$d nights before.</item>
- <item quantity="other">From %1$d nights. \"Varies by\" is how far a night is from the usual time on average. The change is against the %2$d nights before.</item>
+ <item quantity="one">Aus %1$d Nacht. „Abweichung“ gibt an, wie weit eine Nacht im Durchschnitt von der üblichen Zeit abweicht. Verglichen wird mit den %2$d Nächten davor.</item>
+ <item quantity="other">Aus %1$d Nächten. „Abweichung“ gibt an, wie weit eine Nacht im Durchschnitt von der üblichen Zeit abweicht. Verglichen wird mit den %2$d Nächten davor.</item>
  </plurals>
- <string name="stats_rhythm_needs">Needs 5 nights in this period.</string>
+ <string name="stats_rhythm_needs">Für diesen Zeitraum werden 5 Nächte benötigt.</string>
  <string name="stats_workouts_recent">Letzte 30 Tage</string>
- <string name="stats_workouts_before">The 30 days before</string>
- <string name="stats_workouts_per_sport">Totals per sport</string>
+ <string name="stats_workouts_before">Die 30 Tage davor</string>
+ <string name="stats_workouts_per_sport">Summen pro Sportart</string>
  <string name="stats_range">%1$d bis %2$d bpm</string>
- <string name="stats_range_top">%1$d bpm and up</string>
- <string name="stats_range_below">Under %1$d bpm</string>
- <string name="stats_zones_note">The same zones as on Heart rate zones (highest heart rate %1$d bpm). Pauses are not counted.</string>
- <string name="stats_ranges_note">Pauses are not counted.</string>
- <string name="stats_lap_fastest">%1$s, fastest</string>
- <string name="detail_open">Open the history</string>
- <string name="detail_prev">Earlier period</string>
- <string name="detail_next">Later period</string>
+ <string name="stats_range_top">%1$d bpm und höher</string>
+ <string name="stats_range_below">Unter %1$d bpm</string>
+ <string name="stats_zones_note">Dieselben Zonen wie auf der Seite „Herzfrequenzzonen“ (maximale Herzfrequenz %1$d bpm). Pausen werden nicht mitgezählt.</string>
+ <string name="stats_ranges_note">Pausen werden nicht mitgezählt.</string>
+ <string name="stats_lap_fastest">%1$s, am schnellsten</string>
+ <string name="detail_open">Verlauf öffnen</string>
+ <string name="detail_prev">Vorheriger Zeitraum</string>
+ <string name="detail_next">Nächster Zeitraum</string>
  <string name="detail_from_to">%1$s bis %2$s</string>
- <string name="detail_kept_from">Stored from %1$s: earlier days are not kept on this phone.</string>
- <string name="detail_per_day">Per day</string>
- <string name="detail_period_empty">Nothing stored in this period.</string>
- <string name="detail_range_quarter">3 months</string>
+ <string name="detail_kept_from">Gespeichert ab %1$s: Frühere Tage bleiben auf diesem Telefon nicht erhalten.</string>
+ <string name="detail_per_day">Pro Tag</string>
+ <string name="detail_period_empty">Für diesen Zeitraum sind keine Daten gespeichert.</string>
+ <string name="detail_range_quarter">3 Monate</string>
  <string name="detail_range_year">Jahr</string>
- <string name="detail_range_custom">Dates</string>
+ <string name="detail_range_custom">Zeitraum wählen</string>
  <string name="detail_unit_bpm">bpm</string>
  <string name="detail_unit_min">Min.</string>
  <string name="stats_zone_short">Zone %1$d</string>
- <string name="stats_zone_below_short">Below zone 1</string>
+ <string name="stats_zone_below_short">Unter Zone 1</string>
 </resources>

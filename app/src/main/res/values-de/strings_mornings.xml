@@ -35,7 +35,7 @@
  <string name="mornings_by_sum">%1$s mit einer Rechenaufgabe beendet</string>
  <string name="mornings_by_upright">%1$s beendet, indem das Telefon aufrecht gehalten wurde</string>
  <string name="mornings_by_phone">%1$s auf dem Telefon beendet</string>
- <string name="mornings_by_watch">stopped %1$s auf der Uhr</string>
+ <string name="mornings_by_watch">%1$s auf der Uhr gestoppt</string>
  <string name="mornings_by_sign">%1$s durch ein Anzeichen des Aufwachens beendet</string>
  <string name="mornings_turned_off">%1$s durch Gedrückthalten der Taste ausgeschaltet, ohne die Stopp-Aufgabe</string>
  <string name="mornings_turned_off_remote">%1$s ausgeschaltet</string>
@@ -50,7 +50,7 @@
 
  <!-- The steps of a morning, each after its time -->
  <string name="mornings_step_woke_window">Der Smart-Alarm der Uhr hat dich geweckt, das Telefon blieb still</string>
- <string name="mornings_step_buzzed">Die Uhr buzzed</string>
+ <string name="mornings_step_buzzed">Die Uhr vibrierte</string>
  <string name="mornings_step_rang">Das Telefon rang</string>
  <string name="mornings_step_phone_rang">Nach der Uhr nicht wach: Das Telefon klingelte laut</string>
  <string name="mornings_step_rang_again">Die Schlummerzeit endete: Das Telefon klingelte erneut</string>

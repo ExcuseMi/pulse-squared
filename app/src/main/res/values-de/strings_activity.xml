@@ -3,10 +3,10 @@
  <!-- Activity: everything that happened, with filters; "Last:" lines open it. -->
  <string name="act_title">Aktivität</string>
  <string name="act_last">Zuletzt: %1$s</string>
- <string name="act_last_none">Zuletzt: nothing yet</string>
- <string name="act_this_one">This one</string>
- <string name="act_log_sub">Every line, with filters, Share and Clear</string>
- <string name="act_log_chip">App log (English)</string>
- <string name="settings_activity_tile_sub">What happened, and when</string>
- <string name="settings_activity_sub">What die Uhr, notifications and routines did</string>
+ <string name="act_last_none">Zuletzt: noch nichts</string>
+ <string name="act_this_one">Dieser Eintrag</string>
+ <string name="act_log_sub">Alle Einträge mit Filtern, Teilen und Löschen</string>
+ <string name="act_log_chip">App-Protokoll (Englisch)</string>
+ <string name="settings_activity_tile_sub">Was wann passiert ist</string>
+ <string name="settings_activity_sub">Was die Uhr, Benachrichtigungen und Routinen getan haben</string>
 </resources>

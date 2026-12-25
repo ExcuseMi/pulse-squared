@@ -60,8 +60,8 @@
 
  <string name="when_c_time">es ist zwischen %1$s und %2$s</string>
  <string name="when_c_not_time">es ist nicht zwischen %1$s und %2$s</string>
- <string name="when_c_days">it is %1$s</string>
- <string name="when_c_not_days">it is not %1$s</string>
+ <string name="when_c_days">es ist %1$s</string>
+ <string name="when_c_not_days">es ist nicht %1$s</string>
  <string name="when_c_free_day">es ist ein freier Tag</string>
  <string name="when_c_not_free_day">es ist ein Arbeitstag</string>
  <string name="when_c_asleep">du schläfst</string>

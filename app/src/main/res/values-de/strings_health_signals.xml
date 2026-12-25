@@ -2,13 +2,13 @@
 <resources>
  <!-- Health signals (providers/builtin/health): message texts only. No medical words. -->
  <!-- The health signals as sources (Watch tab > Sources). -->
- <string name="healthsrc_group">Health alerts</string>
- <string name="healthsrc_rhr">Resting heart rate higher than usual</string>
- <string name="healthsrc_rhr_sub">Once a day at most, not again within 3 days</string>
- <string name="healthsrc_still">No movement for 2 hours</string>
- <string name="healthsrc_still_sub">Hardly a step for 2 hours during the day, while worn</string>
+ <string name="healthsrc_group">Gesundheitswarnungen</string>
+ <string name="healthsrc_rhr">Ruhepuls höher als üblich</string>
+ <string name="healthsrc_rhr_sub">Höchstens einmal täglich und nicht innerhalb von 3 Tagen erneut</string>
+ <string name="healthsrc_still">Seit 2 Stunden keine Bewegung</string>
+ <string name="healthsrc_still_sub">Tagsüber beim Tragen innerhalb von 2 Stunden kaum ein Schritt</string>
  <string name="healthsrc_goal">Schritte-Ziel erreicht</string>
- <string name="healthsrc_goal_sub">Once a day, at the goal set auf der Uhr</string>
- <string name="healthsrc_battery">Uhr-Akku low</string>
- <string name="healthsrc_battery_sub">At the red line of die Uhr, once per discharge</string>
+ <string name="healthsrc_goal_sub">Einmal täglich, wenn das auf der Uhr festgelegte Ziel erreicht ist</string>
+ <string name="healthsrc_battery">Uhrenakku schwach</string>
+ <string name="healthsrc_battery_sub">Beim Erreichen der roten Akkuschwelle der Uhr, einmal pro Entladung</string>
 </resources>

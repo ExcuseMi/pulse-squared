@@ -2,11 +2,11 @@
 <resources>
  <!-- Automations: triggers and their actions (bindings). -->
  <string name="bind_provider">Routinen</string>
- <string name="bind_act_ring">Ring das Telefon</string>
- <string name="bind_act_buzz">Buzz die Uhr</string>
- <string name="bind_act_setting">Set watch settings</string>
+ <string name="bind_act_ring">Telefon klingeln lassen</string>
+ <string name="bind_act_buzz">Uhr vibrieren lassen</string>
+ <string name="bind_act_setting">Uhreinstellungen festlegen</string>
  <string name="bind_f_settings">Einstellungen</string>
- <string name="bind_act_phone">Show a notification on das Telefon</string>
+ <string name="bind_act_phone">Benachrichtigung auf dem Telefon anzeigen</string>
  <string name="bind_f_title">Titel</string>
  <string name="bind_f_text">Text</string>
 
@@ -14,7 +14,7 @@
  <!-- A plugin's trigger: its name, then the plugin's name. -->
 
  <string name="bind_on">Ein</string>
- <string name="bind_remove">this routine entfernen</string>
+ <string name="bind_remove">Diese Routine entfernen</string>
  <string name="bind_result_what">Routine, %1$s: %2$s</string>
 
  <!-- The When card of a binding. -->
@@ -22,7 +22,7 @@
  <!-- A trigger with a minutes choice in the picker: "Rain starts within…". -->
  <!-- A routine's "If" block: the words in bold at the start of its lines ("When rain starts / and you are not at home"). -->
  <string name="bind_if_when">Wenn</string>
- <string name="bind_if_and">and</string>
- <string name="bind_if_or">or</string>
- <string name="bind_if_add">Condition</string>
+ <string name="bind_if_and">und</string>
+ <string name="bind_if_or">oder</string>
+ <string name="bind_if_add">Bedingung</string>
 </resources>

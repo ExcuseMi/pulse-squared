@@ -9,7 +9,7 @@
  <string name="hint_and">und</string>
  <string name="hint_daily">Einmal täglich trainiert</string>
  <string name="hint_hours_range">%1$s bis %2$s Std.</string>
- <string name="hint_in_activity">Measured during workouts auf der Uhr</string>
+ <string name="hint_in_activity">Während Workouts auf der Uhr gemessen</string>
  <string name="hint_interval">Alle %1$d Min. gemessen; nach der nächsten Synchronisierung verfügbar</string>
  <string name="hint_interval_few">Alle paar Minuten gemessen; nach der nächsten Synchronisierung verfügbar</string>
  <string name="hint_last_included">der letzte ist eingeschlossen</string>

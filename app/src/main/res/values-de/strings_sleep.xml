@@ -14,7 +14,7 @@
  <string name="sleep_picked_night">%1$s, aus dem Verlauf ausgewählt</string>
  <string name="sleep_back_to_last">Zur letzten Nacht zurück</string>
  <string name="sleep_last_night">Letzte Nacht</string>
- <string name="sleep_night_on_watch">Still auf der Uhr</string>
+ <string name="sleep_night_on_watch">Noch nicht auf der Uhr</string>
  <string name="sleep_night_open_on_watch">Öffne Nightly Recharge auf der Uhr, um es zu senden.</string>
  <string name="sleep_night_not_received">Von der Uhr nicht empfangen</string>
  <string name="sleep_heart_rate">Herzfrequenz</string>

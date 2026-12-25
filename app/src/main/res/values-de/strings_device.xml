@@ -21,7 +21,7 @@
  <string name="device_sending">Senden...</string>
  <string name="device_send_time_away">Verbinde die Uhr, um die Zeit zu senden.</string>
  <string name="device_send_time">Zeit jetzt senden</string>
- <string name="device_about_watch">About diese Uhr</string>
+ <string name="device_about_watch">Über diese Uhr</string>
  <string name="device_manual_module">Manuell (Modul %1$s)</string>
  <string name="device_firmware">Firmware %1$s</string>
  <string name="device_firmware_unknown">Firmware noch nicht gelesen</string>
@@ -56,12 +56,12 @@
  <string name="device_repair_no_history">Kein Verlauf</string>
  <string name="device_repair_battery">Akku %1$d%% bei der letzten Verbindung</string>
  <string name="device_repair_from_backup">Aus einem Backup</string>
- <string name="device_repair_likely">Most likely diese Uhr</string>
+ <string name="device_repair_likely">Wahrscheinlich diese Uhr</string>
  <string name="device_restore_first">Aus einem Backup wiederherstellen</string>
  <string name="device_restore_first_sub">Mache das, bevor du deine Uhr hinzufügst: Ihr Verlauf und ihre Einstellungen kommen damit zurück</string>
  <string name="device_restored_note">Aus deinem Backup wiederhergestellt. Füge deine Uhr hinzu: Ihr Verlauf wird fortgeführt.</string>
  <string name="device_devices">Uhren</string>
- <string name="device_add_your_watch">Add deine Uhr</string>
+ <string name="device_add_your_watch">Deine Uhr hinzufügen</string>
  <string name="device_another_watch">Andere Uhr</string>
  <string name="device_welcome">Schritte, Herzfrequenz und Schlaf von deiner G-Shock, gespeichert auf deinem Telefon.</string>
  <string name="device_watch_options">Uhr-Optionen</string>

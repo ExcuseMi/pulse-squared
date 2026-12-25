@@ -21,8 +21,8 @@
  <string name="recovery_breathing">Atmung</string>
  <string name="recovery_heart">Herzfrequenz in der Nacht</string>
  <string name="recovery_usual">üblich %1$s</string>
- <string name="recovery_advice_today">Die Uhr\'s advice for today</string>
- <string name="recovery_advice_that_day">Die Uhr\'s advice for that day</string>
+ <string name="recovery_advice_today">Rat der Uhr für heute</string>
+ <string name="recovery_advice_that_day">Rat der Uhr für diesen Tag</string>
  <string name="recovery_tip_sleep">Schlaf</string>
  <string name="recovery_tip_exercise">Bewegung</string>
  <string name="recovery_tip_energy">Energie</string>

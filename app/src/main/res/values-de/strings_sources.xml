@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <string name="src_group_calendars">Kalender</string>
- <string name="required_fill_in">Fill in %1$s first</string>
+ <string name="required_fill_in">Fülle zuerst %1$s aus</string>
  <string name="required_field">Erforderlich</string>
  <string name="src_channel">Erinnerungen</string>
- <string name="src_channel_desc">Notifications set to show on das Telefon</string>
+ <string name="src_channel_desc">Benachrichtigungen, die auf dem Telefon angezeigt werden</string>
 </resources>

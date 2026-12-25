@@ -35,7 +35,7 @@
  <string name="today_no_data">no data</string>
  <string name="today_close">Schließen</string>
  <string name="today_nothing_read_for_day">Keine Daten for this day.</string>
- <string name="today_steps_per_hour">Steps per hour</string>
+ <string name="today_steps_per_hour">Schritte pro Stunde</string>
  <string name="today_night">Nacht</string>
  <string name="today_walking">Gehen</string>
  <string name="today_running">Laufen</string>
@@ -82,10 +82,10 @@
  <string name="today_alarm_none_after">no alarm</string>
  <string name="today_alarm_holiday_until">Holiday through %1$s</string>
  <string name="today_hr_gap_activities">Tagsüber nicht gemessen: Herzfrequenz nur nachts und in Workouts</string>
- <string name="today_hr_gap_off">Heartbeat measurement is off on die Uhr</string>
+ <string name="today_hr_gap_off">Heartbeat measurement is off auf der Uhr</string>
  <string name="today_hr_gap_activities_short">Heart rate only at night and in workouts</string>
  <string name="today_hr_gap_off_short">Heart rate measurement is off</string>
- <string name="today_hr_gap_on_watch">%1$s · set on die Uhr, %2$s</string>
+ <string name="today_hr_gap_on_watch">%1$s · set auf der Uhr, %2$s</string>
  <string name="today_hr_gap_by_you">%1$s · set by you, %2$s</string>
  <string name="today_hr_gap_by">%1$s · set by %2$s, %3$s</string>
  <string name="today_hr_gap_by_plugin_off">%1$s · set by %2$s (now off), %3$s</string>
@@ -104,7 +104,7 @@
  <string name="today_hr_age_under_min">under 1 min ago</string>
  <string name="today_trends">Trends</string>
  <string name="today_dayline_usual_value">usual %1$s</string>
- <string name="today_dayline_axis_steps">Steps per hour</string>
+ <string name="today_dayline_axis_steps">Schritte pro Stunde</string>
  <string name="today_dayline_per_hour">Per hour</string>
  <string name="today_dayline_reminders_today">Step reminders today: %1$d</string>
  <string name="today_dayline_axis_heart">Heart rate per hour</string>

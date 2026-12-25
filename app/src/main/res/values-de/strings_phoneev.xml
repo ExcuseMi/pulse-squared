@@ -6,7 +6,7 @@
  <string name="phoneev_driving">Fahren</string>
  <string name="phoneev_driving_sub">Android Auto and activity recognition: driving, walking, still</string>
  <string name="phoneev_sleep">Schlaf</string>
- <string name="phoneev_sleep_sub">Asleep and awake from Android\'s sleep detection, with die Uhr\'s heart rate when it is recent</string>
+ <string name="phoneev_sleep_sub">Asleep and awake from Android\'s sleep detection, mit der Uhr\'s heart rate when it is recent</string>
  <string name="phoneev_home">Home and places</string>
  <string name="phoneev_home_sub">Arriving and leaving home and your places, on das Telefon only</string>
  <string name="phoneev_dnd">Nicht stören</string>
@@ -37,7 +37,7 @@
  <string name="place_map_hint">Drag the map to move the place. Being inside the circle counts as being there.</string>
  <string name="place_radius">Radius</string>
  <string name="place_here">Use my current location</string>
- <string name="place_here_sub">Puts the middle where das Telefon is now</string>
+ <string name="place_here_sub">Setzt die Mitte auf den aktuellen Standort des Telefons</string>
  <string name="place_find">Find an address</string>
  <string name="place_find_sub">Puts the middle on an address Android looks up</string>
  <string name="place_looking">Looking up the position…</string>

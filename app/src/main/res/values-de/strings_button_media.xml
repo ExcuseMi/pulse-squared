@@ -10,10 +10,10 @@
  <string name="photo_screen_hint">Press die Uhr button to take the photo. It goes to the gallery, in Pulse Squared.</string>
  <string name="photo_shoot">Take the photo</string>
  <string name="photo_close">Close the camera</string>
- <string name="torch_action">Flashlight</string>
+ <string name="torch_action">Taschenlampe</string>
  <string name="torch_buzz_failed">Flashlight unchanged</string>
  <string name="torch_step">Flashlight on or off</string>
- <string name="torch_f_mode">Flashlight</string>
+ <string name="torch_f_mode">Taschenlampe</string>
  <string name="torch_on">Ein</string>
  <string name="torch_off">Aus</string>
  <string name="torch_toggle">Toggle</string>

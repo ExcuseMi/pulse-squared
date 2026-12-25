@@ -14,8 +14,8 @@
  <string name="wakeup_proof_upright_do">Stand up and hold dein Telefon upright and still.</string>
  <string name="wakeup_upright_progress">%1$d of %2$d s</string>
  <plurals name="wakeup_proof_watch_do">
- <item quantity="one">Press a button on die Uhr once.</item>
- <item quantity="other">Press a button on die Uhr %1$d times.</item>
+ <item quantity="one">Press a button auf der Uhr once.</item>
+ <item quantity="other">Press a button auf der Uhr %1$d times.</item>
  </plurals>
  <string name="wakeup_watch_progress">%1$d / %2$d</string>
  <string name="wakeup_watch_lost">Die Uhr ist nicht verbunden. Beim nächsten Klingeln wird nach einer Rechenaufgabe gefragt.</string>

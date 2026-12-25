@@ -8,7 +8,7 @@
  <string name="phone_ev_awake">Wach</string>
  <string name="phone_ev_awake_button">Awake (watch button)</string>
  <string name="phone_ev_awake_phone">Awake (phone in use)</string>
- <string name="phone_ev_awake_steps">Awake (steps on die Uhr)</string>
+ <string name="phone_ev_awake_steps">Awake (steps auf der Uhr)</string>
  <string name="phone_ev_awake_wake_up">Awake (wake-up alarm)</string>
  <string name="phone_ev_awake_night_read">Awake (die Uhr\'s night read)</string>
  <string name="phone_ev_awake_slept">Awake, slept %1$d h %2$s</string>
@@ -46,7 +46,7 @@
  <string name="phone_ev_yes">Ja</string>
  <string name="recent_at_next_connection">at the next connection</string>
  <string name="recent_button">Watch button pressed</string>
- <string name="recent_changed_on_watch">Changed on die Uhr: %1$s</string>
+ <string name="recent_changed_on_watch">Changed auf der Uhr: %1$s</string>
  <string name="recent_connected">Uhr verbunden</string>
  <string name="recent_disconnected">Uhr getrennt</string>
  <string name="recent_health">Health: %1$s</string>
@@ -77,7 +77,7 @@
  <string name="recent_reason_busy">die Uhr was busy</string>
  <string name="recent_reason_error">ein Fehler in der App</string>
  <string name="recent_reason_no_answer">die Uhr did not answer</string>
- <string name="recent_reason_not_connected">die Uhr is not connected</string>
+ <string name="recent_reason_not_connected">Die Uhr ist nicht verbunden</string>
  <string name="recent_reason_stopped">the plugin stopped</string>
  <string name="recent_reason_timeout">die Uhr hat nicht rechtzeitig geantwortet</string>
  <string name="recent_score">(score %1$d)</string>
@@ -126,7 +126,7 @@
  <string name="recent_why_no_watch">no watch</string>
  <string name="recent_why_no_such_action">no such action</string>
  <string name="recent_why_action_gone">this action is not there any more</string>
- <string name="recent_why_not_written_to_watch">not written to die Uhr</string>
+ <string name="recent_why_not_written_to_watch">not written an die Uhr</string>
  <string name="recent_why_not_written">not written</string>
  <string name="recent_why_no_setting_picked">no setting picked</string>
  <string name="recent_why_no_setting_named">no setting named</string>

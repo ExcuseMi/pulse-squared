@@ -8,7 +8,7 @@
  <string name="healthsrc_still">No movement for 2 hours</string>
  <string name="healthsrc_still_sub">Hardly a step for 2 hours during the day, while worn</string>
  <string name="healthsrc_goal">Schritte-Ziel erreicht</string>
- <string name="healthsrc_goal_sub">Once a day, at the goal set on die Uhr</string>
+ <string name="healthsrc_goal_sub">Once a day, at the goal set auf der Uhr</string>
  <string name="healthsrc_battery">Uhr-Akku low</string>
  <string name="healthsrc_battery_sub">At the red line of die Uhr, once per discharge</string>
 </resources>

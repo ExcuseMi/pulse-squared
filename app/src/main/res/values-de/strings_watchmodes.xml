@@ -4,7 +4,7 @@
  <string name="watchmodes_title">Watch functions</string>
  <string name="watchmodes_row_sub">Choose and order them</string>
  <string name="watchmodes_intro">The functions die Uhr steps through with its mode button after Time and date, in this order. Drag a handle to move one.</string>
- <string name="watchmodes_shown">Shown on die Uhr</string>
+ <string name="watchmodes_shown">Shown auf der Uhr</string>
  <string name="watchmodes_hidden">Hidden</string>
  <string name="watchmodes_hidden_note">Only functions diese Uhr has shown are offered.</string>
  <string name="watchmodes_fixed">Always first</string>
@@ -43,11 +43,11 @@
  <string name="catalog_opt_wrist_side_right">Right</string>
  <string name="catalog_set_wear_detection_title">Wear detection</string>
  <string name="catalog_set_wear_detection_subtitle">The back of die Uhr senses when you wear it</string>
- <!-- Profile and goals > Units on die Uhr (catalog texts). -->
- <string name="catalog_sec_health_units_title">Units on die Uhr</string>
+ <!-- Profile and goals > Units auf der Uhr (catalog texts). -->
+ <string name="catalog_sec_health_units_title">Units auf der Uhr</string>
  <string name="catalog_sec_health_units_note">The app shows energy in the same unit.</string>
  <string name="catalog_set_energy_unit_title">Energy unit</string>
- <string name="catalog_set_energy_unit_subtitle">Calories on die Uhr</string>
+ <string name="catalog_set_energy_unit_subtitle">Calories auf der Uhr</string>
  <string name="catalog_opt_energy_unit_kcal">Kilocalories</string>
  <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
  <!-- Watch settings > Time and button: the sunrise and sunset place. -->

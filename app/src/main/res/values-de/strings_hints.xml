@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Empty-value hints: the keys are named in MeasurementHints with their English (RecentStringsTest). -->
 <resources>
- <string name="hint_after_activity">After a workout saved on die Uhr</string>
+ <string name="hint_after_activity">After a workout saved auf der Uhr</string>
  <string name="hint_after_waking">After waking</string>
- <string name="hint_after_waking_open">, or at once when you open Nightly Recharge on die Uhr</string>
+ <string name="hint_after_waking_open">, or at once when you open Nightly Recharge auf der Uhr</string>
  <string name="hint_again_to_start">again to start</string>
  <string name="hint_again_to_start_minutes">again to start (2 to 20 min)</string>
  <string name="hint_and">and</string>
  <string name="hint_daily">Worked out once a day</string>
  <string name="hint_hours_range">%1$s to %2$s h</string>
- <string name="hint_in_activity">Measured during workouts on die Uhr</string>
+ <string name="hint_in_activity">Measured during workouts auf der Uhr</string>
  <string name="hint_interval">Measured every %1$d min; appears after the nächste Synchronisierung</string>
  <string name="hint_interval_few">Measured every few min; appears after the nächste Synchronisierung</string>
  <string name="hint_last_included">the last one included</string>
  <string name="hint_lower_left">lower left</string>
  <string name="hint_lower_right">lower right</string>
- <string name="hint_measure_on_watch">Measure on die Uhr: %1$s</string>
+ <string name="hint_measure_on_watch">Measure auf der Uhr: %1$s</string>
  <string name="hint_needs">Needs %1$s</string>
  <string name="hint_needs_history">needs %1$s</string>
  <string name="hint_newer">a newer watch or app</string>
@@ -24,7 +24,7 @@
  <string name="hint_not_measured">Diese Uhr does not measure this</string>
  <string name="hint_open_activity_mode">to open Activity mode</string>
  <string name="hint_or">or</string>
- <string name="hint_overnight">After a night with die Uhr on</string>
+ <string name="hint_overnight">After a night mit der Uhr on</string>
  <string name="hint_press">press %1$s</string>
  <string name="hint_set">%1$s set</string>
  <string name="hint_until_activity">until the activity shows</string>

@@ -9,7 +9,7 @@
  <string name="mornings_row_title">%1$s, alarm %2$s</string>
 
  <!-- The one line of a morning, joined with commas -->
- <string name="mornings_rang_watch">Rang %1$s on die Uhr</string>
+ <string name="mornings_rang_watch">Rang %1$s auf der Uhr</string>
  <string name="mornings_rang_phone">Rang %1$s on das Telefon</string>
  <string name="mornings_then_phone">then %1$s on das Telefon</string>
  <string name="mornings_woke_window">Woken %1$s by die Uhr\'s smart alarm</string>
@@ -29,13 +29,13 @@
  <item quantity="other">stopped %1$s with %2$d steps</item>
  </plurals>
  <plurals name="mornings_by_presses">
- <item quantity="one">stopped %1$s with %2$d press on die Uhr</item>
- <item quantity="other">stopped %1$s with %2$d presses on die Uhr</item>
+ <item quantity="one">stopped %1$s with %2$d press auf der Uhr</item>
+ <item quantity="other">stopped %1$s with %2$d presses auf der Uhr</item>
  </plurals>
  <string name="mornings_by_sum">stopped %1$s with a sum</string>
  <string name="mornings_by_upright">stopped %1$s by holding das Telefon upright</string>
  <string name="mornings_by_phone">stopped %1$s on das Telefon</string>
- <string name="mornings_by_watch">stopped %1$s on die Uhr</string>
+ <string name="mornings_by_watch">stopped %1$s auf der Uhr</string>
  <string name="mornings_by_sign">stopped %1$s by a sign of being awake</string>
  <string name="mornings_turned_off">%1$s durch Gedrückthalten der Taste ausgeschaltet, ohne die Stopp-Aufgabe</string>
  <string name="mornings_turned_off_remote">turned off %1$s</string>
@@ -68,13 +68,13 @@
  <item quantity="other">Stopped with %1$d steps</item>
  </plurals>
  <plurals name="mornings_step_presses">
- <item quantity="one">Stopped with %1$d press on die Uhr</item>
- <item quantity="other">Stopped with %1$d presses on die Uhr</item>
+ <item quantity="one">Stopped with %1$d press auf der Uhr</item>
+ <item quantity="other">Stopped with %1$d presses auf der Uhr</item>
  </plurals>
  <string name="mornings_step_sum">Stopped with a sum</string>
  <string name="mornings_step_upright">Stopped by holding das Telefon upright</string>
  <string name="mornings_step_by_phone">Stopped on das Telefon</string>
- <string name="mornings_step_by_watch">Stopped on die Uhr\'s button</string>
+ <string name="mornings_step_by_watch">Stopped auf der Uhr\'s button</string>
  <string name="mornings_step_by_sign">Stopped by a sign of being awake</string>
  <string name="mornings_step_turned_off">Durch Gedrückthalten der Taste ausgeschaltet, ohne Stopp-Aufgabe</string>
  <string name="mornings_step_turned_off_remote">Turned off</string>

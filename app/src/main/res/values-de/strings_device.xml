@@ -88,7 +88,7 @@
  <string name="device_open_manual">Open the manual</string>
  <string name="device_pairing_how">How to put die Uhr in pairing mode</string>
  <string name="device_pairing_how_sub">The steps for your model</string>
- <string name="device_pairing_then">With die Uhr in pairing mode, add it here. Die Uhr drops its first connection once; if it doesn\'t come back, connect once from die Uhr (the app shows how).</string>
+ <string name="device_pairing_then">With die Uhr in pairing mode, add it here. Die Uhr drops its first connection once; if it doesn\'t come back, connect once von der Uhr (the app shows how).</string>
  <string name="device_pairing_need_module">Gib die 4-stellige Modulnummer von der Rückseite der Uhr ein: Du erhältst die Schritte für dein Modell und das Casio-Handbuch.</string>
  <string name="device_pairing_manual">Brauchst du das Casio-Handbuch? Gib die 4-stellige Modulnummer von der Rückseite der Uhr ein.</string>
  <string name="device_time_line">%1$s, last set %2$s</string>

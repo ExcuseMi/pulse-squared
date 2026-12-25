@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="wp_action">Save waypoint</string>
+ <string name="wp_action">Wegpunkt speichern</string>
  <string name="wp_buzz_saved">Waypoint saved</string>
  <string name="wp_buzz_failed">No waypoint</string>
  <string name="wp_one">Waypoint</string>
@@ -18,7 +18,7 @@
  <string name="wp_more">More for this waypoint</string>
  <string name="wp_accuracy">within %1$d m</string>
  <string name="wp_no_map_app">No map app to open it in</string>
- <string name="wp_row_empty">Save one with die Uhr button</string>
+ <string name="wp_row_empty">Save one mit der Uhr button</string>
  <plurals name="wp_row_count">
  <item quantity="one">%1$d saved</item>
  <item quantity="other">%1$d saved</item>

@@ -17,15 +17,15 @@
  <string name="testnotif_sent">Sent: die Uhr took it</string>
  <string name="testnotif_not_reached">Did not reach die Uhr: %1$s</string>
  <string name="testnotif_why_held">die Uhr did not take it in time</string>
- <string name="testnotif_why_write">the write to die Uhr failed</string>
+ <string name="testnotif_why_write">the write an die Uhr failed</string>
  <string name="testnotif_why_empty">nothing to send</string>
  <string name="testnotif_why_error">ein Fehler in der App</string>
  <string name="testnotif_not_connected">Keine Uhr verbunden</string>
- <string name="testnotif_not_supported">Diese Uhr can\'t show notifications from das Telefon</string>
- <string name="testnotif_note">Sent to die Uhr like a notification from dein Telefon. A long text is shortened on die Uhr.</string>
+ <string name="testnotif_not_supported">Diese Uhr can\'t show notifications vom Telefon</string>
+ <string name="testnotif_note">Sent an die Uhr like a notification from dein Telefon. A long text is shortened auf der Uhr.</string>
  <string name="testnotif_default_title">Test</string>
  <string name="testnotif_default_text">A test notification from the app.</string>
  <string name="testnotif_default_short">Test</string>
  <string name="testnotif_page">Send a test notification</string>
- <string name="testnotif_page_sub">Try a notification on die Uhr</string>
+ <string name="testnotif_page_sub">Try a notification auf der Uhr</string>
 </resources>

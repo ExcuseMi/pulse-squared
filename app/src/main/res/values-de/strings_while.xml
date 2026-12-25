@@ -21,7 +21,7 @@
  <string name="wr_last">Zuletzt: %1$s</string>
  <string name="wr_last_what">%1$s: %2$s</string>
  <string name="wr_last_some">Settings changed</string>
- <string name="wr_other_setting">Another setting</string>
+ <string name="wr_other_setting">Weitere Einstellung</string>
  <string name="wr_other_value">another value</string>
  <string name="wr_hint_always">A rule without a condition changes nothing. For always: set it under Otherwise.</string>
  <string name="wr_hint_same">“%1$s” sets the same as Otherwise: it changes nothing.</string>
@@ -58,7 +58,7 @@
  <string name="wr_this_routine">This routine</string>
  <string name="wr_rule_when">Wenn</string>
  <string name="wr_rule_then">Then</string>
- <string name="wr_rule_more">Another setting</string>
+ <string name="wr_rule_more">Weitere Einstellung</string>
  <string name="wr_rule_remove">Diese Regel entfernen</string>
  <string name="choice_not_between">Not between %1$d and %2$d: pick another value.</string>
  <string name="choice_not_offered">Not one of the choices: pick another value.</string>

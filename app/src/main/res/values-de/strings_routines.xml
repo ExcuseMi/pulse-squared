@@ -10,7 +10,7 @@
  <string name="rt_my_routines">My routines</string>
  <string name="rt_routines_none">When this happens, do that</string>
  <string name="rt_paused_night_short">Night pause: changes to the light, signal and heart rate wait for the morning.</string>
- <string name="rt_paused_night">During your sleep recording hours, changes to the light, signal and heart rate wait for the morning: they go to die Uhr once last night\'s sleep is read. The hours are on the Sleep page.</string>
+ <string name="rt_paused_night">During your sleep recording hours, changes to the light, signal and heart rate wait for the morning: they go an die Uhr once last night\'s sleep is read. The hours are on the Sleep page.</string>
  <string name="rt_places">Places and phone</string>
  <string name="rt_connections">Connections</string>
  <string name="rt_connections_note">What the app talks to. Each one is off until you turn it on.</string>

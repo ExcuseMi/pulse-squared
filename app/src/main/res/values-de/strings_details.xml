@@ -35,7 +35,7 @@
  <string name="detail_use_routes">workout routes (where you went)</string>
  <string name="detail_use_workout_location">location during workouts</string>
  <string name="detail_use_food">food entries from plugins</string>
- <string name="detail_control_notifications">show notifications on die Uhr</string>
+ <string name="detail_control_notifications">show notifications auf der Uhr</string>
  <string name="detail_control_watch_settings">change watch settings</string>
  <string name="detail_control_watch_face">change die Uhr face</string>
  <string name="detail_control_button">run on a press of die Uhr button</string>

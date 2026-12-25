@@ -17,13 +17,13 @@
  <string name="notify_event_ms_alert">Unknown alert</string>
  <string name="notify_group_training">Training</string>
  <string name="notify_group_watch">Uhr</string>
- <string name="notify_alert_both">Sound and vibration</string>
+ <string name="notify_alert_both">Ton und Vibration</string>
  <string name="notify_alert_vibration">Vibration only</string>
  <string name="notify_alert_sound">Sound only</string>
  <string name="notify_alert_off">Aus</string>
  <string name="notify_alert_sound_short">Ton</string>
  <string name="notify_alert_vibration_short">Vibration</string>
- <string name="notify_tile_title">Sound and vibration</string>
+ <string name="notify_tile_title">Ton und Vibration</string>
  <string name="notify_page_title">Watch sound and vibration</string>
  <string name="notify_page_sub">Watch sounds and quiet times</string>
  <string name="notify_group_alerts">Alerts</string>
@@ -38,9 +38,9 @@
  <string name="notify_how_notifications">Benachrichtigungen</string>
  <string name="notify_how_alerts_off">Watch alerts are off on Watch sound and vibration. Turn them on there to change these. Your choices are kept.</string>
  <string name="notify_how_note">The pattern sets how many times. This sets beep, vibration or both.</string>
- <string name="silent_mode_help">Silent mode on die Uhr (hold D for 3 seconds, an icon shows) overrides this: notifications only vibrate and the light stays off. The app can\'t see it.</string>
+ <string name="silent_mode_help">Silent mode auf der Uhr (hold D for 3 seconds, an icon shows) overrides this: notifications only vibrate and the light stays off. The app can\'t see it.</string>
  <string name="silent_mode_app">The app\'s own version, on a schedule: Vibrate only during Do Not Disturb, or the Watch sound routine.</string>
- <string name="silent_mode_no_vibration">Beep and vibration are both off for calls or notifications: die Uhr only lights up for them. With silent mode on die Uhr, not even that.</string>
+ <string name="silent_mode_no_vibration">Beep and vibration are both off for calls or notifications: die Uhr only lights up for them. With silent mode auf der Uhr, not even that.</string>
  <string name="silent_mode_test">Nothing beeped or lit up? Check die Uhr for the silent mode icon.</string>
  <string name="notify_how_note_sound">The pattern sets how many times. This sets whether die Uhr beeps.</string>
 </resources>

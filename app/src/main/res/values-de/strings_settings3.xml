@@ -2,7 +2,7 @@
 <resources>
  <!-- App settings: General, Days off, Your data, Connections, Plugins, About. -->
  <string name="settings_general">Allgemein</string>
- <string name="settings_units_sub">Distances in the app and on die Uhr</string>
+ <string name="settings_units_sub">Distances in the app and auf der Uhr</string>
  <string name="settings_temperature">Temperatur</string>
  <string name="settings_temperature_sub">Die Uhr\'s temperature and the weather in the app</string>
  <string name="temperature_celsius">°C</string>

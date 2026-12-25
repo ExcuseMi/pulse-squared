@@ -10,13 +10,13 @@
  <string name="sleep_score_label">score, of 100</string>
  <string name="sleep_older_nights_below">Tap a night below to see it.</string>
  <string name="sleep_picked_close">Schließen</string>
- <string name="sleep_no_night_since">No night from die Uhr since %1$s</string>
+ <string name="sleep_no_night_since">No night von der Uhr since %1$s</string>
  <string name="sleep_picked_night">%1$s, picked from history</string>
  <string name="sleep_back_to_last">Back to last night</string>
  <string name="sleep_last_night">Letzte Nacht</string>
- <string name="sleep_night_on_watch">Still on die Uhr</string>
- <string name="sleep_night_open_on_watch">Open Nightly Recharge on die Uhr to send it.</string>
- <string name="sleep_night_not_received">Not received from die Uhr</string>
+ <string name="sleep_night_on_watch">Still auf der Uhr</string>
+ <string name="sleep_night_open_on_watch">Open Nightly Recharge auf der Uhr to send it.</string>
+ <string name="sleep_night_not_received">Not received von der Uhr</string>
  <string name="sleep_heart_rate">Herzfrequenz</string>
  <string name="sleep_heart_average">Durchschnittliche Herzfrequenz</string>
  <string name="sleep_breathing_average">Average breathing</string>

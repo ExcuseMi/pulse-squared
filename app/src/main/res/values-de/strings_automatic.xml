@@ -13,7 +13,7 @@
  <string name="auto_not_automatic">set by hand</string>
  <string name="auto_nothing_yet">automatic, no face chosen yet</string>
  <string name="auto_not_checked">automatic, not checked yet</string>
- <string name="auto_not_read_yet">not read from die Uhr yet</string>
+ <string name="auto_not_read_yet">not read von der Uhr yet</string>
  <string name="auto_at_next_connection">%1$s at the next connection</string>
  <string name="auto_face_pinned">%1$s, pinned</string>
  <string name="auto_rule_holds">%1$s, the conditions are met</string>

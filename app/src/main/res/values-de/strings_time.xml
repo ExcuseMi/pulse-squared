@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <string name="time_last_sent_never">Not set yet</string>
- <string name="time_last_sent_phone">Set from das Telefon, %1$s</string>
+ <string name="time_last_sent_phone">Set vom Telefon, %1$s</string>
  <string name="time_last_sent_ntp">Set from internet time, %1$s</string>
  <string name="time_source">Time from</string>
  <string name="time_source_phone">Das Telefon</string>
@@ -22,6 +22,6 @@
  <string name="time_source_section">Where the time comes from</string>
  <string name="time_accuracy_section">Last set</string>
  <string name="time_accuracy_ntp">Set at %1$s from internet time</string>
- <string name="time_accuracy_phone">Set at %1$s from das Telefon\'s clock; how close depends on that clock</string>
+ <string name="time_accuracy_phone">Set at %1$s vom Telefon\'s clock; how close depends on that clock</string>
  <string name="time_accuracy_off">May be up to %1$s s off: a slow connection, or the time could not be sent on the second. The nächste Synchronisierung sets it again.</string>
 </resources>

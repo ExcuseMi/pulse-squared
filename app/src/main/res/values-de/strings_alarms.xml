@@ -5,15 +5,15 @@
  <string name="alarms_hourly">Stundensignal</string>
  <string name="alarms_hourly_sub">A beep every hour on the hour</string>
  <string name="alarms_phone">Telefon</string>
- <string name="alarms_copy">Copy to das Telefon\'s clock</string>
+ <string name="alarms_copy">Copy an das Telefon\'s clock</string>
  <string name="alarms_copy_sub">The alarms that are on, as phone alarms</string>
  <string name="alarms_daily_n">Alarm %1$d, daily</string>
  <string name="alarms_no_clock_app">No clock app on this phone took the alarm.</string>
  <string name="time_watch_error">Die Uhr did not answer.</string>
  <string name="alarms_connect">Verbinde die Uhr to read the alarms.</string>
- <string name="alarms_failed">The alarms could not be read from die Uhr.</string>
+ <string name="alarms_failed">The alarms could not be read von der Uhr.</string>
  <string name="alarms_days_off">Freie Tage</string>
- <string name="alarms_on_watch">Alarms stored on die Uhr</string>
+ <string name="alarms_on_watch">Alarms stored auf der Uhr</string>
  <string name="alarms_set_by_wakeup">Set by your wake-up alarm</string>
  <string name="alarms_on_watch_list">Daily alarms</string>
  <string name="alarms_timer_section">Timer</string>
@@ -23,9 +23,9 @@
  <string name="timer_wheel_minutes">Minuten</string>
  <string name="timer_wheel_seconds">Sekunden</string>
  <string name="timer_connect">Verbinde die Uhr to set the timer</string>
- <string name="timer_set_on_watch">Set on die Uhr: %1$s</string>
- <string name="timer_start_on_watch">Start it on die Uhr</string>
- <string name="device_timer_sub">%1$s, start it on die Uhr</string>
+ <string name="timer_set_on_watch">Set auf der Uhr: %1$s</string>
+ <string name="timer_start_on_watch">Start it auf der Uhr</string>
+ <string name="device_timer_sub">%1$s, start it auf der Uhr</string>
  <string name="alarms_on_watch_used">Used by your wake-up alarms</string>
  <string name="alarms_on_watch_sub">Smart-Alarm and daily alarms</string>
  <string name="alarms_slots_backup">1 used as a backup</string>
@@ -33,7 +33,7 @@
  <string name="alarms_slots_free">%1$d free</string>
  <string name="alarms_backup_for">Backup for your %1$s wake-up alarm: rings %2$d min later, unless you are already up</string>
  <string name="alarms_backup_waiting">Backup for your wake-up alarm: turned on the day before</string>
- <string name="alarms_not_read">Not read from die Uhr yet</string>
+ <string name="alarms_not_read">Not read von der Uhr yet</string>
  <string name="alarms_set_by_wakeup_show">Show</string>
  <string name="alarms_set_by_wakeup_hide">Ausblenden</string>
 </resources>

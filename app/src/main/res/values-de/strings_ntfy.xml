@@ -6,9 +6,9 @@
  <string name="ntfy_server_invalid">An https address such as https://ntfy.sh</string>
  <string name="ntfy_signin">Sign-in</string>
  <string name="ntfy_signin_none">None (public topic)</string>
- <string name="ntfy_signin_token">Access token</string>
+ <string name="ntfy_signin_token">Zugriffstoken</string>
  <string name="ntfy_signin_user">User and password</string>
- <string name="ntfy_token">Access token</string>
+ <string name="ntfy_token">Zugriffstoken</string>
  <string name="ntfy_user">User</string>
  <string name="ntfy_password">Password</string>
  <string name="ntfy_secret_set">Festlegen</string>

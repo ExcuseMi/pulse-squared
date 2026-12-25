@@ -23,14 +23,14 @@
  <string name="link_check_reconnect">Erneut verbinden</string>
  <string name="link_check_battery_title">Uhr-Akku low</string>
  <string name="link_check_battery_text">Die Uhr battery shows %1$s. If it runs out, your alarm at %2$s rings on das Telefon.</string>
- <string name="link_check_unwritten_title">Weckalarm not on die Uhr</string>
+ <string name="link_check_unwritten_title">Weckalarm not auf der Uhr</string>
  <string name="link_check_unwritten_text_phone">Die Uhr did not take your alarm at %1$s. Das Telefon rings it.</string>
- <string name="link_check_unwritten_text_watch">Die Uhr did not take your alarm at %1$s. It may not ring on die Uhr.</string>
+ <string name="link_check_unwritten_text_watch">Die Uhr did not take your alarm at %1$s. It may not ring auf der Uhr.</string>
  <string name="link_check_silence_title">Alarm won\'t be heard</string>
  <string name="link_check_silence_text">Phone on total silence and die Uhr isn\'t connected: your alarm at %1$s won\'t be heard.</string>
- <string name="connect_from_watch_channel">Connect from die Uhr</string>
- <string name="connect_from_watch_title">Connect once from die Uhr</string>
+ <string name="connect_from_watch_channel">Connect von der Uhr</string>
+ <string name="connect_from_watch_title">Connect once von der Uhr</string>
  <string name="connect_from_watch_text">Hold the lower-left button for 2 s, choose CONNECT with the lower-left button and press the upper-left button. After a new pairing die Uhr waits for this one time; after that it reconnects by itself.</string>
  <string name="connect_from_watch_still">Still not connecting?</string>
- <string name="connect_from_watch_fallback">Forget every CASIO entry in Android\'s Bluetooth settings, remove die Uhr in the app, clear the pairing on die Uhr (PAIRING, then UNPAIRING), pair again in the app and choose Same watch. When that first connection drops, connect once from die Uhr again.</string>
+ <string name="connect_from_watch_fallback">Forget every CASIO entry in Android\'s Bluetooth settings, remove die Uhr in the app, clear the pairing auf der Uhr (PAIRING, then UNPAIRING), pair again in the app and choose Same watch. When that first connection drops, connect once von der Uhr again.</string>
 </resources>

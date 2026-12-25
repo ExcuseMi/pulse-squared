@@ -6,7 +6,7 @@
  <string name="email_service">Service</string>
  <string name="email_service_other">Other (IMAP)</string>
  <string name="email_account_name">Name</string>
- <string name="email_account_name_sub">Shown as the app on die Uhr</string>
+ <string name="email_account_name_sub">Shown as the app auf der Uhr</string>
  <string name="email_server">Server</string>
  <string name="email_server_invalid">A host name such as imap.example.org</string>
  <string name="email_port">Port</string>

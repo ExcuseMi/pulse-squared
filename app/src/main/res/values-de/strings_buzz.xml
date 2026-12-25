@@ -20,10 +20,10 @@
  <string name="bz_dnd">During Do Not Disturb</string>
  <string name="bz_dnd_group">Nicht stören</string>
  <string name="bz_dnd_vibrate">Vibrate only during Do Not Disturb</string>
- <string name="bz_dnd_vibrate_line">Die Uhr does not beep while dein Telefon is on Do Not Disturb; after it, your sound is back</string>
+ <string name="bz_dnd_vibrate_line">Die Uhr does not beep while dein Telefon ist on Do Not Disturb; after it, your sound is back</string>
  <string name="bz_sent">Tell die Uhr when it is sent</string>
  <string name="bz_failed">Tell die Uhr when it is not sent</string>
- <string name="bz_try">Try on die Uhr</string>
+ <string name="bz_try">Try auf der Uhr</string>
  <string name="bz_try_away">Connect a watch to try it</string>
  <string name="bz_try_title">Alarmmuster</string>
  <string name="bz_none_tell">Do not tell</string>

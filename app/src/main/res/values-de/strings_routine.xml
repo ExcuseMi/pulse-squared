@@ -110,8 +110,8 @@
  <string name="rt_c_in_event_l_not">No timed event in {calendars} is going on now</string>
  <string name="rt_c_fact_not">not: %1$s</string>
 
- <string name="rt_s_message">Message on die Uhr</string>
- <string name="rt_s_forward">Show the notification on die Uhr</string>
+ <string name="rt_s_message">Message auf der Uhr</string>
+ <string name="rt_s_forward">Show the notification auf der Uhr</string>
 
  <string name="rt_p_calendars">Kalender</string>
  <string name="rt_p_before">How long before</string>

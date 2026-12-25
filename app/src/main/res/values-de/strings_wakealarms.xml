@@ -3,7 +3,7 @@
  <string name="wakealarm_title">Weckalarms</string>
  <string name="wakealarm_add">Add a wake-up alarm</string>
  <string name="wakealarm_none">Noch keine Weckalarme. Füge einen hinzu und die Uhr weckt dich.</string>
- <string name="wakealarm_not_written">Die Uhr\'s alarms were not updated. Warte auf die Uhr.</string>
+ <string name="wakealarm_not_written">Die Alarme der Uhr wurden nicht aktualisiert. Warte auf die Uhr.</string>
  <string name="wakealarm_appt_short">Appointment</string>
  <string name="wakealarm_next">Next: %1$s</string>
  <string name="wakealarm_next_none">No wake-up in the next two weeks</string>

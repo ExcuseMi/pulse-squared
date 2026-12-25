@@ -4,7 +4,7 @@
  <string name="wc_not_connected">Verbinde die Uhr to use these controls</string>
  <string name="wc_alarm_none">No alarm set</string>
  <string name="wc_alarm_wake">Weckalarm</string>
- <string name="wc_alarm_watch">Alarm on die Uhr</string>
+ <string name="wc_alarm_watch">Alarm auf der Uhr</string>
  <string name="wc_search_sub">Quick controls for die Uhr, from the top bar</string>
  <string name="wc_skip_today">Skip today</string>
  <string name="wc_skip_tomorrow">Skip tomorrow</string>

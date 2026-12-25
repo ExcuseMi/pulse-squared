@@ -55,8 +55,8 @@
  <string name="battery_soon_sub">Once per charge, when less than 2 days are left</string>
  <!-- The Battery page: the drain per day, kept for every day. -->
  <string name="battery_drain_title">Drain per day</string>
- <string name="battery_percent_about">about %1$d%%</string>
- <string name="battery_drain_about">about %1$d%%</string>
+ <string name="battery_percent_about">ca. %1$d%%</string>
+ <string name="battery_drain_about">ca. %1$d%%</string>
  <string name="battery_drain_under_one">under 1%%</string>
  <string name="battery_drain_line">%1$s per day</string>
  <string name="battery_drain_up">%1$s per day, up from %2$s last month</string>

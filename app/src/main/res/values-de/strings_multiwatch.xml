@@ -13,7 +13,7 @@
  </plurals>
  <string name="multi_plugin_watches">On for these watches</string>
  <string name="multi_plugin_watches_note">Each watch has its own copy of this connection: its own settings and data, and what it sends goes to that watch only.</string>
- <string name="multi_picker_title">Switch watch</string>
+ <string name="multi_picker_title">Uhr wechseln</string>
  <string name="multi_picker_shown">Shown now</string>
- <string name="multi_chip_open">Switch watch</string>
+ <string name="multi_chip_open">Uhr wechseln</string>
 </resources>

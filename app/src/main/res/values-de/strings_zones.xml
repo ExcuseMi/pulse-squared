@@ -10,8 +10,8 @@
  <string name="zones_method_reserve">Heart rate reserve (Karvonen)</string>
  <string name="zones_max">Maximale Herzfrequenz</string>
  <string name="zones_max_from_own">Your own number</string>
- <string name="zones_max_from_watch">From the profile on die Uhr</string>
- <string name="zones_max_from_age">220 minus your age (%1$d), from the birth date on die Uhr</string>
+ <string name="zones_max_from_watch">From the profile auf der Uhr</string>
+ <string name="zones_max_from_age">220 minus your age (%1$d), from the birth date auf der Uhr</string>
  <string name="zones_max_link">%1$s. Set in Profile and goals</string>
  <string name="zones_rest">Ruhepuls</string>
  <string name="zones_rest_note">The middle of your resting heart rate on recent days</string>

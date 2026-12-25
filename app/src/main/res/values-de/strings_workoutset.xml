@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="workoutset_waiting">Warte auf die Uhr... It is sending health data.</string>
- <string name="workoutset_order">Sports on die Uhr</string>
+ <string name="workoutset_waiting">Warte auf die Uhr... Sie sendet Gesundheitsdaten.</string>
+ <string name="workoutset_order">Sports auf der Uhr</string>
  <string name="workoutset_order_note">Tap a workout for its settings. Die Uhr lists them with the last used first.</string>
  <string name="workoutset_auto_sub">Auto lap, auto pause, heart rate and alerts</string>
  <string name="workoutset_one_sub">Heart rate and alerts</string>
@@ -9,7 +9,7 @@
  <string name="workoutset_auto">Lap and pause</string>
  <string name="workoutset_auto_pause">Auto pause</string>
  <string name="workoutset_phone_location">Use das Telefon\'s location</string>
- <string name="workoutset_phone_location_sub">Die Uhr gets distance from das Telefon\'s GPS when you run or walk</string>
+ <string name="workoutset_phone_location_sub">Die Uhr gets distance vom Telefon\'s GPS when you run or walk</string>
  <string name="workoutset_phone_location_allow">Allow location all the time</string>
  <string name="workoutset_phone_location_allow_sub">So die Uhr can start a run while the app is closed</string>
  <string name="phone_distance_channel">Watch workout GPS</string>
@@ -17,7 +17,7 @@
  <string name="phone_distance_power_saving">Power saving can stop the GPS while the screen is off</string>
  <string name="workoutset_heart_rate">Herzfrequenz</string>
  <string name="workoutset_zone_alert">Zone alert</string>
- <string name="workoutset_alerts">Training alerts</string>
+ <string name="workoutset_alerts">Trainingswarnungen</string>
  <string name="workoutset_distance_alert">Distance alert</string>
  <string name="workoutset_calories_alert">Calories alert</string>
  <string name="workoutset_down">Down</string>
@@ -25,7 +25,7 @@
  <string name="workoutset_list_unknown">The app cannot read diese Uhr\'s workout list yet. It will not be changed.</string>
  <string name="workoutset_activity_list">Workout list</string>
  <string name="workoutset_activity_order">Workout order</string>
- <string name="workoutset_keep_one">At least one workout must stay on die Uhr.</string>
+ <string name="workoutset_keep_one">At least one workout must stay auf der Uhr.</string>
  <string name="workoutset_activity_no_answer">Die Uhr did not answer for this workout.</string>
  <string name="sport_running">Laufen</string>
  <string name="sport_treadmill_running">Treadmill running</string>
@@ -55,7 +55,7 @@
  <string name="screen_item_split_time">Split time</string>
  <string name="screen_item_pace">Tempo</string>
  <string name="screen_item_lap_time">Lap time</string>
- <string name="screen_item_lap_distance">Lap distance</string>
+ <string name="screen_item_lap_distance">Rundendistanz</string>
  <string name="screen_item_lap_pace">Lap pace</string>
  <string name="screen_item_speed">Geschwindigkeit</string>
  <string name="screen_item_calories">Kalorien</string>
@@ -67,7 +67,7 @@
  <string name="screen_item_zone">Zone</string>
  <string name="screen_item_stride">Stride</string>
  <string name="workoutset_title">Set up workouts</string>
- <string name="workoutset_off_sub">Not on die Uhr</string>
+ <string name="workoutset_off_sub">Not auf der Uhr</string>
  <string name="alert_repeat_no_limit">No limit</string>
  <plurals name="alert_repeat_times">
  <item quantity="one">%1$d time</item>
@@ -75,12 +75,12 @@
  </plurals>
  <string name="workoutset_zone_n">Zone %1$d</string>
  <string name="workoutset_auto_lap">Auto lap</string>
- <string name="workoutset_lap_distance">Lap distance</string>
- <string name="workoutset_alerts_on">Training alerts</string>
+ <string name="workoutset_lap_distance">Rundendistanz</string>
+ <string name="workoutset_alerts_on">Trainingswarnungen</string>
  <string name="workoutset_alerts_on_sub">Die Uhr\'s on and off for all alerts below</string>
  <string name="workoutset_km">%1$s km</string>
  <string name="workoutset_interval">Intervall-Timer</string>
- <string name="workoutset_interval_repeat">Repeat</string>
+ <string name="workoutset_interval_repeat">Wiederholen</string>
  <string name="workoutset_interval_timer_n">Timer %1$d</string>
  <string name="workoutset_interval_minutes">Minuten</string>
  <string name="workoutset_interval_seconds">Sekunden</string>
@@ -110,5 +110,5 @@
  <string name="workoutset_distance">Distanz</string>
  <string name="workoutset_off">Aus</string>
  <string name="workoutset_time_every">Every %1$s, then %2$s</string>
- <string name="workoutset_time_alert_repeat">Repeat</string>
+ <string name="workoutset_time_alert_repeat">Wiederholen</string>
 </resources>

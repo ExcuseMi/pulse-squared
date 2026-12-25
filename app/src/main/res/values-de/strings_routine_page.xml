@@ -107,7 +107,7 @@
  <string name="rp_fix_pick">Auswählen</string>
  <string name="rp_fix_turn_on">Einschalten</string>
  <string name="rp_fix_plugins">Plugins</string>
- <string name="rp_broken_note">Doesn\'t work. Fix it here; once fixed it works again if it is on.</string>
+ <string name="rp_broken_note">Funktioniert nicht. Behebe das hier; nach der Korrektur funktioniert die Routine wieder, sofern sie eingeschaltet ist.</string>
  <string name="rp_unfinished_note">Um sie fertigzustellen, wähle aus, was unten markiert ist.</string>
  <string name="rp_access_note">Android gewährt dieser App keinen Benachrichtigungszugriff, daher erhält diese Routine keine Benachrichtigungen.</string>
  <string name="rp_access_row">Blockiert: Benachrichtigungszugriff ist aus</string>

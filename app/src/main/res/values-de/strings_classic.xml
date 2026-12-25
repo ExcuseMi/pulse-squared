@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <!-- When values were read from the watch. -->
- <string name="classic_work_next_sync">At die Uhr\'s nächste Synchronisierung</string>
- <string name="classic_read_at">Read at %1$s.</string>
- <string name="classic_read_at_next_sync">Read at %1$s. Changes reach die Uhr at its nächste Synchronisierung.</string>
+ <string name="classic_work_next_sync">Bei der nächsten Synchronisierung mit der Uhr</string>
+ <string name="classic_read_at">Um %1$s ausgelesen.</string>
+ <string name="classic_read_at_next_sync">Um %1$s ausgelesen. Änderungen erreichen die Uhr bei der nächsten Synchronisierung.</string>
 </resources>

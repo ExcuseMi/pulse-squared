@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="calrem_watch_in_min">in %1$d min</string>
- <string name="calrem_fact_in_event">In an event of %1$s</string>
+ <string name="calrem_watch_in_min">in %1$d Min.</string>
+ <string name="calrem_fact_in_event">Bei einem Termin von %1$s</string>
 </resources>

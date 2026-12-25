@@ -76,7 +76,7 @@
  <string name="wakeup_fade_seconds">%1$d s</string>
  <string name="wakeup_phone_after">Telefon klingelt nach</string>
  <string name="wakeup_phone_after_sub">Wie lange die Uhr zuerst vibriert</string>
- <string name="wakeup_phone_never">Never, only die Uhr</string>
+ <string name="wakeup_phone_never">Nie, nur die Uhr</string>
  <string name="wakeup_proof">Zum Stoppen des Alarms</string>
  <string name="wakeup_proof_steps">Gehen</string>
  <string name="wakeup_proof_upright">Telefon aufrecht und still, 10 s</string>

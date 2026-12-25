@@ -44,7 +44,7 @@
  <string name="catalog_set_wear_detection_title">Trageerkennung</string>
  <string name="catalog_set_wear_detection_subtitle">Die Rückseite der Uhr erkennt, wenn du sie trägst</string>
  <!-- Profile and goals > Units auf der Uhr (catalog texts). -->
- <string name="catalog_sec_health_units_title">Units auf der Uhr</string>
+ <string name="catalog_sec_health_units_title">Einheiten auf der Uhr</string>
  <string name="catalog_sec_health_units_note">Die App zeigt Energie in derselben Einheit an.</string>
  <string name="catalog_set_energy_unit_title">Energieeinheit</string>
  <string name="catalog_set_energy_unit_subtitle">Calories auf der Uhr</string>

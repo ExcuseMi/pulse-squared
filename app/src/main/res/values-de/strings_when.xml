@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="when_title">Automatically</string>
+ <string name="when_title">Automatisch</string>
  <string name="when_switch_step_reminder">Schritt-Erinnerung per Regel</string>
  <string name="when_about_step_reminder">Das Telefon schaltet die Schritt-Erinnerung ein und aus</string>
  <string name="when_switch_hourly_signal">Stundensignal per Regel</string>

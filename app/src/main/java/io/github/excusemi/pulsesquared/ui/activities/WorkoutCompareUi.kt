@@ -116,7 +116,7 @@ internal fun recordWord(kind: RecordKind): String = stringResource(when (kind) {
 internal fun recordMark(kinds: List<RecordKind>): String? {
     if (kinds.isEmpty()) return null
     val locale = LocalConfiguration.current.locales[0]
-    return kinds.mapIndexed { i, k -> recordWord(k).let { if (i == 0) it else it.lowercase(locale) } }.joinToString(", ")
+    return kinds.mapIndexed { i, k -> recordWord(k).let { if (i == 0) it else io.github.excusemi.pulsesquared.i18n.MidSentence.lower(it, locale) } }.joinToString(", ")
 }
 
 /** The one line under a list with bars: what they measure. */
@@ -144,9 +144,10 @@ internal fun WorkoutSortRow(sort: WorkoutSort, hasEffort: Boolean, onSort: (Work
     }
 }
 
-/** "3rd" in English, "3e" in Dutch. */
+/** "3rd" in English, "3e" in Dutch, "3." in German. */
 internal fun ordinal(n: Int, locale: Locale): String = when {
     locale.language == "nl" -> "${n}e"
+    locale.language == "de" -> "$n."
     n % 100 in 11..13 -> "${n}th"
     n % 10 == 1 -> "${n}st"
     n % 10 == 2 -> "${n}nd"
@@ -162,7 +163,7 @@ internal fun ordinal(n: Int, locale: Locale): String = when {
 internal fun WorkoutCompareCard(w: WorkoutRow, all: List<WorkoutRow>, miles: Boolean) {
     val c = WorkoutCompare.compare(w, all)
     val locale = LocalConfiguration.current.locales[0]
-    val sport = LibraryNames.sport(w.sport, w.sportName).lowercase(locale)
+    val sport = io.github.excusemi.pulsesquared.i18n.MidSentence.lower(LibraryNames.sport(w.sport, w.sportName), locale)
     SwCard(Modifier.testTag(WORKOUT_COMPARE_TAG)) {
         SectionLabel(stringResource(R.string.workout_compare_title, sport))
         if (c.needMore > 0) {

@@ -207,7 +207,7 @@ object RemoteState {
         out.add("lifeLogTriggers", part { io.github.excusemi.pulsesquared.ui.health.LifeLogTriggers.stateJson() })
         // The "When" rules per watch and feature: the rule, the value now and why.
         out.add("rules", part { io.github.excusemi.pulsesquared.conditions.WhenRunner.stateJson(app) })
-        // The value rules of the shown watch per feature: the rules, and which holds now and why (face, heart rate, light, sound).
+        // The value rules of the shown watch per feature: the rules, and which holds now and why (face, light, sound).
         out.add("valueRules", part {
             val c = io.github.excusemi.pulsesquared.conditions
                 .LiveConditions.now(app)
@@ -220,7 +220,6 @@ object RemoteState {
             JsonObject().apply {
                 addProperty("watch", watch)
                 add("face", runCatching { one(io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.rules(app, watch), io.github.excusemi.pulsesquared.autoface.AutoFaceRunner::faceName) }.getOrElse { JsonPrimitive(it.toString()) })
-                add("heartRate", runCatching { one(io.github.excusemi.pulsesquared.hrsensor.HrSensor.rules(app), io.github.excusemi.pulsesquared.hrsensor.HrSensor::valueName) }.getOrElse { JsonPrimitive(it.toString()) })
                 // Auto light is the While routine "Watch light" now: every routine of the watch, with what it holds and did.
                 add("routines", runCatching { io.github.excusemi.pulsesquared.routines.WhileRemote.json(app, watch) }.getOrElse { JsonPrimitive(it.toString()) })
                 add("sound", runCatching {

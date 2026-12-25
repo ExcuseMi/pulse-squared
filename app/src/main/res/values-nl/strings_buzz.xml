@@ -26,4 +26,6 @@
     <string name="bz_try_away">Verbind een horloge om het te proberen</string>
     <string name="bz_try_title">Meldingspatroon</string>
     <string name="bz_none_tell">Niet melden</string>
+    <string name="bz_app_name">Toon de app-naam</string>
+    <string name="bz_app_name_line">Chats beginnen ermee: “Signal: Anna”. Er passen ongeveer 15 tekens</string>
 </resources>

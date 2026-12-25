@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="workoutset_kept_during_workout">Während eines laufenden Workouts behält die Uhr diese Einstellungen bei; ändere sie danach.</string>
+ <!-- Power saving and battery optimisation during a phone GPS workout (GpsPower): asked once per workout. -->
+ <string name="gps_power_channel">GPS-Warnungen für Workouts</string>
+ <string name="gps_power_title">Energiesparen ist aktiviert</string>
+ <string name="gps_power_notification_title">Der Energiesparmodus schränkt das GPS während deines Workouts ein</string>
+ <string name="gps_power_text">Bei ausgeschaltetem Bildschirm kann das GPS während deines Workouts beendet werden.</string>
+ <string name="gps_optimised_title">Akkuoptimierung ist aktiviert</string>
+ <string name="gps_optimised_text">Android kann das GPS während deines Workouts beenden.</string>
+ <string name="gps_power_turn_off">Ausschalten</string>
+ <string name="gps_keep_running">GPS weiterlaufen lassen</string>
+ <string name="gps_power_not_now">Nicht jetzt</string>
+ <string name="gps_power_line">Energiesparen ist aktiviert: Bei ausgeschaltetem Bildschirm kann das GPS beendet werden.</string>
+ <string name="gps_location_notification_title">Das GPS des Telefons konnte für dein Workout nicht gestartet werden.</string>
+ <string name="gps_location_how">Wähle unter „Standort“ die Option „Immer zulassen“.</string>
+ <string name="gps_location_open">Einstellungen öffnen</string>
+</resources>

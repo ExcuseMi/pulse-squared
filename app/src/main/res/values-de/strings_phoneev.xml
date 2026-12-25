@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="phoneev_title">Orte und Telefon</string>
+ <string name="phoneev_sources">Was das Telefon meldet</string>
+ <string name="phoneev_sources_note">Alles hier ist aus, bis du es einschaltest. Ereignisse bleiben auf diesem Telefon; nur Plugins, denen du das Lesen der Aktivität erlaubt hast, sehen sie. Orte erscheinen dort nur mit Namen: keine Koordinaten in den Ereignissen.</string>
+ <string name="phoneev_driving">Fahren</string>
+ <string name="phoneev_driving_sub">Android Auto und Aktivitätserkennung: Fahren, Gehen, Stillstand</string>
+ <string name="phoneev_sleep">Schlaf</string>
+ <string name="phoneev_sleep_sub">Schlafend und wach laut Android-Schlaferkennung, mit dem Puls der Uhr, wenn er aktuell ist</string>
+ <string name="phoneev_home">Zuhause und Orte</string>
+ <string name="phoneev_home_sub">Ankunft und Verlassen von Zuhause und deinen Orten; nur auf diesem Telefon</string>
+ <string name="phoneev_dnd">Nicht stören</string>
+ <string name="phoneev_dnd_sub">Wenn „Nicht stören“ ein- oder ausgeschaltet wird</string>
+ <string name="phoneev_charging">Laden</string>
+ <string name="phoneev_charging_sub">Ladevorgang gestartet oder beendet; Akkustand in 10-Prozent-Schritten</string>
+ <string name="phoneev_off_activity">Aus: Die Berechtigung für körperliche Aktivität wurde in Android nicht erteilt</string>
+ <string name="phoneev_off_location">Aus: Die Berechtigung für den genauen Standort wurde in Android nicht erteilt</string>
+ <string name="phoneev_off_background">Aus: Für den Standortzugriff muss in den Android-Einstellungen „Immer zulassen“ ausgewählt sein</string>
+ <string name="phoneev_off_other">Aus: Eine Berechtigung wurde nicht erteilt</string>
+ <string name="phoneev_place_home">Zuhause</string>
+ <string name="phoneev_around">%1$d m Umkreis</string>
+ <string name="phoneev_add_area">Ort hinzufügen</string>
+ <string name="phoneev_add_area_sub">Name und Standort, zum Beispiel Arbeit oder Fitnessstudio</string>
+ <string name="phoneev_places">Orte</string>
+ <string name="phoneev_remove_q">%1$s entfernen?</string>
+ <string name="phoneev_remove">Entfernen</string>
+ <string name="phoneev_set_home">Zuhause festlegen</string>
+ <string name="phoneev_name">Name</string>
+ <string name="phoneev_address">Adresse</string>
+ <string name="phoneev_address_help">Leer: aktueller Standort des Telefons. Eine Adresse wird von Android ermittelt.</string>
+ <string name="phoneev_radius">Radius (m)</string>
+ <string name="phoneev_radius_range">%1$d bis %2$d m</string>
+ <string name="place_no_position">Der Standort des Telefons konnte nicht ermittelt werden: Versuche es draußen erneut oder gib eine Adresse ein.</string>
+ <string name="place_not_found">Kein Ort für „%1$s“ gefunden</string>
+ <string name="place_needs_name">Ein Ort benötigt einen Namen</string>
+ <string name="phoneev_purpose">Ermöglicht Routinen, auf dein Telefon zu reagieren: Fahren, Ankunft zu Hause, Laden. Nichts verlässt dein Telefon.</string>
+ <string name="place_map_hint">Ziehe die Karte, um den Ort zu verschieben. Innerhalb des Kreises giltst du als dort.</string>
+ <string name="place_radius">Radius</string>
+ <string name="place_here">Meinen aktuellen Standort verwenden</string>
+ <string name="place_here_sub">Setzt die Mitte auf den aktuellen Standort des Telefons</string>
+ <string name="place_find">Adresse suchen</string>
+ <string name="place_find_sub">Verschiebt die Mitte zu einer von Android ermittelten Adresse</string>
+ <string name="place_looking">Standort wird ermittelt…</string>
+ <string name="place_note">Der Ort bleibt auf diesem Telefon. Die Karte wird von OpenStreetMap geladen.</string>
+ <string name="place_radius_m">%1$d m</string>
+ <!-- A feature this version of the app does not have (sensing the build lacks). -->
+ <string name="phoneev_not_in_build">In dieser Version nicht verfügbar</string>
+ <string name="phoneev_driving_sub_auto">Android Auto: Fahren</string>
+ <string name="when_row_not_in_build">%1$s: in dieser Version nicht verfügbar</string>
+</resources>

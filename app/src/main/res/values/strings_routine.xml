@@ -16,6 +16,11 @@
     <string name="rt_t_disconnected_s">the watch loses its connection</string>
     <string name="rt_t_button">Watch button</string>
     <string name="rt_t_button_s">you briefly press the watch\'s lower-right button</string>
+    <string name="rt_t_button_about">PHONE FINDER on the watch starts it too</string>
+    <string name="device_button_nothing">Does nothing yet</string>
+    <string name="device_button_does">A press does: %1$s</string>
+    <string name="device_button_how">What a short press on the lower-right button does. PHONE FINDER on the watch does the same</string>
+    <string name="device_button_new_sub">Starts with the watch button; you pick what it does</string>
     <string name="rt_t_fell_asleep">Fell asleep</string>
     <string name="rt_t_fell_asleep_s">you fall asleep</string>
     <string name="rt_t_woke">Woke up</string>

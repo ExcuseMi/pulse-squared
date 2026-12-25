@@ -89,6 +89,47 @@ class GlanceTest {
         assertEquals("Mom: Dinner at 7?", out.title)
     }
 
+    @Test fun theAppNameComesBeforeAChatsPersonOrGroupOnlyWhenOn() {
+        val chat = phone(NotificationType.MESSAGE, "Signal", "Anna", "Dinner at 7?")
+        val anna = Who("Anna", false, null, "", named = true)
+        val off = Glance.phone(chat, anna, own)
+        val on = Glance.phone(chat, anna, own, appName = true)
+        assertEquals("Anna", off.app)
+        // Only the first line differs.
+        assertEquals(off.copy(app = "Signal: Anna"), on)
+        val group = Glance.phone(phone(NotificationType.MESSAGE, "Signal", "Family", "Dinner at 7?"), Who("Anna", true, "Family", "", named = true), own, appName = true)
+        assertEquals("Signal: Family", group.app)
+        assertEquals("Anna: Dinner at 7?", group.title)
+        // An app Android gives no message type, that names the person.
+        assertEquals("Chatty: Anna", Glance.phone(phone(NotificationType.GENERIC, "Chatty", "Anna", "Hi"), anna, own, appName = true).app)
+    }
+
+    @Test fun theAppNameIsNotSaidTwice() {
+        fun line1(app: String, title: String) = Glance.phone(phone(NotificationType.MESSAGE, app, title, "Hi"), Who(title, false, null, "", named = true), own, appName = true).app
+        assertEquals("Signal news", line1("Signal", "Signal news"))
+        assertEquals("Signal", line1("Signal", "Signal"))
+        assertEquals("a part of a word is not the name", "Ann: Anna", line1("Ann", "Anna"))
+        // A message that names no one shows its app already.
+        assertEquals("Signal", Glance.phone(phone(NotificationType.MESSAGE, "Signal", "", "Hi"), null, own, appName = true).app)
+    }
+
+    @Test fun callsMailEventsAndAppsThatNameNoOneKeepTheirFormWithTheAppName() {
+        val anna = Who("Anna", false, null, "", named = true)
+        for (t in listOf(NotificationType.PHONE_CALL, NotificationType.PHONE_CALL_URGENT, NotificationType.EMAIL, NotificationType.EMAIL_SMS, NotificationType.CALENDAR)) {
+            val n = phone(t, "Example", "Anna", "Hello there")
+            assertEquals("$t", Glance.phone(n, anna, own), Glance.phone(n, anna, own, appName = true))
+        }
+        val bank = phone(NotificationType.GENERIC, "Bank", "Payment received", "25.00")
+        assertEquals(Glance.phone(bank, null, own), Glance.phone(bank, null, own, appName = true))
+    }
+
+    @Test fun theAppNameAndALongNameAreCutOnWholeCharacters() {
+        val name = "é".repeat(30)
+        val line = Glance.phone(phone(NotificationType.MESSAGE, "Signal", name, "Hi"), Who(name, false, null, "", named = true), own, appName = true).app
+        assertEquals("Signal: " + "é".repeat(16), line)
+        assertEquals(Glance.LINE_BYTES, line.toByteArray().size)
+    }
+
     @Test fun phoneMailAppSenderFirst() {
         val n = phone(NotificationType.EMAIL_SMS, "Gmail", "Anna de Vries", "RE: Meeting moved to 15:00")
         val out = Glance.phone(n, Who("Anna de Vries", false, null, "", named = false), own)

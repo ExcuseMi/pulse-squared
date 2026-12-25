@@ -12,7 +12,6 @@ import io.github.excusemi.pulsesquared.conditions.Condition
 import io.github.excusemi.pulsesquared.conditions.Mode
 import io.github.excusemi.pulsesquared.conditions.Reason
 import io.github.excusemi.pulsesquared.conditions.ReasonKind
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -60,26 +59,8 @@ class AutomaticGroupUiTest {
         has("Face now: automatic, no face chosen yet")
     }
 
-    @Test fun theHeartRateSensorSaysItsValueAndWhy() {
-        show(
-            AutoRow(AutoKind.HEART_RATE, AutoStatus.Heart(HrSensor.Mode.AUTO, "activities", HrSensor.Why.DAY)),
-        )
-        has("Heart rate now: workouts only, because daytime")
-    }
-
-    @Test fun theHeartRateSensorBeforeTheNightAndAFixedChoice() {
-        show(AutoRow(AutoKind.HEART_RATE, AutoStatus.Heart(HrSensor.Mode.AUTO, "always", HrSensor.Why.BEFORE_NIGHT)))
-        has("Heart rate now: always on, because the sleep recording hours start soon")
-    }
-
-    @Test fun aFixedHeartRateChoiceIsThePersonsOwn() {
-        show(AutoRow(AutoKind.HEART_RATE, AutoStatus.Heart(HrSensor.Mode.OFF)))
-        has("Heart rate now: off, set by you")
-    }
-
-    @Test fun aHeartRateNotReadYetAndNotCheckedYet() {
-        show(AutoRow(AutoKind.HEART_RATE, AutoStatus.Heart(null)), AutoRow(AutoKind.STEP_REMINDER, AutoStatus.Rule(true)))
-        has("Heart rate now: not read from the watch yet")
+    @Test fun aRuleNotCheckedYet() {
+        show(AutoRow(AutoKind.STEP_REMINDER, AutoStatus.Rule(true)))
         has("Step reminder now: automatic, not checked yet")
     }
 

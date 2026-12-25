@@ -4,7 +4,6 @@ import io.github.excusemi.pulsesquared.search.searchTarget
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.foundation.layout.Box
@@ -44,24 +43,18 @@ class WatchSettingsLinks(
     val functions: () -> Unit = {},
     /** The World time page (home city and world cities); shown only for a watch with world cities. */
     val worldTime: () -> Unit = {},
-    /** The watch's tide settings (its ports): where a watch with a tide port takes its sunrise and sunset place. */
-    val tide: () -> Unit = {},
 )
 
-/** The sunrise and sunset place row of Time and button. */
-sealed interface AlmanacRow {
-    /** The watch takes the phone's place: the catalog's switch "Sunrise and sunset here". */
-    data object Phone : AlmanacRow
-    /** The watch takes the place of its tide port (the GBX-H5600): a link to its tide settings. */
-    data object TidePort : AlmanacRow
+/** The sunrise and sunset place row of Time and button: the catalog's switch "Sunrise and sunset here". */
+enum class AlmanacRow {
+    /** The watch takes the phone's place. */
+    PHONE,
+    /** As [PHONE], and on the watch it is chosen between that place and its tide port's (the GBX-H5600): the note says so. */
+    PHONE_OR_TIDE;
 
     companion object {
-        /** The row for the watch [watchName]: [phone] the watch takes the phone's place, [tide] it has a tide port; null: none. */
-        fun of(phone: Boolean, tide: Boolean): AlmanacRow? = when {
-            phone -> Phone
-            tide -> TidePort
-            else -> null
-        }
+        /** [phone]: the watch takes the phone's place, [tide]: it has a tide port; null: no row. */
+        fun of(phone: Boolean, tide: Boolean): AlmanacRow? = if (!phone) null else if (tide) PHONE_OR_TIDE else PHONE
     }
 }
 
@@ -168,22 +161,19 @@ fun WatchSettingsContent(
                     else -> worldTime
                 }, icon = Icons.Filled.Public, opens = true, onClick = links.worldTime, modifier = Modifier.testTag(WORLD_TIME_ROW_TAG).searchTarget("watchsettings/worldtime"))
             }) else null,
-            when (almanac) {
-                // The catalog's own row: its switch, its waiting and checking marks, its rules.
-                AlmanacRow.Phone -> SettingsCatalog.find(ALMANAC_SETTING)?.let { s -> {
-                    Box(Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac")) { io.github.excusemi.pulsesquared.ui.catalog.SettingRow(s, light, onChangeLight) }
-                } }
-                AlmanacRow.TidePort -> ({
-                    SwListRow(stringResource(R.string.watchsettings_almanac), subtitle = stringResource(R.string.watchsettings_almanac_tide), icon = Icons.Filled.WbTwilight,
-                        opens = true, onClick = links.tide, modifier = Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac"))
-                })
-                null -> null
-            },
+            // The catalog's own row: its switch, its waiting and checking marks, its rules.
+            if (almanac != null) SettingsCatalog.find(ALMANAC_SETTING)?.let { s -> {
+                Box(Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac")) { io.github.excusemi.pulsesquared.ui.catalog.SettingRow(s, light, onChangeLight) }
+            } } else null,
             functions?.let { f -> {
                 SwListRow(stringResource(R.string.watchmodes_title), subtitle = stringResource(R.string.watchmodes_row_sub), icon = Icons.Filled.ViewList,
                     opens = true, onClick = f, modifier = Modifier.testTag(FUNCTIONS_ROW_TAG).searchTarget("watchsettings/functions"))
             } },
-        ), note = stringResource(R.string.watchsettings_almanac_not_checked).takeIf { almanac == AlmanacRow.Phone })
+        ), note = when (almanac) {
+            AlmanacRow.PHONE -> stringResource(R.string.watchsettings_almanac_not_checked)
+            AlmanacRow.PHONE_OR_TIDE -> stringResource(R.string.watchsettings_almanac_not_checked) + " " + stringResource(R.string.watchsettings_almanac_choice)
+            null -> null
+        })
     }
 }
 

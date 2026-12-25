@@ -18,7 +18,7 @@ class MeasurementHintsTest {
 
     @Test fun aRequirementNotMetNamesItAndLinksItsSetting() {
         val h = MeasurementHints.hint("heart_rate", gbx, on + ("hr_measurement" to "off"))!!
-        assertEquals("Needs Heart rate measurement: Always or Only during workouts", h.text)
+        assertEquals("Needs Heart rate measurement: Always or Activity & night time", h.text)
         assertEquals("hr_measurement", h.setting)
     }
 

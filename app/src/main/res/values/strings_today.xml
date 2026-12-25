@@ -99,7 +99,6 @@
     <string name="today_day_description">Your day: %1$s active time. %2$s</string>
     <string name="today_dayline_desc_steps">%1$s steps, most in the hour from %2$s</string>
     <string name="today_dayline_desc_heart">%1$d to %2$d bpm</string>
-    <string name="today_hr_gap_auto">Automatic: heart rate at night and in workouts</string>
     <string name="today_hr_age_min">%1$d min ago</string>
     <string name="today_hr_age_under_min">under 1 min ago</string>
     <string name="today_trends">Trends</string>

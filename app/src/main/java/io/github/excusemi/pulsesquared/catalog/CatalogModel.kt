@@ -69,8 +69,8 @@ sealed interface Source {
 /**
  * A classic setting's field; [onOff] for a true on/off (the only kind a switch may show, [CatalogCheck]). [driverKey]:
  * the same setting on a watch with a data-file driver, read and written through the driver ([ClassicViaDriver]); none
- * where the catalog has a coded twin (auto light, light duration, time format, weekday language: a driver watch shows
- * the coded one) or no driver has it (button vibration).
+ * where the catalog has a coded twin (auto light, light duration, time format: a driver watch shows
+ * the coded one), or no row (the weekday language: no supported watch has it; the button vibration: no driver has it).
  */
 enum class ClassicField(val onOff: Boolean = false, val driverKey: Key<*>? = null) {
     LANGUAGE, TIME_FORMAT, DATE_FORMAT(driverKey = Keys.DATE_FORMAT), BUTTON_TONE(true, Keys.BUTTON_TONE), KEY_VIBRATION(true),

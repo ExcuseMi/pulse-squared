@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's languages for the system's per-app language setting (Android 13+); same list as AppLanguage. -->
+<!-- The app's languages: the only list, for the app's own choice (AppLanguage) and the system's per-app language setting (Android 13+). Each but English has its values-xx folders (AppLanguageTest). -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
     <locale android:name="nl" />
+    <locale android:name="de" />
 </locale-config>

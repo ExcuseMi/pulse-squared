@@ -156,8 +156,9 @@ fun summaryWords(): SummaryWords {
 @Composable
 fun whileSummary(r: WhileRoutine, places: List<Place> = emptyList()): String {
     // Day or night alone reads as a time of day ("on, long at night"), not "while night".
-    val atNight = stringResource(R.string.when_s_dark).lowercase()
-    val byDay = stringResource(R.string.when_s_not_dark).lowercase()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val atNight = io.github.excusemi.pulsesquared.i18n.MidSentence.lower(stringResource(R.string.when_s_dark), locale)
+    val byDay = io.github.excusemi.pulsesquared.i18n.MidSentence.lower(stringResource(R.string.when_s_not_dark), locale)
     fun sunOnly(rule: Rule): String? = (rule.groups.singleOrNull()?.singleOrNull() as? io.github.excusemi.pulsesquared.conditions.Condition.Dark)
         ?.takeIf { it.offsetMin == 0 }?.let { if (it.mode == io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN) atNight else byDay }
     val conds = r.cases.rules.map { it.rule }.distinct().associateWith { sunOnly(it) ?: lowerFirst(ruleSummary(it, places)) }

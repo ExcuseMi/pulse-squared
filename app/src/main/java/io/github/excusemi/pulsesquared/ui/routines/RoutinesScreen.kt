@@ -38,7 +38,7 @@ import kotlinx.coroutines.withContext
 class RoutinesLinks(
     /** The watch list: the watch choice at the top. */
     val watches: () -> Unit = {},
-    /** A feature the app changes by itself (the automatic face, the heart rate sensor): its setting's page. */
+    /** A feature the app changes by itself (the automatic face, the step reminder): its setting's page. */
     val auto: (AutoKind) -> Unit = {},
     /** The routines (When this happens, do that): their pages, Sent to the watch, a new one. */
     val rows: io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(),

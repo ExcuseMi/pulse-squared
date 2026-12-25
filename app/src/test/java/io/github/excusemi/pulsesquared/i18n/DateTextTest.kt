@@ -23,6 +23,11 @@ class DateTextTest {
         assertEquals("Sat, Dec 5", f(Locale.US, DateText.WEEKDAY_DAY_MONTH))
         assertEquals("za 5 dec", f(Locale.forLanguageTag("nl-NL"), DateText.WEEKDAY_DAY_MONTH).replace(".", ""))
         assertEquals("zaterdag 5 december", f(Locale.forLanguageTag("nl"), DateText.LONG_WEEKDAY_DAY_MONTH))
+        assertEquals("5. Dez.", f(Locale.GERMANY, DateText.DAY_MONTH))
+        assertEquals("Sa., 5. Dez.", f(Locale.GERMANY, DateText.WEEKDAY_DAY_MONTH))
+        assertEquals("Sa, 5. Dez", DateText.noDots(f(Locale.GERMANY, DateText.WEEKDAY_DAY_MONTH)))
+        assertEquals("za 5 dec", DateText.noDots("za 5 dec."))
+        assertEquals("Samstag, 5. Dezember", f(Locale.GERMANY, DateText.LONG_WEEKDAY_DAY_MONTH))
         assertEquals("5 Dec 2026", f(Locale.UK, DateText.DAY_MONTH_YEAR))
     }
 

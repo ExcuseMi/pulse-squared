@@ -122,7 +122,8 @@ class AlarmsScreenshotTest : ScreenshotTest() {
     @Test fun sideLight() = snap("alarms", false, before = toWatch, content = side)
     @Test fun sideDark() = snap("alarms", true, before = toWatch, content = side)
     @Test fun hrStepsLight() = snap("wakealarms_hr_steps", false) { AlarmsContent(ui.copy(hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.WORKOUTS)) }
-    @Test fun hrAlwaysDark() = snap("wakealarms_hr_auto", true) { AlarmsContent(ui.copy(hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.AUTO)) }
+    @Test fun hrOffLight() = snap("wakealarms_hr_off", false) { AlarmsContent(ui.copy(hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.OFF)) }
+    @Test fun hrAlwaysDark() = snap("wakealarms_hr_always", true) { AlarmsContent(ui.copy(hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.ALWAYS)) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun hrStepsDutch() = snap("wakealarms_hr_steps_nl", false) { AlarmsContent(ui.copy(hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.WORKOUTS)) }
     @Test fun sideFailedLight() = snap("alarms_smart_off_failed", false, before = toWatch, content = sideFailed)
     @Test fun watchPageLight() = snap("watch_alarms_page", false, content = watchPage)

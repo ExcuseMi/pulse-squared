@@ -140,7 +140,7 @@ object EventText {
     }
 
     /**
-     * Heart rate measurement changed on the watch: Heart rate sensor takes the matching fixed choice
+     * Heart rate measurement changed on the watch: Heart rate sensor takes the matching choice
      * ([io.github.excusemi.pulsesquared.hrsensor.HrSensor]), said after the change; "" for any other setting.
      */
     private fun sensorFollows(f: Map<String, EventField>, w: Words): String {
@@ -148,7 +148,7 @@ object EventText {
         val english = when (mode) {
             io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.ALWAYS -> "Always on"
             io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.OFF -> "Off"
-            else -> "Workouts only"
+            else -> "Activity & night time"
         }
         val label = w.t("catalog_opt_${io.github.excusemi.pulsesquared.hrsensor.HrSensor.SETTING_ID}_${mode.id}", english)
         return w.t("recent_hr_sensor_follows", ". Heart rate sensor: %1\$s", label)

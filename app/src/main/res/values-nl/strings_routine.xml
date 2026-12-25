@@ -15,6 +15,11 @@
     <string name="rt_t_disconnected_s">het horloge de verbinding verliest</string>
     <string name="rt_t_button">Horlogeknop</string>
     <string name="rt_t_button_s">je kort op de knop rechtsonder van het horloge drukt</string>
+    <string name="rt_t_button_about">PHONE FINDER op het horloge start dit ook</string>
+    <string name="device_button_nothing">Doet nog niets</string>
+    <string name="device_button_does">Een druk doet: %1$s</string>
+    <string name="device_button_how">Wat een korte druk op de knop rechtsonder doet. PHONE FINDER op het horloge doet hetzelfde</string>
+    <string name="device_button_new_sub">Start met de horlogeknop; jij kiest wat hij doet</string>
     <string name="rt_t_fell_asleep">In slaap gevallen</string>
     <string name="rt_t_fell_asleep_s">je in slaap valt</string>
     <string name="rt_t_woke">Wakker geworden</string>

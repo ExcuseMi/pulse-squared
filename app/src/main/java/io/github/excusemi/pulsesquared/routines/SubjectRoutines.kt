@@ -14,7 +14,7 @@ import java.time.DayOfWeek
 
 /**
  * The hourly signal, the step reminder, the watch sound and the heart rate sensor as While routines, one per subject:
- * their ready-made routines. Pure.
+ * what each sets and the ready-made ones. Pure.
  */
 object SubjectRoutines {
     /** A subject: its routine's [id], the catalog settings it sets, and its label of before in the App log. */
@@ -34,20 +34,19 @@ object SubjectRoutines {
         Subject.HOURLY -> "Hourly signal ($watch)"
         Subject.STEP -> "Step reminder ($watch)"
         Subject.SOUND -> "Watch sound ($watch)"
-        Subject.HR -> "Heart rate sensor (auto)"
+        Subject.HR -> "Heart rate sensor"
     }
 
     // ---- Ready-made routines ----
 
-    /** The ready-made routines of the four subjects, in their order per subject (a case of an earlier one goes above). */
+    /** The ready-made routines of the subjects (none for the heart rate sensor), in their order per subject (a case of an earlier one goes above). */
     enum class Template(val key: String, val subject: Subject) {
         HOURLY_OFF_ASLEEP("hourly_off_asleep", Subject.HOURLY),
         HOURLY_DAYTIME("hourly_daytime", Subject.HOURLY),
         STEP_WORK_HOURS("step_work_hours", Subject.STEP),
         STEP_DAYTIME("step_daytime", Subject.STEP),
         SOUND_QUIET_DND("sound_quiet_dnd", Subject.SOUND),
-        SOUND_QUIET_ASLEEP("sound_quiet_asleep", Subject.SOUND),
-        HR_NIGHT("hr_night", Subject.HR);
+        SOUND_QUIET_ASLEEP("sound_quiet_asleep", Subject.SOUND);
 
         companion object {
             fun of(key: String): Template? = entries.firstOrNull { it.key == key }
@@ -67,12 +66,11 @@ object SubjectRoutines {
         Template.STEP_DAYTIME -> listOf(ValueRule(mapOf("step_reminder" to "on"), DAYTIME))
         Template.SOUND_QUIET_DND -> listOf(ValueRule(QUIET, Rule(listOf(Condition.Dnd()))))
         Template.SOUND_QUIET_ASLEEP -> listOf(ValueRule(QUIET, ASLEEP))
-        Template.HR_NIGHT -> HrSensor.DEFAULT_RULES.rules.map { ValueRule(mapOf(HrSensor.KEY to it.value), it.rule) }
     }
 
     /**
      * A new routine's Otherwise for [t]: the opposite of its case where that is plain (off outside the hours, on while
-     * awake, workouts only by day), else the watch's values [now] (the sound and vibration on when not read).
+     * awake), else the watch's values [now] (the sound and vibration on when not read).
      */
     fun otherwise(t: Template, now: Map<String, String>): Map<String, String> = when (t) {
         // "Only while awake": on the rest of the time.
@@ -81,7 +79,6 @@ object SubjectRoutines {
         Template.STEP_WORK_HOURS, Template.STEP_DAYTIME -> mapOf("step_reminder" to "off")
         Template.SOUND_QUIET_DND, Template.SOUND_QUIET_ASLEEP ->
             WatchSound.SETTINGS.associateWith { s -> now[s]?.takeIf { it.isNotEmpty() && it != WatchSound.OFF } ?: "on" }
-        Template.HR_NIGHT -> mapOf(HrSensor.KEY to HrSensor.DEFAULT_RULES.otherwise)
     }
 
     /** The routine that sets [s] on this watch: ours, else one that is on and sets its first setting, else any that does. */

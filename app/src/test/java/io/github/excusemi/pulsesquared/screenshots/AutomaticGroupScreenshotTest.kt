@@ -9,7 +9,6 @@ import io.github.excusemi.pulsesquared.conditions.Condition
 import io.github.excusemi.pulsesquared.conditions.Mode
 import io.github.excusemi.pulsesquared.conditions.Reason
 import io.github.excusemi.pulsesquared.conditions.ReasonKind
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.ui.device.AUTOMATIC_GROUP_TAG
 import io.github.excusemi.pulsesquared.ui.device.AutoKind
 import io.github.excusemi.pulsesquared.ui.device.AutoRow
@@ -20,11 +19,10 @@ import io.github.excusemi.pulsesquared.ui.device.DeviceUi
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-/** The Watch tab's Automatic group: the face asleep, heart rate by day, the step reminder off on a free day, the hourly signal on. */
+/** The Watch tab's Automatic group: the face asleep, the step reminder off on a free day, the hourly signal on. */
 class AutomaticGroupScreenshotTest : ScreenshotTest() {
     private val rows = listOf(
         AutoRow(AutoKind.FACE, AutoStatus.Face(true, AutoFaceChoice(Face(Face.TIME_ONLY), FaceReason.ASLEEP))),
-        AutoRow(AutoKind.HEART_RATE, AutoStatus.Heart(HrSensor.Mode.AUTO, "activities", HrSensor.Why.DAY)),
         AutoRow(AutoKind.STEP_REMINDER, AutoStatus.Rule(true, false, false, Reason(ReasonKind.NOT_MET, listOf(Condition.FreeDay(Mode.NOT_WHEN))))),
         AutoRow(AutoKind.HOURLY_SIGNAL, AutoStatus.Rule(true, true, true, Reason(ReasonKind.MET, listOf(Condition.Asleep(Mode.NOT_WHEN))))),
     )

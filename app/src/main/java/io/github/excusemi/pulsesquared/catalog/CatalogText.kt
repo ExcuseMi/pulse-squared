@@ -25,9 +25,9 @@ object CatalogText {
 
     /**
      * Choice labels that stay as they are in every language: numbers with a unit, and names written in their own
-     * language (the weekday languages).
+     * language (the weekday languages of a watch without a driver).
      */
-    fun optionTranslated(s: CatalogSetting, value: Any): Boolean = value !is Number && s.id !in setOf("classic_language", "weekday_language")
+    fun optionTranslated(s: CatalogSetting, value: Any): Boolean = value !is Number && s.id != "classic_language"
 
     /** Units that read the same in every language. */
     val SAME_UNITS = setOf("cm", "kg", "bpm", "ms", "min", "%", "m", "°C", "kcal")

@@ -163,12 +163,12 @@ class HealthSignalsTest {
     @Test fun batteryLowOncePerDischarge() {
         var st = HealthState()
         val fired = mutableListOf<Int>()
-        for ((i, p) in listOf(40, 15, 14, 12, 20, 30, 26, 14).withIndex()) {
+        for ((i, p) in listOf(40, 15, 14, 12, 20, 30, 14, 36, 26, 14).withIndex()) {
             val r = HealthSignals.check(snap(battery = battery(p, now - 100_000L + i)), st)
             if (r.signals.isNotEmpty()) fired += p
             st = r.state
         }
-        // 15 tells, lower ones not, a charge to 30 (more than 10 above 15) re-arms, 14 tells again.
+        // 15 tells, lower ones not, 30 is no charge yet, 36 (more than 20 above 15) re-arms, 14 tells again.
         assertEquals(listOf(15, 14), fired)
         // The same reading looked at again tells nothing.
         val once = HealthSignals.check(snap(battery = battery(10, 1L)), HealthState())

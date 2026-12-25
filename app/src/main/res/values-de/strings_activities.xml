@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="activities_title">Workouts</string>
+ <string name="activities_no_workouts_yet">Noch keine Workouts. Auf der Uhr aufgezeichnete Workouts kommen bei jeder Synchronisierung an.</string>
+ <plurals name="activities_workouts_count">
+ <item quantity="one">%1$d Workout</item>
+ <item quantity="other">%1$d Workouts</item>
+ </plurals>
+ <string name="activities_time">Zeit</string>
+ <string name="activities_average">Durchschnitt</string>
+ <string name="activities_distance">Distanz</string>
+ <string name="activities_heart_rate">Herzfrequenz</string>
+ <string name="activities_pace">Tempo</string>
+ <string name="activities_speed">Geschwindigkeit</string>
+ <string name="activities_lap_details">Rundenwerte anzeigen</string>
+ <string name="activities_lap_lines">Die senkrechten Linien markieren das Ende jeder Runde.</string>
+ <string name="activities_pause_bands">Die hellen Bereiche markieren Pausen im Workout.</string>
+ <string name="activities_laps">Runden</string>
+ <string name="activities_minute_laps">Minutenrunden</string>
+ <string name="workout_values_may_be_off">Werte können abweichen: Wie die Uhr diese Sportart speichert, ist nicht bekannt.</string>
+ <string name="activities_lap_manual">%1$d manuell</string>
+ <string name="activities_live_title">Laufendes Workout</string>
+ <string name="activities_live_waiting">Warte auf GPS</string>
+ <string name="activities_live_paused">Pausiert</string>
+ <string name="activities_live_distance">Distanz</string>
+ <string name="activities_live_pace">Tempo</string>
+ <string name="activities_live_speed">Geschwindigkeit</string>
+ <string name="activities_live_info_title">Zum laufenden Workout</string>
+ <string name="activities_live_open">Laufendes Workout öffnen</string>
+ <string name="activities_live_info">Diese Werte werden vom Telefon gemessen, nicht von der Uhr. Die eigenen Werte der Uhr, etwa die Herzfrequenz, werden beim Speichern des Workouts übernommen.</string>
+ <string name="workout_export_gpx">GPX: Route mit Herzfrequenz</string>
+ <string name="workout_export_tcx">TCX: Runden und Herzfrequenz</string>
+ <string name="workout_export_fit">FIT: für Garmin Connect, Strava und andere</string>
+ <plurals name="workouts_selected">
+ <item quantity="one">%1$d ausgewählt</item>
+ <item quantity="other">%1$d ausgewählt</item>
+ </plurals>
+ <string name="workouts_select_not_saved">Noch nicht gespeicherte auswählen</string>
+ <string name="workouts_not_saved_for">Für %1$s noch nicht gespeichert</string>
+ <string name="workouts_close_selection">Schließen</string>
+ <string name="workouts_select_hint">Halte ein Workout lange gedrückt, um mehrere auszuwählen.</string>
+ <string name="workout_save_for_sub">FIT-Dateien im Download-Ordner, dann auf der Upload-Seite</string>
+ <string name="workout_saved_for">Für %1$s gespeichert</string>
+ <string name="workout_saved_for_both">Für %1$s und %2$s gespeichert</string>
+ <string name="workout_export_gpx_route_only">GPX ist nur für Workouts mit Route verfügbar.</string>
+ <string name="workout_strava_batch">Strava nimmt jeweils 25 Dateien an (15 ohne Abo).</string>
+ <plurals name="workout_saved_files">
+ <item quantity="one">%1$d Datei befindet sich in %2$s. Wähle sie auf der Upload-Seite von %3$s aus.</item>
+ <item quantity="other">%1$d Dateien befinden sich in %2$s. Wähle sie auf der Upload-Seite von %3$s aus.</item>
+ </plurals>
+ <string name="workout_save_failed_space">Die Dateien konnten nicht geschrieben werden: Der Speicher des Telefons ist voll.</string>
+ <string name="workout_save_failed_folder">Die Dateien konnten nicht in den Download-Ordner geschrieben werden.</string>
+ <string name="workout_save_failed_other">Die Dateien konnten nicht erstellt werden. Das App-Protokoll enthält Details.</string>
+ <string name="workout_share">Teilen</string>
+ <string name="workout_as_file">Als Datei</string>
+ <plurals name="activities_all_laps">
+ <item quantity="one">%1$d Runde</item>
+ <item quantity="other">Alle %1$d Runden</item>
+ </plurals>
+ <plurals name="activities_all_minute_laps">
+ <item quantity="one">%1$d Minutenrunde</item>
+ <item quantity="other">Alle %1$d Minutenrunden</item>
+ </plurals>
+ <string name="workout_more">Weitere Werte</string>
+ <string name="workout_from_watch">Von der Uhr</string>
+ <string name="workout_from_watch_about">Bedeutung dieser Werte</string>
+ <string name="activities_all">Alle Workouts</string>
+ <string name="activities_overview">Übersicht</string>
+ <string name="activities_last">Letztes Workout</string>
+ <string name="activities_earlier">Früher</string>
+ <string name="activities_month">Dieser Monat</string>
+ <string name="workouts_effort_load">Jeder Balken: kardiale Belastung im Vergleich zu deiner höchsten derselben Sportart.</string>
+ <string name="workouts_effort_kcal">Jeder Balken: Energie im Vergleich zu deinem höchsten Wert derselben Sportart.</string>
+ <string name="workouts_effort_time">Jeder Balken: Zeit im Vergleich zu deiner längsten derselben Sportart.</string>
+ <string name="workouts_sort_newest">Neueste zuerst</string>
+ <string name="workouts_sort_effort">Größte Belastung</string>
+ <string name="workouts_sort_longest">Längste</string>
+ <string name="workouts_sort_farthest">Weiteste</string>
+ <string name="workout_compare_title">Verglichen mit deinen anderen Workouts (%1$s)</string>
+ <plurals name="workout_compare_need_more">
+ <item quantity="one">Vergleicht, sobald es %1$d weiteres Workout dieser Sportart gibt.</item>
+ <item quantity="other">Vergleicht, sobald es %1$d weitere Workouts dieser Sportart gibt.</item>
+ </plurals>
+ <string name="workout_compare_longest_first">dein längstes von %1$d</string>
+ <string name="workout_compare_longest">dein %1$s längstes von %2$d</string>
+ <string name="workout_compare_farthest_first">dein weitestes von %1$d</string>
+ <string name="workout_compare_farthest">dein %1$s weitestes von %2$d</string>
+ <string name="workout_compare_faster">schneller als üblich</string>
+ <string name="workout_compare_slower">langsamer als üblich</string>
+ <string name="workout_compare_as_fast">so schnell wie üblich</string>
+ <string name="workout_compare_heart">Durchschnittliche Herzfrequenz</string>
+ <string name="workout_compare_tick">Die Linie auf jedem Balken zeigt deinen üblichen Wert.</string>
+ <string name="workout_records_title">Rekorde pro Sportart</string>
+ <plurals name="workout_records_needs">
+ <item quantity="one">Rekorde werden angezeigt, sobald du %1$d Workout einer Sportart hast.</item>
+ <item quantity="other">Rekorde werden angezeigt, sobald du %1$d Workouts einer Sportart hast.</item>
+ </plurals>
+ <string name="workout_record_farthest">Weitestes</string>
+ <string name="workout_record_longest">Längstes</string>
+ <string name="workout_record_fastest">Schnellstes</string>
+</resources>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- While routines: watch settings kept a certain way. -->
+ <string name="wr_light_name">Uhrlicht</string>
+ <string name="wr_set_by">Von Routine %1$s</string>
+ <string name="wr_set_by_kept">Deine Einstellung gilt bis morgen, danach Routine %1$s</string>
+ <string name="wr_hand_title">Routine %1$s legt dies fest</string>
+ <string name="wr_hand_body">Möchtest du deine Änderung bis morgen beibehalten oder die Routine ausschalten? Diese Frage wird nur einmal gestellt.</string>
+ <string name="wr_hand_keep">Bis morgen beibehalten</string>
+ <string name="wr_hand_off">Routine ausschalten</string>
+ <string name="wr_recent_set">%1$s hat %2$s festgelegt</string>
+ <string name="wr_kind_while">Solange etwas zutrifft</string>
+ <string name="wr_case_more">%1$s und %2$d weitere</string>
+ <string name="wr_leave">Unverändert lassen</string>
+ <string name="wr_leave_row">%1$s unverändert lassen</string>
+ <string name="wr_now">Jetzt: %1$s</string>
+ <!-- After the values on the Now line when no rule holds and Otherwise is used: "Now: Light off (no rule holds)" -->
+ <string name="wr_now_no_rule">keine Regel trifft zu</string>
+ <string name="wr_now_off">Aus: Momentan ist nichts festgelegt</string>
+ <string name="wr_now_nothing">Legt momentan nichts fest</string>
+ <string name="wr_last">Zuletzt: %1$s</string>
+ <string name="wr_last_what">%1$s: %2$s</string>
+ <string name="wr_last_some">Einstellungen geändert</string>
+ <string name="wr_other_setting">Weitere Einstellung</string>
+ <string name="wr_other_value">anderer Wert</string>
+ <string name="wr_hint_always">Eine Regel ohne Bedingung ändert nichts. Für „Immer“ verwende „Andernfalls“.</string>
+ <string name="wr_hint_same">„%1$s“ legt dasselbe wie „Andernfalls“ fest und ändert daher nichts.</string>
+ <string name="wr_hint_never">„%1$s“ wird nie angewendet: „%2$s“ steht darüber und trifft gleichzeitig zu.</string>
+ <string name="wr_clash">%1$s legt %2$s bereits fest. Pro Einstellung ist nur eine Routine möglich; diese bleibt ausgeschaltet, bis sich das ändert.</string>
+ <string name="wr_pick_title">Welche Einstellungen festlegen?</string>
+ <string name="wr_often">Oft gemeinsam festgelegt: %1$s</string>
+ <string name="wr_owned">Festgelegt von %1$s</string>
+ <string name="wr_add_case_to">Fall zu %1$s hinzufügen</string>
+ <string name="wr_owned_body">%1$s legt dies bereits fest. Pro Einstellung ist nur eine Routine möglich: Füge stattdessen dort einen Fall hinzu.</string>
+ <string name="wr_while_join">%1$s (%2$s)</string>
+ <string name="wr_otherwise_join">andernfalls %1$s</string>
+ <string name="wr_otherwise_left">andernfalls unverändert lassen</string>
+ <plurals name="wr_more_cases">
+ <item quantity="one">1 weiterer Fall</item>
+ <item quantity="other">%1$d weitere Fälle</item>
+ </plurals>
+ <string name="wr_word_light">Licht</string>
+ <string name="wr_on">ein</string>
+ <string name="wr_off">aus</string>
+ <string name="wr_let_routine">Von einer Routine festlegen lassen</string>
+ <string name="wr_name">Name</string>
+ <string name="wr_pick_value">Wert auswählen</string>
+ <string name="wr_face_name">Zifferblatt</string>
+ <string name="wr_word_face">Zifferblatt</string>
+ <string name="wr_no_condition">Noch keine Bedingung</string>
+ <string name="wr_hourly_name">Stundensignal</string>
+ <string name="wr_step_name">Schritterinnerung</string>
+ <string name="wr_sound_name">Uhrton</string>
+ <string name="wr_hr_name">Herzfrequenzsensor</string>
+ <string name="wr_routine_button">Routinen für diese Einstellung</string>
+ <string name="wr_rule_add">Regel hinzufügen</string>
+ <string name="wr_rules_order">Es gilt die erste zutreffende Regel. Ziehe eine Regel am Anfasser, um die Reihenfolge zu ändern.</string>
+ <string name="wr_this_routine">Diese Routine</string>
+ <string name="wr_rule_when">Wenn</string>
+ <string name="wr_rule_then">Dann</string>
+ <string name="wr_rule_more">Weitere Einstellung</string>
+ <string name="wr_rule_remove">Diese Regel entfernen</string>
+ <string name="choice_not_between">Nicht zwischen %1$d und %2$d: Wähle einen anderen Wert.</string>
+ <string name="choice_not_offered">Keiner der angebotenen Werte: Wähle einen anderen Wert.</string>
+ <string name="wr_rule_empty">Noch keine Bedingung: Diese Regel bewirkt noch nichts</string>
+ <string name="wr_rule_remove_ask">Diese Regel entfernen?</string>
+ <string name="wr_rule_remove_body">Die zugehörigen Bedingungen und Werte werden ebenfalls entfernt.</string>
+</resources>

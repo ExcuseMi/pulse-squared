@@ -90,6 +90,19 @@ Android refuses an update that is signed with another key, also through Obtainiu
   App settings > About installs it with one tap. The first time, Android asks once to allow Pulse Squared to install
   apps ("Install unknown apps"): allow it. The foss version has no updater of its own.
 
+## From a testing build to stable
+Your data, settings and watch pairing stay. Log sharing and remote help are not in stable, and updates then come from
+the stable releases. This only works when the newest stable release has the same version number as your testing build or
+a higher one: Android refuses an older app over a newer one.
+
+- With the button: App settings > About > Switch to stable, in testing builds that have it. The app says what will
+  happen, downloads the standard APK, checks it and hands it to Android to install.
+- By hand: download `pulse-squared-<version>.apk` (not the pre-release `testing`) as in
+  [route 2](#route-2-download-the-apk) and install it over the testing build.
+
+Never uninstall the testing build first: that deletes your data. If the stable release is still older, keep the testing
+build and wait for the next stable one.
+
 ## Add your watch
 1. In Pulse Squared tap "How to put the watch in pairing mode". The app shows the steps for the GBX-H5600. For
    another model, enter the 4-digit module number from the back of the watch and tap "Open the manual" for Casio's

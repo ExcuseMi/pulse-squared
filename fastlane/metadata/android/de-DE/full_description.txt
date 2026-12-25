@@ -1,0 +1,43 @@
+Pulse Squared ist eine Android-App für G-Shock-H5600-Uhren (DW-H5600, GBX-H5600, GM-H5600). Sie liest Gesundheitsdaten von der Uhr, richtet die Uhr ein und ändert ihre Einstellungen automatisch im Tagesverlauf. Andere Modelle werden abgelehnt. Nicht mit Casio verbunden.
+
+Noch in der Testphase: Dinge können zwischen Versionen kaputtgehen oder sich ändern.
+
+<b>Heute</b>
+<ul>
+<li>Schritte, Energie, aktive Zeit, Stockwerke, Herzfrequenz aktuell und in Ruhe, Blutsauerstoff, Atmung</li>
+<li>Trends pro Woche, Monat, 3 Monate und Jahr; kardiale Belastung; morgendliche Bereitschaft</li>
+</ul>
+
+<b>Workouts</b>
+<ul>
+<li>Von der Uhr gelesene Workouts mit Runden, Diagrammen, Rekorden und Herzfrequenzzonen</li>
+<li>Telefon-GPS während eines Workouts, Routenkarte (OpenStreetMap), Export als GPX, TCX, FIT oder CSV</li>
+<li>Workout-Einstellungen der Uhr pro Sportart, Intervalltimer</li>
+</ul>
+
+<b>Schlaf</b>
+<ul>
+<li>Nächte von der Uhr: Score, Phasen, Herzfrequenz und Herzfrequenzvariabilität</li>
+<li>Nächtliche Erholung, Schlafrhythmus, ein Weckalarm mit Zeitfenster</li>
+</ul>
+
+<b>Routinen</b>
+<ul>
+<li>Zifferblatt, Licht, Stundensignal, Schritterinnerung und mehr, je nach Zeit, Kalender, Zuhause oder Orten, „Nicht stören“ oder Wetter</li>
+<li>„Wenn dies passiert, dann das“-Routinen: Uhr vibrieren lassen, Nachricht an die Uhr senden, Telefon klingeln lassen, Home-Assistant- und Plugin-Aktionen</li>
+<li>Standardmäßig ist nichts Neues aktiviert</li>
+</ul>
+
+<b>Uhr</b>
+<ul>
+<li>Alarme, Weltzeit, Gezeiten, Kalendererinnerungen, Zifferblätter und Uhreinstellungen</li>
+<li>Mehrere Uhren gleichzeitig, jede mit eigenen Daten und Einstellungen</li>
+<li>Plugins, Home Assistant, MQTT, ntfy, Telegram, TRMNL</li>
+</ul>
+
+<b>Datenschutz</b>
+Keine Analysefunktionen, keine Absturzberichte, kein Konto. Gesundheitsdaten bleiben auf dem Telefon. Die App kontaktiert GitHub (Plugin-Liste, Prüfung auf neuere Uhrdefinitionen), Open-Meteo (Gezeiten, Surf und Wind, nur wenn aktiviert), OpenStreetMap (Routenkarten-Kacheln), Zeitserver für die Uhrzeit sowie nur die Dienste, die du selbst eingerichtet hast.
+
+Dieser Build enthält nur freie Software: keine Google-Play-Dienste und keinen integrierten Updater. Der Telefonstandort kommt direkt von Android; Fahren wird nur mit Android Auto erkannt, und die Schlaferkennung durch das Telefon ist in diesem Build nicht enthalten.
+
+Basiert auf Ivo Zivkovs GShockAPI. Apache License 2.0.

@@ -33,6 +33,8 @@ object Glance {
         val inMinutes: ((Int) -> String)? = null,
         /** An email: "Re:" and "Fwd:" off the subject. */
         val mail: Boolean = false,
+        /** A chat's app before the person or group on the first line ("Signal: Anna"). */
+        val appName: Boolean = false,
     )
 
     /** The frame's app field ([line1]), title field ([line2]) and text ([text], the detail view). */
@@ -96,7 +98,17 @@ object Glance {
         }
         val l1 = cut(line1, LINE_BYTES)
         val l2 = cut(line2, LINE_BYTES)
-        return Shown(l1, l2, once(detail.ifEmpty { title }, l1, l2, whole = l2 == line2))
+        val rest = once(detail.ifEmpty { title }, l1, l2, whole = l2 == line2)
+        // Only the first line gets the app: the rest is compared with the person or group alone, as without it.
+        val named = i.appName && i.kind == Kind.PHONE_PERSON && label != null && !names(label, sourceName)
+        return Shown(if (named) cut("$sourceName: $label", LINE_BYTES) else l1, l2, rest)
+    }
+
+    /** Whether [label] already has [app]'s name in it, as whole words (or [app] has none to show). */
+    private fun names(label: String, app: String): Boolean {
+        fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val a = words(app)
+        return a.isEmpty() || norm(label) == norm(app) || words(label).windowed(a.size).any { it == a }
     }
 
     /**
@@ -122,14 +134,19 @@ object Glance {
             .copy(id = n.id, alert = n.alert, key = n.key)
     }
 
-    /** A phone notification [n] (app, title, text as the phone has them) with who it is from ([who]). */
-    fun phone(n: AppNotification, who: Who?, ownNames: Collection<String> = emptyList()): AppNotification {
+    /**
+     * A phone notification [n] (app, title, text as the phone has them) with who it is from ([who]). [appName]: a chat's
+     * first line starts with its app ([PhoneNotificationSettings.showAppName]); a call, mail and an event keep theirs.
+     */
+    fun phone(n: AppNotification, who: Who?, ownNames: Collection<String> = emptyList(), appName: Boolean = false): AppNotification {
         // An app that names a person, or a chat, mail, call or calendar app: the person or event first, not the app.
         val person = who?.named == true || n.type != NotificationType.GENERIC
         return apply(n, Input(
             kind = if (person) Kind.PHONE_PERSON else Kind.PHONE, source = n.app, title = n.title, text = n.text,
             sender = who?.sender?.takeIf { who.named }, group = who?.conversation?.takeIf { who.group }, ownNames = ownNames,
             mail = n.type == NotificationType.EMAIL_SMS,
+            // A chat: a message app, or any other app that names the person.
+            appName = appName && (n.type == NotificationType.MESSAGE || n.type == NotificationType.GENERIC),
         ))
     }
 

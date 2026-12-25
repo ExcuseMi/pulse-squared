@@ -22,7 +22,7 @@ object AppSettingsSearch : SearchPage(Screens.Settings.route) {
             entry("settings/clock", c.s(R.string.settings_clock), c.s(R.string.settings_clock_sub), p, r,
                 words = listOf(c.s(R.string.language_automatic), c.s(R.string.clock_12h), c.s(R.string.clock_24h))),
             entry("settings/language", c.s(R.string.language), c.s(R.string.language_note), p, r,
-                words = io.github.excusemi.pulsesquared.i18n.AppLanguage.entries.map { c.s(it.nameRes) }),
+                words = listOf(c.s(R.string.language_automatic)) + io.github.excusemi.pulsesquared.i18n.AppLanguage.let { l -> l.tags(c.context).map { l.name(it) } }),
             entry("settings/days_off", c.s(R.string.freedays_title), null, c.appSettings(c.s(R.string.freedays_section)), r, icon = SearchIcon.PAGE),
             entry("settings/profile", c.catalog.title(health), c.catalog.subtitle(health), you, r, icon = SearchIcon.PAGE).takeIf { c.watch.caps.health },
             entry("settings/places", c.s(R.string.rt_places), null, c.appSettings(c.s(R.string.rt_group_uses)), r, icon = SearchIcon.PAGE),
@@ -104,6 +104,10 @@ object RoutinesTabSearch : SearchPage(Screens.Routines.route) {
             // Phone notifications on the watch are routines: the hit opens the Routines tab, where their idea is.
             entry("routines/phone_notifications", c.s(R.string.rt_sg_phone), c.s(R.string.rt_sg_phone_about), c.routines(), r, r, block = "routines/mine",
                 icon = SearchIcon.PAGE, words = listOf(c.s(R.string.rt_notifications))),
+        ) + listOfNotNull(
+            // Find my phone is a routine too: the first of the Ideas there.
+            entry("routines/find_phone", c.s(R.string.find_phone), c.s(R.string.rt_sg_find_phone_about), c.routines(c.s(R.string.rp_ideas)), r, r, block = "routines/mine",
+                icon = SearchIcon.ROUTINE, words = FIND_PHONE_WORDS).takeIf { c.watch.button },
         )
     }
 }
@@ -120,6 +124,8 @@ object BuzzPatternsSearch : SearchPage(Screens.BuzzPatterns.route) {
             entry("buzz/list", c.s(R.string.bz_list), c.s(R.string.bz_list_line), p, r),
             entry("buzz/dnd_vibrate", c.s(R.string.bz_dnd_vibrate), c.s(R.string.bz_dnd_vibrate_line), p + c.s(R.string.bz_dnd_group), r,
                 words = listOf(c.s(R.string.bz_dnd))),
+            entry("buzz/app_name", c.s(R.string.bz_app_name), c.s(R.string.bz_app_name_line), p + c.s(R.string.rp_g_phone), r,
+                words = listOf(c.s(R.string.notify_group_text))),
             // How the watch alerts for calls and notifications: the watch's own setting, on watches that show notifications.
             entry("buzz/watch_calls", c.s(R.string.notify_how_calls), c.s(R.string.notify_how_note), p + c.s(R.string.notify_group_how), r,
                 words = listOf(c.s(R.string.notify_alert_both), c.s(R.string.notify_alert_vibration), c.s(R.string.notify_alert_sound))).takeIf { c.watch.caps.notifications },
@@ -149,7 +155,6 @@ object ChangingSearch : SearchPage(Screens.Routines.route) {
         val caps = c.watch.caps
         return listOfNotNull(
             entry("changing/face", c.s(R.string.auto_face), null, p, r, Screens.Routines.route),
-            entry("changing/heart", c.s(R.string.auto_heart_rate), null, p, r, Screens.Routines.route).takeIf { caps.health },
             entry("changing/step", c.s(R.string.auto_step_reminder), null, p, r, Screens.Routines.route).takeIf { caps.health },
             entry("changing/hourly", c.s(R.string.auto_hourly_signal), null, p, r, Screens.Routines.route),
         )

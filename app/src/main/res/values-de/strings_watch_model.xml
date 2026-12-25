@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="model_pick_title">Welche %1$s hast du?</string>
+ <string name="model_pick_line">Die Uhr gibt nur ihre Modellfamilie an. Wähle dein Modell aus; es wird überall in der App angezeigt.</string>
+ <string name="model_not_listed">Nicht aufgeführt</string>
+ <string name="model_later">Später</string>
+ <string name="model_row">Modell</string>
+ <string name="model_row_pick">Genaues Modell auswählen</string>
+ <string name="model_picked">Ausgewählt</string>
+</resources>

@@ -19,4 +19,5 @@
     <string name="update_confirm_status">Update %1$s wacht op je bevestiging</string>
     <string name="update_confirm_title">Update %1$s: eenmaal bevestigen</string>
     <string name="update_confirm_text">Android vraagt deze installatie te bevestigen. Tik om te openen.</string>
+    <string name="update_chosen_not_installed">%1$s is niet geïnstalleerd. Je kunt het opnieuw kiezen.</string>
 </resources>

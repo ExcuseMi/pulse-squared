@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <plurals name="stats_trends_title">
+ <item quantity="one">Letzter %1$d Tag</item>
+ <item quantity="other">Letzte %1$d Tage</item>
+ </plurals>
+ <plurals name="stats_trends_note">
+ <item quantity="one">Durchschnitt des letzten vollen Tages im Vergleich zum Vortag. Heute wird nicht mitgezählt.</item>
+ <item quantity="other">Tagesdurchschnitt der letzten %1$d vollen Tage im Vergleich zu den %1$d Tagen davor. Heute wird nicht mitgezählt.</item>
+ </plurals>
+ <string name="stats_distance_per_day">Distanz pro Tag</string>
+ <string name="stats_active_per_day">Aktivzeit pro Tag</string>
+ <string name="stats_energy_per_day">Energie pro Tag (Ruheverbrauch eingeschlossen)</string>
+ <plurals name="stats_needs_days">
+ <item quantity="one">benötigt %1$d Tag</item>
+ <item quantity="other">benötigt %1$d Tage</item>
+ </plurals>
+ <string name="stats_change_same">unverändert</string>
+ <plurals name="stats_days">
+ <item quantity="one">%1$d Tag</item>
+ <item quantity="other">%1$d Tage</item>
+ </plurals>
+ <plurals name="stats_of_days">
+ <item quantity="one">%1$d von %2$d Tag</item>
+ <item quantity="other">%1$d von %2$d Tagen</item>
+ </plurals>
+ <string name="stats_load_title">Kardiale Belastung</string>
+ <string name="stats_load_chart">Kardiale Belastung: aktuell im Vergleich zum Üblichen</string>
+ <string name="stats_load_unit">Verhältnis</string>
+ <string name="stats_rhythm_title">Schlafrhythmus</string>
+ <string name="stats_rhythm_average">Ø Schlafdauer</string>
+ <string name="stats_rhythm_score">Durchschnittlicher Score</string>
+ <string name="stats_rhythm_bedtime">Übliche Schlafenszeit</string>
+ <string name="stats_rhythm_bedtime_spread">Bettzeit schwankt um</string>
+ <string name="stats_rhythm_wake">Übliches Aufwachen</string>
+ <string name="stats_rhythm_wake_spread">Aufwachen schwankt um</string>
+ <plurals name="stats_rhythm_note">
+ <item quantity="one">Aus %1$d Nacht. „Abweichung“ gibt an, wie weit eine Nacht im Durchschnitt von der üblichen Zeit abweicht. Verglichen wird mit den %2$d Nächten davor.</item>
+ <item quantity="other">Aus %1$d Nächten. „Abweichung“ gibt an, wie weit eine Nacht im Durchschnitt von der üblichen Zeit abweicht. Verglichen wird mit den %2$d Nächten davor.</item>
+ </plurals>
+ <string name="stats_rhythm_needs">Für diesen Zeitraum werden 5 Nächte benötigt.</string>
+ <string name="stats_workouts_recent">Letzte 30 Tage</string>
+ <string name="stats_workouts_before">Die 30 Tage davor</string>
+ <string name="stats_workouts_per_sport">Summen pro Sportart</string>
+ <string name="stats_range">%1$d bis %2$d bpm</string>
+ <string name="stats_range_top">%1$d bpm und höher</string>
+ <string name="stats_range_below">Unter %1$d bpm</string>
+ <string name="stats_zones_note">Dieselben Zonen wie auf der Seite „Herzfrequenzzonen“ (maximale Herzfrequenz %1$d bpm). Pausen werden nicht mitgezählt.</string>
+ <string name="stats_ranges_note">Pausen werden nicht mitgezählt.</string>
+ <string name="stats_lap_fastest">%1$s, am schnellsten</string>
+ <string name="detail_open">Verlauf öffnen</string>
+ <string name="detail_prev">Vorheriger Zeitraum</string>
+ <string name="detail_next">Nächster Zeitraum</string>
+ <string name="detail_from_to">%1$s bis %2$s</string>
+ <string name="detail_kept_from">Gespeichert ab %1$s: Frühere Tage bleiben auf diesem Telefon nicht erhalten.</string>
+ <string name="detail_per_day">Pro Tag</string>
+ <string name="detail_period_empty">Für diesen Zeitraum sind keine Daten gespeichert.</string>
+ <string name="detail_range_quarter">3 Monate</string>
+ <string name="detail_range_year">Jahr</string>
+ <string name="detail_range_custom">Zeitraum wählen</string>
+ <string name="detail_unit_bpm">bpm</string>
+ <string name="detail_unit_min">Min.</string>
+ <string name="stats_zone_short">Zone %1$d</string>
+ <string name="stats_zone_below_short">Unter Zone 1</string>
+</resources>

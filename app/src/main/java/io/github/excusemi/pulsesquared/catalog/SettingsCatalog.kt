@@ -3,7 +3,6 @@ package io.github.excusemi.pulsesquared.catalog
 import io.github.excusemi.pulsesquared.catalog.Capabilities.CODED_SETTINGS
 import io.github.excusemi.pulsesquared.catalog.Capabilities.TIDE_FACE
 import io.github.excusemi.pulsesquared.catalog.Capabilities.BEEP_STYLE
-import io.github.excusemi.pulsesquared.catalog.Capabilities.WEEKDAY_LANGUAGE
 import org.avmedia.gshockapi.io.NotificationSoundCodec
 import org.avmedia.gshockapi.io.PhysicalSettingsCodec
 import org.avmedia.gshockapi.io.SmartAlarmCodec
@@ -30,8 +29,6 @@ object SettingsCatalog {
         id: String, title: String, subtitle: String, control: Control, field: ClassicField, capability: String,
         rules: List<Rule> = emptyList(), unit: String? = null,
     ) = CatalogSetting(id, title, subtitle, control, Source.Classic(field), unit, capability = capability, rules = rules, driverKey = field.driverKey?.id)
-
-    private val WEEKDAY_LANGUAGES = listOf("english", "spanish", "french", "german", "italian", "russian")
 
     private fun choice(labels: List<String>) = Control.Choice(labels.map(::word), labels)
 
@@ -80,10 +77,6 @@ object SettingsCatalog {
                 classic("classic_language", "Day of the week", "Language of the weekday on the watch",
                     Control.Choice(listOf("English", "Spanish", "French", "German", "Italian", "Russian"), listOf("English", "Español", "Français", "Deutsch", "Italiano", "Русский")),
                     ClassicField.LANGUAGE, "locale.week_language"),
-                // The coded twin of a watch with a driver (the classic one has no driver key); the GBX-H5600 ignores it.
-                coded("weekday_language", "Day of the week", "Language of the weekday on the watch",
-                    Control.Choice(WEEKDAY_LANGUAGES, listOf("English", "Español", "Français", "Deutsch", "Italiano", "Русский")),
-                    rules = listOf(Rule(not(Cond.Capability(WEEKDAY_LANGUAGE)), Effect.HIDE))),
             )),
             Section("time", "Time", listOf(
                 classic("classic_time_adjustment", "Time adjustment", "The watch takes the phone's time once a day", Control.Switch,
@@ -94,7 +87,7 @@ object SettingsCatalog {
                 CatalogSetting("phone_adjustment_notify", "Tell me after an adjustment", "A phone notification after each time adjustment",
                     Control.Switch, Source.Phone(PhoneKey.TIME_ADJUSTMENT_NOTIFY), capability = "time_adjustment.supported",
                     driverKey = Keys.TIME_ADJUSTMENT.id),
-                // The H5600 family without a tide port: the phone's place for the sunrise and sunset, sent at each time sync. Off until switched on.
+                // The H5600 family: the phone's place for the sunrise and sunset, sent at each time sync. Off until switched on.
                 // Not on the catalog's cards: Watch settings shows its row under Time and button.
                 CatalogSetting("phone_almanac_location", "Sunrise and sunset here", "Sends the phone's place at each time sync, for sunrise and sunset on the watch",
                     Control.Switch, Source.Phone(PhoneKey.ALMANAC_LOCATION), capability = CODED_SETTINGS, driverKey = Keys.ALMANAC_LOCATION, onPage = false),
@@ -134,7 +127,7 @@ object SettingsCatalog {
             Section("heart", "Heart rate", listOf(
                 // Heart rate sensor sets it: no row of its own; plugins and Home Assistant read it.
                 coded("hr_measurement", "Heart rate measurement", "When the watch measures your heart rate",
-                    Control.Choice(listOf("off", "activities", "always"), listOf("Off", "Only during workouts", "Always")), onPage = false),
+                    Control.Choice(listOf("off", "activities", "always"), listOf("Off", "Activity & night time", "Always")), onPage = false),
                 coded("max_heart_rate", "Highest heart rate", "Top of your heart rate zones", Control.Number(PhysicalSettingsCodec.MAX_HR_RANGE), "bpm"),
                 coded("resting_heart_rate", "Resting heart rate", "Bottom of your heart rate zones", Control.Number(PhysicalSettingsCodec.RESTING_HR_RANGE), "bpm"),
                 coded("vo2max", "VO2max", "Your fitness, for training status", Control.Number(PhysicalSettingsCodec.VO2MAX_RANGE)),
@@ -144,9 +137,9 @@ object SettingsCatalog {
                 coded("vo2max_by_you", "VO2max set by hand", "Off: the watch measures it", Control.Switch, onPage = false),
                 coded("training_background", "Training background", "How much you train", choice(PhysicalSettingsCodec.TRAINING_BACKGROUNDS)),
                 // Sets heart rate measurement ([io.github.excusemi.pulsesquared.hrsensor.HrSensor]); last, so the routine that may set it
-                // ("Heart rate sensor", Automatic of before) follows it.
+                // follows it.
                 CatalogSetting("phone_hr_sensor", "Heart rate sensor", "When the watch measures your heart rate",
-                    Control.Choice(listOf("always", "workouts", "off"), listOf("Always on", "Workouts only", "Off")),
+                    Control.Choice(listOf("always", "workouts", "off"), listOf("Always on", "Activity & night time", "Off")),
                     Source.Phone(PhoneKey.HR_SENSOR), capability = CODED_SETTINGS, driverKey = Keys.HR_MEASUREMENT.id),
             )),
             Section("sleep", "Sleep", listOf(

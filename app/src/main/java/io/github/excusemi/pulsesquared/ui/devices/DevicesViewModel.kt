@@ -174,7 +174,9 @@ constructor(
         val steps = DevicesModel.countsSteps(name, io.github.excusemi.pulsesquared.watchvalues.ModelCaps.of(AppStores.watchStore(appContext), key))
         val today = if (!steps) null else HistoryDb.forWatch(appContext, key).dao().day(LocalDate.now().toString())
         WatchSummary(
-            battery = snapshot?.batteryLevel?.takeIf { it in 1..100 },
+            // The newest reading (every read is kept, [WatchBattery]); the stored first frame's before there is one.
+            battery = io.github.excusemi.pulsesquared.battery.WatchBattery.readings(appContext, key).lastOrNull()?.percent
+                ?: snapshot?.batteryLevel?.takeIf { it in 1..100 },
             lastSyncMs = listOfNotNull(lastSync, visit, snapshot?.savedAtMs?.takeIf { it > 0 }).maxOrNull(),
             stepsToday = today?.steps,
             countsSteps = steps,

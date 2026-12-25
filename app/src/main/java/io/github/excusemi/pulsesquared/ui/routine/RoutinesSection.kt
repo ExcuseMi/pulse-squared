@@ -207,7 +207,7 @@ const val UNSET = "…"
 
 /**
  * Every trigger as a pick: its name, "When" and its sentence with the defaults under it ([UNSET] where there is none),
- * by group; a time of day first, under Time and days.
+ * by group: the watch first (its button first of all), then a time of day under Time and days, then the groups in their order.
  */
 fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.catalog.triggers().map { t ->
     val time = t.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TIME_AT
@@ -215,7 +215,10 @@ fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.cat
     PickItem(t.key, t.name, say.text(R.string.rp_when).format(say.fill(Sentence.clause(t.sentence), t.params,
         io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)) + (t.about?.let { "\n$it" } ?: ""),
         group = if (time) TIME_GROUP else t.group.id, groupName = if (time) say.text(R.string.when_g_time) else say.group(t.group))
-}.sortedBy { groupRank(it.group) }
+}.sortedBy { startRank(it.group) }
+
+/** Where a group comes among the starts of a routine and the ideas: the watch (its button) first, then as [groupRank]. */
+fun startRank(id: String): Int = if (id == io.github.excusemi.pulsesquared.routine.model.Group.WATCH.id) Int.MIN_VALUE else groupRank(id)
 
 /** The pickers' own first groups (not a [io.github.excusemi.pulsesquared.routine.model.Group]): Time and days, You and the phone. */
 const val TIME_GROUP = "pick:time"
@@ -229,7 +232,7 @@ fun groupRank(id: String): Int = when (id) {
 }
 
 /**
- * Ready-made routines ([suggestions]) by group; one already taken says so. A tap makes it, off, and opens it. [title]:
+ * Ready-made routines ([suggestions]) by group, the watch first ([startRank]); one already taken says so. A tap makes it, off, and opens it. [title]:
  * "Ideas for routines", or on a plugin's page "What <plugin> can do for you".
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -246,7 +249,7 @@ fun SuggestionsSheet(title: String, suggestions: List<SuggestionDef>, taken: Set
 fun SuggestionsList(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit,
     plugins: (@Composable () -> Unit)? = null) {
     val made = stringResource(R.string.rp_idea_made)
-    val items = suggestions.sortedBy { it.group.ordinal }.map { s ->
+    val items = suggestions.sortedBy { startRank(it.group.id) }.map { s ->
         PickItem(s.key, s.title, if (s.key in taken) s.about + "\n" + made else s.about, group = s.group.id, groupName = say.group(s.group), adds = true)
     }
     PickerList(title, items, { item -> suggestions.firstOrNull { it.key == item.id }?.let(onPick) }, IDEAS_TAGS, startOpen = true,

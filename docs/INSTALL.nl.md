@@ -92,6 +92,19 @@ Android weigert een update die met een andere sleutel is ondertekend, ook via Ob
   App-instellingen > Over installeert die met één tik. De eerste keer vraagt Android één keer of Pulse Squared apps
   mag installeren ("Onbekende apps installeren"): sta dat toe. De foss-versie heeft geen eigen updater.
 
+## Van een testversie naar stabiel
+Je gegevens, instellingen en de koppeling met je horloge blijven. Logboek delen en hulp op afstand zitten niet in de
+stabiele versie, en updates komen daarna van de stabiele versies. Het kan alleen als de nieuwste stabiele versie hetzelfde
+versienummer heeft als je testversie of een hoger: Android weigert een oudere app over een nieuwere.
+
+- Met de knop: App-instellingen > Over > Overstappen op stabiel, in testversies die hem hebben. De app zegt wat er
+  gebeurt, downloadt de standaard-APK, controleert die en laat Android hem installeren.
+- Met de hand: download `pulse-squared-<versie>.apk` (niet de pre-release `testing`) zoals in route 2 en installeer die
+  over de testversie heen.
+
+Verwijder de testversie nooit eerst: dan ben je je gegevens kwijt. Is de stabiele versie nog ouder, houd dan de testversie
+en wacht op de volgende stabiele.
+
 ## Je horloge toevoegen
 1. Tik in Pulse Squared op "Hoe zet je het horloge in koppelmodus". De app toont de stappen voor de GBX-H5600. Voor
    een ander model vul je het 4-cijferige modulenummer van de achterkant van het horloge in en tik je op "Handleiding

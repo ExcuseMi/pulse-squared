@@ -56,9 +56,15 @@ object TestingSupport : SupportTools {
         return listOf(
             SearchEntry("troubleshooting/share_log", c.s(R.string.share_log_title), null, p, route, icon = SearchIcon.SETTING),
             SearchEntry("troubleshooting/share_data", c.s(R.string.share_data_title), null, p, route, icon = SearchIcon.SETTING),
+            // With the update rows of About.
+            SearchEntry(io.github.excusemi.pulsesquared.update.STABLE_ROW_KEY, c.s(R.string.stable_row), c.s(R.string.stable_row_sub),
+                c.appSettings(c.s(R.string.settings2_about), c.s(R.string.settings2_version)), io.github.excusemi.pulsesquared.Screens.About.route,
+                words = STABLE_WORDS, icon = SearchIcon.SETTING),
             SearchEntry("troubleshooting/remote", c.s(R.string.remote_help_title), null, p, route, icon = SearchIcon.SETTING),
         )
     }
+
+    private val STABLE_WORDS = listOf("stable", "leave testing", "stop testing", "stabiel", "stabiele versie", "testversie verlaten", "stabil", "stabile Version", "Testversion verlassen")
 
     override fun actorLabel(context: Context, actor: String): String? =
         if (actor == "Remote help") context.getString(R.string.remote_help_title) else null

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="night_window_span">%1$s bis %2$s</string>
+ <string name="night_refused">Während der Schlafaufzeichnungszeit %1$s nicht geändert: Das könnte die Schlafaufzeichnung dieser Nacht beeinträchtigen.</string>
+ <string name="night_note_hours">Schlafaufzeichnungszeit der Uhr: %1$s, festgelegt auf der Seite „Schlaf“.</string>
+ <string name="night_row_sensor">Eine Änderung wird morgens nach deinen Schlafaufzeichnungszeiten an die Uhr gesendet (%1$s, auf der Schlaf-Seite).</string>
+</resources>

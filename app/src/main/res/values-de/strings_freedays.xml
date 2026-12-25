@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="freedays_title">Wochenenden und Urlaub</string>
+ <string name="freedays_section">Freie Tage</string>
+ <string name="freedays_weekend">Wochenende</string>
+ <string name="freedays_window">%1$s %2$s bis %3$s %4$s</string>
+ <string name="freedays_weekend_line">Wochenende: %1$s</string>
+ <string name="freedays_tap_to_change">Zum Ändern tippen</string>
+ <string name="freedays_weekend_note">Pro Uhr festgelegt. Für den Smart-Alarm gilt ein Morgen als Wochenendmorgen, wenn der Wochenendzeitraum ihn vollständig abdeckt. Der Endtag des Zeitraums ist also ein Arbeitstag.</string>
+ <string name="freedays_follows">Orientiert sich an Wochenenden und Urlaub</string>
+ <string name="freedays_routines_sub">Bei der Bedingung „Freier Tag“: Kalendernachrichten zum Beispiel nur an Arbeitstagen.</string>
+ <string name="freedays_smart_sub">An freien Morgen gleich, aus oder zu einer anderen Zeit</string>
+ <string name="holiday_line_from">Urlaub vom %1$s bis %2$s</string>
+ <string name="holiday_line_from_open">Urlaub ab %1$s</string>
+</resources>

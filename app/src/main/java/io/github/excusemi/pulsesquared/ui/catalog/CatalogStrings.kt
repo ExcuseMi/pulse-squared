@@ -67,7 +67,7 @@ class CatalogStrings(private val context: Context) {
         val items = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find(FaceNames.ITEM)
         val word = faces?.let { option(it, face) } ?: face.toString()
         val itemWord = item?.let { i -> items?.let { option(it, i) } ?: i.toString() }
-        return FaceNames.name(face.toString(), word, listOfNotNull(itemWord), get(FaceNames.WITH_ITEMS_KEY, FaceNames.WITH_ITEMS))
+        return FaceNames.name(face.toString(), word, listOfNotNull(itemWord), get(FaceNames.WITH_ITEMS_KEY, FaceNames.WITH_ITEMS), context.resources.configuration.locales[0])
     }
 }
 

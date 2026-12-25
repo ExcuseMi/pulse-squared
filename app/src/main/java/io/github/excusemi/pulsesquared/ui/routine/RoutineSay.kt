@@ -26,7 +26,7 @@ sealed interface Piece {
 
 object Sentence {
     private val PLACE = Regex("""\{([a-z0-9_]{1,40})\}""")
-    private val LEAD = Regex("""^(if|when|als|wanneer)\s+""", RegexOption.IGNORE_CASE)
+    private val LEAD = Regex("""^(if|when|als|wanneer|wenn|falls)\s+""", RegexOption.IGNORE_CASE)
 
     fun pieces(s: String): List<Piece> {
         val out = mutableListOf<Piece>()
@@ -63,7 +63,7 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
         val clock = io.github.excusemi.pulsesquared.i18n.ClockText.time(t.hour, t.minute, hour24, locale)
         val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         return if (t.toLocalDate() == today) clock
-        else t.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale)) + " " + clock
+        else t.format(java.time.format.DateTimeFormatter.ofPattern(if (locale.language == "de") "EEE d. MMM" else "EEE d MMM", locale)) + " " + clock
     }
 
     /** "a or b or c" for several picks of one param: any of them. */
@@ -174,7 +174,7 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
     /** A problem of [r] in words. [providerName]: a provider's name by its id. */
     fun problem(r: Routine, p: Problem, catalog: RoutineCatalog, providerName: (String) -> String?): String {
         val spec = p.param?.let { RoutineEdit.spec(r, ArgPath(p.part, it), catalog) }
-        val label = spec?.label?.lowercase() ?: p.param.orEmpty()
+        val label = spec?.label?.let { io.github.excusemi.pulsesquared.i18n.MidSentence.lower(it, locale) } ?: p.param.orEmpty()
         val key = RoutineEdit.call(r, p.part)?.key.orEmpty()
         return when (p.kind) {
             ProblemKind.REF_GONE -> res.getString(R.string.rp_p_ref_gone, spec?.label ?: label, p.ref?.label.orEmpty())

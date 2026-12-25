@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="multi_role_always">Immer verbunden</string>
+ <string name="multi_role_when_asked">Verbindet sich, wenn die Uhr es anfordert</string>
+ <string name="multi_more_connected">+%1$d</string>
+ <string name="multi_features_title">Auf dieser Uhr</string>
+ <string name="multi_feature_insights">Einblicke</string>
+ <string name="multi_feature_buzz">Weckvibration</string>
+ <string name="multi_feature_evening">Abendliche Prüfung der Verbindung</string>
+ <plurals name="multi_others_spoken">
+ <item quantity="one">%1$d weitere Uhr verbunden</item>
+ <item quantity="other">%1$d weitere Uhren verbunden</item>
+ </plurals>
+ <string name="multi_plugin_watches">Für diese Uhren aktiviert</string>
+ <string name="multi_plugin_watches_note">Für jede Uhr gibt es eine eigene Kopie dieser Verbindung mit eigenen Einstellungen und Daten. Was sie sendet, geht nur an diese Uhr.</string>
+ <string name="multi_picker_title">Uhr wechseln</string>
+ <string name="multi_picker_shown">Jetzt angezeigt</string>
+ <string name="multi_chip_open">Uhr wechseln</string>
+</resources>

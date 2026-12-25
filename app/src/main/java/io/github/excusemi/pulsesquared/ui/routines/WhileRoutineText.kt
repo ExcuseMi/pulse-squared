@@ -111,12 +111,12 @@ object CaseNames {
     /** Without a measure: the longest name of all conditions, about two lines of a case's title on a 360 dp phone. */
     const val MAX = 44
 
-    fun name(groups: List<List<String>>, orJoin: String, fits: (String) -> Boolean = { it.length <= MAX }, more: (String, Int) -> String): String? {
+    fun name(groups: List<List<String>>, orJoin: String, locale: java.util.Locale = java.util.Locale.ENGLISH, fits: (String) -> Boolean = { it.length <= MAX }, more: (String, Int) -> String): String? {
         val g = groups.filter { it.isNotEmpty() }
         if (g.isEmpty()) return null
         val count = g.sumOf { it.size }
         val first = g[0][0].replaceFirstChar { it.uppercase() }
-        val all = g.mapIndexed { gi, conds -> conds.mapIndexed { ci, c -> if (gi == 0 && ci == 0) first else lowerFirst(c) }.joinToString(", ") }.joinToString(orJoin)
+        val all = g.mapIndexed { gi, conds -> conds.mapIndexed { ci, c -> if (gi == 0 && ci == 0) first else lowerFirst(c, locale) }.joinToString(", ") }.joinToString(orJoin)
         return if (count == 1 || fits(all)) all else more(first, count - 1)
     }
 }
@@ -139,7 +139,7 @@ private fun caseGroups(ui: WhileRoutineUi, i: Int): List<List<String>> = ui.rout
 @Composable
 fun autoCaseName(ui: WhileRoutineUi, i: Int): String {
     val res = androidx.compose.ui.platform.LocalContext.current.resources
-    return CaseNames.name(caseGroups(ui, i), stringResource(R.string.when_or_join)) { f, n -> res.getString(R.string.wr_case_more, f, n) }
+    return CaseNames.name(caseGroups(ui, i), stringResource(R.string.when_or_join), androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) { f, n -> res.getString(R.string.wr_case_more, f, n) }
         ?: stringResource(R.string.wr_no_condition)
 }
 
@@ -152,10 +152,11 @@ fun autoCaseName(ui: WhileRoutineUi, i: Int): String {
 fun caseTitles(ui: WhileRoutineUi, i: Int): Pair<String, String?> {
     ui.routine.cases.rules[i].name?.takeIf { it.isNotBlank() }?.let { return it to null }
     val res = androidx.compose.ui.platform.LocalContext.current.resources
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val groups = caseGroups(ui, i)
     val join = stringResource(R.string.when_or_join)
     val more = { f: String, n: Int -> res.getString(R.string.wr_case_more, f, n) }
-    val all = CaseNames.name(groups, join, fits = { true }, more) ?: return stringResource(R.string.wr_no_condition) to null
-    val short = CaseNames.name(groups, join, fits = { false }, more)
+    val all = CaseNames.name(groups, join, locale, fits = { true }, more) ?: return stringResource(R.string.wr_no_condition) to null
+    val short = CaseNames.name(groups, join, locale, fits = { false }, more)
     return all to short?.takeIf { it != all }
 }

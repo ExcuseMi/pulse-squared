@@ -32,8 +32,7 @@ class LcdKeptFollowTest {
     private val b = "AA:BB:CC:DD:EE:02"
     private val clock = Clock.fixed(Instant.parse("2026-12-18T10:30:00Z"), ZoneOffset.UTC)
 
-    @After fun close() { OpenedWatch.close(); LcdLanguage.read = saved }
-    private val saved = LcdLanguage.read
+    @After fun close() { OpenedWatch.close() }
 
     private class Mem : io.github.excusemi.pulsesquared.watch.KeyValueStore {
         val m = HashMap<String, String>()
@@ -70,23 +69,5 @@ class LcdKeptFollowTest {
         OpenedWatch.open(b)
         composeRule.waitUntil(5_000) { info?.alarm == false }
         assertEquals(false, info?.alarm)
-    }
-
-    /** A new weekday language shows on the next change of the kept values, not when the page is left. */
-    @Test fun theWeekdayLanguageFollows() {
-        var kept: String? = "FRENCH"
-        LcdLanguage.read = { kept }
-        var t: LcdTime? = null
-        composeRule.setContent {
-            CompositionLocalProvider(LocalLcdClock provides clock) { t = rememberLcdTime(ticking = false) }
-        }
-        composeRule.waitUntil(5_000) { t?.language == "FRENCH" }
-        kept = "GERMAN"
-        KeptChanges.changed()
-        composeRule.waitUntil(5_000) { t?.language == "GERMAN" }
-        OpenedWatch.open(b)
-        kept = null
-        KeptChanges.changed()
-        composeRule.waitUntil(5_000) { t?.language == null }
     }
 }

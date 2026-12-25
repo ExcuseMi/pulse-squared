@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="notify_event_call">Anruf</string>
+ <string name="notify_event_other">Andere Benachrichtigungen</string>
+ <string name="notify_event_training">Training, Trainingszustand und Zonenwarnungen</string>
+ <string name="notify_event_interval">Intervalltimer</string>
+ <string name="notify_event_step_reminder">Schritterinnerung</string>
+ <string name="notify_event_goal">Ziel erreicht</string>
+ <string name="notify_event_auto_lap">Automatische Runde</string>
+ <string name="notify_event_auto_pause">Automatische Pause</string>
+ <string name="notify_event_breathing">Messung abgeschlossen (Atmung, SpO₂, Stress)</string>
+ <string name="notify_event_timer_alarm">Timer und Alarm</string>
+ <string name="notify_event_barometer">Barometer</string>
+ <string name="notify_event_gps">GPS-Signal gefunden</string>
+ <string name="notify_event_low_battery">Akku schwach</string>
+ <string name="notify_event_log_full">Speicher voll</string>
+ <string name="notify_event_ms_alert">Unbekannter Hinweis</string>
+ <string name="notify_group_training">Training</string>
+ <string name="notify_group_watch">Uhr</string>
+ <string name="notify_alert_both">Ton und Vibration</string>
+ <string name="notify_alert_vibration">Nur Vibration</string>
+ <string name="notify_alert_sound">Nur Ton</string>
+ <string name="notify_alert_off">Aus</string>
+ <string name="notify_alert_sound_short">Ton</string>
+ <string name="notify_alert_vibration_short">Vibration</string>
+ <string name="notify_tile_title">Ton und Vibration</string>
+ <string name="notify_page_title">Ton und Vibration der Uhr</string>
+ <string name="notify_page_sub">Uhrtöne und Ruhezeiten</string>
+ <string name="notify_group_alerts">Hinweise</string>
+ <string name="notify_alerts_switch">Hinweise der Uhr</string>
+ <string name="notify_alerts_on_sub">Jedes Ereignis wird wie unten ausgewählt gemeldet.</string>
+ <string name="notify_alerts_off_sub">Kein Ton, keine Vibration. Deine Auswahl bleibt gespeichert.</string>
+ <string name="notify_group_quiet">Ruhezeiten</string>
+ <string name="notify_group_text">Benachrichtigungstext</string>
+ <string name="notify_group_other">Weitere Töne</string>
+ <string name="notify_group_how">So meldet sich die Uhr</string>
+ <string name="notify_how_calls">Anrufe</string>
+ <string name="notify_how_notifications">Benachrichtigungen</string>
+ <string name="notify_how_alerts_off">Die Hinweise der Uhr sind unter „Ton und Vibration der Uhr“ ausgeschaltet. Schalte sie dort ein, um diese Einstellungen zu ändern. Deine Auswahl bleibt gespeichert.</string>
+ <string name="notify_how_note">Das Muster legt fest, wie oft das Signal erfolgt. Hier wählst du Piepton, Vibration oder beides.</string>
+ <string name="silent_mode_help">Der Lautlosmodus der Uhr (D drei Sekunden gedrückt halten, bis ein Symbol erscheint) hat Vorrang: Benachrichtigungen lösen nur Vibration aus und das Licht bleibt aus. Die App kann diesen Modus nicht erkennen.</string>
+ <string name="silent_mode_app">Der eigene Lautlosmodus der App nach Zeitplan: nur Vibration bei „Nicht stören“ oder über die Routine „Uhrton“.</string>
+ <string name="silent_mode_no_vibration">Piepton und Vibration für Anrufe und Benachrichtigungen sind ausgeschaltet: Die Uhr leuchtet nur auf. Im Lautlosmodus der Uhr geschieht auch das nicht.</string>
+ <string name="silent_mode_test">Kein Piepton oder Licht? Prüfe, ob das Lautlosmodus-Symbol auf der Uhr angezeigt wird.</string>
+ <string name="notify_how_note_sound">Das Muster legt fest, wie oft das Signal erfolgt. Hier legst du fest, ob die Uhr piept.</string>
+</resources>

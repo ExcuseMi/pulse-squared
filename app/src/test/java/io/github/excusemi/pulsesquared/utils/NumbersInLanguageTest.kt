@@ -13,6 +13,7 @@ class NumbersInLanguageTest {
         assertEquals("6.420", TodayModel.steps(6420, nl))
         assertEquals("5,25 km", Distance.text(5.25, false, nl))
         assertEquals("12,5 km/u", Distance.speed(12.5, false, nl))
+        assertEquals("12,5 km/h", Distance.speed(12.5, false, java.util.Locale.GERMANY))
     }
 
     @Test fun englishNumbers() {

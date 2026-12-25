@@ -122,7 +122,7 @@ class ActionRunner @Inject constructor(
          * Devices card and the first frame of its screens); a sync visit keeps it the same way.
          */
         fun keepBattery(context: Context, address: String, level: Int, watchName: String) {
-            io.github.excusemi.pulsesquared.battery.WatchBattery.record(context, address, level, watchName)
+            io.github.excusemi.pulsesquared.battery.WatchBattery.recordAsked(context, address, level, watchName)
             val store = io.github.excusemi.pulsesquared.ui.time.HomeSnapshotStore(io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context))
             val a = address.uppercase()
             store.save(a, (store.load(a) ?: io.github.excusemi.pulsesquared.ui.time.HomeSnapshot()).copy(batteryLevel = level))

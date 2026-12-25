@@ -73,12 +73,22 @@ class InstallStatusTest {
         assertTrue("logged once", notLanded.indexOf("delete(context, KEY_VERIFYING)") in 0 until log)
         assertTrue("the outcome line", "InstallStatus.outcome(" in notLanded)
         assertTrue("shown on the update row, in the app's language", "setInstallStatus(context, context.getString(R.string.update_not_landed," in notLanded)
-        for (values in listOf("values", "values-nl")) {
+        for (values in listOf("values", "values-nl", "values-de")) {
             val row = File("src/updater/res/$values/strings_update.xml").readText().substringAfter("name=\"update_not_landed\">", "").substringBefore("</string>")
             assertTrue("$values: $row", "%1\$s" in row)
         }
         assertTrue("the hold ends", notLanded.indexOf("LinksBeforeInstall.release()") > notLanded.indexOf("LinksBeforeInstall.holds()"))
         assertFalse("the one-tap install stays", "_ready.value = false" in notLanded || "delete()" in notLanded)
+    }
+
+    /** A build the person chose: its own way to try again, never the waiting update's install. */
+    @Test fun aChosenBuildNeverFallsBackToTheWaitingUpdate() {
+        val line = InstallStatus.line(PackageInstaller.STATUS_FAILURE_ABORTED, "0.1.50", null, InstallStatus.CHOOSE_AGAIN)
+        assertEquals("Update 0.1.50 not installed: the install was cancelled; it can be chosen again in Settings > About", line)
+        val onStatus = File("src/updater/java/io/github/excusemi/pulsesquared/update/SelfInstaller.kt").readText().substringAfter("fun onStatus(").substringBefore("\n    }\n")
+        for (way in listOf("Updater.installFallback(app)", "Updater.verifying(app, version)")) {
+            for (l in onStatus.lines().filter { way in it }) assertTrue(l, "if (chosen)" in l.substringBefore(way))
+        }
     }
 
     /** An abandoned session's "aborted" opened the system installer without a tap, or let go of a newer install's gate. */

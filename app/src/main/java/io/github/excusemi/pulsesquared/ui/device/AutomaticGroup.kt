@@ -3,7 +3,6 @@ package io.github.excusemi.pulsesquared.ui.device
 import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import io.github.excusemi.pulsesquared.conditions.ReasonKind
 import io.github.excusemi.pulsesquared.conditions.WhenFeature
 import io.github.excusemi.pulsesquared.conditions.WhenRunner
 import io.github.excusemi.pulsesquared.conditions.conditionText
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.SectionLabel
@@ -33,13 +31,12 @@ import io.github.excusemi.pulsesquared.ui.design.SwListRow
 /*
  * The Watch tab's "Automatic" group: what the app sets on the watch by itself, one row per feature, each with the value
  * now and why in one line ("Face: Moon age, because asleep"). The reasons are the runners' own last decisions, kept per
- * watch (AutoFaceStore.last, HrSensor.last, RuleState.why), never read back from the log. A tap opens the feature's page.
+ * watch (AutoFaceStore.last, RuleState.why), never read back from the log. A tap opens the feature's page.
  */
 
 /** The features of the group, in its order: [setting] the watch setting a model must have, [page] the setting whose page a tap opens. */
 enum class AutoKind(val setting: String, val page: String) {
     FACE("watch_face", "watch_face"),
-    HEART_RATE("hr_measurement", HrSensor.SETTING_ID),
     STEP_REMINDER("step_reminder", "step_reminder"),
     HOURLY_SIGNAL("hourly_signal", "hourly_signal"),
 }
@@ -48,13 +45,6 @@ enum class AutoKind(val setting: String, val page: String) {
 sealed interface AutoStatus {
     /** The automatic watch face: off, or on with the plan's last choice ([choice] null: none yet), [pinned] or [pending]. */
     data class Face(val on: Boolean, val choice: AutoFaceChoice? = null, val pinned: Boolean = false, val pending: io.github.excusemi.pulsesquared.autoface.Face? = null) : AutoStatus
-
-    /** Heart rate sensor: the person's [mode] (null: not read yet), the watch's [value] after the last decision and [why]. */
-    data class Heart(
-        val mode: HrSensor.Mode?, val value: String? = null, val why: HrSensor.Why? = null,
-        /** The rule that held at the last decision (-1: Otherwise) and its conditions that held. */
-        val rule: Int? = null, val held: List<io.github.excusemi.pulsesquared.conditions.Condition> = emptyList(),
-    ) : AutoStatus
 
     /**
      * A "When" rule: [on] whether it runs; [value] what the watch should hold now, [reason] why the rule gave its last
@@ -78,28 +68,26 @@ object AutomaticRows {
         val ctx = CondContext(capabilities = capabilities)
         return AutoKind.entries.filter { k ->
             val setting = SettingsCatalog.find(k.setting) ?: return@filter false
-            Present.of(setting, ctx).visible && (k == AutoKind.HEART_RATE || Capabilities.CODED_SETTINGS in capabilities)
+            Present.of(setting, ctx).visible && Capabilities.CODED_SETTINGS in capabilities
         }
     }
 
     /**
-     * The rows of [watch] (its key) for the features its model has. The face, the heart rate sensor, the step reminder
+     * The rows of [watch] (its key) for the features its model has. The face, the step reminder
      * and the hourly signal once a routine sets them (or they moved into one) are no row here: their routine is, with
      * the others, and its row says what it sets now.
      */
     fun load(context: Context, watch: String, capabilities: Set<String>): List<AutoRow> = supported(capabilities).filter { !byRoutine(context, watch, it) }.map { k ->
         AutoRow(k, runCatching { status(context, watch, k) }.getOrNull() ?: when (k) {
             AutoKind.FACE -> AutoStatus.Face(false)
-            AutoKind.HEART_RATE -> AutoStatus.Heart(null)
             else -> AutoStatus.Rule(false)
         })
     }
 
-    /** Only what changes by itself now: the face's routine on, heart rate on Automatic, a rule on (never "set by hand"). */
+    /** Only what changes by itself now: the face's routine on, a rule on (never "set by hand"). */
     fun active(rows: List<AutoRow>): List<AutoRow> = rows.filter { r ->
         when (val s = r.status) {
             is AutoStatus.Face -> s.on
-            is AutoStatus.Heart -> s.mode == HrSensor.Mode.AUTO
             is AutoStatus.Rule -> s.on
         }
     }
@@ -110,7 +98,6 @@ object AutomaticRows {
         // The face's routine ("Watch face") is on the list with its own Now line: no second card that says the same.
         if (k == AutoKind.FACE) return@runCatching k.setting in io.github.excusemi.pulsesquared.routines.WhileRules.owners(st.all(watch))
         val subject = when (k) {
-            AutoKind.HEART_RATE -> io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject.HR
             AutoKind.STEP_REMINDER -> io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject.STEP
             AutoKind.HOURLY_SIGNAL -> io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject.HOURLY
             AutoKind.FACE -> return@runCatching false
@@ -125,12 +112,6 @@ object AutomaticRows {
             val on = AutoFaceRunner.isOn(c, watch)
             val pinned = io.github.excusemi.pulsesquared.watchface.FacePin.holds(io.github.excusemi.pulsesquared.watchface.FacePin.until.value, System.currentTimeMillis())
             AutoStatus.Face(on, st.last, pinned = on && pinned, pending = st.pending.takeIf { on })
-        }
-        AutoKind.HEART_RATE -> {
-            val store = io.github.excusemi.pulsesquared.watch.PerWatch.featureStore(c, io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(c.applicationContext), watch)
-            val last = HrSensor.last(store)
-            val rule = HrSensor.lastRule(store)
-            AutoStatus.Heart(HrSensor.modeIn(store), last?.first, last?.second, rule?.first, rule?.second.orEmpty())
         }
         AutoKind.STEP_REMINDER, AutoKind.HOURLY_SIGNAL -> {
             val f = if (k == AutoKind.STEP_REMINDER) WhenFeature.STEP_REMINDER else WhenFeature.HOURLY_SIGNAL
@@ -166,7 +147,6 @@ const val AUTOMATIC_ROW_TAG = "device-automatic-row"
 
 private fun AutoKind.icon() = when (this) {
     AutoKind.FACE -> Icons.Filled.Watch
-    AutoKind.HEART_RATE -> Icons.Filled.Favorite
     AutoKind.STEP_REMINDER -> Icons.Filled.DirectionsRun
     AutoKind.HOURLY_SIGNAL -> Icons.Filled.NotificationsActive
 }
@@ -176,13 +156,11 @@ private fun AutoKind.icon() = when (this) {
 fun automaticLine(r: AutoRow, places: List<Place> = emptyList()): String {
     val label = stringResource(when (r.kind) {
         AutoKind.FACE -> R.string.auto_face
-        AutoKind.HEART_RATE -> R.string.auto_heart_rate
         AutoKind.STEP_REMINDER -> R.string.auto_step_reminder
         AutoKind.HOURLY_SIGNAL -> R.string.auto_hourly_signal
     })
     val state = when (val s = r.status) {
         is AutoStatus.Face -> faceState(s, places)
-        is AutoStatus.Heart -> heartState(s, places)
         is AutoStatus.Rule -> ruleState(s, places)
     }
     return stringResource(R.string.auto_line, label, state)
@@ -191,13 +169,14 @@ fun automaticLine(r: AutoRow, places: List<Place> = emptyList()): String {
 @Composable
 private fun because(value: String, why: String) = stringResource(R.string.auto_because, value, why)
 
-/** "Workouts only, no rule holds"; "Always on, because in the night window": null when the rule's conditions are not known. */
+/** "Moon age, no rule holds"; "Time only, because asleep": null when the rule's conditions are not known. */
 @Composable
 private fun ruleWhy(value: String, rule: Int, held: List<io.github.excusemi.pulsesquared.conditions.Condition>, places: List<Place> = emptyList()): String? {
     if (rule < 0) return stringResource(R.string.auto_no_rule, value)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     // The short phrase where there is one ("asleep"), else the condition as the rules list says it ("21:00 to 00:00").
     val words = held.map { c -> io.github.excusemi.pulsesquared.conditions.conditionPhrase(c).ifEmpty { io.github.excusemi.pulsesquared.conditions.conditionText(c, true, places) } }
-        .filter { it.isNotBlank() }.map { it.replaceFirstChar { ch -> ch.lowercase() } }
+        .filter { it.isNotBlank() }.map { io.github.excusemi.pulsesquared.i18n.MidSentence.first(it, locale) }
     return if (words.isEmpty()) null else because(value, words.joinToString(", "))
 }
 
@@ -210,33 +189,6 @@ private fun faceState(s: AutoStatus.Face, places: List<Place>): String {
     // By the rules: the conditions of the rule that holds, or that none does.
     c.rule?.let { return ruleWhy(faceLabel(c.face), it, c.held(), places) ?: because(faceLabel(c.face), AutoFaceRunner.reasonText(LocalContext.current, c.reason, c.bpm)) }
     return because(faceLabel(c.face), AutoFaceRunner.reasonText(LocalContext.current, c.reason, c.bpm))
-}
-
-@Composable
-private fun heartState(s: AutoStatus.Heart, places: List<Place>): String {
-    val mode = s.mode ?: return stringResource(R.string.auto_not_read_yet)
-    // A fixed choice: what it is, the person's own; Automatic: the value the last decision left and why.
-    val value = (mode.watch ?: s.value)?.let { v ->
-        stringResource(when (v) {
-            HrSensor.ALWAYS -> R.string.auto_hr_always
-            HrSensor.ACTIVITIES -> R.string.auto_hr_workouts
-            else -> R.string.auto_off
-        })
-    } ?: return stringResource(R.string.auto_not_checked)
-    val why = when {
-        // A fixed choice is just its value ("always on, set by you"), no reason to give.
-        mode != HrSensor.Mode.AUTO -> if (s.why == HrSensor.Why.PENDING) R.string.auto_hr_why_pending else return stringResource(R.string.auto_set_by_you, value)
-        else -> when (s.why) {
-            HrSensor.Why.BEFORE_NIGHT -> R.string.auto_hr_why_before_night
-            HrSensor.Why.NIGHT -> R.string.auto_hr_why_night
-            HrSensor.Why.MORNING -> R.string.auto_hr_why_morning
-            HrSensor.Why.MISSED -> R.string.auto_hr_why_missed
-            HrSensor.Why.DAY -> R.string.auto_hr_why_day
-            HrSensor.Why.RULE -> return s.rule?.let { ruleWhy(value, it, s.held, places) } ?: value
-            else -> return stringResource(R.string.auto_not_checked)
-        }
-    }
-    return because(value, stringResource(why))
 }
 
 @Composable

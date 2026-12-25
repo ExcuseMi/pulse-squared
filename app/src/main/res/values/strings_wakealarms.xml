@@ -99,6 +99,7 @@
         <item quantity="other">This week: on average %1$d min after the alarm</item>
     </plurals>
     <string name="wakealarm_hr_always">Sees you wake from your heart rate and steps</string>
+    <string name="wakealarm_hr_night">Sees you wake from your heart rate during the sleep recording hours; outside them from your steps only</string>
     <string name="wakealarm_hr_sensor_steps">Steps only (Heart rate sensor: %1$s)</string>
     <string name="wakeup_locked_title">Wake-up %1$s</string>
     <string name="wakeup_locked_text">The phone restarted and is still locked: the alarm rings without its stop task. Unlock to go on with the full alarm.</string>

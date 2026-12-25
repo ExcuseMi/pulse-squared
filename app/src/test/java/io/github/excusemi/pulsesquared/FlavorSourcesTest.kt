@@ -65,6 +65,13 @@ class FlavorSourcesTest {
         for (f in listOf("github", "foss", "testing")) assertTrue(f, "pluginChannelUrl" !in File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText())
     }
 
+    /** "Switch to stable" is in the testing build alone. */
+    @Test fun thePublicBuildsHaveNoSwitchToStable() {
+        val found = files().filter { it.extension in setOf("kt", "xml") && Regex("StableSwitch|stable_row").containsMatchIn(it.readText()) }.map(::rel)
+        assertEquals(emptyList<String>(), found)
+        assertTrue(File(repo, "app/src/testing/java/io/github/excusemi/pulsesquared/update/StableSwitch.kt").isFile)
+    }
+
     @Test fun theSupportCodeIsInTheTestingFolder() {
         for (p in listOf("logupload", "remotehelp")) assertTrue(p, File(repo, "app/src/testing/java/io/github/excusemi/pulsesquared/$p").isDirectory)
         for (f in listOf("github", "foss", "testing")) assertTrue(f, File(repo, "app/src/$f/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").isFile)
@@ -107,7 +114,7 @@ class FlavorSourcesTest {
         // The foss build has no updater: none of its entries.
         assertEquals(emptyList<String>(), updaterEntries("app/src/foss/AndroidManifest.xml"))
         // The updater's texts live in its folder.
-        for (lang in listOf("values", "values-nl")) {
+        for (lang in listOf("values", "values-nl", "values-de")) {
             val misc = File(repo, "app/src/main/res/$lang/strings_misc.xml").readText()
             for (n in listOf("misc_check_updates", "update_ready", "misc_install_update")) assertFalse("$lang $n", "name=\"$n\"" in misc)
             assertTrue(File(repo, "app/src/updater/res/$lang/strings_update.xml").isFile)

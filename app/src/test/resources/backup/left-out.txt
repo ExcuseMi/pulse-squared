@@ -15,6 +15,7 @@
 # ---- The settings store.
 kv/update_status phone only: an update in progress on this phone
 kv/update_ready_name phone only: the update downloaded on this phone
+kv/update_build phone only: which build of the app ran last on this phone
 kv/remote_help_outbox phone only: Remote help's answers not sent yet from this phone
 kv/remote_help_last phone only: when this phone last asked for Remote help commands
 kv/remote_help_seen phone only: the Remote help commands this phone ran already

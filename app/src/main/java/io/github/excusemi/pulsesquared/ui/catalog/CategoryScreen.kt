@@ -319,7 +319,6 @@ val LocalSettingLinks = androidx.compose.runtime.staticCompositionLocalOf<Map<St
 @Composable
 private fun sensorLine(id: String): String? = when (io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.of(id)) {
     io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.ALWAYS -> stringResource(R.string.hr_sensor_line_always)
-    io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.AUTO -> stringResource(R.string.hr_sensor_line_auto)
     io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.WORKOUTS -> stringResource(R.string.hr_sensor_line_workouts)
     io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.OFF -> stringResource(R.string.hr_sensor_line_off)
     null -> null

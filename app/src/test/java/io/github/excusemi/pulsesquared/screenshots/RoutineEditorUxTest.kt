@@ -275,10 +275,16 @@ class RoutineEditorUxTest : ScreenshotTest() {
         WhenPicker.entries(ui.feature, emptyList(), Rule(emptyList())).forEach { e -> composeRule.onNodeWithTag(PICK_TAG + e.id).assertExists() }
     }
 
-    @Test fun triggerPickerGroupsStartOpenTimeFirst() {
+    @Test fun triggerPickerGroupsStartOpenWatchButtonFirst() {
         val say = RoutineSay(res)
         val items = triggerItems(f.env, say)
-        assertEquals("a time of day first", B.TIME_AT, items.first().id)
+        assertEquals("the watch button first", B.BUTTON, items.first().id)
+        assertTrue(items.first().subtitle.orEmpty(), "PHONE FINDER" in items.first().subtitle.orEmpty())
+        val groups = items.map { it.group }.distinct()
+        assertEquals("the watch, then a time of day", listOf("watch", io.github.excusemi.pulsesquared.ui.routine.TIME_GROUP), groups.take(2))
+        // The other groups keep the order of the Routines page.
+        val rest = groups.drop(2)
+        assertEquals(rest.sortedBy { io.github.excusemi.pulsesquared.routine.model.Group.of(it).ordinal }, rest)
         composeRule.setContent { TriggerPicker(items, {}) }
         items.forEach { composeRule.onNodeWithTag(TRIGGER_PICKER_TAGS.pick + it.id).assertExists() }
     }

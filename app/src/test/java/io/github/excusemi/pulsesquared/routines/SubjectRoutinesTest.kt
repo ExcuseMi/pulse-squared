@@ -12,7 +12,6 @@ import io.github.excusemi.pulsesquared.conditions.WatchSoundState
 import io.github.excusemi.pulsesquared.conditions.WhenChoice
 import io.github.excusemi.pulsesquared.conditions.WhenFeature
 import io.github.excusemi.pulsesquared.conditions.WhenStore
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject
 import io.github.excusemi.pulsesquared.routines.SubjectRoutines.Template
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
@@ -73,9 +72,7 @@ class SubjectRoutinesTest {
     @Test fun templatesOfEachSubject() {
         val quiet = SubjectRoutines.apply(Template.SOUND_QUIET_DND, emptyList(), mapOf("notification_sound_mode" to "custom"), "Watch sound").routine
         assertEquals(mapOf("notification_sound_mode" to "custom", "notification_vibration_mode" to "on"), quiet.cases.otherwise)
-        val hr = SubjectRoutines.apply(Template.HR_NIGHT, emptyList(), emptyMap(), "Heart rate sensor").routine
-        assertEquals(2, hr.cases.rules.size)
-        assertTrue(SubjectRoutines.done(Template.HR_NIGHT, listOf(hr)))
+        assertTrue("no ready-made one for the heart rate sensor", Template.entries.none { it.subject == SubjectRoutines.Subject.HR })
         val step = SubjectRoutines.apply(Template.STEP_WORK_HOURS, emptyList(), emptyMap(), "Step reminder").routine
         assertEquals(mapOf("step_reminder" to "off"), step.cases.otherwise)
         assertFalse(step.onlyWorn)

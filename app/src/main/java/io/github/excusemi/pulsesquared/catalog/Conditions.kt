@@ -62,8 +62,6 @@ object Capabilities {
     const val TIDE_FACE = "face.tide"
     /** The beep style byte (the GBX-H5600 answers without it). */
     const val BEEP_STYLE = "notifications.pattern"
-    /** The weekday language byte (the GBX-H5600 ignores it). */
-    const val WEEKDAY_LANGUAGE = "time.weekday_language"
 
     /** The classic watch settings, named as in [io.github.excusemi.pulsesquared.ui.common.WatchFeatureManager]. */
     val CLASSIC = setOf(
@@ -71,7 +69,7 @@ object Capabilities {
         "settings.multiple_fonts", "light.auto_light", "light.duration", "operation_tone.sound", "operation_tone.vibrate",
         "time_adjustment.supported", "time_adjustment.minutes",
     )
-    val KNOWN: Set<String> = setOf(CODED_SETTINGS, DRIVER_ONLY, TIDE_FACE, BEEP_STYLE, WEEKDAY_LANGUAGE) + CLASSIC
+    val KNOWN: Set<String> = setOf(CODED_SETTINGS, DRIVER_ONLY, TIDE_FACE, BEEP_STYLE) + CLASSIC
 
     /**
      * The catalog capabilities of the watch named [watchName]. With a data-file driver: [CODED_SETTINGS] and the

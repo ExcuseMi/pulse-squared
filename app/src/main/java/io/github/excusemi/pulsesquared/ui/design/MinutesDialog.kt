@@ -217,7 +217,7 @@ fun MinutesDialog(
             if (alternative != null) {
                 Row(Modifier.fillMaxWidth().clickable { alt = false }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = !alt, onClick = { alt = false })
-                    Text(alternativeOff ?: joinLabels(result.map { label(it) }), style = MaterialTheme.typography.bodyLarge)
+                    Text(alternativeOff ?: joinLabels(result.map { label(it) }, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.bodyLarge)
                 }
                 Row(Modifier.fillMaxWidth().clickable { alt = true }.testTag(MinutesTags.ALT), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = alt, onClick = { alt = true })
@@ -326,4 +326,5 @@ fun SettingMinutesRow(text: RowText, summary: String, dialog: @Composable (close
 }
 
 /** Labels joined as one line: the first as it is, the others with a lower case first letter ("10 min before, at the start"). */
-fun joinLabels(labels: List<String>): String = labels.mapIndexed { i, l -> if (i == 0) l else l.replaceFirstChar { it.lowercase() } }.joinToString(", ")
+fun joinLabels(labels: List<String>, locale: java.util.Locale = java.util.Locale.ENGLISH): String =
+    labels.mapIndexed { i, l -> if (i == 0) l else io.github.excusemi.pulsesquared.i18n.MidSentence.first(l, locale) }.joinToString(", ")

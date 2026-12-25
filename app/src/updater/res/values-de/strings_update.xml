@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The built-in updater (app/src/updater: the beta and github builds). -->
+<resources>
+    <string name="misc_check_updates">Nach Updates suchen</string>
+    <string name="misc_not_checked">Noch nicht geprüft</string>
+    <string name="misc_install_update">Update installieren</string>
+    <string name="misc_install_update_version">Update %1$s installieren</string>
+    <string name="misc_install_update_sub">Installiert sofort; Android fragt eventuell nach einer Bestätigung</string>
+    <string name="misc_updates">Updates</string>
+    <string name="update_checking">Suche läuft...</string>
+    <string name="update_no_channel">Kein Update-Kanal eingestellt</string>
+    <string name="update_local_build">Lokaler Build: keine Updates</string>
+    <string name="update_up_to_date">Auf dem neuesten Stand (%1$s)</string>
+    <string name="update_ready">Update %1$s bereit</string>
+    <string name="update_refused">Update abgelehnt: %1$s (%2$s)</string>
+    <string name="update_retry">Prüfung fehlgeschlagen, später neuer Versuch (%1$s)</string>
+    <string name="update_ready_tap">Update %1$s bereit: Tippe auf „Update installieren“</string>
+    <string name="update_not_landed">Update %1$s nicht installiert: Die Prüfung durch Android hat es abgelehnt. Tippe auf „Update installieren“, um es erneut zu versuchen.</string>
+    <string name="update_confirm_status">Update %1$s wartet auf deine Bestätigung</string>
+    <string name="update_confirm_title">Update %1$s: einmal bestätigen</string>
+    <string name="update_confirm_text">Android möchte, dass du diese Installation bestätigst. Tippe, um die Abfrage zu öffnen.</string>
+ <string name="update_chosen_not_installed">%1$s wurde nicht installiert. Du kannst die Version erneut wählen.</string>
+</resources>

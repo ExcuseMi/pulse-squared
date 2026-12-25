@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Owner 12-19: "never again that the alarm goes off and it is not visible on the watch, even for the awake check".
- * Every wake-up and awake-check buzz entry has a title and a text, in English and Dutch, that say what it is and to
+ * Every wake-up and awake-check buzz entry has a title and a text, in English, Dutch and German, that say what it is and to
  * use the phone, and fit the watch's fields (title 40 bytes, text 250: the GBX-H5600's 0x3D 30 answer).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +45,13 @@ class WatchBuzzTextTest {
         check("telefoon", "11:00")
         assertEquals("Ben je wakker? Antwoord op je telefoon", WatchBuzzText.of(context, WatchBuzzText.Kind.ASK, "").first)
         assertEquals("Wekker 11:00: stop op je telefoon", WatchBuzzText.of(context, WatchBuzzText.Kind.ALARM, "11:00").first)
+    }
+
+    /** The titles fit with their two byte letters. */
+    @Test @Config(qualifiers = "de") fun german() {
+        check("Telefon", "11:00")
+        assertEquals("Bist du wach? Am Telefon antworten", WatchBuzzText.of(context, WatchBuzzText.Kind.ASK, "").first)
+        assertEquals("Weckalarm 11:00: am Telefon stoppen", WatchBuzzText.of(context, WatchBuzzText.Kind.ALARM, "11:00").first)
     }
 
     /** Hebrew and Thai phones: the time stays 24 h ASCII and the title fits, or drops the time. */

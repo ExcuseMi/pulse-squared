@@ -31,20 +31,24 @@ import timber.log.Timber
 
 /**
  * Heart rate sensor (Profile and goals > Heart rate): one choice of the phone that sets the watch's heart rate
- * measurement (hr_measurement). Always on, Workouts only and Off write that value (never inside the night window,
- * [NightGuard]: then at the first connection after it) and keep it. Automatic: the app owns the setting and works out
- * the value at each connection ([step]): Always from [LEAD_MIN] before the night window until the night is done;
- * Only during workouts otherwise. A change made on the watch itself becomes the matching
- * fixed choice. Plugins never write the setting ([REFUSED]).
+ * measurement (hr_measurement), named as the watch names it: Always on, Activity & night time and Off. The choice is
+ * written and kept, never inside the night window ([NightGuard]: then at the first connection after it). A change made
+ * on the watch itself becomes the matching choice. Plugins never write the setting ([REFUSED]).
+ *
+ * Activity & night time ([ACTIVITIES], value 1 of 0x41) measures in activities and during the night time set on the
+ * watch, the sleep recording hours. It is not without heart rate at night; sleep after those hours is (the manual).
  */
 object HrSensor {
-    enum class Mode(val id: String, val watch: String?) {
-        ALWAYS("always", "always"), AUTO("auto", null), WORKOUTS("workouts", "activities"), OFF("off", "off");
+    enum class Mode(val id: String, val watch: String) {
+        ALWAYS("always", "always"), WORKOUTS("workouts", "activities"), OFF("off", "off");
 
         companion object {
             fun of(id: String?): Mode? = entries.firstOrNull { it.id == id }
 
-            /** The fixed choice for a watch value: Always on, Workouts only or Off. */
+            /** The choice as kept: the Automatic of before ([OLD_AUTOMATIC]) counts as Activity & night time. */
+            fun kept(id: String?): Mode? = if (id == OLD_AUTOMATIC) WORKOUTS else of(id)
+
+            /** The choice for a watch value: Always on, Activity & night time or Off. */
             fun fromWatch(v: String?): Mode? = when (v) {
                 "always" -> ALWAYS
                 "activities" -> WORKOUTS
@@ -60,16 +64,13 @@ object HrSensor {
     const val KEY = NightGuard.SETTING
     const val ALWAYS = "always"
     const val ACTIVITIES = "activities"
+    /** A choice that is gone, still kept on a phone that had it: see [settleOldAutomatic]. */
+    const val OLD_AUTOMATIC = "auto"
     const val ACTOR = "Heart rate sensor"
     const val REASON = "heart rate sensor"
 
     /** A plugin's write of [KEY], refused when asked and again when it runs. */
     const val REFUSED = "the heart rate sensor is set by Heart rate sensor in the app"
-
-    /** Automatic switches to Always this long before the night window starts. */
-    const val LEAD_MIN = 90L
-    /** After the night window Automatic waits for the wake-up and the night's record at most this long. */
-    const val MORNING_MAX_MIN = 180L
 
     private const val STORE = "hr_sensor"
     private const val SET_AT = "hr_sensor_set_at"
@@ -77,9 +78,6 @@ object HrSensor {
     /** When the night of the last [NIGHT_READ] ended (its wake-up), ms. */
     private const val NIGHT_END = "hr_sensor_night_end"
     private const val HEALTH_READ = "hr_sensor_health_read"
-    private const val MISSED = "hr_sensor_missed"
-    /** "<value>|<Why>": the value after the last decision and why ([last]). */
-    private const val LAST = "hr_sensor_last"
 
     /** True when a write of [keys] by a plugin must be refused. Pure. */
     fun refusesPlugin(keys: Collection<String>): Boolean = KEY in keys
@@ -91,176 +89,29 @@ object HrSensor {
         data class Write(val value: String) : Step
         /** Right as it is (or nothing to decide). */
         data object Keep : Step
-        /** A fixed choice inside the night window: written at the first connection after it. */
+        /** Inside the night window: written at the first connection after it. */
         data object Pending : Step
-        /** Automatic inside the night window without Always: the evening switch did not land, left for the night. */
-        data object Missed : Step
+    }
+
+    /** What [mode] wants of the watch that holds [held] at [now]. [spans]: the night window, never a write inside it. Pure. */
+    fun step(mode: Mode, held: String?, now: LocalDateTime, spans: List<NightGuard.Span>): Step = when {
+        held == null || held == mode.watch -> Step.Keep
+        NightGuard.inside(spans, now.hour * 60 + now.minute) -> Step.Pending
+        else -> Step.Write(mode.watch)
     }
 
     /**
-     * What [mode] wants of the watch that holds [held] at [now]. [spans]: the night window. Automatic also looks at
-     * [wakeIdle] (no wake-up runs), when a health read last brought a night ([nightReadAt]) and when one last ran
-     * ([healthReadAt]). Never a write inside the window. Pure.
+     * The Automatic of before, still kept in a watch's [store]: Activity & night time from now on, said in one App log
+     * line. Not while [quiet] (the night window, or the night not read yet): it stays as it is until a connection after
+     * it. True: nothing may be written now.
      */
-    fun step(
-        mode: Mode, held: String?, now: LocalDateTime, spans: List<NightGuard.Span>,
-        wakeIdle: Boolean = true, nightReadAt: LocalDateTime? = null, healthReadAt: LocalDateTime? = null,
-    ): Step {
-        if (held == null) return Step.Keep
-        val inside = NightGuard.inside(spans, now.hour * 60 + now.minute)
-        val fixed = mode.watch
-        if (fixed != null) return when {
-            held == fixed -> Step.Keep
-            inside -> Step.Pending
-            else -> Step.Write(fixed)
-        }
-        if (inside) return if (held == ALWAYS) Step.Keep else Step.Missed
-        val want = when {
-            before(now, spans) -> ALWAYS
-            held == ALWAYS && morning(now, spans, wakeIdle, nightReadAt, healthReadAt) -> ALWAYS
-            else -> ACTIVITIES
-        }
-        return if (held == want) Step.Keep else Step.Write(want)
-    }
-
-    // ---- Automatic as value rules ----
-
-    /** The kept rules of Automatic, per watch. */
-    private const val RULES = "hr_sensor_rules"
-
-    /**
-     * Automatic as it always was, as rules: Always from [LEAD_MIN] before the night window (and inside it); Always up
-     * to [MORNING_MAX_MIN] after it until the night's record is read (no wake-up running); otherwise workouts only.
-     */
-    val DEFAULT_RULES: io.github.excusemi.pulsesquared.conditions.ValueRules<String> = io.github.excusemi.pulsesquared.conditions.ValueRules(listOf(
-        io.github.excusemi.pulsesquared.conditions.ValueRule(ALWAYS, io.github.excusemi.pulsesquared.conditions.Rule(listOf(
-            io.github.excusemi.pulsesquared.conditions.Condition.NightWindow(beforeMin = LEAD_MIN.toInt())))),
-        io.github.excusemi.pulsesquared.conditions.ValueRule(ALWAYS, io.github.excusemi.pulsesquared.conditions.Rule(listOf(
-            io.github.excusemi.pulsesquared.conditions.Condition.NightWindow(afterMin = MORNING_MAX_MIN.toInt()),
-            io.github.excusemi.pulsesquared.conditions.Condition.NightRead(io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN)))),
-    ), ACTIVITIES)
-
-    /** The values a rule may give, as the watch has them. */
-    val VALUES = listOf(ALWAYS, ACTIVITIES, "off")
-
-    fun encodeRules(r: io.github.excusemi.pulsesquared.conditions.ValueRules<String>): String = io.github.excusemi.pulsesquared.conditions.ValueRulesCodec.encode(r) { it }
-    fun decodeRules(text: String?): io.github.excusemi.pulsesquared.conditions.ValueRules<String>? =
-        io.github.excusemi.pulsesquared.conditions.ValueRulesCodec.decode(text) { v -> v.takeIf { it in VALUES } }
-
-    /**
-     * The rules of Automatic kept in a watch's [store]; [DEFAULT_RULES] before any were kept, and (for now) when the
-     * kept ones do not read: those stay as they are, set aside and logged ([io.github.excusemi.pulsesquared.conditions.ValueRulesCodec.read]).
-     */
-    fun rulesIn(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): io.github.excusemi.pulsesquared.conditions.ValueRules<String> =
-        runCatching { io.github.excusemi.pulsesquared.conditions.ValueRulesCodec.read(store, RULES) { v -> v.takeIf { it in VALUES } } }.getOrNull() ?: DEFAULT_RULES
-
-    /** Whether rules of Automatic are kept in [store] (read or not): the default is never written over them. */
-    fun rulesKept(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): Boolean = io.github.excusemi.pulsesquared.conditions.ValueRulesCodec.kept(store, RULES)
-
-    /** "always", "workouts only", "off" in the App log. */
-    fun valueName(v: String) = when (v) { ACTIVITIES -> "workouts only"; else -> v }
-
-    /**
-     * Automatic by [rules]: what to do with [held] at [s] (its time, [ConditionsSnapshot.nightSpans] the night window,
-     * [ConditionsSnapshot.nightRead] the night's record read with no wake-up running). As before: never a write inside
-     * the window (Always missed there is left for the night); a rule that holds only after the window keeps Always but
-     * does not switch to it (the night was missed). Pure.
-     */
-    fun stepRules(
-        rules: io.github.excusemi.pulsesquared.conditions.ValueRules<String>, held: String?, s: io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot,
-    ): Pair<Step, io.github.excusemi.pulsesquared.conditions.Pick<String>?> {
-        if (held == null) return Step.Keep to null
-        val spans = s.nightSpans ?: emptyList()
-        val inside = NightGuard.inside(spans, s.minuteOfDay)
-        val skip = HashSet<Int>()
-        var pick = io.github.excusemi.pulsesquared.conditions.ValueRulesEval.pick(rules, s)
-        // After the window: Always is kept, never newly written.
-        while (!pick.otherwise && pick.value == ALWAYS && held != ALWAYS && !inside && onlyAfter(pick, s)) {
-            skip += pick.index
-            pick = io.github.excusemi.pulsesquared.conditions.ValueRulesEval.pick(rules, s, skip = skip)
-        }
-        val want = pick.value
-        if (inside) return (if (held == want) Step.Keep else if (want == ALWAYS) Step.Missed else Step.Pending) to pick
-        return (if (held == want) Step.Keep else Step.Write(want)) to pick
-    }
-
-    /** The pick holds by a night window condition only after the window (not before it, not inside). */
-    private fun onlyAfter(p: io.github.excusemi.pulsesquared.conditions.Pick<String>, s: io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot): Boolean {
-        val windows = p.held.filterIsInstance<io.github.excusemi.pulsesquared.conditions.Condition.NightWindow>().filter { it.mode == io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN && it.afterMin > 0 }
-        if (windows.isEmpty()) return false
-        return windows.all { w -> w.copy(afterMin = 0).holds(s) != true }
-    }
-
-    /** Why Automatic holds what it holds after [stepRules]: in the words of before for the default rules, else the rule. Pure. */
-    fun whyOf(step: Step, pick: io.github.excusemi.pulsesquared.conditions.Pick<String>?, s: io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot): Why {
-        if (step == Step.Missed) return Why.MISSED
-        if (NightGuard.inside(s.nightSpans ?: emptyList(), s.minuteOfDay) && pick?.value == ALWAYS) return Why.NIGHT
-        if (pick == null || pick.otherwise) return Why.DAY
-        val w = pick.held.filterIsInstance<io.github.excusemi.pulsesquared.conditions.Condition.NightWindow>().firstOrNull()
-        return when {
-            w != null && w.beforeMin > 0 -> Why.BEFORE_NIGHT
-            w != null && w.afterMin > 0 -> Why.MORNING
-            else -> Why.RULE
-        }
-    }
-
-    /** Why the watch holds its value after a [step], for the Watch tab's Automatic row. */
-    enum class Why {
-        /** A fixed choice (Always on, Workouts only, Off), written or already held. */
-        FIXED,
-        /** A fixed choice inside the night window: written after it. */
-        PENDING,
-        /** Automatic: Always, the night window starts soon. */
-        BEFORE_NIGHT,
-        /** Automatic: inside the night window, Always held. */
-        NIGHT,
-        /** Automatic: Always, the night's record not read yet. */
-        MORNING,
-        /** Automatic: workouts only through the day. */
-        DAY,
-        /** Automatic: the switch to Always did not land before the night window. */
-        MISSED,
-        /** Automatic: a rule of the person's own holds ([last] names it). */
-        RULE,
-    }
-
-    /** Why the watch holds what it holds after [step] of [mode] at [now] (the same facts as [step]). Pure. */
-    fun why(
-        mode: Mode, step: Step, held: String, now: LocalDateTime, spans: List<NightGuard.Span>,
-        wakeIdle: Boolean = true, nightReadAt: LocalDateTime? = null, healthReadAt: LocalDateTime? = null,
-    ): Why = when {
-        mode.watch != null -> if (step == Step.Pending) Why.PENDING else Why.FIXED
-        step == Step.Missed -> Why.MISSED
-        NightGuard.inside(spans, now.hour * 60 + now.minute) -> Why.NIGHT
-        before(now, spans) -> Why.BEFORE_NIGHT
-        held == ALWAYS && morning(now, spans, wakeIdle, nightReadAt, healthReadAt) -> Why.MORNING
-        else -> Why.DAY
-    }
-
-    /** The value the watch holds after the last decision on a watch and why, as kept in that watch's [store]; null before one. */
-    fun last(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): Pair<String, Why?>? = runCatching {
-        store.get(LAST)?.split('|', limit = 4)?.takeIf { it.size >= 2 && it[0].isNotBlank() }?.let { p -> p[0] to runCatching { Why.valueOf(p[1]) }.getOrNull() }
-    }.getOrNull()
-
-    /** The rule of Automatic that held at the last decision (-1: Otherwise) and its conditions that held; null before one. */
-    fun lastRule(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): Pair<Int, List<io.github.excusemi.pulsesquared.conditions.Condition>>? = runCatching {
-        store.get(LAST)?.split('|', limit = 4)?.takeIf { it.size == 4 }?.let { p ->
-            (p[2].toIntOrNull() ?: return@let null) to io.github.excusemi.pulsesquared.conditions.RuleCodec.decode(p[3])?.conditions.orEmpty()
-        }
-    }.getOrNull()
-
-    /** The person's rules of Automatic for the watch the screens show: kept and logged. */
-    fun changeRules(context: Context, r: io.github.excusemi.pulsesquared.conditions.ValueRules<String>) {
-        app = context.applicationContext
-        put(RULES, encodeRules(r))
-        AppLog.log(LogSource.App, "Heart rate sensor: Automatic's rules changed: " + io.github.excusemi.pulsesquared.conditions.ValueRulesEval.describe(r, ::valueName))
-        apply(context)
-    }
-
-    /** The rules of Automatic of the watch the screens show. */
-    fun rules(context: Context): io.github.excusemi.pulsesquared.conditions.ValueRules<String> {
-        app = context.applicationContext
-        return runCatching { rulesIn(perWatch(context.applicationContext)) }.getOrDefault(DEFAULT_RULES)
+    internal fun settleOldAutomatic(store: io.github.excusemi.pulsesquared.watch.KeyValueStore, quiet: Boolean, nowMs: Long): Boolean {
+        if (store.get(STORE) != OLD_AUTOMATIC) return false
+        if (quiet) return true
+        store.put(STORE, Mode.WORKOUTS.id)
+        store.put(SET_AT, nowMs.toString())
+        AppLog.log(LogSource.App, "Heart rate sensor: Automatic is gone, the choice is now Activity & night time")
+        return false
     }
 
     /** The night's record read since the window started, or a read after it ended brought none; and no wake-up runs. */
@@ -302,30 +153,10 @@ object HrSensor {
     }.getOrNull()
 
     /** The choice kept in a watch's [store]; null before the first value was read. */
-    fun modeIn(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): Mode? = runCatching { Mode.of(store.get(STORE)) }.getOrNull()
-
-    /** Within [LEAD_MIN] before a span of the window starts. */
-    internal fun before(now: LocalDateTime, spans: List<NightGuard.Span>): Boolean {
-        val minute = now.hour * 60 + now.minute
-        return spans.any { s -> ((s.start - minute + DAY) % DAY).let { it in 1..LEAD_MIN.toInt() } }
-    }
-
-    /**
-     * After the window: the night is not done yet, so Always stays. Done when no wake-up runs and the night's record
-     * was read (a health read brought a night since the window started, or a read after the window brought none);
-     * at the latest [MORNING_MAX_MIN] after the window.
-     */
-    internal fun morning(now: LocalDateTime, spans: List<NightGuard.Span>, wakeIdle: Boolean, nightReadAt: LocalDateTime?, healthReadAt: LocalDateTime?): Boolean {
-        val (start, end) = lastNight(now, spans) ?: return false
-        if (!now.isBefore(end.plusMinutes(MORNING_MAX_MIN))) return false
-        val read = (nightReadAt != null && !nightReadAt.isBefore(start)) || (healthReadAt != null && !healthReadAt.isBefore(end))
-        return !wakeIdle || !read
-    }
+    fun modeIn(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): Mode? = runCatching { Mode.kept(store.get(STORE)) }.getOrNull()
 
     /** The start and the end (the minute after its last) of the span of the window that ended last before [now]. */
     internal fun lastNight(now: LocalDateTime, spans: List<NightGuard.Span>): Pair<LocalDateTime, LocalDateTime>? = NightGuard.lastNight(now, spans)
-
-    private const val DAY = 24 * 60
 
     /** The mode for a watch that holds [held] at the first run: the watch's own. Pure. */
     fun firstMode(held: String?): Mode? = Mode.fromWatch(held)
@@ -335,10 +166,6 @@ object HrSensor {
     private val _mode = MutableStateFlow<Mode?>(null)
     /** The choice; null until the first value of the watch was read. */
     val mode: StateFlow<Mode?> = _mode
-
-    private val _missed = MutableStateFlow(false)
-    /** Automatic, tonight: the switch to Always did not land before the night window. */
-    val missed: StateFlow<Boolean> = _missed
 
     @Volatile private var app: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -358,8 +185,6 @@ object HrSensor {
     }
     private fun time(key: String): Long? = get(key)?.toLongOrNull()
 
-
-    /** [m] came from the old global choice: Automatic keeps its old rules too. */
     /** The first-run line of the App log: the watch's value. */
     private fun firstText(m: Mode, held: String?) = "Heart rate sensor: ${m.id}, from the watch's $held"
     private fun local(ms: Long?): LocalDateTime? = ms?.let(NightGuard::local)
@@ -367,8 +192,7 @@ object HrSensor {
     /** At app start: the choice kept, and what follows the watch (a change made on it, a health read). */
     fun load(context: Context) {
         app = context.applicationContext
-        _mode.value = Mode.of(get(STORE))
-        _missed.value = time(MISSED) != null
+        _mode.value = Mode.kept(get(STORE))
         scope.launch {
             Events.live.collect { e -> runCatching { seen(e) }.onFailure { Timber.w(it, "Heart rate sensor: an event was not followed") } }
         }
@@ -429,7 +253,7 @@ object HrSensor {
         if (woke != null) runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake.nightRead(endedMs, at) }
     }
 
-    /** A change made on the watch itself after the last choice: the mode becomes the matching fixed one. */
+    /** A change made on the watch itself after the last choice: the mode becomes the matching one. */
     private fun adoptIf(e: Event) {
         if (e.kind != EventKind.WATCH_SETTING_CHANGED) return
         if ((e.fields[EventText.CHANGE]?.value ?: EventText.Change.WATCH.name) != EventText.Change.WATCH.name) return
@@ -445,9 +269,7 @@ object HrSensor {
     /** The choice as the catalog row reads it; a first value of the watch [held] decides it on the first run. */
     fun modeFor(context: Context, held: Any?): String? {
         if (app == null) app = context.applicationContext
-        // Automatic moved into its routine: the row shows the watch's value, a choice among the fixed ones.
-        _mode.value?.let { m -> return if (m == Mode.AUTO && routineOf(context.applicationContext).moved) Mode.fromWatch(held as? String)?.id ?: m.id else m.id }
-        return firstNow(held as? String)?.id
+        return _mode.value?.id ?: firstNow(held as? String)?.id
     }
 
     private fun firstNow(held: String?): Mode? {
@@ -465,7 +287,7 @@ object HrSensor {
      * from that watch's own value ([firstMode]), kept and logged with its watch. The one [mode] is the screens' watch's.
      */
     private fun modeOfWatch(held: String): Mode? {
-        Mode.of(get(STORE))?.let { return it }
+        Mode.kept(get(STORE))?.let { return it }
         val m = firstMode(held) ?: return null
         put(STORE, m.id)
         put(SET_AT, System.currentTimeMillis().toString())
@@ -474,18 +296,18 @@ object HrSensor {
         return m
     }
 
-    /** A fixed choice picked by hand while a routine sets the measurement: written once ([applyLocked]). */
+    /** A choice picked by hand while a routine sets the measurement: written once ([applyLocked]). */
     @Volatile private var handChoice: Mode? = null
 
-    /** Whether a routine that is on sets the measurement on the watch the running code works for, and whether Automatic moved. */
-    private data class RoutineHold(val owned: Boolean, val moved: Boolean, val name: String?)
+    /** Whether a routine that is on sets the measurement on the watch the running code works for, and its name. */
+    private data class RoutineHold(val owned: Boolean, val name: String?)
 
     private fun routineOf(c: Context): RoutineHold = runCatching {
         val watch = io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(c)
         val st = io.github.excusemi.pulsesquared.routines.WhileStore(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(c))
         val owner = io.github.excusemi.pulsesquared.routines.WhileRules.owners(st.all(watch))[KEY]
-        RoutineHold(owner != null, st.movedAway(watch, io.github.excusemi.pulsesquared.routines.SubjectRoutines.Subject.HR.id), owner?.let { io.github.excusemi.pulsesquared.routines.RoutineNames.shown(it, c.resources) })
-    }.getOrDefault(RoutineHold(false, false, null))
+        RoutineHold(owner != null, owner?.let { io.github.excusemi.pulsesquared.routines.RoutineNames.shown(it, c.resources) })
+    }.getOrDefault(RoutineHold(false, null))
 
     /** The person picked [id] (the catalog row): kept, and written now when it may be. */
     fun choose(context: Context, id: String) {
@@ -495,7 +317,6 @@ object HrSensor {
         _mode.value = m
         put(STORE, m.id)
         put(SET_AT, System.currentTimeMillis().toString())
-        if (m != Mode.AUTO) { put(MISSED, null); _missed.value = false }
         apply(context)
     }
 
@@ -524,19 +345,19 @@ object HrSensor {
         val held = catalog.read(listOf(setting))[KEY] as? String ?: return
         // A change made on the watch is seen by the read above: followed before anything is written back.
         Events.events.value.firstOrNull { it.kind == EventKind.WATCH_SETTING_CHANGED && KEY in it.fields }?.let(::adoptIf)
-        val mode = modeOfWatch(held) ?: return
         val nowMs = System.currentTimeMillis()
         val now = local(nowMs)!!
         val spans = NightGuard.current()
         val inside = NightGuard.inside(spans, now.hour * 60 + now.minute)
-        // Automatic moved into the routine "Heart rate sensor": a routine that is on sets the measurement (one owner
-        // per setting), and Automatic itself does nothing while that routine is off.
+        val quiet = inside || NightGuard.holdsNow(io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context)) != null
+        if (settleOldAutomatic(perWatch(context), quiet, nowMs)) return
+        val mode = modeOfWatch(held) ?: return
+        // A routine that is on sets the measurement: one owner per setting.
         val routine = routineOf(context)
-        if (routine.owned || (mode == Mode.AUTO && routine.moved)) {
+        if (routine.owned) {
             val hand = handChoice
-            if (!inside && time(MISSED) != null) { put(MISSED, null); _missed.value = false }
-            if (hand == null || hand != mode || mode.watch == null) return
-            // A fixed choice picked by hand while a routine sets it: written once, it holds until the routine's case changes.
+            if (hand == null || hand != mode) return
+            // A choice picked by hand while a routine sets it: written once, it holds until the routine's case changes.
             if (inside) return
             handChoice = null
             if (held == mode.watch) return
@@ -546,44 +367,7 @@ object HrSensor {
                 else "Heart rate sensor (${mode.id}): heart rate measurement not changed, the write failed")
             return
         }
-        val wakeIdle = runCatching { WakeUpRuntime.controller(context).state.value is WakeState.Idle }.getOrDefault(true)
-        val step: Step
-        if (mode == Mode.AUTO) {
-            // Automatic: its rules over the live facts, the night window and the night's record as this sensor knows them.
-            val store = perWatch(context)
-            val rules = rulesIn(store).also {
-                if (rulesKept(store)) return@also
-                put(RULES, encodeRules(it))
-                AppLog.log(LogSource.App, "Heart rate sensor: Automatic as rules: " + io.github.excusemi.pulsesquared.conditions.ValueRulesEval.describe(it, ::valueName))
-            }
-            val base = runCatching { io.github.excusemi.pulsesquared.conditions.LiveConditions(context, SmartAlarmRunner.live ?: "").snapshot() }
-                .getOrElse { io.github.excusemi.pulsesquared.conditions.ConditionsSnapshot(now) }
-            val snap = base.copy(time = now, nowMs = nowMs, nightSpans = spans,
-                nightRead = nightRead(now, spans, wakeIdle, nightCounted(), local(time(HEALTH_READ))))
-            val (s, pick) = stepRules(rules, held, snap)
-            step = s
-            val before = lastRule(store)?.first
-            if (pick != null && pick.index != before) AppLog.log(LogSource.App, "Heart rate sensor (auto): " +
-                io.github.excusemi.pulsesquared.conditions.ValueRulesEval.logText(pick, ::valueName, rules) + ", the watch holds ${valueName(held)}")
-            put(LAST, "${(step as? Step.Write)?.value ?: held}|${whyOf(step, pick, snap).name}|${pick?.index ?: -1}|" +
-                io.github.excusemi.pulsesquared.conditions.RuleCodec.encode(io.github.excusemi.pulsesquared.conditions.Rule(pick?.held.orEmpty())))
-        } else {
-            step = step(mode, held, now, spans, wakeIdle, nightCounted(), local(time(HEALTH_READ)))
-            // The value after this decision and why, for the Watch tab (a failed write is seen at the next connection).
-            put(LAST, "${(step as? Step.Write)?.value ?: held}|${why(mode, step, held, now, spans, wakeIdle, nightCounted(), local(time(HEALTH_READ))).name}")
-        }
-        // Tonight without heart rate: said on Today until the window is over.
-        if (step == Step.Missed) {
-            if (time(MISSED) == null) {
-                put(MISSED, nowMs.toString())
-                AppLog.log(LogSource.App, "Heart rate sensor: the watch was not reached before the night window ${NightGuard.text(spans)}, left for the night")
-            }
-            _missed.value = true
-        } else if (!inside && time(MISSED) != null) {
-            put(MISSED, null)
-            _missed.value = false
-        }
-        when (step) {
+        when (val step = step(mode, held, now, spans)) {
             is Step.Write -> {
                 val out = catalog.writeForApp(setting, step.value, actor, REASON)
                 val done = out == WriteOutcome.Done || out == WriteOutcome.Waiting
@@ -591,7 +375,7 @@ object HrSensor {
                     else "Heart rate sensor (${mode.id}): heart rate measurement not changed, the write failed")
             }
             Step.Pending -> AppLog.log(LogSource.App, "Heart rate sensor (${mode.id}): written after the night window ${NightGuard.text(spans)}")
-            Step.Keep, Step.Missed -> Unit
+            Step.Keep -> Unit
         }
     }
 }

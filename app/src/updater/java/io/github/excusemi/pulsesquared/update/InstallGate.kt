@@ -14,11 +14,16 @@ object InstallGate {
 
     private var since = 0L
 
-    /** Whether the install may start now; true holds the gate until [release] or [MAX_MS]. */
+    /** The version whose install holds the gate, when it was named. */
+    @Volatile var running: String? = null
+        private set
+
+    /** Whether the install (of [version]) may start now; true holds the gate until [release] or [MAX_MS]. */
     @Synchronized
-    fun tryStart(now: Long = clock()): Boolean {
+    fun tryStart(now: Long = clock(), version: String? = null): Boolean {
         if (runs(now)) return false
         since = now
+        running = version
         return true
     }
 
@@ -28,9 +33,10 @@ object InstallGate {
 
     /** The install ended (installed, failed, fell back to the system installer): the next tap may start one. */
     @Synchronized
-    fun release() { since = 0L }
+    fun release() { since = 0L; running = null }
 
-    /** The App log line for a tap ignored while [version]'s install runs. */
-    fun ignoredLine(version: String): String =
-        "Update $version: Install update tapped again while its install runs; ignored, the running install goes on"
+    /** The App log line for a tap ignored while [version]'s install runs, or the one of [running]. */
+    fun ignoredLine(version: String, running: String? = null): String =
+        if (running != null && running != version) "Update $version: Install update tapped while the install of $running runs; ignored, that one goes on"
+        else "Update $version: Install update tapped again while its install runs; ignored, the running install goes on"
 }

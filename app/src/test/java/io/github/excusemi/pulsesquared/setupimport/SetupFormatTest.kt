@@ -41,6 +41,15 @@ class SetupFormatTest {
         assertEquals(listOf(PartKind.FILE to SkipWhy.UNKNOWN_PART), p.skipped.map { it.kind to it.why })
     }
 
+    /** An older setup that still has the weekday language: that routine is left out and named, the rest goes in. */
+    @Test fun aSetupWithTheOldWeekdayLanguageStillGoesIn() {
+        val p = plan(""""watch_settings":[
+            {"name":"Weekday","settings":["weekday_language"],"cases":[{"only_when":[{"type":"dark"}],"values":{"weekday_language":"german"}}]},
+            {"name":"Light","settings":["auto_light"],"cases":[{"only_when":[{"type":"dark"}],"values":{"auto_light":"on"}}]}]""")
+        assertEquals(listOf("Light"), p.changes.map { (it as SetupChange.WatchSettings).routine.name })
+        assertEquals(listOf(SkipWhy.UNKNOWN_SETTING to "weekday_language"), p.skipped.map { it.why to it.detail })
+    }
+
     @Test fun placesAreNewOrChangedAndARoutineNeedsItsNewPlace() {
         val p = plan(""""places":[{"name":"Gym","lat":50.1,"lon":4.2},{"name":"work","lat":51.5,"lon":4.0,"radius_m":300},{"home":true,"lat":50,"lon":4},
             {"name":"Same","lat":1,"lon":2,"radius_m":99999}],
@@ -93,6 +102,8 @@ class SetupFormatTest {
         assertEquals(SkipWhy.NO_WATCH to "", why("""{"name":"x","settings":["auto_light"],$case}""", state.copy(watch = null)))
         assertEquals(SkipWhy.NO_NAME to "", why("""{"settings":["auto_light"],$case}"""))
         assertEquals(SkipWhy.UNKNOWN_SETTING to "height", why("""{"name":"x","settings":["height"],$case}"""))
+        // A setting the app had before: now as any unknown one.
+        assertEquals(SkipWhy.UNKNOWN_SETTING to "weekday_language", why("""{"name":"x","settings":["weekday_language"],"cases":[{"only_when":[{"type":"asleep"}],"values":{"weekday_language":"german"}}]}"""))
         assertEquals(SkipWhy.MISSING to "cases[1].only_when", why("""{"name":"x","settings":["auto_light"],"cases":[{"values":{"auto_light":"off"}}]}"""))
         assertEquals(SkipWhy.MISSING to "cases[1].values.light_duration", why("""{"name":"x","settings":["auto_light","light_duration"],$case}"""))
         assertEquals(SkipWhy.CONDITION_NOT_HERE to "heart_rate_high", why("""{"name":"x","settings":["auto_light"],"cases":[{"only_when":[{"type":"heart_rate_high"}],"values":{"auto_light":"off"}}]}"""))

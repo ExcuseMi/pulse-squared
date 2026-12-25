@@ -59,7 +59,6 @@ Setting ids and values (a watch only uses those it has):
 |---|---|
 | `auto_light` | `on`, `off` |
 | `light_duration` | `short`, `long` |
-| `weekday_language` | `english`, `spanish`, `french`, `german`, `italian`, `russian` |
 | `hourly_signal`, `step_reminder`, `wear_detection`, `smart_alarm`, `smart_alarm_snooze` | `on`, `off` |
 | `activity_running`, `activity_walking`, `activity_gym_workout`, `activity_interval_timer` | `on`, `off` |
 | `watch_face` | `time_only`, `custom`, `steps`, `tide` |
@@ -71,7 +70,7 @@ Setting ids and values (a watch only uses those it has):
 | `smart_alarm_window_min` | 15, 30, 45, 60 |
 | `energy_unit` | `kcal`, `kj` |
 | `notification_sound_mode`, `notification_vibration_mode` | `off`, `on`, `custom_per_event` (as each event's alert is set) |
-| `hr_measurement` | `off`, `activities`, `always` |
+| `hr_measurement` | `off`, `activities` (Activity & night time: in activities and during the sleep recording hours), `always` |
 
 ## only_when, or_when
 

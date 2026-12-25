@@ -2,7 +2,7 @@
 
 # Pulse Squared
 
-Android app for G-Shock H5600 watches: health data, workouts, sleep, a wake-up alarm, phone notifications on the watch, routines and watch settings. In English and Dutch.
+Android app for G-Shock H5600 watches: health data, workouts, sleep, a wake-up alarm, phone notifications on the watch, routines and watch settings. The sleep part shows heart rate variability and Nightly Recharge (the nervous system charge), each with a chart per night. In English, Dutch and German.
 
 **Watches:** DW-H5600, GBX-H5600, GM-H5600. The DW-GH5600 is not supported yet. For other models use the app this one started from (see [Credits and licence](#credits-and-licence)).
 

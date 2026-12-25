@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The app's own declarations: keys once, every sentence place a param, in English and Dutch; the calendar and clock
+ * The app's own declarations: keys once, every sentence place a param, in English, Dutch and German; the calendar and clock
  * feeds; the app's events as fires; a phone app chip's filter; conditions on a snapshot and their clock edges.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -45,8 +45,8 @@ class BuiltinRoutinesTest {
 
     private val zone = ZoneId.of("Europe/Brussels")
 
-    @Test fun declarationsInBothLanguages() {
-        for (lang in listOf("en", "nl")) {
+    @Test fun declarationsInAllLanguages() {
+        for (lang in listOf("en", "nl", "de")) {
             val b = builtin(lang)
             val keys = b.triggers().map { it.key } + b.conditions().map { it.key } + b.steps().map { it.key }
             assertEquals(keys.size, keys.toSet().size)
@@ -61,6 +61,7 @@ class BuiltinRoutinesTest {
             }
         }
         assertEquals("Melding van apps", builtin("nl").triggers().first { it.key == B.NOTIFICATION }.name)
+        assertEquals("Benachrichtigung von Apps", builtin("de").triggers().first { it.key == B.NOTIFICATION }.name)
         assertEquals("De melding op het horloge tonen", builtin("nl").steps().first { it.key == B.FORWARD }.name)
     }
 

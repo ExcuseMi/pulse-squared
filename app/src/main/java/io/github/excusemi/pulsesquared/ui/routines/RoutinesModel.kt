@@ -43,7 +43,6 @@ object ChangingNow {
     fun active(rows: List<AutoRow>): List<AutoRow> = rows.filter { r ->
         when (val s = r.status) {
             is AutoStatus.Face -> s.on
-            is AutoStatus.Heart -> s.mode == io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.AUTO
             is AutoStatus.Rule -> s.on
         }
     }

@@ -96,18 +96,6 @@ class WatchDrawingScreenshotTest : ScreenshotTest() {
         }
     }
 
-    /** The weekday in the watch's weekday language: Spanish, French, Italian (a Thursday, its letters J, G, V too). */
-    @Composable private fun Weekdays() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val at = java.time.LocalDateTime.of(2026, 12, 10, 9, 5, 7)
-        val info = io.github.excusemi.pulsesquared.ui.devices.LcdInfo.Sample.copy(tide = null)
-        listOf("spanish", "french", "italian").forEach { lang ->
-            WatchDrawing(size = 260.dp, colors = H5600Looks.Neutral, family = "GBX-H5600", lcdInfo = info,
-                lcdTime = io.github.excusemi.pulsesquared.ui.devices.LcdTime.of(at, twentyFour = true).copy(language = lang))
-        }
-    }
-
-    @Test fun weekdayLanguagesLight() = snap("watch_drawing_lcd_weekday_languages", false) { Weekdays() }
-
     @Test fun closeUpLight() = snap("watch_drawing_lcd_3586", false) { CloseUp() }
     @Test fun closeUpDark() = snap("watch_drawing_lcd_3586", true) { CloseUp() }
 

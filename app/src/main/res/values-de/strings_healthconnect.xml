@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="hc_sent_line">%1$s · zuletzt gesendet %2$s</string>
+ <string name="hc_nothing_sent">Aktiv, noch nichts gesendet</string>
+ <string name="hc_needs_permission">Berechtigung zum Schreiben erforderlich</string>
+ <string name="hc_permissions_removed">Berechtigungen wurden entfernt</string>
+ <string name="hc_not_installed">Health Connect ist nicht installiert</string>
+ <string name="hc_needs_update">Health Connect muss aktualisiert werden</string>
+ <string name="hc_kind_steps">Schritte</string>
+ <string name="hc_kind_sleep">Schlaf</string>
+ <string name="hc_kind_heart_rate">Herzfrequenz</string>
+ <string name="hc_kind_blood_oxygen">Blutsauerstoff</string>
+ <string name="hc_kind_workouts">Workouts</string>
+ <string name="hc_kind_food">Ernährung</string>
+ <string name="hc_settings_line">Teilt Schritte, Puls und Schlaf mit anderen Gesundheits-Apps</string>
+ <string name="hc_fix">Beheben</string>
+ <string name="hc_sent_note">An Health Connect gesendet</string>
+ <string name="firstrun_hc">Daten an Health Connect senden</string>
+ <string name="firstrun_hc_sub">Mit anderen Gesundheits-Apps teilen</string>
+ <string name="firstrun_hc_done">Aktiv: Daten werden an Health Connect gesendet</string>
+ <plurals name="hc_permissions_still_needed">
+ <item quantity="one">Noch %d Berechtigung erforderlich</item>
+ <item quantity="other">Noch %d Berechtigungen erforderlich</item>
+ </plurals>
+</resources>

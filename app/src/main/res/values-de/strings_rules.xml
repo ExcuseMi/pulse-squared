@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Alternatives in a rule ("Or when"). -->
+ <string name="when_or_join">"; oder "</string>
+ <string name="when_or_when">Oder wenn</string>
+ <string name="when_add_or">Oder wenn eine weitere Bedingung zutrifft</string>
+ <string name="rules_add_another_when">Weitere „Wenn“-Bedingung hinzufügen</string>
+
+ <!-- The newer conditions. -->
+ <string name="rules_s_night">Während deiner Schlafzeit</string>
+ <string name="rules_s_night_before">Während deiner Schlafzeit und ab %1$s davor</string>
+ <string name="rules_s_night_after">Während deiner Schlafzeit und bis %1$s danach</string>
+ <string name="rules_s_night_both">Während deiner Schlafzeit, ab %1$s davor bis %2$s danach</string>
+ <string name="rules_s_after_waking">Innerhalb von %1$s nach dem Aufwachen</string>
+ <string name="rules_s_after_waking_any">Nach dem Aufwachen, bis du wieder einschläfst (höchstens 20 Std.)</string>
+ <string name="rules_s_step_goal">Schrittziel erreicht</string>
+ <string name="rules_s_night_read">Der Schlaf der letzten Nacht ist eingetroffen</string>
+ <!-- The same in a case's title, where room is short. -->
+ <string name="rules_t_night_read">Schlafdaten eingetroffen</string>
+ <string name="rules_s_hr_high">Herzfrequenz über %1$d, bis sie wieder unter %2$d bpm sinkt</string>
+ <string name="rules_s_hr_high_recent">Herzfrequenz über %1$d bis wieder unter %2$d bpm, Messwert max. %3$s alt</string>
+ <string name="rules_s_tide_port">In der Nähe eines auf der Uhr gespeicherten Gezeitenhafens</string>
+ <string name="rules_s_sleep_left">Weniger als %1$s Schlaf bis zu deinem Alarm</string>
+ <string name="rules_s_dark_after">Dunkel, ab %1$s nach Sonnenuntergang</string>
+ <string name="rules_s_dark_before">Dunkel, ab %1$s vor Sonnenuntergang</string>
+ <string name="rules_e_night">Deine Schlafzeit</string>
+ <string name="rules_e_after_waking">Nach dem Aufwachen</string>
+ <string name="rules_e_step_goal">Schrittziel erreicht</string>
+ <string name="rules_e_night_read">Schlafdaten der letzten Nacht eingetroffen</string>
+ <string name="rules_e_hr_high">Herzfrequenz hoch</string>
+ <string name="rules_e_tide_port">In der Nähe eines Gezeitenhafens</string>
+ <string name="rules_e_sleep_left">Verbleibende Schlafzeit unter …</string>
+ <string name="rules_k_night">Schlafzeit</string>
+ <string name="rules_k_waking">Aufwachen</string>
+ <string name="rules_k_steps">Schritte</string>
+ <string name="rules_k_night_read">Schlaf der letzten Nacht</string>
+ <string name="rules_k_hr">Herzfrequenz</string>
+ <string name="rules_k_sleep_left">verbleibende Schlafzeit</string>
+ <string name="rules_t_before">So lange vorher</string>
+ <string name="rules_t_after">So lange danach</string>
+ <string name="rules_t_within">Innerhalb von</string>
+ <string name="rules_t_less_than">Weniger als</string>
+ <string name="rules_t_hr_high">Ab diesem Wert hoch (bpm)</string>
+ <string name="rules_t_hr_back">Wieder normal unter (bpm)</string>
+ <string name="rules_t_hr_recent_sub">Die Bedingung endet, wenn der letzte Messwert älter ist als dieser Zeitraum</string>
+ <string name="rules_t_hr_recent">Messwert höchstens so alt</string>
+ <string name="rules_t_dark_offset">Beginnt</string>
+ <string name="rules_v_hours">%1$d Std.</string>
+ <string name="rules_v_hours_minutes">%1$d Std. %2$d Min.</string>
+ <string name="rules_v_any_time">Bis du wieder einschläfst (höchstens 20 Std.)</string>
+ <string name="rules_v_none">Keine</string>
+ <string name="rules_v_at_sunset">Bei Sonnenuntergang</string>
+ <string name="rules_v_after_sunset">%1$s nach Sonnenuntergang</string>
+ <string name="rules_v_before_sunset">%1$s vor Sonnenuntergang</string>
+
+ <!-- The value rules page: "<value> only when <conditions>", first that holds wins, then Otherwise. -->
+ <string name="rules_only_when">Nur wenn gilt: %1$s</string>
+ <string name="rules_always_row">Bedingung hinzufügen</string>
+ <string name="rules_otherwise">Andernfalls</string>
+ <string name="rules_always_mid">immer</string>
+ <string name="rules_add">Regel hinzufügen</string>
+ <string name="rules_rule">Regel</string>
+ <string name="rules_value">Wert</string>
+ <string name="rules_move_up">Nach oben</string>
+ <string name="rules_move_down">Nach unten</string>
+ <string name="rules_remove">Diese Regel entfernen</string>
+ <string name="rules_now">Jetzt</string>
+ <string name="rules_order_note">Es gilt die erste zutreffende Regel von oben. Wenn keine zutrifft: Andernfalls.</string>
+ <plurals name="rules_summary">
+ <item quantity="one">%1$d Regel, andernfalls %2$s</item>
+ <item quantity="other">%1$d Regeln, andernfalls %2$s</item>
+ </plurals>
+ <string name="rules_summary_none">Immer %1$s</string>
+ <string name="rules_now_rule">Jetzt: %1$s (%2$s)</string>
+ <string name="rules_now_otherwise">Jetzt: %1$s, da nichts anderes zutrifft</string>
+ <string name="rules_light_on">Ein</string>
+ <string name="rules_light_off">Aus</string>
+ <string name="auto_no_rule">%1$s (keine andere Regel trifft zu)</string>
+ <string name="rules_l_night">Die Schlafaufzeichnungszeit (Seite „Schlaf“)</string>
+ <string name="rules_s_not_night">Außerhalb deiner Schlafzeit</string>
+ <string name="rules_s_not_night_before">Außerhalb deiner Schlafzeit und in den %1$s davor</string>
+ <string name="rules_s_not_night_after">Außerhalb deiner Schlafzeit und in den %1$s danach</string>
+ <string name="rules_s_not_night_both">Außerhalb deiner Schlafzeit, in den %1$s davor und den %2$s danach</string>
+ <string name="rules_s_not_after_waking">Später als %1$s nach dem Aufwachen</string>
+ <string name="rules_s_not_after_waking_any">Noch nicht aufgewacht</string>
+ <string name="rules_s_not_step_goal">Schrittziel noch nicht erreicht</string>
+ <string name="rules_s_not_night_read">Schlafdaten der letzten Nacht noch nicht eingetroffen</string>
+ <string name="rules_s_not_hr_high">Herzfrequenz nicht hoch</string>
+ <string name="rules_s_not_tide_port">Nicht in der Nähe eines auf der Uhr gespeicherten Gezeitenhafens</string>
+ <string name="rules_s_not_sleep_left">Abends, mindestens %1$s Schlaf bis zu deinem Alarm</string>
+ <string name="rules_s_light_after">Hell, bis %1$s nach Sonnenuntergang</string>
+ <string name="rules_s_light_before">Hell, bis %1$s vor Sonnenuntergang</string>
+ <string name="rules_t_not_night_read">Schlafdaten noch nicht eingetroffen</string>
+ <string name="rules_v_not_before">Nicht davor</string>
+ <string name="rules_v_not_after">Nicht danach</string>
+ <string name="rules_v_any_age">Beliebiges Alter</string>
+</resources>

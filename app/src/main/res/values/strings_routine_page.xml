@@ -172,6 +172,7 @@
 
     <string name="rt_sg_calendar">Calendar reminder</string>
     <string name="rt_sg_calendar_about">A message on the watch 10 min before an event starts</string>
+    <string name="rt_sg_find_phone_about">A short press on the watch\'s lower-right button rings the phone</string>
     <string name="rt_sg_calendar_title" translatable="false">{title}</string>
     <string name="rt_sg_calendar_text" translatable="false">{time}, {location}</string>
     <string name="rt_sg_phone">Phone notifications on the watch</string>

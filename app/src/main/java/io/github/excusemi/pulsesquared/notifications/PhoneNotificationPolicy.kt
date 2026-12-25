@@ -210,6 +210,13 @@ class PhoneNotificationSettings(private val store: KeyValueStore, private val wa
     /** The buzz patterns (Normal, Important, Urgent and the person's own), app-wide. */
     val patterns = BuzzPatterns(store)
 
+    /** "Show the app name": a chat's first line on the watch starts with its app ([Glance.phone]), for all apps; off until turned on. */
+    fun showAppName(): Boolean = store.get(APP_NAME) == "on"
+
+    fun setShowAppName(on: Boolean) {
+        if (on) store.put(APP_NAME, "on") else store.delete(APP_NAME)
+    }
+
     /** Holiday mode (the phone's, not the watch's). */
     val holiday = HolidaySettings(store)
 
@@ -218,5 +225,6 @@ class PhoneNotificationSettings(private val store: KeyValueStore, private val wa
 
     private companion object {
         const val W_WEEKEND = "phone_notifications.weekend"
+        const val APP_NAME = "phone_notifications.app_name"
     }
 }

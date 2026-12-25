@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.i18n.ClockText
+import io.github.excusemi.pulsesquared.i18n.MidSentence
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import java.time.format.TextStyle
@@ -139,13 +140,17 @@ fun factPhrase(key: String, row: FactRow?): String {
     }, v)
 }
 
-/** "Rain within" to "rain within"; a name that starts with two capitals ("HA door") stays. */
-fun lowerFirst(s: String): String {
+/** [lowerFirst] in the language of the composition. */
+@Composable
+fun lowerFirst(s: String): String = lowerFirst(s, LocalConfiguration.current.locales[0])
+
+/** "Rain within" to "rain within"; a name that starts with two capitals ("HA door") stays, as does a German noun ([MidSentence]). */
+fun lowerFirst(s: String, locale: java.util.Locale): String {
     // "GPS", and a name of several capitalised words ("Do Not Disturb on"), stay as they are.
     if (s.length > 1 && s[1].isUpperCase()) return s
     val words = s.split(' ')
     if (words.size > 1 && words[1].firstOrNull()?.isUpperCase() == true) return s
-    return s.replaceFirstChar { it.lowercase() }
+    return MidSentence.first(s, locale)
 }
 
 /** A built-in condition's name in the picker ("Between two times", "Asleep", "At a place"). */

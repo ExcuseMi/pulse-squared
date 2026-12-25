@@ -9,7 +9,10 @@ data class BatteryReading(val atMs: Long, val percent: Int)
 
 /**
  * The battery readings of each watch over time, kept in its [WatchStore]: the last [KEEP_DAYS] days, at most [MAX].
- * The same level read again within [SAME_MS] adds nothing (a connection reads the battery more than once). Android-free.
+ * The same level read again within [SAME_MS] adds nothing (a connection reads the battery more than once), and while a
+ * level stays the same its newest reading moves on in time instead of adding one, as long as that leaves no gap of
+ * [SPARSE_MS] or more: a watch read every few minutes all day keeps its [KEEP_DAYS] days, never only the last [MAX]
+ * equal readings. The first reading of a level always stays. Android-free.
  */
 class BatteryHistoryStore(private val store: WatchStore, private val clock: () -> Long = System::currentTimeMillis) {
     private val gson = Gson()
@@ -24,7 +27,9 @@ class BatteryHistoryStore(private val store: WatchStore, private val clock: () -
         if (watch.isBlank() || percent !in 1..100) return old
         val last = old.lastOrNull()
         if (last != null && last.percent == percent && atMs - last.atMs in 0 until SAME_MS) return old
-        val kept = (old + BatteryReading(atMs, percent)).filter { atMs - it.atMs < KEEP_DAYS * DAY_MS }.sortedBy { it.atMs }.takeLast(MAX)
+        val before = old.getOrNull(old.size - 2)
+        val same = last != null && before != null && last.percent == percent && before.percent == percent && atMs - before.atMs in 0 until SPARSE_MS
+        val kept = ((if (same) old.dropLast(1) else old) + BatteryReading(atMs, percent)).filter { atMs - it.atMs < KEEP_DAYS * DAY_MS }.sortedBy { it.atMs }.takeLast(MAX)
         store.put(watch, KEY, gson.toJson(kept))
         return kept
     }
@@ -34,6 +39,7 @@ class BatteryHistoryStore(private val store: WatchStore, private val clock: () -
         const val KEEP_DAYS = 30
         const val MAX = 400
         const val SAME_MS = 30 * 60 * 1000L
+        const val SPARSE_MS = 6 * 60 * 60 * 1000L
         const val DAY_MS = 24 * 60 * 60 * 1000L
     }
 }
@@ -137,10 +143,11 @@ enum class BatteryLevel {
 
 /**
  * The low battery notification, once per discharge: the first reading at or below the red line tells, later ones do
- * not, until a charge lifts the level more than [REARM] points above the line.
+ * not, until a charge lifts the level more than [REARM] points above the line. That is more than one step of the
+ * H5600 family (17 points): a level that swings one step around the line, read every few minutes, tells once.
  */
 object LowBatteryAlert {
-    const val REARM = 10
+    const val REARM = 20
 
     /** [fire]: tell now; [alerted]: the state to keep for the next reading. */
     data class Step(val fire: Boolean, val alerted: Boolean)
@@ -171,11 +178,12 @@ object SoonEmptyAlert {
 
     /**
      * A solar and cable watch (no days left): the first reading at [LEVEL_AT] or under tells, later ones do not, until
-     * the level is back above it.
+     * the level is more than [LowBatteryAlert.REARM] points above it (one step up and down again is no charge).
      */
     fun byLevel(alerted: Boolean, percent: Int): LowBatteryAlert.Step = when {
         percent !in 1..100 -> LowBatteryAlert.Step(false, alerted)
         percent <= LEVEL_AT -> LowBatteryAlert.Step(!alerted, true)
-        else -> LowBatteryAlert.Step(false, false)
+        percent > LEVEL_AT + LowBatteryAlert.REARM -> LowBatteryAlert.Step(false, false)
+        else -> LowBatteryAlert.Step(false, alerted)
     }
 }

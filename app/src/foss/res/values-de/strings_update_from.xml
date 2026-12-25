@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where this build's updates come from (About). -->
+<resources>
+    <string name="update_from">Updates kommen aus dem Store, aus dem du die App installiert hast, zum Beispiel IzzyOnDroid oder Obtainium</string>
+</resources>

@@ -80,9 +80,11 @@ object Picker {
         return items.filter { i -> val hay = texts(i).joinToString(" ") { fold(it) }; words.all { it in hay } }
     }
 
-    /** Words that say little alone, in English and Dutch: left out of [keywords] and of a query that has other words. */
+    /** Words that say little alone, in English, Dutch and German: left out of [keywords] and of a query that has other words. */
     val STOP = setOf("niet", "not", "geen", "no", "zolang", "while", "als", "when", "if", "het", "it", "is", "je", "you", "ik", "i", "am", "ben", "bent",
-        "are", "de", "the", "een", "a", "an", "op", "on", "at", "bij", "in", "van", "of", "mijn", "my", "your", "en", "and", "dan", "than", "staat")
+        "are", "de", "the", "een", "a", "an", "op", "on", "at", "bij", "in", "van", "of", "mijn", "my", "your", "en", "and", "dan", "than", "staat",
+        "nicht", "kein", "keine", "wahrend", "solange", "wenn", "es", "ist", "du", "bist", "der", "die", "das", "ein", "eine", "am", "bei", "im", "von",
+        "dein", "deine", "deiner", "und")
 
     /** [texts] as search words: a {param} left out (its sentence kept), filler words ([STOP]) dropped, each word once. */
     fun keywords(texts: List<String>): String = texts.joinToString(" ") { it.replace(Regex("\\{[^\\}]*\\}"), " ") }

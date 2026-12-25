@@ -81,6 +81,8 @@ class UpdateCheck(
     /** Downloads of builds that are installed now (or older) are removed. */
     fun removeInstalled() {
         dir.listFiles()?.forEach { f ->
+            // A folder is not of these checks (Updater.CHOSEN_DIR).
+            if (!f.isFile) return@forEach
             val code = codeOf(f.name)
             if (code == null || code <= installedVersionCode) f.delete()
         }
@@ -96,7 +98,7 @@ class UpdateCheck(
         if (waiting != null && readyFile() == null) onDropped(dropReason(waiting, named, installedVersionCode))
     }
 
-    private fun removeApks(except: File? = null) { dir.listFiles()?.forEach { if (it != except && !inUse(it)) it.delete() } }
+    private fun removeApks(except: File? = null) { dir.listFiles()?.forEach { if (it.isFile && it != except && !inUse(it)) it.delete() } }
 
     companion object {
         private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()

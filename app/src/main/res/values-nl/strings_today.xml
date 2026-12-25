@@ -98,7 +98,6 @@
     <string name="today_day_description">Je dag: %1$s actieve tijd. %2$s</string>
     <string name="today_dayline_desc_steps">%1$s stappen, de meeste in het uur vanaf %2$s</string>
     <string name="today_dayline_desc_heart">%1$d tot %2$d bpm</string>
-    <string name="today_hr_gap_auto">Automatisch: hartslag \'s nachts en bij trainingen</string>
     <string name="today_hr_age_min">%1$d min geleden</string>
     <string name="today_hr_age_under_min">minder dan 1 min geleden</string>
     <string name="today_trends">Trends</string>

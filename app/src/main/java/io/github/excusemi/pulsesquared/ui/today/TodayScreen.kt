@@ -26,7 +26,6 @@ import io.github.excusemi.pulsesquared.catalog.Hint
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.events.Events
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.i18n.hour24
 import io.github.excusemi.pulsesquared.plugin.api.PluginCard
 import io.github.excusemi.pulsesquared.plugins.PluginState
@@ -139,8 +138,6 @@ fun TodayScreen(
             SettingChangedBy.of(Events.events.value, io.github.excusemi.pulsesquared.session.ScreenWatch.key(), "hr_measurement", hrMeasurement, hub::isOn)
         }.getOrNull()
     }
-    val hrSensor by HrSensor.mode.collectAsState()
-    val hrMissed by HrSensor.missed.collectAsState()
     // The cards of the plugins that run (a JS plugin's blocks): read here so their Compose state recomposes this.
     val hub = remember { runCatching { context.appEntry().pluginHub() }.getOrNull() }
     val pluginStates = hub?.runtime?.states?.collectAsState()?.value.orEmpty()
@@ -167,8 +164,6 @@ fun TodayScreen(
         hints = hints,
         hrMeasurement = hrMeasurement,
         hrBy = hrBy,
-        hrSensor = hrSensor,
-        hrMissed = hrMissed,
         onOpenSetting = { id -> MeasurementHintSource.categoryOf(id)?.let(onOpenCategory) },
         ui = ui,
         miles = miles,
@@ -215,10 +210,6 @@ fun TodayContent(
     hrMeasurement: String? = null,
     /** Who made the last change of hrMeasurement, and when; null: not known. */
     hrBy: SettingChangedBy? = null,
-    /** Heart rate sensor's choice: in Automatic a gap in the day is meant. */
-    hrSensor: HrSensor.Mode? = null,
-    /** Automatic: the switch to Always did not land before tonight's night window ([HrSensor.missed]). */
-    hrMissed: Boolean = false,
     /** Now, for a gap from the last reading until now. */
     now: LocalDateTime = LocalDateTime.now(),
     /** The watch battery: a card at the top while it must be charged; the top bar shows it otherwise. */
@@ -308,7 +299,7 @@ fun TodayContent(
         // The first sync fills these two: they show as they are, the layout comes once there is more.
         if (first) {
             StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual)
-            HeartCard(ui, hints, onOpenSetting, historyLine = false, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now, hrSensor?.id), gapBy = hrBy, missed = hrMissed,
+            HeartCard(ui, hints, onOpenSetting, historyLine = false, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now), gapBy = hrBy,
                 nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today,
                 reading = ui.readingLifeLog)
             return@SwScreen
@@ -340,7 +331,7 @@ fun TodayContent(
         TodayRows(TodayCards.rows(shown, fullOnly), fullOnly) { id, half ->
             when (id) {
                 TodayCards.STEPS -> StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual, hero = hero)
-                TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now, hrSensor?.id), gapBy = hrBy, missed = hrMissed,
+                TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now), gapBy = hrBy,
                     nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today, reading = ui.readingLifeLog)
                 TodayCards.BREATHING -> BreathingCard(ui.breathing, today, reading = ui.readingLifeLog)
                 TodayCards.NIGHT -> NightTile(ui, today, now, readiness, onOpenSleep, half)

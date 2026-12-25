@@ -378,6 +378,7 @@ private fun MainPageBody(
                 watchSettings = { open(Screens.WatchSettings.route) },
                 waypoints = { open(Screens.PhoneEvents.route) },
                 timer = { open(Screens.WatchTimer.route) },
+                routine = { open(Screens.Routine.route(it)) },
             ),
             connected = connected,
             actions = topActions,
@@ -534,7 +535,6 @@ private fun WatchSettingsPage(back: () -> Unit, nav: TabNav, open: (String) -> U
         routine = { open(Screens.WhileRoutine.route(it)) },
         functions = { open(Screens.WatchModes.route) },
         worldTime = { open(Screens.WorldTime.route) },
-        tide = { open(Screens.TideOnWatch.route) },
     ), caps, watchName)
 
 /** The Alarms page, from its own route and from a link to the alarms category. */

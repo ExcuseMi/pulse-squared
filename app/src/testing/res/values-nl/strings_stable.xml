@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Switch to stable" in Settings > About (StableSwitch, the testing build only). -->
+<resources>
+    <string name="stable_row">Overstappen op stabiel</string>
+    <string name="stable_row_sub">Verlaat de testversie; je gegevens blijven</string>
+    <string name="stable_looking">De nieuwste stabiele versie zoeken...</string>
+    <string name="stable_offer_title">Overstappen op stabiel %1$s?</string>
+    <string name="stable_offer_keeps">Die wordt over deze testversie heen geïnstalleerd. Je gegevens, instellingen en de koppeling met je horloge blijven.</string>
+    <string name="stable_offer_after">Daarna komen updates van de stabiele versies. Logboek delen en hulp op afstand zitten niet in de stabiele versie.</string>
+    <string name="stable_offer_mobile">Je bent niet op wifi, of dit netwerk heeft een datalimiet: het downloaden gebruikt die data.</string>
+    <string name="stable_offer_confirm">De app sluit voor de installatie. Android kan je om bevestiging vragen.</string>
+    <string name="stable_take">Downloaden en installeren</string>
+    <string name="stable_downloading">Stabiel %1$s downloaden: %2$d%%</string>
+    <string name="stable_older">De nieuwste stabiele versie (%1$s) is ouder dan deze testversie. Je kunt overstappen zodra %2$s of nieuwer uit is.</string>
+    <string name="stable_none">Geen stabiele versie gevonden: GitHub antwoordde niet, of heeft er geen om te installeren. Probeer het later opnieuw.</string>
+    <string name="stable_busy">Er loopt een andere installatie. Probeer het opnieuw als die klaar is.</string>
+    <string name="stable_installing">Stabiel %1$s wordt geïnstalleerd. De app sluit als het klaar is; open hem daarna opnieuw.</string>
+    <string name="stable_failed_network">Downloaden is mislukt. Er is niets geïnstalleerd. Probeer het later opnieuw.</string>
+    <string name="stable_failed_wifi">De telefoon is van wifi af, dus het downloaden is gestopt. Er is niets geïnstalleerd.</string>
+    <string name="stable_failed_checksum">De download is niet het bestand dat bij de versie hoort en is verwijderd. Er is niets geïnstalleerd.</string>
+    <string name="stable_failed_key">De download is niet deze app, of is met een andere sleutel ondertekend, en is verwijderd. Er is niets geïnstalleerd.</string>
+</resources>

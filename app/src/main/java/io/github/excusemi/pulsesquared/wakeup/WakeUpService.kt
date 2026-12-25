@@ -121,7 +121,7 @@ class WakeUpService : Service() {
             // A snooze is no end of the wake-up: the 4 min reads go on until it rings again.
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = false
-            // Done: Heart rate sensor (Automatic) may end the night's Always now.
+            // Done: Heart rate sensor looks again (a choice that waited for the night to end).
             if (s is WakeState.Idle) io.github.excusemi.pulsesquared.hrsensor.HrSensor.apply(this)
             // Done or snoozed: the screen off is no longer heard, so no hold is left for the next ring or morning.
             PageHold.current.screenOff()

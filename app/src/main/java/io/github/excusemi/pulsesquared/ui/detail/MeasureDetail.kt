@@ -200,7 +200,7 @@ fun MeasureDetailContent(
                         .padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(r.date.format(dayFmt).replace(".", ""), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(r.date.format(dayFmt).let(DateText::noDots), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     io.github.excusemi.pulsesquared.ui.stats.cardioWord(words[r.date.toString()])?.let {
                         Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 12.dp).testTag("detail-word-${r.date}"))

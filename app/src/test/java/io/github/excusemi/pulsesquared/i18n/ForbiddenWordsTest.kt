@@ -6,12 +6,12 @@ import java.io.File
 
 /**
  * The texts a person reads never use the inner words provider, source, fact or automation (EN), nor their Dutch
- * words: the app's and every plugin's strings files (all languages), the plugins' Texts.kt tables and the JS plugins'
+ * and German words: the app's and every plugin's strings files (all languages), the plugins' Texts.kt tables and the JS plugins'
  * manifests. Ids, keys, placeholders ({source}) and code keep them; only the texts are checked.
  */
 class ForbiddenWordsTest {
     private val words = Regex(
-        """\b(providers?|sources?|facts?|automations?|aanbieders?|bron|bronnen|feit|feiten|automatisering(en)?|automatisaties?)\b""",
+        """\b(providers?|sources?|facts?|automations?|aanbieders?|bron|bronnen|feit|feiten|automatisering(en)?|automatisaties?|anbieter|quellen?|fakt(en)?|automatisierung(en)?)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val repo = File("..").canonicalFile

@@ -199,7 +199,7 @@ class TimeViewModel @Inject constructor(
             val snapshot = HomeSnapshotStore.of(_state.value)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { snapshots.save(address, snapshot) }
-                io.github.excusemi.pulsesquared.battery.WatchBattery.record(appContext, address, batteryLevel, watchName)
+                io.github.excusemi.pulsesquared.battery.WatchBattery.recordAsked(appContext, address, batteryLevel, watchName)
             }
             if (!firstReadLogged) {
                 firstReadLogged = true

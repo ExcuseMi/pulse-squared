@@ -175,7 +175,7 @@ fun ActivityTrendCard(activity: DayActivity?, days: List<DayRow>, today: LocalDa
     if (c.days.none { (it?.activeSeconds ?: 0) > 0 }) return
     val locale = LocalConfiguration.current.locales[0]
     val perDay = c.dates.zip(c.days).filter { it.second != null }.map { (d, a) ->
-        "${d.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH)).replace(".", "")} ${dayDuration(a!!.activeSeconds)}"
+        "${d.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH)).let(io.github.excusemi.pulsesquared.i18n.DateText::noDots)} ${dayDuration(a!!.activeSeconds)}"
     }
     val barsDescription = stringResource(R.string.today_day_per_day) + ": " + perDay.joinToString(", ")
     SwCard(Modifier.testTag("today-trend-activity"), onClick = onOpen) {

@@ -480,7 +480,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                     AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not back $down after the link dropped: the app connects it " +
                         "(try ${tryIndex + 1}, presence ${when (present) { true -> "says present"; false -> "says away"; null -> "unknown" }})")
                     // Not cancelled half way: a connection that comes up finishes its setup.
-                    try {
+                    val own = try {
                         kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                             connectWithRetries(address, background = true, windowMs = LinkRedial.WINDOW_MS)
                         }
@@ -490,13 +490,22 @@ class CompanionDeviceCoordinator @Inject constructor(
                     if (repository.isConnectedTo(address)) break
                     // Replaced while its try ran (a stuck try, [onGuardDuringTry]): the new loop plans the next wait.
                     if (!isActive) break
+                    if (!own) {
+                        // Another trigger's attempt was running: nothing was tried or waited for here. The running attempt
+                        // may still connect it (that ends the redial); if not, the next try comes after the same wait.
+                        plan.joined()
+                        val wait = planWait()
+                        planned = wait
+                        AppLog.log(LogSource.App, "Reconnect: ${name ?: address}: an attempt was already running, this try does not count; " +
+                            "if that one does not connect it, next try in ${LinkRedial.downText(wait)} (about ${clockIn(wait)})")
+                        continue
+                    }
                     val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
                     val measuring = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key)
                     if (measuring) io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.reconnectTried(key)
                     val wait = planWait()
                     planned = wait
-                    val at = java.time.LocalTime.now().plusSeconds(wait / 1000).withNano(0).withSecond(0)
-                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in ${LinkRedial.downText(wait)} (about $at)" +
+                    AppLog.log(LogSource.App, "Reconnect: ${name ?: address} not connected in ${LinkRedial.WINDOW_MS / 1000} s, next try in ${LinkRedial.downText(wait)} (about ${clockIn(wait)})" +
                         (if (measuring) " (expected: ${org.avmedia.gshockapi.io.WatchQuiet.BUSY} when its link ended, it takes no connection then)" else "") +
                         (if (wait > LinkRedial.RECENT_CAP_MS && powerSaving()) " (battery saver on: longer gaps)" else ""))
                 }
@@ -514,6 +523,9 @@ class CompanionDeviceCoordinator @Inject constructor(
         // was already taken (connected, forget) takes its plan along.
         job.invokeOnCompletion { redials.remove(address, job); if (redials[address] == null) plans.remove(address, plan) }
     }
+
+    /** The time of day [waitMs] from now, in whole minutes, for the log. */
+    private fun clockIn(waitMs: Long) = java.time.LocalTime.now().plusSeconds(waitMs / 1000).withNano(0).withSecond(0)
 
     /**
      * Stops and starts the companion presence observation of [address]: a presence that says present while the link
@@ -540,11 +552,15 @@ class CompanionDeviceCoordinator @Inject constructor(
             ?.let { it == android.bluetooth.BluetoothAdapter.STATE_ON }
     }.getOrNull()
 
-    private suspend fun connectWithRetries(normalizedAddress: String, background: Boolean, windowMs: Long = CONNECTION_WINDOW_MS) {
+    /**
+     * Connects [normalizedAddress], retrying for [windowMs]. False when no window of this call's own ran because an
+     * attempt was already running ([claimAttempt]); true otherwise.
+     */
+    private suspend fun connectWithRetries(normalizedAddress: String, background: Boolean, windowMs: Long = CONNECTION_WINDOW_MS): Boolean {
         // Only the DW-H5600 and GBX-H5600: another model is never connected, whatever asked for it.
         if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, normalizedAddress)) {
             AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, LocalDataStorage.getDeviceName(context, normalizedAddress))} is not supported: not connected")
-            return
+            return true
         }
         // The app's update installs (its links were ended for it): no new link until the process ends or the hold runs out.
         if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
@@ -552,10 +568,10 @@ class CompanionDeviceCoordinator @Inject constructor(
                 AppLog.log(LogSource.App, io.github.excusemi.pulsesquared.session.LinksBeforeInstall.heldLine(
                     io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, LocalDataStorage.getDeviceName(context, normalizedAddress)) ?: "the watch"))
             }
-            return
+            return true
         }
         val stop = stopGen(normalizedAddress)
-        if (!claimAttempt(normalizedAddress, stop)) return
+        if (!claimAttempt(normalizedAddress, stop)) return false
         val startGen = gen(normalizedAddress)
         try {
             attemptConnection(normalizedAddress, background, windowMs, stop)
@@ -566,6 +582,7 @@ class CompanionDeviceCoordinator @Inject constructor(
             windowStops.remove(normalizedAddress, stop)
         }
         afterAttempt(normalizedAddress, startGen)
+        return true
     }
 
     /** The stop count ([stops]) each running attempt window started with, by address. */

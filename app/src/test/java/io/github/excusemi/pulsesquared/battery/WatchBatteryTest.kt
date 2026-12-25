@@ -65,6 +65,52 @@ class WatchBatteryTest {
         nm.cancelAll()
     }
 
+    /** A `0x28` the library copied: battery [step], 20 degrees. Made up. */
+    private fun condition(address: String, step: Int, kind: String = "answer", model: String = "CASIO GBX-H5600") = org.avmedia.gshockapi.io.WatchDataTap.Read(
+        kind, byteArrayOf(0x28, step.toByte(), 20, 0, 0, 0, 0, 0, 0, 0), null, code = 0x28.takeIf { kind != "condition" }, model = model, watch = address)
+
+    private fun readings(address: String) = WatchBattery.readings(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(address)).map { it.percent }
+
+    @Test fun everyReadOfAnH5600IsRecordedOnceWhoeverAsked() {
+        val address = "AA:BB:CC:DD:EE:07"
+        // A health sync on a kept link: the plugins' values read it, no session starts.
+        WatchBattery.onRead(context, condition(address, 5))
+        assertEquals(listOf(83), readings(address))
+        assertEquals(83, WatchBattery.byWatch.value[io.github.excusemi.pulsesquared.watch.WatchIds.of(address)]?.percent)
+        // The same frame's other copies (a LifeLog read's, a setting read's) are not read again.
+        assertEquals(null, WatchBattery.percentOf(condition(address, 4, kind = "condition")))
+        assertEquals(null, WatchBattery.percentOf(condition(address, 4, kind = "setting")))
+        // The caller that asked records nothing more, an answer kept from before least of all.
+        WatchBattery.recordAsked(context, address, 100, "CASIO GBX-H5600")
+        assertEquals(listOf(83), readings(address))
+        // The watch's own notice carries its battery too; charging or empty (0) and a level the scale has not are no reading.
+        WatchBattery.onRead(context, condition(address, 4, kind = "notice"))
+        WatchBattery.onRead(context, condition(address, 0))
+        WatchBattery.onRead(context, condition(address, 7))
+        assertEquals(listOf(83, 67), readings(address))
+        // A link that does not know its model yet: the name kept with the battery.
+        WatchBattery.onRead(context, condition(address, 3, model = ""))
+        assertEquals(listOf(83, 67, 50), readings(address))
+        // No H5600: its caller records it.
+        val other = "AA:BB:CC:DD:EE:08"
+        WatchBattery.onRead(context, condition(other, 3, model = "CASIO GMW-B5000"))
+        assertEquals(emptyList<Int>(), readings(other))
+        WatchBattery.recordAsked(context, other, 60, "CASIO GMW-B5000")
+        assertEquals(listOf(60), readings(other))
+    }
+
+    @Test fun theCopiesOfTheLibraryReachTheHistory() {
+        val address = "AA:BB:CC:DD:EE:09"
+        WatchBattery.install(context)
+        // The collector starts on another thread: sent until it takes one.
+        val until = System.currentTimeMillis() + 10_000
+        while (readings(address).isEmpty() && System.currentTimeMillis() < until) {
+            org.avmedia.gshockapi.io.WatchDataTap.emit(condition(address, 6))
+            Thread.sleep(20)
+        }
+        assertEquals("the same level again at once adds nothing", listOf(100), readings(address))
+    }
+
     /** Readings in the stored history of [address], [hoursAgo] before now. */
     private fun stored(address: String, vararg readings: Pair<Double, Int>) {
         val store = BatteryHistoryStore(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context))

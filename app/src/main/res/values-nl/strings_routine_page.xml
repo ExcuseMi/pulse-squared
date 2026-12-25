@@ -170,6 +170,7 @@
 
     <string name="rt_sg_calendar">Herinnering voor afspraken</string>
     <string name="rt_sg_calendar_about">Een bericht op het horloge 10 min voor een afspraak begint</string>
+    <string name="rt_sg_find_phone_about">Een korte druk op de knop rechtsonder van het horloge laat de telefoon rinkelen</string>
     <string name="rt_sg_phone">Telefoonmeldingen op het horloge</string>
     <string name="rt_sg_phone_about">Stuur de meldingen van de apps die je kiest door, niet terwijl je slaapt</string>
     <string name="rt_sg_battery">Horlogebatterij bijna leeg</string>

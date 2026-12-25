@@ -14,11 +14,6 @@ import io.github.excusemi.pulsesquared.conditions.ReasonKind
 import io.github.excusemi.pulsesquared.conditions.Rule
 import io.github.excusemi.pulsesquared.conditions.RuleRunner
 import io.github.excusemi.pulsesquared.conditions.RuleState
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode as HrMode
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor.Step
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor.Why
-import io.github.excusemi.pulsesquared.utils.NightGuard
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry
 import java.time.LocalDateTime
@@ -33,30 +28,6 @@ class AutomaticStateTest {
         override fun get(key: String) = m[key]
         override fun put(key: String, value: String) { m[key] = value }
         override fun delete(key: String) { m.remove(key) }
-    }
-
-    private val night = listOf(NightGuard.DEFAULT)
-    private fun at(h: Int, m: Int = 0) = LocalDateTime.of(2026, 11, 29, h, m)
-
-    @Test fun theHeartRateSensorSaysWhyTheWatchHoldsItsValue() {
-        assertEquals(Why.FIXED, HrSensor.why(HrMode.ALWAYS, Step.Write("always"), "activities", at(12), night))
-        assertEquals(Why.PENDING, HrSensor.why(HrMode.ALWAYS, Step.Pending, "activities", at(23), night))
-        assertEquals(Why.DAY, HrSensor.why(HrMode.AUTO, Step.Keep, "activities", at(14), night))
-        assertEquals(Why.BEFORE_NIGHT, HrSensor.why(HrMode.AUTO, Step.Write("always"), "activities", at(21), night))
-        assertEquals(Why.NIGHT, HrSensor.why(HrMode.AUTO, Step.Keep, "always", at(2), night))
-        assertEquals(Why.MISSED, HrSensor.why(HrMode.AUTO, Step.Missed, "activities", at(2), night))
-        // After the window, Always while the night's record is not read.
-        assertEquals(Why.MORNING, HrSensor.why(HrMode.AUTO, Step.Keep, "always", at(10), night))
-    }
-
-    @Test fun theHeartRateSensorsLastDecisionIsReadFromTheWatchsStore() {
-        val kv = Mem()
-        assertNull(HrSensor.last(kv))
-        assertNull(HrSensor.modeIn(kv))
-        kv.put("hr_sensor_last", "always|BEFORE_NIGHT")
-        kv.put("hr_sensor", "auto")
-        assertEquals("always" to Why.BEFORE_NIGHT, HrSensor.last(kv))
-        assertEquals(HrMode.AUTO, HrSensor.modeIn(kv))
     }
 
     @Test fun theFacesLastChoiceIsKeptWithItsReason() {
@@ -87,6 +58,6 @@ class AutomaticStateTest {
         assertEquals(listOf(AutoKind.HOURLY_SIGNAL), AutomaticRows.supported(setOf(Capabilities.CODED_SETTINGS, hourly)))
         val face = WatchSettingRegistry.find("watch_face")!!.driverKey!!.id
         val hr = WatchSettingRegistry.find("hr_measurement")!!.driverKey!!.id
-        assertEquals(listOf(AutoKind.FACE, AutoKind.HEART_RATE), AutomaticRows.supported(setOf(Capabilities.CODED_SETTINGS, face, hr)))
+        assertEquals("the heart rate sensor changes nothing by itself", listOf(AutoKind.FACE), AutomaticRows.supported(setOf(Capabilities.CODED_SETTINGS, face, hr)))
     }
 }

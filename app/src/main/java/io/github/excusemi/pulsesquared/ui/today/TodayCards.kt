@@ -199,7 +199,7 @@ private fun ageMinutesText(ageMs: Long): String {
 
 @Composable
 internal fun HeartCard(
-    ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, historyLine: Boolean = true, gap: HrGap? = null, gapBy: SettingChangedBy? = null, missed: Boolean = false,
+    ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, historyLine: Boolean = true, gap: HrGap? = null, gapBy: SettingChangedBy? = null,
     nowMs: Long = System.currentTimeMillis(),
     today: LocalDate = LocalDate.now(),
     reading: Boolean = false,
@@ -231,8 +231,6 @@ internal fun HeartCard(
             ui.dayline?.let { DayHeartChart(it, hour24()) }
             gap?.let { HrGapLine(it, gapBy) { onOpenSetting(HrSensor.SETTING_ID) } }
         }
-        if (missed) Text(stringResource(R.string.hr_sensor_missed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().testTag("today-hr-missed").padding(vertical = 4.dp))
         // The watch's cardio load of the last days, as one row of this card.
         CardioLoadRow(ui.days, today)
         // The newest blood oxygen reading of the last 24 hours, as one row of this card.
@@ -241,18 +239,17 @@ internal fun HeartCard(
 }
 
 /**
- * Why the heart rate chart has a gap: one muted line that opens Heart rate sensor; in Automatic that the gaps are meant,
- * else with who made the last change and when where known ([by]), after a shorter reason so it stays within two lines.
+ * Why the heart rate chart has a gap: one muted line that opens Heart rate sensor,
+ * with who made the last change and when where known ([by]), after a shorter reason so it stays within two lines.
  */
 @Composable
 private fun HrGapLine(gap: HrGap, by: SettingChangedBy?, onOpen: () -> Unit) {
-    val text = if (gap == HrGap.AUTO) stringResource(R.string.today_hr_gap_auto)
-    else if (by == null) stringResource(if (gap == HrGap.OFF) R.string.today_hr_gap_off else R.string.today_hr_gap_activities)
+    val text = if (by == null) stringResource(if (gap == HrGap.OFF) R.string.today_hr_gap_off else R.string.today_hr_gap_activities)
     else {
         val why = stringResource(if (gap == HrGap.OFF) R.string.today_hr_gap_off_short else R.string.today_hr_gap_activities_short)
         val locale = LocalConfiguration.current.locales[0]
         val day = DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH)
-            .format(Instant.ofEpochMilli(by.atMs).atZone(runCatching { ZoneId.of(by.zone) }.getOrDefault(ZoneId.systemDefault()))).replace(".", "")
+            .format(Instant.ofEpochMilli(by.atMs).atZone(runCatching { ZoneId.of(by.zone) }.getOrDefault(ZoneId.systemDefault()))).let(DateText::noDots)
         val name = when (by.name) {
             "Wake-up" -> stringResource(R.string.wakeup_title)
             HrSensor.ACTOR -> stringResource(R.string.catalog_set_phone_hr_sensor_title)

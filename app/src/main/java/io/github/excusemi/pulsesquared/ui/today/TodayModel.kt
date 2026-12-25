@@ -231,12 +231,11 @@ object TodayModel {
 
     /**
      * Why the day's heart rate has a gap of [HR_GAP_MINUTES] or more (between two readings, or from the last one of today
-     * until [now]): the watch measures only at night and in workouts, or not at all; [AUTO][HrGap.AUTO] when Heart rate
-     * sensor is Automatic ([sensor] "auto") and the watch holds Only during workouts, so the gaps are meant. Null for
-     * "always", a setting not read, or no gap.
+     * until [now]): the watch measures only at night and in activities, or not at all. Null for "always", a
+     * setting not read, or no gap.
      */
-    fun hrGap(hrMeasurement: String?, slots: List<org.avmedia.gshockapi.model.HeartRateSlot>, now: java.time.LocalDateTime, sensor: String? = null): HrGap? {
-        val gap = when (hrMeasurement) { "activities" -> if (sensor == "auto") HrGap.AUTO else HrGap.ACTIVITIES; "off" -> HrGap.OFF; else -> return null }
+    fun hrGap(hrMeasurement: String?, slots: List<org.avmedia.gshockapi.model.HeartRateSlot>, now: java.time.LocalDateTime): HrGap? {
+        val gap = when (hrMeasurement) { "activities" -> HrGap.ACTIVITIES; "off" -> HrGap.OFF; else -> return null }
         val times = slots.map { it.time }.sorted()
         val last = times.lastOrNull() ?: return null
         val ends = times + listOfNotNull(now.takeIf { it.toLocalDate() == last.toLocalDate() && it.isAfter(last) })
@@ -244,5 +243,5 @@ object TodayModel {
     }
 }
 
-/** Why the heart rate chart has a gap: the watch's hr_measurement, or Heart rate sensor's Automatic. */
-enum class HrGap { ACTIVITIES, OFF, AUTO }
+/** Why the heart rate chart has a gap: the watch's hr_measurement. */
+enum class HrGap { ACTIVITIES, OFF }

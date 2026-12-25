@@ -64,14 +64,14 @@ plugin triggers (the Weather plugin: rain starts soon).
 send a message (see below), flashlight, play or pause, next or previous track, take a photo, save a waypoint, Home
 Assistant and plugin actions. All are steps of any routine.
 
-**Ideas:** calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
+**Ideas:** find my phone (the watch button rings the phone), calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
 messages, new email, messages from a plugin; plugins can add their own.
 
 ## Watch
 <img src="gallery/main_device.png" alt="Watch tab" width="260">
 - Light: auto light, light duration.
 - Profile and goals: height, weight, birth date, sex, energy unit, wrist, wear detection.
-- Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor always, in workouts or off.
+- Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor Always on, Activity & night time (in activities and during the sleep recording hours; sleep after them is without heart rate), or Off.
 - Step goal, step reminder, monthly running goal (distance and time), breathing exercise length (2 to 20 min).
 - Workout list on the watch: which sports, in which order.
 - Watch functions: drag to reorder.
@@ -79,18 +79,23 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
 - Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings.
-- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice.
+- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice; kept at every read, also while the watch stays connected all day.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
-- Sunrise and sunset: the phone's place sent at each time sync.
+- Sunrise and sunset on the watch: the phone's place sent at each time sync (a switch, off by default; not checked on a
+  watch yet). On the GBX-H5600 the watch's own Almanac setting chooses between that place and its tide port.
 - Tide: next 30 hours, waves, swell and wind (Open-Meteo); tide ports and mode sent to the watch on the GBX-H5600.
-- Watch button: actions on a press (find phone, routines, plugins).
+- Watch button: a short press, or PHONE FINDER on the watch, starts your routines on it (such as Find my phone) and the
+  plugins that use it; the Watch tab says at the top what a press does now.
 - Settings changed while the watch is away wait for its next connection.
 - While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
   notifications still go through.
 
 ## Messages and notifications
-- Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
+- Phone notifications per app, with filters: people, group chats, words, types, alert pattern. A ringing call that gives
+  only a number as its title shows the caller's name when the notification has it (Android 12 and later).
+- "Show the app name" (off by default, on the Alert patterns page): a chat's first line on the watch starts with its app,
+  "Signal: Anna". Calls, mail and calendar events stay as they are.
 - Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
@@ -126,8 +131,9 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 
 ## Languages
-- English and Dutch.
+- English, Dutch and German. The texts of plugins are in English or Dutch.
 
 ## Testing builds
 Testing builds (the pre-release `testing`) add support tools (log sharing, remote help). They are off until turned on
-and not in the release APKs.
+and not in the release APKs. App settings > About > Switch to stable installs the newest stable release over a testing
+build when it is not older; your data stays.

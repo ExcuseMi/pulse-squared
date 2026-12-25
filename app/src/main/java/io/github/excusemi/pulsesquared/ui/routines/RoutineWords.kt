@@ -19,6 +19,8 @@ import io.github.excusemi.pulsesquared.ui.catalog.CatalogStrings
 class RoutineWords(private val c: Context, private val t: CatalogStrings = CatalogStrings(c)) : SummaryWords {
     private val res: Resources get() = c.resources
 
+    private fun lower(s: String): String = io.github.excusemi.pulsesquared.i18n.MidSentence.lower(s, res.configuration.locales[0] ?: java.util.Locale.getDefault())
+
     /** A setting's name ("Sound"); "Another setting" for one the catalog does not know. */
     fun title(setting: String): String = SettingsCatalog.find(setting)?.let(t::title) ?: res.getString(R.string.wr_other_setting)
 
@@ -35,14 +37,14 @@ class RoutineWords(private val c: Context, private val t: CatalogStrings = Catal
     }
 
     override fun value(setting: String, raw: String): String {
-        val s = SettingsCatalog.find(setting) ?: return res.getString(R.string.wr_other_setting).lowercase()
+        val s = SettingsCatalog.find(setting) ?: return lower(res.getString(R.string.wr_other_setting))
         val v = SettingValue.decode(s, raw) ?: return res.getString(R.string.wr_other_value)
         return when (s.control) {
             Control.Switch -> res.getString(if (v == true) R.string.wr_on else R.string.wr_off)
             // The Custom face is said with its item ("custom (heart rate)"), as everywhere a face is named.
             is Control.Choice if setting == FaceRoutine.ITEM ->
-                (t.face(io.github.excusemi.pulsesquared.watchface.FaceNames.CUSTOM, v) ?: t.option(s, v)).lowercase()
-            is Control.Choice -> t.option(s, v).lowercase()
+                lower(t.face(io.github.excusemi.pulsesquared.watchface.FaceNames.CUSTOM, v) ?: t.option(s, v))
+            is Control.Choice -> lower(t.option(s, v))
             is Control.Stepper, is Control.Slider, is Control.Number -> t.number(s, v)
             // A time as the phone shows it (12 or 24 hours).
             Control.Time -> io.github.excusemi.pulsesquared.i18n.ClockText.time(v.toString(), io.github.excusemi.pulsesquared.utils.AppClock.hour24(c),

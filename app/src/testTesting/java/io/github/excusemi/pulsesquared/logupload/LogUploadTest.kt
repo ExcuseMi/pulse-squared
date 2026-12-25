@@ -166,11 +166,11 @@ class LogUploadTest {
             "no forecast for [place] (timeout)")) assertTrue(kept, kept in text)
     }
 
-    /** No "Advanced" in a title (EN and NL), and the unused settings_advanced is gone. */
+    /** No "Advanced" in a title (EN, NL and DE), and the unused settings_advanced is gone. */
     @Test fun noAdvancedInTheUploadServerTitle() {
-        for (dir in listOf("values", "values-nl")) {
+        for (dir in listOf("values", "values-nl", "values-de")) {
             val title = Regex("""<string name="share_advanced_title">([^<]*)</string>""").find(java.io.File("src/testing/res/$dir/strings_logupload.xml").readText())!!.groupValues[1]
-            assertFalse(title, title.contains("Advanced") || title.contains("Geavanceerd"))
+            assertFalse(title, title.contains("Advanced") || title.contains("Geavanceerd") || title.contains("Erweitert"))
             assertFalse(java.io.File("src/main/res/$dir/strings_settings3.xml").readText().contains("name=\"settings_advanced\""))
         }
     }

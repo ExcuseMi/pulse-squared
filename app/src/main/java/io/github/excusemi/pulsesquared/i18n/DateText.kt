@@ -39,6 +39,10 @@ object DateText {
         DateTimeFormatter.ofPattern(patternText(locale, skeleton), locale)
     }
 
+    /** [date] without the dots of its short names, "za 5 dec", keeping the dot of a German day number: "Sa, 5. Dez". */
+    fun noDots(date: String): String = date.replace(NAME_DOT, "")
+    private val NAME_DOT = Regex("(?<!\\d)\\.")
+
     /** A date with a time after it: "Thu 3 Dec 22:56", "Thu, Dec 3 10:56 PM". */
     fun withTime(locale: Locale, skeleton: String, hour24: Boolean): DateTimeFormatter =
         DateTimeFormatter.ofPattern(patternText(locale, skeleton) + " " + ClockText.pattern(hour24), locale)

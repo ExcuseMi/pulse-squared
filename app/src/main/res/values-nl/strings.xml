@@ -129,8 +129,6 @@
     <string name="catalog_opt_classic_date_format_dd_mm">Dag, maand</string>
     <string name="catalog_set_classic_language_title">Dag van de week</string>
     <string name="catalog_set_classic_language_subtitle">Taal van de weekdag op het horloge</string>
-    <string name="catalog_set_weekday_language_title">Dag van de week</string>
-    <string name="catalog_set_weekday_language_subtitle">Taal van de weekdag op het horloge</string>
     <string name="catalog_set_classic_button_tone_title">Knoptoon</string>
     <string name="catalog_set_classic_button_tone_subtitle">Een piep bij elke druk op een knop</string>
     <string name="catalog_set_classic_key_vibration_title">Knoptrilling</string>
@@ -168,7 +166,7 @@
     <string name="catalog_set_hr_measurement_title">Hartslagmeting</string>
     <string name="catalog_set_hr_measurement_subtitle">Wanneer het horloge je hartslag meet</string>
     <string name="catalog_opt_hr_measurement_off">Uit</string>
-    <string name="catalog_opt_hr_measurement_activities">Alleen tijdens trainingen</string>
+    <string name="catalog_opt_hr_measurement_activities">Activiteit en nachttijd</string>
     <string name="catalog_opt_hr_measurement_always">Altijd</string>
     <string name="catalog_set_max_heart_rate_title">Hoogste hartslag</string>
     <string name="catalog_set_max_heart_rate_subtitle">Bovenkant van je hartslagzones</string>
@@ -418,13 +416,11 @@
     <string name="catalog_set_phone_hr_sensor_title">Hartslagsensor</string>
     <string name="catalog_set_phone_hr_sensor_subtitle">Wanneer het horloge je hartslag meet</string>
     <string name="catalog_opt_phone_hr_sensor_always">Altijd aan</string>
-    <string name="catalog_opt_phone_hr_sensor_workouts">Alleen trainingen</string>
+    <string name="catalog_opt_phone_hr_sensor_workouts">Activiteit en nachttijd</string>
     <string name="catalog_opt_phone_hr_sensor_off">Uit</string>
     <string name="hr_sensor_line_always">Volledige slaap, de wekker ziet je hartslag; meeste batterij</string>
-    <string name="hr_sensor_line_auto">Aan \'s nachts, anders alleen trainingen; middelste batterij</string>
-    <string name="hr_sensor_line_workouts">Slaapscore zonder hartslag of herstel, wekker op stappen; minste batterij</string>
+    <string name="hr_sensor_line_workouts">Meet alleen bij activiteiten en tijdens de uren van de slaapmeting: slaap daarna is zonder hartslag. Minder batterij dan altijd aan</string>
     <string name="hr_sensor_line_off">Het horloge meet je hartslag niet, ook niet bij trainingen</string>
-    <string name="hr_sensor_missed">Vannacht zonder hartslag: het horloge was niet op tijd bereikbaar</string>
     <string name="work_saving">%1$s opslaan…</string>
     <string name="work_saving_changes">Wijzigingen opslaan…</string>
     <string name="work_not_saved">Niet opgeslagen: %1$s</string>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="time_last_sent_never">Noch nicht eingestellt</string>
+ <string name="time_last_sent_phone">Vom Telefon eingestellt, %1$s</string>
+ <string name="time_last_sent_ntp">Mit Internetzeit eingestellt, %1$s</string>
+ <string name="time_source">Zeitquelle</string>
+ <string name="time_source_phone">Das Telefon</string>
+ <string name="time_source_ntp">Internetzeit (NTP)</string>
+ <string name="time_ntp_server">Eigener Zeitserver</string>
+ <string name="time_ntp_server_none">Keiner</string>
+ <string name="time_ntp_server_note">Optional. Wird zusammen mit den üblichen Servern abgefragt; die schnellste Antwort zählt.</string>
+ <string name="time_ntp_server_bad">Kein gültiger Servername</string>
+ <string name="time_reference_title">Die Uhr sollte anzeigen</string>
+ <string name="time_reference_internet">Internetzeit</string>
+ <string name="time_reference_phone_behind">Telefonuhr %1$s ms nach</string>
+ <string name="time_reference_phone_ahead">Telefonuhr %1$s ms vor</string>
+ <string name="time_reference_phone_exact">Telefonuhr geht genau</string>
+ <string name="time_reference_phone">Uhr des Telefons</string>
+ <string name="time_reference_phone_fallback">Uhr des Telefons (Internetzeit momentan nicht verfügbar)</string>
+ <string name="time_detail_internet">Laufzeit %1$s ms, %2$s</string>
+ <string name="time_detail_last">Zuletzt eingestellt: %1$s ms Abweichung von der Telefonuhr</string>
+ <string name="time_source_section">Zeitquelle</string>
+ <string name="time_accuracy_section">Zuletzt eingestellt</string>
+ <string name="time_accuracy_ntp">Um %1$s mit Internetzeit eingestellt</string>
+ <string name="time_accuracy_phone">Um %1$s nach der Telefonuhr eingestellt; die Genauigkeit hängt von dieser Uhr ab</string>
+ <string name="time_accuracy_off">Abweichung bis zu %1$s s möglich: Die Verbindung war langsam oder die Zeit konnte nicht in derselben Sekunde gesendet werden. Bei der nächsten Synchronisierung wird sie erneut eingestellt.</string>
+</resources>

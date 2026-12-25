@@ -136,7 +136,7 @@ class RedialTryGuardTest {
         assertTrue("a wait runs", plan.dueAt > clock.now())
         assertEquals(plan.dueAt, wait.at)
 
-        // Its next try joins the stuck attempt (one claim): no connect beside it.
+        // Its next try joins the stuck attempt (one claim): no connect beside it, and it does not count.
         clock.advance(plan.dueAt - clock.now() + 1_000)
         assertEquals("joined, not doubled", 1, calls)
 
@@ -213,10 +213,45 @@ class RedialTryGuardTest {
         // Its wait's alarm pokes the new loop: a try (joining the old attempt), not a guard strike on the old try.
         c.onRedialAlarm(address)
         clock.advance(1_000)
-        assertEquals("the new loop tried", 2, plan2.n)
         assertEquals("joined, not doubled", 1, calls)
+        assertEquals("a try that only joined does not count", 1, plan2.n)
+        assertTrue("the next try is planned", plan2.dueAt > clock.now())
+        assertEquals(plan2.dueAt, alarm()!!.at)
         firstEnds.complete(Unit)
         clock.advance(min)
+        assertEquals(1, mostAtOnce)
+    }
+
+    /** 12-25: a try that met a running attempt was said "not connected in 30 s" 2 ms later, and the back-off stepped. */
+    @Test fun aTryThatJoinsARunningAttemptIsNoFailedTryAndTheNextOneIsPlanned() {
+        val firstEnds = CompletableDeferred<Unit>()
+        val c = coordinator(firstEnds)
+        // A presence event's attempt runs.
+        c.connectNow(address)
+        clock.advance(1_000)
+        assertEquals(1, calls)
+        // Down 4 h: the tries are far apart.
+        val plan = LinkRedial.Plan(clock.now() - 4 * 60 * min, firstTry = 5)
+        val expected = LinkRedial.Plan(plan.droppedAt, firstTry = 5).nextWait(clock.now(), present = null, saver = false)
+        io.github.excusemi.pulsesquared.log.AppLog.clear()
+        c.startRedial(address, plan, now = true)
+        clock.advance(1_000)
+        assertEquals("no attempt beside it", 1, calls)
+        assertEquals("not counted", 5, plan.n)
+        val lines = io.github.excusemi.pulsesquared.log.AppLog.recentLines()
+        assertTrue(lines.toString(), lines.none { "not connected in" in it })
+        assertTrue(lines.toString(), lines.any { "an attempt was already running, this try does not count" in it })
+        // The next try is planned with its alarm, after the wait this try had.
+        assertEquals(expected, plan.dueAt - clock.now() + 1_000)
+        assertEquals(plan.dueAt, alarm()!!.at)
+        assertFalse(alarm()!!.guard)
+        // The running attempt fails; the redial tries by itself at its time, and that try counts.
+        firstEnds.complete(Unit)
+        clock.advance(3 * min)
+        val before = calls
+        clock.advance(plan.dueAt - clock.now() + 1_000)
+        assertTrue("its own try", calls > before)
+        assertEquals(6, plan.n)
         assertEquals(1, mostAtOnce)
     }
 

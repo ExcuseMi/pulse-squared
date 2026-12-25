@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The screens in Dutch: Settings and the catalog's screens read their texts from values-nl, and every string and
- * plural formats in English and Dutch with arguments of its placeholders (a wrong %d or a missing plural form fails
+ * plural formats in English, Dutch and German with arguments of its placeholders (a wrong %d or a missing plural form fails
  * here, not on a phone).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -58,6 +58,18 @@ class DutchScreensTest {
         listOf("Getijden", "Geen netwerk. Gegevens van 2 u geleden.", "Golven", "Deining").forEach { rule.onNodeWithText(it, substring = true).assertExists() }
     }
 
+    @Test @Config(qualifiers = "de-w412dp-h915dp-420dpi") fun settingsInGerman() {
+        rule.setContent { PulseSquaredTheme { SettingsContent(SettingsUi(receivers = listOf("Home Assistant"))) } }
+        listOf("App-Einstellungen", "Sprache", "Kilometer", "Fehlerbehebung").forEach { rule.onNodeWithText(it).assertExists() }
+    }
+
+    @Test @Config(qualifiers = "de-w412dp-h915dp-420dpi") fun aCategoryInGerman() {
+        val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = mapOf("hr_measurement" to "always", "phone_hr_sensor" to "always", "profile_sex" to "female")),
+            TestCaps.H5600_PLAIN, connected = false)
+        rule.setContent { PulseSquaredTheme { CategoryContent(ui) } }
+        listOf("Profil und Ziele", "Schrittziel", "Weiblich").forEach { rule.onNodeWithText(it, substring = true).assertExists() }
+    }
+
     @Test fun aSettingWriteFailureInDutch() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val busy = org.avmedia.gshockapi.io.SettingWriteResult.Failed(io.github.excusemi.pulsesquared.watchvalues.SettingReasons.BUSY)
@@ -66,9 +78,9 @@ class DutchScreensTest {
             org.avmedia.gshockapi.io.SettingWriteResult.Failed("write refused").text(context, "x"))
     }
 
-    @Test fun everyStringFormatsInBothLanguages() {
+    @Test fun everyStringFormatsInAllLanguages() {
         val failures = mutableListOf<String>()
-        for (tag in listOf("en", "nl")) {
+        for (tag in listOf("en", "nl", "de")) {
             val base = ApplicationProvider.getApplicationContext<android.content.Context>()
             val res = base.createConfigurationContext(android.content.res.Configuration(base.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(tag)) }).resources
             for (f in R.string::class.java.fields) {

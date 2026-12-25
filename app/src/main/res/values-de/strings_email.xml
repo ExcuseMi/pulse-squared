@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Email (providers/builtin/email): IMAP accounts, read-only; each rule a source. -->
+ <string name="email_name">E-Mail</string>
+ <string name="email_add_title">E-Mail-Konto hinzufügen</string>
+ <string name="email_service">Dienst</string>
+ <string name="email_service_other">Andere (IMAP)</string>
+ <string name="email_account_name">Name</string>
+ <string name="email_account_name_sub">Wird auf der Uhr als App angezeigt</string>
+ <string name="email_server">Server</string>
+ <string name="email_server_invalid">Ein Hostname wie imap.example.org</string>
+ <string name="email_port">Port</string>
+ <string name="email_user">E-Mail-Adresse</string>
+ <string name="email_password">App-Passwort</string>
+ <string name="email_secret_set">Festgelegt</string>
+ <string name="email_note_gmail">Gmail benötigt ein App-Passwort: Aktiviere die Bestätigung in zwei Schritten in deinem Google-Konto und erstelle dann eines unter „App-Passwörter“.</string>
+ <string name="email_note_outlook">Outlook und Hotmail: Erstelle in den Sicherheitseinstellungen deines Microsoft-Kontos ein App-Passwort. Einige Microsoft-Konten erlauben IMAP mit Passwort nicht mehr; der Verbindungstest meldet dann, dass die Anmeldung abgelehnt wurde.</string>
+ <string name="email_note_icloud">iCloud: Erstelle unter account.apple.com ein anwendungsspezifisches Passwort. Als Adresse verwendest du deine iCloud-Mail-Adresse.</string>
+ <string name="email_note_custom">IMAP über TLS, normalerweise Port 993. Verwende ein App-Passwort, falls dein E-Mail-Dienst eines anbietet. Der Postausgangsserver wird nur für den Schritt „Nachricht senden“ benötigt.</string>
+ <string name="email_secrets_note">Adresse und App-Passwort bleiben auf diesem Telefon und werden nicht in Backups, Exporten oder Protokollen gespeichert. E-Mails werden beim Lesen weder als gelesen markiert noch verschoben oder gelöscht. E-Mails werden nur durch einen von dir eingerichteten Schritt „Nachricht senden“ verschickt.</string>
+ <string name="email_test">Verbindung testen</string>
+ <string name="email_save">Hinzufügen</string>
+ <plurals name="email_test_ok">
+ <item quantity="one">Verbunden: %d Ordner gefunden.</item>
+ <item quantity="other">Verbunden: %d Ordner gefunden.</item>
+ </plurals>
+ <string name="email_test_auth">Der Server hat die Anmeldung abgelehnt: Überprüfe die Adresse und das App-Passwort.</string>
+ <string name="email_test_net">Keine Verbindung zum Server (%1$s).</string>
+ <string name="email_test_failed">Der Server hat mit einem Fehler geantwortet: %1$s</string>
+ <string name="email_test_invalid">Gib zuerst Server, Adresse und App-Passwort ein.</string>
+ <string name="email_instant">Sofort bei bestehender Verbindung</string>
+ <string name="email_instant_sub">Neue E-Mails im Posteingang sofort, solange die Verbindung zur Uhr besteht; sonst alle 15 Minuten</string>
+ <string name="email_rules">Für welche E-Mails benachrichtigen</string>
+ <string name="email_rules_note">E-Mails, die einer Regel entsprechen, lösen eine Routine aus: Eine E-Mail-Routine entscheidet, was die Uhr erhält. Berücksichtigt werden nur neue, ungelesene E-Mails der letzten 24 Stunden.</string>
+ <string name="email_add_senders">Wichtige Absender hinzufügen</string>
+ <string name="email_add_folder">Ordner oder Label hinzufügen</string>
+ <string name="email_add_subject">Betreffwörter hinzufügen</string>
+ <string name="email_rule_inbox">Neue E-Mail im Posteingang</string>
+ <string name="email_rule_senders">Wichtige Absender</string>
+ <string name="email_rule_folder_named">Ordner: %1$s</string>
+ <string name="email_rule_subject">Betreff enthält</string>
+ <string name="email_rule_subject_named">Betreff enthält: %1$s</string>
+ <string name="email_senders">Absender</string>
+ <string name="email_senders_sub">Adressen oder Domains, durch Kommas getrennt</string>
+ <plurals name="email_senders_n">
+ <item quantity="one">%d Absender</item>
+ <item quantity="other">%d Absender</item>
+ </plurals>
+ <string name="email_words">Wörter</string>
+ <string name="email_words_sub">Eines dieser Wörter im Betreff, durch Kommas getrennt</string>
+ <string name="email_folder">Ordner oder Label</string>
+ <string name="email_folder_sub">Gmail-Labels werden hier als Ordner behandelt</string>
+ <string name="email_folder_loading">Ordner werden gelesen</string>
+ <string name="email_account">Konto</string>
+ <string name="email_remove">Konto entfernen</string>
+ <string name="email_remove_q">Dieses Konto entfernen? Adresse und App-Passwort werden von diesem Telefon gelöscht, ebenso die zugehörigen Regeln.</string>
+ <string name="email_remove_ok">Entfernen</string>
+ <string name="email_rule_remove">Diese Regel entfernen</string>
+ <string name="email_fact_unread">Ungelesene E-Mail von wichtigen Absendern</string>
+</resources>

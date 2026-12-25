@@ -21,7 +21,7 @@ object RestoreCleanup {
     val PHONE_KEYS = setOf(
         "log_upload_device", "log_upload_cursor", "log_upload_seq", "log_upload_status", "log_upload_triggered", "log_upload_after_read",
         "watch_data_cursor", "watch_data_status", "remote_help_outbox", "remote_help_last", "remote_help_seen",
-        "update_status", "update_ready_name",
+        "update_status", "update_ready_name", "update_build",
     )
 
     enum class Action { NONE, MARK, CLEAN }

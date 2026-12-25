@@ -30,7 +30,7 @@ object NightGuard {
      * writes the whole packet, the night window (bytes 13 to 16) too. NightGuardTest checks it against the registry.
      */
     val BASIC: Set<String> = setOf(
-        "auto_light", "light_duration", "time_format", "weekday_language", "length_unit", "step_reminder", "hourly_signal",
+        "auto_light", "light_duration", "time_format", "length_unit", "step_reminder", "hourly_signal",
         "night_start", "night_end", "wear_detection",
     )
 

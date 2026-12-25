@@ -87,8 +87,6 @@
     <string name="language">Language</string>
     <string name="language_note">Automatic follows the phone</string>
     <string name="language_automatic">Automatic</string>
-    <string name="language_english" translatable="false">English</string>
-    <string name="language_dutch" translatable="false">Nederlands</string>
     <string name="phone_notifications">Apps that notify the watch</string>
     <string name="background_health_read">Background sync</string>
     <string name="background_read_off_note">Off. The watch syncs when it connects for the first time and when you refresh.</string>
@@ -139,8 +137,6 @@
     <string name="catalog_opt_classic_date_format_dd_mm">Day, month</string>
     <string name="catalog_set_classic_language_title">Day of the week</string>
     <string name="catalog_set_classic_language_subtitle">Language of the weekday on the watch</string>
-    <string name="catalog_set_weekday_language_title">Day of the week</string>
-    <string name="catalog_set_weekday_language_subtitle">Language of the weekday on the watch</string>
     <string name="catalog_set_classic_button_tone_title">Button tone</string>
     <string name="catalog_set_classic_button_tone_subtitle">A beep on every button press</string>
     <string name="catalog_set_classic_key_vibration_title">Button vibration</string>
@@ -178,7 +174,7 @@
     <string name="catalog_set_hr_measurement_title">Heart rate measurement</string>
     <string name="catalog_set_hr_measurement_subtitle">When the watch measures your heart rate</string>
     <string name="catalog_opt_hr_measurement_off">Off</string>
-    <string name="catalog_opt_hr_measurement_activities">Only during workouts</string>
+    <string name="catalog_opt_hr_measurement_activities">Activity &amp; night time</string>
     <string name="catalog_opt_hr_measurement_always">Always</string>
     <string name="catalog_set_max_heart_rate_title">Highest heart rate</string>
     <string name="catalog_set_max_heart_rate_subtitle">Top of your heart rate zones</string>
@@ -428,13 +424,11 @@
     <string name="catalog_set_phone_hr_sensor_title">Heart rate sensor</string>
     <string name="catalog_set_phone_hr_sensor_subtitle">When the watch measures your heart rate</string>
     <string name="catalog_opt_phone_hr_sensor_always">Always on</string>
-    <string name="catalog_opt_phone_hr_sensor_workouts">Workouts only</string>
+    <string name="catalog_opt_phone_hr_sensor_workouts">Activity &amp; night time</string>
     <string name="catalog_opt_phone_hr_sensor_off">Off</string>
     <string name="hr_sensor_line_always">Full sleep detail, the alarm sees your heart rate; most battery</string>
-    <string name="hr_sensor_line_auto">On at night, else only in workouts; middle battery</string>
-    <string name="hr_sensor_line_workouts">Sleep score without heart rate or recovery, alarm by steps; least battery</string>
+    <string name="hr_sensor_line_workouts">Measures in activities and during the sleep recording hours only: sleep after them is without heart rate. Less battery than always on</string>
     <string name="hr_sensor_line_off">The watch does not measure your heart rate, also not in workouts</string>
-    <string name="hr_sensor_missed">Tonight without heart rate: the watch was not reached in time</string>
     <string name="work_saving">Saving %1$s…</string>
     <string name="work_saving_changes">Saving changes…</string>
     <string name="work_not_saved">Not saved: %1$s</string>

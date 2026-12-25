@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- The Watch tab's Automatic group: what the app sets on the watch by itself, and why. -->
+ <string name="auto_group">Jetzt aktiv</string>
+ <string name="auto_face">Zifferblatt</string>
+ <string name="auto_step_reminder">Schritterinnerung</string>
+ <string name="auto_hourly_signal">Stundensignal</string>
+ <string name="auto_line">%1$s jetzt: %2$s</string>
+ <string name="auto_because">%1$s (%2$s)</string>
+ <string name="auto_on">ein</string>
+ <string name="auto_off">aus</string>
+ <string name="auto_not_automatic">manuell festgelegt</string>
+ <string name="auto_nothing_yet">automatisch, noch kein Zifferblatt ausgewählt</string>
+ <string name="auto_not_checked">automatisch, noch nicht überprüft</string>
+ <string name="auto_at_next_connection">%1$s bei der nächsten Verbindung</string>
+ <string name="auto_face_pinned">%1$s, fixiert</string>
+ <string name="auto_rule_holds">%1$s, die Bedingungen sind erfüllt</string>
+ <string name="auto_switches_soon">%1$s, wird bald gewechselt</string>
+</resources>

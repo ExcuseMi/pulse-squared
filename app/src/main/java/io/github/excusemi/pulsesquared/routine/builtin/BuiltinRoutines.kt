@@ -56,9 +56,10 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             values = listOf(v("place", R.string.rt_v_place))),
         TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = ARRIVED,
             values = listOf(v("place", R.string.rt_v_place))),
+        // Watch button first of its group: the start people look for most.
+        TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true, about = w(R.string.rt_t_button_about)),
         TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = DISCONNECTED),
         TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = CONNECTED),
-        TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true),
         TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, endedBy = WOKE_UP),
         TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT, endedBy = FELL_ASLEEP),
         TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT),
@@ -178,6 +179,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
 
     /** The app's own ready-made routines: each made off, its texts in the language of the day it is taken. */
     fun suggestions(): List<SuggestionDef> = listOf(
+        // First of the ideas: the watch's button rings the phone. Off until turned on, as every idea.
+        suggestion("find_phone", R.string.find_phone, R.string.rt_sg_find_phone_about, Group.WATCH, Call(BUTTON), StepCall("s1", Call(RING))),
         suggestion("calendar", R.string.rt_sg_calendar, R.string.rt_sg_calendar_about, Group.AGENDA,
             Call(CAL_EVENT, mapOf(BEFORE to Arg.Ids(listOf("10")), KINDS to Arg.Ids(listOf(TIMED)))),
             message(R.string.rt_sg_calendar_title, R.string.rt_sg_calendar_text), asks = listOf("trigger.$CALENDARS")),
@@ -200,6 +203,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             origin = "$provider/$PLUGIN_MESSAGE"))
 
     companion object {
+        /** The idea "Find my phone" ([suggestions]). */
+        const val FIND_PHONE = "app:suggest/find_phone"
         const val CAL_EVENT = "app:calendar/event"
         const val TIME_AT = "app:time/at"
         const val ARRIVED = "app:places/arrived"

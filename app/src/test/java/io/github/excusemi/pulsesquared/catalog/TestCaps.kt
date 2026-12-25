@@ -13,6 +13,6 @@ object TestCaps {
      */
     val GBX_H5600: Set<String> get() = of("GBX-H5600") - Keys.TIME.id
 
-    /** An H5600 with neither the tide face, the beep style nor the weekday language: the pages as the tests always had them. */
+    /** An H5600 with neither the tide face nor the beep style: the pages as the tests always had them. */
     val H5600_PLAIN: Set<String> get() = GBX_H5600 - Capabilities.TIDE_FACE
 }

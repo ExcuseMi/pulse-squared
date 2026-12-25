@@ -48,7 +48,7 @@
     <string name="catalog_opt_energy_unit_kcal">Kilocalorieën</string>
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
     <!-- Watch settings > Time and button: the sunrise and sunset place. -->
-    <string name="watchsettings_almanac">Zonsopkomst en -ondergang</string>
-    <string name="watchsettings_almanac_tide">Van de getijdenhaven</string>
     <string name="watchsettings_almanac_not_checked">Zonsopkomst en -ondergang hier is nog niet op een horloge gecontroleerd.</string>
+    <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
+    <string name="watchsettings_almanac_choice">Kies op het horloge LATEST POSITION bij de almanakinstellingen; met SAME AS TIDE SETTINGS gebruikt het de getijdenhaven.</string>
 </resources>

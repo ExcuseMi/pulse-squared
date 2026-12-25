@@ -168,7 +168,9 @@ class RoutineEditTest {
     }
 
     @Test fun everyBuiltinSuggestionWorksOnceAsked() {
-        val c = f.catalog
+        // With the phone's ring, which the app's actions declare.
+        val c = io.github.excusemi.pulsesquared.routine.model.RoutineCatalog.of(f.catalog.triggers(), f.catalog.conditions(),
+            f.catalog.steps() + io.github.excusemi.pulsesquared.routine.model.StepDef(B.RING, "Ring the phone"))
         for (s in f.builtin.suggestions()) {
             assertTrue(s.key, c.trigger(s.routine.trigger.key) != null)
             val h = RoutineHealth.of(s.routine, c, f.refs)
@@ -176,6 +178,27 @@ class RoutineEditTest {
             assertTrue(s.key + " " + h.problems, h.problems.all { p -> p.kind == ProblemKind.PARAM_MISSING && ArgPath(p.part, p.param!!).code in s.asks })
             assertFalse(s.key, s.routine.on)
         }
+    }
+
+    /** Find my phone: the first idea, the watch button that rings the phone, made off and only once. */
+    @Test fun findMyPhoneIsTheFirstIdea() {
+        val s = f.builtin.suggestions().first()
+        assertEquals(B.FIND_PHONE, s.key)
+        assertEquals("Find my phone", s.title)
+        assertEquals(B.BUTTON, s.routine.trigger.key)
+        assertEquals(listOf(B.RING), s.routine.steps.map { it.call.key })
+        assertEquals(emptyList<String>(), s.asks)
+        val made = RoutineEdit.fromSuggestion(s)
+        assertFalse("off until turned on", made.on)
+        assertEquals(made.id, RoutineData.made(listOf(made), B.FIND_PHONE))
+        assertEquals(s.key, f.catalog.suggestions().sortedBy { startRank(it.group.id) }.first().key)
+    }
+
+    /** Only the starts and the ideas put the watch first: the Routines page and the conditions keep their order. */
+    @Test fun theWatchFirstIsOnlyForStartsAndIdeas() {
+        assertTrue(startRank("watch") < startRank(TIME_GROUP))
+        assertEquals(Group.WATCH.ordinal, groupRank("watch"))
+        for (g in Group.entries.filter { it != Group.WATCH }) assertEquals(groupRank(g.id), startRank(g.id))
     }
 
     @Test fun theListGroupsAndPutsOffLast() {

@@ -120,7 +120,8 @@ class NotificationMonitorService : NotificationListenerService() {
                 // The phone's key: the same notification posted again replaces itself on the watch, a removed one is deleted there.
                 val n = createAppNotification(info).copy(key = sbn.key)
                 val shown = runCatching {
-                    io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)))
+                    io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)),
+                        appName = AppStores.phoneNotifications(applicationContext).showAppName())
                 }.getOrNull()
                 // Android's verdict under Do Not Disturb: one it silenced plays its pattern's Do Not Disturb pattern.
                 val dnd = io.github.excusemi.pulsesquared.notifications.DndWay.phone(sbn.notification.category == Notification.CATEGORY_CALL, letThrough(sbn))
@@ -203,7 +204,8 @@ class NotificationMonitorService : NotificationListenerService() {
         val posted = PostedNotification(sbn.packageName, sbn.notification.flags, importanceOf(sbn), who, sbn.notification.channelId, callStateOf(sbn))
         val n = createAppNotification(processNotification(sbn).getOrThrow()).copy(key = sbn.key)
         val shown = runCatching {
-            io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)))
+            io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)),
+                appName = AppStores.phoneNotifications(applicationContext).showAppName())
         }.getOrNull() ?: n
         val patterns = AppStores.buzzPatterns(applicationContext)
         val (routineSkip, silent) = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.resend(
@@ -261,15 +263,16 @@ class NotificationMonitorService : NotificationListenerService() {
         runCatching {
             val notification = sbn.notification
             val extras = notification.extras
+            val ringing = callStateOf(sbn) == io.github.excusemi.pulsesquared.notifications.CallState.RINGING
 
             NotificationInfo(
                 packageName = pkg,
                 appName = getAppName(pkg),
-                title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+                title = io.github.excusemi.pulsesquared.notifications.CallerName.titleOf(notification, ringing),
                 text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
                 shortText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty(),
                 // A ringing call is a call on the watch, also from a chat app (its calls are not its messages).
-                type = if (callStateOf(sbn) == io.github.excusemi.pulsesquared.notifications.CallState.RINGING) NotificationType.PHONE_CALL
+                type = if (ringing) NotificationType.PHONE_CALL
                     else classifyNotificationType(pkg, notification),
                 timestamp = sbn.postTime
             )

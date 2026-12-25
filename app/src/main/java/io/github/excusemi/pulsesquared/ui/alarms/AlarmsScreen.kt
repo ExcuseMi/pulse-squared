@@ -249,7 +249,7 @@ internal fun alarmName(context: Context, a: WakeAlarm, is24: Boolean): String = 
 
 /** "Sat" in [locale], as [dayName]. */
 internal fun dayNameOf(date: LocalDate, locale: java.util.Locale): String =
-    DateText.pattern(locale, DateText.WEEKDAY).format(date).replace(".", "").replaceFirstChar { it.titlecase(locale) }
+    DateText.pattern(locale, DateText.WEEKDAY).format(date).let(DateText::noDots).replaceFirstChar { it.titlecase(locale) }
 
 /** Each alarm's next wake-up as planned now, by id. */
 internal fun nextAll(context: Context): Map<String, ZonedDateTime> = runCatching {
@@ -277,7 +277,7 @@ internal fun wakesFirstText(context: Context, at: ZonedDateTime, a: WakeAlarm, t
         today.plusDays(1) -> context.getString(R.string.wakealarm_first_tomorrow, time, name)
         else -> {
             val locale = context.resources.configuration.locales[0]
-            val day = DateText.pattern(locale, DateText.WEEKDAY).format(at.toLocalDate()).replace(".", "").replaceFirstChar { it.titlecase(locale) }
+            val day = DateText.pattern(locale, DateText.WEEKDAY).format(at.toLocalDate()).let(DateText::noDots).replaceFirstChar { it.titlecase(locale) }
             context.getString(R.string.wakealarm_first_day, day, time, name)
         }
     }
@@ -391,13 +391,14 @@ const val LATE_TAG = "alarms-late"
 const val HISTORY_TAG = "alarms-history"
 
 /**
- * What the wake-up sees of you by Heart rate sensor: heart rate and steps with Always on or Automatic (on through the
- * night), else steps only, with a tap to the setting.
+ * What the wake-up sees of you by Heart rate sensor: heart rate and steps with Always on, heart rate during
+ * the sleep recording hours with Activity & night time, steps only with Off; the last two with a tap to the setting.
  */
 @Composable
 private fun HrLine(mode: HrSensor.Mode, onOpen: () -> Unit) {
-    val heart = mode == HrSensor.Mode.ALWAYS || mode == HrSensor.Mode.AUTO
-    val text = if (heart) stringResource(R.string.wakealarm_hr_always) else {
+    val heart = mode == HrSensor.Mode.ALWAYS
+    val text = if (heart) stringResource(R.string.wakealarm_hr_always)
+    else if (mode == HrSensor.Mode.WORKOUTS) stringResource(R.string.wakealarm_hr_night) else {
         val value = SettingsCatalog.find(HrSensor.SETTING_ID)
             ?.let { catalogStrings().option(it, mode.id) } ?: mode.id
         stringResource(R.string.wakealarm_hr_sensor_steps, value)
@@ -478,7 +479,7 @@ internal fun dayName(date: LocalDate): String = dayNameOf(date, LocalConfigurati
 @Composable
 internal fun dateText(date: LocalDate): String {
     val locale = LocalConfiguration.current.locales[0]
-    return DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH).format(date).replace(".", "").replaceFirstChar { it.titlecase(locale) }
+    return DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH).format(date).let(DateText::noDots).replaceFirstChar { it.titlecase(locale) }
 }
 
 @Composable

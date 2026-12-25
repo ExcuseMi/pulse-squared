@@ -121,7 +121,8 @@ data class SettingsUi(
     val receivers: List<String> = emptyList(),
     val miles: Boolean = false,
     val pluginSummary: String? = null,
-    val language: AppLanguage = AppLanguage.AUTO,
+    /** The language's tag; null: Automatic. */
+    val language: String? = null,
     val clock: AppClock.Choice = AppClock.Choice.AUTO,
     val temperature: io.github.excusemi.pulsesquared.utils.AppTemperature.Choice = io.github.excusemi.pulsesquared.utils.AppTemperature.Choice.AUTO,
     val uses: UsesUi = UsesUi(),
@@ -142,7 +143,7 @@ fun SettingsContent(
     onMiles: (Boolean) -> Unit = {},
     onClock: (AppClock.Choice) -> Unit = {},
     onTemperature: (io.github.excusemi.pulsesquared.utils.AppTemperature.Choice) -> Unit = {},
-    onLanguage: (AppLanguage) -> Unit = {},
+    onLanguage: (String?) -> Unit = {},
     /** Your data: back up, restore and the exports ([DataTransferGroup]). */
     data: @Composable () -> Unit = {},
     /** The link to "Weekends and holidays" ([FreeDaysLink]): the weekend, the holiday and what follows them. */
@@ -279,11 +280,13 @@ fun ClockRow(clock: AppClock.Choice, onClock: (AppClock.Choice) -> Unit) {
  * so a person who cannot read the current one still finds theirs.
  */
 @Composable
-fun LanguageRow(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
-    val options = AppLanguage.entries
+fun LanguageRow(language: String?, onLanguage: (String?) -> Unit) {
+    val context = LocalContext.current
+    // null: Automatic.
+    val options = remember { listOf<String?>(null) + AppLanguage.tags(context) }
     SettingChoiceRow(
         RowText(stringResource(R.string.language), stringResource(R.string.language_note)),
-        options.map { stringResource(it.nameRes) }, options.indexOf(language),
+        options.map { if (it == null) stringResource(R.string.language_automatic) else AppLanguage.name(it) }, options.indexOf(language),
     ) { onLanguage(options[it]) }
 }
 

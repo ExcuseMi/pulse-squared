@@ -38,6 +38,7 @@ class OldNamesTest {
     private val otherModelsFiles: Map<String, String> = mapOf(
         "app/src/main/res/values/strings_settings2.xml" to "About > Watches: other models are pointed to that app",
         "app/src/main/res/values-nl/strings_settings2.xml" to "About > Watches: other models are pointed to that app",
+        "app/src/main/res/values-de/strings_settings2.xml" to "About > Watches: other models are pointed to that app",
         "app/src/main/java/io/github/excusemi/pulsesquared/watch/WatchSupport.kt" to "About > Watches: the link to that app",
         "app/src/main/java/io/github/excusemi/pulsesquared/ui/settings/AboutScreen.kt" to "About > Watches: the link to that app",
         "app/src/test/java/io/github/excusemi/pulsesquared/screenshots/AboutSectionScreenshotTest.kt" to "the test of About > Watches",

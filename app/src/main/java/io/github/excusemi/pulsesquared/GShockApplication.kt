@@ -291,6 +291,8 @@ class GShockApplication : Application() {
                 }
             }
         }
+        // The watch's battery from each 0x28 too: its history, the daily summaries and the trigger "Watch battery low".
+        io.github.excusemi.pulsesquared.battery.WatchBattery.install(this)
         // The watch's temperature from each 0x28, kept per watch for the Battery page.
         io.github.excusemi.pulsesquared.battery.WatchTemperature.install(this)
         // Phone events (App settings > Phone events): each source off until turned on.

@@ -294,7 +294,7 @@ object WhenRunner {
     /** The warning on a JS plugin's page that may write a setting a rule owns on some watch. */
     private fun conflict(c: Context, keys: Set<String>): String? = runCatching {
         val owned = keys.mapNotNull(::featureOf).filter { f -> watches(c).any { on(c, it, f) } }
-        if (owned.isEmpty()) null else c.getString(io.github.excusemi.pulsesquared.R.string.when_conflict, owned.joinToString { label(it).lowercase() })
+        if (owned.isEmpty()) null else c.getString(io.github.excusemi.pulsesquared.R.string.when_conflict, owned.joinToString { io.github.excusemi.pulsesquared.i18n.MidSentence.lower(label(it), c.resources.configuration.locales[0]) })
     }.getOrNull()
 
     /**

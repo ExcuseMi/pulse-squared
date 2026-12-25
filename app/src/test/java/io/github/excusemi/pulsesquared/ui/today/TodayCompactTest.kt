@@ -161,18 +161,6 @@ class TodayCompactTest {
         assertEquals(HrGap.OFF, TodayModel.hrGap("off", gapDay, at(22, 10)))
         assertEquals(null, TodayModel.hrGap("always", gapDay, at(22, 10)))
         assertEquals(null, TodayModel.hrGap(null, gapDay, at(22, 10)))
-        // Heart rate sensor on Automatic: the day's gaps are meant.
-        assertEquals(HrGap.AUTO, TodayModel.hrGap("activities", gapDay, at(22, 10), "auto"))
-        assertEquals(null, TodayModel.hrGap("always", gapDay, at(22, 10), "auto"))
-    }
-
-    @Test
-    fun automaticSaysTheGapsAreMeantAndAMissedNight() {
-        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(hrNow = 60, slots = gapDay), today = today, hints = hints, hrMeasurement = "activities",
-            hrBy = SettingChangedBy(SettingChangedBy.Who.APP, "Heart rate sensor", fri27, "Europe/Brussels"),
-            hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.AUTO, hrMissed = true, now = LocalDateTime.of(2026, 11, 24, 22, 10)) } }
-        rule.onNodeWithText("Automatic: heart rate at night and in workouts").assertIsDisplayed()
-        rule.onNodeWithText("Tonight without heart rate: the watch was not reached in time").assertIsDisplayed()
     }
 
     @Test

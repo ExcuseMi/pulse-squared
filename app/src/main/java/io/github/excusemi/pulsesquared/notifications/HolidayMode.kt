@@ -86,5 +86,5 @@ data class WorkQuiet(val holiday: Boolean, val window: String) {
 /** A day as the lines say it: "Sun 30 Nov", "zo 30 nov" in Dutch. */
 object HolidayText {
     fun day(d: LocalDate, locale: java.util.Locale = java.util.Locale.getDefault()): String =
-        io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH).format(d).replace(".", "")
+        io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH).format(d).let(io.github.excusemi.pulsesquared.i18n.DateText::noDots)
 }

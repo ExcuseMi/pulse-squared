@@ -2,7 +2,6 @@ package io.github.excusemi.pulsesquared.conditions
 
 import io.github.excusemi.pulsesquared.autoface.AutoFaceStore
 import io.github.excusemi.pulsesquared.autolight.AutoLightStore
-import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,11 +45,6 @@ class ValueRulesKeptTest {
         val light = Mem().apply { put(AutoLightStore.RULES, broken) }
         AutoLightStore(light).let { assertNull(it.rules); assertTrue(it.rulesKept) }
         assertTrue(!AutoLightStore(Mem()).rulesKept)
-        val hr = Mem().apply { put("hr_sensor_rules", broken) }
-        assertEquals(HrSensor.DEFAULT_RULES, HrSensor.rulesIn(hr))
-        assertTrue(HrSensor.rulesKept(hr))
-        assertEquals(broken, hr.get("hr_sensor_rules"))
-        assertEquals(broken, hr.get("hr_sensor_rules" + ValueRulesCodec.BACKUP))
     }
 
     @Test fun aRuleWithAnUnknownValueIsLogged() {

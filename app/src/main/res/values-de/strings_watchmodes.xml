@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Watch functions: the watch's mode list (0x52), its order and which ones it shows. -->
+ <string name="watchmodes_title">Uhrfunktionen</string>
+ <string name="watchmodes_row_sub">Auswählen und sortieren</string>
+ <string name="watchmodes_intro">Die Funktionen, die du mit der Modustaste der Uhr nach „Uhrzeit und Datum“ durchblätterst, erscheinen in dieser Reihenfolge. Ziehe am Anfasser, um eine Funktion zu verschieben.</string>
+ <string name="watchmodes_shown">Auf der Uhr angezeigt</string>
+ <string name="watchmodes_hidden">Ausgeblendet</string>
+ <string name="watchmodes_hidden_note">Nur Funktionen, die diese Uhr schon angezeigt hat, werden angeboten.</string>
+ <string name="watchmodes_fixed">Immer zuerst</string>
+ <string name="watchmodes_move_up">Nach oben</string>
+ <string name="watchmodes_move_down">Nach unten</string>
+ <string name="watchmodes_cancel">Wartende Änderung abbrechen</string>
+ <string name="watchmodes_not_read">Noch nicht gelesen. Verbinde die Uhr, um ihre Funktionen zu lesen.</string>
+ <string name="watchmodes_kept">Die Uhr hat eine andere Liste gespeichert. Dies ist die aktuelle Liste.</string>
+ <string name="watchmodes_not_checked">Das Ändern der Funktionen wurde noch nicht auf einer Uhr überprüft.</string>
+ <string name="watchmodes_list">die Funktionen</string>
+ <string name="watchmodes_fn_01">Uhrzeit und Datum</string>
+ <string name="watchmodes_fn_02">Herzfrequenz</string>
+ <string name="watchmodes_fn_03">Lifelog</string>
+ <string name="watchmodes_fn_04">Stress</string>
+ <string name="watchmodes_fn_05">Nightly Recharge</string>
+ <string name="watchmodes_fn_06">Aktivitätsprotokoll</string>
+ <string name="watchmodes_fn_07">Status der kardialen Belastung</string>
+ <string name="watchmodes_fn_08">Atemübung</string>
+ <string name="watchmodes_fn_09">Benachrichtigungen</string>
+ <string name="watchmodes_fn_0a">Blutsauerstoff</string>
+ <string name="watchmodes_fn_0b">Höhenmesser</string>
+ <string name="watchmodes_fn_0c">Barometer</string>
+ <string name="watchmodes_fn_0d">Kompass</string>
+ <string name="watchmodes_fn_0e">Stoppuhr</string>
+ <string name="watchmodes_fn_0f">Timer</string>
+ <string name="watchmodes_fn_10">Weltzeit</string>
+ <string name="watchmodes_fn_11">Almanach</string>
+ <string name="watchmodes_fn_12">QR-Code</string>
+ <string name="watchmodes_fn_13">Gezeitendiagramm</string>
+ <string name="watchmodes_fn_other">Funktion %1$s</string>
+ <!-- Profile and goals > On the wrist (catalog texts). -->
+ <string name="catalog_sec_health_wrist_title">Am Handgelenk</string>
+ <string name="catalog_set_wrist_side_title">Handgelenk</string>
+ <string name="catalog_set_wrist_side_subtitle">An welchem Handgelenk du die Uhr trägst</string>
+ <string name="catalog_opt_wrist_side_left">Links</string>
+ <string name="catalog_opt_wrist_side_right">Rechts</string>
+ <string name="catalog_set_wear_detection_title">Trageerkennung</string>
+ <string name="catalog_set_wear_detection_subtitle">Die Rückseite der Uhr erkennt, wenn du sie trägst</string>
+ <!-- Profile and goals > Units auf der Uhr (catalog texts). -->
+ <string name="catalog_sec_health_units_title">Einheiten auf der Uhr</string>
+ <string name="catalog_sec_health_units_note">Die App zeigt Energie in derselben Einheit an.</string>
+ <string name="catalog_set_energy_unit_title">Energieeinheit</string>
+ <string name="catalog_set_energy_unit_subtitle">Kalorien auf der Uhr</string>
+ <string name="catalog_opt_energy_unit_kcal">Kilokalorien</string>
+ <string name="catalog_opt_energy_unit_kj">Kilojoule</string>
+ <!-- Watch settings > Time and button: the sunrise and sunset place. -->
+ <string name="watchsettings_almanac_not_checked">Sonnenaufgang und Sonnenuntergang an diesem Ort wurden noch nicht auf einer Uhr überprüft.</string>
+ <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
+ <string name="watchsettings_almanac_choice">Wähle auf der Uhr in den Almanach-Einstellungen LATEST POSITION; mit SAME AS TIDE SETTINGS nutzt sie ihren Gezeitenhafen.</string>
+</resources>

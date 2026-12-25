@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="smartalarm_same">Gleich</string>
+ <string name="smartalarm_off">Aus</string>
+ <string name="smartalarm_other">Andere Uhrzeit</string>
+</resources>

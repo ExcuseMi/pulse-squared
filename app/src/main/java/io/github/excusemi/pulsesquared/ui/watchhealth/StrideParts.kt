@@ -96,17 +96,17 @@ fun StrideTrendRow(trend: List<StridePoint>, miles: Boolean) {
             val own = trend.filter { it.walking == walking }
             Triple(walking, color, stringResource(R.string.workoutset_stride_trend_line, text(own.map { it.cm }.average()), text(own.last().cm.toDouble())))
         }
+        val locale = LocalConfiguration.current.locales[0]
         // One line per kind, its colour on the dot; the kind named only when both show.
         lines.forEach { (walking, color, line) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(color))
                 Spacer(Modifier.width(8.dp))
                 val name = stringResource(if (walking) R.string.sport_walking else R.string.sport_running)
-                Text(if (lines.size > 1) "$name: ${line.replaceFirstChar { it.lowercase() }}" else line, style = SwType.small)
+                Text(if (lines.size > 1) "$name: ${io.github.excusemi.pulsesquared.i18n.MidSentence.first(line, locale)}" else line, style = SwType.small)
             }
         }
         val series = kinds.map { (walking, color) -> ChartSeries(trend.map { p -> if (p.walking == walking) shown(p.cm.toDouble()) else null }, color) }
-        val locale = LocalConfiguration.current.locales[0]
         val day = DateText.pattern(locale, DateText.DAY_MONTH)
         val zone = ZoneId.systemDefault()
         val labels = trend.mapIndexed { i, p -> if (i == 0 || i == trend.lastIndex) day.format(Instant.ofEpochMilli(p.startMs).atZone(zone)) else null }

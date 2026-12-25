@@ -206,6 +206,28 @@ class LinkRedialTest {
         assertEquals(10 * 60_000L, plan.nextWait(6 * hour + 60_000L, present = false, saver = false))
     }
 
+    /** A try that only joined a running attempt: neither it nor the wait before it counts, the same wait comes again. */
+    @Test
+    fun aJoinedTryRepeatsItsWait() {
+        val hour = 60 * 60_000L
+        val plan = LinkRedial.Plan(droppedAt = 0, firstTry = 10)
+        assertEquals(30 * 60_000L, plan.nextWait(5 * hour, present = false, saver = false))
+        plan.tried()
+        assertEquals(hour, plan.nextWait(6 * hour, present = false, saver = false))
+        assertEquals(11, plan.tried())
+        plan.joined()
+        assertEquals(11, plan.n)
+        assertEquals("the same wait", hour, plan.nextWait(7 * hour, present = false, saver = false))
+        plan.tried()
+        assertEquals("a try of its own: the next step", 2 * hour, plan.nextWait(8 * hour, present = false, saver = false))
+        // Early gaps the same way.
+        val early = LinkRedial.Plan(droppedAt = 0)
+        early.nextWait(0, present = true, saver = false)
+        early.tried()
+        early.joined()
+        assertEquals(60_000L, early.nextWait(60_000L, present = true, saver = false))
+    }
+
     /**
      * Fable review: the app's own presence re-arm (every fourth try) brings an event; counted as a sighting it reset
      * the back-off, so a watch that is really gone was tried every 10 min forever. Its echo counts for nothing.

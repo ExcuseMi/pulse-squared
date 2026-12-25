@@ -22,8 +22,6 @@ enum class WhenFeature(val allowed: Set<ConditionKind>) {
     /** The value rules of the automatic watch face (which face, first rule that holds). No presets. */
     AUTO_FACE(setOf(TIME, DAYS, FREE_DAY, ASLEEP, DRIVING, IN_AREA, AWAY, DND, DARK, PROVIDER_FACT, NIGHT_WINDOW,
         ConditionKind.AFTER_WAKING, ConditionKind.STEP_GOAL, ConditionKind.NIGHT_READ, ConditionKind.HEART_RATE_HIGH, ConditionKind.TIDE_PORT)),
-    /** The value rules of the heart rate sensor's Automatic (always, workouts only, off). */
-    HR_SENSOR(setOf(TIME, DAYS, FREE_DAY, ASLEEP, DRIVING, IN_AREA, AWAY, NIGHT_WINDOW, ConditionKind.NIGHT_READ, ConditionKind.AFTER_WAKING)),
     /** The value rules of the watch's own notification sound and vibration (as set, or silent). */
     WATCH_SOUND(setOf(TIME, DAYS, FREE_DAY, ASLEEP, DRIVING, IN_AREA, AWAY, DND, NIGHT_WINDOW, PROVIDER_FACT)),
     /**
@@ -36,7 +34,7 @@ enum class WhenFeature(val allowed: Set<ConditionKind>) {
 }
 
 /** A feature whose rules pick a value ([ValueRules]): its rules live on its own page, never in [WhenStore]. */
-val WhenFeature.valueRules: Boolean get() = this in setOf(WhenFeature.AUTO_FACE, WhenFeature.HR_SENSOR, WhenFeature.AUTO_LIGHT, WhenFeature.WATCH_SOUND, WhenFeature.ROUTINE, WhenFeature.ROUTINE_FACE)
+val WhenFeature.valueRules: Boolean get() = this in setOf(WhenFeature.AUTO_FACE, WhenFeature.AUTO_LIGHT, WhenFeature.WATCH_SOUND, WhenFeature.ROUTINE, WhenFeature.ROUTINE_FACE)
 
 /** Why a rule is not valid for a feature. */
 sealed class RuleProblem {

@@ -52,6 +52,23 @@ class TextRulesTest {
         assertEquals("em or en dash in the code", emptyList<String>(), hits)
     }
 
+    /** The German texts have no em or en dash either, app and store. */
+    @Test fun germanHasNoEmDash() {
+        val xml = stringsFiles { it == "values-de" }
+        assertTrue("too few German strings files", xml.size > 40)
+        val store = files { it.extension == "txt" && it.parentFile.name == "de-DE" }.flatMap { f -> f.readLines().mapIndexed { i, s -> "${rel(f)}:${i + 1}" to s } }
+        assertTrue("no German store text", store.isNotEmpty())
+        assertEquals("em or en dash in German", emptyList<String>(), (xml.flatMap { f -> texts(f).map { (k, s) -> "${rel(f)}: $k" to s } } + store)
+            .filter { (_, s) -> '—' in s || '–' in s }.map { it.first })
+    }
+
+    /** One German word per thing, and no polite form: the app says "du". "Private Plugin" is TRMNL's own name. */
+    @Test fun germanUsesOneWordPerThing() {
+        val words = Regex("""\b(Plug-ins?|Schritte-Ziel|Schritt-Erinnerung|Uhr-Einstellungen|Uhr-Akku|Warnmuster|Alarmmuster|Ihnen)\b""")
+        val hits = stringsFiles { it == "values-de" }.flatMap { f -> texts(f).mapNotNull { (k, s) -> words.find(s)?.let { "${rel(f)}: $k (\"${it.value}\"): $s" } } }
+        assertEquals("German texts with another word for the same thing", emptyList<String>(), hits)
+    }
+
     /** One Dutch word per thing: wekker (the watch's alarms), training, plug-in. "Private Plugin" is TRMNL's own name. */
     @Test fun dutchUsesOneWordPerThing() {
         val words = Regex("""\b(plugins?|workouts?|alarmen)\b""", RegexOption.IGNORE_CASE)

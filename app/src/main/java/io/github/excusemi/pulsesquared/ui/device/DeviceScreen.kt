@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.ui.device
 
+import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.search.searchTarget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -121,6 +122,8 @@ class DeviceLinks(
     val waypoints: () -> Unit = {},
     /** The Timer page: the watch's countdown timer. */
     val timer: () -> Unit = {},
+    /** A routine's page (Watch button). */
+    val routine: (String) -> Unit = {},
 )
 
 /** What the watch card shows. */
@@ -241,6 +244,25 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
         }
     }
     val onTheWatchLine = slotKinds.takeIf { it.isNotEmpty() }?.let { io.github.excusemi.pulsesquared.ui.routines.slotsLine(it) }
+    // What a press of the watch's button does: the routines that start with it, read again on the way back from one.
+    val rowsVm: io.github.excusemi.pulsesquared.ui.routine.RoutineRowsViewModel = hiltViewModel()
+    androidx.lifecycle.compose.LifecycleResumeEffect(key) { rowsVm.refresh(); onPauseOrDispose { } }
+    val rows by rowsVm.ui.collectAsState()
+    val hasButton = remember(connected, opened, s.watchName) { 
+        // As search tells it: the H5600 family sends its presses over the link it keeps.
+        io.github.excusemi.pulsesquared.session.WatchModelOverride.isAlwaysConnected(io.github.excusemi.pulsesquared.session.ScreenWatch.name().ifBlank { s.watchName })
+    }
+    val button by androidx.compose.runtime.produceState<WatchButtonUi?>(null, rows, hasButton) {
+        val env = rows.first
+        value = if (!hasButton || env == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            WatchButtonUi.of(rows.second, env.catalog, runCatching { context.appEntry().pluginHub().buttonPluginNames() }.getOrDefault(emptyList()))
+        }
+    }
+    val buttonLinks = WatchButtonLinks(links.routine,
+        findPhone = {
+            rows.first?.catalog?.suggestions()?.firstOrNull { it.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.FIND_PHONE }?.let { rowsVm.take(it, links.routine) }
+        },
+        create = { rowsVm.create(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.BUTTON, links.routine) })
     DeviceContent(
         DeviceUi(watchName, s.batteryLevel.takeIf { it in 0..100 && !(s.fromStore && it == 0) }, connected, s.updating, lastSeen,
             timeSource, lastSync, model, key, batteryNow?.takeIf { it.watch == key }, holiday, syncs,
@@ -254,6 +276,7 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
         waypoints = waypoints,
         timer = if (hasTimer) TimerLink(timerStart) else null,
         insights = { io.github.excusemi.pulsesquared.ui.settings.InsightsSettingsCard() },
+        button = button, buttonLinks = buttonLinks,
     )
 }
 
@@ -270,6 +293,9 @@ fun DeviceContent(
     timer: TimerLink? = null,
     /** Morning readiness and the week's insights: messages to the watch, under Messages to the watch. */
     insights: (@Composable () -> Unit)? = null,
+    /** What the watch's button does, at the top; null hides the row (not read yet, or a watch without the button). */
+    button: WatchButtonUi? = null,
+    buttonLinks: WatchButtonLinks = WatchButtonLinks(),
 ) {
     // "Watch": this tab is about the watch, App settings about the app.
     SwScreen(stringResource(R.string.device_title), refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions) {
@@ -292,6 +318,7 @@ fun DeviceContent(
         } }, {
             SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, opens = true, onClick = links.watches, modifier = Modifier.testTag(SWITCH_WATCH_TAG).searchTarget("device/switch"))
         }))
+        button?.let { WatchButtonRow(it, buttonLinks) }
         // Alarms first, then the watch's own settings in one page and what the app fills on it; then what reaches the
         // watch. Routines are under Routines; workouts on the watch under Workouts.
         // Tiles, two beside each other: these pages are peers ([TileGrid]).

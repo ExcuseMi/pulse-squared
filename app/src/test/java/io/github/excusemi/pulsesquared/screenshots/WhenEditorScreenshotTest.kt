@@ -127,11 +127,13 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
     @Test fun searchDark() = snap("when_v2_search", true, content = search)
     @Test @Config(qualifiers = "+nl") fun searchDutch() = snap("when_v2_search_nl", false, content = search)
 
+    private val locale get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.configuration.locales[0]
+
     @Test fun thePageShowsOneRowAndNoLine() {
         composeRule.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WhenContent(three()) } }
         composeRule.onNodeWithTag(SUMMARY_TAG).assertExists()
         composeRule.onNodeWithTag(ROW_TAG + 0).assertDoesNotExist()
-        composeRule.onNodeWithText(str(R.string.rules_only_when, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_more, str(R.string.when_c_at_home) + ", " + str(R.string.when_c_not_asleep), 1)))).assertExists()
+        composeRule.onNodeWithText(str(R.string.rules_only_when, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_more, str(R.string.when_c_at_home) + ", " + str(R.string.when_c_not_asleep), 1), locale))).assertExists()
         // How it is now shows on the Otherwise row; the line of why is the editor's.
         composeRule.onNodeWithTag(OTHERWISE_TAG).assertExists()
         composeRule.onNodeWithTag(STATUS_TAG).assertDoesNotExist()
@@ -149,9 +151,9 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
         composeRule.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WhenEditor(three()) } }
         composeRule.onNodeWithText(str(R.string.when_s_home)).assertExists()
         // Joined by "and".
-        composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_s_not_asleep)))).assertExists()
+        composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_s_not_asleep), locale))).assertExists()
         composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(
-            str(R.string.when_s_not_fact, str(R.string.when_f_rain, str(R.string.when_v_minutes, 30)).replaceFirstChar { it.lowercase() })))).assertExists()
+            str(R.string.when_s_not_fact, str(R.string.when_f_rain, str(R.string.when_v_minutes, 30)).let { io.github.excusemi.pulsesquared.conditions.lowerFirst(it, locale) }), locale))).assertExists()
         composeRule.onNodeWithText(str(R.string.when_now_line, str(R.string.when_now_why, str(R.string.when_w_off), str(R.string.when_c_not_at_home)))).assertExists()
         composeRule.onNodeWithTag(EDITOR_TAG).assertExists()
     }

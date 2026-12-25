@@ -51,7 +51,7 @@
     <string name="catalog_opt_energy_unit_kcal">Kilocalories</string>
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
     <!-- Watch settings > Time and button: the sunrise and sunset place. -->
-    <string name="watchsettings_almanac">Sunrise and sunset</string>
-    <string name="watchsettings_almanac_tide">From the watch\'s tide port</string>
     <string name="watchsettings_almanac_not_checked">Sunrise and sunset here is not checked on a watch yet.</string>
+    <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
+    <string name="watchsettings_almanac_choice">On the watch, choose LATEST POSITION in the Almanac settings; with SAME AS TIDE SETTINGS it uses its tide port.</string>
 </resources>

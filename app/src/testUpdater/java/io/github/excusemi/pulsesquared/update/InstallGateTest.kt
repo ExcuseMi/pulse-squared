@@ -37,13 +37,23 @@ class InstallGateTest {
     @Test fun theIgnoredTapIsOneLine() {
         assertEquals("Update 0.1.9: Install update tapped again while its install runs; ignored, the running install goes on",
             InstallGate.ignoredLine("0.1.9"))
+        assertEquals("Update 0.1.9: Install update tapped while the install of 0.1.8 runs; ignored, that one goes on",
+            InstallGate.ignoredLine("0.1.9", running = "0.1.8"))
+    }
+
+    @Test fun itKnowsWhoseInstallRuns() {
+        assertTrue(InstallGate.tryStart(now = 1_000L, version = "0.1.9"))
+        assertFalse(InstallGate.tryStart(now = 2_000L, version = "0.1.10"))
+        assertEquals("0.1.9", InstallGate.running)
+        InstallGate.release()
+        assertEquals(null, InstallGate.running)
     }
 
     /** The gate sits before the coroutine that ends the links and starts the session; every end but a pending confirm frees it. */
     @Test fun theInstallPathUsesTheGate() {
         val dir = File("src/updater/java/io/github/excusemi/pulsesquared/update")
-        val install = File(dir, "Updater.kt").readText().substringAfter("fun install(context: Context): Boolean {").substringBefore("\n    }\n")
-        val gate = install.indexOf("InstallGate.tryStart()")
+        val install = File(dir, "Updater.kt").readText().substringAfter("private fun installBuild(").substringBefore("\n    }\n")
+        val gate = install.indexOf("InstallGate.tryStart(")
         assertTrue(gate in 0 until install.indexOf(".launch {"))
         assertTrue("the fallback frees it", "InstallGate.release()" in install.substringAfter("fallback = {"))
         val status = File(dir, "SelfInstaller.kt").readText().substringAfter("fun onStatus(").substringBefore("fun openConfirm(")

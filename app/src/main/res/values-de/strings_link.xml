@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- The link health: the Watch tab's header and the Watches page. -->
+ <string name="link_status_reconnecting">Verbindet erneut seit %1$s</string>
+ <string name="link_status_reconnecting_now">Verbindung wird wiederhergestellt</string>
+ <string name="link_status_down_since">Nicht verbunden seit %1$s</string>
+ <string name="link_day_none">Heute keine Verbindungsabbrüche</string>
+ <plurals name="link_day_count">
+ <item quantity="one">Heute %1$d Verbindungsabbruch, Dauer %2$s</item>
+ <item quantity="other">Heute %1$d Verbindungsabbrüche, längster %2$s</item>
+ </plurals>
+ <!-- Under "Disconnected 3 times today" on the card: the connection notification, one tap. -->
+ <string name="link_duration_min">%1$d Min.</string>
+ <string name="link_duration_h">%1$d Std.</string>
+ <string name="link_duration_h_min">%1$d Std. %2$d Min.</string>
+
+ <!-- The evening check before a wake-up alarm. -->
+ <string name="link_check_channel">Uhrverbindung prüfen</string>
+ <string name="link_check_channel_desc">Am Abend vor einem Weckalarm, wenn die Uhr nicht verbunden ist, ihr Akku schwach ist oder das Telefon vollständig lautlos ist</string>
+ <string name="link_check_title">Uhr nicht verbunden</string>
+ <string name="link_check_text_phone">Dein Alarm um %1$s klingelt auf dem Telefon.</string>
+ <string name="link_check_text_watch">Dein Alarm um %1$s erreicht die Uhr möglicherweise nicht.</string>
+ <string name="link_check_reconnect">Erneut verbinden</string>
+ <string name="link_check_battery_title">Uhrenakku schwach</string>
+ <string name="link_check_battery_text">Der Uhrenakku steht bei %1$s. Wenn er leer ist, klingelt dein Alarm um %2$s auf dem Telefon.</string>
+ <string name="link_check_unwritten_title">Weckalarm nicht auf der Uhr</string>
+ <string name="link_check_unwritten_text_phone">Die Uhr hat deinen Alarm um %1$s nicht übernommen. Er klingelt auf dem Telefon.</string>
+ <string name="link_check_unwritten_text_watch">Die Uhr hat deinen Alarm um %1$s nicht übernommen. Möglicherweise klingelt er nicht auf der Uhr.</string>
+ <string name="link_check_silence_title">Alarm nicht hörbar</string>
+ <string name="link_check_silence_text">Das Telefon ist vollständig lautlos und die Uhr nicht verbunden: Dein Alarm um %1$s ist nicht hörbar.</string>
+ <string name="connect_from_watch_channel">Von der Uhr verbinden</string>
+ <string name="connect_from_watch_title">Einmal über die Uhr verbinden</string>
+ <string name="connect_from_watch_text">Halte die Taste links unten 2 Sekunden gedrückt, wähle mit derselben Taste CONNECT und drücke dann die Taste links oben. Nach einer neuen Kopplung wartet die Uhr einmalig auf diesen Schritt; danach verbindet sie sich selbstständig erneut.</string>
+ <string name="connect_from_watch_still">Verbindung klappt immer noch nicht?</string>
+ <string name="connect_from_watch_fallback">Entferne alle CASIO-Einträge aus den Bluetooth-Einstellungen von Android, entferne die Uhr in der App und hebe die Kopplung auf der Uhr auf (PAIRING, dann UNPAIRING). Kopple sie erneut in der App und wähle „Dieselbe Uhr“. Wenn die erste Verbindung getrennt wird, verbinde sie noch einmal über die Uhr.</string>
+</resources>

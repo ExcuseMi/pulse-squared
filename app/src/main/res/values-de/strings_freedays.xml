@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="freedays_title">Weekends and holidays</string>
-    <string name="freedays_section">Days off</string>
-    <string name="freedays_weekend">Weekend</string>
-    <string name="freedays_window">%1$s %2$s to %3$s %4$s</string>
-    <string name="freedays_weekend_line">Weekend: %1$s</string>
-    <string name="freedays_tap_to_change">Tap to change</string>
-    <string name="freedays_weekend_note">Set per watch. For the smart alarm, a weekend morning is a day the weekend covers from start to end, so the day it ends is a work day.</string>
-    <string name="freedays_follows">Follows weekends and holidays</string>
-    <string name="freedays_routines_sub">With the condition Day off: calendar messages only on working days, for example</string>
-    <string name="freedays_smart_sub">Same, off or another time on mornings off</string>
-    <string name="holiday_line_from">Holiday from %1$s until %2$s</string>
-    <string name="holiday_line_from_open">Holiday from %1$s</string>
+ <string name="freedays_title">Wochenenden and holidays</string>
+ <string name="freedays_section">Freie Tage</string>
+ <string name="freedays_weekend">Weekend</string>
+ <string name="freedays_window">%1$s %2$s to %3$s %4$s</string>
+ <string name="freedays_weekend_line">Weekend: %1$s</string>
+ <string name="freedays_tap_to_change">Zum Ändern tippen</string>
+ <string name="freedays_weekend_note">Set per watch. For the smart alarm, a weekend morning is a day the weekend covers from start to end, so the day it ends is a work day.</string>
+ <string name="freedays_follows">Follows weekends and holidays</string>
+ <string name="freedays_routines_sub">With the condition Day off: calendar messages only on working days, for example</string>
+ <string name="freedays_smart_sub">Same, off or another time on mornings off</string>
+ <string name="holiday_line_from">Holiday from %1$s until %2$s</string>
+ <string name="holiday_line_from_open">Holiday from %1$s</string>
 </resources>

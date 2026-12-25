@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="smartalarm_same">Same</string>
-    <string name="smartalarm_off">Aus</string>
-    <string name="smartalarm_other">Other time</string>
+ <string name="smartalarm_same">Same</string>
+ <string name="smartalarm_off">Aus</string>
+ <string name="smartalarm_other">Other time</string>
 </resources>

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Health signals (providers/builtin/health): message texts only. No medical words. -->
-    <!-- The health signals as sources (Watch tab > Sources). -->
-    <string name="healthsrc_group">Health alerts</string>
-    <string name="healthsrc_rhr">Resting heart rate higher than usual</string>
-    <string name="healthsrc_rhr_sub">Once a day at most, not again within 3 days</string>
-    <string name="healthsrc_still">No movement for 2 hours</string>
-    <string name="healthsrc_still_sub">Hardly a step for 2 hours during the day, while worn</string>
-    <string name="healthsrc_goal">Step goal reached</string>
-    <string name="healthsrc_goal_sub">Once a day, at the goal set on the watch</string>
-    <string name="healthsrc_battery">Watch battery low</string>
-    <string name="healthsrc_battery_sub">At the red line of the watch, once per discharge</string>
+ <!-- Health signals (providers/builtin/health): message texts only. No medical words. -->
+ <!-- The health signals as sources (Watch tab > Sources). -->
+ <string name="healthsrc_group">Health alerts</string>
+ <string name="healthsrc_rhr">Resting heart rate higher than usual</string>
+ <string name="healthsrc_rhr_sub">Once a day at most, not again within 3 days</string>
+ <string name="healthsrc_still">No movement for 2 hours</string>
+ <string name="healthsrc_still_sub">Hardly a step for 2 hours during the day, while worn</string>
+ <string name="healthsrc_goal">Schritte-Ziel erreicht</string>
+ <string name="healthsrc_goal_sub">Once a day, at the goal set on die Uhr</string>
+ <string name="healthsrc_battery">Uhr-Akku low</string>
+ <string name="healthsrc_battery_sub">At the red line of die Uhr, once per discharge</string>
 </resources>

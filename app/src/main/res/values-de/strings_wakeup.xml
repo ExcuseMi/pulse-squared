@@ -1,9 +1,9 @@
 <resources>
  <string name="wakeup_title">Aufwachen</string>
  <string name="wakeup_ringing_title">Weckalarm %1$s</string>
- <string name="wakeup_ringing_text">Tap to stop the alarm</string>
- <string name="wakeup_still_in_bed">Still in bed?</string>
- <string name="wakeup_still_in_bed_text">No sign of you being up for 5 minutes.</string>
+ <string name="wakeup_ringing_text">Tippe, um den Alarm zu stoppen</string>
+ <string name="wakeup_still_in_bed">Noch im Bett?</string>
+ <string name="wakeup_still_in_bed_text">Kein Anzeichen, dass du 5 Minuten lang auf bist.</string>
 
  <!-- The ringing screen -->
  <string name="wakeup_proof_steps_do">Get up and walk with dein Telefon.</string>
@@ -12,7 +12,7 @@
  <item quantity="other">%1$d of %2$d steps</item>
  </plurals>
  <string name="wakeup_proof_upright_do">Stand up and hold dein Telefon upright and still.</string>
- <string name="wakeup_upright_progress">%1$d of %2$d s</string>
+ <string name="wakeup_upright_progress">%1$d von %2$d s</string>
  <plurals name="wakeup_proof_watch_do">
  <item quantity="one">Press a button auf der Uhr once.</item>
  <item quantity="other">Press a button auf der Uhr %1$d times.</item>
@@ -20,67 +20,67 @@
  <string name="wakeup_watch_progress">%1$d / %2$d</string>
  <string name="wakeup_watch_lost">Die Uhr ist nicht verbunden. Beim nächsten Klingeln wird nach einer Rechenaufgabe gefragt.</string>
  <string name="wakeup_sum">%1$d + %2$d = ?</string>
- <string name="wakeup_answer">Answer</string>
- <string name="wakeup_check_answer">Check</string>
- <string name="wakeup_sum_wrong">Not right, try again</string>
+ <string name="wakeup_answer">Antwort</string>
+ <string name="wakeup_check_answer">Prüfen</string>
+ <string name="wakeup_sum_wrong">Nicht richtig, versuche es erneut</string>
  <plurals name="wakeup_snooze_left">
  <item quantity="one">Schlummern %1$d Min. (%2$d weitere danach)</item>
  <item quantity="other">Schlummern %1$d Min. (%2$d weitere danach)</item>
  </plurals>
- <string name="wakeup_snooze_last">Snooze %1$d min (last time)</string>
+ <string name="wakeup_snooze_last">Schlummern %1$d Min. (letztes Mal)</string>
  <string name="wakeup_snooze_short">Schlummern</string>
- <string name="wakeup_no_snooze">No snoozes left</string>
+ <string name="wakeup_no_snooze">Keine Schlummerzeiten mehr übrig</string>
 
  <!-- Notifications -->
  <string name="wakeup_channel_ringing">Weckalarm</string>
  <string name="wakeup_channel_quiet">Weckalarm range and check</string>
- <string name="wakeup_channel_buzz">Wake-up: watch buzz</string>
+ <string name="wakeup_channel_buzz">Wecken: Uhrvibration</string>
  <string name="wakeup_channel_info">Weckalarm messages</string>
  <string name="wakeup_channel_fallback">Weckalarm (backup)</string>
  <string name="wakeup_quiet_early">Die Uhr wakes you by %1$s</string>
- <string name="wakeup_quiet_checking">Checking that you are up until %1$s</string>
+ <string name="wakeup_quiet_checking">Es wird bis %1$s geprüft, ob du auf bist</string>
  <string name="wakeup_capped_title">Weckalarm stopped</string>
  <string name="wakeup_capped_text">Der Alarm von %1$s hat 10 Minuten ohne Antwort geklingelt und wurde gestoppt.</string>
  <string name="wakeup_missed_title">Weckalarm missed</string>
  <string name="wakeup_missed_text">Der Alarm von %1$s hat nicht geklingelt: Das Telefon war aus oder zu lange im Schlaf.</string>
 
  <!-- The Alarms page -->
- <string name="wakeup_holiday">Holidays</string>
+ <string name="wakeup_holiday">Urlaub</string>
  <string name="wakeup_off">Aus</string>
- <string name="wakeup_set_time">Set time</string>
+ <string name="wakeup_set_time">Zeit einstellen</string>
  <string name="wakeup_sound">Ton</string>
- <string name="wakeup_default_sound">Phone alarm tone</string>
- <string name="wakeup_sound_tones">Phone alarm tones</string>
- <string name="wakeup_sound_file">Choose a file</string>
- <string name="wakeup_sound_folder">Choose a folder</string>
- <string name="wakeup_folder_order">Order</string>
- <string name="wakeup_folder_random">Random</string>
- <string name="wakeup_folder_in_order">In order</string>
+ <string name="wakeup_default_sound">Telefon-Weckton</string>
+ <string name="wakeup_sound_tones">Telefon-Wecktöne</string>
+ <string name="wakeup_sound_file">Datei auswählen</string>
+ <string name="wakeup_sound_folder">Ordner auswählen</string>
+ <string name="wakeup_folder_order">Reihenfolge</string>
+ <string name="wakeup_folder_random">Zufällig</string>
+ <string name="wakeup_folder_in_order">Der Reihe nach</string>
  <plurals name="wakeup_sound_folder_songs">
  <item quantity="one">%1$d song</item>
  <item quantity="other">%1$d songs</item>
  </plurals>
- <string name="wakeup_test">Test sound</string>
+ <string name="wakeup_test">Ton testen</string>
  <string name="wakeup_test_stop">Stopp</string>
- <string name="wakeup_test_sub">30 s at the alarm volume, no fade-in</string>
- <string name="wakeup_test_playing">Plays %1$s</string>
+ <string name="wakeup_test_sub">30 s mit Alarmlautstärke, ohne Einblenden</string>
+ <string name="wakeup_test_playing">Spielt %1$s</string>
  <string name="wakeup_test_volume_zero">Alarmlautstärke ist 0: Der Test ist stumm, ein Weckalarm erhöht sie auf die Hälfte</string>
- <string name="wakeup_test_folder_empty">The folder holds no songs: a phone tone plays</string>
- <string name="wakeup_test_folder_gone">The folder cannot be read: a phone tone plays</string>
- <string name="wakeup_test_folder_not_allowed">The folder is no longer allowed: a phone tone plays</string>
- <string name="wakeup_test_failed">%1$s cannot play: a phone tone plays</string>
- <string name="wakeup_test_nothing">No tone can play: a wake-up only vibrates</string>
- <string name="wakeup_fade">Full volume after</string>
+ <string name="wakeup_test_folder_empty">Der Ordner enthält keine Songs: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_folder_gone">Der Ordner kann nicht gelesen werden: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_folder_not_allowed">Der Ordner ist nicht mehr erlaubt: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_failed">%1$s kann nicht abgespielt werden: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_nothing">Kein Ton kann abgespielt werden: Ein Weckalarm vibriert nur</string>
+ <string name="wakeup_fade">Volle Lautstärke nach</string>
  <string name="wakeup_fade_sub">After die Uhr it is always loud at once</string>
- <string name="wakeup_fade_now">At once</string>
+ <string name="wakeup_fade_now">Sofort</string>
  <string name="wakeup_fade_seconds">%1$d s</string>
  <string name="wakeup_phone_after">Telefon klingelt nach</string>
  <string name="wakeup_phone_after_sub">Time die Uhr buzzes first</string>
  <string name="wakeup_phone_never">Never, only die Uhr</string>
- <string name="wakeup_proof">To stop the alarm</string>
- <string name="wakeup_proof_steps">Walk</string>
- <string name="wakeup_proof_upright">Phone upright and still, 10 s</string>
- <string name="wakeup_proof_sum">A sum</string>
+ <string name="wakeup_proof">Zum Stoppen des Alarms</string>
+ <string name="wakeup_proof_steps">Gehen</string>
+ <string name="wakeup_proof_upright">Telefon aufrecht und still, 10 s</string>
+ <string name="wakeup_proof_sum">Eine Rechenaufgabe</string>
  <string name="wakeup_proof_watch">Uhrtaste</string>
  <plurals name="wakeup_proof_steps_value">
  <item quantity="one">Walk %1$d step</item>
@@ -91,9 +91,9 @@
  <item quantity="other">Watch button %1$d times</item>
  </plurals>
  <string name="wakeup_proof_steps_missing">Körperliche Aktivität ist nicht erlaubt: Der Alarm fragt stattdessen nach einer Rechenaufgabe</string>
- <string name="wakeup_proof_watch_sub">Without a connected watch the alarm asks for a sum</string>
- <string name="wakeup_step_count">Steps needed</string>
- <string name="wakeup_press_count">Presses needed</string>
+ <string name="wakeup_proof_watch_sub">Ohne verbundene Uhr fragt der Alarm nach einer Rechenaufgabe</string>
+ <string name="wakeup_step_count">Benötigte Schritte</string>
+ <string name="wakeup_press_count">Benötigte Tastendrücke</string>
  <string name="wakeup_snooze_count">Schlummern</string>
  <string name="wakeup_snooze_none">Keine</string>
  <plurals name="wakeup_snooze_value">

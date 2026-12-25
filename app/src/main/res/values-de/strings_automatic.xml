@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <!-- The Watch tab's Automatic group: what the app sets on the watch by itself, and why. -->
- <string name="auto_group">Active now</string>
+ <string name="auto_group">Jetzt aktiv</string>
  <string name="auto_face">Zifferblatt</string>
  <string name="auto_heart_rate">Herzfrequenz</string>
  <string name="auto_step_reminder">Schritt-Erinnerung</string>
  <string name="auto_hourly_signal">Stundensignal</string>
- <string name="auto_line">%1$s now: %2$s</string>
- <string name="auto_because">%1$s, because %2$s</string>
- <string name="auto_on">on</string>
+ <string name="auto_line">%1$s jetzt: %2$s</string>
+ <string name="auto_because">%1$s, weil %2$s</string>
+ <string name="auto_on">Ein</string>
  <string name="auto_off">aus</string>
- <string name="auto_not_automatic">set by hand</string>
- <string name="auto_nothing_yet">automatic, no face chosen yet</string>
- <string name="auto_not_checked">automatic, not checked yet</string>
- <string name="auto_not_read_yet">not read von der Uhr yet</string>
- <string name="auto_at_next_connection">%1$s at the next connection</string>
- <string name="auto_face_pinned">%1$s, pinned</string>
- <string name="auto_rule_holds">%1$s, the conditions are met</string>
- <string name="auto_switches_soon">%1$s, switches soon</string>
- <string name="auto_hr_always">always on</string>
- <string name="auto_hr_workouts">workouts only</string>
- <string name="auto_hr_why_fixed">your choice</string>
- <string name="auto_hr_why_pending">set after the sleep recording hours</string>
- <string name="auto_hr_why_before_night">the sleep recording hours start soon</string>
- <string name="auto_hr_why_night">sleep recording hours</string>
- <string name="auto_hr_why_morning">last night not read yet</string>
- <string name="auto_hr_why_day">daytime</string>
- <string name="auto_hr_why_missed">die Uhr was not reached before the night</string>
- <string name="auto_set_by_you">%1$s, set by you</string>
+ <string name="auto_not_automatic">Manuell festgelegt</string>
+ <string name="auto_nothing_yet">Automatisch, noch kein Zifferblatt ausgewählt</string>
+ <string name="auto_not_checked">Automatisch, noch nicht überprüft</string>
+ <string name="auto_not_read_yet">Noch nicht von der Uhr ausgelesen</string>
+ <string name="auto_at_next_connection">%1$s bei der nächsten Verbindung</string>
+ <string name="auto_face_pinned">%1$s, fixiert</string>
+ <string name="auto_rule_holds">%1$s, die Bedingungen sind erfüllt</string>
+ <string name="auto_switches_soon">%1$s, wird bald gewechselt</string>
+ <string name="auto_hr_always">Immer aktiv</string>
+ <string name="auto_hr_workouts">Nur bei Workouts</string>
+ <string name="auto_hr_why_fixed">Deine Auswahl</string>
+ <string name="auto_hr_why_pending">Wird nach den Schlafaufzeichnungszeiten festgelegt</string>
+ <string name="auto_hr_why_before_night">Die Schlafaufzeichnung beginnt bald</string>
+ <string name="auto_hr_why_night">Schlafaufzeichnungszeit</string>
+ <string name="auto_hr_why_morning">Daten der letzten Nacht noch nicht ausgelesen</string>
+ <string name="auto_hr_why_day">Tagsüber</string>
+ <string name="auto_hr_why_missed">Die Uhr wurde vor der Nacht nicht erreicht</string>
+ <string name="auto_set_by_you">%1$s, von dir festgelegt</string>
 </resources>

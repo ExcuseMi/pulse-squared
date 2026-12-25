@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="night_window_span">%1$s to %2$s</string>
+    <string name="night_refused">not changed during the sleep recording hours %1$s: it can cost the night\'s sleep record</string>
+    <string name="night_note_hours">Night is the watch\'s sleep recording hours: %1$s, set on the Sleep page.</string>
+    <string name="night_row_sensor">A change goes to the watch in the morning, after your sleep recording hours (%1$s, on the Sleep page).</string>
+</resources>

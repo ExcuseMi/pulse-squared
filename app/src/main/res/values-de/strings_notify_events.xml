@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notify_event_call">Call</string>
+    <string name="notify_event_other">Other notifications</string>
+    <string name="notify_event_training">Training, form and zone alerts</string>
+    <string name="notify_event_interval">Intervall-Timer</string>
+    <string name="notify_event_step_reminder">Step reminder</string>
+    <string name="notify_event_goal">Goal reached</string>
+    <string name="notify_event_auto_lap">Auto lap</string>
+    <string name="notify_event_auto_pause">Auto pause</string>
+    <string name="notify_event_breathing">Measurement finished (breathing, SpO2, stress)</string>
+    <string name="notify_event_timer_alarm">Timer and alarm</string>
+    <string name="notify_event_barometer">Barometer</string>
+    <string name="notify_event_gps">GPS signal found</string>
+    <string name="notify_event_low_battery">Low battery</string>
+    <string name="notify_event_log_full">Memory full</string>
+    <string name="notify_event_ms_alert">Unknown alert</string>
+    <string name="notify_group_training">Training</string>
+    <string name="notify_group_watch">Uhr</string>
+    <string name="notify_alert_both">Sound and vibration</string>
+    <string name="notify_alert_vibration">Vibration only</string>
+    <string name="notify_alert_sound">Sound only</string>
+    <string name="notify_alert_off">Aus</string>
+    <string name="notify_alert_sound_short">Ton</string>
+    <string name="notify_alert_vibration_short">Vibration</string>
+    <string name="notify_tile_title">Sound and vibration</string>
+    <string name="notify_page_title">Watch sound and vibration</string>
+    <string name="notify_page_sub">Watch sounds and quiet times</string>
+    <string name="notify_group_alerts">Alerts</string>
+    <string name="notify_alerts_switch">Watch alerts</string>
+    <string name="notify_alerts_on_sub">Each event alerts as chosen below</string>
+    <string name="notify_alerts_off_sub">No sound or vibration for anything. Your choices are kept.</string>
+    <string name="notify_group_quiet">Quiet</string>
+    <string name="notify_group_text">Notification text</string>
+    <string name="notify_group_other">Other sounds</string>
+    <string name="notify_group_how">How the watch alerts</string>
+    <string name="notify_how_calls">Calls</string>
+    <string name="notify_how_notifications">Benachrichtigungen</string>
+    <string name="notify_how_alerts_off">Watch alerts are off on Watch sound and vibration. Turn them on there to change these. Your choices are kept.</string>
+    <string name="notify_how_note">The pattern sets how many times. This sets beep, vibration or both.</string>
+    <string name="silent_mode_help">Silent mode on the watch (hold D for 3 seconds, an icon shows) overrides this: notifications only vibrate and the light stays off. The app can\'t see it.</string>
+    <string name="silent_mode_app">The app\'s own version, on a schedule: Vibrate only during Do Not Disturb, or the Watch sound routine.</string>
+    <string name="silent_mode_no_vibration">Beep and vibration are both off for calls or notifications: the watch only lights up for them. With silent mode on the watch, not even that.</string>
+    <string name="silent_mode_test">Nothing beeped or lit up? Check the watch for the silent mode icon.</string>
+    <string name="notify_how_note_sound">The pattern sets how many times. This sets whether the watch beeps.</string>
+</resources>

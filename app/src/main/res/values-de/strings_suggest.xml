@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ready-made routines on the Routines tab. Nothing turns on without the tap. -->
+    <string name="sg_undo">Undo</string>
+    <!-- Ideas on a plugin's or health trigger: a note on the watch. Placeholders in braces are the trigger's values, kept as is. -->
+</resources>

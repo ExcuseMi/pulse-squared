@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Which notifications of one chosen phone app a routine passes on: people, group chats, words and types. Kept on the app's chip. -->
+    <string name="pnf_title">Which notifications of %1$s</string>
+    <string name="pnf_from">From</string>
+    <string name="pnf_everyone">Everyone</string>
+    <string name="pnf_everyone_sub">Add people to get only their notifications</string>
+    <string name="pnf_add_person">Add a person</string>
+    <string name="pnf_groups">Group chats</string>
+    <string name="pnf_groups_all">All chats</string>
+    <string name="pnf_groups_direct">Direct messages only</string>
+    <string name="pnf_groups_named">Direct messages and these groups</string>
+    <string name="pnf_add_group">Add a group</string>
+    <string name="pnf_groups_note">Everyone in a chosen group gets through.</string>
+    <string name="pnf_words">Words</string>
+    <string name="pnf_only_words">Only if it contains</string>
+    <string name="pnf_never_words">Never if it contains</string>
+    <string name="pnf_any_text">Any text</string>
+    <string name="pnf_no_words">No words</string>
+    <string name="pnf_words_hint">Words, separated by commas</string>
+    <string name="pnf_words_note">Any of the words, in the title or the text. Upper and lower case do not matter.</string>
+    <string name="pnf_name">Name</string>
+    <string name="pnf_recent">Seen lately</string>
+    <string name="pnf_no_recent">No names seen yet in this app\'s notifications. Type the name as the notification shows it.</string>
+    <string name="pnf_add">Hinzufügen</string>
+    <string name="pnf_remove">Remove %1$s</string>
+    <string name="pnf_types">Notification types</string>
+    <string name="pnf_types_waiting">Shows once a notification from this app has arrived</string>
+    <string name="pnf_type_on">Passed on</string>
+    <string name="pnf_type_off">Stays on the phone</string>
+    <string name="pnf_remove_app">Take this app out</string>
+    <string name="pnf_add_app">Add an app</string>
+    <string name="pnf_filtered">%1$s, filtered</string>
+</resources>

@@ -2,30 +2,30 @@
 <resources>
  <!-- App settings: General, Days off, Your data, Connections, Plugins, About. -->
  <string name="settings_general">Allgemein</string>
- <string name="settings_units_sub">Distances in the app and auf der Uhr</string>
+ <string name="settings_units_sub">Entfernungen in der App und auf der Uhr</string>
  <string name="settings_temperature">Temperatur</string>
- <string name="settings_temperature_sub">Die Uhr\'s temperature and the weather in the app</string>
+ <string name="settings_temperature_sub">Temperatur der Uhr und Wetter in der App</string>
  <string name="temperature_celsius">°C</string>
  <string name="temperature_fahrenheit">°F</string>
- <string name="settings_connections">Connections</string>
- <string name="settings_no_connections">No connections in this app.</string>
- <string name="settings_my_plugins_sub_none">None yet</string>
- <string name="settings_about_line">Version %1$s, updates, licences</string>
- <string name="settings_troubleshooting_sub">App log, to share</string>
- <string name="settings_app_log_sub">What the app did, with the raw watch frames, to share</string>
- <string name="settings_waiting_banner_sub">Tap to see what changes</string>
+ <string name="settings_connections">Verbindungen</string>
+ <string name="settings_no_connections">Keine Verbindungen in dieser App.</string>
+ <string name="settings_my_plugins_sub_none">Noch keine</string>
+ <string name="settings_about_line">Version %1$s, Updates, Lizenzen</string>
+ <string name="settings_troubleshooting_sub">App-Protokoll zum Teilen</string>
+ <string name="settings_app_log_sub">Was die App getan hat, einschließlich der Rohdaten-Frames der Uhr, zum Teilen</string>
+ <string name="settings_waiting_banner_sub">Tippe, um zu sehen, was sich ändert</string>
  <!-- First run, on Today after the first watch is paired. -->
  <string name="firstrun_title">Loslegen</string>
- <string name="firstrun_progress">%1$d of %2$d done</string>
- <string name="firstrun_pair">Pair deine Uhr</string>
- <string name="firstrun_pair_done">Paired and connected</string>
- <string name="firstrun_pair_away">Not connected: keep it near</string>
- <string name="firstrun_profile">Profile and step goal</string>
- <string name="firstrun_profile_sub">For distance and calories</string>
- <string name="firstrun_apps">Pick notification apps</string>
- <string name="firstrun_apps_sub">Apps that notify die Uhr</string>
+ <string name="firstrun_progress">%1$d von %2$d abgeschlossen</string>
+ <string name="firstrun_pair">Uhr koppeln</string>
+ <string name="firstrun_pair_done">Gekoppelt und verbunden</string>
+ <string name="firstrun_pair_away">Nicht verbunden: Halte die Uhr in der Nähe.</string>
+ <string name="firstrun_profile">Profil und Schrittziel</string>
+ <string name="firstrun_profile_sub">Für Distanz und Kalorien</string>
+ <string name="firstrun_apps">Benachrichtigungs-Apps auswählen</string>
+ <string name="firstrun_apps_sub">Apps, deren Benachrichtigungen an die Uhr gesendet werden</string>
  <string name="firstrun_skip">Überspringen</string>
  <string name="firstrun_done">Fertig</string>
  <string name="today_connect_button">Verbinden</string>
- <string name="settings_background_section">In the background</string>
+ <string name="settings_background_section">Im Hintergrund</string>
 </resources>

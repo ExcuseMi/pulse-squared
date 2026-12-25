@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="content_tile_sub">What the app fills in</string>
+ <string name="content_tile_sub">Was die App einträgt</string>
  <string name="content_title">Auf der Uhr</string>
- <string name="content_row_sub">Which feature fills each slot</string>
+ <string name="content_row_sub">Welche Funktion die einzelnen Plätze belegt</string>
  <string name="content_slot_face">Zifferblatt</string>
- <string name="content_slot_custom_item">Element des benutzerdefinierten Zifferblatts</string>
- <string name="content_slot_tide_port">Tide port %1$d</string>
- <string name="content_slot_world_city">World city %1$d</string>
+ <string name="content_slot_custom_item">Benutzerdefiniertes Zifferblattelement</string>
+ <string name="content_slot_tide_port">Gezeitenhafen %1$d</string>
+ <string name="content_slot_world_city">Weltstadt %1$d</string>
  <string name="content_slot_alarm">Alarm %1$d</string>
- <string name="content_slot_watch_reminder">Reminder %1$d</string>
- <string name="content_filled_by">Filled by %1$s</string>
- <string name="content_filled_by_off">Filled by %1$s (off now)</string>
- <string name="content_left_as_set">Left as set auf der Uhr</string>
- <string name="content_nobody">Nobody: leave as auf der Uhr</string>
- <string name="content_pick">Who fills this</string>
- <string name="content_only_builtin">Nur %1$s kann diesen Slot füllen. Sobald ein Plugin installiert ist, das Inhalte auf die Uhr bringt, kannst du es hier auswählen.</string>
- <string name="content_empty">The app fills nothing on diese Uhr.</string>
- <string name="content_tide_not_sent">Tide port not sent: %1$s</string>
- <string name="content_tide_fact_high">High tide within 1 h</string>
- <string name="content_tide_fact_low">Low tide within 1 h</string>
- <string name="content_tide_fact_area">In the tide area</string>
- <string name="content_tide_fact_area_about">As the automatic watch face uses it: at a tide port auf der Uhr or inside its area</string>
- <string name="content_face_home">The face and its routines</string>
- <string name="content_face_home_sub">In Watch settings</string>
+ <string name="content_slot_watch_reminder">Erinnerung %1$d</string>
+ <string name="content_filled_by">Eingetragen von %1$s</string>
+ <string name="content_filled_by_off">Eingetragen von %1$s (jetzt ausgeschaltet)</string>
+ <string name="content_left_as_set">Wie auf der Uhr eingestellt belassen</string>
+ <string name="content_nobody">Niemand: Einstellung der Uhr beibehalten</string>
+ <string name="content_pick">Wer trägt dies ein?</string>
+ <string name="content_only_builtin">Nur %1$s kann diesen Platz belegen. Sobald ein Plugin installiert ist, das Inhalte auf die Uhr überträgt, kannst du es hier auswählen.</string>
+ <string name="content_empty">Die App trägt auf dieser Uhr nichts ein.</string>
+ <string name="content_tide_not_sent">Gezeitenhafen nicht gesendet: %1$s</string>
+ <string name="content_tide_fact_high">Hochwasser innerhalb einer Stunde</string>
+ <string name="content_tide_fact_low">Niedrigwasser innerhalb einer Stunde</string>
+ <string name="content_tide_fact_area">Im Gezeitengebiet</string>
+ <string name="content_tide_fact_area_about">So wird es vom automatischen Zifferblatt verwendet: am Gezeitenhafen auf der Uhr oder innerhalb seines Gebiets</string>
+ <string name="content_face_home">Zifferblatt und zugehörige Routinen</string>
+ <string name="content_face_home_sub">In den Uhreinstellungen</string>
 </resources>

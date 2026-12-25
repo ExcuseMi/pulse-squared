@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <string name="wp_action">Wegpunkt speichern</string>
- <string name="wp_buzz_saved">Waypoint saved</string>
- <string name="wp_buzz_failed">No waypoint</string>
- <string name="wp_one">Waypoint</string>
- <string name="wp_title">Waypoints</string>
- <string name="wp_page_title">Places and waypoints</string>
- <string name="wp_empty_title">No waypoints yet</string>
- <string name="wp_empty">Füge die Taste „Wegpunkt auf der Uhr speichern“ hinzu (Uhr-Einstellungen, Uhrtaste): Ein Druck speichert dann den aktuellen Standort deines Telefons.</string>
- <string name="wp_export">Export as GPX</string>
- <string name="wp_export_sub">All waypoints in one file, to save or send</string>
- <string name="wp_show">Show on map</string>
+ <string name="wp_buzz_saved">Wegpunkt gespeichert</string>
+ <string name="wp_buzz_failed">Kein Wegpunkt</string>
+ <string name="wp_one">Wegpunkt</string>
+ <string name="wp_title">Wegpunkte</string>
+ <string name="wp_page_title">Orte und Wegpunkte</string>
+ <string name="wp_empty_title">Noch keine Wegpunkte</string>
+ <string name="wp_empty">Füge die Funktion „Wegpunkt speichern“ zur Uhrtaste hinzu (Uhreinstellungen, Uhrtaste): Ein Tastendruck speichert dann den aktuellen Standort deines Telefons.</string>
+ <string name="wp_export">Als GPX exportieren</string>
+ <string name="wp_export_sub">Alle Wegpunkte in einer Datei speichern oder senden</string>
+ <string name="wp_show">Auf Karte anzeigen</string>
  <string name="wp_share">Teilen</string>
  <string name="wp_delete">Löschen</string>
- <string name="wp_delete_q">Delete this waypoint?</string>
- <string name="wp_make_place">Make a place of this</string>
- <string name="wp_more">More for this waypoint</string>
- <string name="wp_accuracy">within %1$d m</string>
- <string name="wp_no_map_app">No map app to open it in</string>
- <string name="wp_row_empty">Save one mit der Uhr button</string>
+ <string name="wp_delete_q">Diesen Wegpunkt löschen?</string>
+ <string name="wp_make_place">Daraus einen Ort machen</string>
+ <string name="wp_more">Weitere Optionen für diesen Wegpunkt</string>
+ <string name="wp_accuracy">im Umkreis von %1$d m</string>
+ <string name="wp_no_map_app">Keine Karten-App zum Öffnen verfügbar</string>
+ <string name="wp_row_empty">Mit der Uhrtaste einen Wegpunkt speichern</string>
  <plurals name="wp_row_count">
- <item quantity="one">%1$d saved</item>
- <item quantity="other">%1$d saved</item>
+ <item quantity="one">%1$d gespeichert</item>
+ <item quantity="other">%1$d gespeichert</item>
  </plurals>
- <string name="wp_note">Waypoints stay on this phone and in its backup. They are never in a shared log.</string>
+ <string name="wp_note">Wegpunkte bleiben auf diesem Telefon und in dessen Sicherung. Sie erscheinen nie in einem geteilten Protokoll.</string>
 </resources>

@@ -3,7 +3,7 @@
  <string name="activities_title">Workouts</string>
  <string name="activities_no_workouts_yet">Noch keine Workouts. Auf der Uhr aufgezeichnete Workouts kommen bei jeder Synchronisierung an.</string>
  <plurals name="activities_workouts_count">
- <item quantity="one">%1$d Training</item>
+ <item quantity="one">%1$d Workout</item>
  <item quantity="other">%1$d Workouts</item>
  </plurals>
  <string name="activities_time">Zeit</string>

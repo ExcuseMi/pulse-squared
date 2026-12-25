@@ -15,7 +15,7 @@
  <string name="hint_last_included">der letzte ist eingeschlossen</string>
  <string name="hint_lower_left">unten links</string>
  <string name="hint_lower_right">unten rechts</string>
- <string name="hint_measure_on_watch">Measure auf der Uhr: %1$s</string>
+ <string name="hint_measure_on_watch">Auf der Uhr messen: %1$s</string>
  <string name="hint_needs">Benötigt %1$s</string>
  <string name="hint_needs_history">benötigt %1$s</string>
  <string name="hint_newer">eine neuere Uhr oder App</string>

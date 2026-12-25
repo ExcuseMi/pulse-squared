@@ -14,7 +14,7 @@ import java.util.Locale
  * its context ([wrap]). English is the default resource set, Dutch the first translation.
  */
 enum class AppLanguage(val tag: String?, @androidx.annotation.StringRes val nameRes: Int) {
-    AUTO(null, R.string.language_automatic), ENGLISH("en", R.string.language_english), DUTCH("nl", R.string.language_dutch);
+    AUTO(null, R.string.language_automatic), ENGLISH("en", R.string.language_english), DUTCH("nl", R.string.language_dutch), GERMAN("de", R.string.language_german);
 
     companion object {
         private const val PREFS = "app_language"

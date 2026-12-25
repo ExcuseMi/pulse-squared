@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <string name="dc_plugin">Plugin</string>
- <string name="dc_get">Get</string>
- <string name="dc_available">Available</string>
- <string name="dc_available_note">Pulse Squared plugins. Get installs one switched off; you turn it on on its page.</string>
- <string name="dc_needs">Needs: %1$s</string>
+ <string name="dc_get">Installieren</string>
+ <string name="dc_available">Verfügbar</string>
+ <string name="dc_available_note">Plugins für Pulse Squared. Beim Installieren bleibt ein Plugin zunächst ausgeschaltet; aktiviere es auf seiner Seite.</string>
+ <string name="dc_needs">Benötigt: %1$s</string>
  <string name="dc_plugin_line">Plugin · %1$s</string>
- <string name="dc_not_installed">Plugin, not installed</string>
- <string name="dc_unreachable">The list of Pulse Squared plugins can\'t be read now. It tries again later.</string>
- <string name="dc_none">Nothing new to get right now.</string>
- <string name="dc_none_for_app">No plugins for this version of the app yet. They come with a later look or an app update.</string>
- <string name="dc_checking">Looking for new plugins</string>
- <string name="dc_get_failed">%1$s could not be installed. Später erneut versuchen.</string>
+ <string name="dc_not_installed">Plugin, nicht installiert</string>
+ <string name="dc_unreachable">Die Liste der Pulse-Squared-Plugins kann gerade nicht geladen werden. Es wird später erneut versucht.</string>
+ <string name="dc_none">Momentan gibt es nichts Neues zu installieren.</string>
+ <string name="dc_none_for_app">Für diese App-Version gibt es noch keine Plugins. Sie erscheinen mit einer späteren Ausgabe oder einem App-Update.</string>
+ <string name="dc_checking">Suche nach neuen Plugins</string>
+ <string name="dc_get_failed">%1$s konnte nicht installiert werden. Versuche es später erneut.</string>
 </resources>

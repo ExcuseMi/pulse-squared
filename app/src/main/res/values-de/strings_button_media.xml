@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="media_play_pause">Play or pause</string>
- <string name="media_next">Next track</string>
- <string name="media_previous">Previous track</string>
- <string name="media_buzz_failed">Nothing playing</string>
- <string name="photo_action">Take a photo</string>
- <string name="photo_buzz_saved">Photo saved</string>
- <string name="photo_buzz_failed">No photo</string>
- <string name="photo_screen_hint">Press die Uhr button to take the photo. It goes to the gallery, in Pulse Squared.</string>
- <string name="photo_shoot">Take the photo</string>
- <string name="photo_close">Close the camera</string>
+ <string name="media_play_pause">Wiedergabe oder Pause</string>
+ <string name="media_next">Nächster Titel</string>
+ <string name="media_previous">Vorheriger Titel</string>
+ <string name="media_buzz_failed">Keine Wiedergabe</string>
+ <string name="photo_action">Foto aufnehmen</string>
+ <string name="photo_buzz_saved">Foto gespeichert</string>
+ <string name="photo_buzz_failed">Kein Foto</string>
+ <string name="photo_screen_hint">Drücke die Uhrtaste, um ein Foto aufzunehmen. Es wird in der Galerie von Pulse Squared gespeichert.</string>
+ <string name="photo_shoot">Foto aufnehmen</string>
+ <string name="photo_close">Kamera schließen</string>
  <string name="torch_action">Taschenlampe</string>
- <string name="torch_buzz_failed">Flashlight unchanged</string>
- <string name="torch_step">Flashlight on or off</string>
+ <string name="torch_buzz_failed">Taschenlampe unverändert</string>
+ <string name="torch_step">Taschenlampe ein- oder ausschalten</string>
  <string name="torch_f_mode">Taschenlampe</string>
  <string name="torch_on">Ein</string>
  <string name="torch_off">Aus</string>
- <string name="torch_toggle">Toggle</string>
+ <string name="torch_toggle">Umschalten</string>
 </resources>

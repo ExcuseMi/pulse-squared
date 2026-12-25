@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <!-- Alert patterns: one list, app-wide, of how the watch alerts you (a buzz, or a beep on a watch without vibration). Neutral words: no "buzz". -->
- <string name="bz_title">Alert patterns</string>
- <string name="bz_sub">Alerts per app and routine</string>
- <string name="bz_pattern">Alarmmuster</string>
+ <string name="bz_title">Warnmuster</string>
+ <string name="bz_sub">Warnungen je App und Routine</string>
+ <string name="bz_pattern">Warnmuster</string>
  <string name="bz_normal">Normal</string>
- <string name="bz_important">Important</string>
- <string name="bz_urgent">Urgent</string>
- <string name="bz_list">Only in the list</string>
+ <string name="bz_important">Wichtig</string>
+ <string name="bz_urgent">Dringend</string>
+ <string name="bz_list">Nur in der Liste</string>
  <string name="bz_none">Keine</string>
- <string name="bz_list_line">Not on the screen, no buzz or sound</string>
+ <string name="bz_list_line">Nicht auf dem Bildschirm, kein Ton und keine Vibration</string>
  <plurals name="bz_n">
- <item quantity="one">Once</item>
- <item quantity="other">%1$d times</item>
+ <item quantity="one">Einmal</item>
+ <item quantity="other">%1$d-mal</item>
  </plurals>
  <string name="bz_line">%1$s (%2$s)</string>
- <string name="bz_note">How often die Uhr alerts you. During Do Not Disturb, phone notifications follow dein Telefon; the choice is for what the app sends. Beep or vibrate is set in Sound and vibration.</string>
- <string name="bz_row">%1$s. During Do Not Disturb: %2$s</string>
- <string name="bz_dnd">During Do Not Disturb</string>
+ <string name="bz_note">Wie oft die Uhr dich warnt. Bei „Nicht stören“ richten sich Telefonbenachrichtigungen nach deinem Telefon; diese Auswahl gilt für das, was die App sendet. Piepton oder Vibration stellst du unter „Ton und Vibration“ ein.</string>
+ <string name="bz_row">%1$s. Bei „Nicht stören“: %2$s</string>
+ <string name="bz_dnd">Bei „Nicht stören“</string>
  <string name="bz_dnd_group">Nicht stören</string>
- <string name="bz_dnd_vibrate">Vibrate only during Do Not Disturb</string>
- <string name="bz_dnd_vibrate_line">Die Uhr does not beep while dein Telefon ist on Do Not Disturb; after it, your sound is back</string>
- <string name="bz_sent">Tell die Uhr when it is sent</string>
- <string name="bz_failed">Tell die Uhr when it is not sent</string>
- <string name="bz_try">Try auf der Uhr</string>
- <string name="bz_try_away">Connect a watch to try it</string>
- <string name="bz_try_title">Alarmmuster</string>
- <string name="bz_none_tell">Do not tell</string>
+ <string name="bz_dnd_vibrate">Bei „Nicht stören“ nur vibrieren</string>
+ <string name="bz_dnd_vibrate_line">Die Uhr piept nicht, solange „Nicht stören“ auf deinem Telefon aktiv ist; danach gilt wieder der normale Ton.</string>
+ <string name="bz_sent">Die Uhr informieren, wenn es gesendet wurde</string>
+ <string name="bz_failed">Die Uhr informieren, wenn es nicht gesendet wurde</string>
+ <string name="bz_try">Auf der Uhr testen</string>
+ <string name="bz_try_away">Verbinde eine Uhr, um es zu testen</string>
+ <string name="bz_try_title">Warnmuster</string>
+ <string name="bz_none_tell">Nicht informieren</string>
 </resources>

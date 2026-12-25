@@ -2,19 +2,19 @@
     <!-- Wake-up alarms: the Alarms page -->
     <string name="wakealarm_title">Wake-up alarms</string>
     <string name="wakealarm_add">Add a wake-up alarm</string>
-    <string name="wakealarm_none">No wake-up alarms yet. Add one and the watch wakes you.</string>
+    <string name="wakealarm_none">Noch keine Weckalarme. Füge einen hinzu und die Uhr weckt dich.</string>
     <string name="wakealarm_not_written">The watch\'s alarms were not updated. Waiting for the watch.</string>
     <string name="wakealarm_appt_short">Appointment</string>
     <string name="wakealarm_next">Next: %1$s</string>
     <string name="wakealarm_next_none">No wake-up in the next two weeks</string>
-    <string name="wakealarm_level_watch">Watch only</string>
-    <string name="wakealarm_level_phone">Watch, then phone</string>
+    <string name="wakealarm_level_watch">Nur Uhr</string>
+    <string name="wakealarm_level_phone">Uhr, dann Telefon</string>
     <string name="wakealarm_level_watch_sub">Silent for others: the watch wakes you, then buzzes</string>
-    <string name="wakealarm_level_phone_sub">Still asleep %1$d min after the time: the phone rings loud</string>
-    <string name="wakealarm_level_phone_never_sub">The phone does not ring loud: Phone rings after is Never</string>
+    <string name="wakealarm_level_phone_sub">%1$d Min. nach der Zeit noch im Schlaf: Das Telefon klingelt laut</string>
+    <string name="wakealarm_level_phone_never_sub">Das Telefon klingelt nicht laut: „Telefon klingelt nach“ ist auf „Nie“ gesetzt</string>
     <plurals name="wakealarm_before_appt">
-        <item quantity="one">%1$d min before 1st appointment</item>
-        <item quantity="other">%1$d min before 1st appointment</item>
+        <item quantity="one">%1$d Min. vor dem 1. Termin</item>
+        <item quantity="other">%1$d Min. vor dem 1. Termin</item>
     </plurals>
     <string name="wakealarm_days">Tage</string>
     <string name="wakealarm_days_every">Jeden Tag</string>
@@ -82,7 +82,7 @@
     <!-- While it wakes you -->
     <string name="wakeup_buzz_title">Wake-up %1$s</string>
     <string name="wakeup_buzz_note">The watch buzzes until you stop it here.</string>
-    <string name="wakeup_buzz_note_phone">The watch buzzes. Not up by %1$s, the phone rings loud.</string>
+    <string name="wakeup_buzz_note_phone">Die Uhr vibriert. Wenn du bis %1$s nicht auf bist, klingelt das Telefon laut.</string>
     <string name="wakeup_stop">Stopp</string>
     <string name="wakeup_buzz_again">No answer in time, so the alarm started again.</string>
     <string name="wakeup_buzz_stop_again">Stop only ends this buzz: the awake check goes on. I\'m awake ends it.</string>
@@ -141,12 +141,12 @@
     <string name="wakealarm_dayoff_tomorrow_not">Tomorrow is not a day off.</string>
     <string name="wakealarm_dayoff_next">Next day off: %1$s.</string>
     <string name="wakealarm_dayoff_holiday_until">Holiday until %1$s: every day is a day off.</string>
-    <string name="wakealarm_dayoff_holiday_open">Holiday until you turn it off: every day is a day off.</string>
+    <string name="wakealarm_dayoff_holiday_open">Urlaub, bis du es ausschaltest: Jeder Tag ist ein freier Tag.</string>
     <string name="wakealarm_stays_time">Next wake-up stays %1$s; %2$s applies from %3$s.</string>
-    <string name="wakealarm_stays_off">Next wake-up stays %1$s; no alarm on days off from %2$s.</string>
+    <string name="wakealarm_stays_off">Nächster Weckalarm bleibt %1$s; kein Alarm an freien Tagen ab %2$s.</string>
     <string name="wakealarm_moved">%1$s: next wake-up is now %2$s (was %3$s).</string>
     <string name="wakealarm_moved_new">%1$s: next wake-up is now %2$s.</string>
-    <string name="wakealarm_moved_none">%1$s: no wake-up in the next two weeks now (was %2$s).</string>
+    <string name="wakealarm_moved_none">%1$s: In den nächsten zwei Wochen jetzt kein Wecken (war %2$s).</string>
     <string name="holiday_end_title">End the holiday</string>
     <string name="holiday_end_now">End now</string>
     <string name="holiday_end_after_today">End after today</string>

@@ -56,7 +56,7 @@
         <item quantity="one">Turned off after %1$d failure. Tap to turn on again.</item>
         <item quantity="other">Turned off after %1$d failures. Tap to turn on again.</item>
     </plurals>
-    <string name="plugin_status_blocked">Turned off: it stopped answering. Tap to turn on again.</string>
+    <string name="plugin_status_blocked">Ausgeschaltet: Sie hat nicht mehr reagiert. Tippe, um sie wieder einzuschalten.</string>
     <string name="plugin_reason_needs">Needs %1$s</string>
     <string name="plugin_reason_newer">Needs a newer %1$s</string>
     <string name="plugin_reason_permission">Needs permission: %1$s</string>
@@ -87,5 +87,5 @@
     <string name="restricted_email_line">Email needs no Android setting.</string>
     <string name="restricted_email">Send by email instead</string>
     <string name="restricted_access_steps">Android blockiert diese Einstellung für Apps, die aus einem Browser installiert wurden. Öffne App-Info, tippe auf das Menü (⋮), wähle „Eingeschränkte Einstellungen zulassen“, bestätige und komm dann zurück, um den Benachrichtigungszugriff zu aktivieren.</string>
-    <string name="restricted_access_button">Notification access</string>
+    <string name="restricted_access_button">Benachrichtigungszugriff</string>
 </resources>

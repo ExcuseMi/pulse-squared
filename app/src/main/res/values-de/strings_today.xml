@@ -72,7 +72,7 @@
     <string name="today_face_pinned">pinned</string>
     <string name="today_face_pinned_until">pinned until %1$s</string>
     <string name="today_face_pinned_today">pinned for today</string>
-    <string name="today_face_pin_about">Keep this face: %1$s will not change it until the pin ends.</string>
+    <string name="today_face_pin_about">Dieses Zifferblatt behalten: %1$s ändert es nicht, bis die Fixierung endet.</string>
     <string name="today_face_pin_hour">For 1 hour</string>
     <string name="today_face_pin_3h">For 3 hours</string>
     <string name="today_face_pin_today">For the rest of today</string>

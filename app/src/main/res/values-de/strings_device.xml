@@ -70,7 +70,7 @@
     <string name="device_waiting_for">Waiting up to 2 min for %1$s</string>
     <string name="device_add_watch">Add a watch</string>
     <string name="device_pairing_mode">Put your watch in pairing mode</string>
-    <string name="device_module_hint">The 4-digit module number is on the back of your watch.</string>
+    <string name="device_module_hint">Die 4-stellige Modulnummer steht auf der Rückseite deiner Uhr.</string>
     <string name="device_looking">Looking for your watch</string>
     <string name="device_ago_never">never</string>
     <string name="device_ago_just_now">just now</string>
@@ -131,7 +131,7 @@
     <string name="device_delete_data">Delete data</string>
     <string name="device_delete_data_title">Delete the data of %1$s?</string>
     <string name="device_delete_what">This goes:</string>
-    <string name="device_delete_history">its health history: days, sleep, heart rate and workouts</string>
+    <string name="device_delete_history">sein Gesundheitsverlauf: Tage, Schlaf, Herzfrequenz und Workouts</string>
     <string name="device_delete_values">its saved settings and values</string>
     <string name="device_delete_plugins">what connections and plugins keep for this watch</string>
     <string name="device_delete_ha">its device in Home Assistant</string>

@@ -24,7 +24,7 @@
     <string name="perm_full_screen_why">Zeigt den Weckalarm über dem Sperrbildschirm an. Ohne dies ist der Telefonalarm nur eine Benachrichtigung.</string>
     <string name="perm_exact_alarm">Alarme und Erinnerungen</string>
     <string name="perm_exact_alarm_why">Lässt Weckalarme und Erinnerungen zur genauen Minute klingeln. Ohne dies können sie sich verspäten.</string>
-    <string name="perm_notification_access">Notification access</string>
+    <string name="perm_notification_access">Benachrichtigungszugriff</string>
     <string name="perm_notification_access_why">Liest Telefonbenachrichtigungen, um sie an die Uhr zu senden. Ohne dies erreicht keine die Uhr.</string>
     <string name="perm_activity">Physical activity</string>
     <string name="perm_activity_why">Zählt Schritte für den Aufwach-Nachweis und erkennt Fahren und Schlaf. Ohne dies bleiben diese Funktionen aus.</string>
@@ -48,7 +48,7 @@
     <string name="perm_install_apps_why">Installiert eine neue Version der App, wenn du auf Installieren tippst. Ohne dies können Updates nicht installiert werden.</string>
     <string name="start_perm_title">Connect your watch</string>
     <string name="start_perm_text">Pulse Squared benötigt %1$s, um die Uhr zu finden und zu verbinden. Andere Berechtigungen werden angefragt, wenn eine Funktion sie braucht.</string>
-    <string name="start_perm_denied">Without %1$s the watch cannot connect. Allow it to go on.</string>
+    <string name="start_perm_denied">Ohne %1$s kann sich die Uhr nicht verbinden. Erlaube es, um fortzufahren.</string>
     <string name="start_perm_denied_settings">Android no longer asks for %1$s. Allow it on the app\'s page in Android settings, then come back.</string>
-    <string name="start_perm_open_settings">Open Android settings</string>
+    <string name="start_perm_open_settings">Android-Einstellungen öffnen</string>
 </resources>

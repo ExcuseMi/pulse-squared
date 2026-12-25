@@ -10,7 +10,7 @@
     <string name="bind_f_location_about">A map link, when the app may use the location</string>
     <string name="msg_channel_email">Email: %1$s</string>
     <string name="msg_no_channel">Add an email account first</string>
-    <string name="msg_no_channel_sub">The message is sent from it, with its own app password</string>
+    <string name="msg_no_channel_sub">Die Nachricht wird von dort mit einem eigenen App-Passwort gesendet</string>
     <string name="msg_test">Send a test</string>
     <string name="msg_test_sub">Sends this message now; the watch does not buzz</string>
     <string name="msg_test_not_ready">Choose how to send and fill in To first</string>
@@ -29,7 +29,7 @@
     <string name="email_smtp_server">Sending server</string>
     <string name="email_smtp_server_sub">For Send a message, such as smtp.example.org</string>
     <string name="email_smtp_port">Sending port</string>
-    <string name="email_smtp_port_sub">465: TLS at once; other ports use STARTTLS (usually 587)</string>
+    <string name="email_smtp_port_sub">465: TLS sofort; andere Ports verwenden STARTTLS (normalerweise 587)</string>
     <!-- The other ways to send (messages/MessagesRunner) and their step rows. -->
     <string name="msg_way_email">Email</string>
     <string name="msg_way_ntfy">ntfy</string>
@@ -54,7 +54,7 @@
     <string name="msg_f_title">Titel</string>
     <string name="bind_f_method">Method</string>
     <string name="bind_f_body">Web request body</string>
-    <string name="bind_f_body_about">Optional; {text} is the message. Empty: the text alone</string>
+    <string name="bind_f_body_about">Optional; {text} ist die Nachricht. Leer: nur der Text</string>
     <string name="msg_fail_no_text">Nicht gesendet: Der Text benötigt den Standort, der jetzt nicht bekannt ist</string>
     <string name="msg_fail_permission">Not sent: sending SMS is not allowed</string>
     <string name="msg_sms_why_title">Send SMS from this phone?</string>
@@ -70,7 +70,7 @@
     <string name="msg_pick_contact_sub">Adds the contact\'s number</string>
     <string name="msg_find_chat">Find my chat</string>
     <string name="msg_find_chat_sub">Write any message to your bot in Telegram first</string>
-    <string name="msg_find_chat_none">No chats yet: write to your bot in Telegram, then try again</string>
+    <string name="msg_find_chat_none">Noch keine Chats: Schreibe deinem Bot in Telegram und versuche es dann erneut</string>
     <string name="msg_find_chat_token">Telegram refused the bot token</string>
     <string name="msg_find_chat_network">No connection to Telegram</string>
     <string name="msg_find_chat_pick">Which chat?</string>
@@ -92,7 +92,7 @@
     <string name="msg_allowed">Erlaubt</string>
     <string name="msg_not_allowed">Nicht erlaubt</string>
     <string name="msg_telegram_token">Bot token</string>
-    <string name="msg_telegram_token_sub">Make a bot with BotFather in Telegram and paste its token</string>
+    <string name="msg_telegram_token_sub">Erstelle einen Bot mit BotFather in Telegram und füge seinen Token ein</string>
     <string name="msg_talk_server">Server</string>
     <string name="msg_talk_server_sub">Your Nextcloud\'s address</string>
     <string name="msg_talk_server_bad">Not an http(s) address</string>

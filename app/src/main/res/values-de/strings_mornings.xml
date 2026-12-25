@@ -76,7 +76,7 @@
     <string name="mornings_step_by_phone">Stopped on the phone</string>
     <string name="mornings_step_by_watch">Stopped on the watch\'s button</string>
     <string name="mornings_step_by_sign">Stopped by a sign of being awake</string>
-    <string name="mornings_step_turned_off">Turned off by holding the button, without the stop task</string>
+    <string name="mornings_step_turned_off">Durch Gedrückthalten der Taste ausgeschaltet, ohne Stopp-Aufgabe</string>
     <string name="mornings_step_turned_off_remote">Turned off</string>
     <string name="mornings_step_capped">Rang 10 min without an answer and stopped</string>
     <string name="mornings_step_up">Seen up</string>
@@ -84,7 +84,7 @@
     <string name="mornings_step_skipped_weekend">Nicht geklingelt: Wochenende</string>
     <string name="mornings_step_skipped_holiday">Nicht geklingelt: Feiertag</string>
     <string name="mornings_step_missed">The alarm came too late (the phone was off): not rung</string>
-    <string name="mornings_step_left_over">The app was stopped while the alarm went: set to idle later</string>
+    <string name="mornings_step_left_over">Die App wurde gestoppt, während der Alarm lief: später auf inaktiv gesetzt</string>
     <string name="mornings_step_not_written">The watch\'s alarms for this morning could not be written</string>
     <string name="mornings_step_no_watch">No watch connected to buzz: its own alarms rang</string>
     <string name="mornings_step_no_tone">No tone could play: vibration only</string>

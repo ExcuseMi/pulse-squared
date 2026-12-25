@@ -65,6 +65,7 @@
     <string name="recent_notification_sent">Melding van %1$s naar het horloge gestuurd</string>
     <string name="recent_notification_weekend">%1$s: stil in het weekend</string>
     <string name="recent_notification_skipped">Melding van %1$s overgeslagen (%2$s)</string>
+    <string name="recent_notification_waits">Melding van %1$s wacht op het horloge</string>
     <string name="recent_off">Uit</string>
     <string name="recent_on">Aan</string>
     <string name="recent_read">Gesynchroniseerd: %1$s</string>
@@ -83,6 +84,7 @@
     <string name="recent_score">(score %1$d)</string>
     <string name="recent_skip_group">groepsoverzicht</string>
     <string name="recent_skip_no_access">geen toegang tot meldingen</string>
+    <string name="recent_skip_no_watch">geen horloge verbonden</string>
     <string name="recent_skip_not_chosen">app niet gekozen</string>
     <string name="recent_skip_off">meldingen van de telefoon staan uit</string>
     <string name="recent_skip_ongoing">doorlopend</string>

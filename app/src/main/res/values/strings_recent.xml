@@ -65,6 +65,7 @@
     <string name="recent_notification_sent">Notification from %1$s sent to the watch</string>
     <string name="recent_notification_weekend">%1$s: quiet for the weekend</string>
     <string name="recent_notification_skipped">Notification from %1$s skipped (%2$s)</string>
+    <string name="recent_notification_waits">Notification from %1$s waits for the watch</string>
     <string name="recent_off">Off</string>
     <string name="recent_on">On</string>
     <string name="recent_read">Synced: %1$s</string>
@@ -83,6 +84,7 @@
     <string name="recent_score">(score %1$d)</string>
     <string name="recent_skip_group">group summary</string>
     <string name="recent_skip_no_access">no notification access</string>
+    <string name="recent_skip_no_watch">no watch connected</string>
     <string name="recent_skip_not_chosen">app not chosen</string>
     <string name="recent_skip_off">phone notifications are off</string>
     <string name="recent_skip_ongoing">ongoing</string>

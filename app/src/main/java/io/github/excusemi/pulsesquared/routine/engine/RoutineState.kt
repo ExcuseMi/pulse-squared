@@ -1,5 +1,7 @@
 package io.github.excusemi.pulsesquared.routine.engine
 
+import io.github.excusemi.pulsesquared.routine.model.Routine
+
 /**
  * The routines' runtime state: occurrences, run records, watch messages and the published feeds. Never exported;
  * deleting it loses no setting. [claim] is the one way an occurrence leaves an open state, so two wakes at once fire it
@@ -28,8 +30,17 @@ interface RoutineState {
     fun queued(watch: String, now: Long): List<WatchMessageRecord> =
         messages(watch, 500).filter { it.outcome == WatchMessageRecord.QUEUED && it.until > now }.sortedBy { it.sentAt }
 
-    /** The message [key] on [watch] went out (or was dropped): its outcome and the watch's id of it. */
-    fun setOutcome(key: String, watch: String, outcome: String, id: Int)
+    /** The message [key] on [watch] went out (or was dropped): its outcome and the watch's id of it. Only one that is [from] now. */
+    fun setOutcome(key: String, watch: String, outcome: String, id: Int, from: String = WatchMessageRecord.QUEUED)
+
+    /**
+     * The forwarded phone notification [key] that waited for a link ([WatchMessageRecord.MIRROR_LATER]) of [watch] (or of
+     * any watch; null: whichever) ended as [outcome].
+     */
+    fun mirrored(key: String, watch: String?, outcome: String) =
+        messages(null, 500).filter { it.key == key && it.outcome == WatchMessageRecord.MIRROR_LATER }.map { it.watch }.distinct()
+            .filter { watch == null || it == watch || it == Routine.ALL }
+            .forEach { setOutcome(key, it, outcome, 0, from = WatchMessageRecord.MIRROR_LATER) }
 
     /** A MOMENT trigger's last published feed, as JSON (the planner reads it again when a routine changes). */
     fun putFeed(trigger: String, json: String)
@@ -78,8 +89,8 @@ class MemoryRoutineState : RoutineState {
     @Synchronized override fun run(id: String) = runs.firstOrNull { it.id == id }
     @Synchronized override fun addMessage(m: WatchMessageRecord) { messages += m }
     @Synchronized override fun messages(watch: String?, limit: Int) = messages.asReversed().filter { watch == null || it.watch == watch }.sortedByDescending { it.sentAt }.take(limit)
-    @Synchronized override fun setOutcome(key: String, watch: String, outcome: String, id: Int) {
-        messages.replaceAll { if (it.key == key && it.watch == watch && it.outcome == WatchMessageRecord.QUEUED) it.copy(outcome = outcome, id = id) else it }
+    @Synchronized override fun setOutcome(key: String, watch: String, outcome: String, id: Int, from: String) {
+        messages.replaceAll { if (it.key == key && it.watch == watch && it.outcome == from) it.copy(outcome = outcome, id = id) else it }
     }
     @Synchronized override fun putFeed(trigger: String, json: String) { feeds[trigger] = json }
     @Synchronized override fun feed(trigger: String) = feeds[trigger]

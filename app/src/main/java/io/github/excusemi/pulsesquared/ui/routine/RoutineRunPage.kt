@@ -41,7 +41,7 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
         if (ui.messages.isNotEmpty()) {
             SectionLabel(stringResource(R.string.rp_why_message))
             GroupCard(rows = ui.messages.distinctBy { it.key + it.watch }.map { m ->
-                @Composable { SwListRow(m.title.ifBlank { m.text }, subtitle = listOf(m.text.takeIf { m.title.isNotBlank() }, say.time(m.sentAt, ui.now)).filterNotNull().filter { it.isNotBlank() }.joinToString("\n"), subtitleLines = 4) }
+                @Composable { SwListRow(m.title.ifBlank { m.text }, subtitle = listOf(m.text.takeIf { m.title.isNotBlank() }, say.time(m.sentAt, ui.now) + notSentNote(m)).filterNotNull().filter { it.isNotBlank() }.joinToString("\n"), subtitleLines = 4) }
             })
         }
         SectionLabel(stringResource(R.string.rp_why_by))
@@ -84,6 +84,14 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
     }
 }
 
+/** After a message's time: that it waits for the watch, or never went out; "" for the rest. */
+@Composable
+private fun notSentNote(m: WatchMessageRecord): String = when (m.outcome) {
+    WatchMessageRecord.QUEUED, WatchMessageRecord.MIRROR_LATER -> ", " + stringResource(R.string.rp_sent_queued)
+    WatchMessageRecord.EXPIRED -> ", " + stringResource(R.string.rp_sent_not)
+    else -> ""
+}
+
 /** A message the routines put on the watch, with the name of the routine that sent it (null: none or gone). */
 data class SentRow(val message: WatchMessageRecord, val routine: String?)
 
@@ -99,7 +107,7 @@ fun SentContent(rows: List<SentRow>, env: RoutinePageEnv, onBack: () -> Unit = {
         GroupCard(rows = rows.mapIndexed { i, s ->
             @Composable {
                 val m = s.message
-                val time = say.time(m.sentAt, now) + if (m.outcome == WatchMessageRecord.QUEUED) ", " + stringResource(R.string.rp_sent_queued) else ""
+                val time = say.time(m.sentAt, now) + notSentNote(m)
                 SwListRow(m.title.ifBlank { m.text }, Modifier.testTag(sentRowTag(i)),
                     subtitle = s.routine?.let { stringResource(R.string.rp_sent_by, time, it) } ?: time, subtitleLines = 3,
                     opens = true, onClick = m.run?.let { run -> { onOpenRun(run) } })

@@ -53,6 +53,8 @@ object PhoneNotificationPolicy {
 
     const val OFF = "phone notifications are off"
     const val NO_ACCESS = "no notification access"
+    /** A call while no watch is connected: it is over by the next link. */
+    const val NO_WATCH = "no watch connected"
     /** The app is a work app and the weekend is on: the notification stays on the phone. */
     const val QUIET_WEEKEND = "quiet for the weekend"
     /** The app is a work app and holiday mode is on. */
@@ -105,12 +107,19 @@ object PhoneNotificationPolicy {
         else -> null
     }
 
-    /** A decision as the phone's event: which app (never the text), sent or skipped and why. [watch]: the watch's key, if one. */
-    fun decisionEvent(appName: String, skipped: String?, watch: String? = null) {
+    /**
+     * A decision as the phone's event: which app (never the text), sent, waiting for a watch ([waits]) or skipped and why.
+     * [watch]: the watch's key, if one.
+     */
+    fun decisionEvent(appName: String, skipped: String?, watch: String? = null, waits: Boolean = false) {
         val f = LinkedHashMap<String, io.github.excusemi.pulsesquared.events.EventField>()
         f[io.github.excusemi.pulsesquared.log.EventText.APP] = io.github.excusemi.pulsesquared.events.EventField(appName)
         f[io.github.excusemi.pulsesquared.log.EventText.ROUTED] = io.github.excusemi.pulsesquared.events.EventField(
-            if (skipped == null) io.github.excusemi.pulsesquared.log.EventText.SENT else io.github.excusemi.pulsesquared.log.EventText.SKIPPED,
+            when {
+                skipped != null -> io.github.excusemi.pulsesquared.log.EventText.SKIPPED
+                waits -> io.github.excusemi.pulsesquared.log.EventText.WAITS
+                else -> io.github.excusemi.pulsesquared.log.EventText.SENT
+            },
         )
         skipped?.let { f[io.github.excusemi.pulsesquared.log.EventText.SKIP_REASON] = io.github.excusemi.pulsesquared.events.EventField(it) }
         io.github.excusemi.pulsesquared.events.Events.emit(

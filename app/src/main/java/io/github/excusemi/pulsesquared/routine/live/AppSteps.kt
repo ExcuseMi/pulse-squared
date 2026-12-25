@@ -173,25 +173,43 @@ object AppSteps {
         val targets = all.to.ifEmpty { listOf(ForwardGuard.later(ctx.watch)) }
         val fresh = forwarded.take(key, targets, pattern.count, now, ctx.update)
         if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
-        PhoneMirror.forwarded(key)
+        val way = PhoneMirror.Way.of(posted.n, all.to.size)
+        PhoneMirror.forwarded(key, way)
         val routed = if (all.to.isEmpty()) all else all.copy(to = all.to.filter { it in fresh }, patterns = all.patterns.filterKeys { k -> fresh.any { it.uppercase() == k } })
         org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
+        // An earlier post of it that still waited: the watch gets it with this one.
+        routed.to.forEach { mirrorSent(key, io.github.excusemi.pulsesquared.watch.WatchIds.of(it), state) }
         // Recorded as a message of this run, so "Sent to the watch" lists it and its why page opens; an update is the same entry.
-        if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now).forEach(state::addMessage)
-        return StepOutcome.done(if (ctx.update) "updated" else "forwarded", alerted = !ctx.update && !pattern.silent)
+        if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now, way).forEach(state::addMessage)
+        return StepOutcome.done(forwardCode(way, ctx.update), alerted = !ctx.update && !pattern.silent)
     }
+
+    /** The step's result code of a forward that got as far as [way]: with no watch connected nothing was sent yet. */
+    internal fun forwardCode(way: PhoneMirror.Way, update: Boolean): String = when (way) {
+        PhoneMirror.Way.SENT -> if (update) "updated" else "forwarded"
+        PhoneMirror.Way.WAITS -> "waits_for_watch"
+        PhoneMirror.Way.NOT_SENT -> "no_watch"
+    }
+
+    /** The phone notification [key] reached [watch] (a key): its record that waited for a link says sent. */
+    fun mirrorSent(key: String, watch: String, state: RoutineState? = LiveRoutines.engine?.state) { state?.mirrored(key, watch, WatchMessageRecord.SENT) }
+
+    /** The phone notification [key] is gone from the phone: a record that still waits for a link never goes out. */
+    fun mirrorGone(key: String, state: RoutineState? = LiveRoutines.engine?.state) { state?.mirrored(key, null, WatchMessageRecord.EXPIRED) }
 
     /**
      * The records of a forwarded phone notification [key] (its status bar key) for the [watches] (keys) it went to: the
      * app and who as title ("Chat: Sam"), what as text, as the fire carried them. None connected: one record for [StepContext.watch],
-     * marked [WatchMessageRecord.MIRROR_LATER] (the mirror layer sends it on the next link, not the routine queue).
+     * marked [WatchMessageRecord.MIRROR_LATER] (the mirror layer sends it on the next link, not the routine queue), or
+     * [WatchMessageRecord.EXPIRED] for a call ([PhoneMirror.Way.NOT_SENT]).
      */
-    fun forwardRecords(key: String, ctx: StepContext, step: String, watches: List<String>, now: Long): List<WatchMessageRecord> {
+    fun forwardRecords(key: String, ctx: StepContext, step: String, watches: List<String>, now: Long, way: PhoneMirror.Way): List<WatchMessageRecord> {
         val v = ctx.values
         val title = listOfNotNull(v["app"], v["title"]).filter { it.isNotBlank() }.joinToString(": ")
         val text = v["text"].orEmpty()
         val until = now + OWN_MAX_AGE_MS
-        if (watches.isEmpty()) return listOf(WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, ctx.watch, now, WatchMessageRecord.MIRROR_LATER, title, text, until))
+        val later = if (way == PhoneMirror.Way.NOT_SENT) WatchMessageRecord.EXPIRED else WatchMessageRecord.MIRROR_LATER
+        if (watches.isEmpty()) return listOf(WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, ctx.watch, now, later, title, text, until))
         return watches.distinct().map { w -> WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, w, now, WatchMessageRecord.SENT, title, text, until) }
     }
 

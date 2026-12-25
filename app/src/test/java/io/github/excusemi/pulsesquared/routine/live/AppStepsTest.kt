@@ -9,6 +9,9 @@ import io.github.excusemi.pulsesquared.routine.model.Group
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.routine.model.Shape
 import io.github.excusemi.pulsesquared.routine.model.TriggerDef
+import io.github.excusemi.pulsesquared.routine.engine.MemoryRoutineState
+import org.avmedia.gshockapi.AppNotification
+import org.avmedia.gshockapi.NotificationType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,7 +26,7 @@ class AppStepsTest {
     )
 
     @Test fun forwardedIsRecordedPerWatch() {
-        val r = AppSteps.forwardRecords("k1", ctx, "s1", listOf("w1", "w2", "w1"), now)
+        val r = AppSteps.forwardRecords("k1", ctx, "s1", listOf("w1", "w2", "w1"), now, PhoneMirror.Way.SENT)
         assertEquals(listOf("w1", "w2"), r.map { it.watch })
         r.forEach {
             assertEquals(WatchMessageRecord.SENT, it.outcome)
@@ -36,9 +39,63 @@ class AppStepsTest {
     }
 
     @Test fun noWatchConnectedIsLeftToTheMirror() {
-        val r = AppSteps.forwardRecords("k1", ctx, "s1", emptyList(), now).single()
+        val r = AppSteps.forwardRecords("k1", ctx, "s1", emptyList(), now, PhoneMirror.Way.WAITS).single()
         assertEquals(WatchMessageRecord.MIRROR_LATER, r.outcome)
         assertEquals(Routine.ALL, r.watch)
+    }
+
+    private fun n(type: NotificationType) = AppNotification(type, "20261201T090000", "Chat", "Sam", "Hello")
+
+    /** With no watch connected nothing is sent: the step says it waits, or for a call (never sent again) that it had no watch. */
+    @Test fun aForwardWithNoWatchConnectedIsNotSaidAsSent() {
+        val waits = PhoneMirror.Way.of(n(NotificationType.MESSAGE), 0)
+        assertEquals("waits_for_watch", AppSteps.forwardCode(waits, update = false))
+        assertEquals("an update reached no watch either", "waits_for_watch", AppSteps.forwardCode(waits, update = true))
+        val call = PhoneMirror.Way.of(n(NotificationType.PHONE_CALL), 0)
+        assertEquals("no_watch", AppSteps.forwardCode(call, update = false))
+        assertEquals(WatchMessageRecord.EXPIRED, AppSteps.forwardRecords("k1", ctx, "s1", emptyList(), now, call).single().outcome)
+        for (type in listOf(NotificationType.MESSAGE, NotificationType.PHONE_CALL)) {
+            assertEquals("forwarded", AppSteps.forwardCode(PhoneMirror.Way.of(n(type), 1), update = false))
+        }
+        assertEquals("updated", AppSteps.forwardCode(PhoneMirror.Way.SENT, update = true))
+    }
+
+    /** Two routines, one for a watch that is away: the notification was sent, whichever ran last. */
+    @Test fun theFurthestWayOfTwoRoutinesCounts() {
+        PhoneMirror.forwarded("two", PhoneMirror.Way.WAITS)
+        PhoneMirror.forwarded("two", PhoneMirror.Way.SENT)
+        PhoneMirror.forwarded("two", PhoneMirror.Way.WAITS)
+        assertEquals(PhoneMirror.Way.SENT, PhoneMirror.wayOf("two"))
+        PhoneMirror.removed("two")
+        assertEquals(null, PhoneMirror.wayOf("two"))
+    }
+
+    /** A chat's next message has the key of the last one: that one went out, this one waits for the watch. */
+    @Test fun aNewPostOfTheSameKeyStartsOver() {
+        fun post(at: Long) = PhoneMirror.post("chat", PhoneMirror.Posted(n(NotificationType.MESSAGE), null, io.github.excusemi.pulsesquared.notifications.DndWay.PHONE_LET_THROUGH, at))
+        post(1)
+        PhoneMirror.forwarded("chat", PhoneMirror.Way.SENT)
+        PhoneMirror.forwarded("chat", PhoneMirror.Way.WAITS)
+        assertEquals("the same post", PhoneMirror.Way.SENT, PhoneMirror.wayOf("chat"))
+        post(2)
+        PhoneMirror.forwarded("chat", PhoneMirror.Way.WAITS)
+        assertEquals(PhoneMirror.Way.WAITS, PhoneMirror.wayOf("chat"))
+        PhoneMirror.removed("chat")
+    }
+
+    /** What waited says sent once the next link took it, and not sent once it left the phone first. */
+    @Test fun aWaitingRecordFollowsWhatHappensToIt() {
+        val state = MemoryRoutineState()
+        fun outcomes() = state.messages().associate { it.key to it.outcome }
+        for (k in listOf("sent", "gone", "still")) AppSteps.forwardRecords(k, ctx, "s1", emptyList(), now, PhoneMirror.Way.WAITS).forEach(state::addMessage)
+        AppSteps.forwardRecords("other", ctx.copy(watch = "w2"), "s1", emptyList(), now, PhoneMirror.Way.WAITS).forEach(state::addMessage)
+        AppSteps.mirrorSent("sent", "w1", state)
+        AppSteps.mirrorSent("other", "w1", state)
+        AppSteps.mirrorGone("gone", state)
+        AppSteps.mirrorGone("sent", state)
+        assertEquals(mapOf("sent" to WatchMessageRecord.SENT, "gone" to WatchMessageRecord.EXPIRED, "still" to WatchMessageRecord.MIRROR_LATER,
+            "other" to WatchMessageRecord.MIRROR_LATER), outcomes())
+        assertEquals("the routine queue never sends them too", emptyList<WatchMessageRecord>(), state.queued(Routine.ALL, now))
     }
 
     // A queued message waits for the next link only when it surely did not reach the watch (held back, or the link

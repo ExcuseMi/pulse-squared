@@ -41,11 +41,12 @@ class WatchNotificationsTest {
 
     private var phone: List<PhoneNow>? = null
     private var ready = true
+    private val resent = mutableListOf<String>()
 
     private fun watch() = WatchNotifications(
         WatchNotificationList(mem), sendRaw = { sent += it; outcome }, deleteRaw = { deleted += it; NotificationSender.Outcome.SENT },
         connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
-        phoneNow = { phone }, ready = { ready },
+        phoneNow = { phone }, ready = { ready }, resent = { resent += it },
     )
 
     private fun p(title: String, posted: Long, i: Int = title.hashCode() and 0xFFFF, flags: Int = 0, category: String? = null,
@@ -456,6 +457,22 @@ class WatchNotificationsTest {
         val plan = ResendPlan.plan(emptyList(), listOf(p("new", at(12))), at(12), zone, 0L, true)
         assertEquals("none: the watch's last update time is not known yet", plan.alertWhy)
         assertFalse(plan.send.single().alert)
+    }
+
+    /** A phone notification that waited for the link is told once it went out; one that failed or that the app made is not. */
+    @Test
+    fun whatTheNewLinkSentIsTold(): Unit = runBlocking {
+        val w = watch()
+        w.send(n("own"))
+        val chat = p("chat", at(10), i = 9)
+        w.linkEnded()
+        phone = listOf(chat)
+        outcome = NotificationSender.Outcome.WRITE_FAILED
+        w.start()
+        assertEquals(emptyList<String>(), resent)
+        outcome = NotificationSender.Outcome.SENT
+        w.start()
+        assertEquals(listOf(chat.key), resent)
     }
 
     /**

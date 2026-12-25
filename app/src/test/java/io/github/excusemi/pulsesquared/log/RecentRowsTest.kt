@@ -45,6 +45,12 @@ class RecentRowsTest {
         )
     }
 
+    @Test fun aPhoneNotificationWithNoWatchConnectedIsNotSaidAsSent() {
+        PhoneNotificationPolicy.decisionEvent("Signal", null, waits = true)
+        PhoneNotificationPolicy.decisionEvent("Phone", PhoneNotificationPolicy.NO_WATCH)
+        assertEquals(listOf("Notification from Phone skipped (no watch connected)", "Notification from Signal waits for the watch"), texts())
+    }
+
     @Test fun theRowTextIsRenderedNotStored() {
         val e = Events.emit(EventKind.WATCH_WORKOUT_RECEIVED, Actor.watch("A"), mapOf(EventText.SPORT to EventField("Running")), watch = "A")!!
         assertEquals("Workout stored: Running", EventText.line(e))

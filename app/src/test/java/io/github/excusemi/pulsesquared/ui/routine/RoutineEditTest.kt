@@ -208,6 +208,7 @@ class RoutineEditTest {
         assertEquals("Weather is off", say.problem(f.rainRoutine, io.github.excusemi.pulsesquared.routine.model.Problem(Part.Trigger, ProblemKind.PROVIDER_OFF), c, f.env.providerName))
         assertEquals("Waiting until you are not asleep", say.run(f.calendar, f.held(0), c))
         assertEquals("Sent to the watch, Kept for the next connection", say.stepCode("sent+queued_for_link"))
+        assertEquals("a phone notification with no watch connected", "Kept for the next connection", say.stepCode("waits_for_watch"))
     }
 
     /** A trigger, condition or step whose plugin does not run: a readable name, never the bare key. */

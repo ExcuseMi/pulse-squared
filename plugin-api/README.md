@@ -225,7 +225,7 @@ executor: the app for every watch action), RESULT `_DONE` / `_FAILED`.
 | `WATCH_BUTTON_PRESSED` | WATCH | FACT | none |
 | `WATCH_WORKOUT_RECEIVED` | WATCH | FACT | `sport` |
 | `WATCH_LAST_SEEN_CHANGED` | WATCH | FACT | `dropped`, `lat`, `lon`, `accuracy_m`, `place` (where there is one) |
-| `PHONE_NOTIFICATION_RECEIVED` | PHONE | FACT | `app`, `routed` (sent / skipped), `skipReason` |
+| `PHONE_NOTIFICATION_RECEIVED` | PHONE | FACT | `app`, `routed` (sent / waits / skipped), `skipReason` |
 | `DRIVING_STARTED`, `DRIVING_STOPPED` | PHONE | FACT | `via` (ANDROID_AUTO / ACTIVITY) on start; stop 2 min after both signals end. Needs `PHONE_STATE` |
 | `PHONE_ACTIVITY_CHANGED` | PHONE | FACT | `activity` (STILL, WALKING, RUNNING, ON_BICYCLE, IN_VEHICLE). Needs `PHONE_STATE` |
 | `SLEEP_STARTED`, `SLEEP_STOPPED` | PHONE | FACT | `confidence` (%), `basis` (PHONE, PHONE_AND_HEART_RATE, SLEEP_SEGMENT; on a stop also WATCH_BUTTON, PHONE_USED, WATCH_STEPS), `heart_rate` (bpm; also needs `HEART_RATE`); from the night's segment `asleep_from`, `asleep_until` (epoch ms), `minutes`. Rule below. Needs `PHONE_STATE` |

@@ -226,7 +226,7 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
     fun stepCode(code: String): String = code.split('+').distinct().joinToString(", ") { c ->
         res.getString(when (c) {
             "sent" -> R.string.rp_s_sent
-            "queued_for_link", "queued" -> R.string.rp_s_queued
+            "queued_for_link", "queued", "waits_for_watch" -> R.string.rp_s_queued
             "paused" -> R.string.rp_s_paused
             "forwarded" -> R.string.rp_s_forwarded
             "updated" -> R.string.rp_s_updated

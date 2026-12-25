@@ -130,9 +130,13 @@ class NotificationMonitorService : NotificationListenerService() {
                 io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification posted") {
                     io.github.excusemi.pulsesquared.routine.live.LiveRoutines.fire(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION,
                         io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.fire(sbn.key, sbn.postTime, pkg, appName, n.title, n.text, who, channel = sbn.notification.channelId))
-                    // A forwarded one is a row in Recent and Activity, as before the routines.
-                    if (io.github.excusemi.pulsesquared.routine.live.PhoneMirror.wasForwarded(sbn.key)) PhoneNotificationPolicy.decisionEvent(appName, null)
-                    else leftOut(sbn, posted, emptyList())
+                    // A forwarded one is a row in Recent and Activity, as before the routines: sent, or not (yet) with no watch connected.
+                    when (io.github.excusemi.pulsesquared.routine.live.PhoneMirror.wayOf(sbn.key)) {
+                        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Way.SENT -> PhoneNotificationPolicy.decisionEvent(appName, null)
+                        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Way.WAITS -> PhoneNotificationPolicy.decisionEvent(appName, null, waits = true)
+                        io.github.excusemi.pulsesquared.routine.live.PhoneMirror.Way.NOT_SENT -> PhoneNotificationPolicy.decisionEvent(appName, PhoneNotificationPolicy.NO_WATCH)
+                        null -> leftOut(sbn, posted, emptyList())
+                    }
                 }
             }
             .onFailure { error ->
@@ -184,6 +188,8 @@ class NotificationMonitorService : NotificationListenerService() {
         io.github.excusemi.pulsesquared.notifications.WatchNotifications.removedOnPhone(key)
         io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(key)
         io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification removed") {
+            // Behind its forward: one that waited for a watch is not sent any more.
+            io.github.excusemi.pulsesquared.routine.live.AppSteps.mirrorGone(key)
             // In the line behind its forward and before the next call's.
             if (call) io.github.excusemi.pulsesquared.routine.live.AppSteps.callEnded(key)
             io.github.excusemi.pulsesquared.routine.live.LiveRoutines.end(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NOTIFICATION, key)

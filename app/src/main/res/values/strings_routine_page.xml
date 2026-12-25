@@ -156,6 +156,7 @@
     <string name="rp_sent_none">Nothing sent yet</string>
     <string name="rp_sent_by">%1$s, by %2$s</string>
     <string name="rp_sent_queued">waiting for the watch</string>
+    <string name="rp_sent_not">not sent</string>
 
     <string name="rp_ideas_title">Ideas for routines</string>
     <string name="rp_ideas_for">What %1$s can do for you</string>

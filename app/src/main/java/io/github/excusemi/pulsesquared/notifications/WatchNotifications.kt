@@ -76,6 +76,8 @@ class WatchNotifications(
         val deleted = deleteRaw(n.id)
         if (deleted == NotificationSender.Outcome.SENT) sendRaw(n) else deleted
     },
+    /** A phone notification (its status bar key) went out with the resync after a new link: one that waited for it is sent now. */
+    private val resent: (key: String) -> Unit = {},
 ) {
     private val again = Mutex()
     private val unnamed = AtomicLong(0)
@@ -364,6 +366,7 @@ class WatchNotifications(
             }
             if (outcome != NotificationSender.Outcome.SENT) break
             onSent()
+            if (item.fromPhone) runCatching { resent(item.key) }
             val id = if (connected()) n.id else 0
             list.update { l ->
                 val old = l.firstOrNull { it.key == item.key }
@@ -470,6 +473,7 @@ class WatchNotifications(
                     dndFilter = { PhoneDnd.filter() },
                     patternOf = { id -> AppStores.buzzPatterns(context).get(id) },
                     replaceRaw = { replaceOn(address, it) },
+                    resent = { io.github.excusemi.pulsesquared.routine.live.AppSteps.mirrorSent(it, watch) },
                     callOver = { CallAlerts.shared.isOver(it) },
                     callShown = { id, on ->
                         if (on) io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.sent(address, id, CALL_ALERT)

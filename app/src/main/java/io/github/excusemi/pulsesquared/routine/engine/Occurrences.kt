@@ -136,7 +136,7 @@ data class WatchMessageRecord(
         /** Kept for the watch's next link. */
         const val QUEUED = "queued"
         const val SENT = "sent"
-        /** Its deadline passed before a link. */
+        /** Its deadline passed, or it left the phone, before a link: never sent. */
         const val EXPIRED = "expired"
         const val FAILED = "failed"
         const val PAUSED = "paused"

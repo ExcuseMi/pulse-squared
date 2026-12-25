@@ -225,7 +225,9 @@ class WakeUpService : Service() {
             notFullFor = s.alarm
             AppLog.log(LogSource.App, it)
         }
-        if (s.loud && s.stretch == 0 && !s.stillInBed) AppLog.log(LogSource.App, "Wake-up: not awake ${settings.phoneMinutes} min after ${WakeUpRuntime.clock(this, s.alarm)}, the phone rings loud")
+        if (s.loud && s.stretch == 0 && !s.stillInBed) AppLog.log(LogSource.App, "Wake-up: not awake ${settings.phoneMinutes} min after " +
+            // The awake check rang again: the minutes count from there, not from the alarm's time.
+            (if (s.awakeUntil != null) "it rang again (alarm ${WakeUpRuntime.clock(this, s.alarm)})" else WakeUpRuntime.clock(this, s.alarm)) + ", the phone rings loud")
         val hub = WakeUpRuntime.hub(this) ?: return
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.ringing(s), WatchBuzzText.time(s.alarm))
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.stillInBed) "still in bed" else "wake-up ringing", WatchWakeUpBuzz.STRONGEST))

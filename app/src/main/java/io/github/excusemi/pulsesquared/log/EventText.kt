@@ -68,6 +68,8 @@ object EventText {
     const val NIGHT_DATE = "night_date"
     const val SENT = "sent"
     const val SKIPPED = "skipped"
+    /** No watch connected: the next link sends it while it is still on the phone. */
+    const val WAITS = "waits"
 
     /** A setting's event: how its value came about ([Change]); a row only for [Change.WATCH] (or none given). */
     const val CHANGE = "change"
@@ -99,6 +101,7 @@ object EventText {
             EventKind.WATCH_WORKOUT_RECEIVED -> w.t("recent_workout", "Workout stored: %1\$s", text(f[SPORT]))
             EventKind.PHONE_NOTIFICATION_RECEIVED -> when (f[ROUTED]?.value) {
                 SENT -> w.t("recent_notification_sent", "Notification from %1\$s sent to the watch", text(f[APP]))
+                WAITS -> w.t("recent_notification_waits", "Notification from %1\$s waits for the watch", text(f[APP]))
                 SKIPPED -> if (text(f[SKIP_REASON]) == io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.QUIET_WEEKEND) {
                     w.t("recent_notification_weekend", "%1\$s: quiet for the weekend", text(f[APP]))
                 } else if (text(f[SKIP_REASON]) == io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.QUIET_HOLIDAY) {
@@ -204,6 +207,7 @@ object EventText {
         "contains a blocked word" -> w.t("recent_skip_blocked_word", "contains a blocked word")
         "without a chosen word" -> w.t("recent_skip_no_word", "without a chosen word")
         "a notification type that is off" -> w.t("recent_skip_type_off", "a notification type that is off")
+        io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.NO_WATCH -> w.t("recent_skip_no_watch", "no watch connected")
         "you were using the phone" -> w.t("recent_skip_in_use", "you were using the phone")
         else -> if (r.startsWith("its Only when does not hold: ")) w.t("recent_skip_app_rule", "the conditions are not met: %1\$s", r.substringAfter(": ")) else r
     }

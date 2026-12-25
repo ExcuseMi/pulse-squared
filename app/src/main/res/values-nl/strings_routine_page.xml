@@ -154,6 +154,7 @@
     <string name="rp_sent_none">Nog niets gestuurd</string>
     <string name="rp_sent_by">%1$s, door %2$s</string>
     <string name="rp_sent_queued">wacht op het horloge</string>
+    <string name="rp_sent_not">niet gestuurd</string>
 
     <string name="rp_ideas_title">Ideeën voor routines</string>
     <string name="rp_ideas_for">Wat %1$s voor je kan doen</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="detail_everything">everything deine Uhr provides</string>
+ <string name="detail_everything">Alles, was deine Uhr bereitstellt</string>
  <string name="detail_all_controls">Alle Uhreinstellungen und Benachrichtigungen</string>
  <string name="detail_and_more">%1$s und %2$d weitere</string>
  <string name="detail_reads">Nutzt Daten aus der App</string>

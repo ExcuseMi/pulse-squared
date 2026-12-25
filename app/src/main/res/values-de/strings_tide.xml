@@ -165,8 +165,8 @@
  <string name="tide_fail_other">Senden der Gezeitendaten fehlgeschlagen.</string>
  <string name="tide_msg_transfer_failed">%1$s Die Gezeiteneinstellung wurde nicht geändert.</string>
  <string name="tide_msg_select_failed">%1$s wurde gesendet, konnte aber nicht ausgewählt werden: %2$s</string>
- <string name="tide_msg_sent">%1$s sent an die Uhr and selected.</string>
- <string name="tide_msg_sending">Sending %1$s an die Uhr...</string>
+ <string name="tide_msg_sent">%1$s an die Uhr gesendet und ausgewählt.</string>
+ <string name="tide_msg_sending">%1$s wird an die Uhr gesendet …</string>
  <string name="tide_search_none">Kein Ort gefunden.</string>
  <string name="tide_search_failed">Suche fehlgeschlagen.</string>
  <string name="tide_port_what">Gezeitenhafen %1$s</string>
@@ -199,7 +199,7 @@
  <string name="tide_fixed_shown">Hafen %1$d auf der Uhr angezeigt.</string>
  <string name="tide_fixed_refreshed">Heutige Hochwasserzeiten der festen Häfen wurden geschrieben.</string>
  <string name="tide_fixed_refresh_skipped">Heutige Hochwasserzeiten geschrieben; Hafen %1$s übersprungen, da dort ein eigener Ort gespeichert ist.</string>
- <string name="tide_msg_sent_kept">%1$s sent an die Uhr.</string>
+ <string name="tide_msg_sent_kept">%1$s an die Uhr gesendet.</string>
  <!-- Automatic, four ports: the next three nearest into the own points. -->
  <string name="tide_auto_points_what">Nahe gelegene Gezeitenhäfen 2 bis 4</string>
  <string name="tide_auto_points_done">Nahe gelegene Häfen 2 bis 4 an die Uhr übertragen.</string>

@@ -36,12 +36,12 @@
  <string name="wakeup_channel_quiet">Weckalarm-Zeitfenster und Wach-Check</string>
  <string name="wakeup_channel_buzz">Wecken: Uhrvibration</string>
  <string name="wakeup_channel_info">Weckalarm messages</string>
- <string name="wakeup_channel_fallback">Weckalarm (backup)</string>
+ <string name="wakeup_channel_fallback">Weckalarm (Ersatzkanal)</string>
  <string name="wakeup_quiet_early">Die Uhr weckt dich bis %1$s</string>
  <string name="wakeup_quiet_checking">Es wird bis %1$s geprüft, ob du auf bist</string>
- <string name="wakeup_capped_title">Weckalarm stopped</string>
+ <string name="wakeup_capped_title">Weckalarm beendet</string>
  <string name="wakeup_capped_text">Der Alarm von %1$s klingelte 10 Minuten lang ohne Antwort und wurde dann beendet.</string>
- <string name="wakeup_missed_title">Weckalarm missed</string>
+ <string name="wakeup_missed_title">Weckalarm verpasst</string>
  <string name="wakeup_missed_text">Der Alarm von %1$s hat nicht geklingelt: Das Telefon war ausgeschaltet oder zu lange im Ruhemodus.</string>
 
  <!-- The Alarms page -->

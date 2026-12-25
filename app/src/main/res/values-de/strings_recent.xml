@@ -75,11 +75,11 @@
     <string name="recent_read_spo2">blood oxygen %1$d%%</string>
     <string name="recent_read_steps">steps %1$s</string>
     <string name="recent_reason_busy">the watch was busy</string>
-    <string name="recent_reason_error">an error in the app</string>
+    <string name="recent_reason_error">ein Fehler in der App</string>
     <string name="recent_reason_no_answer">the watch did not answer</string>
     <string name="recent_reason_not_connected">the watch is not connected</string>
     <string name="recent_reason_stopped">the plugin stopped</string>
-    <string name="recent_reason_timeout">the watch did not answer in time</string>
+    <string name="recent_reason_timeout">die Uhr hat nicht rechtzeitig geantwortet</string>
     <string name="recent_score">(score %1$d)</string>
     <string name="recent_skip_group">group summary</string>
     <string name="recent_skip_no_access">no notification access</string>
@@ -98,7 +98,7 @@
     <string name="recent_what_notification">notification</string>
     <string name="recent_workout">Workout stored: %1$s</string>
     <string name="recent_all">Alle</string>
-    <string name="recent_latest_empty">Nothing yet. Connections, syncs and plugin actions show here.</string>
+    <string name="recent_latest_empty">Noch nichts. Verbindungen, Synchronisierungen und Plugin-Aktionen erscheinen hier.</string>
     <string name="recent_empty">Nothing yet.</string>
     <string name="recent_family_watch">Uhr</string>
     <string name="recent_family_phone">Telefon</string>
@@ -155,5 +155,5 @@
     <string name="recent_why_a_whole_number">a whole number</string>
     <string name="recent_why_a_time">a time as HH:MM</string>
     <string name="recent_why_one_of">one of %1$s</string>
-    <string name="recent_why_range">%1$s to %2$s</string>
+    <string name="recent_why_range">%1$s bis %2$s</string>
 </resources>

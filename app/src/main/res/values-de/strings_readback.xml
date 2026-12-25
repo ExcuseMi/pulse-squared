@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setting_checking">Checking with the watch</string>
-    <string name="setting_waiting">Waiting for the watch</string>
+    <string name="setting_waiting">Warte auf die Uhr</string>
     <string name="setting_result_done">%1$s saved and read back from the watch.</string>
     <string name="setting_result_written">%1$s saved. The watch did not answer the check in time; look at the watch.</string>
     <string name="setting_result_unchanged">%1$s is already like that.</string>
@@ -21,7 +21,7 @@
     <string name="setting_result_unconfirmed">%1$s sent. The app checks it with the watch shortly.</string>
     <string name="catalog_reason_the_watch_asks_to_wait_a_moment">The watch asks to wait a moment</string>
     <string name="catalog_reason_the_watch_refused_the_change_nothing_was_changed">The watch refused the change. Nothing was changed.</string>
-    <string name="write_waiting">Waiting for the watch</string>
+    <string name="write_waiting">Warte auf die Uhr</string>
     <string name="write_waiting_what">Waiting for the watch: %1$s</string>
     <string name="write_on_watch">Set on the watch at %1$s</string>
     <string name="write_on_watch_day">Set on the watch on %1$s</string>

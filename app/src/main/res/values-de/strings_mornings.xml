@@ -2,7 +2,7 @@
 <resources>
     <!-- The record of each morning on the Alarms page -->
     <string name="mornings_title">Mornings</string>
-    <string name="mornings_note">What each alarm did, the last 30 days. Tap a morning for its steps.</string>
+    <string name="mornings_note">Was jeder Alarm in den letzten 30 Tagen getan hat. Tippe auf einen Morgen für seine Schritte.</string>
     <string name="mornings_show_all">Show all</string>
     <string name="mornings_show_less">Weniger anzeigen</string>
     <!-- "Sat 29 Nov, alarm 08:00" -->
@@ -13,8 +13,8 @@
     <string name="mornings_rang_phone">Rang %1$s on the phone</string>
     <string name="mornings_then_phone">then %1$s on the phone</string>
     <string name="mornings_woke_window">Woken %1$s by the watch\'s smart alarm</string>
-    <string name="mornings_skipped_weekend">Not rung: weekend</string>
-    <string name="mornings_skipped_holiday">Not rung: holiday</string>
+    <string name="mornings_skipped_weekend">Nicht geklingelt: Wochenende</string>
+    <string name="mornings_skipped_holiday">Nicht geklingelt: Feiertag</string>
     <string name="mornings_missed">Not rung: the alarm came too late</string>
     <plurals name="mornings_snoozed">
         <item quantity="one">snoozed %1$d time</item>
@@ -37,7 +37,7 @@
     <string name="mornings_by_phone">stopped %1$s on the phone</string>
     <string name="mornings_by_watch">stopped %1$s on the watch</string>
     <string name="mornings_by_sign">stopped %1$s by a sign of being awake</string>
-    <string name="mornings_turned_off">turned off %1$s by holding the button, without the stop task</string>
+    <string name="mornings_turned_off">%1$s durch Gedrückthalten der Taste ausgeschaltet, ohne die Stopp-Aufgabe</string>
     <string name="mornings_turned_off_remote">turned off %1$s</string>
     <string name="mornings_capped">stopped %1$s after 10 min without an answer</string>
     <string name="mornings_up">up %1$s</string>
@@ -81,16 +81,16 @@
     <string name="mornings_step_capped">Rang 10 min without an answer and stopped</string>
     <string name="mornings_step_up">Seen up</string>
     <string name="mornings_step_no_sign">No sign of getting up</string>
-    <string name="mornings_step_skipped_weekend">Not rung: weekend</string>
-    <string name="mornings_step_skipped_holiday">Not rung: holiday</string>
+    <string name="mornings_step_skipped_weekend">Nicht geklingelt: Wochenende</string>
+    <string name="mornings_step_skipped_holiday">Nicht geklingelt: Feiertag</string>
     <string name="mornings_step_missed">The alarm came too late (the phone was off): not rung</string>
     <string name="mornings_step_left_over">The app was stopped while the alarm went: set to idle later</string>
     <string name="mornings_step_not_written">The watch\'s alarms for this morning could not be written</string>
     <string name="mornings_step_no_watch">No watch connected to buzz: its own alarms rang</string>
     <string name="mornings_step_no_tone">No tone could play: vibration only</string>
-    <string name="mornings_step_phone_silent">The phone was on Do Not Disturb, total silence: no sound, only the watch buzzed</string>
+    <string name="mornings_step_phone_silent">Das Telefon war auf „Nicht stören“ (totale Stille): kein Ton, nur die Uhr hat vibriert</string>
     <string name="mornings_not_fired">Not rung: the alarm never went off</string>
-    <string name="mornings_step_not_fired">The alarm never went off (the phone was off or the app was stopped): not rung</string>
+    <string name="mornings_step_not_fired">Der Alarm wurde nie ausgelöst (Telefon war aus oder App wurde gestoppt): nicht geklingelt</string>
     <string name="wake_tally_title">Wake-up alarms, last 30 days</string>
     <plurals name="wake_tally_count">
         <item quantity="one">%1$d alarm: %2$d rang, %3$d missed</item>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="activities_title">Workouts</string>
-    <string name="activities_no_workouts_yet">No workouts yet. Workouts recorded on the watch arrive with every sync.</string>
+    <string name="activities_no_workouts_yet">Noch keine Workouts. Auf der Uhr aufgezeichnete Workouts kommen bei jeder Synchronisierung an.</string>
     <plurals name="activities_workouts_count">
-        <item quantity="one">%1$d workout</item>
+        <item quantity="one">%1$d Training</item>
         <item quantity="other">%1$d workouts</item>
     </plurals>
     <string name="activities_time">time</string>
@@ -17,7 +17,7 @@
     <string name="activities_pause_bands">The light bands mark when the workout was paused.</string>
     <string name="activities_laps">Laps</string>
     <string name="activities_minute_laps">Laps per minute</string>
-    <string name="workout_values_may_be_off">Values may be off: how the watch stores this sport is not known.</string>
+    <string name="workout_values_may_be_off">Werte können abweichen: Wie die Uhr diese Sportart speichert, ist nicht bekannt.</string>
     <string name="activities_lap_manual">%1$d manual</string>
     <string name="activities_live_title">Active workout</string>
     <string name="activities_live_waiting">Waiting for GPS</string>
@@ -69,7 +69,7 @@
     <string name="activities_last">Letztes Training</string>
     <string name="activities_earlier">Earlier</string>
     <string name="activities_month">Dieser Monat</string>
-    <string name="workouts_effort_load">Each bar: cardio load, against your biggest of the same sport.</string>
+    <string name="workouts_effort_load">Jeder Balken: kardiale Belastung im Vergleich zu deiner höchsten derselben Sportart.</string>
     <string name="workouts_effort_kcal">Each bar: energy, against your biggest of the same sport.</string>
     <string name="workouts_effort_time">Each bar: time, against your longest of the same sport.</string>
     <string name="workouts_sort_newest">Newest</string>

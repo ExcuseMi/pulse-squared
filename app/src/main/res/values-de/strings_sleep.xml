@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sleep_title">Schlaf</string>
-    <string name="sleep_no_night_yet">No night yet. Wear the watch to bed; the night appears after the next sync.</string>
+    <string name="sleep_no_night_yet">Noch keine Nacht. Trage die Uhr im Bett; die Nacht erscheint nach der nächsten Synchronisierung.</string>
     <string name="sleep_history">Verlauf</string>
     <string name="sleep_hours_asleep">Hours asleep</string>
     <string name="sleep_unit_hours">h</string>
-    <string name="sleep_from_to">%1$s to %2$s</string>
+    <string name="sleep_from_to">%1$s bis %2$s</string>
     <string name="sleep_score">Score %1$d von 100</string>
     <string name="sleep_score_label">score, of 100</string>
     <string name="sleep_older_nights_below">Tap a night below to see it.</string>
@@ -32,7 +32,7 @@
     <string name="sleep_stages_description">Sleep stages: %1$s</string>
     <string name="sleep_heart_range">heart rate %1$d to %2$d bpm</string>
     <string name="sleep_score_what_title">Schlafscore</string>
-    <string name="sleep_score_what">The watch rates each night from 0 to 100, from how long and how deeply you slept. Higher is better.</string>
+    <string name="sleep_score_what">Die Uhr bewertet jede Nacht von 0 bis 100, basierend darauf, wie lange und wie tief du geschlafen hast. Höher ist besser.</string>
     <string name="sleep_compare_asleep">%1$s asleep</string>
     <string name="sleep_compare_open">Show this night</string>
     <string name="sleep_compare_more">%1$s %2$d min, %3$d min more than your average</string>
@@ -48,21 +48,21 @@
     <string name="sleep_nights_col_score">Score</string>
     <string name="sleep_window_title">Sleep recording hours</string>
     <string name="sleep_window_work">sleep hours</string>
-    <string name="sleep_window_note">The watch only records sleep in these hours. Sleep outside them, such as a nap, is not recorded.</string>
+    <string name="sleep_window_note">Die Uhr zeichnet Schlaf nur in diesen Stunden auf. Schlaf außerhalb davon, z. B. ein Nickerchen, wird nicht aufgezeichnet.</string>
     <string name="sleep_auto_window">Set the hours automatically</string>
     <string name="sleep_auto_window_sub">Follows your nights, days and alarms</string>
     <plurals name="sleep_auto_window_status">
-        <item quantity="one">Set automatically from your last %1$d night: asleep about %2$s, up about %3$s</item>
-        <item quantity="other">Set automatically from your last %1$d nights: asleep about %2$s, up about %3$s</item>
+        <item quantity="one">Automatisch aus deiner letzten %1$d Nacht festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
+        <item quantity="other">Automatisch aus deinen letzten %1$d Nächten festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
     </plurals>
     <string name="sleep_auto_window_tonight_work">Tonight: before a workday.</string>
     <string name="sleep_auto_window_tonight_free">Tonight: before a free day.</string>
     <plurals name="sleep_auto_window_status_kind">
-        <item quantity="one">Set from your last %1$d night of the same kind: asleep about %2$s, up about %3$s</item>
-        <item quantity="other">Set from your last %1$d nights of the same kind: asleep about %2$s, up about %3$s</item>
+        <item quantity="one">Aus deiner letzten %1$d Nacht derselben Art festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
+        <item quantity="other">Aus deinen letzten %1$d Nächten derselben Art festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
     </plurals>
     <string name="sleep_auto_window_alarm">The hours end after your %1$s alarm.</string>
-    <string name="sleep_auto_window_row">Set automatically</string>
+    <string name="sleep_auto_window_row">Automatisch festgelegt</string>
     <string name="sleep_auto_window_row_kept">Set automatically. Tonight\'s plan is %1$s, close enough: the watch keeps its time.</string>
     <string name="sleep_auto_window_row_not_on_watch">Set automatically. Planned %1$s, not on the watch yet.</string>
     <string name="sleep_auto_window_row_not_read">Set automatically. Planned, not read from the watch yet.</string>
@@ -95,10 +95,10 @@
         <item quantity="one">(%1$d snooze)</item>
         <item quantity="other">(%1$d snoozes)</item>
     </plurals>
-    <string name="sleep_out_of_bed_not_seen">Out of bed: no steady walking seen in the %1$d h after the alarm</string>
+    <string name="sleep_out_of_bed_not_seen">Aus dem Bett: In den %1$d Std. nach dem Alarm wurde kein gleichmäßiges Gehen erkannt</string>
     <string name="sleep_out_of_bed_trend">Out of bed after the alarm</string>
     <plurals name="sleep_out_of_bed_trend_note">
-        <item quantity="one">Minutes from the alarm to walking about, the last %1$d alarm morning</item>
-        <item quantity="other">Minutes from the alarm to walking about, the last %1$d alarm mornings</item>
+        <item quantity="one">Minuten vom Alarm bis zum Herumlaufen, der letzte %1$d Alarm-Morgen</item>
+        <item quantity="other">Minuten vom Alarm bis zum Herumlaufen, die letzten %1$d Alarm-Morgen</item>
     </plurals>
 </resources>

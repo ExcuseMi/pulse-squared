@@ -18,7 +18,7 @@
         <item quantity="other">Press a button on the watch %1$d times.</item>
     </plurals>
     <string name="wakeup_watch_progress">%1$d / %2$d</string>
-    <string name="wakeup_watch_lost">The watch is not connected. The next ringing asks for a sum.</string>
+    <string name="wakeup_watch_lost">Die Uhr ist nicht verbunden. Beim nächsten Klingeln wird nach einer Rechenaufgabe gefragt.</string>
     <string name="wakeup_sum">%1$d + %2$d = ?</string>
     <string name="wakeup_answer">Answer</string>
     <string name="wakeup_check_answer">Check</string>
@@ -28,11 +28,11 @@
         <item quantity="other">Snooze %1$d min (%2$d more after this)</item>
     </plurals>
     <string name="wakeup_snooze_last">Snooze %1$d min (last time)</string>
-    <string name="wakeup_snooze_short">Snooze</string>
+    <string name="wakeup_snooze_short">Schlummern</string>
     <string name="wakeup_no_snooze">No snoozes left</string>
 
     <!-- Notifications -->
-    <string name="wakeup_channel_ringing">Wake-up alarm</string>
+    <string name="wakeup_channel_ringing">Weckalarm</string>
     <string name="wakeup_channel_quiet">Wake-up range and check</string>
     <string name="wakeup_channel_buzz">Wake-up: watch buzz</string>
     <string name="wakeup_channel_info">Wake-up messages</string>
@@ -40,9 +40,9 @@
     <string name="wakeup_quiet_early">The watch wakes you by %1$s</string>
     <string name="wakeup_quiet_checking">Checking that you are up until %1$s</string>
     <string name="wakeup_capped_title">Wake-up stopped</string>
-    <string name="wakeup_capped_text">The alarm of %1$s rang for 10 minutes without an answer and stopped.</string>
+    <string name="wakeup_capped_text">Der Alarm von %1$s hat 10 Minuten ohne Antwort geklingelt und wurde gestoppt.</string>
     <string name="wakeup_missed_title">Wake-up missed</string>
-    <string name="wakeup_missed_text">The alarm of %1$s did not ring: the phone was off or asleep too long.</string>
+    <string name="wakeup_missed_text">Der Alarm von %1$s hat nicht geklingelt: Das Telefon war aus oder zu lange im Schlaf.</string>
 
     <!-- The Alarms page -->
     <string name="wakeup_holiday">Holidays</string>
@@ -64,7 +64,7 @@
     <string name="wakeup_test_stop">Stopp</string>
     <string name="wakeup_test_sub">30 s at the alarm volume, no fade-in</string>
     <string name="wakeup_test_playing">Plays %1$s</string>
-    <string name="wakeup_test_volume_zero">Alarm volume is 0: the test is silent, a wake-up raises it to half</string>
+    <string name="wakeup_test_volume_zero">Alarmlautstärke ist 0: Der Test ist stumm, ein Weckalarm erhöht sie auf die Hälfte</string>
     <string name="wakeup_test_folder_empty">The folder holds no songs: a phone tone plays</string>
     <string name="wakeup_test_folder_gone">The folder cannot be read: a phone tone plays</string>
     <string name="wakeup_test_folder_not_allowed">The folder is no longer allowed: a phone tone plays</string>
@@ -90,11 +90,11 @@
         <item quantity="one">Watch button once</item>
         <item quantity="other">Watch button %1$d times</item>
     </plurals>
-    <string name="wakeup_proof_steps_missing">Physical activity is not allowed: the alarm asks for a sum instead</string>
+    <string name="wakeup_proof_steps_missing">Körperliche Aktivität ist nicht erlaubt: Der Alarm fragt stattdessen nach einer Rechenaufgabe</string>
     <string name="wakeup_proof_watch_sub">Without a connected watch the alarm asks for a sum</string>
     <string name="wakeup_step_count">Steps needed</string>
     <string name="wakeup_press_count">Presses needed</string>
-    <string name="wakeup_snooze_count">Snooze</string>
+    <string name="wakeup_snooze_count">Schlummern</string>
     <string name="wakeup_snooze_none">Keine</string>
     <plurals name="wakeup_snooze_value">
         <item quantity="one">%1$d time, %2$d min</item>
@@ -105,10 +105,10 @@
 
     <!-- What Android must allow -->
     <string name="wakeup_permissions">Needed for the alarm</string>
-    <string name="wakeup_permissions_note">Without these the alarm can be late, silent or hidden. Tap a row to fix it.</string>
+    <string name="wakeup_permissions_note">Ohne diese kann der Alarm zu spät, lautlos oder verborgen sein. Tippe auf eine Zeile, um es zu beheben.</string>
     <string name="wakeup_perm_ok">Erlaubt</string>
     <string name="wakeup_perm_fix">Fix</string>
-    <string name="wakeup_perm_exact">Alarms and reminders</string>
+    <string name="wakeup_perm_exact">Alarme und Erinnerungen</string>
     <string name="wakeup_perm_exact_why">Rings at the exact minute, also when the phone sleeps</string>
     <string name="wakeup_perm_fullscreen">Full-screen alarm</string>
     <string name="wakeup_perm_fullscreen_why">Shows the alarm over the lock screen</string>
@@ -116,29 +116,29 @@
     <string name="wakeup_perm_notifications_why">Shows the alarm and its messages</string>
     <string name="wakeup_perm_activity">Physical activity</string>
     <string name="wakeup_perm_activity_why">Counts your steps to check you got up</string>
-    <string name="wakeup_quiet_checking_watch">Up with the watch, so no loud alarm. Checking that you are up until %1$s</string>
+    <string name="wakeup_quiet_checking_watch">Mit der Uhr aufgewacht, daher kein lauter Alarm. Es wird bis %1$s geprüft, ob du auf bist</string>
     <string name="wakeup_ringing_text_heavy">Only stops with the proof that you are up</string>
     <string name="wakeup_heavy">Heavy sleeper</string>
-    <string name="wakeup_heavy_on_sub">Full volume, vibration, watch buzzing: stops only when you do the stop task</string>
+    <string name="wakeup_heavy_on_sub">Volle Lautstärke, Vibration, Uhrvibration: stoppt erst, wenn du die Stopp-Aufgabe erledigst</string>
     <string name="wakeup_heavy_off_sub">Off: stops after 10 minutes without an answer</string>
     <string name="wakeup_once_off">No alarm</string>
     <string name="wakeup_once_title">One-off</string>
     <string name="wakeup_once_add">Add a day</string>
     <string name="wakeup_turn_off_hold">Hold 5 s to turn the alarm off</string>
-    <string name="wakeup_awake_check">Awake check</string>
-    <string name="wakeup_awake_check_sub">An hour after it: asks if you are awake, rings again without an answer</string>
+    <string name="wakeup_awake_check">Wach-Check</string>
+    <string name="wakeup_awake_check_sub">Eine Stunde danach: fragt, ob du wach bist, und klingelt ohne Antwort erneut</string>
     <string name="wakeup_also_when_up">Also when you\'re already up</string>
-    <string name="wakeup_also_when_up_sub">Otherwise it skips this alarm when you are already out of bed</string>
+    <string name="wakeup_also_when_up_sub">Andernfalls überspringt er diesen Alarm, wenn du bereits aus dem Bett bist</string>
     <string name="wakeup_up_in_window_title">Alarm of %1$s will not ring</string>
     <string name="wakeup_up_in_window_text">You were up at %1$s, before the alarm.</string>
     <string name="wakeup_back_on_text">It rings as set.</string>
     <string name="wakeup_skip_line">Alarm of %1$s skipped: you were up at %2$s</string>
     <string name="wakeup_back_on_line">Alarm of %1$s back on: asleep again at %2$s</string>
     <string name="wakeup_awake_ask">Are you awake?</string>
-    <string name="wakeup_awake_ask_text">No sign of you being up for 5 minutes. Without an answer the alarm starts again at %1$s.</string>
+    <string name="wakeup_awake_ask_text">Kein Anzeichen, dass du 5 Minuten lang auf bist. Ohne Antwort startet der Alarm um %1$s erneut.</string>
     <string name="wakeup_awake_yes">I\'m awake</string>
     <string name="wakeup_awake_no_more">Don\'t ask again this morning</string>
-    <string name="wakeup_quiet_awake">Awake check until %1$s: asks if you are awake when no sign of you being up comes</string>
+    <string name="wakeup_quiet_awake">Wach-Check bis %1$s: fragt, ob du wach bist, wenn kein Anzeichen dafür kommt, dass du auf bist</string>
 
     <!-- On the watch while it buzzes: what it is and what to do (the watch may show only the title) -->
     <string name="wakeup_watch_title_alarm">Wake-up %1$s: stop on your phone</string>
@@ -146,7 +146,7 @@
     <string name="wakeup_watch_text_alarm">Time to get up. Stop it on your phone.</string>
     <string name="wakeup_watch_title_ask">Are you awake? Answer on your phone</string>
     <string name="wakeup_watch_text_ask">No sign of you being up. Answer on your phone.</string>
-    <string name="wakeup_watch_text_again">No answer in time, so the alarm started again. Answer on your phone.</string>
+    <string name="wakeup_watch_text_again">Keine rechtzeitige Antwort, deshalb hat der Alarm erneut gestartet. Antworte auf deinem Telefon.</string>
     <string name="wakeup_watch_text_loud">The phone rings. Do the stop task on your phone.</string>
     <string name="wakeup_watch_title_still">Still in bed? Stop on your phone</string>
 </resources>

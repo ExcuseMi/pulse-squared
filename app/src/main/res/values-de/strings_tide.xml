@@ -94,7 +94,7 @@
     <string name="tidew_own_points">My places</string>
     <string name="tidew_point_n">Point %1$d</string>
     <string name="tidew_point_shown">%1$s (shown)</string>
-    <string name="tidew_not_set">Not set</string>
+    <string name="tidew_not_set">Nicht festgelegt</string>
     <string name="tidew_credit_line">Tide data: TICON-4, CC BY 4.0</string>
     <string name="tidew_height_unit">Height unit</string>
     <string name="tidew_send_constants">Add a port of your own</string>
@@ -187,7 +187,7 @@
     <string name="tidew_fixed_none_found">No station found.</string>
     <string name="tidew_fixed_replace_title">Replace your own places?</string>
     <string name="tidew_fixed_replace_text">The watch holds places you entered (My place %1$s). Fixed ports replaces them with ports 2 to 4.</string>
-    <string name="tidew_fixed_replace">Replace</string>
+    <string name="tidew_fixed_replace">Ersetzen</string>
     <string name="tidew_fixed_shows_note">Fixed port %1$d</string>
     <string name="tidew_other_source">Another port</string>
     <string name="tidew_other_source_sub">One port, a watch preset or a place of your own</string>

@@ -42,7 +42,7 @@
     <string name="today_cycling">Cycling</string>
     <string name="today_day_by_watch">Activities as detected by the watch</string>
     <string name="today_day_info_title">About your day</string>
-    <string name="today_day_info">Detected by the watch from your movement. Cycling can also be a slow ride in a car or other vehicle.</string>
+    <string name="today_day_info">Von der Uhr anhand deiner Bewegung erkannt. Radfahren kann auch eine langsame Fahrt im Auto oder einem anderen Fahrzeug sein.</string>
     <string name="today_lowest_hr">Lowest heart rate</string>
     <string name="today_highest_hr">Highest heart rate</string>
     <string name="today_floors_up">Floors up</string>
@@ -56,14 +56,14 @@
     <string name="today_workouts">Workouts</string>
     <string name="history_export_none">Nothing to export yet.</string>
     <string name="workouts_export_none">No workouts to export yet.</string>
-    <string name="catalog_reason_an_error_in_the_app">an error in the app</string>
-    <string name="catalog_reason_the_watch_did_not_answer_in_time">the watch did not answer in time</string>
+    <string name="catalog_reason_an_error_in_the_app">ein Fehler in der App</string>
+    <string name="catalog_reason_the_watch_did_not_answer_in_time">die Uhr hat nicht rechtzeitig geantwortet</string>
     <string name="catalog_reason_the_watch_sent_no_health_data">the watch sent no health data</string>
     <string name="catalog_reason_read_at_the_next_connection">read at the next connection</string>
     <string name="today_low">low</string>
     <string name="today_high">high</string>
     <string name="today_first_title">Noch keine Daten</string>
-    <string name="today_first_text">Keep the watch near the phone; the first sync takes about a minute.</string>
+    <string name="today_first_text">Halte die Uhr in der Nähe des Telefons; die erste Synchronisierung dauert etwa eine Minute.</string>
     <string name="today_connect">Connect the watch to read today\'s values.</string>
     <string name="today_face">Watch face: %1$s</string>
     <string name="today_face_chip">Face: %1$s</string>
@@ -81,7 +81,7 @@
     <string name="today_alarm_next">next alarm %1$s</string>
     <string name="today_alarm_none_after">no alarm</string>
     <string name="today_alarm_holiday_until">Holiday through %1$s</string>
-    <string name="today_hr_gap_activities">Not measured during the day: heart rate only at night and in workouts</string>
+    <string name="today_hr_gap_activities">Tagsüber nicht gemessen: Herzfrequenz nur nachts und in Workouts</string>
     <string name="today_hr_gap_off">Heartbeat measurement is off on the watch</string>
     <string name="today_hr_gap_activities_short">Heart rate only at night and in workouts</string>
     <string name="today_hr_gap_off_short">Heart rate measurement is off</string>
@@ -119,7 +119,7 @@
     <string name="today_reading_heart">Reading heart rate…</string>
     <string name="today_edit">Edit Today</string>
     <string name="today_edit_sub">Choose and order the cards</string>
-    <string name="today_edit_intro">Drag a card by its handle or move it with the arrows. Two half width cards share a row.</string>
+    <string name="today_edit_intro">Ziehe eine Karte am Griff oder verschiebe sie mit den Pfeilen. Zwei Karten halber Breite teilen sich eine Zeile.</string>
     <string name="today_edit_done">Fertig</string>
     <string name="today_edit_reset">Reset to the standard layout</string>
     <string name="today_edit_add">Add a card</string>
@@ -136,7 +136,7 @@
     <string name="today_card_insight">Week insight</string>
     <string name="today_card_steps_line">Steps, goal and steps per hour</string>
     <string name="today_card_heart_line">Heart rate now and through the day</string>
-    <string name="today_card_breathing_line">Your newest breathing exercise, if there was one in the last 7 days</string>
+    <string name="today_card_breathing_line">Deine neueste Atemübung, falls es in den letzten 7 Tagen eine gab</string>
     <string name="today_card_night_line">Last night\'s sleep and score</string>
     <string name="today_card_day_line">How your day was spent</string>
     <string name="today_card_workout_line">Your newest workout</string>

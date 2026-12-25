@@ -39,7 +39,7 @@
         <item quantity="other">From %1$d nights. \"Varies by\" is how far a night is from the usual time on average. The change is against the %2$d nights before.</item>
     </plurals>
     <string name="stats_rhythm_needs">Needs 5 nights in this period.</string>
-    <string name="stats_workouts_recent">Last 30 days</string>
+    <string name="stats_workouts_recent">Letzte 30 Tage</string>
     <string name="stats_workouts_before">The 30 days before</string>
     <string name="stats_workouts_per_sport">Totals per sport</string>
     <string name="stats_range">%1$d to %2$d bpm</string>
@@ -51,7 +51,7 @@
     <string name="detail_open">Open the history</string>
     <string name="detail_prev">Earlier period</string>
     <string name="detail_next">Later period</string>
-    <string name="detail_from_to">%1$s to %2$s</string>
+    <string name="detail_from_to">%1$s bis %2$s</string>
     <string name="detail_kept_from">Stored from %1$s: earlier days are not kept on this phone.</string>
     <string name="detail_per_day">Per day</string>
     <string name="detail_period_empty">Nothing stored in this period.</string>

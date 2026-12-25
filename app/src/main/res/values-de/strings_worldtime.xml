@@ -7,8 +7,8 @@
     <string name="worldtime_home_follows">Follows the phone\'s time zone: %1$s</string>
     <string name="worldtime_cities">World cities</string>
     <string name="worldtime_slot">City %1$d</string>
-    <string name="worldtime_empty">Not set</string>
-    <string name="worldtime_waits">Waiting for the watch</string>
+    <string name="worldtime_empty">Nicht festgelegt</string>
+    <string name="worldtime_waits">Warte auf die Uhr</string>
     <string name="worldtime_cancel">Cancel the waiting change</string>
     <string name="worldtime_search">Search a city or offset (UTC+9)</string>
     <string name="worldtime_none_found">No city found</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="alarms_title">Alarme</string>
-    <string name="alarms_smart">Smart alarm</string>
+    <string name="alarms_smart">Smart-Alarm</string>
     <string name="alarms_hourly">Hourly signal</string>
     <string name="alarms_hourly_sub">A beep every hour on the hour</string>
     <string name="alarms_phone">Telefon</string>

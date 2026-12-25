@@ -17,7 +17,7 @@
     <string name="si_on">Ein</string>
     <string name="si_starts_off">Starts off</string>
     <string name="si_off">Aus</string>
-    <string name="si_skipped">Skipped</string>
+    <string name="si_skipped">Übersprungen</string>
     <string name="si_part_place">Place %1$d</string>
     <string name="si_part_settings">Watch settings %1$d</string>
     <string name="si_part_file">Part “%1$s”</string>

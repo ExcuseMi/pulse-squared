@@ -61,7 +61,7 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
-    <string name="range_text">%1$s to %2$s</string>
+    <string name="range_text">%1$s bis %2$s</string>
     <string name="minutes_add">Hinzufügen</string>
     <string name="minutes_other">Other</string>
     <string name="minutes_remove">Remove %1$s</string>
@@ -201,7 +201,7 @@
     <string name="measured_set_anyway">Set anyway</string>
     <string name="catalog_set_training_background_title">Training background</string>
     <string name="catalog_set_training_background_subtitle">How much you train</string>
-    <string name="catalog_opt_training_background_not_set">Not set</string>
+    <string name="catalog_opt_training_background_not_set">Nicht festgelegt</string>
     <string name="catalog_opt_training_background_occasional">Occasional</string>
     <string name="catalog_opt_training_background_regular">Regular</string>
     <string name="catalog_opt_training_background_frequent">Frequent</string>
@@ -262,8 +262,8 @@
     <string name="catalog_reason_shown_on_the_custom_face_pick_it_first">Shown on the Custom face; pick it first</string>
     <string name="catalog_cat_alarms_title">Alarme</string>
     <string name="catalog_cat_alarms_subtitle">Alarms and the smart alarm</string>
-    <string name="catalog_sec_alarms_smart_title">Smart alarm</string>
-    <string name="catalog_set_smart_alarm_title">Smart alarm</string>
+    <string name="catalog_sec_alarms_smart_title">Smart-Alarm</string>
+    <string name="catalog_set_smart_alarm_title">Smart-Alarm</string>
     <string name="catalog_set_smart_alarm_subtitle">Wakes you in light sleep before the time</string>
     <string name="catalog_set_smart_alarm_time_title">Zeit</string>
     <string name="catalog_set_smart_alarm_time_event_title">Smart alarm time</string>
@@ -271,7 +271,7 @@
     <string name="catalog_reason_the_smart_alarm_is_off">The smart alarm is off</string>
     <string name="catalog_set_smart_alarm_window_min_title">Smart alarm range</string>
     <string name="catalog_set_smart_alarm_window_min_subtitle">How early it may wake you</string>
-    <string name="catalog_set_smart_alarm_snooze_title">Snooze</string>
+    <string name="catalog_set_smart_alarm_snooze_title">Schlummern</string>
     <string name="catalog_set_smart_alarm_snooze_subtitle">Rings again after a few minutes</string>
     <string name="catalog_cat_notifications_title">Sound and vibration</string>
     <string name="catalog_cat_notifications_subtitle">How the watch alerts you</string>
@@ -367,10 +367,10 @@
         <item quantity="other">%1$d nights</item>
     </plurals>
     <plurals name="data_import_workouts">
-        <item quantity="one">%1$d workout</item>
+        <item quantity="one">%1$d Training</item>
         <item quantity="other">%1$d workouts</item>
     </plurals>
-    <string name="data_import_range">%1$s to %2$s</string>
+    <string name="data_import_range">%1$s bis %2$s</string>
     <string name="data_import_settings">%1$s and %2$s. Plugins are turned off after the import.</string>
     <plurals name="data_import_settings_count">
         <item quantity="one">%1$d setting</item>
@@ -399,7 +399,7 @@
     <string name="data_import_routines_sensitive">The routines hold message recipients (phone numbers, e-mail addresses, chat ids) or web links with keys. They come along so the steps keep working; share this file with care.</string>
     <string name="data_import_reenter">Enter again after the import: %1$s</string>
     <string name="data_merge">Merge</string>
-    <string name="data_replace">Replace</string>
+    <string name="data_replace">Ersetzen</string>
     <string name="pairing_unknown_error">unknown error</string>
     <string name="on">Ein</string>
     <string name="plugin_status_turned_off">"Turned off: "</string>
@@ -407,7 +407,7 @@
     <string name="plugin_status_needs_newer">Off: this app needs a newer plugin</string>
     <string name="plugin_beta">Beta</string>
     <string name="plugin_beta_line">Beta: this plug-in is still being tried out; its numbers may change.</string>
-    <string name="not_set">Not set</string>
+    <string name="not_set">Nicht festgelegt</string>
     <string name="data_import_unnamed">Unnamed watch (ends %1$s)</string>
     <string name="data_import_modes_note">Merge: keep what is here and add the file. Replace: delete what is here first.</string>
     <string name="load_reading">Reading from the watch…</string>

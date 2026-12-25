@@ -19,7 +19,7 @@
     <string name="testnotif_why_held">the watch did not take it in time</string>
     <string name="testnotif_why_write">the write to the watch failed</string>
     <string name="testnotif_why_empty">nothing to send</string>
-    <string name="testnotif_why_error">an error in the app</string>
+    <string name="testnotif_why_error">ein Fehler in der App</string>
     <string name="testnotif_not_connected">Keine Uhr verbunden</string>
     <string name="testnotif_not_supported">This watch can\'t show notifications from the phone</string>
     <string name="testnotif_note">Sent to the watch like a notification from your phone. A long text is shortened on the watch.</string>

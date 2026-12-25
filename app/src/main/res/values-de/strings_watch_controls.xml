@@ -3,7 +3,7 @@
     <string name="wc_title">Watch controls</string>
     <string name="wc_not_connected">Connect the watch to use these controls</string>
     <string name="wc_alarm_none">No alarm set</string>
-    <string name="wc_alarm_wake">Wake-up alarm</string>
+    <string name="wc_alarm_wake">Weckalarm</string>
     <string name="wc_alarm_watch">Alarm on the watch</string>
     <string name="wc_search_sub">Quick controls for the watch, from the top bar</string>
     <string name="wc_skip_today">Skip today</string>
@@ -32,7 +32,7 @@
     <string name="wc_tile_sync">Synchronisieren</string>
     <string name="wc_until">Until %1$s</string>
     <string name="wc_alarm_none_short">Keine</string>
-    <string name="wc_skipped_short">Skipped</string>
+    <string name="wc_skipped_short">Übersprungen</string>
     <string name="wc_sending">Sending</string>
     <string name="wc_timer_other">Other</string>
     <string name="wc_all_alarms">All alarms</string>

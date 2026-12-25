@@ -31,9 +31,9 @@
     <string name="wakealarm_oneoff_remove">Remove %1$s</string>
     <string name="wakealarm_all_alarms">All alarms</string>
     <string name="wakealarm_phone_title">When the phone rings</string>
-    <string name="wakealarm_phone_note">Only for Watch, then phone, when the watch did not wake you.</string>
+    <string name="wakealarm_phone_note">Nur bei „Uhr, dann Telefon“, wenn die Uhr dich nicht geweckt hat.</string>
     <string name="wakealarm_device_sub">Watch wakes you, phone as backup</string>
-    <string name="wakealarm_managed_note">While a wake-up alarm is on, it sets the smart alarm and one alarm below as a backup.</string>
+    <string name="wakealarm_managed_note">Während ein Weckalarm aktiv ist, stellt es den Smart-Alarm und unten einen Alarm als Backup ein.</string>
     <plurals name="freedays_alarms_n">
         <item quantity="one">%1$d wake-up alarm follows them</item>
         <item quantity="other">%1$d wake-up alarms follow them</item>
@@ -41,7 +41,7 @@
 
     <!-- The edit sheet -->
     <string name="wakealarm_new">New wake-up alarm</string>
-    <string name="wakealarm_edit">Wake-up alarm</string>
+    <string name="wakealarm_edit">Weckalarm</string>
     <string name="wakealarm_q_when">When</string>
     <string name="wakealarm_q_free">Days off</string>
     <string name="wakealarm_q_how">How it wakes you</string>
@@ -75,9 +75,9 @@
     <string name="wakealarm_delete">Alarm löschen</string>
     <string name="wakealarm_deleted">Alarm deleted</string>
     <string name="wakealarm_says_off">Off: it does not ring.</string>
-    <string name="wakealarm_says_watch">%1$s: the watch wakes you between %2$s and %3$s, then buzzes until you stop it.</string>
-    <string name="wakealarm_says_phone">%1$s: the watch wakes you between %2$s and %3$s. If you sleep through it, the phone rings loud at %4$s.</string>
-    <string name="wakealarm_says_phone_heavy">%1$s: the watch wakes you between %2$s and %3$s. If you sleep through it, the phone rings loud at %4$s and stops only when you do the stop task.</string>
+    <string name="wakealarm_says_watch">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s und vibriert dann, bis du sie stoppst.</string>
+    <string name="wakealarm_says_phone">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s. Wenn du verschläfst, klingelt das Telefon um %4$s laut.</string>
+    <string name="wakealarm_says_phone_heavy">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s. Wenn du verschläfst, klingelt das Telefon um %4$s laut und stoppt erst, wenn du die Stopp-Aufgabe erledigst.</string>
 
     <!-- While it wakes you -->
     <string name="wakeup_buzz_title">Wake-up %1$s</string>
@@ -86,8 +86,8 @@
     <string name="wakeup_stop">Stopp</string>
     <string name="wakeup_buzz_again">No answer in time, so the alarm started again.</string>
     <string name="wakeup_buzz_stop_again">Stop only ends this buzz: the awake check goes on. I\'m awake ends it.</string>
-    <string name="wakeup_quiet_early_phone">The watch wakes you by %1$s. If you sleep through it, the phone rings at %2$s.</string>
-    <string name="wakeup_watch_edited_smart">Smart alarm changed on the watch: kept until the next wake-up changes it</string>
+    <string name="wakeup_quiet_early_phone">Die Uhr weckt dich bis %1$s. Wenn du verschläfst, klingelt das Telefon um %2$s.</string>
+    <string name="wakeup_watch_edited_smart">Smart-Alarm auf der Uhr geändert: bleibt bis zur nächsten Weckänderung erhalten</string>
     <string name="wakeup_watch_edited_slot">The watch\'s backup alarm was changed: kept until the next wake-up changes it</string>
 
     <string name="wakealarm_holiday_row">Urlaub</string>
@@ -95,15 +95,15 @@
     <string name="wakealarm_last">Last: %1$s</string>
     <string name="wakealarm_week_none">This week: no sign of getting up</string>
     <plurals name="wakealarm_week">
-        <item quantity="one">This week: on average %1$d min after the alarm</item>
-        <item quantity="other">This week: on average %1$d min after the alarm</item>
+        <item quantity="one">Diese Woche: im Durchschnitt %1$d Min. nach dem Alarm</item>
+        <item quantity="other">Diese Woche: im Durchschnitt %1$d Min. nach dem Alarm</item>
     </plurals>
     <string name="wakealarm_hr_always">Sees you wake from your heart rate and steps</string>
     <string name="wakealarm_hr_sensor_steps">Steps only (Heart rate sensor: %1$s)</string>
     <string name="wakeup_locked_title">Wake-up %1$s</string>
-    <string name="wakeup_locked_text">The phone restarted and is still locked: the alarm rings without its stop task. Unlock to go on with the full alarm.</string>
+    <string name="wakeup_locked_text">Das Telefon wurde neu gestartet und ist noch gesperrt: Der Alarm klingelt ohne Stopp-Aufgabe. Entsperre es, um mit dem vollständigen Alarm fortzufahren.</string>
     <string name="wakeup_late_title">Wake-up alarm may be late</string>
-    <string name="wakeup_late_text">Android does not allow exact alarms for Pulse Squared. Tap to allow Alarms and reminders.</string>
+    <string name="wakeup_late_text">Android erlaubt keine exakten Alarme für Pulse Squared. Tippe, um „Alarme und Erinnerungen“ zu erlauben.</string>
     <!-- The edit sheet's first sentence: what the alarm does, from its settings -->
     <string name="wakealarm_sum_time">Wakes you at %1$s %2$s</string>
     <string name="wakealarm_sum_appt">Wakes you %1$s before your first appointment %2$s</string>

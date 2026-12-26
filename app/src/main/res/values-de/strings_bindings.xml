@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Automations: triggers and their actions (bindings). -->
+ <string name="bind_provider">Routinen</string>
+ <string name="bind_act_ring">Telefon klingeln lassen</string>
+ <string name="bind_act_buzz">Uhr vibrieren lassen</string>
+ <string name="bind_act_setting">Uhreinstellungen festlegen</string>
+ <string name="bind_f_settings">Einstellungen</string>
+ <string name="bind_act_phone">Benachrichtigung auf dem Telefon anzeigen</string>
+ <string name="bind_f_title">Titel</string>
+ <string name="bind_f_text">Text</string>
+
+
+ <!-- A plugin's trigger: its name, then the plugin's name. -->
+
+ <string name="bind_on">Ein</string>
+ <string name="bind_remove">Diese Routine entfernen</string>
+ <string name="bind_result_what">Routine, %1$s: %2$s</string>
+
+ <!-- The When card of a binding. -->
+ <!-- The trigger picker: groups, entries that ask for a place, a condition or a calendar after. -->
+ <!-- A trigger with a minutes choice in the picker: "Rain starts within…". -->
+ <!-- A routine's "If" block: the words in bold at the start of its lines ("When rain starts / and you are not at home"). -->
+ <string name="bind_if_when">Wenn</string>
+ <string name="bind_if_and">und</string>
+ <string name="bind_if_or">oder</string>
+ <string name="bind_if_add">Bedingung</string>
+</resources>

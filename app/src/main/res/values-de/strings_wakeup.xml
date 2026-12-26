@@ -1,0 +1,152 @@
+<resources>
+ <string name="wakeup_title">Aufwachen</string>
+ <string name="wakeup_ringing_title">Weckalarm %1$s</string>
+ <string name="wakeup_ringing_text">Tippe, um den Alarm zu stoppen</string>
+ <string name="wakeup_still_in_bed">Noch im Bett?</string>
+ <string name="wakeup_still_in_bed_text">Kein Anzeichen, dass du 5 Minuten lang auf bist.</string>
+
+ <!-- The ringing screen -->
+ <string name="wakeup_proof_steps_do">Steh auf und geh mit deinem Telefon.</string>
+ <plurals name="wakeup_steps_progress">
+ <item quantity="one">%1$d von %2$d Schritt</item>
+ <item quantity="other">%1$d von %2$d Schritten</item>
+ </plurals>
+ <string name="wakeup_proof_upright_do">Steh auf und halte dein Telefon aufrecht und still.</string>
+ <string name="wakeup_upright_progress">%1$d von %2$d s</string>
+ <plurals name="wakeup_proof_watch_do">
+ <item quantity="one">Drücke einmal eine Taste auf der Uhr.</item>
+ <item quantity="other">Drücke %1$d-mal eine Taste auf der Uhr.</item>
+ </plurals>
+ <string name="wakeup_watch_progress">%1$d / %2$d</string>
+ <string name="wakeup_watch_lost">Die Uhr ist nicht verbunden. Beim nächsten Klingeln wird nach einer Rechenaufgabe gefragt.</string>
+ <string name="wakeup_sum">%1$d + %2$d = ?</string>
+ <string name="wakeup_answer">Antwort</string>
+ <string name="wakeup_check_answer">Prüfen</string>
+ <string name="wakeup_sum_wrong">Nicht richtig, versuche es erneut</string>
+ <plurals name="wakeup_snooze_left">
+ <item quantity="one">Schlummern %1$d Min. (%2$d weitere danach)</item>
+ <item quantity="other">Schlummern %1$d Min. (%2$d weitere danach)</item>
+ </plurals>
+ <string name="wakeup_snooze_last">Schlummern %1$d Min. (letztes Mal)</string>
+ <string name="wakeup_snooze_short">Schlummern</string>
+ <string name="wakeup_no_snooze">Keine Schlummerzeiten mehr übrig</string>
+
+ <!-- Notifications -->
+ <string name="wakeup_channel_ringing">Weckalarm</string>
+ <string name="wakeup_channel_quiet">Weckalarm-Zeitfenster und Wach-Check</string>
+ <string name="wakeup_channel_buzz">Wecken: Uhrvibration</string>
+ <string name="wakeup_channel_info">Weckalarm messages</string>
+ <string name="wakeup_channel_fallback">Weckalarm (Ersatzkanal)</string>
+ <string name="wakeup_quiet_early">Die Uhr weckt dich bis %1$s</string>
+ <string name="wakeup_quiet_checking">Es wird bis %1$s geprüft, ob du auf bist</string>
+ <string name="wakeup_capped_title">Weckalarm beendet</string>
+ <string name="wakeup_capped_text">Der Alarm von %1$s klingelte 10 Minuten lang ohne Antwort und wurde dann beendet.</string>
+ <string name="wakeup_missed_title">Weckalarm verpasst</string>
+ <string name="wakeup_missed_text">Der Alarm von %1$s hat nicht geklingelt: Das Telefon war ausgeschaltet oder zu lange im Ruhemodus.</string>
+
+ <!-- The Alarms page -->
+ <string name="wakeup_holiday">Urlaub</string>
+ <string name="wakeup_off">Aus</string>
+ <string name="wakeup_set_time">Zeit einstellen</string>
+ <string name="wakeup_sound">Ton</string>
+ <string name="wakeup_default_sound">Telefon-Weckton</string>
+ <string name="wakeup_sound_tones">Telefon-Wecktöne</string>
+ <string name="wakeup_sound_file">Datei auswählen</string>
+ <string name="wakeup_sound_folder">Ordner auswählen</string>
+ <string name="wakeup_folder_order">Reihenfolge</string>
+ <string name="wakeup_folder_random">Zufällig</string>
+ <string name="wakeup_folder_in_order">Der Reihe nach</string>
+ <plurals name="wakeup_sound_folder_songs">
+ <item quantity="one">%1$d Song</item>
+ <item quantity="other">%1$d Songs</item>
+ </plurals>
+ <string name="wakeup_test">Ton testen</string>
+ <string name="wakeup_test_stop">Stopp</string>
+ <string name="wakeup_test_sub">30 s mit Alarmlautstärke, ohne Einblenden</string>
+ <string name="wakeup_test_playing">Spielt %1$s</string>
+ <string name="wakeup_test_volume_zero">Alarmlautstärke ist 0: Der Test ist stumm, ein Weckalarm erhöht sie auf die Hälfte</string>
+ <string name="wakeup_test_folder_empty">Der Ordner enthält keine Songs: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_folder_gone">Der Ordner kann nicht gelesen werden: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_folder_not_allowed">Der Ordner ist nicht mehr erlaubt: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_failed">%1$s kann nicht abgespielt werden: Ein Telefonton wird abgespielt</string>
+ <string name="wakeup_test_nothing">Kein Ton kann abgespielt werden: Ein Weckalarm vibriert nur</string>
+ <string name="wakeup_fade">Volle Lautstärke nach</string>
+ <string name="wakeup_fade_sub">Nach dem Signal der Uhr ertönt der Alarm sofort mit voller Lautstärke</string>
+ <string name="wakeup_fade_now">Sofort</string>
+ <string name="wakeup_fade_seconds">%1$d s</string>
+ <string name="wakeup_phone_after">Telefon klingelt nach</string>
+ <string name="wakeup_phone_after_sub">Wie lange die Uhr zuerst vibriert</string>
+ <string name="wakeup_phone_never">Nie, nur die Uhr</string>
+ <string name="wakeup_proof">Zum Stoppen des Alarms</string>
+ <string name="wakeup_proof_steps">Gehen</string>
+ <string name="wakeup_proof_upright">Telefon aufrecht und still, 10 s</string>
+ <string name="wakeup_proof_sum">Eine Rechenaufgabe</string>
+ <string name="wakeup_proof_watch">Uhrtaste</string>
+ <plurals name="wakeup_proof_steps_value">
+ <item quantity="one">Geh %1$d Schritt</item>
+ <item quantity="other">Geh %1$d Schritte</item>
+ </plurals>
+ <plurals name="wakeup_proof_watch_value">
+ <item quantity="one">Einmal die Uhrtaste drücken</item>
+ <item quantity="other">Die Uhrtaste %1$d-mal drücken</item>
+ </plurals>
+ <string name="wakeup_proof_steps_missing">Körperliche Aktivität ist nicht erlaubt: Stattdessen fordert der Alarm eine Rechenaufgabe.</string>
+ <string name="wakeup_proof_watch_sub">Ohne verbundene Uhr fordert der Alarm eine Rechenaufgabe.</string>
+ <string name="wakeup_step_count">Benötigte Schritte</string>
+ <string name="wakeup_press_count">Benötigte Tastendrücke</string>
+ <string name="wakeup_snooze_count">Schlummern</string>
+ <string name="wakeup_snooze_none">Keine</string>
+ <plurals name="wakeup_snooze_value">
+ <item quantity="one">%1$d-mal, %2$d Min.</item>
+ <item quantity="other">%1$d-mal, %2$d Min.</item>
+ </plurals>
+ <string name="wakeup_history_line">Aufgestanden um %1$s (Alarm %2$s)</string>
+ <string name="wakeup_history_none">Kein Anzeichen des Aufstehens (Alarm %1$s)</string>
+
+ <!-- What Android must allow -->
+ <string name="wakeup_permissions">Für den Alarm erforderlich</string>
+ <string name="wakeup_permissions_note">Ohne diese Berechtigungen kann der Alarm zu spät, lautlos oder verborgen sein. Tippe auf eine Zeile, um das Problem zu beheben.</string>
+ <string name="wakeup_perm_ok">Erlaubt</string>
+ <string name="wakeup_perm_fix">Beheben</string>
+ <string name="wakeup_perm_exact">Alarme und Erinnerungen</string>
+ <string name="wakeup_perm_exact_why">Klingelt genau zur eingestellten Minute, auch wenn das Telefon im Ruhemodus ist</string>
+ <string name="wakeup_perm_fullscreen">Vollbild-Weckalarm</string>
+ <string name="wakeup_perm_fullscreen_why">Zeigt den Alarm über dem Sperrbildschirm an</string>
+ <string name="wakeup_perm_notifications">Benachrichtigungen</string>
+ <string name="wakeup_perm_notifications_why">Zeigt den Alarm und seine Nachrichten an</string>
+ <string name="wakeup_perm_activity">Körperliche Aktivität</string>
+ <string name="wakeup_perm_activity_why">Zählt deine Schritte, um zu prüfen, ob du aufgestanden bist</string>
+ <string name="wakeup_quiet_checking_watch">Du bist mit der Uhr aufgewacht, daher ertönt kein lauter Alarm. Es wird bis %1$s geprüft, ob du auf bist.</string>
+ <string name="wakeup_ringing_text_heavy">Kann nur mit dem Nachweis beendet werden, dass du aufgestanden bist</string>
+ <string name="wakeup_heavy">Tiefschläfer</string>
+ <string name="wakeup_heavy_on_sub">Volle Lautstärke, Vibration, Uhrvibration: stoppt erst, wenn du die Stopp-Aufgabe erledigst</string>
+ <string name="wakeup_heavy_off_sub">Aus: Wird nach 10 Minuten ohne Antwort beendet</string>
+ <string name="wakeup_once_off">Kein Alarm</string>
+ <string name="wakeup_once_title">Einmalig</string>
+ <string name="wakeup_once_add">Tag hinzufügen</string>
+ <string name="wakeup_turn_off_hold">Halte 5 s gedrückt, um den Alarm auszuschalten</string>
+ <string name="wakeup_awake_check">Wach-Check</string>
+ <string name="wakeup_awake_check_sub">Eine Stunde danach: fragt, ob du wach bist, und klingelt ohne Antwort erneut</string>
+ <string name="wakeup_also_when_up">Auch wenn du bereits auf bist</string>
+ <string name="wakeup_also_when_up_sub">Andernfalls wird dieser Alarm übersprungen, wenn du bereits aus dem Bett bist</string>
+ <string name="wakeup_up_in_window_title">Alarm von %1$s klingelt nicht</string>
+ <string name="wakeup_up_in_window_text">Du warst um %1$s auf, also vor dem Alarm.</string>
+ <string name="wakeup_back_on_text">Er klingelt wie eingestellt.</string>
+ <string name="wakeup_skip_line">Alarm von %1$s übersprungen: Du warst um %2$s auf</string>
+ <string name="wakeup_back_on_line">Alarm von %1$s wieder aktiv: um %2$s wieder eingeschlafen</string>
+ <string name="wakeup_awake_ask">Bist du wach?</string>
+ <string name="wakeup_awake_ask_text">Es gibt seit 5 Minuten kein Anzeichen, dass du auf bist. Ohne Antwort startet der Alarm um %1$s erneut.</string>
+ <string name="wakeup_awake_yes">Ich bin wach</string>
+ <string name="wakeup_awake_no_more">Heute Morgen nicht erneut fragen</string>
+ <string name="wakeup_quiet_awake">Wach-Check bis %1$s: fragt, ob du wach bist, wenn kein Anzeichen dafür kommt, dass du auf bist</string>
+
+ <!-- On the watch while it buzzes: what it is and what to do (the watch may show only the title) -->
+ <string name="wakeup_watch_title_alarm">Weckalarm %1$s: Auf deinem Telefon stoppen</string>
+ <string name="wakeup_watch_title_alarm_short">Weckalarm: Auf deinem Telefon stoppen</string>
+ <string name="wakeup_watch_text_alarm">Zeit zum Aufstehen. Stoppe den Alarm auf deinem Telefon.</string>
+ <string name="wakeup_watch_title_ask">Bist du wach? Antworte auf deinem Telefon</string>
+ <string name="wakeup_watch_text_ask">Kein Anzeichen, dass du auf bist. Antworte auf deinem Telefon.</string>
+ <string name="wakeup_watch_text_again">Keine rechtzeitige Antwort, deshalb hat der Alarm erneut gestartet. Antworte auf deinem Telefon.</string>
+ <string name="wakeup_watch_text_loud">Das Telefon klingelt. Erledige die Stopp-Aufgabe auf deinem Telefon.</string>
+ <string name="wakeup_watch_title_still">Noch im Bett? Auf deinem Telefon stoppen</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Search: the icon in the top bar of every tab, the field on App settings and Notifications. It stays on the phone. -->
+ <string name="sr_title">Suchen</string>
+ <string name="sr_field">Suchen</string>
+ <string name="sr_hint">Einstellungen, Benachrichtigungen, Routinen, Plugins und Orte. Auch Suchbegriffe wie Vibration, DND und Wochenende.</string>
+ <string name="sr_none">Nichts gefunden für %1$s</string>
+ <string name="sr_on_watch">%1$s (%2$s)</string>
+ <string name="sr_condition_sub">Bedingung unter „Nur wenn“</string>
+ <string name="sr_routine_sets">Legt %1$s fest</string>
+</resources>

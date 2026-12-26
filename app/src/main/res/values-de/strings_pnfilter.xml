@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Which notifications of one chosen phone app a routine passes on: people, group chats, words and types. Kept on the app's chip. -->
+ <string name="pnf_title">Welche Benachrichtigungen von %1$s</string>
+ <string name="pnf_from">Von</string>
+ <string name="pnf_everyone">Alle</string>
+ <string name="pnf_everyone_sub">Füge Personen hinzu, um nur deren Benachrichtigungen zu erhalten.</string>
+ <string name="pnf_add_person">Person hinzufügen</string>
+ <string name="pnf_groups">Gruppenchats</string>
+ <string name="pnf_groups_all">Alle Chats</string>
+ <string name="pnf_groups_direct">Nur Direktnachrichten</string>
+ <string name="pnf_groups_named">Direktnachrichten und diese Gruppen</string>
+ <string name="pnf_add_group">Gruppe hinzufügen</string>
+ <string name="pnf_groups_note">Nachrichten aller Mitglieder einer ausgewählten Gruppe werden durchgelassen.</string>
+ <string name="pnf_words">Wörter</string>
+ <string name="pnf_only_words">Nur wenn enthalten</string>
+ <string name="pnf_never_words">Nie, wenn enthalten</string>
+ <string name="pnf_any_text">Beliebiger Text</string>
+ <string name="pnf_no_words">Keine Wörter</string>
+ <string name="pnf_words_hint">Wörter, durch Kommas getrennt</string>
+ <string name="pnf_words_note">Eines dieser Wörter im Titel oder Text. Groß- und Kleinschreibung werden nicht unterschieden.</string>
+ <string name="pnf_name">Name</string>
+ <string name="pnf_recent">Kürzlich gesehen</string>
+ <string name="pnf_no_recent">In den Benachrichtigungen dieser App wurden noch keine Namen gesehen. Gib den Namen so ein, wie er in der Benachrichtigung erscheint.</string>
+ <string name="pnf_add">Hinzufügen</string>
+ <string name="pnf_remove">%1$s entfernen</string>
+ <string name="pnf_types">Benachrichtigungstypen</string>
+ <string name="pnf_types_waiting">Wird angezeigt, sobald eine Benachrichtigung dieser App eingegangen ist.</string>
+ <string name="pnf_type_on">Weitergeleitet</string>
+ <string name="pnf_type_off">Bleibt auf dem Telefon</string>
+ <string name="pnf_remove_app">Diese App entfernen</string>
+ <string name="pnf_add_app">App hinzufügen</string>
+ <string name="pnf_filtered">%1$s, gefiltert</string>
+</resources>

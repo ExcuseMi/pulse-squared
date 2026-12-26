@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- ntfy (providers/builtin/ntfy): subscriptions as sources. -->
+ <string name="ntfy_add">Abonnement hinzufügen</string>
+ <string name="ntfy_server">Server</string>
+ <string name="ntfy_server_invalid">Eine HTTPS-Adresse wie https://ntfy.sh</string>
+ <string name="ntfy_signin">Anmeldung</string>
+ <string name="ntfy_signin_none">Keine (öffentliches Thema)</string>
+ <string name="ntfy_signin_token">Zugriffstoken</string>
+ <string name="ntfy_signin_user">Benutzername und Passwort</string>
+ <string name="ntfy_token">Zugriffstoken</string>
+ <string name="ntfy_user">Benutzername</string>
+ <string name="ntfy_password">Passwort</string>
+ <string name="ntfy_secret_set">Festlegen</string>
+ <string name="ntfy_find">Meine Themen suchen</string>
+ <string name="ntfy_topics">Themen</string>
+ <string name="ntfy_topics_note">Jedes ausgewählte Thema erzeugt eine eigene Benachrichtigung mit eigenen Bedingungen und eigenem Anzeigeort.</string>
+ <string name="ntfy_topics_found">Aus deinem Konto auf diesem Server: die Themen, die du in ntfy abonniert oder reserviert hast.</string>
+ <string name="ntfy_topics_none">Dein Konto hat auf diesem Server noch keine Themen: Gib unten eines ein.</string>
+ <string name="ntfy_topics_unavailable">Dieser Server stellt keine Themenliste bereit (keine Anmeldung oder ältere Serverversion): Gib das Thema ein.</string>
+ <string name="ntfy_topics_refused">Der Server hat die Anmeldung abgelehnt (HTTP %1$d): Überprüfe das Token oder den Benutzernamen und das Passwort.</string>
+ <string name="ntfy_reserved">Reserviert</string>
+ <string name="ntfy_other">Anderes Thema …</string>
+ <string name="ntfy_topic">Thema</string>
+ <string name="ntfy_topic_invalid">Nur Buchstaben, Ziffern, - und _, höchstens 64 Zeichen</string>
+ <string name="ntfy_instant">Sofort bei bestehender Verbindung</string>
+ <string name="ntfy_instant_sub">Wird fortlaufend abgerufen, solange die App mit der Uhr verbunden ist, sonst alle 15 Minuten.</string>
+ <string name="ntfy_save">Hinzufügen</string>
+ <string name="ntfy_http_blocked">Dieser Server verwendet HTTP, das von Android blockiert wird. Entferne ihn und füge ihn erneut mit HTTPS hinzu.</string>
+ <string name="ntfy_secrets_note">Tokens und Passwörter bleiben auf diesem Telefon und werden nicht in Backups, Exporten oder Protokollen gespeichert.</string>
+ <string name="ntfy_remove">Abonnement entfernen</string>
+ <string name="ntfy_remove_q">Dieses Abonnement entfernen? Die Anmeldedaten werden von diesem Telefon gelöscht.</string>
+ <string name="ntfy_remove_ok">Entfernen</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- The screens of a workout on the watch: which ones it shows (0x58) and what measurement screens 1 to 3 show (0x4E). -->
+ <string name="workoutscreens_title">Anzeigen während eines Workouts</string>
+ <string name="workoutscreens_first">Immer zuerst</string>
+ <string name="workoutscreens_place">Als Nummer %1$d angezeigt</string>
+ <string name="workoutscreens_off">Nicht angezeigt</string>
+ <string name="workoutscreens_measurement_n">Wertebildschirm %1$d</string>
+ <string name="workoutscreens_current_time">Aktuelle Uhrzeit</string>
+ <string name="workoutscreens_heart_rate">Herzfrequenz</string>
+ <string name="workoutscreens_almanac">Sonnenauf- und -untergang</string>
+ <string name="workoutscreens_interval">Intervalltimer</string>
+ <string name="workoutscreens_main">Hauptwert</string>
+ <string name="workoutscreens_second">Zweiter Wert</string>
+ <string name="workoutscreens_not_read">Noch nicht ausgelesen. Verbinde die Uhr, um die Anzeigen für dieses Workout auszulesen.</string>
+ <string name="workoutscreens_list_not_read">Die Uhr hat nicht angegeben, welche Anzeigen sie zeigt. Ziehe zum erneuten Auslesen nach unten.</string>
+ <string name="workoutscreens_items_not_read">Die Uhr hat nicht angegeben, welche Werte auf den Wertebildschirmen erscheinen. Ziehe zum erneuten Auslesen nach unten.</string>
+ <string name="workoutscreens_cancel">Ausstehende Änderung abbrechen</string>
+ <string name="workoutscreens_kept">Die Uhr hat andere Anzeigen beibehalten: Das ist die aktuelle Einstellung.</string>
+ <string name="workoutscreens_not_checked">Das Ändern der Workout-Anzeigen wurde noch nicht auf einer Uhr überprüft.</string>
+</resources>

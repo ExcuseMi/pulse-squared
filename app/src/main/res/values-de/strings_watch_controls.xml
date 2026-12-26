@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="wc_title">Uhrsteuerung</string>
+ <string name="wc_not_connected">Verbinde die Uhr, um diese Steuerungen zu verwenden.</string>
+ <string name="wc_alarm_none">Kein Alarm eingestellt</string>
+ <string name="wc_alarm_wake">Weckalarm</string>
+ <string name="wc_alarm_watch">Alarm auf der Uhr</string>
+ <string name="wc_search_sub">Schnellsteuerung für die Uhr in der oberen Leiste</string>
+ <string name="wc_skip_today">Heute überspringen</string>
+ <string name="wc_skip_tomorrow">Morgen überspringen</string>
+ <string name="wc_skip_day">%1$s überspringen</string>
+ <string name="wc_skipped_today">Heute übersprungen</string>
+ <string name="wc_skipped_tomorrow">Morgen übersprungen</string>
+ <string name="wc_skipped_day">%1$s übersprungen</string>
+ <string name="wc_once_today">Andere Uhrzeit heute</string>
+ <string name="wc_once_tomorrow">Andere Uhrzeit morgen</string>
+ <string name="wc_once_day">Andere Uhrzeit am %1$s</string>
+ <string name="wc_pause_hour">1 Stunde</string>
+ <string name="wc_pause_morning">Bis morgen früh</string>
+ <string name="wc_paused_until">Pausiert bis %1$s</string>
+ <string name="wc_resume">Fortsetzen</string>
+ <string name="wc_test_buzz">Vibration testen</string>
+ <string name="wc_pause_search">Benachrichtigungen an die Uhr pausieren</string>
+ <string name="wc_skip_search">Weckalarm für morgen überspringen</string>
+ <string name="wc_in_sheet">In der Uhrsteuerung</string>
+ <string name="wc_tile_alarm">Alarm</string>
+ <string name="wc_tile_pause">Pause</string>
+ <string name="wc_tile_sound">Ton</string>
+ <string name="wc_tile_light">Automatisches Licht</string>
+ <string name="wc_tile_light_duration">Lichtdauer</string>
+ <string name="wc_tile_face">Zifferblatt</string>
+ <string name="wc_tile_sync">Synchronisieren</string>
+ <string name="wc_until">Bis %1$s</string>
+ <string name="wc_alarm_none_short">Keine</string>
+ <string name="wc_skipped_short">Übersprungen</string>
+ <string name="wc_sending">Wird gesendet</string>
+ <string name="wc_timer_other">Sonstiges</string>
+ <string name="wc_all_alarms">Alle Alarme</string>
+ <string name="wc_open_page">Zugehörige Seite öffnen</string>
+ <string name="wc_open_routine">Routine öffnen</string>
+ <string name="tile_expanded">Ausgeklappt</string>
+ <string name="tile_collapsed">Eingeklappt</string>
+</resources>

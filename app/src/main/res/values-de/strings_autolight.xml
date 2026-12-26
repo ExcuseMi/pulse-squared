@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="autolight_worn">Nur beim Tragen</string>
+ <string name="autolight_worn_about">Es ändert sich nichts, wenn die Uhr seit 2 Stunden weder Herzfrequenz noch Schritte gemeldet hat.</string>
+ <string name="autolight_line_on">Automatisches Licht an: Die Sonne ist untergegangen</string>
+ <string name="autolight_line_off">Automatisches Licht aus: Tageslicht</string>
+ <string name="autolight_line_off_asleep">Automatisches Licht aus: Schlaf</string>
+</resources>

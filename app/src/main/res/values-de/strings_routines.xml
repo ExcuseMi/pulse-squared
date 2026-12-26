@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- The Routines tab and the pages around it. -->
+ <string name="rt_tab">Routinen</string>
+ <string name="rt_title">Routinen</string>
+ <string name="rt_for_this_watch">Alles Folgende gilt für diese Uhr</string>
+ <string name="rt_group_reaches">Nachrichten an die Uhr</string>
+ <string name="rt_group_uses">Orte und Verbindungen</string>
+ <string name="rt_notifications">Benachrichtigungen</string>
+ <string name="rt_my_routines">Meine Routinen</string>
+ <string name="rt_routines_none">Wenn dies passiert, dann das</string>
+ <string name="rt_paused_night_short">Nachtruhe: Änderungen an Licht, Signal und Herzfrequenz werden bis zum Morgen zurückgestellt.</string>
+ <string name="rt_paused_night">Während der Schlafaufzeichnungszeit werden Änderungen an Licht, Signal und Herzfrequenz bis zum Morgen zurückgestellt. Sie werden an die Uhr gesendet, sobald der Schlaf der letzten Nacht ausgelesen wurde. Die Zeiten findest du auf der Seite „Schlaf“.</string>
+ <string name="rt_places">Orte und Telefon</string>
+ <string name="rt_connections">Verbindungen</string>
+ <string name="rt_connections_note">Dienste, mit denen die App kommuniziert. Jeder ist zunächst ausgeschaltet.</string>
+ <string name="rt_plugins">Plugins</string>
+ <plurals name="rt_on">
+ <item quantity="one">%d eingeschaltet</item>
+ <item quantity="other">%d eingeschaltet</item>
+ </plurals>
+ <plurals name="rt_plugins_waiting">
+ <item quantity="one">%d wartet auf deine Bestätigung</item>
+ <item quantity="other">%d warten auf deine Bestätigung</item>
+ </plurals>
+ <string name="rt_nothing_on">Noch nichts aktiviert</string>
+ <string name="rt_all_off">Alle ausgeschaltet</string>
+ <string name="rt_none_yet">Noch keine</string>
+ <string name="rt_slot_tide">Gezeitenhäfen</string>
+ <string name="rt_slot_cities">Weltstädte</string>
+ <string name="rt_slot_alarms">Alarme</string>
+ <string name="rt_slot_reminders">Erinnerungen</string>
+ <!-- The same, later in a list ("Watch face, tide ports"). -->
+ <string name="rt_slot_face_mid">Zifferblatt</string>
+ <string name="rt_slot_custom_item_mid">Element des benutzerdefinierten Zifferblatts</string>
+ <string name="rt_slot_tide_mid">Gezeitenhäfen</string>
+ <string name="rt_slot_cities_mid">Weltstädte</string>
+ <string name="rt_slot_alarms_mid">Alarme</string>
+ <string name="rt_slot_reminders_mid">Erinnerungen</string>
+
+ <!-- Notifications (the old Sources page). -->
+
+ <!-- The Watch tab and Watch settings. -->
+ <string name="rt_watch_settings">Uhr-Einstellungen</string>
+ <string name="rt_watch_settings_sub">Licht, Uhrzeit</string>
+ <string name="rt_watch_settings_sub_face">Licht, Zifferblatt, Uhrzeit</string>
+ <string name="rt_more_watch">Uhrzeit und Taste</string>
+
+ <!-- Workouts tab. -->
+ <string name="rt_zones_sub">Deine Zonen und maximale Herzfrequenz</string>
+
+ <!-- Today: the Tide card. -->
+ <string name="rt_tide_today">Heutige Gezeiten</string>
+ <string name="rt_tide_today_at">Heutige Gezeiten, %1$s</string>
+ <string name="rt_tide_high">Hoch</string>
+ <string name="rt_tide_low">Niedrig</string>
+ <string name="rt_tide_open">Öffnen, um die heutigen Gezeiten zu sehen</string>
+
+ <!-- App settings. -->
+ <string name="rt_about_updates">Info und Updates</string>
+ <string name="rt_export">Exportieren</string>
+ <string name="rt_export_sub">Verlauf oder Workouts als CSV oder JSON</string>
+ <string name="rt_export_history_csv">Verlauf (CSV)</string>
+ <string name="rt_export_history_json">Verlauf (JSON)</string>
+ <string name="rt_export_workouts_csv">Workouts (CSV)</string>
+ <string name="rt_export_workouts_json">Workouts (JSON)</string>
+ <string name="nr_next">Weiter</string>
+</resources>

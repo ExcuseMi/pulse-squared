@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- The watch battery: the top bar's indicator, the Device card, the low card on Today and its notification. -->
+ <string name="battery_watch_line">Uhr-Akku %1$s</string>
+ <string name="battery_percent" translatable="false">%1$d%%</string>
+ <string name="battery_level_life" translatable="false">%1$s · %2$s</string>
+ <plurals name="battery_about_days">
+ <item quantity="one">etwa %1$d Tag</item>
+ <item quantity="other">etwa %1$d Tage</item>
+ </plurals>
+ <string name="battery_more_than_a_week">mehr als eine Woche</string>
+ <string name="battery_charging">wird geladen</string>
+ <string name="battery_open_device">Tab „Uhr“ öffnen</string>
+ <string name="battery_chip_connected">Verbunden</string>
+ <string name="battery_chip_waiting">Wartet</string>
+ <string name="battery_chip_not_connected">Nicht verbunden</string>
+ <string name="battery_chip_seen">Zuletzt gesehen %1$s</string>
+ <string name="battery_chip_yesterday">gestern</string>
+ <plurals name="battery_left_days">
+ <item quantity="one">etwa %1$d Tag verbleibend</item>
+ <item quantity="other">etwa %1$d Tage verbleibend</item>
+ </plurals>
+ <string name="battery_charge">Lade deine Uhr: %1$s</string>
+ <string name="battery_charge_now">Lade deine Uhr jetzt</string>
+ <string name="battery_light_now">Lege deine Uhr ins Licht</string>
+ <string name="battery_charge_left">Lade deine Uhr: %1$s, %2$s</string>
+ <string name="battery_light">Lege deine Uhr ins Licht: %1$s</string>
+ <string name="battery_light_left">Lege deine Uhr ins Licht: %1$s, %2$s</string>
+ <string name="battery_light_note">Sie lädt sich durch Licht auf: ein paar Stunden am Fenster oder draußen genügen.</string>
+ <string name="battery_charge_note">Lade sie bald auf: Die Uhr stellt die Messungen ein, wenn der Akku leer ist.</string>
+ <string name="channel_watch_battery">Uhr-Akku</string>
+ <string name="channel_watch_battery_desc">Einmal pro Ladevorgang, wenn der Akku der Uhr schwach wird</string>
+ <!-- The Battery page: the level over time, the way to empty and the notification's switch. -->
+ <string name="battery_page_title">Akku</string>
+ <string name="battery_open_page">Akkuseite öffnen</string>
+ <string name="battery_last_reading">Letzter Messwert</string>
+ <string name="battery_over_time">Im Zeitverlauf</string>
+ <plurals name="battery_range_days">
+ <item quantity="one">%1$d Tag</item>
+ <item quantity="other">%1$d Tage</item>
+ </plurals>
+ <string name="battery_legend_level">Ladestand</string>
+ <string name="battery_empty_around">voraussichtlich leer um %1$s</string>
+ <plurals name="battery_basis">
+ <item quantity="one">Basierend auf dem letzten Tag</item>
+ <item quantity="other">Basierend auf den letzten %1$d Tagen</item>
+ </plurals>
+ <plurals name="battery_basis_without_charging">
+ <item quantity="one">Basierend auf dem letzten Tag, ohne die Ladezeit</item>
+ <item quantity="other">Basierend auf den letzten %1$d Tagen, ohne die Tage mit Ladevorgang</item>
+ </plurals>
+ <string name="battery_no_readings">Noch nicht genügend Messwerte. Das Diagramm füllt sich, sobald die Uhr synchronisiert.</string>
+ <string name="battery_notification">Benachrichtigung</string>
+ <string name="battery_soon_title">Bei fast leerem Akku benachrichtigen</string>
+ <string name="battery_soon_sub">Einmal pro Ladevorgang, wenn weniger als 2 Tage verbleiben</string>
+ <!-- The Battery page: the drain per day, kept for every day. -->
+ <string name="battery_drain_title">Verbrauch pro Tag</string>
+ <string name="battery_percent_about">ca. %1$d%%</string>
+ <string name="battery_drain_about">ca. %1$d%%</string>
+ <string name="battery_drain_under_one">unter 1%%</string>
+ <string name="battery_drain_line">%1$s pro Tag</string>
+ <string name="battery_drain_up">%1$s pro Tag, mehr als %2$s im letzten Monat</string>
+ <string name="battery_drain_down">%1$s pro Tag, weniger als %2$s im letzten Monat</string>
+ <string name="battery_drain_same">%1$s pro Tag, etwa gleich viel wie im letzten Monat</string>
+ <string name="battery_drain_none">Noch kein Verbrauch gemessen. Die Anzeige erscheint, sobald der Akkustand gesunken ist.</string>
+ <string name="battery_drain_note">Gestrichelte Linie: Durchschnitt. Laden zählt nicht als Verbrauch.</string>
+ <string name="battery_drain_note_weekly">Ein Balken pro Woche. Gestrichelte Linie: Durchschnitt. Laden zählt nicht als Verbrauch.</string>
+ <!-- The Battery page of a watch that light keeps charged: the level, no drain. -->
+ <string name="battery_solar_steady">Durch Licht geladen gehalten</string>
+ <string name="battery_solar_down">Niedriger als üblich: etwas Licht tut gut</string>
+ <string name="battery_solar_down_cable">Niedriger als üblich: etwas Licht oder ans Ladegerät</string>
+ <string name="battery_solar_low">Niedrig: etwas Licht tut gut</string>
+ <string name="battery_solar_low_cable">Niedrig: ans Ladegerät oder ins Licht</string>
+ <string name="battery_solar_note">Licht hält diese Uhr geladen. Der Ladestand richtet sich daher nach dem Lichteinfall, nicht nach der Nutzung. Verbrauch und verbleibende Tage werden nicht angezeigt.</string>
+ <string name="battery_solar_note_cable">Licht lädt diese Uhr zwischen den Ladevorgängen nach. Der Ladestand richtet sich daher sowohl nach dem Licht als auch nach der Nutzung. Verbrauch und verbleibende Tage werden nicht angezeigt.</string>
+ <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
+ <string name="battery_temperature_title">Uhrtemperatur</string>
+ <plurals name="battery_temperature_last_hours">
+ <item quantity="one">Letzte %1$d Stunde</item>
+ <item quantity="other">Letzte %1$d Stunden</item>
+ </plurals>
+ <plurals name="battery_temperature_last_days">
+ <item quantity="one">Letzter %1$d Tag</item>
+ <item quantity="other">Letzte %1$d Tage</item>
+ </plurals>
+ <string name="battery_temperature_since">Seit %1$s</string>
+ <plurals name="battery_range_hours">
+ <item quantity="one">%1$d Stunde</item>
+ <item quantity="other">%1$d Stunden</item>
+ </plurals>
+ <string name="battery_temperature_legend_mean">Tagesdurchschnitt</string>
+ <string name="battery_temperature_legend_range">Niedrigster bis höchster Wert</string>
+ <string name="battery_temperature_low">Niedrigster</string>
+ <string name="battery_temperature_high">Höchster</string>
+ <string name="battery_temperature_none">Noch nicht genügend Messwerte. Das Diagramm füllt sich, sobald die Uhr synchronisiert.</string>
+ <string name="battery_temperature_note">Vom eigenen Sensor der Uhr gemessen und durch dein Handgelenk erwärmt; nicht die Umgebungstemperatur. In ganzen Grad.</string>
+ <!-- The H5600 family's own battery scale, as the watch shows it (CHG, LOW, 1 to 4 bars, HIGH). -->
+ <string name="battery_step_high">Hoch</string>
+ <plurals name="battery_step_bars">
+ <item quantity="one">%1$d Balken</item>
+ <item quantity="other">%1$d Balken</item>
+ </plurals>
+ <string name="battery_step_low">Niedrig</string>
+ <string name="battery_step_charging">Lädt</string>
+ <string name="battery_soon_sub_level">Einmal pro Ladevorgang, wenn die Uhr einen Balken oder „Niedrig“ anzeigt</string>
+</resources>

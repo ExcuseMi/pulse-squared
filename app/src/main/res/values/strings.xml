@@ -89,6 +89,7 @@
     <string name="language_automatic">Automatic</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_dutch" translatable="false">Nederlands</string>
+    <string name="language_german" translatable="false">Deutsch</string>
     <string name="phone_notifications">Apps that notify the watch</string>
     <string name="background_health_read">Background sync</string>
     <string name="background_read_off_note">Off. The watch syncs when it connects for the first time and when you refresh.</string>

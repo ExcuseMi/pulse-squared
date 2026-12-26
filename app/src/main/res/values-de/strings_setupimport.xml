@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <!-- Import of routines, places and watch settings from a file or link (docs/IMPORT.md). -->
+ <string name="si_title">Importieren</string>
+ <string name="si_intro">Wähle aus, was übernommen werden soll. Es ändert sich nichts, bis du auf „Anwenden“ tippst.</string>
+ <string name="si_from">Von: %1$s</string>
+ <string name="si_changes">Änderungen</string>
+ <string name="si_new_routine">Neue Routine: %1$s</string>
+ <string name="si_unmatched">Hier nicht gefunden. Wähle die Routine nach dem Import aus: %1$s</string>
+ <string name="si_change">Änderung: %1$s</string>
+ <string name="si_new_place">Neuer Ort: %1$s</string>
+ <string name="si_change_place">Ort ändern: %1$s</string>
+ <string name="si_new_home">Neu: Zuhause</string>
+ <string name="si_change_home">Ändere Zuhause</string>
+ <string name="si_line_place">%1$d m um %2$s, %3$s</string>
+ <string name="si_line_sets">Legt fest: %1$s</string>
+ <string name="si_on">Ein</string>
+ <string name="si_starts_off">Beginnt ausgeschaltet</string>
+ <string name="si_off">Aus</string>
+ <string name="si_skipped">Übersprungen</string>
+ <string name="si_part_place">Ort %1$d</string>
+ <string name="si_part_settings">Uhreinstellungen %1$d</string>
+ <string name="si_part_file">Abschnitt „%1$s“</string>
+ <string name="si_part_named">%1$s „%2$s“</string>
+ <string name="si_why_unknown_part">Ein Abschnitt, den diese App nicht kennt</string>
+ <string name="si_why_not_object">Nicht als Objekt gespeichert</string>
+ <string name="si_why_no_name">Kein Name vorhanden</string>
+ <string name="si_why_bad_value">Ein Wert ist ungültig: %1$s</string>
+ <string name="si_why_missing">Es fehlt etwas: %1$s</string>
+ <string name="si_why_duplicate">Doppelt in der Datei: %1$s</string>
+ <string name="si_why_unknown_place">Kein Ort namens %1$s</string>
+ <string name="si_why_unknown_condition">Unbekannte Bedingung: %1$s</string>
+ <string name="si_why_condition_not_here">Hier nicht verfügbar: %1$s</string>
+ <string name="si_why_unknown_setting">Unbekannte Uhreinstellung: %1$s</string>
+ <string name="si_why_setting_taken">Diese Einstellung wird bereits von einer anderen Routine festgelegt: %1$s</string>
+ <string name="si_why_no_watch">Noch keine Uhr gekoppelt</string>
+ <string name="si_nothing">Nichts zu ändern: Alles ist bereits festgelegt oder wurde übersprungen.</string>
+ <string name="si_apply">Anwenden</string>
+ <string name="si_rej_not_json">Dies ist weder eine Importdatei noch ein Importlink.</string>
+ <string name="si_rej_not_ours">Diese Datei wurde nicht für diese App erstellt.</string>
+ <string name="si_rej_newer">Diese Datei benötigt eine neuere App-Version (Format %1$s).</string>
+ <string name="si_rej_too_big">Diese Datei ist zu groß für den Import.</string>
+ <plurals name="si_done">
+ <item quantity="one">%d Änderung angewendet</item>
+ <item quantity="other">%d Änderungen angewendet</item>
+ </plurals>
+ <string name="si_undo">Rückgängig</string>
+ <string name="si_undone">Import rückgängig gemacht</string>
+ <string name="si_failed">Import fehlgeschlagen, nichts geändert (%1$s)</string>
+ <string name="si_row">Routinen importieren</string>
+ <string name="si_row_line">Aus einer Datei oder der Zwischenablage</string>
+ <string name="si_copy_link">Hilfelink kopieren</string>
+ <string name="si_copied">Link kopiert</string>
+ <string name="si_open_file">Datei öffnen</string>
+ <string name="si_paste">Aus Zwischenablage einfügen</string>
+ <string name="si_clipboard_empty">Die Zwischenablage enthält keine Importdatei und keinen Importlink.</string>
+ <string name="si_part_routine">Routine %1$d</string>
+ <string name="si_unnamed_routine">eine unbenannte Routine</string>
+</resources>

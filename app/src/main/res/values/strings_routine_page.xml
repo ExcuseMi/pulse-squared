@@ -194,9 +194,9 @@
     <string name="rt_sg_calls">Phone calls on the watch</string>
     <string name="rt_sg_calls_about">See who calls while the phone rings, not while you sleep</string>
     <string name="rt_sg_battery">Watch battery low</string>
-    <string name="rt_sg_battery_about">A message when the watch battery runs low</string>
+    <string name="rt_sg_battery_about">A message at 1 bar: at Low the watch disconnects from the phone</string>
     <string name="rt_sg_battery_title">Watch battery low</string>
-    <string name="rt_sg_battery_text">Charge it soon</string>
+    <string name="rt_sg_battery_text">Charge it: at Low it disconnects</string>
     <string name="rt_sg_ntfy">ntfy messages</string>
     <string name="rt_sg_ntfy_about">Messages of the topics you pick, not while you sleep</string>
     <string name="rt_sg_ntfy_urgent">Urgent ntfy messages</string>

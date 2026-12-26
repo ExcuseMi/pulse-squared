@@ -32,6 +32,16 @@ object LinkHealth {
         else Status.NotConnected(open?.downMs)
     }
 
+    /**
+     * Whether the link is really down, not in one of the family's short drops: not connected, or still being got back
+     * after [COUNTS_MS] (a kept watch stays "Reconnecting" for as long as it is away, an empty one for hours).
+     */
+    fun reallyDown(status: Status, now: Long): Boolean = when (status) {
+        Status.Connected -> false
+        is Status.NotConnected -> true
+        is Status.Reconnecting -> status.sinceMs != null && now - status.sinceMs >= COUNTS_MS
+    }
+
     /** Today's counted outages: how many and the longest (an outage still running counts up to [now]). */
     data class Day(val count: Int, val longestMs: Long)
 

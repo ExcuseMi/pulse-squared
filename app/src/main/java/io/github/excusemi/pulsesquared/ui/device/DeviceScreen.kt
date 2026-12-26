@@ -321,6 +321,7 @@ fun DeviceContent(
                 Spacer(Modifier.width(if (narrow) 12.dp else 16.dp))
                 WatchHeaderText(ui, links.battery, Modifier.weight(1f))
             }
+            LinkBatteryNote(ui.connected, ui.batteryNow)
             if (!ui.connected) ui.lastSeen?.let { LastSeenRow(it) }
         } }, {
             SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, opens = true, onClick = links.watches, modifier = Modifier.testTag(SWITCH_WATCH_TAG).searchTarget("device/switch"))

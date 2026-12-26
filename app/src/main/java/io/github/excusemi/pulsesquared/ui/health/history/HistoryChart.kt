@@ -12,8 +12,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -26,7 +29,12 @@ data class ChartSeries(
     val color: Color,
     /** A dashed line: what is expected, not measured (the battery's way to empty). Lines only. */
     val dashed: Boolean = false,
+    /** A solid line coloured by its height instead of [color] (a battery's green, amber and red), from the bottom up. */
+    val tones: List<ChartTone> = emptyList(),
 )
+
+/** [color] for the values up to [upTo] (the last one: the rest). */
+data class ChartTone(val upTo: Float, val color: Color)
 
 enum class ChartKind { BARS, LINES }
 
@@ -45,8 +53,11 @@ data class ChartLevel(val value: Float, val label: String, val color: Color)
  */
 data class ChartBand(val low: List<Float?>, val high: List<Float?>, val color: Color)
 
-/** One range across the whole plot, [low] to [high], in a light tint [color] behind the lines: a normal range. */
-data class ChartRangeBand(val low: Float, val high: Float, val color: Color)
+/**
+ * One range across the whole plot, [low] to [high], in a light tint [color] behind the lines: a normal range. With
+ * [edge] it is a zone of its own: hatched, a line in that colour along its top and its [label] inside, at the left, in [labelColor] (else the axis text's).
+ */
+data class ChartRangeBand(val low: Float, val high: Float, val color: Color, val label: String? = null, val edge: Color? = null, val labelColor: Color? = null)
 
 /**
  * A point of a line chart picked out with a ring in [color] and a label above it (the day's highest and lowest heart
@@ -229,7 +240,22 @@ fun HistoryChart(
         if (scale == null) return@Canvas
         rangeBand?.takeIf { it.low.isFinite() && it.high.isFinite() }?.let { b ->
             val y0 = y(maxOf(b.low, b.high))
-            drawRect(b.color, Offset(left, y0), Size(plotW, (y(minOf(b.low, b.high)) - y0).coerceAtLeast(1f)))
+            val h = (y(minOf(b.low, b.high)) - y0).coerceAtLeast(1f)
+            drawRect(b.color, Offset(left, y0), Size(plotW, h))
+            if (b.edge != null) {
+                clipRect(left, y0, left + plotW, y0 + h) {
+                    var x = left - h
+                    while (x < left + plotW) {
+                        drawLine(b.color, Offset(x, y0 + h), Offset(x + h, y0), strokeWidth = 1.dp.toPx())
+                        x += 7.dp.toPx()
+                    }
+                }
+                drawLine(b.edge, Offset(left, y0), Offset(left + plotW, y0), strokeWidth = 1.5.dp.toPx())
+            }
+            b.label?.let {
+                val t = measurer.measure(it, if (b.labelColor != null) style.copy(color = b.labelColor) else style)
+                drawText(t, topLeft = Offset(left + 6.dp.toPx(), y0 + (h - t.size.height) / 2f))
+            }
         }
         fun drawLevel() = level?.takeIf { it.value.isFinite() }?.let { l ->
             val ly = y(l.value)
@@ -306,14 +332,17 @@ fun HistoryChart(
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
             }
             series.filter { !it.dashed }.forEach { ser ->
+                // Colours that must be told apart need a little more width than one colour.
+                val stroke = if (ser.tones.isEmpty()) 4f else 2.5.dp.toPx()
+                val brush = toneBrush(ser, base, base - plotH, ::y)
                 var prev: Offset? = null
                 var empty = 0
                 ser.values.forEachIndexed { i, v ->
                     if (v == null) { empty++; if (!joinGaps && empty > joinUpTo) prev = null; return@forEachIndexed }
                     empty = 0
                     val p = Offset(cx(i), y(v))
-                    prev?.let { drawLine(ser.color, it, p, strokeWidth = 4f, cap = StrokeCap.Round) }
-                    if (dots) drawCircle(ser.color, radius = 4f, center = p)
+                    prev?.let { drawLine(brush, it, p, strokeWidth = stroke, cap = StrokeCap.Round) }
+                    if (dots) drawCircle(brush, radius = 4f, center = p)
                     prev = p
                 }
             }
@@ -330,6 +359,20 @@ fun HistoryChart(
     }
     zoom?.let { ChartShowAll(it) }
     }
+}
+
+/** The ink of a line: its colour, or its tones as bands with hard edges from [bottom] up to [top]. */
+private fun toneBrush(s: ChartSeries, bottom: Float, top: Float, y: (Float) -> Float): Brush {
+    if (s.tones.size < 2) return SolidColor(s.tones.firstOrNull()?.color ?: s.color)
+    val stops = mutableListOf<Pair<Float, Color>>()
+    var from = 0f
+    s.tones.forEachIndexed { i, t ->
+        val to = if (i == s.tones.lastIndex) 1f else ((bottom - y(t.upTo)) / (bottom - top)).coerceIn(from, 1f)
+        stops += from to t.color
+        stops += to to t.color
+        from = to
+    }
+    return Brush.verticalGradient(*stops.toTypedArray(), startY = bottom, endY = top)
 }
 
 /** Whether the line under the chart about empty slots is shown: some slots have values and some have none. */

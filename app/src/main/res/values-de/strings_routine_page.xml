@@ -192,9 +192,9 @@
  <string name="rt_sg_calls">Telefonanrufe auf der Uhr</string>
  <string name="rt_sg_calls_about">Sieh, wer anruft, während das Telefon klingelt, nicht während du schläfst</string>
  <string name="rt_sg_battery">Uhrenakku schwach</string>
- <string name="rt_sg_battery_about">Eine Nachricht, wenn der Akku der Uhr schwach wird</string>
+ <string name="rt_sg_battery_about">Eine Nachricht bei 1 Balken: Bei „Niedrig“ trennt die Uhr die Verbindung zum Telefon</string>
  <string name="rt_sg_battery_title">Uhrenakku schwach</string>
- <string name="rt_sg_battery_text">Bald aufladen</string>
+ <string name="rt_sg_battery_text">Laden: bei Niedrig keine Verbindung</string>
  <string name="rt_sg_ntfy">ntfy-Nachrichten</string>
  <string name="rt_sg_ntfy_about">Nachrichten der ausgewählten Themen, nicht während du schläfst</string>
  <string name="rt_sg_ntfy_urgent">Dringende ntfy-Nachrichten</string>

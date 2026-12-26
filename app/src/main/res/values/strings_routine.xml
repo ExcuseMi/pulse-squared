@@ -56,7 +56,7 @@
     <string name="rt_t_health_s_rhr">your resting heart rate is higher than usual</string>
     <string name="rt_t_health_s_still">you take hardly a step for 2 hours during the day</string>
     <string name="rt_t_health_s_goal">you reach your step goal</string>
-    <string name="rt_t_health_s_battery">the watch battery reaches the red line</string>
+    <string name="rt_t_health_s_battery">the watch battery drops to 1 bar</string>
     <string name="rt_c_asleep_s">you\'re asleep or resting</string>
     <string name="rt_c_asleep_not">you\'re not asleep or resting</string>
     <string name="rt_c_asleep_l">You\'re asleep or resting</string>

@@ -25,6 +25,7 @@
     <string name="battery_light_left">Leg je horloge in het licht: %1$s, %2$s</string>
     <string name="battery_light_note">Het laadt op met licht: een paar uur bij een raam of buiten.</string>
     <string name="battery_charge_note">Laad het snel op: het horloge meet niets meer als de batterij leeg is.</string>
+    <string name="battery_charge_note_low">Bij Laag verbreekt het de verbinding met de telefoon: geen meldingen, geen synchronisatie.</string>
     <string name="channel_watch_battery">Horlogebatterij</string>
     <string name="channel_watch_battery_desc">Eén keer per lading, als de horlogebatterij bijna leeg is</string>
     <string name="battery_page_title">Batterij</string>
@@ -96,5 +97,9 @@
     </plurals>
     <string name="battery_step_low">Laag</string>
     <string name="battery_step_charging">Laadt op</string>
-    <string name="battery_soon_sub_level">Eén keer per lading, als het horloge 1 streepje of Laag toont</string>
+    <string name="battery_soon_sub_level">Eén keer per lading, bij 1 streepje of lager</string>
+    <!-- The Battery page of an H5600: the zone from Low down, where the watch drops off Bluetooth. -->
+    <string name="battery_no_bluetooth">Geen Bluetooth</string>
+    <string name="battery_no_bluetooth_note">Bij Laag verbreekt het horloge de verbinding met de telefoon: geen meldingen en geen synchronisatie tot het is opgeladen.</string>
+    <string name="battery_level_chart_spoken">Batterijniveau in de tijd, nu %1$s. De band bij Laag heet Geen Bluetooth: daar verbreekt het horloge de verbinding met de telefoon.</string>
 </resources>

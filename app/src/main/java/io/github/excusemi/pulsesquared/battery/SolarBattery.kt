@@ -30,6 +30,28 @@ object SolarBattery {
     fun lowMark(watchLow: Int?): Int = watchLow ?: BatteryLevel.LOW_AT
 
     /**
+     * Whether an H5600 (light and a cable) is kept charged by light, as far as its steps tell; when in doubt it is not.
+     * Over the last [MIN_SPAN_DAYS] days: read for that long, never High (light alone does not get it there), not lower
+     * now than at their start, its last change no fall, and no cable: a rise of two steps between two readings or
+     * within a day.
+     */
+    fun keptByLight(readings: List<BatteryReading>, nowMs: Long): Boolean {
+        val valid = readings.filter { it.percent in 1..100 && it.atMs <= nowMs }.sortedBy { it.atMs }.map { it.atMs to BatteryScale.step(it.percent) }
+        val from = nowMs - MIN_SPAN_DAYS * BatteryHistoryStore.DAY_MS
+        val start = valid.indexOfLast { it.first <= from }
+        if (start < 0) return false
+        val week = valid.drop(start)
+        val last = week.last().second
+        if (week.any { it.second == BatteryScale.HIGH } || last < week.first().second) return false
+        if (week.lastOrNull { it.second != last }?.let { it.second > last } == true) return false
+        return week.indices.none { i ->
+            (i + 1..week.lastIndex).any { j ->
+                week[j].second - week[i].second >= 2 && (j == i + 1 || week[j].first - week[i].first <= BatteryHistoryStore.DAY_MS)
+            }
+        }
+    }
+
+    /**
      * [SolarStatus.LOW] at or below [lowMark]. [SolarStatus.TRENDING_DOWN] when the readings of the last [TREND_DAYS]
      * days span at least [MIN_SPAN_DAYS] days, and both the last reading and the average of the last third of that
      * span are [DROP] points or more under the average of its first third (a watch that reports coarse steps and swings

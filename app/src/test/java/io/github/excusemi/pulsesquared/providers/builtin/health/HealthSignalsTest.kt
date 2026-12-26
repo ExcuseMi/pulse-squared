@@ -188,7 +188,18 @@ class HealthSignalsTest {
         val r = HealthSignals.check(snap(battery = battery(19, now, solar = true, low = 20)), HealthState())
         val sig = r.signals.single() as HealthSignal.BatteryLow
         assertTrue(sig.now.solarOnly)
-        assertEquals("19 %, red line 20 %, charged by light", r.decisions.single().why)
+        assertEquals("19 %, line 20 %, charged by light", r.decisions.single().why)
+    }
+
+    @Test fun anH5600TellsAtOneBarOncePerDischarge() {
+        var st = HealthState()
+        val why = mutableListOf<String>()
+        for ((i, p) in listOf(67, 50, 33, 50, 33, 17, 67, 50, 17).withIndex()) {
+            val r = HealthSignals.check(snap(battery = BatteryNow("w1", p, now - 100_000L + i, family = FamilyBattery(listOf("usb", "solar"), 17), steps = true)), st)
+            why += r.decisions.map { it.why }
+            st = r.state
+        }
+        assertEquals(listOf("1 bar (33 %), line 1 bar (33 %)", "Low (17 %), line 1 bar (33 %)"), why)
     }
 
     // The provider facade with a fake data source.

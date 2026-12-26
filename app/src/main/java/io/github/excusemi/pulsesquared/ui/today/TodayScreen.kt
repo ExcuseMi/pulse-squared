@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import io.github.excusemi.pulsesquared.R
-import io.github.excusemi.pulsesquared.battery.BatteryLevel
 import io.github.excusemi.pulsesquared.battery.BatteryNow
 import io.github.excusemi.pulsesquared.battery.WatchBattery
 import io.github.excusemi.pulsesquared.catalog.Hint
@@ -264,7 +263,7 @@ fun TodayContent(
     val dateLine = today.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.LONG_WEEKDAY_DAY_MONTH))
         .replaceFirstChar { it.titlecase(locale) }
     SwScreen(greeting, refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions, titleTrailing = chips, readingLabel = reading, subtitle = dateLine) {
-        battery?.takeIf { it.level == BatteryLevel.CRITICAL }
+        battery?.takeIf { it.chargeNow }
             ?.let { LowBatteryCard(it, onOpenDevice) }
         permissions?.invoke()
         // Once there are values the setup steps come under the hero, so they do not take the top of the screen.

@@ -29,17 +29,23 @@ import io.github.excusemi.pulsesquared.battery.BatteryNow
 import io.github.excusemi.pulsesquared.battery.BatteryTexts
 import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.ui.design.SwCard
+import io.github.excusemi.pulsesquared.ui.health.history.ChartTone
 
 /**
- * The fill colour of a battery tone, from the validated palette: the palette's green, the amber signal, the error rose.
- * On the glyph's fill only; the outline and every text stay ink.
+ * The fill colour of a battery tone, from the validated palette: the palette's green, the battery's own amber, the error rose.
+ * On the glyph's fill and the Battery page's level line; the outline and every text stay ink.
  */
 @Composable
 fun batteryToneColor(tone: BatteryTone): Color = when (tone) {
     BatteryTone.GOOD -> Sw.colors.steps
-    BatteryTone.WARNING -> Sw.colors.signal
+    BatteryTone.WARNING -> Sw.colors.batteryWarn
     BatteryTone.CRITICAL -> MaterialTheme.colorScheme.error
 }
+
+/** The tones up the axis of a level chart ([BatteryTone.ranges]) in their colours. */
+@Composable
+fun batteryChartTones(steps: Boolean, watchLow: Int?): List<ChartTone> =
+    BatteryTone.ranges(steps, watchLow).map { (upTo, tone) -> ChartTone(upTo, batteryToneColor(tone)) }
 
 /** [BatteryGlyph] of a battery as the screens show it: the H5600's bars ([BatteryNow.steps]), else a continuous fill. */
 @Composable
@@ -102,7 +108,7 @@ fun BatteryGlyph(percent: Int, steps: Boolean, modifier: Modifier = Modifier, wi
 }
 
 /**
- * The card at the top of Today while the battery is at or below its red line: "Charge your watch: 12 %, about 3 days
+ * The card at the top of Today while the battery is at or below its line ([BatteryNow.chargeNow]: 1 bar on an H5600): "Charge your watch: 12 %, about 3 days
  * left" (a solar watch: put it in the light), and why. A tap opens the Device tab.
  */
 @Composable

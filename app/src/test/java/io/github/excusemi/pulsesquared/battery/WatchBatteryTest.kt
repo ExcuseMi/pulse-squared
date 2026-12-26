@@ -35,6 +35,34 @@ class WatchBatteryTest {
         assertEquals("Charge your watch: 12%", BatteryTexts.lowTitle(res, BatteryNow("w", 12, 0, BatteryLife.Charging)))
     }
 
+    @Test fun theWarningOfAnH5600SaysWhy() {
+        val res = context.resources
+        val bar = BatteryNow("w", 33, 0, steps = true)
+        assertEquals("Charge your watch: 1 bar", BatteryTexts.lowTitle(res, bar))
+        assertEquals("At Low it disconnects from the phone: no notifications, no sync.", BatteryTexts.lowNote(res, bar))
+        assertEquals("another watch has no such step", "Charge it soon: the watch stops measuring when the battery runs out.", BatteryTexts.lowNote(res, BatteryNow("w", 12, 0)))
+        assertEquals(listOf(false, true, true), listOf(50, 33, 17).map { bar.copy(percent = it).chargeNow })
+        assertEquals("LOW keeps its own meaning", BatteryLevel.NORMAL, bar.copy(family = io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17)).level)
+    }
+
+    @Test fun aWatchThatDroppedOffAtOneBarMayBeEmpty() {
+        val res = context.resources
+        val bar = BatteryNow("w", 33, 0, steps = true)
+        assertEquals("The battery was at 1 bar: it may be empty. Charge the watch.", BatteryTexts.downNote(res, true, bar))
+        assertEquals("The battery was at Low: it may be empty. Charge the watch.", BatteryTexts.downNote(res, true, bar.copy(percent = 17)))
+        assertEquals("connected, or only a short drop", null, BatteryTexts.downNote(res, false, bar))
+        assertEquals("2 bars", null, BatteryTexts.downNote(res, true, bar.copy(percent = 50)))
+        assertEquals("never read", null, BatteryTexts.downNote(res, true, null))
+    }
+
+    @Test fun theLogSaysWhichLevelFired() {
+        io.github.excusemi.pulsesquared.log.AppLog.clear()
+        listOf(50, 33, 50, 33, 17).forEach { WatchBattery.record(context, "AA:BB:CC:DD:EE:0E", it, "CASIO GBX-H5600") }
+        assertEquals(1, io.github.excusemi.pulsesquared.log.AppLog.recentLines().count { "Watch battery at 1 bar (33 %): low" in it })
+        assertEquals(1, io.github.excusemi.pulsesquared.log.AppLog.recentLines().count { "the trigger Watch battery low fires" in it })
+        nm.cancelAll()
+    }
+
     @Test fun theH5600IsShownOnItsOwnScale() {
         val res = context.resources
         assertEquals(listOf("High", "4 bars", "3 bars", "2 bars", "1 bar", "Low", "Charging"),

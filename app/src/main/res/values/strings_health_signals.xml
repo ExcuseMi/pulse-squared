@@ -10,5 +10,5 @@
     <string name="healthsrc_goal">Step goal reached</string>
     <string name="healthsrc_goal_sub">Once a day, at the goal set on the watch</string>
     <string name="healthsrc_battery">Watch battery low</string>
-    <string name="healthsrc_battery_sub">At the red line of the watch, once per discharge</string>
+    <string name="healthsrc_battery_sub">At 1 bar or lower, once per discharge</string>
 </resources>

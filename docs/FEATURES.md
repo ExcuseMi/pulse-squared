@@ -83,7 +83,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
 - Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings.
-- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice; kept at every read, also while the watch stays connected all day.
+- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon with a "No Bluetooth" zone from Low down (the watch disconnects there), watch temperature (24 h, 7 and 30 days), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
 - Sunrise and sunset on the watch (H5600 family): each time sync sends a place: the phone's location when the app may read it, else the
@@ -111,7 +111,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
-- Health alerts: resting heart rate higher than usual, no movement, step goal reached, battery low.
+- Health alerts: resting heart rate higher than usual, no movement, step goal reached, watch battery at 1 bar or lower (once per discharge).
 - Weather (the official Weather plugin): rain ahead, pollen and air quality.
 - Send a message from a routine, also with PHONE FINDER on the watch: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link.
 - Placeholders in messages: `{near}` and `{distance}` (to Home or an area picked in the step).

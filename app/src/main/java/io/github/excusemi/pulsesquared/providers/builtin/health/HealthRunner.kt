@@ -46,7 +46,7 @@ class HealthSupplier(private val res: () -> Resources?) : ProviderSupplier {
                 listOf(HealthTriggers.FROM, HealthTriggers.TO, HealthTriggers.STEPS)),
             TriggerSpec(HealthSignalKind.STEP_GOAL.id, s(res, R.string.healthsrc_goal, "Step goal reached"), s(res, R.string.healthsrc_goal_sub, "Once a day, at the goal set on the watch"),
                 listOf(HealthTriggers.STEPS, HealthTriggers.GOAL)),
-            TriggerSpec(HealthSignalKind.BATTERY_LOW.id, s(res, R.string.healthsrc_battery, "Watch battery low"), s(res, R.string.healthsrc_battery_sub, "At the red line of the watch, once per discharge"),
+            TriggerSpec(HealthSignalKind.BATTERY_LOW.id, s(res, R.string.healthsrc_battery, "Watch battery low"), s(res, R.string.healthsrc_battery_sub, "At 1 bar or lower, once per discharge"),
                 listOf(HealthTriggers.PERCENT)),
         )
 

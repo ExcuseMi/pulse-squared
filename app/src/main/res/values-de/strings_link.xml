@@ -4,6 +4,7 @@
  <string name="link_status_reconnecting">Verbindet erneut seit %1$s</string>
  <string name="link_status_reconnecting_now">Verbindung wird wiederhergestellt</string>
  <string name="link_status_down_since">Nicht verbunden seit %1$s</string>
+ <string name="link_battery_was_low">Der letzte Akkustand war %1$s: Der Akku ist vielleicht leer. Lade die Uhr.</string>
  <string name="link_day_none">Heute keine Verbindungsabbrüche</string>
  <plurals name="link_day_count">
  <item quantity="one">Heute %1$d Verbindungsabbruch, Dauer %2$s</item>

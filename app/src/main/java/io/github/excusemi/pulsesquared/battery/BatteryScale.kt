@@ -56,12 +56,21 @@ object BatteryScale {
         else -> Gauge(s - 1)
     }
 
+    /** A level for a log line, in English: "1 bar (33 %)" for an H5600 ([steps]), else "33 %". */
+    fun log(percent: Int, steps: Boolean): String = if (!steps) "$percent %" else when (val s = step(percent)) {
+        HIGH -> "High"
+        LOW -> "Low"
+        0 -> "charging"
+        2 -> "1 bar"
+        else -> "${s - 1} bars"
+    } + " ($percent %)"
+
     /** [label] for an H5600 ([steps]), else "60%". */
     fun text(res: Resources, percent: Int, steps: Boolean): String =
         if (steps) label(res, percent) else res.getString(R.string.battery_percent, percent)
 }
 
-/** The battery glyph's fill colour: good, warning, critical. */
+/** The colour of a battery level, on the glyph's fill and the Battery page's line: good, warning, critical. */
 enum class BatteryTone {
     GOOD, WARNING, CRITICAL;
 
@@ -77,5 +86,15 @@ enum class BatteryTone {
                 BatteryLevel.LOW -> WARNING
                 BatteryLevel.CRITICAL -> CRITICAL
             }
+
+        /**
+         * The tones up a chart's axis, from the bottom: each up to the value halfway to the next level of another tone
+         * (a step 0..6 with [steps], else a percent), the last one without an end. From [of], so a line and the glyph agree.
+         */
+        fun ranges(steps: Boolean, watchLow: Int? = null): List<Pair<Float, BatteryTone>> {
+            val tones = if (steps) (0..BatteryScale.HIGH).map { of(BatteryScale.percent(it), true) } else (0..100).map { of(it, false, watchLow) }
+            return tones.indices.filter { it == tones.lastIndex || tones[it] != tones[it + 1] }
+                .map { (if (it == tones.lastIndex) Float.POSITIVE_INFINITY else it + 0.5f) to tones[it] }
+        }
     }
 }

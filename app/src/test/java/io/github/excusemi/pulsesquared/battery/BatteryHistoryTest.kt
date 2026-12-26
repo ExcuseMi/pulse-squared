@@ -145,6 +145,39 @@ class BatteryHistoryTest {
         assertEquals("no reading (0, out of range) changes nothing", listOf(14), run(listOf(20, 14, 0, 101, 13)))
     }
 
+    /** "Watch battery low" on the H5600 scale: at 1 bar, before LOW ends Bluetooth, once per discharge. */
+    @Test fun anH5600TellsAtOneBarOncePerDischarge() {
+        val line = LowBatteryAlert.lineOf(steps = true, watchLow = 17)
+        assertEquals(33, line)
+        assertEquals("1 bar tells, LOW after it not", listOf(33), run(listOf(67, 50, 33, 33, 17), line))
+        assertEquals("1 bar never read: LOW tells", listOf(17), run(listOf(50, 17, 17), line))
+        assertEquals("a level that swings one step tells once", listOf(33), run(listOf(50, 33, 50, 33, 50, 33), line))
+        assertEquals("charged to 3 bars, then a new discharge", listOf(33, 33), run(listOf(50, 33, 17, 67, 50, 33), line))
+        // Another watch keeps its red line.
+        assertEquals(17, LowBatteryAlert.lineOf(steps = false, watchLow = 17))
+        assertEquals(15, LowBatteryAlert.lineOf(steps = false, watchLow = null))
+    }
+
+    @Test fun lightIsNamedOnlyWhereItKeptTheLevel() {
+        fun kept(vararg rs: BatteryReading) = SolarBattery.keptByLight(rs.toList(), now)
+        assertTrue("the same all week", kept(r(8.0, 67), r(4.0, 67), r(0.1, 67)))
+        assertTrue("a step down and back up", kept(r(8.0, 67), r(4.0, 50), r(2.0, 67), r(0.1, 67)))
+        assertFalse("High", kept(r(8.0, 100), r(0.1, 100)))
+        assertFalse("High this week, by the cable", kept(r(8.0, 67), r(5.0, 100), r(3.0, 67), r(1.0, 83)))
+        assertFalse("two steps at once", kept(r(8.0, 50), r(1.0, 83), r(0.1, 83)))
+        assertFalse("two steps within a day", kept(r(8.0, 50), r(1.0, 50), r(0.9, 67), r(0.8, 83)))
+        assertFalse("going down", kept(r(8.0, 67), r(4.0, 83), r(1.0, 67)))
+        assertFalse("lower than a week ago", kept(r(8.0, 83), r(4.0, 50), r(1.0, 67)))
+        assertFalse("too few days", kept(r(3.0, 67), r(0.1, 67)))
+        assertFalse(kept())
+    }
+
+    @Test fun theChartsTonesAreTheGlyphs() {
+        assertEquals(listOf(2.5f to BatteryTone.CRITICAL, 3.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = true))
+        assertEquals(listOf(15.5f to BatteryTone.CRITICAL, 30.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = false))
+        for (p in 1..100) assertEquals("$p %", BatteryTone.of(p, false, 20), BatteryTone.ranges(false, 20).first { p <= it.first }.second)
+    }
+
     @Test fun aSolarWatchThatSwingsOneStepIsToldOnce() {
         var alerted = false
         fun step(p: Int) = SoonEmptyAlert.byLevel(alerted, p).also { alerted = it.alerted }.fire

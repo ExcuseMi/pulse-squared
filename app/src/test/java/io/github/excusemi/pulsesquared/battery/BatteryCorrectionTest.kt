@@ -121,7 +121,7 @@ class BatteryCorrectionTest {
         assertEquals(setOf(3f), chart.level.filterNotNull().toSet())
     }
 
-    /** [kept] before the update and the same watch read after it: neither the red line, nor almost empty, nor the health trigger fires. */
+    /** [kept] before the update and the same watch read after it: whether the low battery rule, almost empty and the health trigger fire. */
     private fun tells(before: Int, after: Int): List<Boolean> {
         val kv = kept(listOf(before))
         kv.map["health.signals.state.$h5600"] = Gson().toJson(HealthState(batteryLastAtMs = start))
@@ -129,9 +129,9 @@ class BatteryCorrectionTest {
         val store = WatchStore(kv)
         val health = Gson().fromJson(kv.map["health.signals.state.$h5600"], HealthState::class.java)
         val family = io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17)
-        val snapshot = HealthSnapshot(h5600, start + day, ZoneOffset.UTC, emptyList(), emptyList(), emptyList(), null, BatteryNow(h5600, after, start + day, family = family))
+        val snapshot = HealthSnapshot(h5600, start + day, ZoneOffset.UTC, emptyList(), emptyList(), emptyList(), null, BatteryNow(h5600, after, start + day, family = family, steps = true))
         return listOf(
-            LowBatteryAlert.step(store.get(h5600, WatchBattery.ALERTED)?.value == "1", after, BatteryLevel.criticalAt(17)).fire,
+            LowBatteryAlert.step(store.get(h5600, WatchBattery.ALERTED)?.value == "1", after, LowBatteryAlert.lineOf(true, 17)).fire,
             SoonEmptyAlert.byLevel(store.get(h5600, WatchBattery.SOON_ALERTED)?.value == "1", after).fire,
             HealthSignals.check(snapshot, health).signals.isNotEmpty(),
         )
@@ -139,12 +139,13 @@ class BatteryCorrectionTest {
 
     @Test fun theChangeOfScaleTellsNothing() {
         assertEquals("2 bars read as before", listOf(false, false, false), tells(67, 50))
-        assertEquals("1 bar, was shown as 2", listOf(false, false, false), tells(50, 33))
+        // The trigger's own line is 1 bar now: it was shown as 2 and never told, so the next read tells it.
+        assertEquals("1 bar, was shown as 2", listOf(true, false, true), tells(50, 33))
         assertEquals("Low, was shown as 1 bar", listOf(false, false, false), tells(33, 17))
     }
 
     @Test fun aRealFallAfterTheUpdateStillTells() {
-        assertEquals("from 2 bars to 1", listOf(false, true, false), tells(67, 33))
+        assertEquals("from 2 bars to 1", listOf(true, true, true), tells(67, 33))
         assertEquals("from 1 bar to Low", listOf(true, false, true), tells(50, 17))
     }
 }

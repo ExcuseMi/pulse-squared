@@ -10,5 +10,5 @@
  <string name="healthsrc_goal">Schrittziel erreicht</string>
  <string name="healthsrc_goal_sub">Einmal täglich, wenn das auf der Uhr festgelegte Ziel erreicht ist</string>
  <string name="healthsrc_battery">Uhrenakku schwach</string>
- <string name="healthsrc_battery_sub">Beim Erreichen der roten Akkuschwelle der Uhr, einmal pro Entladung</string>
+ <string name="healthsrc_battery_sub">Bei 1 Balken oder weniger, einmal pro Entladung</string>
 </resources>

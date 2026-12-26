@@ -55,7 +55,7 @@
     <string name="rt_t_health_s_rhr">je rusthartslag hoger is dan gewoonlijk</string>
     <string name="rt_t_health_s_still">je overdag 2 uur bijna geen stap zet</string>
     <string name="rt_t_health_s_goal">je je stapdoel haalt</string>
-    <string name="rt_t_health_s_battery">de batterij van het horloge de rode lijn bereikt</string>
+    <string name="rt_t_health_s_battery">de batterij van het horloge naar 1 streepje zakt</string>
     <string name="rt_c_asleep_s">je slaapt of rust</string>
     <string name="rt_c_asleep_not">je niet slaapt of rust</string>
     <string name="rt_c_asleep_l">Je slaapt of rust</string>

@@ -56,7 +56,7 @@
  <string name="rt_t_health_s_rhr">dein Ruhepuls höher als üblich ist</string>
  <string name="rt_t_health_s_still">du tagsüber 2 Stunden lang kaum einen Schritt machst</string>
  <string name="rt_t_health_s_goal">du dein Schrittziel erreichst</string>
- <string name="rt_t_health_s_battery">der Akku der Uhr den roten Bereich erreicht</string>
+ <string name="rt_t_health_s_battery">der Akku der Uhr auf 1 Balken sinkt</string>
  <string name="rt_c_asleep_s">du schläfst oder ruhst</string>
  <string name="rt_c_asleep_not">du gerade nicht schläfst oder ruhst</string>
  <string name="rt_c_asleep_l">Du schläfst oder ruhst</string>

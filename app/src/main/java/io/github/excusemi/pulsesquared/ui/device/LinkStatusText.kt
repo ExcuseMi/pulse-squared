@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.battery.BatteryNow
+import io.github.excusemi.pulsesquared.battery.BatteryTexts
 import io.github.excusemi.pulsesquared.session.KeepConnected
 import io.github.excusemi.pulsesquared.session.LinkHealth
 import io.github.excusemi.pulsesquared.session.LinkOutages
@@ -27,6 +29,7 @@ import java.time.ZoneId
 
 const val LINK_STATUS_TAG = "link-status"
 const val LINK_DAY_TAG = "link-day"
+const val LINK_BATTERY_TAG = "link-battery"
 
 /**
  * The watch header's connection line: "Connected", "Reconnecting since 02:59" while the app gets a kept watch back,
@@ -54,7 +57,11 @@ val LINK_DOT_GAP = 5.dp
 
 /** The words of [LinkStatusText] now: "Connected", "Reconnecting since 02:59", "Not connected since 22:10". */
 @Composable
-fun linkStatusNow(connected: Boolean, watch: String? = null): String {
+fun linkStatusNow(connected: Boolean, watch: String? = null): String = linkStatusText(linkStatus(connected, watch))
+
+/** The link of the watch shown ([watch]: another one's) as the header tells it. */
+@Composable
+fun linkStatus(connected: Boolean, watch: String? = null): LinkHealth.Status {
     val context = LocalContext.current
     remember { LinkOutages.ensureLoaded(context) }
     val allOutages by LinkOutages.all.collectAsState()
@@ -73,7 +80,7 @@ fun linkStatusNow(connected: Boolean, watch: String? = null): String {
     // Kept: the shown watch's own setting (several watches); a watch that connects when it asks is never "Reconnecting".
     val keptShown = DeviceRows.keptShown(kept, io.github.excusemi.pulsesquared.session.ScreenWatch.opened(),
         sync = { io.github.excusemi.pulsesquared.session.WatchRoles.isSync(it) })
-    return linkStatusText(LinkHealth.status(connected, outages, keptShown, bluetoothOn))
+    return LinkHealth.status(connected, outages, keptShown, bluetoothOn)
 }
 
 @Composable
@@ -88,6 +95,14 @@ fun linkStatusText(status: LinkHealth.Status, today: LocalDate = LocalDate.now()
         is LinkHealth.Status.Reconnecting -> since?.let { stringResource(R.string.link_status_reconnecting, it) } ?: stringResource(R.string.link_status_reconnecting_now)
         is LinkHealth.Status.NotConnected -> since?.let { stringResource(R.string.link_status_down_since, it) } ?: stringResource(R.string.device_not_connected)
     }
+}
+
+/** Under the header of a watch whose link is really down after a last battery reading of 1 bar or lower ([BatteryTexts.downNote]). */
+@Composable
+internal fun LinkBatteryNote(connected: Boolean, battery: BatteryNow?) {
+    val now = io.github.excusemi.pulsesquared.ui.common.rememberNowMs()
+    val note = BatteryTexts.downNote(LocalContext.current.resources, LinkHealth.reallyDown(linkStatus(connected), now), battery) ?: return
+    Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(LINK_BATTERY_TAG))
 }
 
 /** "5 h", "2 h 5 min", "25 min". */

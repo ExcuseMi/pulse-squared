@@ -72,7 +72,7 @@ The watch, its settings and the extras sent to it.
 
 | Watch faces | Battery | Alarms stored on the watch |
 |---|---|---|
-| <img src="category_faces.png" width="260"> | <img src="battery_page_normal.png" width="260"> | <img src="watch_alarms_page.png" width="260"> |
+| <img src="category_faces.png" width="260"> | <img src="battery_discharge.png" width="260"> | <img src="watch_alarms_page.png" width="260"> |
 
 | Pairing mode steps (GBX-H5600) |
 |---|

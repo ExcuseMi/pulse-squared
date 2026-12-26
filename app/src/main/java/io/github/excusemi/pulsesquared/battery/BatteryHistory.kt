@@ -142,12 +142,18 @@ enum class BatteryLevel {
 }
 
 /**
- * The low battery notification, once per discharge: the first reading at or below the red line tells, later ones do
+ * The low battery trigger, once per discharge: the first reading at or below its line ([lineOf]) tells, later ones do
  * not, until a charge lifts the level more than [REARM] points above the line. That is more than one step of the
  * H5600 family (17 points): a level that swings one step around the line, read every few minutes, tells once.
  */
 object LowBatteryAlert {
     const val REARM = 20
+
+    /**
+     * The line the trigger "Watch battery low" and the card on Today go by. On the H5600 scale ([steps]) 1 bar, not the
+     * watch's LOW: at LOW it was seen to drop off Bluetooth, so LOW is hardly ever read. Else [BatteryLevel.criticalAt].
+     */
+    fun lineOf(steps: Boolean, watchLow: Int?): Int = if (steps) SoonEmptyAlert.LEVEL_AT else BatteryLevel.criticalAt(watchLow)
 
     /** [fire]: tell now; [alerted]: the state to keep for the next reading. */
     data class Step(val fire: Boolean, val alerted: Boolean)

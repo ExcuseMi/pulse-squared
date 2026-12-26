@@ -7,6 +7,7 @@ import io.github.excusemi.pulsesquared.ui.battery.BatteryGlyph
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performClick
 import io.github.excusemi.pulsesquared.battery.BatteryHistoryStore
 import io.github.excusemi.pulsesquared.battery.BatteryReading
 import io.github.excusemi.pulsesquared.battery.WatchBattery
@@ -50,6 +51,58 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
         val rs = all.filter { it.atMs > now - 30 * day }
         BatteryPageUi(battery(rs), rs, now, days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(all, ZoneOffset.UTC).days)
     }
+
+    private fun pageOf(all: List<BatteryReading>) = all.filter { it.atMs > now - 30 * day }.let { rs ->
+        BatteryPageUi(battery(rs), rs, now, notify = false, days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(all, ZoneOffset.UTC).days)
+    }
+
+    /** From High down to 1 bar in 26 days, then away (Low is never read) until a charge: all three colours. */
+    private val discharge = pageOf(listOf(r(28.0, 100), r(23.0, 83), r(18.0, 67), r(13.0, 50), r(8.0, 33), r(5.0, 33), r(2.0, 83), r(0.2, 83)))
+    /** Down to 1 bar, where it still is. */
+    private val oneBar = pageOf(listOf(r(28.0, 100), r(23.0, 83), r(17.0, 67), r(9.0, 50), r(1.2, 33), r(0.2, 33)))
+    /** A week only, never under 4 bars. */
+    private val charged = pageOf(listOf(r(6.8, 100), r(5.0, 100), r(4.0, 83), r(2.0, 100), r(0.2, 100)))
+
+    /** Two weeks in the light: a step down and back up. */
+    private val light = pageOf(listOf(r(14.0, 83), r(9.0, 67), r(8.0, 83), r(4.0, 67), r(3.0, 83), r(0.2, 83)))
+    /** At 2 bars: the glyph and the line in the battery's own amber. */
+    private val twoBars = pageOf(listOf(r(20.0, 83), r(13.0, 67), r(8.0, 50), r(0.2, 50)))
+
+    private fun chip(n: Int): () -> Unit = {
+        composeRule.onNode(androidx.compose.ui.test.hasText(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+            .getQuantityString(io.github.excusemi.pulsesquared.R.plurals.battery_range_days, n, n)) and androidx.compose.ui.test.hasClickAction()).performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test fun dischargeLight() = snap("battery_discharge", false) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
+    @Test fun dischargeDark() = snap("battery_discharge", true) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
+    @Test fun lightKeptLight() = snap("battery_kept_by_light", false) { BatteryContent(light, zone = ZoneOffset.UTC) }
+    @Test fun twoBarsLight() = snap("battery_two_bars", false) { BatteryContent(twoBars, zone = ZoneOffset.UTC) }
+    @Test fun twoBarsDark() = snap("battery_two_bars", true) { BatteryContent(twoBars, zone = ZoneOffset.UTC) }
+    @Test fun oneBarLight() = snap("battery_one_bar", false) { BatteryContent(oneBar, zone = ZoneOffset.UTC) }
+    @Test fun chargedLight() = snap("battery_charged_week", false) { BatteryContent(charged, zone = ZoneOffset.UTC) }
+    @Test fun chargedDark() = snap("battery_charged_week", true) { BatteryContent(charged, zone = ZoneOffset.UTC) }
+    @Test fun ninetyDaysLight() = snap("battery_levels_90", false, before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test fun ninetyDaysDark() = snap("battery_levels_90", true, before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test fun yearLight() = snap("battery_levels_365", false, before = chip(365)) { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun dischargeGermanLargeText() =
+        snap("battery_discharge_de_360_font130", false) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
+
+    /** The Watch tab of a watch that dropped off at 1 bar and stays away. */
+    private fun droppedOff() {
+        val down = LocalDate.now().atTime(0, 1).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        io.github.excusemi.pulsesquared.session.LinkOutages.showForTest(listOf(io.github.excusemi.pulsesquared.session.Outage(down)))
+    }
+    private fun away() = @androidx.compose.runtime.Composable {
+        io.github.excusemi.pulsesquared.ui.device.DeviceContent(io.github.excusemi.pulsesquared.ui.device.DeviceUi(name, 33, false, batteryNow = battery(listOf(r(0.1, 33)))),
+            io.github.excusemi.pulsesquared.ui.device.DeviceLinks())
+    }
+    @org.junit.After fun noOutages() = io.github.excusemi.pulsesquared.session.LinkOutages.showForTest(emptyList())
+    @Test fun awayLight() { droppedOff(); snap("battery_watch_away", false, content = away()) }
+    @Test fun awayDark() { droppedOff(); snap("battery_watch_away", true, content = away()) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun awayDutchNarrow() { droppedOff(); snap("battery_watch_away_nl_360", false, content = away()) }
+    /** The card on Today at 1 bar. */
+    @Test fun todayOneBarLight() = snap("battery_today_one_bar", false) { io.github.excusemi.pulsesquared.ui.battery.LowBatteryCard(battery(listOf(r(0.1, 33)))) {} }
 
     private fun chips() = @androidx.compose.runtime.Composable {
         Column(Modifier.padding(16.dp)) {

@@ -47,21 +47,25 @@ data class BatteryNow(
     val view: BatteryView get() = BatteryView.of(charging)
     /** Solar and cable: no days left, so "almost empty" goes by the level ([SoonEmptyAlert.byLevel]). */
     val byLevel: Boolean get() = charging?.charging == Charging.SOLAR_USB
+    /** The line of "Watch battery low" ([LowBatteryAlert.lineOf]). */
+    val lowLine: Int get() = LowBatteryAlert.lineOf(steps, family?.low)
+    /** At or under [lowLine]: the card on Today asks to charge it. */
+    val chargeNow: Boolean get() = percent <= lowLine
     /** [byLevel] at 1 bar or under. */
     val almostEmpty: Boolean get() = byLevel && percent <= SoonEmptyAlert.LEVEL_AT
 }
 
 /**
  * The battery of each watch for every screen: each read is recorded ([record]) into its history, the estimate
- * follows from it, and the first read at or below the red line of a discharge posts one notification on its own
- * channel ([LowBatteryAlert]).
+ * follows from it, and the first read that is almost empty posts one notification on its own channel when the person
+ * turned that on ([SoonEmptyAlert]). "Watch battery low" ([LowBatteryAlert]) is a routine's trigger.
  */
 object WatchBattery {
     internal const val ALERTED = "battery_alerted"
     internal const val SOON_ALERTED = "battery_soon_alerted"
     /** The watch's Bluetooth name, kept with its battery. */
     internal const val NAME = "battery_watch_name"
-    /** App settings: the notification when under two days are left; on unless it says "off". */
+    /** The Battery page's "Notify when almost empty" (under two days left, or 1 bar): off unless it says "on". */
     const val SOON_SETTING = "battery_soon_notification"
     const val CHANNEL_ID = "watch_battery"
     /** Its own id: the evening check uses 1985 and 1986 (one never replaces or clears the other). */
@@ -207,7 +211,7 @@ object WatchBattery {
     /** Held while a read goes into the history and its day. */
     private val adding = Any()
 
-    /** A battery read of the watch at [address]: into its history, on screen, and the notification when it crossed the red line. */
+    /** A battery read of the watch at [address]: into its history, on screen, and the notification when it is almost empty. */
     fun record(context: Context, address: String, percent: Int, watchName: String) {
         if (percent !in 1..100) return
         runCatching {
@@ -231,15 +235,17 @@ object WatchBattery {
             set(now)
             val store = AppStores.watchStore(app)
             val alerted = store.get(watch, ALERTED)?.value == "1"
-            val step = LowBatteryAlert.step(alerted, percent, BatteryLevel.criticalAt(family?.low))
+            val step = LowBatteryAlert.step(alerted, percent, now.lowLine)
             if (step.alerted != alerted) store.put(watch, ALERTED, if (step.alerted) "1" else "0")
             val soonAlerted = store.get(watch, SOON_ALERTED)?.value == "1"
             val soon = if (now.byLevel) SoonEmptyAlert.byLevel(soonAlerted, percent) else SoonEmptyAlert.step(soonAlerted, now.life)
             if (soon.alerted != soonAlerted) store.put(watch, SOON_ALERTED, if (soon.alerted) "1" else "0")
             val soonFire = soon.fire && soonNotification(app)
-            // The red line is the health trigger "Watch battery low" (the same rule): a routine on it tells it, never the app itself.
-            if (step.fire) AppLog.log(LogSource.App, "Watch battery at $percent %: low, the trigger Watch battery low fires (no notification of its own)")
-            else if (soonFire) AppLog.log(LogSource.App, "Watch battery at $percent %, " +
+            val at = BatteryScale.log(percent, now.steps)
+            // This line is the health trigger "Watch battery low" (the same rule): a routine on it tells it, never the app itself.
+            if (step.fire) AppLog.log(LogSource.App, "Watch battery at $at: low (line ${BatteryScale.log(now.lowLine, now.steps)}), the trigger Watch battery low fires (no notification of its own)")
+            // Both at 1 bar on an H5600: the routine and this switch are each the person's choice.
+            if (soonFire) AppLog.log(LogSource.App, "Watch battery at $at, " +
                 (if (now.byLevel) "at 1 bar or under" else "under ${SoonEmptyAlert.UNDER_DAYS} days left") + ": low battery notification")
             if (soonFire) notifyLow(app, now)
             // Not for a level read again at once: the check already ran for that reading.
@@ -356,6 +362,18 @@ object BatteryTexts {
         }
     }
 
-    fun lowNote(res: Resources, now: BatteryNow): String =
-        res.getString(if (now.solarOnly) R.string.battery_light_note else R.string.battery_charge_note)
+    /** Why: an H5600 drops off Bluetooth at Low; another watch stops measuring; one that charges from light only is told how. */
+    fun lowNote(res: Resources, now: BatteryNow): String = res.getString(when {
+        now.steps -> R.string.battery_charge_note_low
+        now.solarOnly -> R.string.battery_light_note
+        else -> R.string.battery_charge_note
+    })
+
+    /**
+     * "The battery was at 1 bar: it may be empty. Charge the watch.": why an H5600 whose link is [down] may be away, by
+     * [now], its last reading (none comes without a link, so it is from before the drop). Null while the link is up or
+     * only just being got back, and when the last level was higher.
+     */
+    fun downNote(res: Resources, down: Boolean, now: BatteryNow?): String? =
+        now?.takeIf { down && it.steps && it.chargeNow }?.let { res.getString(R.string.link_battery_was_low, BatteryScale.label(res, it.percent)) }
 }

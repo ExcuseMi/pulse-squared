@@ -28,6 +28,7 @@
     <string name="battery_light_left">Put your watch in the light: %1$s, %2$s</string>
     <string name="battery_light_note">It charges from light: a few hours by a window or outdoors.</string>
     <string name="battery_charge_note">Charge it soon: the watch stops measuring when the battery runs out.</string>
+    <string name="battery_charge_note_low">At Low it disconnects from the phone: no notifications, no sync.</string>
     <string name="channel_watch_battery">Watch battery</string>
     <string name="channel_watch_battery_desc">Once per charge, when the watch battery runs low</string>
     <!-- The Battery page: the level over time, the way to empty and the notification's switch. -->
@@ -102,5 +103,9 @@
     </plurals>
     <string name="battery_step_low">Low</string>
     <string name="battery_step_charging">Charging</string>
-    <string name="battery_soon_sub_level">Once per charge, when the watch shows 1 bar or Low</string>
+    <string name="battery_soon_sub_level">Once per charge, at 1 bar or lower</string>
+    <!-- The Battery page of an H5600: the zone from Low down, where the watch drops off Bluetooth. -->
+    <string name="battery_no_bluetooth">No Bluetooth</string>
+    <string name="battery_no_bluetooth_note">At Low the watch disconnects from the phone: no notifications and no sync until it is charged.</string>
+    <string name="battery_level_chart_spoken">Battery level over time, now %1$s. The band at Low is marked No Bluetooth: there the watch disconnects from the phone.</string>
 </resources>

@@ -61,7 +61,8 @@ object BatteryCorrection {
                 }
             }
         }
-        // A level now at a red line was there before the update too: told, so that the next read does not tell it.
+        // A level now at Low or almost empty was there before the update too: told, so that the next read does not tell
+        // it. "Watch battery low" at 1 bar is not marked: it was shown as 2 bars and never told, and it is worth telling.
         val now = last ?: return
         if (now <= SoonEmptyAlert.LEVEL_AT) out["${WatchBattery.SOON_ALERTED}@$watch"] = told()
         if (BatteryScale.step(now) <= BatteryScale.LOW) {

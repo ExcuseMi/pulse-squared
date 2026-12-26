@@ -111,6 +111,17 @@ class WatchBatteryTest {
         assertEquals("the same level again at once adds nothing", listOf(100), readings(address))
     }
 
+    @Test fun theSameLevelFromTwoReadersAtOnceIsOneReading() {
+        repeat(20) { n ->
+            val address = "AA:BB:CC:DD:EE:%02X".format(0x40 + n)
+            val start = java.util.concurrent.CountDownLatch(1)
+            val readers = List(4) { Thread { start.await(); WatchBattery.record(context, address, 80, "CASIO DW-H5600") }.apply { start() } }
+            start.countDown()
+            readers.forEach { it.join(10_000) }
+            assertEquals(listOf(80), readings(address))
+        }
+    }
+
     /** Readings in the stored history of [address], [hoursAgo] before now. */
     private fun stored(address: String, vararg readings: Pair<Double, Int>) {
         val store = BatteryHistoryStore(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context))

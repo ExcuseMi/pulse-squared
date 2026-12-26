@@ -182,6 +182,23 @@ class AwakeSignsTest {
         signs.stepsRead(added = steps, today = 4000 + steps, atMs = at(1, 20, 7))
     }
 
+    /** Made-up night: steps end asleep at 02:52; a heart rate under resting 2 min later is no sleep, only after 20 min without activity. */
+    @Test fun stepsThatEndedAsleepHoldItBackWhateverTheHeartRate() {
+        asleepAt(2, 0)
+        signs.stepsRead(added = 5, today = 4005, atMs = at(2, 20, 7))
+        signs.stepsRead(added = 35, today = 4040, atMs = at(2, 36, 7))
+        signs.stepsRead(added = 30, today = 4070, atMs = at(2, 52, 7))
+        assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())
+        read(at(2, 54, 7), hr = sleepingHr)
+        read(at(3, 11, 7), hr = sleepingHr)
+        assertEquals("not asleep again yet", 2, got.size)
+        assertTrue(lines.toString(), lines.contains("Sleep: asleep held back: active 2 min ago, in the night window asleep needs 20 min without phone use, " +
+            "steps or moving, whatever the heart rate (48 bpm, resting 55)"))
+        read(at(3, 12, 7), hr = sleepingHr)
+        assertEquals(EventKind.SLEEP_STARTED, got.last().first)
+        assertEquals(3, got.size)
+    }
+
     @Test fun manyStepsInTheFirstReadAroundTheStartEndAsleep() {
         firstRead(70)
         assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())

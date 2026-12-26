@@ -161,13 +161,27 @@ object AutoFaceRunner {
         step(context, AutoFaceInput.Refresh(System.currentTimeMillis()))
     }
 
-    /** A face that waits (the watch was away, or its write failed) is written once the watch is there. */
+    /**
+     * The link ([io.github.excusemi.pulsesquared.watch.PerWatch.link]) each watch had when its Custom face's item was
+     * not written: the pending face waits for another link, no try each minute on this one (in memory: a new process
+     * has a new link).
+     */
+    private val itemFailedOn = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private fun linkNow(watchKey: String): Int =
+        io.github.excusemi.pulsesquared.watch.PerWatch.link(io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: watchKey)
+
+    /** The live watch is still on the link where its item was not written. */
+    private fun waitsForNextLink(): Boolean = SmartAlarmRunner.live.orEmpty().let { itemFailedOn[it] == linkNow(it) }
+
+    /** A face that waits (the watch was away, or its write failed) is written once the watch is there; its item only on a new link. */
     private suspend fun retryPending(context: Context) {
         if (SmartAlarmRunner.live.isNullOrBlank()) return
         lock.withLock {
             val st = store(context)
             val f = st.pending ?: return@withLock
             if (FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return@withLock
+            if (waitsForNextLink()) return@withLock
             st.pending = null
             write(context, f) { it.getString(R.string.autoface_reason_back) }
         }
@@ -264,6 +278,8 @@ object AutoFaceRunner {
         lock.withLock {
             val st = store(context)
             val f = st.pending ?: return@withLock
+            // Run again on the same link (the watch was measuring): the item waits for the next one.
+            if (waitsForNextLink()) return@withLock
             st.pending = null
             write(context, f) { it.getString(R.string.autoface_reason_back) }
         }
@@ -447,12 +463,15 @@ object AutoFaceRunner {
             return
         }
         st.pending = null
+        val watchKey = SmartAlarmRunner.live.orEmpty()
+        // The link the writes go out on: one that fails as it ends is tried on the next, even when that is up by then.
+        val link = linkNow(watchKey)
+        itemFailedOn.remove(watchKey)
         val catalog = context.appEntry().catalog()
         val w = st.watch
         var face = w.face
         var item = w.item
         // Through the watch content writer (provider app:autoface): only while it fills the slot (Watch tab > On the watch).
-        val watchKey = SmartAlarmRunner.live.orEmpty()
         if (face != f.face) {
             val r = content(watchKey, ContentSlot.FACE, f.face, reason, log) { SettingsCatalog.find("watch_face")?.let { catalog.writeForApp(it, f.face, actor(context), reason) } }
             if (r is ContentResult.Skipped) { AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, ${r.detail}"); return }
@@ -471,7 +490,13 @@ object AutoFaceRunner {
             val r = content(watchKey, ContentSlot.CUSTOM_ITEM, f.item, reason, log) { SettingsCatalog.find("custom_slot")?.let { catalog.writeForApp(it, f.item, actor(context), reason) } }
             if (r is ContentResult.Waiting) { item = f.item; AppLog.log(LogSource.App, FaceFacts.waitsLine(f.face, "item ${f.item}", r.detail) + " ($log)") }
             else if (r.done) { item = f.item; AppLog.log(LogSource.App, "Automatic watch face set custom_slot to ${f.item} ($log)") }
-            else AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written" + if (r is ContentResult.Skipped) ", ${r.detail}" else "")
+            else if (r is ContentResult.Skipped) AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written, ${r.detail}")
+            else {
+                // Pending as the face is; [WatchFace] below keeps the face written and the item still shown, so only the item goes again.
+                st.pending = f
+                itemFailedOn[watchKey] = link
+                AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written, tried again when the watch is back")
+            }
         }
         st.watch = WatchFace(face, item)
     }

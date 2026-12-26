@@ -194,19 +194,26 @@ object WatchBattery {
         if (!recordsItself(watchName)) record(context, address, percent, watchName)
     }
 
+    /** Held while a read goes into the history and its day. */
+    private val adding = Any()
+
     /** A battery read of the watch at [address]: into its history, on screen, and the notification when it crossed the red line. */
     fun record(context: Context, address: String, percent: Int, watchName: String) {
         if (percent !in 1..100) return
         runCatching {
             val app = context.applicationContext
             val watch = WatchIds.of(address)
-            val nowMs = System.currentTimeMillis()
             rememberName(app, watch, watchName)
-            val readings = history(app).add(watch, percent, nowMs)
-            val kept = readings.lastOrNull() == BatteryReading(nowMs, percent)
-            if (kept) runCatching {
-                val step = days(app).add(watch, readings.last(), readings)
-                step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
+            // One read at a time, its time taken inside: two at once each added the same level to the history they had read.
+            val (nowMs, readings, kept) = synchronized(adding) {
+                val at = System.currentTimeMillis()
+                val after = history(app).add(watch, percent, at)
+                val new = after.lastOrNull() == BatteryReading(at, percent)
+                if (new) runCatching {
+                    val step = days(app).add(watch, after.last(), after)
+                    step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
+                }
+                Triple(at, after, new)
             }
             val family = family(app, watchName)
             val now = of(watch, readings, family, nowMs, WatchCharging.of(watchName, family), inBars(watchName), BatteryScale.isH5600(watchName)) ?: return

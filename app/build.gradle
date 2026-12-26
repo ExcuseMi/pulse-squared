@@ -194,8 +194,8 @@ android {
             includeAndroidResources = true
             // A failing test prints its assertion message in the CI log (the reports are not uploaded).
             all { testLogging { exceptionFormat = 'full'; events 'failed' } }
-            // About 400 Robolectric classes: a bigger heap, a fresh JVM every 80 classes, two at a time.
-            all { maxHeapSize = '3g'; forkEvery = 80; maxParallelForks = 2 }
+            // About 400 Robolectric classes: a bigger heap, a fresh JVM every 80 classes, two at a time (-PtestForks=3: three).
+            all { maxHeapSize = '3g'; forkEvery = 80; maxParallelForks = providers.gradleProperty('testForks').getOrElse('2').toInteger() }
             // The screenshot tests record every screen in another language with -PshotsLocale=nl.
             def shotsLocale = providers.gradleProperty('shotsLocale').orNull
             if (shotsLocale) all { systemProperty 'shots.locale', shotsLocale }

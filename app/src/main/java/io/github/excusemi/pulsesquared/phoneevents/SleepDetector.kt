@@ -37,7 +37,7 @@ data class SleepSegment(val startMs: Long, val endMs: Long, val successful: Bool
  *   "sleeping" at most [SLEEP_MARGIN] over the resting rate ([DEFAULT_RESTING] when the watch gave none), "awake" more
  *   than [AWAKE_MARGIN] over it, in between it says nothing.
  * - Start: [ASLEEP_IN_A_ROW] asleep readings in a row, or one when the heart rate is sleeping (in the night window
- *   only when clearly sleeping: at or under the resting rate or near the usual night's, [notSure]; over the resting rate also
+ *   only when clearly sleeping: at or under the resting rate or near the usual night's, [notSure]; whatever the heart rate also
  *   [NIGHT_STILL_MIN] min without activity, [nightStill]). A heart rate that is not
  *   sleeping holds the start back: the phone lying still on a table is no sleep. In the night window without a recent
  *   watch heart rate the phone alone needs more ([phoneAlone]): a person sitting still awake in the dark is no sleep.
@@ -305,18 +305,18 @@ class SleepDetector(
     }
 
     /**
-     * Why a heart rate in the sleep band over the resting rate may not start asleep in the night window yet, also near
-     * the usual night's; null when it may: a person who moved a few minutes ago and lies awake has it too, so it takes
+     * Why a heart rate in the sleep band may not start asleep in the night window yet, also at or under the resting
+     * rate; null when it may: a person who moved a few minutes ago and is still up has it too, so it takes
      * [NIGHT_STILL_MIN] min without activity. Not in the morning, while the wake-up alarm goes on
      * or with a skipped alarm ahead: a late asleep must not reach the alarm.
      */
     private fun nightStill(atMs: Long, minute: Int, heart: Heart, hr: HeartRateNow?): String? {
-        if (heart != Heart.SLEEPING || hr == null || hr.bpm <= (hr.restingBpm ?: DEFAULT_RESTING) || minute in MORNING_FROM_MIN until MORNING_UNTIL_MIN) return null
+        if (heart != Heart.SLEEPING || hr == null || minute in MORNING_FROM_MIN until MORNING_UNTIL_MIN) return null
         val ago = lastActiveMs()?.let { (atMs - it) / 60_000 } ?: return null
         if (ago >= NIGHT_STILL_MIN) return null
         if (runCatching(wakeUpGoesOn).getOrNull() != null || runCatching { skippedAhead(atMs) }.getOrDefault(false)) return null
-        return "active $ago min ago, in the night window heart rate ${hr.bpm} bpm over the resting rate (${hr.restingBpm ?: DEFAULT_RESTING}) needs " +
-            "$NIGHT_STILL_MIN min without phone use, steps or moving"
+        return "active $ago min ago, in the night window asleep needs $NIGHT_STILL_MIN min without phone use, steps or moving, " +
+            "whatever the heart rate (${hr.bpm} bpm, resting ${hr.restingBpm ?: DEFAULT_RESTING})"
     }
 
     /**
@@ -463,7 +463,7 @@ class SleepDetector(
                 else -> null
             }
         }
-        /** In the night window a heart rate in the sleep band over the resting rate needs this many minutes without activity ([nightStill]). */
+        /** In the night window a heart rate in the sleep band needs this many minutes without activity ([nightStill]). */
         const val NIGHT_STILL_MIN = 20L
         /** In the night window without a recent watch heart rate asleep needs this many minutes without activity ([phoneAlone])... */
         const val PHONE_ALONE_STILL_MIN = 40L

@@ -50,7 +50,7 @@ class AutoFaceStore(private val kv: KeyValueStore) {
             if (v.item == null) kv.delete(ITEM) else kv.put(ITEM, v.item)
         }
 
-    /** A face not written because the watch was away: written when it is back. */
+    /** A face not written because the watch was away, or whose write (its own or its item's) failed: written when it is back. */
     var pending: Face?
         get() = kv.get(PENDING)?.let { decodeFace(it) }
         set(v) { if (v == null) kv.delete(PENDING) else kv.put(PENDING, encodeFace(v)) }

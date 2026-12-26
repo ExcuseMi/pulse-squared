@@ -136,6 +136,34 @@ class LinkInitialiseTest {
         coVerify(exactly = 2) { repository.waitForConnection(address) }
     }
 
+    /** The old link's init runs on past its end; the watch's return joins that attempt; the new link still gets its own. */
+    @Test fun aRelinkThatJoinedTheOldAttemptIsInitialisedWhenThatEnds() = runBlocking {
+        val repository = mockk<GShockRepository>(relaxed = true)
+        var up = true
+        every { repository.isConnectedTo(address) } answers { up }
+        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val oldEnds = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var calls = 0
+        coEvery { repository.waitForConnection(address) } coAnswers { if (++calls == 1) oldEnds.await() }
+        coordinator.onConnectionStarted(address)
+        coordinator.connectNow(address)
+        delay(100)
+        up = false
+        coordinator.onLinkDropped(address)
+        // Seen again: joins the attempt still running. Then the new link comes up.
+        coordinator.connectNow(address)
+        coordinator.onConnectionStarted(address)
+        up = true
+        coordinator.onLinkReady(address)
+        delay(100)
+        coVerify(exactly = 1) { repository.waitForConnection(address) }
+        oldEnds.complete(Unit)
+        settle()
+        coVerify(exactly = 2) { repository.waitForConnection(address) }
+        coVerify(exactly = 0) { repository.disconnect(address) }
+        assertTrue(coordinator.isInitialised(address))
+    }
+
     @Test fun aSecondConnectionStartedWithoutADropIsANewLink() = runBlocking {
         val repository = mockk<GShockRepository>(relaxed = true)
         every { repository.isConnectedTo(address) } returns true

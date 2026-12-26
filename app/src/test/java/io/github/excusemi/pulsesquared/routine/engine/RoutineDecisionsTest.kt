@@ -136,11 +136,11 @@ class RoutineDecisionsTest {
 
     @Test fun theEnginePlansTheAllDayEventAtItsTime() = runBlocking {
         val (env, e) = engine(routine("r1", agenda))
-        e.publish(agenda.key, listOf(wholeDay(day)))
+        // The engine plans in the phone's zone: the event's day and its 09:00 are of there, wherever the test runs.
+        val phone = ZoneId.systemDefault()
+        e.publish(agenda.key, listOf(wholeDay(day).copy(at = day.atStartOfDay(phone).toInstant().toEpochMilli())))
         val o = e.state.occurrences(states = setOf(OccState.PENDING)).single()
-        // The engine plans in the phone's zone: the day's 09:00 there.
-        assertEquals(java.time.Instant.ofEpochMilli(wholeDay(day).at).atZone(ZoneId.systemDefault()).toLocalDate().atTime(9, 0)
-            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), o.fireAt)
+        assertEquals(day.atTime(9, 0).atZone(phone).toInstant().toEpochMilli(), o.fireAt)
         assertEquals(0, env.sent)
     }
 

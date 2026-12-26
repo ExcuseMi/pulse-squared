@@ -20,4 +20,6 @@
     <string name="update_confirm_title">Update %1$s: einmal bestätigen</string>
     <string name="update_confirm_text">Android möchte, dass du diese Installation bestätigst. Tippe, um die Abfrage zu öffnen.</string>
  <string name="update_chosen_not_installed">%1$s wurde nicht installiert. Du kannst die Version erneut wählen.</string>
+    <string name="update_installing">Wird installiert...</string>
+    <string name="update_waits_for_watch">Wartet, bis die Uhr fertig gesendet hat, dann wird installiert</string>
 </resources>

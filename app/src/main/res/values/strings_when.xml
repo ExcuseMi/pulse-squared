@@ -9,7 +9,7 @@
     <string name="when_p_work_hours">Work hours</string>
     <string name="when_p_daytime">Daytime</string>
     <string name="when_p_not_free_days">Not on days off</string>
-    <string name="when_p_not_asleep">Not while asleep</string>
+    <string name="when_p_not_asleep">Not while asleep or resting</string>
 
     <string name="when_now_on">On now</string>
     <string name="when_now_off">Off now</string>
@@ -31,7 +31,7 @@
     <string name="when_e_time">Between two times</string>
     <string name="when_e_days">On these days</string>
     <string name="when_e_free_day">On a day off</string>
-    <string name="when_e_asleep">Asleep</string>
+    <string name="when_e_asleep">Asleep or resting</string>
     <string name="when_e_driving">Driving</string>
     <string name="when_e_dnd">Do Not Disturb</string>
     <string name="when_e_dark">Day or night (sun)</string>
@@ -64,8 +64,8 @@
     <string name="when_c_not_days">it is not %1$s</string>
     <string name="when_c_free_day">it is a day off</string>
     <string name="when_c_not_free_day">it is a working day</string>
-    <string name="when_c_asleep">you are asleep</string>
-    <string name="when_c_not_asleep">you are not asleep</string>
+    <string name="when_c_asleep">you\'re asleep or resting</string>
+    <string name="when_c_not_asleep">you\'re not asleep or resting</string>
     <string name="when_c_driving">you are driving</string>
     <string name="when_c_not_driving">you are not driving</string>
     <string name="when_c_in">you are at %1$s</string>
@@ -95,7 +95,7 @@
     <string name="when_src_dnd">Do Not Disturb</string>
     <string name="when_conflict">%1$s is set by its rule (Automatically) in the app: this plugin cannot change it while the rule is on.</string>
 
-    <string name="when_p_not_asleep_driving">Awake and not driving</string>
+    <string name="when_p_not_asleep_driving">Not asleep, resting or driving</string>
     <string name="when_p_home_awake">At home and awake</string>
     <string name="when_p_not_home">Not at home</string>
     <string name="when_p_awake">Awake</string>
@@ -123,8 +123,8 @@
     <string name="when_s_not_days">When it is not %1$s</string>
     <string name="when_s_free_day">When it is a day off</string>
     <string name="when_s_not_free_day">When it is a working day</string>
-    <string name="when_s_asleep">While you are asleep</string>
-    <string name="when_s_not_asleep">While you are not asleep</string>
+    <string name="when_s_asleep">While you\'re asleep or resting</string>
+    <string name="when_s_not_asleep">While you\'re not asleep or resting</string>
     <string name="when_s_driving">While you are driving</string>
     <string name="when_s_not_driving">While you are not driving</string>
     <string name="when_s_dnd">While Do Not Disturb is on</string>
@@ -161,8 +161,8 @@
     <string name="when_n_not_days">not on %1$s</string>
     <string name="when_n_free_day">day off</string>
     <string name="when_n_not_free_day">working day</string>
-    <string name="when_n_asleep">asleep</string>
-    <string name="when_n_not_asleep">awake</string>
+    <string name="when_n_asleep">asleep or resting</string>
+    <string name="when_n_not_asleep">not asleep or resting</string>
     <string name="when_n_driving">driving</string>
     <string name="when_n_not_driving">not driving</string>
     <string name="when_n_in">at %1$s</string>
@@ -176,15 +176,17 @@
     <string name="when_n_dnd">Do Not Disturb on</string>
     <string name="when_n_not_dnd">Do Not Disturb off</string>
     <string name="when_two_work_day">On a workday</string>
-    <string name="when_two_awake">Awake</string>
+    <string name="when_two_awake">Not asleep or resting</string>
     <string name="when_two_not_driving">Not driving</string>
     <string name="when_two_dnd_on">Do Not Disturb on</string>
     <string name="when_two_dnd_off">Do Not Disturb off</string>
     <string name="when_kw_days">weekend weekday weekdays workday</string>
     <string name="when_kw_place">home work location</string>
     <string name="when_kw_driving">car driving</string>
-    <string name="when_kw_sleep">sleeping awake bed</string>
+    <string name="when_kw_sleep">sleeping awake bed rest</string>
     <string name="when_or_title">Or when…</string>
     <string name="when_days_one">Pick at least one day</string>
     <string name="when_t_same">From and To cannot be the same</string>
+    <string name="when_asleep_about">Your phone lies still, you don\'t use it and your heart rate is calm. Resting can look the same as sleep. Using your phone ends it at once, walking a bit later.</string>
+    <string name="rt_t_fell_asleep_about">Lying still with a calm heart rate and the phone unused. Resting can look the same</string>
 </resources>

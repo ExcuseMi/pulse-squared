@@ -20,4 +20,6 @@
     <string name="update_confirm_title">Update %1$s: eenmaal bevestigen</string>
     <string name="update_confirm_text">Android vraagt deze installatie te bevestigen. Tik om te openen.</string>
     <string name="update_chosen_not_installed">%1$s is niet geïnstalleerd. Je kunt het opnieuw kiezen.</string>
+    <string name="update_installing">Bezig met installeren...</string>
+    <string name="update_waits_for_watch">Wacht tot het horloge klaar is met versturen, dan installeert het</string>
 </resources>

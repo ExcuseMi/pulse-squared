@@ -245,6 +245,11 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                         }
                     }
                 }
+                // What it goes by, where its words cannot say it (asleep or resting).
+                d?.about?.let { line -> add @Composable {
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_CONDITION_ABOUT_TAG + i))
+                } }
                 d?.let { addAll(extraRows(it.params, it.sentence, c.call, part, problems, say, { p -> picking = p }) { p, a -> onChange(RoutineEdit.set(r, p, a)) }) }
                 sourceOff(c.call.key, env)?.let { s ->
                     add @Composable {
@@ -521,7 +526,9 @@ fun conditionItems(c: io.github.excusemi.pulsesquared.routine.model.ConditionDef
             val mode = if (not) io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN else io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN
             // Named as its row will read ("You are not asleep"); the While editor's name ("Awake") found too.
             PickItem(if (not) c.key + NOT_SUFFIX else c.key, c.line(not), null,
-                group = group, groupName = groupName, keywords = Picker.keywords(listOf(c.name, say.text(io.github.excusemi.pulsesquared.conditions.pickTitle(two, mode))) + extra))
+                group = group, groupName = groupName, keywords = Picker.keywords(listOf(c.name, say.text(io.github.excusemi.pulsesquared.conditions.pickTitle(two, mode))) + extra),
+                // Explained once, under the first of the two.
+                below = c.about?.takeIf { !not }?.let { a -> { InfoNote(a) } })
         }
         else -> {
             val line = if (c.key == B.NIGHT) say.text(R.string.rt_c_night_about)
@@ -542,6 +549,7 @@ fun stepItems(list: List<io.github.excusemi.pulsesquared.routine.model.StepDef>,
  * A sentence with its params as chips: words in ink, each chip framed, a chip with a problem marked. [lead]: words
  * around it, [MARK] where the sentence goes ("When %1$s").
  */
+const val ROUTINE_CONDITION_ABOUT_TAG = "routine-condition-about:"
 const val ROUTINE_SOURCE_OFF_TAG = "routine-source-off:"
 
 /** The Phone events source condition [key] reads when it is off on this phone (its fact then unknown); null: fine. */

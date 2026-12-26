@@ -104,7 +104,7 @@ fun SettingRowFrame(
             LocalRowAction.current?.let { it() }
             if (text.busy) {
                 Spacer(Modifier.width(8.dp))
-                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp).testTag("row-busy"), strokeWidth = 2.dp)
+                RowBusy()
             }
             if (trailing != null) {
                 Spacer(Modifier.width(12.dp))
@@ -284,3 +284,7 @@ fun SettingDateRow(text: RowText, date: java.time.LocalDate?, onPick: (java.time
         }
     }
 }
+
+/** The turning circle at a row's end: what was tapped runs. */
+@Composable
+fun RowBusy() = androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp).testTag("row-busy"), strokeWidth = 2.dp)

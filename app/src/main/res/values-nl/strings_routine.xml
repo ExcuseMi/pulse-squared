@@ -31,8 +31,8 @@
     <string name="device_calls_how">Zie op het horloge wie er belt terwijl de telefoon overgaat</string>
     <string name="device_apps_new_sub">Start met een melding; jij kiest de apps</string>
     <string name="device_calls_new_sub">Start als iemand belt; jij kiest wat het doet</string>
-    <string name="rt_t_fell_asleep">In slaap gevallen</string>
-    <string name="rt_t_fell_asleep_s">je in slaap valt</string>
+    <string name="rt_t_fell_asleep">Je slaapt of rust</string>
+    <string name="rt_t_fell_asleep_s">je in slaap valt of rust</string>
     <string name="rt_t_woke">Wakker geworden</string>
     <string name="rt_t_woke_s">je wakker wordt</string>
     <string name="rt_t_alarm_stopped">Wekker gestopt</string>
@@ -56,10 +56,10 @@
     <string name="rt_t_health_s_still">je overdag 2 uur bijna geen stap zet</string>
     <string name="rt_t_health_s_goal">je je stapdoel haalt</string>
     <string name="rt_t_health_s_battery">de batterij van het horloge de rode lijn bereikt</string>
-    <string name="rt_c_asleep_s">je slaapt</string>
-    <string name="rt_c_asleep_not">je niet slaapt</string>
-    <string name="rt_c_asleep_l">Je slaapt</string>
-    <string name="rt_c_asleep_l_not">Je slaapt niet</string>
+    <string name="rt_c_asleep_s">je slaapt of rust</string>
+    <string name="rt_c_asleep_not">je niet slaapt of rust</string>
+    <string name="rt_c_asleep_l">Je slaapt of rust</string>
+    <string name="rt_c_asleep_l_not">Je slaapt niet en rust niet</string>
     <string name="rt_c_night">Slaapuren</string>
     <string name="rt_c_night_s">het binnen je slaapuren is</string>
     <string name="rt_c_night_not">het buiten je slaapuren is</string>

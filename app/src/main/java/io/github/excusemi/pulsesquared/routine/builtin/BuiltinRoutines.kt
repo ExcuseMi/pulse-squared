@@ -61,7 +61,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true, about = w(R.string.rt_t_button_about)),
         TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = DISCONNECTED),
         TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = CONNECTED),
-        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, endedBy = WOKE_UP),
+        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, endedBy = WOKE_UP,
+            about = w(R.string.rt_t_fell_asleep_about)),
         TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT, endedBy = FELL_ASLEEP),
         TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT),
         TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT),
@@ -102,13 +103,13 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
     ))
 
     private fun c(key: String, name: Int, s: Int, not: Int, group: Group, params: List<ParamSpec> = emptyList(), fact: String? = null,
-        line: Int? = null, notLine: Int? = null) =
-        ConditionDef(key, w(name), w(s), w(not), group, params, fact, line = line?.let(w), notLine = notLine?.let(w))
+        line: Int? = null, notLine: Int? = null, about: Int? = null) =
+        ConditionDef(key, w(name), w(s), w(not), group, params, fact, line = line?.let(w), notLine = notLine?.let(w), about = about?.let(w))
 
     /** Their names are the While editor's (one set of names in both editors). */
     fun conditions(): List<ConditionDef> = listOf(
         c(ASLEEP, R.string.when_e_asleep, R.string.rt_c_asleep_s, R.string.rt_c_asleep_not, Group.SLEEP,
-            line = R.string.rt_c_asleep_l, notLine = R.string.rt_c_asleep_l_not),
+            line = R.string.rt_c_asleep_l, notLine = R.string.rt_c_asleep_l_not, about = R.string.when_asleep_about),
         c(NIGHT, R.string.rt_c_night, R.string.rt_c_night_s, R.string.rt_c_night_not, Group.SLEEP,
             line = R.string.rt_c_night_l, notLine = R.string.rt_c_night_l_not),
         c(DND, R.string.when_e_dnd, R.string.rt_c_dnd_s, R.string.rt_c_dnd_not, Group.OTHER,

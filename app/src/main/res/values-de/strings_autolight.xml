@@ -4,5 +4,5 @@
  <string name="autolight_worn_about">Nichts ändert sich, wenn die Uhr 2 Std. lang weder Puls noch Schritte lieferte</string>
  <string name="autolight_line_on">Automatisches Licht an: Die Sonne ist untergegangen</string>
  <string name="autolight_line_off">Automatisches Licht aus: Tageslicht</string>
- <string name="autolight_line_off_asleep">Automatisches Licht aus: Schlaf</string>
+ <string name="autolight_line_off_asleep">Automatisches Licht aus: Schlaf oder Ruhe</string>
 </resources>

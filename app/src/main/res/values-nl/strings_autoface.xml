@@ -7,7 +7,7 @@
 
 
     <string name="autoface_reason_night">nacht</string>
-    <string name="autoface_reason_asleep">in slaap</string>
+    <string name="autoface_reason_asleep">je slaapt of rust</string>
     <string name="autoface_reason_awake">wakker</string>
     <string name="autoface_reason_last_night">afgelopen nacht is binnen</string>
     <string name="autoface_reason_morning_over">een uur na het wakker worden</string>

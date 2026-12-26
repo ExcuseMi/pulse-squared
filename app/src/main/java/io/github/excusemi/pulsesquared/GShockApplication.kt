@@ -122,6 +122,15 @@ class GShockApplication : Application() {
             .forEach { it.get() }
         // First: a crash from here on is kept for the App log and told at the next start.
         CrashLog.install(File(filesDir, "crash"), BuildConfig.VERSION_NAME)
+        // Bluetooth on again: the scan it dropped and the watch's link. Exported: the Bluetooth app sends it, only Android may.
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                    val state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.ERROR)
+                    if (state == android.bluetooth.BluetoothAdapter.STATE_ON) companionDeviceCoordinator.onBluetoothOn()
+                }
+            }, android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        }
         // A find phone ring cut by the process ending: the alarm volume it found is put back.
         runCatching { io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.restoreIfCut(this) }
         // A pause of notifications to the watch (Watch controls) holds over a restart.

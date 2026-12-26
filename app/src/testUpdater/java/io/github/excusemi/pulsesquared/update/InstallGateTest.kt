@@ -41,6 +41,22 @@ class InstallGateTest {
             InstallGate.ignoredLine("0.1.9", running = "0.1.8"))
     }
 
+    /** The row says something from the tap on, until the install ends or waits for the person. */
+    @Test fun theRowSaysWhatTheInstallDoes() {
+        assertEquals(null, InstallGate.step.value)
+        InstallGate.say(InstallStep.WATCH)
+        assertEquals("no install runs", null, InstallGate.step.value)
+        assertTrue(InstallGate.tryStart())
+        assertEquals(InstallStep.INSTALLING, InstallGate.step.value)
+        InstallGate.say(InstallStep.WATCH)
+        assertEquals(InstallStep.WATCH, InstallGate.step.value)
+        InstallGate.say(null)
+        assertEquals("Android asks to confirm", null, InstallGate.step.value)
+        InstallGate.say(InstallStep.INSTALLING)
+        InstallGate.release()
+        assertEquals(null, InstallGate.step.value)
+    }
+
     @Test fun itKnowsWhoseInstallRuns() {
         assertTrue(InstallGate.tryStart(now = 1_000L, version = "0.1.9"))
         assertFalse(InstallGate.tryStart(now = 2_000L, version = "0.1.10"))

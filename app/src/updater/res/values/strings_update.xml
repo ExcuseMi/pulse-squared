@@ -20,4 +20,6 @@
     <string name="update_confirm_title">Update %1$s: confirm once</string>
     <string name="update_confirm_text">Android asks to confirm this install. Tap to open it.</string>
     <string name="update_chosen_not_installed">%1$s was not installed. You can choose it again.</string>
+    <string name="update_installing">Installing...</string>
+    <string name="update_waits_for_watch">Finishing what the watch is sending, then it installs</string>
 </resources>

@@ -9,7 +9,7 @@
     <string name="when_p_work_hours">Werktijd</string>
     <string name="when_p_daytime">Overdag</string>
     <string name="when_p_not_free_days">Niet op vrije dagen</string>
-    <string name="when_p_not_asleep">Niet als je slaapt</string>
+    <string name="when_p_not_asleep">Niet als je slaapt of rust</string>
 
     <string name="when_now_on">Nu aan</string>
     <string name="when_now_off">Nu uit</string>
@@ -30,7 +30,7 @@
     <string name="when_e_time">Tussen twee tijden</string>
     <string name="when_e_days">Op deze dagen</string>
     <string name="when_e_free_day">Op een vrije dag</string>
-    <string name="when_e_asleep">Je slaapt</string>
+    <string name="when_e_asleep">Je slaapt of rust</string>
     <string name="when_e_driving">Je rijdt</string>
     <string name="when_e_dnd">Niet storen</string>
     <string name="when_e_dark">Dag of nacht (zon)</string>
@@ -62,8 +62,8 @@
     <string name="when_c_not_days">het niet %1$s is</string>
     <string name="when_c_free_day">het een vrije dag is</string>
     <string name="when_c_not_free_day">het een werkdag is</string>
-    <string name="when_c_asleep">je slaapt</string>
-    <string name="when_c_not_asleep">je niet slaapt</string>
+    <string name="when_c_asleep">je slaapt of rust</string>
+    <string name="when_c_not_asleep">je niet slaapt of rust</string>
     <string name="when_c_driving">je rijdt</string>
     <string name="when_c_not_driving">je niet rijdt</string>
     <string name="when_c_in">je bij %1$s bent</string>
@@ -93,7 +93,7 @@
     <string name="when_src_dnd">Niet storen</string>
     <string name="when_conflict">%1$s wordt door zijn regel (Automatisch) in de app ingesteld: deze plug-in kan het niet wijzigen zolang de regel aan staat.</string>
 
-    <string name="when_p_not_asleep_driving">Wakker en niet aan het rijden</string>
+    <string name="when_p_not_asleep_driving">Je slaapt, rust of rijdt niet</string>
     <string name="when_p_home_awake">Thuis en wakker</string>
     <string name="when_p_not_home">Niet thuis</string>
     <string name="when_p_awake">Wakker</string>
@@ -121,8 +121,8 @@
     <string name="when_s_not_days">Als het niet %1$s is</string>
     <string name="when_s_free_day">Als het een vrije dag is</string>
     <string name="when_s_not_free_day">Als het een werkdag is</string>
-    <string name="when_s_asleep">Zolang je slaapt</string>
-    <string name="when_s_not_asleep">Zolang je niet slaapt</string>
+    <string name="when_s_asleep">Zolang je slaapt of rust</string>
+    <string name="when_s_not_asleep">Zolang je niet slaapt of rust</string>
     <string name="when_s_driving">Zolang je rijdt</string>
     <string name="when_s_not_driving">Zolang je niet rijdt</string>
     <string name="when_s_dnd">Zolang Niet storen aan staat</string>
@@ -159,8 +159,8 @@
     <string name="when_n_not_days">niet op %1$s</string>
     <string name="when_n_free_day">vrije dag</string>
     <string name="when_n_not_free_day">werkdag</string>
-    <string name="when_n_asleep">je slaapt</string>
-    <string name="when_n_not_asleep">wakker</string>
+    <string name="when_n_asleep">je slaapt of rust</string>
+    <string name="when_n_not_asleep">je slaapt niet en rust niet</string>
     <string name="when_n_driving">je rijdt</string>
     <string name="when_n_not_driving">je rijdt niet</string>
     <string name="when_n_in">bij %1$s</string>
@@ -174,15 +174,17 @@
     <string name="when_n_dnd">Niet storen aan</string>
     <string name="when_n_not_dnd">Niet storen uit</string>
     <string name="when_two_work_day">Op een werkdag</string>
-    <string name="when_two_awake">Je bent wakker</string>
+    <string name="when_two_awake">Je slaapt niet en rust niet</string>
     <string name="when_two_not_driving">Je rijdt niet</string>
     <string name="when_two_dnd_on">Niet storen staat aan</string>
     <string name="when_two_dnd_off">Niet storen staat uit</string>
     <string name="when_kw_days">weekend werkdag werkdagen doordeweeks</string>
     <string name="when_kw_place">thuis werk locatie</string>
     <string name="when_kw_driving">auto onderweg</string>
-    <string name="when_kw_sleep">slapen wakker bed</string>
+    <string name="when_kw_sleep">slapen wakker bed rusten</string>
     <string name="when_or_title">Of als…</string>
     <string name="when_days_one">Kies minstens één dag</string>
     <string name="when_t_same">Van en Tot kunnen niet gelijk zijn</string>
+    <string name="when_asleep_about">Je telefoon ligt stil, je gebruikt hem niet en je hartslag is rustig. Rusten kan er net zo uitzien als slapen. Je telefoon gebruiken beëindigt het meteen, wandelen iets later.</string>
+    <string name="rt_t_fell_asleep_about">Stil liggen met een rustige hartslag en de telefoon ongebruikt. Rusten kan er net zo uitzien</string>
 </resources>

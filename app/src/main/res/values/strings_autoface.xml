@@ -7,7 +7,7 @@
 
 
     <string name="autoface_reason_night">night</string>
-    <string name="autoface_reason_asleep">asleep</string>
+    <string name="autoface_reason_asleep">asleep or resting</string>
     <string name="autoface_reason_awake">awake</string>
     <string name="autoface_reason_last_night">last night is in</string>
     <string name="autoface_reason_morning_over">an hour after waking</string>

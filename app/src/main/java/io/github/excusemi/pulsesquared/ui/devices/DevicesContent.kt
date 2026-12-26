@@ -170,8 +170,11 @@ fun DevicesUpdateRow(update: io.github.excusemi.pulsesquared.flavor.DevicesUpdat
     if (version != null) {
         io.github.excusemi.pulsesquared.ui.design.GroupCard(modifier = Modifier.testTag(DEVICES_UPDATE_TAG), rows = listOf {
             io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.device_update_ready, version),
-                subtitle = update.whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.device_update_install_sub), icon = Icons.Filled.SystemUpdate, onClick = actions.installUpdate,
-                trailing = { SwTextButton(stringResource(R.string.device_update_install), actions.installUpdate, modifier = Modifier.testTag(DEVICES_UPDATE_INSTALL_TAG)) })
+                subtitle = update.installing ?: update.whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.device_update_install_sub), icon = Icons.Filled.SystemUpdate, onClick = actions.installUpdate,
+                trailing = {
+                    if (update.installing != null) io.github.excusemi.pulsesquared.ui.design.RowBusy()
+                    else SwTextButton(stringResource(R.string.device_update_install), actions.installUpdate, modifier = Modifier.testTag(DEVICES_UPDATE_INSTALL_TAG))
+                })
         })
     } else if (checked) {
         io.github.excusemi.pulsesquared.ui.design.GroupCard(modifier = Modifier.testTag(DEVICES_UPDATE_TAG), rows = listOf {

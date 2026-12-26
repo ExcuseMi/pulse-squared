@@ -42,8 +42,8 @@ class GermanWordsTest {
         assertEquals("Wenn du aufwachst", trigger(Call(BuiltinRoutines.WOKE_UP)))
         assertEquals("Wenn es 07:30 ist, jeden Tag", trigger(Call(BuiltinRoutines.TIME_AT, mapOf(BuiltinRoutines.TIME to Arg.Scalar("07:30"), BuiltinRoutines.DAYS to Arg.Ids(BuiltinRoutines.DAY_IDS)))))
         val asleep = b.conditions().first { it.key == BuiltinRoutines.ASLEEP }
-        assertEquals("du nicht schläfst", asleep.notSentence)
-        assertEquals("Du schläfst nicht", asleep.line(true))
+        assertEquals("du gerade nicht schläfst oder ruhst", asleep.notSentence)
+        assertEquals("Du schläfst oder ruhst gerade nicht", asleep.line(true))
     }
 
     /** The plugins' own tables have no German: English, and Dutch only when the phone lists it. */

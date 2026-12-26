@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import io.github.excusemi.pulsesquared.R
@@ -99,7 +101,7 @@ class RoutineEditorUxTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun whileAwakePickStoresNotAsleep() {
         var got: Condition? = null
         composeRule.setContent { ConditionPicker(ui, Rule(emptyList())) { got = it } }
-        composeRule.onNodeWithText("Je bent wakker").assertExists()
+        composeRule.onNodeWithText("Je slaapt niet en rust niet").assertExists()
         composeRule.onNodeWithTag(PICK_TAG + WhenPicker.modeId(ConditionKind.ASLEEP, Mode.NOT_WHEN)).performScrollTo().performClick()
         assertEquals(Condition.Asleep(Mode.NOT_WHEN), got)
     }
@@ -155,7 +157,8 @@ class RoutineEditorUxTest : ScreenshotTest() {
 
     private fun addEventCondition(id: String) {
         composeRule.onNodeWithTag(ROUTINE_ADD_CONDITION_TAG).performScrollTo().performClick()
-        composeRule.onNodeWithTag("routine-conditions-pick:$id").performScrollTo().performClick()
+        // On its name: under it may stand an explanation.
+        composeRule.onNodeWithTag("routine-conditions-pick:$id").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, 40f)) }
         composeRule.waitForIdle()
     }
 
@@ -350,8 +353,8 @@ class RoutineEditorUxTest : ScreenshotTest() {
     /** The two-way picks read as their rows do, in the one voice of both editors (je). */
     @Test @Config(qualifiers = "+nl") fun eventTwoWayPicksReadAsTheirRows() {
         val items = eventItems().associateBy { it.id }
-        assertEquals("Je slaapt", items.getValue(B.ASLEEP).title)
-        assertEquals("Je slaapt niet", items.getValue(B.ASLEEP + NOT_SUFFIX).title)
+        assertEquals("Je slaapt of rust", items.getValue(B.ASLEEP).title)
+        assertEquals("Je slaapt niet en rust niet", items.getValue(B.ASLEEP + NOT_SUFFIX).title)
         assertEquals("Je rijdt niet", items.getValue(B.DRIVING + NOT_SUFFIX).title)
         assertEquals("De uren van de slaapmeting (pagina Slaap)", items.getValue(B.NIGHT).subtitle)
         assertTrue("the While name finds it too", Picker.search(eventItems(), "wakker").any { it.id == B.ASLEEP + NOT_SUFFIX })

@@ -196,6 +196,7 @@ object SelfInstaller {
                 confirm = ask
                 confirmCode = code.takeIf { it > 0 }
                 confirmChosen = chosen
+                InstallGate.say(null)
                 Updater.setInstallStatus(app, app.getString(R.string.update_confirm_status, version))
                 // From the app on the screen it opens at once; Android refuses that from the background: a notification.
                 val opened = runCatching { app.startActivity(Intent(ask).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess

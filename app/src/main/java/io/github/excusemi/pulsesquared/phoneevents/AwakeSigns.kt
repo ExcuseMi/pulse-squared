@@ -71,6 +71,8 @@ class AwakeSigns(
     private var stepsOf: Long? = null
     /** Per watch: the asleep start a read of it was seen after (its baseline read). */
     private val baseline = HashMap<String?, Long>()
+    /** Per watch: when its last read was. */
+    private val lastReadAt = HashMap<String?, Long>()
 
     /** The watch's button was pressed at [atMs]. */
     @Synchronized
@@ -130,6 +132,8 @@ class AwakeSigns(
      * later reads of that watch add up, and a day's first read counts only when the asleep started before that day.
      * [WAKE_STEPS] of them end it. Steps that do not count are no activity either. A read with [MOVED_STEPS] or more and
      * the watch's heart rate awake ([heartAt]) ends it at once, the first read after the start too: the person is up.
+     * So does a first read with [WAKE_STEPS] or more when the read before it was at most [READ_BEFORE_MIN]
+     * min before the start: they were walked after it, or so shortly before that it was no sleep. Not in the morning.
      * A read with the day's total alone (the first after a restart) adds what is over that watch's read before ([seedRead]).
      */
     @Synchronized
@@ -139,6 +143,7 @@ class AwakeSigns(
         val add = added ?: if (today != null && prior != null) (today - prior).coerceAtLeast(0) else null
         if (today != null) lastTotal[watch] = day to today
         lastRead = Read(atMs, add ?: if (today == null) 0L else null)
+        val readBefore = lastReadAt.put(watch, atMs)
         val n = (add ?: today ?: 0L).coerceAtLeast(0)
         val start = if (asleepNow()) startedMs() else null
         if (start == null || atMs <= start) {
@@ -152,6 +157,7 @@ class AwakeSigns(
             today != null -> start < day
             else -> false
         }
+        val first = baseline[watch] != start
         baseline[watch] = start
         // Steps with a heart rate awake: walking about, whatever the Sleep API says.
         if (n >= MOVED_STEPS && (add != null || counts)) {
@@ -162,6 +168,12 @@ class AwakeSigns(
                 return
             }
         }
+        if (first && !counts && add != null && n >= WAKE_STEPS && !morning(atMs) &&
+            readBefore != null && start - readBefore in 0..READ_BEFORE_MIN * 60_000) {
+            active(atMs, up = true)
+            wake(AwakeSign.WATCH_STEPS, "$n steps between the reads at ${hmz(readBefore)} and ${hmz(atMs)}, asleep since ${hmz(start)}")
+            return
+        }
         if (!counts || n == 0L) return
         if (n >= MOVED_STEPS) active(atMs, up = true)
         if (stepsOf != start) { stepsOf = start; steps = 0 }
@@ -171,6 +183,9 @@ class AwakeSigns(
 
     private fun hmz(ms: Long): String = java.time.Instant.ofEpochMilli(ms).atZone(zone()).toLocalTime()
         .let { io.github.excusemi.pulsesquared.utils.HhMm.of(it.hour, it.minute) }
+
+    private fun morning(atMs: Long): Boolean = java.time.Instant.ofEpochMilli(atMs).atZone(zone())
+        .let { it.hour * 60 + it.minute } in SleepDetector.MORNING_FROM_MIN until SleepDetector.MORNING_UNTIL_MIN
 
     private fun dayStart(atMs: Long): Long {
         val z = zone()
@@ -185,6 +200,7 @@ class AwakeSigns(
     @Synchronized
     fun seedRead(added: Long?, today: Long?, atMs: Long, watch: String? = null) {
         if (today != null && !lastTotal.containsKey(watch)) lastTotal[watch] = dayStart(atMs) to today
+        if ((lastReadAt[watch] ?: Long.MIN_VALUE) < atMs) lastReadAt[watch] = atMs
         if ((lastRead?.atMs ?: Long.MIN_VALUE) < atMs) lastRead = Read(atMs, added ?: if (today == null) 0L else null)
     }
 
@@ -213,6 +229,8 @@ class AwakeSigns(
     companion object {
         /** Steps counted by the watch after the asleep started that end it: more than turning over in bed. */
         const val WAKE_STEPS = 60L
+        /** [WAKE_STEPS] in the first read after the start count when the read before it was at most this many minutes before the start. */
+        const val READ_BEFORE_MIN = 20L
         /** Steps in one health read that count as the person being active. */
         const val MOVED_STEPS = 10L
 

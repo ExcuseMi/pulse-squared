@@ -1,5 +1,11 @@
 package io.github.excusemi.pulsesquared.update
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** What an install that was tapped does now, for its row: it waits for the watch's running transfer, or it installs. */
+enum class InstallStep { WATCH, INSTALLING }
+
 /**
  * One install at a time: Install update starts the install (links end, then one session) only when none runs. A second
  * tap while the links end or the session waits for Android's answer started a second session, which Android refused
@@ -18,12 +24,22 @@ object InstallGate {
     @Volatile var running: String? = null
         private set
 
+    private val _step = MutableStateFlow<InstallStep?>(null)
+
+    /** What the update rows say from the tap on; null: no install runs, or it waits for the person's confirm. */
+    val step: StateFlow<InstallStep?> = _step
+
+    /** The running install does [step] now (null: it waits for the person). Nothing when none runs. */
+    @Synchronized
+    fun say(step: InstallStep?) { _step.value = step.takeIf { runs() } }
+
     /** Whether the install (of [version]) may start now; true holds the gate until [release] or [MAX_MS]. */
     @Synchronized
     fun tryStart(now: Long = clock(), version: String? = null): Boolean {
         if (runs(now)) return false
         since = now
         running = version
+        _step.value = InstallStep.INSTALLING
         return true
     }
 
@@ -33,7 +49,7 @@ object InstallGate {
 
     /** The install ended (installed, failed, fell back to the system installer): the next tap may start one. */
     @Synchronized
-    fun release() { since = 0L; running = null }
+    fun release() { since = 0L; running = null; _step.value = null }
 
     /** The App log line for a tap ignored while [version]'s install runs, or the one of [running]. */
     fun ignoredLine(version: String, running: String? = null): String =

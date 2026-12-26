@@ -385,14 +385,17 @@ object Updater {
                         val repository = (app as? io.github.excusemi.pulsesquared.GShockApplication)?.repository
                         io.github.excusemi.pulsesquared.session.LinksBeforeInstall.end(
                             io.github.excusemi.pulsesquared.watch.PerWatch.live(),
-                            transferRuns = { io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer() },
+                            transferRuns = {
+                                io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer()
+                                    .also { InstallGate.say(if (it) InstallStep.WATCH else InstallStep.INSTALLING) }
+                            },
                             disconnect = { a -> repository?.disconnect(a) },
                             log = { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) },
                         )
                     }.onFailure { Timber.w(it, "Watch links not ended before the install") }
                 },
                 // Looked up again: a check may have found or downloaded a newer build while the links ended.
-                session = { newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code, it.chosen) } ?: false },
+                session = { InstallGate.say(InstallStep.INSTALLING); newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code, it.chosen) } ?: false },
                 fallback = {
                     InstallGate.release()
                     val now = newest(app, w)
@@ -401,6 +404,9 @@ object Updater {
                     else runCatching { UpdateCheck.holdForInstall(now.file); app.startActivity(installIntent(app, now.file)) }.onFailure { Timber.w(it, "Installer did not open") }
                 },
             )
+            // An answer that never came: the row no longer says it installs, a tap starts again.
+            kotlinx.coroutines.delay(InstallGate.MAX_MS)
+            if (!InstallGate.runs()) InstallGate.say(null)
         }
         return true
     }

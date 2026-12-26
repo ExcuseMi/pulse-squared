@@ -34,7 +34,8 @@ object SelfUpdates : AppUpdates {
         }
         // The Devices page shows the row: seen.
         LaunchedEffect(waiting?.code) { if (waiting != null) withContext(Dispatchers.IO) { Updater.markSeen(context) } }
-        return DevicesUpdate(waiting?.name, status, waiting?.whatsNew)
+        val step by InstallGate.step.collectAsState()
+        return DevicesUpdate(waiting?.name, status, waiting?.whatsNew, installing = step?.let { installLine(it) })
     }
 
     @Composable

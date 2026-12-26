@@ -32,8 +32,8 @@
  <string name="device_calls_how">Sieh auf der Uhr, wer anruft, während das Telefon klingelt</string>
  <string name="device_apps_new_sub">Startet mit einer Benachrichtigung; du wählst die Apps</string>
  <string name="device_calls_new_sub">Startet bei einem Anruf; du wählst, was passiert</string>
- <string name="rt_t_fell_asleep">Eingeschlafen</string>
- <string name="rt_t_fell_asleep_s">du einschläfst</string>
+ <string name="rt_t_fell_asleep">Du schläfst oder ruhst</string>
+ <string name="rt_t_fell_asleep_s">du einschläfst oder ruhst</string>
  <string name="rt_t_woke">Aufgewacht</string>
  <string name="rt_t_woke_s">du aufwachst</string>
  <string name="rt_t_alarm_stopped">Weckalarm gestoppt</string>
@@ -57,10 +57,10 @@
  <string name="rt_t_health_s_still">du tagsüber 2 Stunden lang kaum einen Schritt machst</string>
  <string name="rt_t_health_s_goal">du dein Schrittziel erreichst</string>
  <string name="rt_t_health_s_battery">der Akku der Uhr den roten Bereich erreicht</string>
- <string name="rt_c_asleep_s">du schläfst</string>
- <string name="rt_c_asleep_not">du nicht schläfst</string>
- <string name="rt_c_asleep_l">Du schläfst</string>
- <string name="rt_c_asleep_l_not">Du schläfst nicht</string>
+ <string name="rt_c_asleep_s">du schläfst oder ruhst</string>
+ <string name="rt_c_asleep_not">du gerade nicht schläfst oder ruhst</string>
+ <string name="rt_c_asleep_l">Du schläfst oder ruhst</string>
+ <string name="rt_c_asleep_l_not">Du schläfst oder ruhst gerade nicht</string>
  <string name="rt_c_night">Schlafzeit</string>
  <string name="rt_c_night_s">es innerhalb deiner Schlafzeit ist</string>
  <string name="rt_c_night_not">es außerhalb deiner Schlafzeit ist</string>

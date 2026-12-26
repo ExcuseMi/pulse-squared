@@ -175,6 +175,41 @@ class AwakeSignsTest {
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
+    /** Made-up night: read at 01:05, asleep 01:10, the first read after it at 01:20 brings [steps]. */
+    private fun firstRead(steps: Long) {
+        signs.stepsRead(added = null, today = null, atMs = at(1, 5, 7))
+        asleepAt(1, 0)
+        signs.stepsRead(added = steps, today = 4000 + steps, atMs = at(1, 20, 7))
+    }
+
+    @Test fun manyStepsInTheFirstReadAroundTheStartEndAsleep() {
+        firstRead(70)
+        assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())
+        assertEquals(AwakeSigns.BASIS_WATCH_STEPS, basis(1))
+        assertEquals(at(1, 20, 7), signs.lastActiveMs)
+        assertTrue(lines.toString(), lines.contains("Awake: steps on the watch (70 steps between the reads at 01:05 and 01:20, asleep since 01:10)"))
+    }
+
+    @Test fun aFewStepsInTheFirstReadStayTheBaseline() {
+        firstRead(59)
+        assertEquals("turning over in bed", listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
+    @Test fun manyStepsInTheFirstReadLongAfterTheReadBeforeStayTheBaseline() {
+        // Read 25 min before the start: they may be from well before it.
+        signs.stepsRead(added = null, today = null, atMs = at(0, 45, 7))
+        asleepAt(1, 0)
+        signs.stepsRead(added = 70, today = 4070, atMs = at(1, 20, 7))
+        assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
+    @Test fun inTheMorningTheFirstReadStaysTheBaseline() {
+        signs.stepsRead(added = null, today = null, atMs = at(6, 5, 7))
+        asleepAt(6, 0)
+        signs.stepsRead(added = 70, today = 4070, atMs = at(6, 20, 7))
+        assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
     @Test fun aReadWithNoNewStepsIsTheBaseline() {
         asleepAt(1, 0)
         signs.stepsRead(added = null, today = null, atMs = at(1, 20, 7))

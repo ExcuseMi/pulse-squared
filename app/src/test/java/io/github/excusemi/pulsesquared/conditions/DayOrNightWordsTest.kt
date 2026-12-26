@@ -29,7 +29,7 @@ class DayOrNightWordsTest {
         assertEquals(listOf("Dag of nacht (zon)", "dag of nacht (zon)", "Dag", "Nacht", "het donker is", "het licht is", "'s Nachts (zon onder)", "Overdag (zon op)"),
             listOf(R.string.when_e_dark, R.string.when_k_dark, R.string.when_dark_day, R.string.when_dark_night, R.string.when_c_dark,
                 R.string.when_c_not_dark, R.string.when_s_dark, R.string.when_s_not_dark).map(::s))
-        assertEquals("Je slaapt, nacht", CaseNames.name(listOf(listOf(s(R.string.when_n_asleep), s(R.string.when_n_dark))), s(R.string.when_or_join)) { f, n -> "$f en nog $n" })
+        assertEquals("Je slaapt of rust, nacht", CaseNames.name(listOf(listOf(s(R.string.when_n_asleep), s(R.string.when_n_dark))), s(R.string.when_or_join)) { f, n -> "$f en nog $n" })
         assertEquals("Ook als je al op bent", s(R.string.wakeup_also_when_up))
         assertEquals("Wekker van 10:00 overgeslagen: je was op om 08:11", context.getString(R.string.wakeup_skip_line, "10:00", "08:11"))
     }

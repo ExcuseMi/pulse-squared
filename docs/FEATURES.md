@@ -50,16 +50,19 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 - "When this happens, do that" routines with steps in order.
 - Activity page: what each routine did and why.
 
-**Conditions:** between two times, days, day off, holiday, night time, asleep, after waking up, last night read,
+**Conditions:** between two times, days, day off, holiday, night time, asleep or resting, after waking up, last night read,
 less sleep left than, driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
 conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colder than, windy, poor air quality, pollen
 high).
 "Only when" and "Or when" groups.
 
 **Triggers:** at a time, a calendar event (a chosen time before it starts), Phone Finder on the watch, watch connected or
-disconnected, arrived at or left home or an area, fell asleep, woke up, sleep left before your alarm, wake-up alarm stopped, awake
+disconnected, arrived at or left home or an area, asleep or resting, woke up, sleep left before your alarm, wake-up alarm stopped, awake
 check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
 plugin triggers (the Weather plugin: rain starts soon).
+
+**Asleep or resting:** the phone lies still and unused and the heart rate is calm (when the watch measured it lately).
+Resting quietly can look the same. Using the phone ends it at once, a walk when the watch's steps are read.
 
 **Actions:** buzz the watch, send a message to the watch, set watch settings, ring the phone, show a phone notification,
 send a message (see below), flashlight, play or pause, next or previous track, take a photo, save a waypoint, Home

@@ -32,8 +32,8 @@
     <string name="device_calls_how">See who calls on the watch while the phone rings</string>
     <string name="device_apps_new_sub">Starts with a notification; you pick the apps</string>
     <string name="device_calls_new_sub">Starts when someone calls; you pick what it does</string>
-    <string name="rt_t_fell_asleep">Fell asleep</string>
-    <string name="rt_t_fell_asleep_s">you fall asleep</string>
+    <string name="rt_t_fell_asleep">You\'re asleep or resting</string>
+    <string name="rt_t_fell_asleep_s">you fall asleep or rest</string>
     <string name="rt_t_woke">Woke up</string>
     <string name="rt_t_woke_s">you wake up</string>
     <string name="rt_t_alarm_stopped">Wake-up alarm stopped</string>
@@ -57,10 +57,10 @@
     <string name="rt_t_health_s_still">you take hardly a step for 2 hours during the day</string>
     <string name="rt_t_health_s_goal">you reach your step goal</string>
     <string name="rt_t_health_s_battery">the watch battery reaches the red line</string>
-    <string name="rt_c_asleep_s">you are asleep</string>
-    <string name="rt_c_asleep_not">you are not asleep</string>
-    <string name="rt_c_asleep_l">You are asleep</string>
-    <string name="rt_c_asleep_l_not">You are not asleep</string>
+    <string name="rt_c_asleep_s">you\'re asleep or resting</string>
+    <string name="rt_c_asleep_not">you\'re not asleep or resting</string>
+    <string name="rt_c_asleep_l">You\'re asleep or resting</string>
+    <string name="rt_c_asleep_l_not">You\'re not asleep or resting</string>
     <string name="rt_c_night">Sleep hours</string>
     <string name="rt_c_night_s">it is within your sleep hours</string>
     <string name="rt_c_night_not">it is outside your sleep hours</string>

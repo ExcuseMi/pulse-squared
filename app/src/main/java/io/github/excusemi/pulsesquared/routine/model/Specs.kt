@@ -155,6 +155,8 @@ data class ConditionDef(
     val op: String? = null,
     val line: String? = null,
     val notLine: String? = null,
+    /** What it goes by, where its name cannot say it; shown where it is picked and under its row. */
+    val about: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 

@@ -400,10 +400,10 @@ class CompanionDeviceCoordinator @Inject constructor(
      * The app ended the link of [address] itself ([io.github.excusemi.pulsesquared.session.BusyRelink]): a kept watch
      * is connected again now, a waiting redial tries now. Nothing while it is connected (the drop starts the redial).
      */
-    fun relinkNow(address: String) {
+    fun relinkNow(address: String, why: String = "the app's own relink after it ended the busy link") {
         val a = address.uppercase()
         if (!KeepConnected.holds(a) || repository.isConnectedTo(a)) return
-        AppLog.log(LogSource.App, "Reconnect: ${LocalDataStorage.getDeviceName(context, a)?.takeIf { it.isNotBlank() } ?: a}: the app's own relink after it ended the busy link, it connects it now")
+        AppLog.log(LogSource.App, "Reconnect: ${LocalDataStorage.getDeviceName(context, a)?.takeIf { it.isNotBlank() } ?: a}: $why, it connects it now")
         if (redials[a]?.isActive == true) pokes[a]?.trySend(Unit)
         else startRedial(a, clock(), firstTry = 0, now = true)
     }
@@ -683,6 +683,18 @@ class CompanionDeviceCoordinator @Inject constructor(
         Timber.i("Advertising window closed without a connection for $normalizedAddress")
     }
 
+    /**
+     * Bluetooth was turned on again: turning it off dropped the registered scan, so it is registered again, and a kept
+     * watch is connected now, not at the end of its redial's wait (up to hours).
+     */
+    fun onBluetoothOn() {
+        activeScanAddresses = null
+        coordinatorScope.launch {
+            syncAssociations()
+            LocalDataStorage.getDeviceAddresses(context).forEach { relinkNow(it, "Bluetooth is on again") }
+        }
+    }
+
     suspend fun init() {
         cleanupLocalStorage()
         syncAssociations()
@@ -761,7 +773,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                 }
             }
         } else {
-            Timber.i("CDM presence observation not available on API ${Build.VERSION.SDK_INT}, relying on fallback scan")
+            Timber.i("CDM presence observation not available on API ${Build.VERSION.SDK_INT}, relying on the PendingIntent scan")
         }
 
         if (!isLocationEnabled()) {
@@ -770,9 +782,6 @@ class CompanionDeviceCoordinator @Inject constructor(
             return
         }
         startFallbackScan(activeAddresses.toList())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            startForegroundScan(activeAddresses)
-        }
     }
 
     /** Which watches companion presence can hold ([LinkHolders]): associated ones from Android 12, none before. */
@@ -844,26 +853,6 @@ class CompanionDeviceCoordinator @Inject constructor(
         )
         repository.startFallbackScan(context, addresses, pendingIntent)
         activeScanAddresses = normalizedAddresses.takeIf { addresses.isNotEmpty() }
-    }
-
-    private fun startForegroundScan(activeAddresses: Set<String>) {
-        if (activeAddresses.isEmpty()) {
-            repository.stopScan()
-            return
-        }
-
-        Timber.i("Starting foreground BLE discovery fallback for API ${Build.VERSION.SDK_INT}")
-        repository.scan(
-            context,
-            filter = { device -> device.address.uppercase() in activeAddresses },
-            onDeviceFound = { device ->
-                val address = device.address.uppercase()
-                if (CompanionDeviceEventGate.recordBleEvent(address, "DeviceAppeared")) {
-                    Timber.i("Foreground scan found paired device: $address")
-                    ProgressEvents.onNext("DeviceAppeared", address)
-                }
-            }
-        )
     }
 
     /**

@@ -170,12 +170,12 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
 
     @Test fun casesAreNamedByTheirConditions() {
         composeRule.setContent { morePage() }
-        composeRule.onAllNodesWithText("Asleep").assertCountEquals(2)
+        composeRule.onAllNodesWithText("Asleep or resting").assertCountEquals(2)
         composeRule.onNodeWithText("Evening walk").assertExists()
         // Fits on two lines of the title: each condition is named.
         composeRule.onNodeWithText("Driving, ", substring = true).assertExists()
         composeRule.onNodeWithText(str(R.string.wr_no_condition)).assertExists()
-        composeRule.onNodeWithText(str(R.string.wr_hint_never, "Asleep", "Asleep")).assertExists()
+        composeRule.onNodeWithText(str(R.string.wr_hint_never, "Asleep or resting", "Asleep or resting")).assertExists()
     }
 
     /** A rule opens with its conditions and its values together, Another setting and Remove this rule. */

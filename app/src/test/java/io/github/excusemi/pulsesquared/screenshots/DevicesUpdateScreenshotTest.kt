@@ -50,6 +50,15 @@ class DevicesUpdateScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag(UNSUPPORTED_UPDATE_TAG, useUnmergedTree = true).assertExists()
     }
 
+    /** After the tap: the row says what happens, with a turning circle in place of Install. */
+    @Test fun aRunningInstallSaysSo() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { DevicesContent(ui(ready.copy(whatsNew = "Faster.", installing = "Installing...")), DevicesActions()) }
+        composeRule.onNodeWithText("Installing...").assertExists()
+        composeRule.onNodeWithTag("row-busy", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(DEVICES_UPDATE_INSTALL_TAG).assertDoesNotExist()
+    }
+
     @Test fun upToDateShowsAfterACheckOnly() {
         composeRule.setContent { DevicesContent(ui(upToDate), DevicesActions()) }
         composeRule.onNodeWithTag(DEVICES_UPDATE_TAG).assertDoesNotExist()

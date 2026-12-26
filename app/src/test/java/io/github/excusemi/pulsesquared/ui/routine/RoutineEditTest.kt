@@ -260,13 +260,13 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         assertEquals("When an event in Work starts (10 min and 1 h before)", say.trigger(f.calendar, c))
-        assertEquals("you are not asleep", say.condition(f.calendar.conditions[0], c))
+        assertEquals("you're not asleep or resting", say.condition(f.calendar.conditions[0], c))
         assertEquals("When rain starts within 15 min", say.trigger(f.rainRoutine, c))
         assertEquals("Rain while out", say.title(f.rainRoutine, c))
         assertEquals("Work or Family", say.or(listOf("Work", "Family")))
         assertEquals(RoutineFixtures.RAIN.substringBeforeLast('/'), "js:weather")
         assertEquals("Weather is off", say.problem(f.rainRoutine, io.github.excusemi.pulsesquared.routine.model.Problem(Part.Trigger, ProblemKind.PROVIDER_OFF), c, f.env.providerName))
-        assertEquals("Waiting until you are not asleep", say.run(f.calendar, f.held(0), c))
+        assertEquals("Waiting until you're not asleep or resting", say.run(f.calendar, f.held(0), c))
         assertEquals("Sent to the watch, Kept for the next connection", say.stepCode("sent+queued_for_link"))
         assertEquals("a phone notification with no watch connected", "Kept for the next connection", say.stepCode("waits_for_watch"))
     }
@@ -285,7 +285,7 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         assertEquals("Als een afspraak in Werk begint (10 min en 1 u vooraf)", say.trigger(f.calendar, c))
-        assertEquals("Wacht tot je niet slaapt", say.run(f.calendar, f.held(0), c))
+        assertEquals("Wacht tot je niet slaapt of rust", say.run(f.calendar, f.held(0), c))
         assertEquals(Shape.MOMENT, c.trigger(RoutineFixtures.RAIN)!!.shape)
     }
 
@@ -327,8 +327,8 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         val asleep = io.github.excusemi.pulsesquared.routine.model.ConditionCall(io.github.excusemi.pulsesquared.routine.model.Call(B.ASLEEP), not = true)
-        assertEquals("je niet slaapt", say.condition(asleep, c))
-        assertEquals("Je slaapt niet", say.conditionLine(asleep, c))
+        assertEquals("je niet slaapt of rust", say.condition(asleep, c))
+        assertEquals("Je slaapt niet en rust niet", say.conditionLine(asleep, c))
         val driving = io.github.excusemi.pulsesquared.routine.model.ConditionCall(io.github.excusemi.pulsesquared.routine.model.Call(B.DRIVING), not = true)
         assertEquals("Je rijdt niet", say.conditionLine(driving, c))
         for (d in f.builtin.conditions()) for (not in listOf(false, true)) {
@@ -336,6 +336,8 @@ class RoutineEditTest {
             assertTrue("${d.key} $not: $line", line.first().isUpperCase())
             // Standing alone the verb comes second: the line does not end on the verb the sentence ends on.
             val sentence = if (not) d.notSentence else d.sentence
+            // "Je slaapt of rust" has no word after its verb: both ways read the same.
+            if (d.key == B.ASLEEP && !not) continue
             assertFalse("${d.key} $not has its own line", line.equals(sentence, ignoreCase = true) && sentence.split(' ').size > 2)
         }
     }

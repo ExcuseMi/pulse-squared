@@ -72,6 +72,26 @@ class AppDataTransferTest {
         "update_status" to "downloading",
     ))
 
+    /** A backup of a version that read the H5600 one step too high is corrected; one of this version is taken as it is. */
+    @Test fun anOlderBackupsH5600BatteryIsCorrected() {
+        val history = "battery_history@$w1"
+        val old = mapOf("watch.id.AABBCCDDEEFF" to w1, "DeviceName_AA:BB:CC:DD:EE:FF" to "CASIO GBX-H5600",
+            history to com.google.gson.Gson().toJson(mapOf("v" to "[{\"atMs\":1000,\"percent\":83}]", "at" to 1000)))
+        fun imported(settings: Map<String, String>, here: Mem): Int {
+            val zip = ByteArrayOutputStream().also { AppDataArchive.write(it, AppDataTransfer.collect(Mem(settings.toMutableMap()), { error("no history") }, "0.1.1", 1L)) }
+            val content = (AppDataArchive.read(ByteArrayInputStream(zip.toByteArray())) as ArchiveRead.Ok).content
+            AppDataTransfer.apply(content, emptyMap(), here, now = 1L) { error("no history") }
+            return io.github.excusemi.pulsesquared.battery.BatteryHistoryStore(io.github.excusemi.pulsesquared.watch.WatchStore(here)).readings(w1).single().percent
+        }
+        val marker = io.github.excusemi.pulsesquared.battery.BatteryCorrection.MARKER to "1"
+        val here = Mem(linkedMapOf(marker))
+        assertEquals(67, imported(old, here))
+        assertEquals("imported again", 67, imported(old, here))
+        io.github.excusemi.pulsesquared.battery.BatteryCorrection.runAtStart(here)
+        assertEquals("the next start corrects nothing", 67, imported(old, here))
+        assertEquals("a backup of this version", 83, imported(old + marker, here))
+    }
+
     private val secrets = listOf(jwt, "hunter2", trmnlUrl, "abcdefghij123", opaque, "pw-short-9")
 
     private fun fill(db: HistoryDb) {

@@ -4,7 +4,7 @@ import android.content.res.Resources
 import io.github.excusemi.pulsesquared.R
 
 /**
- * The H5600 family's own battery scale: the watch reports a step 0..6 (CHG, LOW, 1 to 4 bars, HIGH), kept as 0..100
+ * The H5600 family's own battery scale: a step 0..6 (CHG, LOW, 1 to 4 bars, HIGH; the watch sends 1..7), kept as 0..100
  * percent ([io.github.excusemi.pulsesquared.watchvalues.WatchDecoders.Condition.batteryPercent]). A person reads the
  * step as the watch shows it, never the percent.
  */
@@ -16,6 +16,9 @@ object BatteryScale {
     /** A watch of the H5600 family by its Bluetooth name ("CASIO GBX-H5600"). */
     fun isH5600(watchName: String?): Boolean =
         !watchName.isNullOrBlank() && WatchCharging.modelOf(watchName).uppercase() in MODELS
+
+    /** The percent kept for a step 0..6. */
+    fun percent(step: Int): Int = Math.round(step * 100f / HIGH)
 
     /** The step 0..6 of a kept percent. */
     fun step(percent: Int): Int = Math.round(percent * HIGH / 100f).coerceIn(0, HIGH)

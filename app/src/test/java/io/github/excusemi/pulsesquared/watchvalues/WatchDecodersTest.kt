@@ -16,7 +16,7 @@ import org.junit.Test
 
 /** Real GBX-H5600 answers are the fixtures. */
 class WatchDecodersTest {
-    private val condition = "0x28 06 1D 01 00 FA 00 00 00 01"
+    private val condition = "0x28 07 1D 01 00 FA 00 00 00 01"
     private val brussels = "0x1F 00 42 52 55 53 53 45 4C 53"
     private val garbage = "0x1F 01 6D 03 20 AA FF FF FF FF"
     private val dst = "0x1D 00 01 01 00 FA 00 00 00 FF FF FF FF FF"
@@ -33,8 +33,9 @@ class WatchDecodersTest {
     @Test
     fun batteryDecodeTable() {
         val expected = listOf("CHG" to 0, "LOW" to 17, "1" to 33, "2" to 50, "3" to 67, "4" to 83, "HIGH" to 100)
+        // The watch sends 1 (CHG) to 7 (HIGH); the step is one less.
         expected.forEachIndexed { level, (label, percent) ->
-            val c = WatchDecoders.h5600Condition("0x28 %02X 14 00".format(level))!!
+            val c = WatchDecoders.h5600Condition("0x28 %02X 14 00".format(level + 1))!!
             assertEquals(level, c.batteryLevel)
             assertEquals(label, c.batteryLabel)
             assertEquals(percent, c.batteryPercent)
@@ -43,7 +44,7 @@ class WatchDecodersTest {
 
     @Test
     fun outOfRangeBatteryGivesNullNotABogusPercent() {
-        for (bad in listOf(7, 8, 0x64, 0xFF)) {
+        for (bad in listOf(0, 8, 0x64, 0xFF)) {
             val c = WatchDecoders.h5600Condition("0x28 %02X 1D 01".format(bad))!!
             assertNull(c.batteryLevel)
             assertNull(c.batteryLabel)

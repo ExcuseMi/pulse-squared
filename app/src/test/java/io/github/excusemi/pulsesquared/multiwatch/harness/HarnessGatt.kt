@@ -26,6 +26,9 @@ class HarnessGatt(
         val ANSWERS: Map<String, String> = org.avmedia.gshockapi.MockWatches.DEFAULT_ANSWERS + mapOf(
             "28" to "0x28 13 19 00 00 00 00 00 00 00",
         )
+
+        /** The same from an H5600: full is 7 on its own battery scale. */
+        val H5600_ANSWERS: Map<String, String> = ANSWERS + ("28" to "0x28 07 19 00 00 00 00 00 00 00")
     }
 
     @Volatile internal var link: WatchLink? = null

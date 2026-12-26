@@ -1,4 +1,8 @@
 package io.github.excusemi.pulsesquared.watchvalues
+
+import io.github.excusemi.pulsesquared.battery.BatteryScale
+import org.avmedia.gshockapi.io.WatchCondition
+
 /** Decoders for raw watch answers ("0x28 06 1D ..."): variables never carry raw hex. */
 object WatchDecoders {
     private val hexByte = Regex("^[0-9A-Fa-f][0-9A-Fa-f]$")
@@ -18,21 +22,21 @@ object WatchDecoders {
         return t.startsWith("0x", ignoreCase = true) && bytes(t) != null
     }
 
-    // Watch condition (request 0x28) of the H5600 family: [1] battery step 0..6, [2] temperature.
+    // Watch condition (request 0x28) of the H5600 family: [1] battery 1..7, a step 0..6 here (WatchCondition.h5600BatteryStep), [2] temperature.
     private val BATTERY_LABELS = listOf("CHG", "LOW", "1", "2", "3", "4", "HIGH")
 
     data class Condition(val batteryLevel: Int?, val temperature: Int?) {
         val batteryLabel: String? get() = batteryLevel?.let { BATTERY_LABELS[it] }
 
         /** 0..6 to 0..100 percent. */
-        val batteryPercent: Int? get() = batteryLevel?.let { Math.round(it * 100f / 6) }
+        val batteryPercent: Int? get() = batteryLevel?.let { BatteryScale.percent(it) }
     }
 
-    /** Level 0 CHG, 1 LOW, 2-5 = 1-4 bars, 6 HIGH. Anything else, and a short or wrong answer, gives null. */
+    /** Raw 1 CHG, 2 LOW, 3-6 = 1-4 bars, 7 HIGH, as steps 0 to 6. Raw 0 and above 7 give no level; a short or wrong answer gives null. */
     fun h5600Condition(answer: String?): Condition? {
         val b = answer?.let { bytes(it) } ?: return null
         if (b.size < 3 || b[0] != 0x28) return null
-        val level = b[1].takeIf { it in 0..6 }
+        val level = WatchCondition.h5600BatteryStep(b[1])
         val temp = b[2].let { if (it > 127) it - 256 else it }.takeIf { it in -40..80 }
         return Condition(level, temp)
     }

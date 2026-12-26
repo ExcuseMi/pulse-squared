@@ -163,6 +163,9 @@ class GShockApplication : Application() {
         // Restored by Android (backup, a new phone): the secrets and this phone's ids are dropped before anything reads them.
         val restored = io.github.excusemi.pulsesquared.backup.RestoreCleanup.runAtStart(applicationContext,
             io.github.excusemi.pulsesquared.backup.RestoreCleanup.updated(applicationContext))
+        // The H5600 battery kept by versions that read it one step too high, once, before anything shows or adds a reading.
+        val batteryCorrected = io.github.excusemi.pulsesquared.battery.BatteryCorrection.runAtStart(
+            io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(applicationContext))
         // The built-in updater where the build has one: a check now and once a day (Settings > About).
         io.github.excusemi.pulsesquared.flavor.Flavor.updates.start(applicationContext)
         // The daily job of every build: the holidays and the JS plugins' channels.
@@ -200,6 +203,7 @@ class GShockApplication : Application() {
         // The App log: the app's lines and the library's (its log hook) in one rolling file.
         io.github.excusemi.pulsesquared.log.AppLog.install()
         restored?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
+        batteryCorrected?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
         // The event history (Recent, the App log's event lines) survives a restart, bounded to a week.
         Events.install(File(filesDir, "events/events.jsonl"))
         // The night guard over every watch setting, and asleep kept across a restart.

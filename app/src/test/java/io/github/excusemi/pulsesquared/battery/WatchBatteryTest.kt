@@ -65,16 +65,16 @@ class WatchBatteryTest {
         nm.cancelAll()
     }
 
-    /** A `0x28` the library copied: battery [step], 20 degrees. Made up. */
-    private fun condition(address: String, step: Int, kind: String = "answer", model: String = "CASIO GBX-H5600") = org.avmedia.gshockapi.io.WatchDataTap.Read(
-        kind, byteArrayOf(0x28, step.toByte(), 20, 0, 0, 0, 0, 0, 0, 0), null, code = 0x28.takeIf { kind != "condition" }, model = model, watch = address)
+    /** A `0x28` the library copied: raw battery level [raw] (1 to 7), 20 degrees. Made up. */
+    private fun condition(address: String, raw: Int, kind: String = "answer", model: String = "CASIO GBX-H5600") = org.avmedia.gshockapi.io.WatchDataTap.Read(
+        kind, byteArrayOf(0x28, raw.toByte(), 20, 0, 0, 0, 0, 0, 0, 0), null, code = 0x28.takeIf { kind != "condition" }, model = model, watch = address)
 
     private fun readings(address: String) = WatchBattery.readings(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(address)).map { it.percent }
 
     @Test fun everyReadOfAnH5600IsRecordedOnceWhoeverAsked() {
         val address = "AA:BB:CC:DD:EE:07"
         // A health sync on a kept link: the plugins' values read it, no session starts.
-        WatchBattery.onRead(context, condition(address, 5))
+        WatchBattery.onRead(context, condition(address, 6))
         assertEquals(listOf(83), readings(address))
         assertEquals(83, WatchBattery.byWatch.value[io.github.excusemi.pulsesquared.watch.WatchIds.of(address)]?.percent)
         // The same frame's other copies (a LifeLog read's, a setting read's) are not read again.
@@ -83,13 +83,12 @@ class WatchBatteryTest {
         // The caller that asked records nothing more, an answer kept from before least of all.
         WatchBattery.recordAsked(context, address, 100, "CASIO GBX-H5600")
         assertEquals(listOf(83), readings(address))
-        // The watch's own notice carries its battery too; charging or empty (0) and a level the scale has not are no reading.
-        WatchBattery.onRead(context, condition(address, 4, kind = "notice"))
-        WatchBattery.onRead(context, condition(address, 0))
-        WatchBattery.onRead(context, condition(address, 7))
+        // The watch's own notice carries its battery too; CHG (1) and a level the scale has not (0, 8) are no reading.
+        WatchBattery.onRead(context, condition(address, 5, kind = "notice"))
+        for (none in listOf(0, 1, 8, 0xFF)) WatchBattery.onRead(context, condition(address, none))
         assertEquals(listOf(83, 67), readings(address))
         // A link that does not know its model yet: the name kept with the battery.
-        WatchBattery.onRead(context, condition(address, 3, model = ""))
+        WatchBattery.onRead(context, condition(address, 4, model = ""))
         assertEquals(listOf(83, 67, 50), readings(address))
         // No H5600: its caller records it.
         val other = "AA:BB:CC:DD:EE:08"
@@ -99,16 +98,60 @@ class WatchBatteryTest {
         assertEquals(listOf(60), readings(other))
     }
 
+    /** Each raw level as the app keeps and shows it: the label, the bars, the colour and the percent. */
+    @Test fun eachRawLevelIsShownAsTheWatchShowsIt() {
+        val res = context.resources
+        val shown = (1..7).map { raw ->
+            val percent = io.github.excusemi.pulsesquared.watchvalues.WatchDecoders.h5600Condition("0x28 %02X 14".format(raw))!!.batteryPercent!!
+            assertEquals("the main screen's read agrees", percent.takeIf { raw > 1 }, WatchBattery.percentOf(condition("AA:BB:CC:DD:EE:0A", raw)))
+            listOf(percent, BatteryScale.label(res, percent), BatteryScale.gauge(percent), BatteryTone.of(percent, true))
+        }
+        assertEquals(listOf(
+            listOf(0, "Charging", BatteryScale.Gauge(0), BatteryTone.CRITICAL),
+            listOf(17, "Low", BatteryScale.Gauge(0, sliver = true), BatteryTone.CRITICAL),
+            listOf(33, "1 bar", BatteryScale.Gauge(1), BatteryTone.CRITICAL),
+            listOf(50, "2 bars", BatteryScale.Gauge(2), BatteryTone.WARNING),
+            listOf(67, "3 bars", BatteryScale.Gauge(3), BatteryTone.GOOD),
+            listOf(83, "4 bars", BatteryScale.Gauge(4), BatteryTone.GOOD),
+            listOf(100, "High", BatteryScale.Gauge(4, full = true), BatteryTone.GOOD),
+        ), shown)
+    }
+
+    @Test fun aFullBatteryIsRecorded() {
+        val address = "AA:BB:CC:DD:EE:0B"
+        WatchBattery.onRead(context, condition(address, 7))
+        assertEquals(listOf(100), readings(address))
+    }
+
+    @Test fun aLevelAboveTheScaleIsLoggedOnce() {
+        io.github.excusemi.pulsesquared.log.AppLog.clear()
+        repeat(3) { WatchBattery.onRead(context, condition("AA:BB:CC:DD:EE:0C", 9)) }
+        WatchBattery.onRead(context, condition("AA:BB:CC:DD:EE:0C", 0))
+        assertEquals(1, io.github.excusemi.pulsesquared.log.AppLog.recentLines().count { "raw level" in it })
+    }
+
     @Test fun theCopiesOfTheLibraryReachTheHistory() {
         val address = "AA:BB:CC:DD:EE:09"
         WatchBattery.install(context)
         // The collector starts on another thread: sent until it takes one.
         val until = System.currentTimeMillis() + 10_000
         while (readings(address).isEmpty() && System.currentTimeMillis() < until) {
-            org.avmedia.gshockapi.io.WatchDataTap.emit(condition(address, 6))
+            org.avmedia.gshockapi.io.WatchDataTap.emit(condition(address, 7))
             Thread.sleep(20)
         }
         assertEquals("the same level again at once adds nothing", listOf(100), readings(address))
+    }
+
+    /** Each start of the app in this process installs it again: 70 listeners took all 64 threads and no write came through. */
+    @Test(timeout = 60_000) fun installedAgainThereIsStillOneListener() {
+        repeat(70) { WatchBattery.install(context) }
+        val address = "AA:BB:CC:DD:EE:0D"
+        val until = System.currentTimeMillis() + 20_000
+        while (readings(address).isEmpty() && System.currentTimeMillis() < until) {
+            org.avmedia.gshockapi.io.WatchDataTap.emit(condition(address, 6))
+            Thread.sleep(20)
+        }
+        assertEquals(listOf(83), readings(address))
     }
 
     @Test fun theSameLevelFromTwoReadersAtOnceIsOneReading() {

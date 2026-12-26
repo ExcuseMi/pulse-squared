@@ -18,9 +18,10 @@ object PhoneForward {
         PhoneMirror.post(key, PhoneMirror.Posted(n, shown(false), dnd, at, named = shown(true)))
     }
 
-    /** The routines on "Notification from [apps]" decide; how far a forwarded one got, null when none took it. In their line ([LiveRoutines.submit]). */
-    suspend fun fire(key: String, pkg: String, app: String, n: AppNotification, who: Who, at: Long, channel: String? = null): PhoneMirror.Way? {
-        LiveRoutines.fire(B.NOTIFICATION, PhoneRoutines.fire(key, at, pkg, app, n.title, n.text, who, channel = channel))
+    /** The routines on "Notification from [apps]" ([call]: on "Incoming call") decide; how far a forwarded one got, null when none took it. In their line ([LiveRoutines.submit]). */
+    suspend fun fire(key: String, pkg: String, app: String, n: AppNotification, who: Who, at: Long, channel: String? = null, call: Boolean = false): PhoneMirror.Way? {
+        if (call) LiveRoutines.fire(B.CALL, PhoneRoutines.call(key, at, pkg, app, n.title, n.text, who))
+        else LiveRoutines.fire(B.NOTIFICATION, PhoneRoutines.fire(key, at, pkg, app, n.title, n.text, who, channel = channel))
         // A forwarded one is a row in Recent and Activity, as before the routines: sent, or not (yet) with no watch connected.
         return PhoneMirror.wayOf(key).also { way ->
             when (way) {
@@ -43,6 +44,7 @@ object PhoneForward {
             // In the line behind its forward and before the next call's.
             if (call) AppSteps.callEnded(key)
             LiveRoutines.end(B.NOTIFICATION, key)
+            if (call) LiveRoutines.end(B.CALL, key)
         }
     }
 }

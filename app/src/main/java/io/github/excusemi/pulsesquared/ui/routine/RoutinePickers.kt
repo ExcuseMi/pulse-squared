@@ -75,8 +75,12 @@ class RoutinePageEnv(
     val notInBuild: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet(),
     /** Android's notification access is on: off, a routine on phone notifications never runs and says so. */
     val notificationAccess: Boolean = true,
-    /** The phone app while Android does not allow all of the calls (state, number, contacts): a routine on it offers to ask. */
-    val callsAsk: String? = null,
+    /** Android does not allow all of the calls (state, number, contacts): a routine on them offers to ask. */
+    val callsAsk: Boolean = false,
+    /** Android tells of calls: by the phone's state, or by the phone app's notification. */
+    val callsHeard: Boolean = true,
+    /** The phone app: picked for its notifications, a line says that calls have their own start. */
+    val dialer: String? = null,
 )
 
 const val ROUTINE_PICKER = "routine-param"
@@ -159,6 +163,8 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
         ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
         is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
             onAdd = onAddNew?.let { add -> { add(t.kind) } }, allowNone = !spec.required)
+        ParamType.Callers -> CallersSheet(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callersOf(current),
+            { onDone(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)) }, onDismiss)
         ParamType.AlertPattern -> {
             val ids = env.patterns.map { it.id }
             ChoiceDialog(spec.label, env.patterns.map { it.label }, ids.indexOf(Params.text(current)), { onDone(Arg.Scalar(ids[it])) }, onDismiss)

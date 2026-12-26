@@ -171,4 +171,20 @@ class BuiltinRoutinesTest {
         assertEquals(LocalDateTime.of(2030, 3, 5, 7, 0).atZone(zone).toInstant().toEpochMilli(), edge)
         assertNull(BuiltinConditions.nextEdge(Call(B.ASLEEP), now, zone))
     }
+
+    @Test fun anIncomingCallTakesTheCallersOfItsWho() {
+        fun call(who: Who) = PhoneRoutines.call("k", 1L, "com.dialer", "Phone", who.sender ?: "Unknown caller", "Incoming call", who)
+        val ann = call(Who(sender = "Ann", text = "Ann\n+32400000000"))
+        val unknown = call(Who.NONE)
+        assertEquals("the caller for the texts", listOf("Ann", "Unknown caller"), listOf(ann, unknown).map { it.values[B.CALLER] })
+        fun takes(f: AppFilter?, fire: io.github.excusemi.pulsesquared.routine.engine.Fire) =
+            PhoneRoutines.acceptsCall(Routine("r", trigger = Call(B.CALL, f?.let { mapOf(B.WHO to PhoneRoutines.callers(it)!!) }.orEmpty())), fire.values)
+        assertTrue("everyone", takes(null, ann) && takes(null, unknown))
+        assertTrue(takes(AppFilter(people = listOf("ann")), ann))
+        assertFalse(takes(AppFilter(people = listOf("Bob")), ann) || takes(AppFilter(people = listOf("Ann")), unknown))
+        assertTrue("part of the number", takes(AppFilter(only = listOf("+32")), ann))
+        assertFalse(takes(AppFilter(never = listOf("Ann")), ann) || takes(AppFilter(only = listOf("call")), ann))
+        assertTrue("an unknown caller passes a never", takes(AppFilter(never = listOf("Ann")), unknown))
+        assertEquals("nothing set is everyone", null, PhoneRoutines.callers(AppFilter(off = listOf("x"))))
+    }
 }

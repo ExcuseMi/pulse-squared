@@ -374,7 +374,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             }
             if (res.alerted) batch.alerted = true
             out += StepRecord(s.id, res.ok, res.code, res.message)
-            if (log) env.log("Routine ${r.id} $runId${who(r.id)} step ${s.id} ${stepWords(s.call.key)}: ${if (res.ok) "done" else "failed"}, ${res.code}")
+            if (log) env.log("Routine ${r.id} $runId${who(r.id)} step ${s.id} ${stepWords(s.call.key, r.trigger.key)}: ${if (res.ok) "done" else "failed"}, ${res.code}")
             if (!res.ok && s.stopOnFail) stopped = true
         }
         return out
@@ -433,8 +433,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             ?: runCatching { env.conditionKind(c.call.key) }.getOrNull() ?: env.catalog.condition(c.call.key)?.name)
             ?.takeIf { it.isNotBlank() }?.let { if (c.not) "not: $it" else it } ?: c.call.key
 
-    /** A step in a log line: its name, else its key. */
-    private fun stepWords(key: String): String = env.catalog.step(key)?.name?.takeIf { it.isNotBlank() } ?: key
+    /** A step in a log line: its name in a routine on [trigger], else its key. */
+    private fun stepWords(key: String, trigger: String): String = env.catalog.step(key)?.on(trigger)?.name?.takeIf { it.isNotBlank() } ?: key
 
     private fun scheduleLocked() {
         val now = env.now()

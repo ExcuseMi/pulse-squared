@@ -46,6 +46,7 @@ data class PickItem(
     val below: (@Composable () -> Unit)? = null,
     /** Drawn at the end in place of the plus or check (a Get button). */
     val trailing: (@Composable () -> Unit)? = null,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 )
 
 /** The tags of a picker's parts: "<base>-picker", "<base>-search", "<base>-group:<id>", "<base>-pick:<id>". */
@@ -170,7 +171,7 @@ fun PickerList(
 private fun PickerRow(item: PickItem, tags: PickerTags, onClick: () -> Unit) {
     Column(Modifier.testTag(tags.pick + item.id)) {
         // A line that says the name again ("Awake": awake) is left out.
-        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 3, onClick = onClick, trailing = when {
+        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 4, icon = item.icon, onClick = onClick, trailing = when {
             item.trailing != null -> item.trailing
 
             item.adds -> { { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } }

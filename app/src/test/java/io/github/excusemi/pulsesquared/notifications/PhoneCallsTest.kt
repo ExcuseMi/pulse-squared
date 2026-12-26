@@ -132,9 +132,46 @@ class PhoneCallsTest {
     }
 
     @Test fun theLogSaysTheWayAndWhatIsMissing() {
-        assertEquals("Phone call ringing (phone state): to the routines on Phone, with the contact's name",
-            PhoneCallRules.ringLine("Phone", contact = true, dialer = false, number = true, missing = emptyList()))
-        assertEquals("Phone call ringing (phone state): to the routines on Phone, with no name or number; not allowed: READ_CALL_LOG, READ_CONTACTS",
-            PhoneCallRules.ringLine("Phone", contact = false, dialer = false, number = false, missing = listOf("READ_CALL_LOG", "READ_CONTACTS")))
+        assertEquals("Phone call ringing (phone state): to the routines on an incoming call, with the contact's name",
+            PhoneCallRules.ringLine(contact = true, dialer = false, number = true, missing = emptyList()))
+        assertEquals("Phone call ringing (phone state): to the routines on an incoming call, with no name or number; not allowed: READ_CALL_LOG, READ_CONTACTS",
+            PhoneCallRules.ringLine(contact = false, dialer = false, number = false, missing = listOf("READ_CALL_LOG", "READ_CONTACTS")))
+    }
+
+    /** The phone app rings and the phone's state says nothing: its notification is the call after the wait, once. */
+    @Test fun aCallTheStateNeverTellsIsTakenFromItsNotification() {
+        val u = UntoldCalls()
+        assertTrue("wait", u.posted("k", told = false))
+        assertFalse("posted again: one wait", u.posted("k", told = false))
+        assertTrue(u.due("k"))
+        assertTrue(u.handed)
+        assertFalse("never twice", u.due("k") || u.posted("k", told = false))
+        u.told()
+        assertTrue("the late state does not tell it again", u.handed)
+        u.over("k")
+        assertFalse(u.handed)
+        assertTrue("the next call under the same key", u.posted("k", told = false))
+    }
+
+    @Test fun aCallTheStateTellsIsNotTakenFromItsNotification() {
+        val u = UntoldCalls()
+        assertFalse("the state was first", u.posted("a", told = true))
+        assertFalse("also after the ringing ended there", u.posted("a", told = false) || u.due("a"))
+        assertTrue(u.posted("b", told = false))
+        u.told()
+        assertFalse("the state came within the wait", u.due("b"))
+        assertTrue(u.posted("c", told = false))
+        u.over("c")
+        assertFalse("answered or gone within the wait", u.due("c"))
+        assertFalse(u.handed)
+    }
+
+    @Test fun anAnsweredCallIsNoNotificationOfThePhoneApp() {
+        val ongoing = PhoneNotificationPolicy.CALL_TYPE_ONGOING
+        val unknown = PhoneNotificationPolicy.CALL_TYPE_UNKNOWN
+        assertTrue(PhoneCallRules.goingOn(CallState.NOT_RINGING, ongoing, answered = false))
+        assertTrue(PhoneCallRules.goingOn(CallState.NOT_RINGING, unknown, answered = true))
+        assertFalse("a missed call some dialers label as a call", PhoneCallRules.goingOn(CallState.NOT_RINGING, unknown, answered = false))
+        assertFalse(PhoneCallRules.goingOn(CallState.RINGING, ongoing, answered = false))
     }
 }

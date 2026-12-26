@@ -77,7 +77,7 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
         GroupCard(rows = buildList {
             add @Composable { SwListRow(say.run(r, run, env.catalog)) }
             run.steps.forEach { s ->
-                val name = r?.steps?.firstOrNull { it.id == s.step }?.let { env.catalog.step(it.call.key)?.name } ?: s.step
+                val name = r?.steps?.firstOrNull { it.id == s.step }?.let { env.catalog.step(it.call.key)?.on(r.trigger.key)?.name } ?: s.step
                 add @Composable { SwListRow(name, subtitle = say.stepCode(s.code)) }
             }
         })

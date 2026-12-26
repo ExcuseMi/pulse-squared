@@ -6,6 +6,7 @@
  <string name="rp_g_health">Gesundheit</string>
  <string name="rp_g_places">Zuhause und unterwegs</string>
  <string name="rp_g_phone">Telefonbenachrichtigungen</string>
+ <string name="rp_g_first">Telefon und Uhr</string>
  <string name="rp_g_messages">Nachrichten</string>
  <string name="rp_g_watch">Uhr</string>
  <string name="rp_g_sleep">Schlaf</string>
@@ -28,7 +29,13 @@
  <string name="rp_ideas_sub">Fertige Routinen</string>
  <string name="rp_sent">An die Uhr gesendet</string>
  <string name="rp_sent_sub">Welche Routine was warum gesendet hat</string>
- <string name="rp_none">Noch keine Routinen. Starte mit einer Idee oder erstelle deine eigene.</string>
+ <string name="rp_explain_title">Was ist eine Routine?</string>
+ <string name="rp_explain_text">Wenn etwas passiert, und nur wenn deine Bedingungen erfüllt sind, tut sie, was du gewählt hast.</string>
+ <string name="rp_explain_example">Zum Beispiel: Wenn Signal eine Benachrichtigung sendet, und du nicht schläfst, zeige sie auf der Uhr an.</string>
+ <string name="rp_explain_when">was sie auslöst</string>
+ <string name="rp_explain_if">wann sie laufen darf, optional</string>
+ <string name="rp_explain_then">was sie tut</string>
+ <string name="rp_explain_start">Schalte unten eine Idee ein, oder erstelle deine eigene.</string>
  <string name="rp_settings_kind">Uhreinstellungen auf bestimmte Weise beibehalten</string>
  <string name="rp_wake_sub">Weckt dich mit der Uhr</string>
 
@@ -116,6 +123,8 @@
  <string name="rp_access_not_now">Nicht jetzt</string>
  <string name="rp_calls_row">Telefonanrufe erlauben</string>
  <string name="rp_calls_row_sub">So erreicht jeder Anruf die Uhr, mit dem Namen in deinen Kontakten</string>
+ <string name="rp_calls_blocked">Blockiert: Android meldet dieser App keine Anrufe</string>
+ <string name="rp_calls_own_start">Anrufe haben einen eigenen Auslöser: %1$s</string>
  <string name="rp_calls_ask_title">Anrufe auf der Uhr anzeigen</string>
  <string name="rp_calls_ask_text">Android sagt dieser App dann, wann das Telefon klingelt, die Nummer und den Namen in deinen Kontakten. Sie bleiben auf dem Telefon und der Uhr.</string>
  <string name="call_unknown">Unbekannter Anrufer</string>
@@ -179,7 +188,7 @@
  <string name="rt_sg_calendar_about">Eine Nachricht auf der Uhr 10 Min. bevor ein Termin beginnt</string>
  <string name="rt_sg_find_phone_about">PHONE FINDER auf der Uhr lässt das Telefon klingeln</string>
  <string name="rt_sg_phone">Telefonbenachrichtigungen auf der Uhr</string>
- <string name="rt_sg_phone_about">Leite die Benachrichtigungen der ausgewählten Apps weiter, nicht während du schläfst</string>
+ <string name="rt_sg_phone_about">Zeigt, was die gewählten Apps melden, nicht während du schläfst</string>
  <string name="rt_sg_calls">Telefonanrufe auf der Uhr</string>
  <string name="rt_sg_calls_about">Sieh, wer anruft, während das Telefon klingelt, nicht während du schläfst</string>
  <string name="rt_sg_battery">Uhrenakku schwach</string>
@@ -203,6 +212,7 @@
  <string name="rp_mark_problem">Muss behoben werden</string>
  <string name="rp_otherwise_wait_moment">Später ausführen, sobald alle erfüllt sind (bis der Moment vorbei ist)</string>
  <string name="rp_otherwise_wait_mirror">Später ausführen, sobald alle erfüllt sind (solange die Benachrichtigung vorhanden ist)</string>
+ <string name="rp_otherwise_wait_call">Später ausführen, sobald alle erfüllt sind (solange das Telefon klingelt)</string>
  <string name="rp_pick_every_day">Jeden Tag</string>
  <string name="rp_pick_weekdays">Wochentage</string>
  <string name="rp_pick_weekend">Wochenende</string>

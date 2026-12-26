@@ -13,7 +13,6 @@ import io.github.excusemi.pulsesquared.routine.model.Option
 import io.github.excusemi.pulsesquared.routine.model.ParamSpec
 import io.github.excusemi.pulsesquared.routine.model.ParamType
 import io.github.excusemi.pulsesquared.routine.model.Params
-import io.github.excusemi.pulsesquared.routine.model.Ref
 import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.Shape
 import io.github.excusemi.pulsesquared.routine.model.StepDef
@@ -24,10 +23,9 @@ import java.time.DayOfWeek
 
 /**
  * The app's own triggers, conditions and steps, declared as a plugin declares its own. [w] gives a string in the
- * app's language; [dialer] the phone app, for the idea of its calls (null: not known); [day] a day's name. The keys are
- * stable: routines, suggestions and setup files name them.
+ * app's language; [day] a day's name. The keys are stable: routines, suggestions and setup files name them.
  */
-class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> Ref? = { null }, private val day: (DayOfWeek) -> String = { it.name.lowercase() }) {
+class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWeek) -> String = { it.name.lowercase() }) {
     private fun p(id: String, label: Int, type: ParamType, required: Boolean = true, default: Arg? = null, help: Int? = null) =
         ParamSpec(id, w(label), type, required, default, help?.let(w))
     private fun v(id: String, label: Int, type: ValueType = ValueType.TEXT) = ValueSpec(id, w(label), type)
@@ -74,6 +72,10 @@ class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> 
         TriggerDef(NOTIFICATION, w(R.string.rt_t_notification), w(R.string.rt_t_notification_s), Group.PHONE_NOTIFICATIONS, Shape.MIRROR,
             params = listOf(p(APPS, R.string.rt_p_apps, ParamType.Refs(RefKinds.APP))),
             values = listOf(v("app", R.string.rt_v_app), v("title", R.string.rt_v_title), v("text", R.string.rt_v_text))),
+        // The phone rings: ended when it is answered or over. Calls of chat apps are notifications of their app.
+        TriggerDef(CALL, w(R.string.rt_t_call), w(R.string.rt_t_call_s), Group.PHONE_NOTIFICATIONS, Shape.MIRROR,
+            params = listOf(p(WHO, R.string.rt_p_who, ParamType.Callers, required = false)),
+            values = listOf(v(CALLER, R.string.rt_v_caller))),
         TriggerDef(NTFY, w(R.string.rt_t_ntfy), w(R.string.rt_t_ntfy_s), Group.MESSAGES, Shape.EVENT,
             params = listOf(p(TOPICS, R.string.rt_p_topics, ParamType.Refs(RefKinds.NTFY)),
                 p(PRIORITY, R.string.rt_p_priority, ParamType.Enum(listOf(Option(ANY, w(R.string.rt_p_priority_any)), Option(HIGH, w(R.string.rt_p_priority_high)),
@@ -168,7 +170,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> 
         StepDef(FORWARD, w(R.string.rt_s_forward), watch = true, needs = Shape.MIRROR, params = listOf(
             p(PATTERN, R.string.rt_p_pattern, pattern, default = Arg.Scalar("normal")),
             p(APP_NAME, R.string.rt_p_app_name, ParamType.Switch, required = false, help = R.string.rt_p_app_name_help),
-        )),
+        )).let { s -> s.copy(under = mapOf(CALL to s.copy(name = w(R.string.rt_s_forward_call), params = s.params.filter { it.id != APP_NAME }))) },
     )
 
     private fun message(title: Int, text: Int, pattern: String = NORMAL) = StepCall("s1", Call(MESSAGE, mapOf(
@@ -191,8 +193,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> 
         suggestion("phone", R.string.rt_sg_phone, R.string.rt_sg_phone_about, Group.PHONE_NOTIFICATIONS, Call(NOTIFICATION),
             StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
         suggestion("calls", R.string.rt_sg_calls, R.string.rt_sg_calls_about, Group.PHONE_NOTIFICATIONS,
-            Call(NOTIFICATION, dialer()?.let { mapOf(APPS to Arg.Refs(listOf(it))) }.orEmpty()),
-            StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
+            Call(CALL), StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), conditions = notAsleep),
         suggestion("battery", R.string.rt_sg_battery, R.string.rt_sg_battery_about, Group.WATCH, Call(HEALTH_BATTERY),
             message(R.string.rt_sg_battery_title, R.string.rt_sg_battery_text), conditions = notAsleep),
         suggestion("ntfy", R.string.rt_sg_ntfy, R.string.rt_sg_ntfy_about, Group.MESSAGES, Call(NTFY, mapOf(PRIORITY to Arg.Ids(listOf(ANY)))),
@@ -212,6 +213,9 @@ class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> 
     companion object {
         /** The idea "Find my phone" ([suggestions]). */
         const val FIND_PHONE = "app:suggest/find_phone"
+        /** The ideas "Phone notifications on the watch" and "Phone calls on the watch". */
+        const val PHONE_IDEA = "app:suggest/phone"
+        const val CALLS_IDEA = "app:suggest/calls"
         const val CAL_EVENT = "app:calendar/event"
         const val TIME_AT = "app:time/at"
         const val ARRIVED = "app:places/arrived"
@@ -226,6 +230,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> 
         const val AWAKE_MISSED = "app:sleep/awake_missed"
         const val SLEEP_LEFT = "app:sleep/sleep_left"
         const val NOTIFICATION = "app:phone/notification"
+        const val CALL = "app:phone/call"
         const val NTFY = "app:ntfy/message"
         const val EMAIL = "app:email/mail"
         /** The id of a plugin's message trigger ([pluginMessage]). */
@@ -286,6 +291,9 @@ class BuiltinRoutines(private val w: (Int) -> String, private val dialer: () -> 
         const val DAYS = "days"
         const val PLACES = "places"
         const val APPS = "apps"
+        /** Who calls: the filter of an incoming call, and its value. */
+        const val WHO = "who"
+        const val CALLER = "caller"
         const val TOPICS = "topics"
         const val ACCOUNTS = "accounts"
         const val PRIORITY = "priority"

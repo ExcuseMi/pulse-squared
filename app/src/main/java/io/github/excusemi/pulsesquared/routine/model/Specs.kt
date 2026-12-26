@@ -53,6 +53,9 @@ sealed interface ParamType {
     /** A reference param: things the person has elsewhere in the app ([RefKinds]). */
     data class Refs(val kind: String, val multi: Boolean = true) : ParamType
 
+    /** Who calls: everyone, or the people and words of an app's filter ([io.github.excusemi.pulsesquared.notifications.AppFilter], as JSON). */
+    data object Callers : ParamType
+
     /** One of the fixed alert patterns. */
     data object AlertPattern : ParamType
 
@@ -181,7 +184,7 @@ data class RoutineDecls(
 /**
  * A step a provider declares. [watch]: it ends on the watch. [needs]: it only follows a trigger of that shape
  * (forwarding a phone notification needs a MIRROR). [phoneSide]: it may be all a routine does (send a message, a
- * Home Assistant action).
+ * Home Assistant action). [under]: the step as a trigger (by its key) has it, with a name or params of its own.
  */
 data class StepDef(
     val key: String,
@@ -190,8 +193,12 @@ data class StepDef(
     val watch: Boolean = false,
     val needs: Shape? = null,
     val phoneSide: Boolean = false,
+    val under: Map<String, StepDef> = emptyMap(),
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
+
+    /** The step in a routine on the trigger [key]. */
+    fun on(key: String?): StepDef = under[key] ?: this
 }
 
 /**

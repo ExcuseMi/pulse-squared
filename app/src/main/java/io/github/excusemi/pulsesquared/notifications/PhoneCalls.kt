@@ -75,6 +75,39 @@ class PhoneCallTracker(private val clock: () -> Long = System::currentTimeMillis
     }
 }
 
+/**
+ * The phone app's ringing notifications while the phone's state should tell the call: one the state says nothing of is
+ * handed to the routines itself after a short wait, so no call is lost, and none is told twice. Android-free, in memory only.
+ */
+class UntoldCalls {
+    private enum class Of { WAITS, TOLD, HANDED }
+    private val calls = HashMap<String, Of>()
+
+    /** [key] rings; [told]: the phone's state tells a ringing call now. True once: wait, then ask [due]. */
+    @Synchronized fun posted(key: String, told: Boolean): Boolean {
+        val now = calls[key]
+        if (told && now != Of.HANDED) calls[key] = Of.TOLD
+        if (told || now != null) return false
+        calls[key] = Of.WAITS
+        return true
+    }
+
+    /** The phone's state says it rings: what waited is told. */
+    @Synchronized fun told() { calls.keys.filter { calls[it] == Of.WAITS }.forEach { calls[it] = Of.TOLD } }
+
+    /** The wait is over: true when [key] still rings untold. It is handed to the routines now. */
+    @Synchronized fun due(key: String): Boolean = (calls[key] == Of.WAITS).also { if (it) calls[key] = Of.HANDED }
+
+    /** A call that rings was handed to the routines by its notification: the phone's state, late, does not tell it again. */
+    val handed: Boolean @Synchronized get() = Of.HANDED in calls.values
+
+    /** [key] is gone or no longer rings. */
+    @Synchronized fun over(key: String) { calls.remove(key) }
+
+    /** Nothing is followed any more. */
+    @Synchronized fun clear() = calls.clear()
+}
+
 /** What the phone state cannot say by itself. Pure. */
 object PhoneCallRules {
     /**
@@ -101,15 +134,19 @@ object PhoneCallRules {
         CallState.NONE -> ringing && category == null
     }
 
+    /** Whether a notification of the phone app in [state] is a call that goes on: it was [answered] just now, or Android gives it a call type. */
+    fun goingOn(state: CallState, callType: Int, answered: Boolean): Boolean =
+        state == CallState.NOT_RINGING && (answered || callType != PhoneNotificationPolicy.CALL_TYPE_UNKNOWN)
+
     /** Who calls: the [contact]'s name, else the name the phone app shows, else the number, else what it shows ("Private number"); null: not known. */
     fun caller(contact: String?, dialer: String?, number: String?): String? {
         val shown = dialer?.let(Names::display)?.takeIf { it.isNotEmpty() }
         return contact?.let(Names::display)?.takeIf { it.isNotEmpty() } ?: shown?.takeUnless(CallerName::isNumber) ?: number ?: shown
     }
 
-    /** The App log's line of a call handed to the routines on [app]: where the name came from and what is not allowed, never who. */
-    fun ringLine(app: String, contact: Boolean, dialer: Boolean, number: Boolean, missing: List<String>): String =
-        "Phone call ringing (phone state): to the routines on $app, with " + when {
+    /** The App log's line of a call handed to the routines: where the name came from and what is not allowed, never who. */
+    fun ringLine(contact: Boolean, dialer: Boolean, number: Boolean, missing: List<String>): String =
+        "Phone call ringing (phone state): to the routines on an incoming call, with " + when {
             contact -> "the contact's name"
             dialer -> "the phone app's name"
             number -> "the number"

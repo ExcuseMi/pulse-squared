@@ -14,6 +14,7 @@ import io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy
 import io.github.excusemi.pulsesquared.notifications.PostedNotification
 import io.github.excusemi.pulsesquared.notifications.CallAlerts
 import io.github.excusemi.pulsesquared.notifications.CallState
+import io.github.excusemi.pulsesquared.notifications.PhoneCallRules
 import io.github.excusemi.pulsesquared.notifications.PhoneStateCalls
 import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.routine.live.PhoneForward
@@ -82,6 +83,7 @@ class NotificationMonitorService : NotificationListenerService() {
         super.onListenerDisconnected()
         isBound = false
         if (running === this) running = null
+        PhoneStateCalls.noLonger(null)
         Timber.i("Notification listener service disconnected")
     }
 
@@ -96,13 +98,27 @@ class NotificationMonitorService : NotificationListenerService() {
         val call = callStateOf(sbn)
         val posted = PostedNotification(pkg, sbn.notification.flags, importanceOf(sbn), who, sbn.notification.channelId, call)
         rememberNames(posted, sbn)
+        if (call != CallState.RINGING) PhoneStateCalls.noLonger(sbn.key)
         // The phone app's own notification of a call the phone's state tells: not sent too (one that began as a notification ends as one).
         if (!CallAlerts.shared.rings(sbn.key) && PhoneStateCalls.tells(this, pkg, call, sbn.notification.category,
                 name = { io.github.excusemi.pulsesquared.notifications.CallerName.titleOf(sbn.notification, ringing = true) }, letThrough = { letThrough(sbn) })) {
-            if (call == CallState.RINGING) sayOnce(sbn.key, "Phone call notification of ${getAppName(pkg)} not sent: the phone state tells the call")
+            if (call == CallState.RINGING) {
+                sayOnce(sbn.key, "Phone call notification of ${getAppName(pkg)} not sent: the phone state tells the call")
+                PhoneStateCalls.orElse(sbn.key) { route(sbn, posted) }
+            }
             leftOut(sbn, posted, emptyList())
             return
         }
+        route(sbn, posted)
+    }
+
+    /** [sbn] to the routines, a ringing call of the phone app to those on an incoming call; not what is never sent. */
+    private fun route(sbn: StatusBarNotification, posted: PostedNotification) {
+        val pkg = posted.packageName
+        val who = posted.who
+        val call = posted.call
+        val ownCall = call != CallState.NONE && pkg == PhoneStateCalls.dialer(this)
+        val incoming = ownCall && call == CallState.RINGING
         // What is never a person's choice: this app's own, ongoing ones (a ringing call excepted), group summaries and silent ones.
         val skip = PhoneNotificationPolicy.skipReason(true, true, setOf(pkg), posted, packageName)
         // A call buzzes once: its first ringing post goes on, the same call posted again while it rings does not, and
@@ -112,8 +128,8 @@ class NotificationMonitorService : NotificationListenerService() {
         else io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.NONE
         when (callStep) {
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.RING ->
-                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call ringing (notification of ${getAppName(pkg)}): to the routines on its app" +
-                    if (pkg == PhoneStateCalls.dialer(this) && !PhoneStateCalls.on(this)) "; not allowed: ${PhoneStateCalls.missing(this).joinToString()}" else "")
+                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Phone call ringing (notification of ${getAppName(pkg)}): to the routines on ${if (incoming) "an incoming call" else "its app"}" +
+                    if (ownCall && !PhoneStateCalls.on(this)) "; not allowed: ${PhoneStateCalls.missing(this).joinToString()}" else "")
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.STILL_RINGING -> {
                 Timber.i("Phone call still ringing ($pkg): posted again, not sent again")
                 return
@@ -123,6 +139,11 @@ class NotificationMonitorService : NotificationListenerService() {
                 PhoneForward.gone(this, sbn.key, call = true)
             }
             io.github.excusemi.pulsesquared.notifications.CallAlerts.Step.NONE -> Unit
+        }
+        // The phone app's call, once answered, is no notification of it.
+        if (skip == null && ownCall && PhoneCallRules.goingOn(call, callTypeOf(sbn.notification), answered = callStep == CallAlerts.Step.ANSWERED)) {
+            leftOut(sbn, posted, emptyList())
+            return
         }
         if (skip != null) { callSkipped(sbn, posted, skip); leftOut(sbn, posted, emptyList()); return }
         val appName = getAppName(pkg)
@@ -140,9 +161,11 @@ class NotificationMonitorService : NotificationListenerService() {
                 io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification posted") {
                     val name = if (byNumber) PhoneStateCalls.named(this, pkg, n.title) else n.title
                     val called = if (name == n.title) n else createAppNotification(info.copy(title = name)).copy(key = sbn.key)
-                    val from = if (name == n.title) who else who.copy(sender = name, text = "$name\n${who.text}")
+                    // A call's words are its caller's name and number.
+                    val from = if (incoming) who.copy(sender = name, text = listOf(name, n.title).distinct().joinToString("\n"))
+                        else if (name == n.title) who else who.copy(sender = name, text = "$name\n${who.text}")
                     if (byNumber) PhoneForward.post(this, sbn.key, called, from, dnd, sbn.postTime)
-                    if (PhoneForward.fire(sbn.key, pkg, appName, called, from, sbn.postTime, sbn.notification.channelId) == null) leftOut(sbn, posted, emptyList())
+                    if (PhoneForward.fire(sbn.key, pkg, appName, called, from, sbn.postTime, sbn.notification.channelId, call = incoming) == null) leftOut(sbn, posted, emptyList())
                     // It ended while its name was looked up: nothing of it stays.
                     if (byNumber && CallAlerts.shared.isOver(sbn.key)) io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(sbn.key)
                 }
@@ -187,6 +210,7 @@ class NotificationMonitorService : NotificationListenerService() {
 
     /** Gone from the phone (read, dismissed, cancelled): off the watch's list too, as the watch's own app does. */
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        PhoneStateCalls.noLonger(sbn.key)
         PhoneForward.gone(this, sbn.key, call = io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.removed(sbn.key))
     }
 

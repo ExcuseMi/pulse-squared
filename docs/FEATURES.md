@@ -42,6 +42,7 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 
 ## Routines
 <img src="gallery/routines_v2_list.png" alt="Routines" width="260">
+- What a routine is, is explained on top of the Routines tab until you close it, and behind the question mark there.
 - Ready-made routines (Ideas): a tap makes one, switched off; you turn it on on its page. Nothing new is on by default.
 - Watch settings that follow the situation: most of the watch's settings (face, light, hourly signal, sound, heart rate
   sensor and more; not your profile).
@@ -96,10 +97,12 @@ messages, new email, messages from a plugin; plugins can add their own.
 
 ## Messages and notifications
 - Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
-- Phone calls: a ringing call buzzes once and leaves the watch when it is answered, declined or over. With Android's
+- Phone calls: a routine that starts on "Incoming call", from everyone or from chosen people (names, or words in the name
+  or number). A ringing call buzzes once and leaves the watch when it is answered, declined or over. With Android's
   permission (asked on the routine's page) the app hears from the phone that it rings, and shows the contact's name, else
-  the number; the types filter does not apply then. Without it the call comes from the phone app's notification. Calls of
-  chat apps always come from their notification. An idea for it is in Ideas, off as every idea.
+  the number. Without it, or when the phone does not say so in time, the call comes from the phone app's notification.
+  Calls of chat apps are notifications of their app. An idea for it is in Ideas, off as every idea.
+- The Watch tab has App notifications and Phone calls as fixed rows: what of them reaches the watch now, and their routines.
 - "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's first line on the watch starts with its app,
   "Signal: Anna". Calls, mail and calendar events stay as they are.
 - Calendar reminders per calendar and per watch, several per event.

@@ -281,9 +281,13 @@ class RoutineEditorUxTest : ScreenshotTest() {
         assertEquals("the watch button first", B.BUTTON, items.first().id)
         assertTrue(items.first().subtitle.orEmpty(), "PHONE FINDER" in items.first().subtitle.orEmpty())
         val groups = items.map { it.group }.distinct()
-        assertEquals("the watch, then a time of day", listOf("watch", io.github.excusemi.pulsesquared.ui.routine.TIME_GROUP), groups.take(2))
+        assertEquals("then notifications and calls", listOf(B.BUTTON, B.NOTIFICATION, B.CALL), items.take(3).map { it.id })
+        assertEquals("the first ones, the watch, then a time of day", listOf(io.github.excusemi.pulsesquared.ui.routine.FIRST_GROUP, "watch",
+            io.github.excusemi.pulsesquared.ui.routine.TIME_GROUP), groups.take(3))
+        for (q in listOf("call", "phone", "ring", "bellen", "oproep", "Anruf"))
+            assertTrue(q, io.github.excusemi.pulsesquared.ui.design.Picker.search(items, q).any { it.id == B.CALL })
         // The other groups keep the order of the Routines page.
-        val rest = groups.drop(2)
+        val rest = groups.drop(3)
         assertEquals(rest.sortedBy { io.github.excusemi.pulsesquared.routine.model.Group.of(it).ordinal }, rest)
         composeRule.setContent { TriggerPicker(items, {}) }
         items.forEach { composeRule.onNodeWithTag(TRIGGER_PICKER_TAGS.pick + it.id).assertExists() }

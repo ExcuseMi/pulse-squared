@@ -22,6 +22,12 @@ private val SKIP_WORDS = listOf("skip", "overslaan", "tomorrow", "morgen", "one-
 /** What Find my phone is looked for by, in the three languages and as the watch's own menu calls it. */
 internal val FIND_PHONE_WORDS = listOf("phone finder", "find phone", "find my phone", "telefoon zoeken", "zoek mijn telefoon", "handy suchen", "telefon suchen", "telefon finden")
 
+/** What the phone's notifications on the watch are looked for by, in the three languages. */
+private val APP_NOTIFICATION_WORDS = listOf("notification", "app", "apps", "whatsapp", "signal", "message", "messages", "chat", "melding", "bericht", "berichten", "benachrichtigung", "nachricht", "nachrichten")
+
+/** What phone calls on the watch are looked for by, in the three languages. */
+private val PHONE_CALL_WORDS = listOf("call", "phone", "incoming call", "ring", "oproep", "bellen", "beller", "telefoon", "anruf", "anrufer", "telefon", "klingeln")
+
 /** The names Phone Finder had before. */
 private val WATCH_BUTTON_WORDS = listOf("watch button", "horlogeknop", "uhrtaste")
 
@@ -54,6 +60,11 @@ object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.rout
             entry(WC_SYNC_KEY, c.s(R.string.read_now), c.s(R.string.wc_in_sheet), p, r, r, words = SYNC_WORDS),
             entry("device/switch", c.s(R.string.device_switch_watch), null, p, r, r, icon = SearchIcon.WATCH),
             entry(SearchKeys.DEVICE_ABOUT, c.s(R.string.device_about_watch), null, p, r, r, block = SearchKeys.DEVICE_ABOUT, icon = SearchIcon.WATCH),
+            // App notifications and Phone calls: always there, also with no routine for them.
+            entry(io.github.excusemi.pulsesquared.ui.device.PHONE_APPS_KEY, c.s(R.string.device_apps), c.s(R.string.device_apps_how), reaches, r, r,
+                icon = SearchIcon.NOTIFICATION, words = APP_NOTIFICATION_WORDS),
+            entry(io.github.excusemi.pulsesquared.ui.device.PHONE_CALLS_KEY, c.s(R.string.device_calls), c.s(R.string.device_calls_how), reaches, r, r,
+                icon = SearchIcon.NOTIFICATION, words = PHONE_CALL_WORDS),
         ) + listOfNotNull(
             // What a press of the watch's button does; with no routine on it, its tap offers Find my phone.
             entry(io.github.excusemi.pulsesquared.ui.device.WATCH_BUTTON_KEY, c.s(R.string.rt_t_button), c.s(R.string.device_button_how), p, r, r, icon = SearchIcon.ROUTINE,

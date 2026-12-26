@@ -211,6 +211,7 @@ class RoutineTextsTest : ScreenshotTest() {
         assertEquals(io.github.excusemi.pulsesquared.ui.routine.WaitLimit.Hours(12), w(B.BUTTON))
         assertEquals(io.github.excusemi.pulsesquared.ui.routine.WaitLimit.Moment, w(B.CAL_EVENT))
         assertEquals(io.github.excusemi.pulsesquared.ui.routine.WaitLimit.Notification, w(B.NOTIFICATION))
+        assertEquals(io.github.excusemi.pulsesquared.ui.routine.WaitLimit.Call, w(B.CALL))
         val plugin = io.github.excusemi.pulsesquared.routine.model.TriggerDef("js:door/rang", "Door", "the door rings",
             io.github.excusemi.pulsesquared.routine.model.Group.OTHER, io.github.excusemi.pulsesquared.routine.model.Shape.EVENT)
         assertEquals(io.github.excusemi.pulsesquared.ui.routine.WaitLimit.WhileItHolds, io.github.excusemi.pulsesquared.ui.routine.WaitLimit.of(plugin))

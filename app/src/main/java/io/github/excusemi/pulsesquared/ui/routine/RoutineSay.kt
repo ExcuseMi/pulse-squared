@@ -100,6 +100,7 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
 
     /** [a] of [p] in words; null when it holds nothing. [adverb]: days as a time trigger says them. */
     fun arg(p: ParamSpec, a: Arg?, adverb: Boolean = false): String? {
+        if (p.type == ParamType.Callers) return callers(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callersOf(a))
         if (a == null || a.texts.all { it.isBlank() }) return null
         return when (val t = p.type) {
             is ParamType.Enum -> if (a is Arg.Refs) or(a.v.map { it.label })
@@ -117,12 +118,20 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
             is ParamType.Text -> Params.text(a)
             ParamType.Switch -> res.getString(if (Params.switch(a)) R.string.rt_p_on else R.string.rt_p_off)
             is ParamType.Refs -> or((a as? Arg.Refs)?.v?.map { it.label } ?: a.texts)
+            ParamType.Callers -> null
             ParamType.AlertPattern -> Params.text(a)?.let { id -> patterns.firstOrNull { it.id == id }?.label ?: id }
             ParamType.WatchSettings -> io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep
                 .values(mapOf(io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.F_SETTINGS to Params.text(a).orEmpty())).size
                 .let { res.getQuantityString(R.plurals.rp_settings_n, it, it) }
         }
     }
+
+    /** Whose calls: "Everyone", "Ann or Bob", and the words that must or must not be there. */
+    private fun callers(f: io.github.excusemi.pulsesquared.notifications.AppFilter): String = listOfNotNull(
+        or(f.people).ifEmpty { res.getString(R.string.pnf_everyone) },
+        f.only.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.pnf_only_words) + ": " + it.joinToString(", ") },
+        f.never.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.pnf_never_words) + ": " + it.joinToString(", ") },
+    ).joinToString("\n")
 
     /** A sentence with its places filled by [call]'s args (a place with nothing in it: [empty], by default "pick"). */
     fun fill(sentence: String, params: List<ParamSpec>, call: Call, empty: String = res.getString(R.string.rp_pick)): String =

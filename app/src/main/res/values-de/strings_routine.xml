@@ -21,6 +21,17 @@
  <string name="device_button_does">Macht: %1$s</string>
  <string name="device_button_how">Auf der Uhr: MODE (links unten) 2 Sekunden halten, PHONE FINDER wählen, ENTER (links oben) drücken. Kann alles starten, nicht nur das Telefon klingeln lassen</string>
  <string name="device_button_new_sub">Startet mit PHONE FINDER auf der Uhr; du wählst, was passiert</string>
+ <string name="device_apps">App-Benachrichtigungen</string>
+ <string name="device_calls">Telefonanrufe</string>
+ <string name="device_start_none">Noch nicht auf der Uhr</string>
+ <string name="device_start_off">Aus: Schalte die Routine ein</string>
+ <string name="device_apps_more">%1$s und %2$d weitere</string>
+ <string name="device_calls_everyone">Von allen</string>
+ <string name="device_calls_chosen">Von ausgewählten Personen</string>
+ <string name="device_apps_how">Benachrichtigungen der Apps, die du auswählst, auf der Uhr</string>
+ <string name="device_calls_how">Sieh auf der Uhr, wer anruft, während das Telefon klingelt</string>
+ <string name="device_apps_new_sub">Startet mit einer Benachrichtigung; du wählst die Apps</string>
+ <string name="device_calls_new_sub">Startet bei einem Anruf; du wählst, was passiert</string>
  <string name="rt_t_fell_asleep">Eingeschlafen</string>
  <string name="rt_t_fell_asleep_s">du einschläfst</string>
  <string name="rt_t_woke">Aufgewacht</string>
@@ -36,6 +47,8 @@
  <string name="rt_p_sleep_left_help">Bis zu deinem Alarm (oder deiner üblichen Aufwachzeit, wenn kein Alarm eingeschaltet ist).</string>
  <string name="rt_t_notification">Benachrichtigung von Apps</string>
  <string name="rt_t_notification_s">{apps} eine Benachrichtigung sendet</string>
+ <string name="rt_t_call">Eingehender Anruf</string>
+ <string name="rt_t_call_s">dich jemand anruft</string>
  <string name="rt_t_ntfy">ntfy-Nachricht</string>
  <string name="rt_t_ntfy_s">eine Nachricht auf {topics} ankommt ({priority})</string>
  <string name="rt_t_fact">Eine Bedingung trifft zu oder nicht mehr zu</string>
@@ -117,6 +130,7 @@
 
  <string name="rt_s_message">Nachricht auf der Uhr</string>
  <string name="rt_s_forward">Benachrichtigung auf der Uhr anzeigen</string>
+ <string name="rt_s_forward_call">Anruf auf der Uhr anzeigen</string>
 
  <string name="rt_p_calendars">Kalender</string>
  <string name="rt_p_before">Wie lange vorher</string>
@@ -130,6 +144,7 @@
  <string name="rt_p_days">Tage</string>
  <string name="rt_p_places">Orte</string>
  <string name="rt_p_apps">Apps</string>
+ <string name="rt_p_who">Wer</string>
  <string name="rt_p_topics">Themen</string>
  <string name="rt_p_priority">Priorität</string>
  <string name="rt_p_priority_any">beliebige Priorität</string>
@@ -155,6 +170,7 @@
  <string name="rt_v_location">Ort</string>
  <string name="rt_v_calendar">Kalender</string>
  <string name="rt_v_app">App</string>
+ <string name="rt_v_caller">Anrufer</string>
  <string name="rt_v_text">Text</string>
  <string name="rt_v_topic">Thema</string>
  <string name="rt_v_place">Ort</string>

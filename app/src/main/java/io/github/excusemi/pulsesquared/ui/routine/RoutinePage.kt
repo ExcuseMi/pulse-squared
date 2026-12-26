@@ -157,8 +157,9 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     if (askAccess) SwDialog(stringResource(R.string.rp_access_ask_title), onDismiss = { askAccess = false },
         confirm = stringResource(R.string.settings2_pn_access), onConfirm = { askAccess = false; links.openNotificationAccess() },
         dismiss = stringResource(R.string.rp_access_not_now)) { Text(stringResource(R.string.rp_access_ask_text)) }
-    // On the phone app without Android's word for its calls: they come only as its notification says; asked for in the same way.
-    val callsMissing = env.callsAsk != null && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, env.callsAsk)
+    // On calls without Android's word for them: they come only as the phone app's notification says; asked for in the same way.
+    val onCalls = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOnCalls(r)
+    val callsMissing = env.callsAsk && onCalls
     var askCalls by rememberSaveable { mutableStateOf(false) }
     if (askCalls) SwDialog(stringResource(R.string.rp_calls_ask_title), onDismiss = { askCalls = false },
         confirm = stringResource(R.string.perm_allow), onConfirm = { askCalls = false; links.askCalls() },
@@ -170,6 +171,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 SwListRow(stringResource(R.string.settings2_pn_access), icon = Icons.Filled.Notifications, opens = true, onClick = links.openNotificationAccess)
             })
         }
+        if (onCalls && !env.callsHeard) InfoNote(stringResource(R.string.rp_calls_blocked), signal = true)
         if (callsMissing) GroupCard(Modifier.testTag(ROUTINE_CALLS_TAG), rows = listOf {
             SwListRow(stringResource(R.string.rp_calls_row), subtitle = stringResource(R.string.rp_calls_row_sub), subtitleLines = 3, icon = Icons.Filled.Call,
                 opens = true, onClick = { askCalls = true })
@@ -205,7 +207,9 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 }
             }
             // How often it fires, where the sentence cannot say it ("Once a day at most, not again within 3 days").
-            trigger?.about?.let { line -> add @Composable {
+            val ownStart = env.dialer?.takeIf { io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, it) }
+                ?.let { env.catalog.trigger(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.CALL) }?.let { stringResource(R.string.rp_calls_own_start, it.name) }
+            listOfNotNull(trigger?.about, ownStart).forEach { line -> add @Composable {
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_TRIGGER_ABOUT_TAG))
             } }
@@ -265,7 +269,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
 
         SectionLabel(stringResource(R.string.rp_section_then))
         r.steps.forEach { s ->
-            val d = env.catalog.step(s.call.key)
+            val d = env.catalog.step(s.call.key)?.on(r.trigger.key)
             val part = Part.Step(s.id)
             GroupCard(Modifier.testTag("routine-step:" + s.id), rows = buildList {
                 add @Composable {
@@ -413,7 +417,7 @@ fun dropped(r: Routine, next: Routine, env: RoutinePageEnv, say: RoutineSay): Li
     val conds = r.conditions.filter { it !in next.conditions }.map { c ->
         env.catalog.condition(c.call.key)?.let { d -> say.fill(d.line(c.not), d.params, c.call) } ?: c.call.key
     }
-    val steps = r.steps.filter { s -> next.steps.none { it.id == s.id && it.call == s.call } }.map { s -> env.catalog.step(s.call.key)?.name ?: s.call.key }
+    val steps = r.steps.filter { s -> next.steps.none { it.id == s.id && it.call == s.call } }.map { s -> env.catalog.step(s.call.key)?.on(r.trigger.key)?.name ?: s.call.key }
     return conds + steps
 }
 
@@ -615,6 +619,8 @@ sealed interface WaitLimit {
     data object Moment : WaitLimit
     /** A phone notification: while it is there. */
     data object Notification : WaitLimit
+    /** An incoming call: while the phone rings. */
+    data object Call : WaitLimit
     /** At most this many hours (an ntfy message or an email: their runners' deadline; the app's other starts: 12 h). */
     data class Hours(val hours: Int) : WaitLimit
     /** A plugin's start: its own deadline when it gives one, else 12 h; not known here. */
@@ -627,6 +633,7 @@ sealed interface WaitLimit {
 
         fun of(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): WaitLimit = when {
             trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MOMENT -> Moment
+            trigger?.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.CALL -> Call
             trigger?.shape == io.github.excusemi.pulsesquared.routine.model.Shape.MIRROR -> Notification
             trigger?.endedBy != null ->
                 WhileStartHolds((io.github.excusemi.pulsesquared.routine.engine.RoutineEngine.EVENT_WAIT_MS / HOUR_MS).toInt())
@@ -646,6 +653,7 @@ sealed interface WaitLimit {
 internal fun otherwiseWaitText(trigger: io.github.excusemi.pulsesquared.routine.model.TriggerDef?): String = when (val w = WaitLimit.of(trigger)) {
     WaitLimit.Moment -> stringResource(R.string.rp_otherwise_wait_moment)
     WaitLimit.Notification -> stringResource(R.string.rp_otherwise_wait_mirror)
+    WaitLimit.Call -> stringResource(R.string.rp_otherwise_wait_call)
     is WaitLimit.Hours -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_h, w.hours, w.hours)
     WaitLimit.WhileItHolds -> stringResource(R.string.rp_otherwise_wait_plugin)
     is WaitLimit.WhileStartHolds -> androidx.compose.ui.res.pluralStringResource(R.plurals.rp_otherwise_wait_start, w.hours, w.hours)

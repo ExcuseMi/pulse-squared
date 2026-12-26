@@ -191,23 +191,44 @@ class RoutineEditTest {
         val made = RoutineEdit.fromSuggestion(s)
         assertFalse("off until turned on", made.on)
         assertEquals(made.id, RoutineData.made(listOf(made), B.FIND_PHONE))
-        assertEquals(s.key, f.catalog.suggestions().sortedBy { startRank(it.group.id) }.first().key)
+        assertEquals(s.key, f.catalog.suggestions().sortedBy(::ideaRank).first { it.key !in setOf(B.PHONE_IDEA, B.CALLS_IDEA) }.key)
     }
 
-    /** Phone calls on the watch: its app is the phone app already, off, not while asleep. Without a known phone app it asks for one. */
-    @Test fun theCallsIdeaIsOnThePhoneApp() {
+    /** Phone calls on the watch: on its own start, off, not while asleep, with nothing to fill in. */
+    @Test fun theCallsIdeaIsOnAnIncomingCall() {
         val key = "${B.SUGGEST}/calls"
         val s = f.builtin.suggestions().first { it.key == key }
         val r = RoutineEdit.fromSuggestion(s)
         assertFalse(r.on)
         assertEquals(Group.PHONE_NOTIFICATIONS, s.group)
-        assertTrue(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, f.dialer.id))
-        assertFalse(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, f.signal.id))
+        assertEquals(B.CALL, r.trigger.key)
         assertEquals(listOf(B.FORWARD), r.steps.map { it.call.key })
         assertEquals(listOf(B.ASLEEP to true), r.conditions.map { it.call.key to it.not })
-        assertTrue(RoutineEdit.openAsks(r, s.asks, f.catalog).isEmpty())
-        val unknown = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines({ "" }).suggestions().first { it.key == key }
-        assertEquals(listOf("trigger.apps"), RoutineEdit.openAsks(RoutineEdit.fromSuggestion(unknown), unknown.asks, f.catalog).map { it.code })
+        assertTrue(s.asks.isEmpty())
+        assertFalse(RoutineHealth.of(r, f.catalog, f.refs).broken)
+    }
+
+    /** An incoming call's step is named for the call and has no app name; the same step of a notification keeps both. */
+    @Test fun aCallHasItsOwnShowStep() {
+        val c = f.catalog
+        val r = RoutineEdit.new(c.trigger(B.CALL)!!, c)
+        assertEquals(B.FORWARD, r.steps.single().call.key)
+        assertFalse(RoutineHealth.of(r, c, f.refs).broken)
+        val step = RoutineEdit.steps(c, c.trigger(B.CALL)).first { it.key == B.FORWARD }
+        assertEquals("Show the call on the watch", step.name)
+        assertEquals(listOf(B.PATTERN), step.params.map { it.id })
+        assertEquals(null, RoutineEdit.spec(r, ArgPath(Part.Step("s1"), B.APP_NAME), c))
+        assertEquals("Show the notification on the watch", RoutineEdit.steps(c, c.trigger(B.NOTIFICATION)).first { it.key == B.FORWARD }.name)
+        assertTrue(RoutineEdit.spec(f.phone, ArgPath(Part.Step("s1"), B.APP_NAME), c) != null)
+    }
+
+    /** The two ideas people look for stay on the page until a routine starts on them, and come first among the ideas. */
+    @Test fun thePhoneIdeasStayUntilThereIsARoutine() {
+        val now = 1_000_000L
+        val all = f.catalog.suggestions()
+        assertEquals(listOf(B.PHONE_IDEA, B.CALLS_IDEA), openPhoneIdeas(all, emptyList()).map { it.key })
+        assertEquals("a phone notification routine is there", listOf(B.CALLS_IDEA), openPhoneIdeas(all, f.rows(now)).map { it.key })
+        assertEquals(listOf(B.PHONE_IDEA, B.CALLS_IDEA, B.FIND_PHONE), all.sortedBy(::ideaRank).take(3).map { it.key })
     }
 
     /** Only the starts and the ideas put the watch first: the Routines page and the conditions keep their order. */

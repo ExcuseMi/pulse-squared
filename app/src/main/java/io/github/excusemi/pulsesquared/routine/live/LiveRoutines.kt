@@ -173,8 +173,7 @@ object LiveRoutines {
         val c = context.applicationContext
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
         val locale = res.configuration.locales[0]
-        val dialer = { io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.dialer(c)?.let { AppRefs(c).find(io.github.excusemi.pulsesquared.routine.model.RefKinds.APP, it) } }
-        return AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }, dialer) { it.getDisplayName(java.time.format.TextStyle.FULL, locale) }, providers)
+        return AppRoutineCatalog(BuiltinRoutines({ res.getString(it) }) { it.getDisplayName(java.time.format.TextStyle.FULL, locale) }, providers)
             .also { built = Built(providers, it) }
     }
 
@@ -312,6 +311,7 @@ object LiveRoutines {
         override fun accepts(r: Routine, trigger: TriggerDef, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean = when (trigger.key) {
             B.CAL_EVENT -> BuiltinFeeds.noSkipWord(r, values["title"].orEmpty())
             B.NOTIFICATION -> PhoneRoutines.accepts(r, attrs, values)
+            B.CALL -> PhoneRoutines.acceptsCall(r, values)
             else -> true
         }
 

@@ -5,6 +5,7 @@
     <string name="rp_g_health">Gezondheid</string>
     <string name="rp_g_places">Thuis en onderweg</string>
     <string name="rp_g_phone">Telefoonmeldingen</string>
+    <string name="rp_g_first">Telefoon en horloge</string>
     <string name="rp_g_messages">Berichten</string>
     <string name="rp_g_watch">Horloge</string>
     <string name="rp_g_sleep">Slaap</string>
@@ -26,7 +27,13 @@
     <string name="rp_ideas_sub">Kant-en-klare routines</string>
     <string name="rp_sent">Naar het horloge gestuurd</string>
     <string name="rp_sent_sub">Welke routine wat stuurde, en waarom</string>
-    <string name="rp_none">Nog geen routines. Begin met een idee of maak er zelf een.</string>
+    <string name="rp_explain_title">Wat is een routine?</string>
+    <string name="rp_explain_text">Als er iets gebeurt, en alleen als je voorwaarden kloppen, doet hij wat jij hebt gekozen.</string>
+    <string name="rp_explain_example">Bijvoorbeeld: als Signal een melding geeft, en je niet slaapt, toon die op het horloge.</string>
+    <string name="rp_explain_when">wat hem start</string>
+    <string name="rp_explain_if">wanneer hij mag starten, niet verplicht</string>
+    <string name="rp_explain_then">wat hij doet</string>
+    <string name="rp_explain_start">Zet hieronder een idee aan, of maak er zelf een.</string>
     <string name="rp_settings_kind">Instellingen van het horloge die zo blijven</string>
     <string name="rp_wake_sub">Wekt je met het horloge</string>
 
@@ -114,6 +121,8 @@
     <string name="rp_access_not_now">Niet nu</string>
     <string name="rp_calls_row">Telefoonoproepen toestaan</string>
     <string name="rp_calls_row_sub">Zo komt elke oproep op het horloge, met de naam in je contacten</string>
+    <string name="rp_calls_blocked">Geblokkeerd: Android meldt deze app geen oproepen</string>
+    <string name="rp_calls_own_start">Oproepen hebben een eigen start: %1$s</string>
     <string name="rp_calls_ask_title">Oproepen op het horloge tonen</string>
     <string name="rp_calls_ask_text">Android vertelt deze app dan wanneer de telefoon overgaat, het nummer en de naam in je contacten. Ze blijven op de telefoon en het horloge.</string>
     <string name="call_unknown">Onbekende beller</string>
@@ -201,6 +210,7 @@
     <string name="rp_mark_problem">Moet aangepast worden</string>
     <string name="rp_otherwise_wait_moment">Later alsnog, zodra alles klopt (tot het moment voorbij is)</string>
     <string name="rp_otherwise_wait_mirror">Later alsnog, zodra alles klopt (zolang de melding er is)</string>
+    <string name="rp_otherwise_wait_call">Later alsnog, zodra alles klopt (zolang de telefoon overgaat)</string>
     <string name="rp_pick_every_day">Elke dag</string>
     <string name="rp_pick_weekdays">Werkdagen</string>
     <string name="rp_pick_weekend">Weekend</string>

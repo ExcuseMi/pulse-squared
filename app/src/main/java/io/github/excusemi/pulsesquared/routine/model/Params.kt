@@ -15,6 +15,7 @@ object Params {
         is ParamType.Text -> a is Arg.Scalar && a.v.length <= type.max
         ParamType.Switch -> a is Arg.Scalar && (a.v == "true" || a.v == "false")
         is ParamType.Refs -> a is Arg.Refs && (type.multi || a.v.size <= 1) && a.v.all { it.kind == type.kind }
+        ParamType.Callers -> a is Arg.Scalar
         ParamType.AlertPattern -> a is Arg.Scalar && a.v.isNotBlank()
         ParamType.WatchSettings -> a is Arg.Scalar
     }

@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,6 +32,7 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.routine.model.SuggestionDef
 import io.github.excusemi.pulsesquared.search.searchTarget
 import io.github.excusemi.pulsesquared.theme.Sw
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines as B
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
 import io.github.excusemi.pulsesquared.ui.design.InfoNote
 import io.github.excusemi.pulsesquared.ui.design.LabelAction
@@ -56,6 +60,8 @@ const val ROUTINES_SEARCH_TAG = "routines-search"
 const val ROUTINES_NEW_TAG = "routines-new"
 const val ROUTINES_IDEAS_TAG = "routines-ideas"
 const val ROUTINES_SENT_TAG = "routines-sent"
+const val ROUTINES_PHONE_IDEAS_TAG = "routines-phone-ideas"
+fun phoneIdeaTag(key: String) = "routines-phone-idea:$key"
 const val IDEAS_PLUGINS_TAG = "routines-ideas-plugins"
 const val NEW_WHILE_TAG = "routines-new-while"
 fun routineRowTag(id: String) = "routine-row:$id"
@@ -72,7 +78,9 @@ val IDEAS_TAGS = PickerTags("routine-ideas")
 fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: RoutineRowLinks, now: Long = System.currentTimeMillis(),
     suggestions: List<SuggestionDef> = env?.catalog?.suggestions().orEmpty(), taken: Set<String> = rows.mapNotNull { it.routine.origin }.toSet(),
     /** More tiles beside Sent to the watch (the wake-up alarms of the Routines tab). */
-    more: List<io.github.excusemi.pulsesquared.ui.design.ActionTile> = emptyList()) {
+    more: List<io.github.excusemi.pulsesquared.ui.design.ActionTile> = emptyList(),
+    /** Says how to begin while there is no routine. */
+    startNote: Boolean = true) {
     var query by rememberSaveable { mutableStateOf("") }
     // The groups closed stay closed: kept on the phone (page state, not a setting).
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -83,7 +91,8 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
     // Shown while a query still filters too: 3 rows left after a delete, the field (and a way to clear it) stays.
     if (showSearch(rows.size, query)) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true, shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         placeholder = { Text(stringResource(R.string.rp_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
-    if (rows.isEmpty()) InfoNote(stringResource(R.string.rp_none))
+    // The card "What is a routine?" says it too, while it is there.
+    if (rows.isEmpty() && startNote) InfoNote(stringResource(R.string.rp_explain_start))
     // New routine and Ideas at the top, under the search: apart from the groups, not part of the last one.
     // Two tiles beside each other: the two ways to start a routine are peers. Each opens a sheet, so no arrow.
     io.github.excusemi.pulsesquared.ui.design.TileGrid(listOf(
@@ -92,6 +101,14 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
         io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.rp_ideas), Icons.Filled.Lightbulb, { ideasOpen = true }, subtitle = stringResource(R.string.rp_ideas_sub),
             modifier = Modifier.testTag(ROUTINES_IDEAS_TAG), opens = false),
     ))
+    // What people look for first stays in sight until there is a routine for it: phone notifications and calls on the watch.
+    val first = if (query.isBlank()) openPhoneIdeas(suggestions, rows) else emptyList()
+    if (first.isNotEmpty()) GroupCard(Modifier.testTag(ROUTINES_PHONE_IDEAS_TAG), rows = first.map { s ->
+        @Composable {
+            SwListRow(s.title, Modifier.testTag(phoneIdeaTag(s.key)), subtitle = s.about, icon = startIcon(s.routine.trigger.key), onClick = { links.take(s) },
+                trailing = { Icon(Icons.Filled.Add, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary) })
+        }
+    })
     RoutineListing.groups(rows, query).forEach { g ->
         val open = query.isNotBlank() || g.group.id !in closed
         val name = say?.group(g.group) ?: g.group.id
@@ -105,11 +122,12 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
             if (open) GroupCard(rows = g.rows.map { row ->
                 @Composable {
                     val r = row.routine
-                    val blocked = env?.notificationAccess == false && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.readsNotifications(r)
+                    val deaf = env?.callsHeard == false && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOnCalls(r)
+                    val blocked = deaf || env?.notificationAccess == false && io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.readsNotifications(r)
                     val line = when {
                         row.health.unfinished -> stringResource(R.string.rp_unfinished)
                         row.health.broken -> stringResource(R.string.rp_broken)
-                        blocked -> stringResource(R.string.rp_access_row)
+                        blocked -> stringResource(if (deaf) R.string.rp_calls_blocked else R.string.rp_access_row)
                         r.on && row.next != null && say != null -> stringResource(R.string.rp_next, say.time(row.next, now))
                         else -> null
                     }
@@ -207,21 +225,52 @@ const val UNSET = "…"
 
 /**
  * Every trigger as a pick: its name, "When" and its sentence with the defaults under it ([UNSET] where there is none),
- * by group: the watch first (its button first of all), then a time of day under Time and days, then the groups in their order.
+ * by group: what people look for first (Phone Finder, app notifications, calls), the rest of the watch, then a time of day
+ * under Time and days, then the groups in their order.
  */
 fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.catalog.triggers().map { t ->
-    val time = t.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TIME_AT
+    val time = t.key == B.TIME_AT
+    val first = t.key in FIRST_STARTS
     // How often it fires, where the sentence cannot say it (health signals: "Once a day at most"), on its own line.
     PickItem(t.key, t.name, say.text(R.string.rp_when).format(say.fill(Sentence.clause(t.sentence), t.params,
         io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)) + (t.about?.let { "\n$it" } ?: ""),
-        group = if (time) TIME_GROUP else t.group.id, groupName = if (time) say.text(R.string.when_g_time) else say.group(t.group))
-}.sortedBy { startRank(it.group) }
+        group = if (first) FIRST_GROUP else if (time) TIME_GROUP else t.group.id,
+        groupName = if (first) say.text(R.string.rp_g_first) else if (time) say.text(R.string.when_g_time) else say.group(t.group),
+        keywords = if (t.key == B.CALL) CALL_WORDS else "", icon = startIcon(t.key))
+}.sortedWith(compareBy({ startRank(it.group) }, { FIRST_STARTS.indexOf(it.id) }))
 
-/** Where a group comes among the starts of a routine and the ideas: the watch (its button) first, then as [groupRank]. */
-fun startRank(id: String): Int = if (id == io.github.excusemi.pulsesquared.routine.model.Group.WATCH.id) Int.MIN_VALUE else groupRank(id)
+/** The starts people look for most, on top of the list of starts, always. */
+private val FIRST_STARTS = listOf(B.BUTTON, B.NOTIFICATION, B.CALL)
+
+/** What an incoming call is looked for by, in the three languages. */
+private const val CALL_WORDS = "phone call ring ringing telefoon bellen gebeld oproep overgaan telefon anruf klingeln"
+
+private fun startIcon(trigger: String): androidx.compose.ui.graphics.vector.ImageVector? = when (trigger) {
+    B.BUTTON -> Icons.Filled.TouchApp
+    B.NOTIFICATION -> Icons.Filled.Notifications
+    B.CALL -> Icons.Filled.Call
+    else -> null
+}
+
+/** The ideas for phone notifications and calls among [suggestions] while none of [rows] starts on them. Pure. */
+fun openPhoneIdeas(suggestions: List<SuggestionDef>, rows: List<RoutineRow>): List<SuggestionDef> =
+    suggestions.filter { s -> s.key in PHONE_IDEAS && rows.none { it.routine.trigger.key == s.routine.trigger.key } }
+
+private val PHONE_IDEAS = listOf(B.PHONE_IDEA, B.CALLS_IDEA)
+
+/** Where an idea comes: phone notifications and calls first, then by group as the starts. */
+fun ideaRank(s: SuggestionDef): Int = if (s.key in PHONE_IDEAS) Int.MIN_VALUE else startRank(s.group.id)
+
+/** Where a group comes among the starts of a routine and the ideas: those looked for most, the watch, then as [groupRank]. */
+fun startRank(id: String): Int = when (id) {
+    FIRST_GROUP -> Int.MIN_VALUE
+    io.github.excusemi.pulsesquared.routine.model.Group.WATCH.id -> Int.MIN_VALUE + 1
+    else -> groupRank(id)
+}
 
 /** The pickers' own first groups (not a [io.github.excusemi.pulsesquared.routine.model.Group]): Time and days, You and the phone. */
 const val TIME_GROUP = "pick:time"
+const val FIRST_GROUP = "pick:first"
 const val YOU_GROUP = "pick:you"
 
 /** Where a picker group comes: Time and days, You and the phone, then the routines' groups in their order. */
@@ -232,7 +281,7 @@ fun groupRank(id: String): Int = when (id) {
 }
 
 /**
- * Ready-made routines ([suggestions]) by group, the watch first ([startRank]); one already taken says so. A tap makes it, off, and opens it. [title]:
+ * Ready-made routines ([suggestions]) by group, the phone's notifications and calls first, then the watch ([ideaRank]); one already taken says so. A tap makes it, off, and opens it. [title]:
  * "Ideas for routines", or on a plugin's page "What <plugin> can do for you".
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,7 +298,7 @@ fun SuggestionsSheet(title: String, suggestions: List<SuggestionDef>, taken: Set
 fun SuggestionsList(title: String, suggestions: List<SuggestionDef>, taken: Set<String>, say: RoutineSay, onPick: (SuggestionDef) -> Unit,
     plugins: (@Composable () -> Unit)? = null) {
     val made = stringResource(R.string.rp_idea_made)
-    val items = suggestions.sortedBy { startRank(it.group.id) }.map { s ->
+    val items = suggestions.sortedBy(::ideaRank).map { s ->
         PickItem(s.key, s.title, if (s.key in taken) s.about + "\n" + made else s.about, group = s.group.id, groupName = say.group(s.group), adds = true)
     }
     PickerList(title, items, { item -> suggestions.firstOrNull { it.key == item.id }?.let(onPick) }, IDEAS_TAGS, startOpen = true,

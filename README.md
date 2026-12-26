@@ -2,7 +2,7 @@
 
 # Pulse Squared
 
-Android app for G-Shock H5600 watches: health data, workouts, sleep, a wake-up alarm, phone notifications on the watch, routines and watch settings. The sleep part shows heart rate variability and Nightly Recharge (the nervous system charge), each with a chart per night. In English, Dutch and German.
+Android app for G-Shock H5600 watches: health data, workouts, sleep, a wake-up alarm, phone notifications and calls on the watch, routines and watch settings. A routine: when something happens, and only if your conditions are true, it does what you chose. The sleep part shows heart rate variability and Nightly Recharge (the nervous system charge), each with a chart per night. In English, Dutch and German.
 
 **Watches:** DW-H5600, GBX-H5600, GM-H5600. The DW-GH5600 is not supported yet. For other models use the app this one started from (see [Credits and licence](#credits-and-licence)).
 
@@ -86,7 +86,7 @@ tokens are left out. The public build contacts:
 Permissions:
 - Bluetooth and companion device: find the watch and stay connected.
 - Notifications and notification access: the connection notice, phone notifications to the watch.
-- Phone, call log and contacts: only when you allow them on the page of a routine on your phone app, to show a ringing
+- Phone, call log and contacts: only when you allow them on the page of a routine on incoming calls, to show a ringing
   call on the watch with the number or the contact's name. Used for that only, never in a log.
 - Location: on Android 11 and older also to find the watch over Bluetooth; tide and surf where you are, sunrise and sunset, where the watch was last seen. Precise and "all the
   time" are needed only for the phone's GPS during a workout (the watch can start one while the app is closed) and

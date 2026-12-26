@@ -186,6 +186,13 @@ class SearchIndexTest {
         assertFalse("no row without the button", index(h5600.copy(button = false)).any { it.key in setOf("device/button", "routines/find_phone") })
     }
 
+    /** App notifications and Phone calls on the Watch tab, by the words people use. */
+    @Test fun thePhoneRowsAreFound() {
+        for (q in listOf("notification", "app", "WhatsApp", "message", "melding", "bericht", "Benachrichtigung", "Nachricht"))
+            assertTrue(q, find(q).any { it.key == "device/app_notifications" })
+        for (q in listOf("call", "phone", "bellen", "oproep", "telefoon", "Anruf", "Telefon")) assertTrue(q, find(q).any { it.key == "device/phone_calls" })
+    }
+
     /** Phone calls on the watch, by the words for a call in the three languages. */
     @Test fun aCallLeadsToItsIdea() {
         for (q in listOf("call", "calls", "phone call", "ringing", "oproep", "bellen", "beller", "Anruf", "Anrufe", "Anrufer"))

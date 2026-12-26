@@ -35,7 +35,7 @@ object RoutineFixtures {
 
     /** The phone app (made up). */
     val dialer get() = Ref(RefKinds.APP, "com.example.dialer", if (nl) "Telefoon" else "Phone")
-    val builtin get() = BuiltinRoutines({ res.getString(it) }, { dialer })
+    val builtin get() = BuiltinRoutines({ res.getString(it) })
 
     const val RAIN = "js:weather/precipitation"
 
@@ -69,9 +69,9 @@ object RoutineFixtures {
     val patterns get() = listOf(Option("normal", if (nl) "Normaal (1 keer)" else "Normal (once)"), Option("urgent", if (nl) "Dringend (3 keer)" else "Urgent (3 times)"))
 
     val env get() = env()
-    /** [notificationAccess] false: Android's notification access is off. [callsAsk]: the phone app while Android does not allow its calls. */
-    fun env(notificationAccess: Boolean = true, callsAsk: String? = null, sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet()) = RoutinePageEnv(catalog, refs, { k -> listOf(work, home, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family")).filter { it.kind == k } },
-        patterns, providerName = { if (it == "js:weather") (if (nl) "Weer" else "Weather") else null }, appNames = { appNames }, sourcesOff = sourcesOff, notificationAccess = notificationAccess, callsAsk = callsAsk)
+    /** [notificationAccess] false: Android's notification access is off. [callsAsk]: Android does not allow all of the calls. */
+    fun env(notificationAccess: Boolean = true, callsAsk: Boolean = false, callsHeard: Boolean = true, sourcesOff: Set<io.github.excusemi.pulsesquared.phoneevents.PhoneSource> = emptySet()) = RoutinePageEnv(catalog, refs, { k -> listOf(work, home, Ref(RefKinds.CALENDAR, "c2", if (nl) "Gezin" else "Family")).filter { it.kind == k } },
+        patterns, providerName = { if (it == "js:weather") (if (nl) "Weer" else "Weather") else null }, appNames = { appNames }, sourcesOff = sourcesOff, notificationAccess = notificationAccess, callsAsk = callsAsk, callsHeard = callsHeard, dialer = dialer.id)
 
     /** A calendar reminder: Work, 10 min before, not while asleep, a message. */
     val calendar get() = Routine("rcal", on = true, trigger = Call(B.CAL_EVENT, mapOf(B.CALENDARS to Arg.Refs(listOf(work)), B.BEFORE to Arg.Ids(listOf("10", "60")))),
@@ -94,6 +94,11 @@ object RoutineFixtures {
         io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.withFilter(signal, io.github.excusemi.pulsesquared.notifications.AppFilter(people = listOf("Ann"), never = listOf("promo"))),
         chat)))),
         steps = listOf(StepCall("s1", Call(B.FORWARD, mapOf(B.PATTERN to Arg.Scalar("normal"))))))
+
+    /** Phone calls on the watch, from [who] (null: everyone). */
+    fun calls(who: io.github.excusemi.pulsesquared.notifications.AppFilter? = null) = Routine("rcalls", on = true,
+        trigger = Call(B.CALL, who?.let { mapOf(B.WHO to io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)!!) }.orEmpty()),
+        conditions = listOf(ConditionCall(Call(B.ASLEEP), not = true)), steps = listOf(StepCall("s1", Call(B.FORWARD, mapOf(B.PATTERN to Arg.Scalar("normal"))))))
 
     /** A message every morning, on every day. */
     val morning get() = Routine("rmorning", on = true, trigger = Call(B.TIME_AT, mapOf(B.TIME to Arg.Scalar("07:30"), B.DAYS to Arg.Ids(B.DAY_IDS))),

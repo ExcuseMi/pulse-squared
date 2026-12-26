@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -129,12 +131,14 @@ fun RoutinesScreen(
             delay(60_000)
         }
     }
+    var explain by remember { mutableStateOf(!io.github.excusemi.pulsesquared.ui.routine.RoutineExplain.closed(context)) }
     RoutinesContent(
         RoutinesUi(model, key, name, read.first, read.second, read.third, paused, watches, nextAlarm),
         links, actions,
         list = routines,
         listLinks = io.github.excusemi.pulsesquared.providers.ui.RoutineListLinks(openWhile = listLinks.openWhile, whileOn = list::whileOn),
         rows = rows.second, env = rows.first, rowLinks = rowLinks,
+        explain = explain, onCloseExplain = { io.github.excusemi.pulsesquared.ui.routine.RoutineExplain.close(context); explain = false },
     )
 }
 
@@ -150,8 +154,13 @@ fun RoutinesContent(
     rows: List<io.github.excusemi.pulsesquared.ui.routine.RoutineRow> = emptyList(),
     env: io.github.excusemi.pulsesquared.ui.routine.RoutinePageEnv? = null,
     rowLinks: io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks = links.rows,
+    /** The card "What is a routine?" on top, until [onCloseExplain]. */
+    explain: Boolean = false,
+    onCloseExplain: () -> Unit = {},
 ) {
-    SwScreen(stringResource(R.string.rt_title), actions = actions, modifier = Modifier.testTag(ROUTINES_TAG)) {
+    SwScreen(stringResource(R.string.rt_title), actions = { io.github.excusemi.pulsesquared.ui.routine.RoutineExplainAction(); actions() }, modifier = Modifier.testTag(ROUTINES_TAG)) {
+        val none = env != null && rows.isEmpty() && list.whiles.isEmpty()
+        if (explain) io.github.excusemi.pulsesquared.ui.routine.RoutineExplainCard(start = none, onCloseExplain)
         // The watch choice, as on the Watch tab, only where there is a choice: what follows is for this watch.
         if (ui.watches > 1) GroupCard(rows = listOf(
             {
@@ -166,7 +175,7 @@ fun RoutinesContent(
         androidx.compose.foundation.layout.Column(Modifier.testTag(ROUTINES_MINE_TAG).searchTarget("routines/mine"),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.gap)) {
             // The wake-up alarms have a page of their own; a tile beside Sent to the watch, so every routine-like thing is in one place.
-            io.github.excusemi.pulsesquared.ui.routine.RoutineRowsSection(rows, env, rowLinks, more = listOf(
+            io.github.excusemi.pulsesquared.ui.routine.RoutineRowsSection(rows, env, rowLinks, startNote = !explain && none, more = listOf(
                 io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.wakealarm_title), Icons.Filled.Alarm, links.alarms,
                     subtitle = ui.nextAlarm?.let { io.github.excusemi.pulsesquared.ui.alarms.nextLine(it) } ?: stringResource(R.string.rp_wake_sub),
                     modifier = Modifier.testTag(ROUTINES_ALARMS_TAG))))

@@ -52,8 +52,9 @@ class PhoneStateCallsTest {
 
     @Before fun contacts() {
         Robolectric.setupContentProvider(Contacts::class.java, "com.android.contacts")
+        shadowOf(app.getSystemService(android.telecom.TelecomManager::class.java)).setDefaultDialerPackage(dialer)
         RoutineStore.of(app).put(Routine(id = "calls", on = true,
-            trigger = Call(B.NOTIFICATION, mapOf(B.APPS to Arg.Refs(listOf(Ref(RefKinds.APP, dialer, "Phone"))))), steps = emptyList()))
+            trigger = Call(B.CALL), steps = emptyList()))
     }
 
     private fun named(pkg: String, title: String) = runBlocking { PhoneStateCalls.named(app, pkg, title) }
@@ -81,5 +82,20 @@ class PhoneStateCallsTest {
         assertTrue(PhoneStateCalls.on(app))
         for (state in listOf(TelephonyManager.EXTRA_STATE_RINGING, TelephonyManager.EXTRA_STATE_OFFHOOK, TelephonyManager.EXTRA_STATE_IDLE))
             PhoneStateCalls.receive(app as Context, state, "+32400000000")
+    }
+
+    /** The phone app rings and Android's state says nothing: its notification is sent after the wait, not when it went before. */
+    @Test fun aRingingNotificationIsSentWhenTheStateStaysSilent() {
+        PhoneStateCalls.noLonger(null)
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        val sent = mutableListOf<String>()
+        repeat(2) { PhoneStateCalls.orElse("a") { sent += "a" } }
+        PhoneStateCalls.orElse("b") { sent += "b" }
+        main.idleFor(java.time.Duration.ofMillis(PhoneStateCalls.STATE_WAIT_MS - 100))
+        assertEquals("still waiting for the state", emptyList<String>(), sent)
+        PhoneStateCalls.noLonger("b")
+        main.idleFor(java.time.Duration.ofMillis(200))
+        assertEquals("once, and not the one that went", listOf("a"), sent)
+        PhoneStateCalls.noLonger(null)
     }
 }

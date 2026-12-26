@@ -258,11 +258,11 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
             WatchButtonUi.of(rows.second, env.catalog, runCatching { context.appEntry().pluginHub().buttonPluginNames() }.getOrDefault(emptyList()))
         }
     }
-    val buttonLinks = WatchButtonLinks(links.routine,
-        findPhone = {
-            rows.first?.catalog?.suggestions()?.firstOrNull { it.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.FIND_PHONE }?.let { rowsVm.take(it, links.routine) }
-        },
-        create = { rowsVm.create(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.BUTTON, links.routine) })
+    val phoneRows = remember(rows) { rows.first?.let { env -> PhoneRowsUi.of(rows.second, env.catalog, env.notificationAccess, env.callsHeard) } }
+    fun startLinks(idea: String, trigger: String) = StartLinks(links.routine,
+        idea = { rows.first?.catalog?.suggestions()?.firstOrNull { it.key == idea }?.let { rowsVm.take(it, links.routine) } },
+        create = { rowsVm.create(trigger, links.routine) })
+    val buttonLinks = startLinks(Builtin.FIND_PHONE, Builtin.BUTTON)
     DeviceContent(
         DeviceUi(watchName, s.batteryLevel.takeIf { it in 0..100 && !(s.fromStore && it == 0) }, connected, s.updating, lastSeen,
             timeSource, lastSync, model, key, batteryNow?.takeIf { it.watch == key }, holiday, syncs,
@@ -277,8 +277,11 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
         timer = if (hasTimer) TimerLink(timerStart) else null,
         insights = { io.github.excusemi.pulsesquared.ui.settings.InsightsSettingsCard() },
         button = button, buttonLinks = buttonLinks,
+        phone = phoneRows, appsLinks = startLinks(Builtin.PHONE_IDEA, Builtin.NOTIFICATION), callsLinks = startLinks(Builtin.CALLS_IDEA, Builtin.CALL),
     )
 }
+
+private typealias Builtin = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
 
 @Composable
 fun DeviceContent(
@@ -295,7 +298,11 @@ fun DeviceContent(
     insights: (@Composable () -> Unit)? = null,
     /** What the watch's button does, at the top; null hides the row (not read yet, or a watch without the button). */
     button: WatchButtonUi? = null,
-    buttonLinks: WatchButtonLinks = WatchButtonLinks(),
+    buttonLinks: StartLinks = StartLinks(),
+    /** What of the phone's notifications and calls reaches the watch, first under Messages to the watch; null: not read yet. */
+    phone: PhoneRowsUi? = null,
+    appsLinks: StartLinks = StartLinks(),
+    callsLinks: StartLinks = StartLinks(),
 ) {
     // "Watch": this tab is about the watch, App settings about the app.
     SwScreen(stringResource(R.string.device_title), refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions) {
@@ -347,6 +354,7 @@ fun DeviceContent(
         ))
         // What reaches the watch: notifications, how it alerts, its sound, a test, and the morning messages.
         SectionLabel(stringResource(R.string.rt_group_reaches), Modifier.padding(top = 4.dp))
+        phone?.let { PhoneRowsCard(it, appsLinks, callsLinks) }
         TileGrid(listOfNotNull(
             ActionTile(stringResource(R.string.bz_title), Icons.Filled.Vibration, links.patterns, subtitle = stringResource(R.string.bz_sub),
                 modifier = Modifier.testTag(WATCH_PATTERNS_ROW_TAG).searchTarget("device/buzz_patterns")),
@@ -370,8 +378,6 @@ internal fun watchSettingsLine(face: Boolean): String = stringResource(if (face)
 
 /** The test tags of the Device tab's action rows and of the Time page's "Send time now". */
 const val SWITCH_WATCH_TAG = "device-switch-watch"
-/** Notifications and Alert patterns (on the Routines tab before, "routines-notifications" and "routines-patterns"). */
-const val WATCH_NOTIFICATIONS_ROW_TAG = "device-notifications"
 const val WATCH_PATTERNS_ROW_TAG = "device-patterns"
 const val ON_THE_WATCH_ROW_TAG = "device-on-the-watch"
 const val WATCH_SOUND_ROW_TAG = "device-watch-sound"

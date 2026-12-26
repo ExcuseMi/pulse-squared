@@ -32,8 +32,8 @@ import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.NotificationType
 
 /**
- * Phone calls from the phone's state, while READ_PHONE_STATE is allowed: a ringing call starts the routines on the phone
- * app (its default dialer) as a notification of it would, and comes off the watch when the ringing ends. Without the
+ * Phone calls from the phone's state, while READ_PHONE_STATE is allowed: a ringing call starts the routines on "Incoming
+ * call", and comes off the watch when the ringing ends. Without the
  * permission the dialer's notification tells it ([NotificationMonitorService]). The caller goes to the routines only,
  * never to a log.
  */
@@ -47,8 +47,13 @@ object PhoneStateCalls {
     /** A dialer's notification this long before the phone's state is of the same call. */
     private const val DIALER_EARLY_MS = 5_000L
 
+    /** How long the phone's state may take to tell the call of the phone app's ringing notification. */
+    const val STATE_WAIT_MS = 1_500L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val tracker = PhoneCallTracker()
+
+    private val untold = UntoldCalls()
 
     /** The calls by the key they have on the watch: one that is over is never sent ([CallAlerts.isOver]). */
     private val alerts = CallAlerts()
@@ -79,6 +84,8 @@ object PhoneStateCalls {
         when (val step = tracker.on(state, number)) {
             is PhoneCallTracker.Step.Rings -> {
                 alerts.posted(key(step.call), CallState.RINGING)
+                untold.told()
+                if (untold.handed) return AppLog.log(LogSource.App, "Phone call ringing (phone state, late): its notification told it already")
                 if (step.call.number != null || !numberFollows(c)) forward(c, step.call)
                 // Not in the receiver's time: Android gives the broadcast with the number only after this one is done.
                 else scope.launch { delay(NUMBER_WAIT_MS); forward(c, step.call) }
@@ -104,6 +111,19 @@ object PhoneStateCalls {
         return true
     }
 
+    /** The phone app's ringing notification [key], which [tells] kept: [send] runs after [STATE_WAIT_MS] when the phone's state says nothing of a call. */
+    fun orElse(key: String, send: () -> Unit) {
+        if (untold.posted(key, tracker.ringing != null)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (untold.due(key)) {
+                AppLog.log(LogSource.App, "The phone state told no ringing call within ${STATE_WAIT_MS / 1000.0} s: taken from the phone app's notification")
+                send()
+            }
+        }, STATE_WAIT_MS)
+    }
+
+    /** The notification [key] is gone or no longer rings (null: the notifications are not followed any more). */
+    fun noLonger(key: String?) = if (key == null) untold.clear() else untold.over(key)
+
     /** The dialer's word for a call the phone's state could not name the phone's own; one that waits for its number goes on waiting. */
     private fun forwardIfUnsure(c: Context, call: PhoneCallTracker.Call) {
         if (System.currentTimeMillis() - call.at >= NUMBER_WAIT_MS || !numberFollows(c)) forward(c, call)
@@ -113,10 +133,10 @@ object PhoneStateCalls {
     private fun forward(c: Context, call: PhoneCallTracker.Call) = LiveRoutines.submit(c, "phone call") { send(c, call) }
 
     private suspend fun send(c: Context, call: PhoneCallTracker.Call) {
-        if (!tracker.open(call)) return
+        if (!tracker.open(call) || untold.handed) return
         val pkg = dialer(c) ?: return
         // Nobody is looked up for a call no routine asks for.
-        if (RoutineStore.of(c).all.value.none { it.on && PhoneRoutines.startsOn(it, pkg) }) return
+        if (RoutineStore.of(c).all.value.none { it.on && PhoneRoutines.startsOnCalls(it) }) return
         val said = dialerSays?.takeIf { it.at >= call.at - DIALER_EARLY_MS }
         if (!PhoneCallRules.isPhoneCall(call.number, call.afterIdle, managed(c), simRings(c), said != null)) {
             AppLog.log(LogSource.App, "A ringing call that is not the phone's own (a chat app's): left to its notification")
@@ -126,14 +146,15 @@ object PhoneStateCalls {
         val app = NotificationMonitorService.appName(c, pkg)
         val contact = call.number?.let { contact(c, it) }
         val name = PhoneCallRules.caller(contact?.name, said?.name, call.number)
-        AppLog.log(LogSource.App, PhoneCallRules.ringLine(app, contact?.name != null, name != null && name != call.number, call.number != null, missing(c)))
+        AppLog.log(LogSource.App, PhoneCallRules.ringLine(contact?.name != null, name != null && name != call.number, call.number != null, missing(c)))
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
         val key = key(call)
         val n = NotificationMonitorService.createAppNotification(NotificationInfo(pkg, app, name ?: res.getString(R.string.call_unknown),
             res.getString(R.string.testnotif_type_call_urgent), "", NotificationType.PHONE_CALL, call.at)).copy(key = key)
-        val who = Who(sender = name, text = "${n.title}\n${n.text}")
+        // Words are looked for in the name and the number.
+        val who = Who(sender = name, text = listOfNotNull(name, call.number).distinct().joinToString("\n"))
         PhoneForward.post(c, key, n, who, DndWay.phone(call = true, said?.letThrough ?: letThrough(c, contact?.uri, call.number)), call.at)
-        if (PhoneForward.fire(key, pkg, app, n, who, call.at) == null) AppLog.log(LogSource.App, "Phone call: no routine on $app took it, not sent")
+        if (PhoneForward.fire(key, pkg, app, n, who, call.at, call = true) == null) AppLog.log(LogSource.App, "Phone call: no routine on an incoming call took it, not sent")
         // It ended meanwhile: nothing of it stays.
         if (isOver(key)) PhoneMirror.removed(key)
     }
@@ -167,11 +188,12 @@ object PhoneStateCalls {
 
     /**
      * The title of a ringing call's notification: a contact's name for one that is only a number (an older dialer, or no
-     * phone state permission). [title] as it is without the contacts permission, a routine on the app, or a contact.
+     * phone state permission). [title] as it is without the contacts permission, a routine on it, or a contact.
      */
     suspend fun named(c: Context, pkg: String, title: String): String {
         if (!CallerName.isNumber(title) || !has(c, Manifest.permission.READ_CONTACTS)) return title
-        if (RoutineStore.of(c).all.value.none { it.on && PhoneRoutines.startsOn(it, pkg) }) return title
+        val own = pkg == dialer(c)
+        if (RoutineStore.of(c).all.value.none { it.on && if (own) PhoneRoutines.startsOnCalls(it) else PhoneRoutines.startsOn(it, pkg) }) return title
         return contact(c, Names.display(title))?.name?.takeIf { it.isNotBlank() } ?: title
     }
 

@@ -20,6 +20,17 @@
     <string name="device_button_does">Doet: %1$s</string>
     <string name="device_button_how">Op het horloge: houd MODE (linksonder) 2 seconden ingedrukt, kies PHONE FINDER, druk op ENTER (linksboven). Kan alles starten, niet alleen de telefoon laten rinkelen</string>
     <string name="device_button_new_sub">Start met PHONE FINDER op het horloge; jij kiest wat het doet</string>
+    <string name="device_apps">App-meldingen</string>
+    <string name="device_calls">Telefoonoproepen</string>
+    <string name="device_start_none">Nog niet op het horloge</string>
+    <string name="device_start_off">Uit: zet de routine aan</string>
+    <string name="device_apps_more">%1$s en nog %2$d</string>
+    <string name="device_calls_everyone">Van iedereen</string>
+    <string name="device_calls_chosen">Van gekozen mensen</string>
+    <string name="device_apps_how">Meldingen van de apps die je kiest, op het horloge</string>
+    <string name="device_calls_how">Zie op het horloge wie er belt terwijl de telefoon overgaat</string>
+    <string name="device_apps_new_sub">Start met een melding; jij kiest de apps</string>
+    <string name="device_calls_new_sub">Start als iemand belt; jij kiest wat het doet</string>
     <string name="rt_t_fell_asleep">In slaap gevallen</string>
     <string name="rt_t_fell_asleep_s">je in slaap valt</string>
     <string name="rt_t_woke">Wakker geworden</string>
@@ -35,6 +46,8 @@
     <string name="rt_p_sleep_left_help">Tot je wekker (of je gewone wektijd als er geen wekker aan staat).</string>
     <string name="rt_t_notification">Melding van apps</string>
     <string name="rt_t_notification_s">{apps} een melding geeft</string>
+    <string name="rt_t_call">Inkomende oproep</string>
+    <string name="rt_t_call_s">iemand je belt</string>
     <string name="rt_t_ntfy">ntfy-bericht</string>
     <string name="rt_t_ntfy_s">er een bericht binnenkomt op {topics} ({priority})</string>
     <string name="rt_t_fact">Een voorwaarde gaat gelden of stopt</string>
@@ -116,6 +129,7 @@
 
     <string name="rt_s_message">Bericht op het horloge</string>
     <string name="rt_s_forward">De melding op het horloge tonen</string>
+    <string name="rt_s_forward_call">De oproep op het horloge tonen</string>
 
     <string name="rt_p_calendars">Agenda\'s</string>
     <string name="rt_p_before">Hoe lang vooraf</string>
@@ -129,6 +143,7 @@
     <string name="rt_p_days">Dagen</string>
     <string name="rt_p_places">Plaatsen</string>
     <string name="rt_p_apps">Apps</string>
+    <string name="rt_p_who">Wie</string>
     <string name="rt_p_topics">Onderwerpen</string>
     <string name="rt_p_priority">Prioriteit</string>
     <string name="rt_p_priority_any">elke prioriteit</string>
@@ -154,6 +169,7 @@
     <string name="rt_v_location">Locatie</string>
     <string name="rt_v_calendar">Agenda</string>
     <string name="rt_v_app">App</string>
+    <string name="rt_v_caller">Beller</string>
     <string name="rt_v_text">Tekst</string>
     <string name="rt_v_topic">Onderwerp</string>
     <string name="rt_v_place">Plaats</string>

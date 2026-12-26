@@ -20,6 +20,10 @@
     <string name="pnf_words_hint">Words, separated by commas</string>
     <string name="pnf_words_note">Any of the words, in the title or the text. Upper and lower case do not matter.</string>
     <string name="pnf_name">Name</string>
+    <string name="pnf_calls_title">Whose calls</string>
+    <string name="pnf_calls_everyone_sub">Add people to get only their calls</string>
+    <string name="pnf_calls_name">Type the name as your contacts show it.</string>
+    <string name="pnf_calls_words_note">Part of the name or the number, such as +32. Upper and lower case do not matter.</string>
     <string name="pnf_recent">Seen lately</string>
     <string name="pnf_no_recent">No names seen yet in this app\'s notifications. Type the name as the notification shows it.</string>
     <string name="pnf_add">Add</string>

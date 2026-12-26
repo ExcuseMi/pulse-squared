@@ -72,7 +72,7 @@ object RoutineEdit {
     fun spec(r: Routine, path: ArgPath, catalog: RoutineCatalog): ParamSpec? = when (val part = path.part) {
         Part.Trigger -> catalog.trigger(r.trigger.key)?.param(path.param)
         is Part.Condition -> r.conditions.getOrNull(part.index)?.let { catalog.condition(it.call.key) }?.param(path.param)
-        is Part.Step -> r.steps.firstOrNull { it.id == part.id }?.let { catalog.step(it.call.key) }?.param(path.param)
+        is Part.Step -> r.steps.firstOrNull { it.id == part.id }?.let { catalog.step(it.call.key) }?.on(r.trigger.key)?.param(path.param)
     }
 
     /** Whether the arg at [path] holds nothing yet (no value and no default). */
@@ -103,7 +103,7 @@ object RoutineEdit {
         if (!wait) Otherwise.Skip else (otherwise(r, t) as? Otherwise.Wait) ?: (t?.defaultOtherwise as? Otherwise.Wait) ?: Otherwise.Wait()
 
     /** The steps that may follow [t]: one that needs another shape is not offered. */
-    fun steps(catalog: RoutineCatalog, t: TriggerDef?): List<StepDef> = catalog.steps().filter { it.needs == null || it.needs == t?.shape }
+    fun steps(catalog: RoutineCatalog, t: TriggerDef?): List<StepDef> = catalog.steps().filter { it.needs == null || it.needs == t?.shape }.map { it.on(t?.key) }
 
     /** The conditions offered: those that are not about the trigger's own thing (being asleep after falling asleep). */
     fun conditions(catalog: RoutineCatalog, t: TriggerDef?): List<ConditionDef> = catalog.conditions().filter { c ->
@@ -116,7 +116,7 @@ object RoutineEdit {
      */
     fun new(t: TriggerDef, catalog: RoutineCatalog, id: String = RoutineIds.routine()): Routine {
         val step: StepCall? = when {
-            t.shape == Shape.MIRROR -> catalog.step(BuiltinRoutines.FORWARD)?.let { StepCall("s1", Params.defaults(it.key, it.params)) }
+            t.shape == Shape.MIRROR -> catalog.step(BuiltinRoutines.FORWARD)?.on(t.key)?.let { StepCall("s1", Params.defaults(it.key, it.params)) }
             t.watch -> null
             else -> catalog.step(BuiltinRoutines.MESSAGE)?.let { d ->
                 val title = t.values.firstOrNull { it.id == BuiltinRoutines.TITLE } ?: t.values.firstOrNull()

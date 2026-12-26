@@ -21,6 +21,17 @@
     <string name="device_button_does">Does: %1$s</string>
     <string name="device_button_how">On the watch: hold MODE (lower left) for 2 seconds, choose PHONE FINDER, press ENTER (upper left). It can start anything, not only ring the phone</string>
     <string name="device_button_new_sub">Starts with PHONE FINDER on the watch; you pick what it does</string>
+    <string name="device_apps">App notifications</string>
+    <string name="device_calls">Phone calls</string>
+    <string name="device_start_none">Not on the watch yet</string>
+    <string name="device_start_off">Off: turn on its routine</string>
+    <string name="device_apps_more">%1$s and %2$d more</string>
+    <string name="device_calls_everyone">From everyone</string>
+    <string name="device_calls_chosen">From chosen people</string>
+    <string name="device_apps_how">Notifications of the apps you pick, on the watch</string>
+    <string name="device_calls_how">See who calls on the watch while the phone rings</string>
+    <string name="device_apps_new_sub">Starts with a notification; you pick the apps</string>
+    <string name="device_calls_new_sub">Starts when someone calls; you pick what it does</string>
     <string name="rt_t_fell_asleep">Fell asleep</string>
     <string name="rt_t_fell_asleep_s">you fall asleep</string>
     <string name="rt_t_woke">Woke up</string>
@@ -36,6 +47,8 @@
     <string name="rt_p_sleep_left_help">Until your alarm (or your usual wake time when no alarm is on).</string>
     <string name="rt_t_notification">Notification from apps</string>
     <string name="rt_t_notification_s">{apps} gives a notification</string>
+    <string name="rt_t_call">Incoming call</string>
+    <string name="rt_t_call_s">someone calls you</string>
     <string name="rt_t_ntfy">ntfy message</string>
     <string name="rt_t_ntfy_s">a message comes in on {topics} ({priority})</string>
     <string name="rt_t_fact">A condition starts or stops holding</string>
@@ -117,6 +130,7 @@
 
     <string name="rt_s_message">Message on the watch</string>
     <string name="rt_s_forward">Show the notification on the watch</string>
+    <string name="rt_s_forward_call">Show the call on the watch</string>
 
     <string name="rt_p_calendars">Calendars</string>
     <string name="rt_p_before">How long before</string>
@@ -130,6 +144,7 @@
     <string name="rt_p_days">Days</string>
     <string name="rt_p_places">Places</string>
     <string name="rt_p_apps">Apps</string>
+    <string name="rt_p_who">Who</string>
     <string name="rt_p_topics">Topics</string>
     <string name="rt_p_priority">Priority</string>
     <string name="rt_p_priority_any">any priority</string>
@@ -155,6 +170,7 @@
     <string name="rt_v_location">Location</string>
     <string name="rt_v_calendar">Calendar</string>
     <string name="rt_v_app">App</string>
+    <string name="rt_v_caller">Caller</string>
     <string name="rt_v_text">Text</string>
     <string name="rt_v_topic">Topic</string>
     <string name="rt_v_place">Place</string>

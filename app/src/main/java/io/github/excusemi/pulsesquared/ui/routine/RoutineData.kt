@@ -63,10 +63,13 @@ object RoutineData {
         }
         val sources = runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.settings(c) }.getOrNull()
         val off = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filterTo(HashSet()) { s -> sources?.state(s)?.on != true }
+        val access = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true)
+        val dialer = io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.dialer(c)
         return RoutinePageEnv(LiveRoutines.catalog(c), refs, refs::all, patterns, watches, { id -> providers.firstOrNull { it.id.value == id }?.name }, settings, appNames,
             off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()),
-            notificationAccess = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true),
-            callsAsk = io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.run { dialer(c)?.takeIf { missing(c).isNotEmpty() } })
+            notificationAccess = access,
+            callsAsk = dialer != null && io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.missing(c).isNotEmpty(),
+            callsHeard = access || io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.on(c), dialer = dialer)
     }
 
     /** Each routine's next moment: the earliest one waiting to fire. */

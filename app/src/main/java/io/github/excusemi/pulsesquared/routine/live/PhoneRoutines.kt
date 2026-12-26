@@ -41,9 +41,27 @@ object PhoneRoutines {
         val chip = (r.trigger.arg(B.APPS) as? Arg.Refs)?.v?.firstOrNull { it.id == pkg } ?: return false
         val filter = filterOf(chip)
         if (values[CHANNEL]?.let { it in filter.off } == true) return false
-        val who = Who(values[SENDER], values[GROUP] == "1", values[CONVERSATION], values[WORDS].orEmpty(), values[NAMED] == "1")
-        return AppFilterPolicy.skipReason(filter, who) == null
+        return AppFilterPolicy.skipReason(filter, whoOf(values)) == null
     }
+
+    private fun whoOf(values: Map<String, String>) =
+        Who(values[SENDER], values[GROUP] == "1", values[CONVERSATION], values[WORDS].orEmpty(), values[NAMED] == "1")
+
+    /** A ringing call of the phone's own as a fire of "Incoming call": [title] who calls, as the watch shows it (phone only). */
+    fun call(key: String, at: Long, pkg: String, appName: String, title: String, text: String, who: Who): Fire =
+        fire(key, at, pkg, appName, title, text, who).let { it.copy(attrs = emptyMap(), values = it.values + (B.CALLER to title)) }
+
+    /** Whether [r]'s "Who" lets the call through. */
+    fun acceptsCall(r: Routine, values: Map<String, String>): Boolean = AppFilterPolicy.skipReason(callersOf(r.trigger.arg(B.WHO)), whoOf(values)) == null
+
+    /** Whose calls start a routine (its "Who"); nothing set: everyone's. */
+    fun callersOf(a: Arg?): AppFilter = AppFilter.decode(Params.text(a))
+
+    /** [f]'s people and words as a "Who"; null: everyone. */
+    fun callers(f: AppFilter): Arg? = AppFilter(people = f.people, only = f.only, never = f.never).takeIf { it.filters }?.let { Arg.Scalar(it.encode()) }
+
+    /** Whether the phone's calls start [r]. */
+    fun startsOnCalls(r: Routine): Boolean = r.trigger.key == B.CALL
 
     /** Whether [r] starts on a phone notification: without Android's notification access it never runs. */
     fun readsNotifications(r: Routine): Boolean = r.trigger.key == B.NOTIFICATION

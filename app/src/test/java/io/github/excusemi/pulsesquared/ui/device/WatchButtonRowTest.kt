@@ -33,7 +33,7 @@ class WatchButtonRowTest : ScreenshotTest() {
     private val photo get() = row("r2", B.PHOTO, name = "Snap")
 
     private val went = mutableListOf<String>()
-    private val links = WatchButtonLinks({ went += it }, { went += "find" }, { went += "new" })
+    private val links = StartLinks({ went += it }, { went += "find" }, { went += "new" })
 
     private fun show(ui: WatchButtonUi) = composeRule.setContent { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), button = ui, buttonLinks = links) }
 
@@ -77,5 +77,5 @@ class WatchButtonRowTest : ScreenshotTest() {
 
     @Test fun nothingLight() = snap("device_watch_button_none", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), button = WatchButtonUi()) }
     @Test fun ringDark() = snap("device_watch_button_ring", true) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), button = WatchButtonUi.of(listOf(ring), catalog)) }
-    @Test fun choicesLight() = snap("device_watch_button_choices", false) { WatchButtonChoices(WatchButtonUi(), WatchButtonLinks()) }
+    @Test fun choicesLight() = snap("device_watch_button_choices", false) { StartChoices(WATCH_BUTTON_START, emptyList(), StartLinks()) }
 }

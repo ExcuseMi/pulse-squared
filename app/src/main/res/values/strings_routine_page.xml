@@ -6,6 +6,7 @@
     <string name="rp_g_health">Health</string>
     <string name="rp_g_places">Home and away</string>
     <string name="rp_g_phone">Phone notifications</string>
+    <string name="rp_g_first">Phone and watch</string>
     <string name="rp_g_messages">Messages</string>
     <string name="rp_g_watch">Watch</string>
     <string name="rp_g_sleep">Sleep</string>
@@ -28,7 +29,13 @@
     <string name="rp_ideas_sub">Ready-made routines</string>
     <string name="rp_sent">Sent to the watch</string>
     <string name="rp_sent_sub">Which routine sent what, and why</string>
-    <string name="rp_none">No routines yet. Start from an idea or make your own.</string>
+    <string name="rp_explain_title">What is a routine?</string>
+    <string name="rp_explain_text">When something happens, and only if your conditions are true, it does what you chose.</string>
+    <string name="rp_explain_example">For example: when Signal gives a notification, and you are not asleep, show it on the watch.</string>
+    <string name="rp_explain_when">what starts it</string>
+    <string name="rp_explain_if">when it may run, optional</string>
+    <string name="rp_explain_then">what it does</string>
+    <string name="rp_explain_start">Turn on an idea below, or make your own.</string>
     <string name="rp_settings_kind">Watch settings kept a certain way</string>
     <string name="rp_wake_sub">Wakes you with the watch</string>
 
@@ -116,6 +123,8 @@
     <string name="rp_access_not_now">Not now</string>
     <string name="rp_calls_row">Allow phone calls</string>
     <string name="rp_calls_row_sub">So each call reaches the watch, with the name in your contacts</string>
+    <string name="rp_calls_blocked">Blocked: Android does not tell this app about calls</string>
+    <string name="rp_calls_own_start">Calls have their own start: %1$s</string>
     <string name="rp_calls_ask_title">Show phone calls on the watch</string>
     <string name="rp_calls_ask_text">Android then tells this app when the phone rings, the number, and the name in your contacts. They stay on the phone and the watch.</string>
     <string name="call_unknown">Unknown caller</string>
@@ -209,6 +218,7 @@
     <string name="rp_mark_problem">Needs a fix</string>
     <string name="rp_otherwise_wait_moment">Do it later, once all are met (until the moment has passed)</string>
     <string name="rp_otherwise_wait_mirror">Do it later, once all are met (while the notification is there)</string>
+    <string name="rp_otherwise_wait_call">Do it later, once all are met (while the phone rings)</string>
     <string name="rp_pick_every_day">Every day</string>
     <string name="rp_pick_weekdays">Weekdays</string>
     <string name="rp_pick_weekend">Weekend</string>

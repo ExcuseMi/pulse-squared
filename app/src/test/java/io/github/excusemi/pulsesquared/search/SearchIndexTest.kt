@@ -117,7 +117,7 @@ class SearchIndexTest {
         assertEquals(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, hit.key)
         assertEquals(Screens.Today.route, hit.route)
         assertEquals(Screens.Today.route, hit.tab)
-        assertTrue(find("half width").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
+        assertTrue(find("press and hold").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
         val classic = SearchWatch("GMW-B5000", 1, TabCaps(health = false), TestCaps.of("GMW-B5000"))
         assertFalse(index(classic).any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
     }

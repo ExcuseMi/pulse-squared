@@ -77,6 +77,10 @@
     <!-- App settings -->
     <string name="app_settings">App settings</string>
     <string name="units">Units</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_sub">Light or dark. Automatic follows the phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
     <string name="settings_clock">Clock</string>
     <string name="settings_clock_sub">12 or 24 hours, in the app and on the watch</string>
     <string name="clock_12h">12 hours</string>
@@ -204,6 +208,13 @@
     <string name="catalog_opt_training_background_heavy">Heavy</string>
     <string name="catalog_opt_training_background_semi_pro">Semi-pro</string>
     <string name="catalog_opt_training_background_pro">Pro</string>
+    <string name="catalog_line_training_background_occasional">0 to 1 hour a week</string>
+    <string name="catalog_line_training_background_regular">1 to 3 hours a week</string>
+    <string name="catalog_line_training_background_frequent">3 to 5 hours a week</string>
+    <string name="catalog_line_training_background_heavy">5 to 8 hours a week</string>
+    <string name="catalog_line_training_background_semi_pro">8 to 12 hours a week</string>
+    <string name="catalog_line_training_background_pro">12 or more hours a week</string>
+    <string name="catalog_hint_training_background">Pick what fits your last three months.</string>
     <string name="catalog_sec_health_sleep_title">Sleep</string>
     <string name="catalog_set_bedtime_title">Usual bedtime</string>
     <string name="catalog_set_bedtime_subtitle">When you usually go to sleep</string>

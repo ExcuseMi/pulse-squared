@@ -75,6 +75,10 @@
  <!-- App settings -->
  <string name="app_settings">App-Einstellungen</string>
  <string name="units">Einheiten</string>
+ <string name="settings_theme">Design</string>
+ <string name="settings_theme_sub">Hell oder dunkel. Automatisch folgt dem Telefon</string>
+ <string name="theme_light">Hell</string>
+ <string name="theme_dark">Dunkel</string>
  <string name="settings_clock">Uhrzeit</string>
  <string name="settings_clock_sub">12 oder 24 Stunden, in der App und auf der Uhr</string>
  <string name="clock_12h">12 Stunden</string>
@@ -202,6 +206,13 @@
  <string name="catalog_opt_training_background_heavy">Intensiv</string>
  <string name="catalog_opt_training_background_semi_pro">Semi-Profi</string>
  <string name="catalog_opt_training_background_pro">Profi</string>
+ <string name="catalog_line_training_background_occasional">0 bis 1 Stunde pro Woche</string>
+ <string name="catalog_line_training_background_regular">1 bis 3 Stunden pro Woche</string>
+ <string name="catalog_line_training_background_frequent">3 bis 5 Stunden pro Woche</string>
+ <string name="catalog_line_training_background_heavy">5 bis 8 Stunden pro Woche</string>
+ <string name="catalog_line_training_background_semi_pro">8 bis 12 Stunden pro Woche</string>
+ <string name="catalog_line_training_background_pro">12 oder mehr Stunden pro Woche</string>
+ <string name="catalog_hint_training_background">Wähle, was zu deinen letzten drei Monaten passt.</string>
  <string name="catalog_sec_health_sleep_title">Schlaf</string>
  <string name="catalog_set_bedtime_title">Übliche Schlafenszeit</string>
  <string name="catalog_set_bedtime_subtitle">Wann du normalerweise schlafen gehst</string>

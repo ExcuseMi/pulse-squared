@@ -43,14 +43,19 @@ import io.github.excusemi.pulsesquared.theme.SwType
  * never on the text.
  */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null, action: (@Composable () -> Unit)? = null) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null,
+    /** In the dot's place, in its colour: the subject's icon on a card of Today, as its small card has it. */
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, action: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (dot != null) {
+        if (icon != null) {
+            androidx.compose.material3.Icon(icon, contentDescription = null, tint = dot ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+        } else if (dot != null) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
         }
         // Two lines at a large font size rather than a label cut short.
-        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f))
+        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f).cardActions())
         action?.invoke()
     }
 }

@@ -34,7 +34,7 @@ class PluginBoundaryTest {
         assertEquals(HealthConnectPlugin::class.java.name, service.readText().trim())
     }
 
-    /** Write permission for every type and no read at all: the plugin only writes to Health Connect. */
+    /** Write permission for every type and no read permission. */
     @Test fun theManifestAsksWritePermissionForEveryTypeAndNoRead() {
         val manifest = File(module, "src/main/AndroidManifest.xml").readText()
         RecordType.entries.forEach {
@@ -44,8 +44,18 @@ class PluginBoundaryTest {
         val reads = Regex("android\\.permission\\.health\\.READ_[A-Z_]+").findAll(manifest).map { it.value }.toSet()
         assertEquals("the plugin asks no Health Connect read permission", emptySet<String>(), reads)
         assertTrue("no read is declared to the host", HealthConnectPlugin.ACCESS.androidPermissions.none { ".READ_" in it.name })
-        val readCalls = sources.filter { f -> listOf("getReadPermission", "PERMISSION_READ_", "readRecords").any { it in f.readText() } }.map { it.name }
-        assertEquals("no source reads Health Connect", emptyList<String>(), readCalls)
+        val asks = sources.filter { f -> listOf("getReadPermission", "PERMISSION_READ_").any { it in f.readText() } }.map { it.name }
+        assertEquals("no source asks to read", emptyList<String>(), asks)
+    }
+
+    /** Without a read permission Health Connect gives an app its own records only; the one file that reads asks for no others. */
+    @Test fun onlyOwnRecordsAreReadAndInOneFile() {
+        val calls = Regex("\\.(readRecords?|aggregate\\w*|getChanges\\w*)\\(|ReadRecordsRequest\\(|Aggregate\\w*Request\\(")
+        val found = sources.associate { it.name to calls.findAll(it.readText()).map { m -> m.value }.toList() }.filterValues { it.isNotEmpty() }
+        assertEquals(mapOf("OwnRecords.kt" to listOf(".readRecords(", "ReadRecordsRequest(")), found)
+        val source = sources.single { it.name == "OwnRecords.kt" }.readText()
+        assertTrue("asks for this app's records", "dataOriginFilter = setOf(DataOrigin(context.packageName))" in source)
+        assertEquals("only heart rate", setOf("HeartRateRecord"), Regex("client\\.records\\.(\\w+Record)\\b").findAll(source).map { it.groupValues[1] }.toSet())
     }
 
     @Test fun theManifestHasTheRationaleHealthConnectRequires() {

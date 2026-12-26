@@ -90,7 +90,7 @@ object SearchRegistry {
      * list row that search opens instead, the search itself): every other route must have entries.
      */
     val NOT_SETTINGS: Set<String> = setOf(
-        Screens.Today, Screens.Activities, Screens.Sleep, Screens.Detail, Screens.Tide,
+        Screens.Today, Screens.Activities, Screens.Sleep, Screens.Detail, Screens.Tide, Screens.Timeline,
         Screens.TideOnWatch, Screens.Battery, Screens.Activity, Screens.Search, Screens.WhileRoutine, Screens.Slot, Screens.Source,
         Screens.PluginOwn, Screens.UserPlugin, Screens.BuildYourOwn, Screens.WorkoutActivity,
         Screens.LiveWorkout, Screens.Routine, Screens.RoutineRun, Screens.RoutinesSent,

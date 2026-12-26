@@ -108,6 +108,7 @@ abstract class HistoryDao {
     @Query("SELECT * FROM day ORDER BY date") abstract fun watchDays(): Flow<List<DayRow>>
     @Query("SELECT * FROM night ORDER BY date") abstract fun watchNights(): Flow<List<NightRow>>
     @Query("SELECT * FROM hour WHERE date = :date ORDER BY hour") abstract fun hoursOf(date: String): List<HourRow>
+    @Query("SELECT * FROM hour WHERE date >= :from AND date <= :to ORDER BY date, hour") abstract fun hoursBetween(from: String, to: String): List<HourRow>
     @Query("SELECT * FROM hour WHERE date >= :from ORDER BY date, hour") abstract fun watchHoursFrom(from: String): Flow<List<HourRow>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putWorkout(row: WorkoutRow)

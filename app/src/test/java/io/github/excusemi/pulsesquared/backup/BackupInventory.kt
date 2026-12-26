@@ -67,6 +67,7 @@ internal object BackupInventory {
 
         Store("no_backup/phone_places.json", "Home and the areas"),
         Store("no_backup/install.marker", "the mark that this install is not a restored one"),
+        Store("no_backup/health_connect.", "per watch: the mark that this phone itself wrote the list of what is in its Health Connect"),
         Store("no_backup/androidx.work.workdb", "WorkManager's scheduled work (library)", scanned = false),
 
         Store("cache/health-log-share/", "files made for a share sheet"),

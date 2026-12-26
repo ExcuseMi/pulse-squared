@@ -1,12 +1,16 @@
 package io.github.excusemi.pulsesquared.ui.sleep
 
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +46,9 @@ import io.github.excusemi.pulsesquared.ui.design.SwCard
  * nothing at all while the watch has sent none ([RecoveryModel.of]).
  */
 @Composable
-fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = ReadinessLoad.Done(null)) {
+fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = ReadinessLoad.Done(null),
+    /** Today's form: the verdict, the nervous system and the heart rate variability; a tap opens the night. */
+    onOpen: (() -> Unit)? = null) {
     val r = RecoveryModel.of(n)
     val ready = (readiness as? ReadinessLoad.Done)?.result?.takeIf { it !is ReadinessResult.NoNight }
     val verdict = VerdictModel.of(r, ready)
@@ -51,21 +58,41 @@ fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = Readin
     val locale = LocalConfiguration.current.locales[0]
     val c = Sw.colors.sleep
     val text = InsightText(io.github.excusemi.pulsesquared.ui.recent.recentWords(), locale)
-    SwCard(Modifier.testTag("sleep-recovery")) {
-        SectionLabel(stringResource(R.string.recovery_title), dot = c)
+    SwCard(Modifier.testTag("sleep-recovery"), onClick = onOpen) {
+        SectionLabel(stringResource(R.string.recovery_title), dot = c, icon = Icons.Filled.SelfImprovement.takeIf { onOpen != null })
         // One verdict of the night: the watch's status or the app's readiness, whichever is based on more data.
+        val step = verdict?.let { RecoverySteps.of(it, n) }
+        val label: @Composable (VerdictSource) -> Unit = { source ->
+            Text(stringResource(if (source == VerdictSource.WATCH) R.string.recovery_status_label else R.string.recovery_verdict_app),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = if (step != null) TextAlign.Center else null,
+                modifier = Modifier.testTag("sleep-verdict-label"))
+        }
+        // The charge and the sleep's feedback stand beside the ring, as on the watch; under it with a large font.
+        val beside = step != null && LocalDensity.current.fontScale <= LARGE_FONT
+        val ans: @Composable () -> Unit = {
+            if (r != null && (r.charge != null || r.ansFeedback != null)) {
+                Compare(stringResource(R.string.recovery_ans), r.charge?.let { RecoveryModel.chargeText(it, locale) }, RecoveryModel.feedback(r.ansFeedback)?.let { stringResource(it) }, narrow = beside)
+                r.charge?.let { ChargeScale(it, RecoveryModel.chargeText(it, locale)) }
+            }
+        }
+        val sleep: @Composable () -> Unit = { RecoveryModel.feedback(r?.sleepFeedback)?.let { Compare(stringResource(R.string.recovery_sleep), null, stringResource(it), narrow = beside) } }
         verdict?.let { v ->
-            Column(Modifier.testTag("sleep-verdict")) {
-                RecoveryModel.status(v.status)?.let { Metric(stringResource(it), v.score?.let { "$it / 100" } ?: "", style = SwType.medium) }
-                // The watch's status without its level byte: that byte does not follow the status, its meaning is not known.
-                Text(
-                    when {
-                        v.source == VerdictSource.WATCH -> stringResource(R.string.recovery_status_label)
-                        else -> stringResource(R.string.recovery_verdict_app)
-                    },
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("sleep-verdict-label"),
-                )
+            val word = RecoveryModel.status(v.status)?.let { stringResource(it) }
+            // The watch's level is the place inside its status: the watch's ring of 16 steps, never a percentage.
+            if (step != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(if (beside) Modifier.testTag("sleep-verdict") else Modifier.weight(1f).testTag("sleep-verdict"), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RecoveryRing(step, 124.dp, word = word)
+                    label(v.source)
+                }
+                if (beside) {
+                    Spacer(Modifier.width(20.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { ans(); if (onOpen == null) sleep() }
+                }
+            }
+            else Column(Modifier.testTag("sleep-verdict")) {
+                word?.let { Metric(it, v.score?.let { "$it / 100" } ?: "", style = SwType.medium) }
+                label(v.source)
             }
         }
         // The readiness's why: the time asleep against the usual and the resting heart rate; or how many nights it still needs.
@@ -79,19 +106,17 @@ fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = Readin
             }
         }
         r ?: return@SwCard
-        if (r.charge != null || r.ansFeedback != null) {
-            Compare(stringResource(R.string.recovery_ans), r.charge?.let { RecoveryModel.chargeText(it, locale) }, RecoveryModel.feedback(r.ansFeedback)?.let { stringResource(it) })
-            r.charge?.let { ChargeScale(it, RecoveryModel.chargeText(it, locale)) }
-        }
+        if (!beside) ans()
         fun usual(v: Any?, unit: String) = v?.let { "$it $unit" }
         if (r.hrv != null) Compare(stringResource(R.string.recovery_hrv), "${r.hrv} ms", usual(r.hrvUsual, "ms"), usual = true)
+        if (onOpen != null) return@SwCard
         if (r.beat != null) Compare(stringResource(R.string.recovery_beat), "${r.beat} ms", usual(r.beatUsual, "ms"), usual = true)
         if (r.breathing != null) Compare(
             stringResource(R.string.recovery_breathing), String.format(locale, "%.1f /min", r.breathing),
             r.breathingUsual?.let { String.format(locale, "%.1f /min", it) }, usual = true,
         )
         if (r.heart != null) Compare(stringResource(R.string.recovery_heart), "${r.heart} bpm", usual(r.heartUsual, "bpm"), usual = true)
-        RecoveryModel.feedback(r.sleepFeedback)?.let { Compare(stringResource(R.string.recovery_sleep), null, stringResource(it)) }
+        if (!beside) sleep()
         if (r.hasTips) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             // The tips, after the night's values.
@@ -103,13 +128,23 @@ fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = Readin
     }
 }
 
+/** Above this font scale the values go under the ring. */
+private const val LARGE_FONT = 1.3f
+
 /**
  * One value of the night: the label left (two lines at most, never cut), the value right, and under the value the usual
- * one ("usual 38 ms") or a feedback word.
+ * one ("usual 38 ms") or a feedback word. [narrow]: beside the ring, the label over the value and the word.
  */
 @Composable
-private fun Compare(label: String, value: String?, under: String?, usual: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+private fun Compare(label: String, value: String?, under: String?, usual: Boolean = false, narrow: Boolean = false) {
+    if (narrow) Column(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            value?.let { Text(it, style = SwType.value, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
+            under?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+    else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {

@@ -30,8 +30,14 @@ data class Section(val id: String, val title: String, val settings: List<Catalog
 sealed interface Control {
     data object Switch : Control
 
-    /** One of [values] (canonical: a lower-case word or a whole number); [labels] are the words shown. */
-    data class Choice(val values: List<Any>, val labels: List<String> = values.map { it.toString() }) : Control {
+    /**
+     * One of [values] (canonical: a lower-case word or a whole number); [labels] are the words shown. Only where one is
+     * picked by hand: [lines], what a value means, under its label, and [hint], how to pick, above them all.
+     */
+    data class Choice(
+        val values: List<Any>, val labels: List<String> = values.map { it.toString() },
+        val lines: Map<Any, String> = emptyMap(), val hint: String? = null,
+    ) : Control {
         fun label(value: Any?): String? = values.indexOf(value).takeIf { it >= 0 }?.let { labels.getOrElse(it) { values[it].toString() } }
 
         /** The lowest to the highest value when all are whole numbers (a length in minutes); null for words. */

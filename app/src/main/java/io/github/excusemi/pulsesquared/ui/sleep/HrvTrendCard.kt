@@ -52,7 +52,7 @@ data class HrvTrend(val end: LocalDate, val values: List<Float?>, val average: I
  * period has one.
  */
 @Composable
-fun HrvTrendCard(nights: List<NightRow>, today: LocalDate, days: Int) {
+fun HrvTrendCard(nights: List<NightRow>, today: LocalDate, days: Int, onOpen: (() -> Unit)? = null) {
     val t = HrvTrend.of(nights, today, days) ?: return
     val locale = LocalConfiguration.current.locales[0]
     val grid = MaterialTheme.colorScheme.outline
@@ -68,7 +68,7 @@ fun HrvTrendCard(nights: List<NightRow>, today: LocalDate, days: Int) {
         })
     }
     val bandText = ready?.let { stringResource(R.string.sleep_hrv_band_line, Math.round(it.low).toString(), Math.round(it.high).toString()) }
-    SwCard(Modifier.testTag("sleep-hrv-trend")) {
+    SwCard(Modifier.testTag("sleep-hrv-trend"), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(stringResource(R.string.sleep_hrv_per_night), Modifier.weight(1f), dot = Sw.colors.sleep)
             Text(avgText, style = SwType.small, color = ink)

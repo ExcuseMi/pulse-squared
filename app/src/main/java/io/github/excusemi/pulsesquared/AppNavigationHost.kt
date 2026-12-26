@@ -102,7 +102,7 @@ internal fun LinkBarLayout(
     content: @Composable () -> Unit,
 ) {
     val until = io.github.excusemi.pulsesquared.flavor.Flavor.support.sessionUntil()
-    io.github.excusemi.pulsesquared.ui.design.TrackWork(link == LinkState.RECONNECTING, androidx.compose.ui.res.stringResource(R.string.link_reconnecting))
+    io.github.excusemi.pulsesquared.ui.design.TrackWork(link == LinkState.RECONNECTING, androidx.compose.ui.res.stringResource(R.string.link_reconnecting), way = io.github.excusemi.pulsesquared.ui.design.Work.Way.WAIT)
     Column(modifier = modifier) {
         if (until != null) io.github.excusemi.pulsesquared.flavor.Flavor.support.SessionBar(until, Modifier)
         // Below the session bar the status bar's inset is taken.

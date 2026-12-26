@@ -75,8 +75,10 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     private val todayUi = DemoMonth.todayRow.let { d ->
         TodayUi(
             steps = d.steps, goal = 8000, distanceKm = d.distanceM!! / 1000f, kcal = d.kcal, activeMin = d.activeMin, hrNow = slots.last().bpm, hrRest = d.hrRest,
-            hrMin = slots.minOf { it.bpm }, hrMax = slots.maxOf { it.bpm }, slots = slots, battery = 83, lastNight = nights.first(), lastWorkout = workouts.first().workout,
-            days = days, hours = hourRows, dayline = dayline,
+            hrMin = slots.minOf { it.bpm }, hrMax = slots.maxOf { it.bpm }, slots = slots, battery = 83, lastNight = nights.first(), lastWorkout = DemoMonth.workoutsHere().first(),
+            days = days.map { r -> r.copy(cardioFeedback = r.cardioRatio?.let { 3 }, cardioStrain = r.cardioRatio?.let { (it * 400).toInt() }, cardioTolerance = r.cardioRatio?.let { 400 }) },
+            hours = hourRows, dayline = dayline, nights = nights,
+            moments = io.github.excusemi.pulsesquared.ui.today.TimelineModel.today(today, nights, DemoMonth.workoutsHere(), days, hourRows, DemoMonth.HERE, java.time.ZoneId.systemDefault()),
         )
     }
     // The trends at the bottom of Today: steps with the average line, heart, and the active time per day.
@@ -97,17 +99,17 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     private val holidayAlarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(today.plusDays(4).atTime(8, 0).atZone(ZoneOffset.UTC),
         io.github.excusemi.pulsesquared.notifications.Holiday(today.minusDays(2), today.plusDays(3)), today)
     private val face = io.github.excusemi.pulsesquared.ui.today.TodayFace("custom", "steps")
-    @Test fun todayLight() = snap("main_today", false) { TodayContent(todayUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayDark() = snap("main_today", true) { TodayContent(todayUi, today = today, alarm = alarm, face = face) }
+    @Test fun todayLight() = snap("main_today", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
+    @Test fun todayDark() = snap("main_today", true) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
     // A narrow phone at a large font: the chips keep only their icons rather than push the title onto two lines.
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayChipsNarrow() = snap("main_today_chips_narrow", false) { TodayContent(todayUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayMoreLight() = snap("main_today_more", false, before = toMore) { TodayContent(todayUi, today = today) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayHolidayDutch() = snap("main_today_holiday_nl", false) { TodayContent(todayUi, today = today, alarm = holidayAlarm) }
-    @Test fun todayNoAlarmLight() = snap("main_today_no_alarm", false) { TodayContent(todayUi, today = today, alarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(null, today = today)) }
-    @Test fun todayTrendsLight() = snap("main_today_trends", false, before = toCompare) { TodayContent(todayUi, today = today) }
-    @Test fun todayTrendsDark() = snap("main_today_trends", true, before = toCompare) { TodayContent(todayUi, today = today) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayTrendsDutchNarrow() = snap("main_today_trends_nl_360", true, before = toCompare) { TodayContent(todayUi, today = today) }
-    @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayTrendsLarge() = snap("main_today_trends_large", false, before = toCompare) { TodayContent(todayUi, today = today) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayChipsNarrow() = snap("main_today_chips_narrow", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
+    @Test fun todayMoreLight() = snap("main_today_more", false, before = toMore) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayHolidayDutch() = snap("main_today_holiday_nl", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = holidayAlarm) }
+    @Test fun todayNoAlarmLight() = snap("main_today_no_alarm", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(null, today = today)) }
+    @Test fun todayTrendsLight() = snap("main_today_trends", false, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
+    @Test fun todayTrendsDark() = snap("main_today_trends", true, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayTrendsDutchNarrow() = snap("main_today_trends_nl_360", true, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
+    @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayTrendsLarge() = snap("main_today_trends_large", false, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
     // The cards' four states: fresh; fresh and read again (only a thin line, values in the normal ink); stale and read
     // (the line and the stale ink); stale after a read that failed (the stale ink, no line).
     private val todayReadingUi = todayUi.copy(refreshing = true, readingLifeLog = true)
@@ -162,7 +164,7 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayBannerDutch() = snap("main_today_banner_nl", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED"), today = today) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayBannerDutchLarge() = snap("main_today_banner_nl_large", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED"), today = today) }
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayBannerLarge() = snap("main_today_banner_large", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 BUSY"), today = today) }
-    @Test @Config(qualifiers = "+nl") fun todayDutch() = snap("main_today_nl", false) { TodayContent(todayUi, today = today) }
+    @Test @Config(qualifiers = "+nl") fun todayDutch() = snap("main_today_nl", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
     // The texts in the run's language (a Dutch run has no English "Open the manual").
     private fun text(id: Int, vararg args: Any) = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
     private val openAbout = { Unit } // About this watch is always shown

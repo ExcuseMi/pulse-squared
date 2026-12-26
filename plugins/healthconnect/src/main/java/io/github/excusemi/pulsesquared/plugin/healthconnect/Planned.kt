@@ -3,6 +3,9 @@ package io.github.excusemi.pulsesquared.plugin.healthconnect
 import io.github.excusemi.pulsesquared.plugin.api.Capability
 import java.security.MessageDigest
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 /** The Health Connect record types this plugin writes, and the watch capability each needs. */
 enum class RecordType(val capability: Capability) {
@@ -34,6 +37,12 @@ sealed interface Planned {
     val type: RecordType
     val key: String
 
+    /**
+     * True for a session without the part that may still come (a workout's route, a night's stages): written for the
+     * first time it must not replace one that has it ([WriteLedger]).
+     */
+    val bare: Boolean get() = false
+
     /** Changes when any written value changes. */
     fun fingerprint(): String = sha1(toString())
 }
@@ -42,10 +51,23 @@ data class PlannedSteps(override val key: String, val start: Instant, val end: I
     override val type get() = RecordType.STEPS
 }
 
-data class PlannedHeartRate(override val key: String, val samples: List<BpmSample>) : Planned {
+/**
+ * The samples of 10 minutes of a local day from [begin] on ([RecordPlanner.HR_PIECE]) that have one [offset]; [second]: a
+ * journey in those 10 minutes, and these are the ones after it. [known]: those of [samples] the app has itself; the
+ * others were read back from Health Connect.
+ */
+data class PlannedHeartRate(val begin: LocalDateTime, val offset: ZoneOffset, val samples: List<BpmSample>, val second: Boolean = false, val known: List<BpmSample> = samples) : Planned {
+    override val key: String get() = "hr/$begin$offset"
     override val type get() = RecordType.HEART_RATE
     val start: Instant get() = samples.first().time
     val end: Instant get() = samples.last().time
+    override fun toString(): String = "PlannedHeartRate(key=$key, samples=$samples)"
+
+    companion object {
+        fun of(samples: Collection<PlacedSample>, clock: LocalClock): List<PlannedHeartRate> =
+            samples.sortedBy { it.time }.groupBy { RecordPlanner.pieceOf(it.local) to it.offset }
+                .map { (k, l) -> PlannedHeartRate(k.first, k.second, l.map { BpmSample(it.time, it.bpm) }, second = clock.offset(k.first) != k.second) }
+    }
 }
 
 data class BpmSample(val time: Instant, val bpm: Long)
@@ -64,6 +86,7 @@ data class PlannedSleep(
     val end: Instant,
     val stages: List<PlannedStage>,
 ) : Planned {
+    override val bare get() = stages.isEmpty()
     override val type get() = RecordType.SLEEP
 }
 
@@ -80,6 +103,7 @@ data class PlannedExercise(
     /** The route, within start..end, in time order, one position per time; empty: none (written without one). */
     val route: List<PlannedLocation> = emptyList(),
 ) : Planned {
+    override val bare get() = route.isEmpty()
     override val type get() = RecordType.EXERCISE
 
     /**
@@ -131,5 +155,6 @@ data class Pending(val record: Planned, val version: Long, val idPrefix: String 
         "Pending(record=$record, version=$version" + (if (idPrefix != HcRecords.ID_PREFIX) ", idPrefix=$idPrefix" else "") + ")"
 }
 
-internal fun sha1(text: String): String =
-    MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+internal fun sha1(text: String): String = hex(MessageDigest.getInstance("SHA-1").digest(text.toByteArray()))
+
+private fun hex(digest: ByteArray): String = digest.take(8).joinToString("") { "%02x".format(it) }

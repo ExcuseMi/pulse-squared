@@ -1,5 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.today
 
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,10 +83,18 @@ fun TodayScreen(
     onOpenAlarms: () -> Unit = {},
     /** A trend chart: its measure's history. */
     onOpenDetail: (io.github.excusemi.pulsesquared.ui.detail.Measure) -> Unit = {},
+    /** A day of its own, with all that is stored of it. */
+    onOpenDay: (LocalDate) -> Unit = {},
     /** The Tide card's tap (a watch with tide): the tide page; null: no Tide card. */
     onOpenTide: (() -> Unit)? = null,
     /** Today's notice of a missing permission: the Permissions page. */
     onOpenPermissions: () -> Unit = {},
+    onOpenBattery: () -> Unit = {},
+    /** See all of the timeline card. */
+    onOpenTimeline: () -> Unit = {},
+    /** A night ([io.github.excusemi.pulsesquared.history.NightRow.date]) or workout tapped in the timeline. */
+    onOpenNight: (String) -> Unit = {},
+    onOpenWorkout: (io.github.excusemi.pulsesquared.history.WorkoutRow) -> Unit = {},
 ) {
     val health: HealthViewModel = hiltViewModel()
     io.github.excusemi.pulsesquared.ui.design.WhileShown(health.reads)
@@ -116,7 +126,14 @@ fun TodayScreen(
         }
     }
     val ui = TodayModel.of(hs, ts.batteryLevel.takeIf { !ts.fromStore || it > 0 }, hi.nights, wo.workouts.firstOrNull(), hi.days, hours = hi.recentHours,
-        storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current, storedSpo2 = hi.recentSpo2).copy(hrRanges = hi.hrRanges)
+        storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current, storedSpo2 = hi.recentSpo2).copy(hrRanges = hi.hrRanges, nights = hi.nights).let { u ->
+            val day = clock.toLocalDate()
+            // Of the stored rows only; a workout or night that comes in later is a new row.
+            val moments = remember(hi.nights, wo.workouts, hi.days, hi.recentHours, day, clock.hour) {
+                TimelineModel.today(day, hi.nights, wo.workouts, hi.days, hi.recentHours, java.time.Instant.now(), ZoneId.systemDefault())
+            }
+            u.copy(moments = moments)
+        }
     val context = LocalContext.current
     val hints = remember(hs) {
         runCatching {
@@ -124,6 +141,10 @@ fun TodayScreen(
             MeasurementHintSource.forCurrentWatch(context, hub)
         }.getOrElse { { _: String -> null } }
     }
+    // What this watch cannot measure at all, so no small card offers it.
+    val cannotGive = remember(hs) { runCatching { MeasurementHintSource.notOnCurrentWatch(context, context.appEntry().pluginHub()) }.getOrDefault(emptySet()) }
+    val insightChanges by io.github.excusemi.pulsesquared.insights.InsightsSettings.changes.collectAsState()
+    val readinessOn = remember(insightChanges) { runCatching { io.github.excusemi.pulsesquared.insights.InsightsSettings(context).readiness }.getOrDefault(false) }
     val hrMeasurement = remember(hs) {
         runCatching {
             val hub = context.appEntry().pluginHub()
@@ -143,13 +164,17 @@ fun TodayScreen(
     val pluginCards = TodayModel.pluginCards(hub?.runtime?.ids().orEmpty().filter { pluginStates[it] == PluginState.Active }.map { id ->
         id to runCatching { hub?.runtime?.plugin(id)?.let { p -> p.ui?.todayCards().orEmpty().map { c -> if (p.beta) c.copy(beta = true) else c } }.orEmpty() }.getOrDefault(emptyList())
     })
+    // The plugins that are on, whether or not they run yet: one that starts later than the first change still gets its card.
+    val pluginsOn = remember(pluginStates) { runCatching { hub?.let(::pluginsOn) }.getOrNull().orEmpty() }
     // This watch's layout of the cards: read once per watch, each change written at once.
     val layoutWatch = io.github.excusemi.pulsesquared.session.ScreenWatch.key().ifBlank { CurrentWatch.keyOrLast(context) }
     val layoutStore = remember { runCatching { TodayLayoutStore(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context)) }.getOrNull() }
-    var layout by remember(layoutWatch) { mutableStateOf(runCatching { layoutStore?.load(layoutWatch) }.getOrNull()) }
+    var layout by remember(layoutWatch) { mutableStateOf<StoredLayout?>(runCatching { layoutStore?.load(layoutWatch) }.getOrNull()) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     TodayContent(
         layout = layout,
+        watch = layoutWatch,
+        pluginsOn = pluginsOn,
         onLayout = { changed ->
             layout = changed
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -185,10 +210,29 @@ fun TodayScreen(
         onUnpinFace = { io.github.excusemi.pulsesquared.watchface.FacePin.unpin(context) },
         now = clock,
         onOpenDetail = onOpenDetail,
+        onOpenDay = onOpenDay,
+        onOpenBattery = onOpenBattery,
+        onOpenTimeline = onOpenTimeline,
+        onOpenNight = onOpenNight,
+        onOpenWorkout = onOpenWorkout,
+        cannotGive = { it in cannotGive },
+        readinessOn = readinessOn,
+        onOpenTide = onOpenTide ?: {},
+        tideNext = if (onOpenTide == null) null else { { io.github.excusemi.pulsesquared.ui.tide.tideNextNow() } },
         tide = onOpenTide?.let { open -> { io.github.excusemi.pulsesquared.ui.tide.TideTodayCard(open) } },
         bedNow = io.github.excusemi.pulsesquared.ui.sleep.sleepLeftNow(),
         permissions = { io.github.excusemi.pulsesquared.ui.settings.PermissionsNoticeHost(onOpenPermissions) },
     )
+}
+
+/** The plugins that are on and may have a card, as the start of their cards' ids: the app's plugins, and the person's own ones that may show on Today, from what is stored of them. */
+private fun pluginsOn(hub: io.github.excusemi.pulsesquared.plugins.PluginHub): Set<String> {
+    val js = io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID
+    fun stored(key: String) = hub.storedValue(js, key).orEmpty()
+    val own = stored(io.github.excusemi.pulsesquared.plugin.jsruntime.UserPluginStore.IDS).split(',').filter { it.isNotBlank() }.filter { id ->
+        stored("$id.on") == "yes" && io.github.excusemi.pulsesquared.plugin.jsruntime.JsUi.PERMISSION_TODAY in stored("$id.approved").split(' ')
+    }
+    return (hub.runtime.ids().filter { it != js && hub.isOn(it) }.map { TodayCards.pluginStart(it, null) } + own.map { TodayCards.pluginStart(js, it) }).toSet()
 }
 
 /** How often Today's clock moves on (the age of the heart rate now is shown in minutes). */
@@ -235,18 +279,35 @@ fun TodayContent(
     onUnpinFace: () -> Unit = {},
     /** A trend chart was tapped: its measure's history. */
     onOpenDetail: (io.github.excusemi.pulsesquared.ui.detail.Measure) -> Unit = {},
+    /** A day of its own, with all that is stored of it. */
+    onOpenDay: (LocalDate) -> Unit = {},
     /** The Tide card (a watch with tide): today's highs and lows; null: none. */
     tide: (@Composable () -> Unit)? = null,
+    onOpenTide: () -> Unit = {},
+    /** The next high or low water, for the small Tide card. */
+    tideNext: (@Composable () -> TideNext?)? = null,
     /** In the evening: sleep left if going to bed now; null outside the window. */
     bedNow: io.github.excusemi.pulsesquared.sleepleft.SleepLeftNow? = null,
     /** This watch's layout of the cards ([TodayLayoutStore]); null: the standard one. */
-    layout: TodayLayout? = null,
-    /** A changed layout (null: back to the standard one); null: no Edit Today. */
-    onLayout: ((TodayLayout?) -> Unit)? = null,
+    layout: StoredLayout? = null,
+    /** The watch [layout] is of: a drag and an Undo end with it, so neither reaches another watch's layout. */
+    watch: String = "",
+    /** The plugins that are on ([TodayCards.pluginStart]), also while they have no card yet. */
+    pluginsOn: Set<String> = emptySet(),
+    /** A changed layout (null: back to the standard one); null: the cards can not be changed. */
+    onLayout: ((StoredLayout?) -> Unit)? = null,
     /** Opens in edit mode (a test's picture). */
     editing: Boolean = false,
     /** The one notice of a permission missing for something that is on ([io.github.excusemi.pulsesquared.ui.settings.PermissionsNotice]); null: none. */
     permissions: (@Composable () -> Unit)? = null,
+    onOpenBattery: () -> Unit = {},
+    onOpenTimeline: () -> Unit = {},
+    onOpenNight: (String) -> Unit = {},
+    onOpenWorkout: (io.github.excusemi.pulsesquared.history.WorkoutRow) -> Unit = {},
+    /** Whether the watch can never give a measurement (its family profile's id): its card is not offered. */
+    cannotGive: (String) -> Boolean = { false },
+    /** The app's readiness is switched on: it can be a small card. */
+    readinessOn: Boolean = false,
 ) {
     var range by remember { mutableStateOf(HistoryRange.WEEK) }
     var edit by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(editing) }
@@ -262,7 +323,42 @@ fun TodayContent(
     val greeting = stringResource(when (now.hour) { in 5..11 -> R.string.today_greeting_morning; in 12..17 -> R.string.today_greeting_afternoon; in 18..23 -> R.string.today_greeting_evening; else -> R.string.today })
     val dateLine = today.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.LONG_WEEKDAY_DAY_MONTH))
         .replaceFirstChar { it.titlecase(locale) }
-    SwScreen(greeting, refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions, titleTrailing = chips, readingLabel = reading, subtitle = dateLine) {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    // All of an arrangement belongs to one watch: with another one on the page the drag, the Undo and its save are gone.
+    val drag = androidx.compose.runtime.key(watch) { rememberBoardDrag() }
+    val snackbar = remember(watch) { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.key(watch) { androidx.compose.runtime.rememberCoroutineScope() }
+    // What the last move or hide left, while its Undo is offered; anything else that changes the layout ends the offer.
+    var offered by remember(watch) { mutableStateOf<StoredLayout?>(null) }
+    val current by androidx.compose.runtime.rememberUpdatedState(layout)
+    LaunchedEffect(watch, layout, edit) {
+        if (offered != null && (edit || layout != offered)) {
+            offered = null
+            snackbar.currentSnackbarData?.dismiss()
+        }
+    }
+    val movedText = stringResource(R.string.today_moved)
+    val hiddenText = stringResource(R.string.today_card_hidden)
+    val undoText = stringResource(R.string.sg_undo)
+    /** [next] in place of [layout], with a short Undo that puts back exactly what was there, an older version's layout too. */
+    fun change(next: TodayLayout, said: String) {
+        val save = onLayout ?: return
+        val was = layout
+        save(next)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            offered = next
+            val undo = snackbar.showSnackbar(said, undoText, duration = androidx.compose.material3.SnackbarDuration.Short) == androidx.compose.material3.SnackbarResult.ActionPerformed
+            // Only over what it was offered for.
+            if (undo && offered == next && current == next) {
+                drag.glide()
+                save(was)
+            }
+            if (offered == next) offered = null
+        }
+    }
+    if (edit && onLayout != null) androidx.activity.compose.BackHandler { edit = false }
+    SwScreen(greeting, scrollState = scroll, refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions, titleTrailing = chips, readingLabel = reading, subtitle = dateLine) {
         battery?.takeIf { it.chargeNow }
             ?.let { LowBatteryCard(it, onOpenDevice) }
         permissions?.invoke()
@@ -295,66 +391,65 @@ fun TodayContent(
         // A card whose values are read again keeps them under a thin moving line; values not the watch's now are in the stale ink.
         // The usual steps per hour (an average day of the last 30) as ghost bars behind the steps of each hour.
         val usual = remember(ui.hours, today) { HourProfiles.of(ui.hours, today, USUAL_DAYS)?.average }
+        val hrGap = TodayModel.hrDayGap(hrMeasurement, ui.slots.filter { it.time.toLocalDate() == today }, now)
         // The first sync fills these two: they show as they are, the layout comes once there is more.
         if (first) {
             StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual)
-            HeartCard(ui, hints, onOpenSetting, historyLine = false, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now), gapBy = hrBy,
+            HeartCard(ui, hints, onOpenSetting, historyLine = false, gap = hrGap, gapBy = hrBy, now = now,
                 nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today,
                 reading = ui.readingLifeLog)
             return@SwScreen
         }
-        // The cards as this watch's layout has them: the order, the hidden ones left out, two half cards side by side.
+        // The rows as this watch's layout has them, the hidden cards left out; a card's size follows from its row.
         val pluginsById = pluginCards.associateBy { TodayCards.plugin(it.plugin, it.card.userPlugin, it.card.id) }
         // Breathing only with an exercise of the last 7 days ([io.github.excusemi.pulsesquared.history.BreathingShown.SHOWN_DAYS]).
-        val available = TodayCards.STANDARD.filter { (it != TodayCards.TIDE || tide != null) && (it != TodayCards.BREATHING || ui.breathing != null) } + pluginsById.keys
-        val fullOnly: (String) -> Boolean = { id ->
-            id in TodayCards.FULL_ONLY || pluginsById[id]?.card?.blocks?.any { it is io.github.excusemi.pulsesquared.plugin.api.UiBlock.Chart } == true
+        val available = TodayCards.ALL.filter {
+            (it != TodayCards.TIDE || tide != null) && (it != TodayCards.BREATHING || ui.breathing != null) && (it != TodayCards.READINESS || readinessOn) &&
+                TodayCards.MEASUREMENT[it]?.let(cannotGive) != true
+        } + pluginsById.keys
+        val most: (String) -> Int = { id ->
+            when {
+                id in TodayCards.FULL_ONLY -> 1
+                !TodayCards.isPlugin(id) -> TodayCards.ROW
+                pluginsById[id]?.card?.blocks?.any { it is io.github.excusemi.pulsesquared.plugin.api.UiBlock.Chart } == true -> 1
+                else -> 2
+            }
         }
-        val complete = TodayCards.complete(layout, available)
+        val complete = TodayCards.complete(layout, available, most, pluginsOn)
+        val rows = TodayCards.visible(complete, available, most)
         if (edit && onLayout != null) {
-            TodayEditList(complete, available, fullOnly, { todayCardInfo(it, pluginsById) }, onLayout = { onLayout(it) },
+            TodayEditList(rows.flatten(), TodayCards.hidden(complete, available), { todayCardInfo(it, pluginsById) },
+                onShow = { id, on -> onLayout(if (on) TodayCards.show(complete, available, id, most) else TodayCards.hide(complete, id)) },
                 onReset = { onLayout(null) }, onDone = { edit = false })
             return@SwScreen
         }
-        // The battery is in the top bar of every tab (and a card above while it must be charged): no tile of its own here.
+        // The battery is in the top bar of every tab (and a card above while it must be charged): a card of its own only once chosen.
         // Trends only once a day has a value: charts that say "no data" tell nothing.
         val hasDays = ui.days.any { it.steps != null || it.hrRest != null || it.hrMax != null }
-        val shown = TodayCards.shown(complete, available)
-        // The screen's one big number: today's steps on the hero card at the top, while the Steps card is shown.
-        val hero = shown.any { it.id == TodayCards.STEPS } && ui.steps != null
-        if (hero) {
-            StepsHero(ui, reading = ui.refreshing)
-            StepsStatTiles(ui, miles)
-        }
-        if (firstRunUnderHero) firstRun?.invoke()
-        TodayRows(TodayCards.rows(shown, fullOnly), fullOnly) { id, half ->
-            when (id) {
-                TodayCards.STEPS -> StepsCard(ui, miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual, hero = hero)
-                TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = TodayModel.hrGap(hrMeasurement, ui.slots, now), gapBy = hrBy,
-                    nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today, reading = ui.readingLifeLog)
-                TodayCards.BREATHING -> BreathingCard(ui.breathing, today, reading = ui.readingLifeLog)
-                TodayCards.NIGHT -> NightTile(ui, today, now, readiness, onOpenSleep, half)
-                TodayCards.WORKOUT -> LastWorkoutCard(ui, miles, onOpenActivities, half)
-                TodayCards.TIDE -> tide?.invoke()
-                TodayCards.TRENDS -> if (hasDays) Column(verticalArrangement = Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.gap)) {
-                    SectionLabel(stringResource(R.string.today_trends), Modifier.testTag("today-trends"), action = {
-                        Row {
-                            HistoryRange.entries.forEach { r -> LabelAction(r.text(), { range = r }, selected = r == range) }
-                        }
-                    })
-                    StepsTrendCard(ui.days, today, range.days) { onOpenDetail(Measure.STEPS) }
-                    HeartTrendCard(ui.days, today, range.days, ui.hrRanges) { onOpenDetail(if (it == HeartTrend.CARDIO_LOAD) Measure.CARDIO else Measure.HEART) }
-                    MeasureTrendCard(Measure.ACTIVITY, ui.days, emptyList(), today, range.days, TrendCardIds.ACTIVITY, onOpen = { onOpenDetail(Measure.ACTIVITY) })
-                    EnergyTrendCard(ui.days, today, range.days, ui.dayline) { onOpenDetail(Measure.ENERGY) }
-                    // Distance: a row to its history, so the trends stay short.
-                    TrendLinksCard(listOf(Measure.DISTANCE), ui.days, emptyList(), today, range.days, onOpenDetail)
-                }
-                // The table of the period against the one before, shown as it is.
-                TodayCards.TABLE -> MoreSection { if (hasDays) TrendsCard(ui.days, today, range.days, miles) }
-                TodayCards.INSIGHT -> weekInsight()
-                else -> pluginsById[id]?.let { c -> PluginTodayCard(c.card) { onOpenPluginCard(c.plugin, c.card) } }
-            }
-        }
+        val nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val source = TodaySource(ui, miles, today, now, nowMs, battery, alarm, readiness, onOpenDetail, onOpenSleep, onOpenBattery, onOpenAlarms, onOpenTimeline, onOpenActivities, onOpenTide, tideNext, onOpenDay)
+        val shown = rows.flatten().toSet()
+        val upText = stringResource(R.string.today_edit_move_up)
+        val downText = stringResource(R.string.today_edit_move_down)
+        val besideText = stringResource(R.string.today_move_beside)
+        val ownText = stringResource(R.string.today_move_own_row)
+        androidx.compose.runtime.key(watch) { TodayBoard(rows, most, scroll, drag,
+            small = { id, _ -> if (hasValue(id)) todayValue(id, source) else null },
+            big = { id -> BigCard(id, source, hasDays, range, { range = it }, hints, onOpenSetting, usual, hrGap, hrBy, shown, tide, weekInsight, onOpenNight, onOpenWorkout,
+                pluginsById[id], onOpenPluginCard) },
+            actions = { id ->
+                val hide = stringResource(R.string.today_edit_hide, todayCardInfo(id, pluginsById).title)
+                listOf(TodayCards.Step.UP to upText, TodayCards.Step.DOWN to downText, TodayCards.Step.BESIDE_PREVIOUS to besideText, TodayCards.Step.OWN_ROW to ownText).mapNotNull { (step, text) ->
+                    TodayCards.step(rows, id, step, most)?.let { drop ->
+                        androidx.compose.ui.semantics.CustomAccessibilityAction(text) { drag.glide(); change(TodayCards.drop(complete, rows, id, drop, most), movedText); true }
+                    }
+                } + androidx.compose.ui.semantics.CustomAccessibilityAction(hide) { change(TodayCards.hide(complete, id), hiddenText); true }
+            },
+            onDrop = if (onLayout == null) null else { id, drop ->
+                val next = TodayCards.drop(complete, rows, id, drop, most)
+                if (next != complete) change(next, movedText)
+            },
+            under = if (firstRunUnderHero) firstRun else null) }
         if (onLayout != null) {
             // A quiet row at the end, as the settings rows: the accent badge its one colored mark, so it never outweighs the cards.
             io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
@@ -363,6 +458,78 @@ fun TodayContent(
                     iconTint = MaterialTheme.colorScheme.primary, onClick = { edit = true })
             })
         }
+    }
+    io.github.excusemi.pulsesquared.ui.common.SnackbarOverlay(snackbar)
+}
+
+/** Card [id] alone in its row: its chart, its day or its whole card; a value without a richer view as a roomy card, never an empty box. */
+@Composable
+private fun BigCard(
+    id: String, s: TodaySource, hasDays: Boolean, range: HistoryRange, onRange: (HistoryRange) -> Unit, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, usual: List<Float?>?,
+    hrGap: HrGap?, hrBy: SettingChangedBy?, shown: Set<String>, tide: (@Composable () -> Unit)?, weekInsight: @Composable () -> Unit,
+    onOpenNight: (String) -> Unit, onOpenWorkout: (io.github.excusemi.pulsesquared.history.WorkoutRow) -> Unit, plugin: TodayPluginCard?, onOpenPluginCard: (String, PluginCard) -> Unit,
+) {
+    val ui = s.ui
+    val today = s.today
+    val roomy = @Composable { io.github.excusemi.pulsesquared.ui.design.RoomyCard(todayValue(id, s)) }
+    /** The chart of [m] over the chosen days with today's value under it; without a day that has one, the roomy card. */
+    @Composable
+    fun trend(m: Measure, tag: String) {
+        val days = remember(ui.days, ui.nights, today, range) { MeasureTrend.of(m, ui.days, ui.nights, today, range.days, io.github.excusemi.pulsesquared.ui.detail.DisplayUnits()).hasValue }
+        if (!days) return roomy()
+        val v = todayValue(id, s)
+        val now = stringResource(if (m.nightly) R.string.today_last_night else R.string.today)
+        val below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+            v.value?.let { io.github.excusemi.pulsesquared.ui.design.StatRow(now, "$it ${v.unit}".trim()) }
+        }
+        if (m == Measure.ENERGY) EnergyTrendCard(ui.days, today, range.days, ui.dayline, below = below) { s.onOpenDetail(m) }
+        else MeasureTrendCard(m, ui.days, ui.nights, today, range.days, tag, onOpen = { s.onOpenDetail(m) }, below = below)
+    }
+    when (id) {
+        TodayCards.STEPS -> if (ui.steps != null) StepsHero(ui, reading = ui.refreshing) { s.onOpenDetail(Measure.STEPS) } else roomy()
+        TodayCards.HOURS -> StepsCard(ui, s.miles, hints, onOpenSetting, today, reading = ui.refreshing, usual = usual, hero = true)
+        TodayCards.DISTANCE -> trend(Measure.DISTANCE, "today-big-distance")
+        TodayCards.ENERGY -> trend(Measure.ENERGY, "")
+        TodayCards.ACTIVE -> trend(Measure.ACTIVITY, "today-big-active")
+        TodayCards.NIGHT -> NightTile(ui, today, s.now, s.readiness, s.onOpenSleep)
+        TodayCards.RECOVERY -> {
+            val night = s.night
+            val load = night?.let { s.readiness(it.date) }
+            val v = night?.let { io.github.excusemi.pulsesquared.ui.sleep.VerdictModel.of(io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.of(it), (load as? io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad.Done)?.result) }
+            if (night != null && v != null) io.github.excusemi.pulsesquared.ui.sleep.RecoveryCard(night, isLast = true, readiness = load!!, onOpen = s.onOpenSleep) else roomy()
+        }
+        TodayCards.CARDIO -> if (io.github.excusemi.pulsesquared.ui.stats.newestCardio(ui.days, today) == null) roomy()
+            else io.github.excusemi.pulsesquared.ui.design.SwCard(androidx.compose.ui.Modifier.testTag("today-cardio-card"), onClick = { s.onOpenDetail(Measure.CARDIO) }) {
+                SectionLabel(stringResource(R.string.stats_load_title), dot = io.github.excusemi.pulsesquared.theme.Sw.colors.heart, icon = Icons.Filled.MonitorHeart, action = { OpenHint() })
+                io.github.excusemi.pulsesquared.ui.stats.CardioLoadRow(ui.days, today)
+            }
+        TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = hrGap, gapBy = hrBy, now = s.now, onOpen = { s.onOpenDetail(Measure.HEART) },
+            nowMs = s.nowMs, today = today, reading = ui.readingLifeLog, cardio = TodayCards.CARDIO !in shown, oxygen = TodayCards.OXYGEN !in shown)
+        TodayCards.TIMELINE -> TimelineCard(ui.moments, s.miles, s.onOpenTimeline, onOpenNight, onOpenWorkout)
+        TodayCards.BREATHING -> BreathingCard(ui.breathing, today, reading = ui.readingLifeLog)
+        TodayCards.WORKOUT -> LastWorkoutCard(ui, s.miles, s.onOpenWorkouts)
+        TodayCards.TIDE -> tide?.invoke()
+        TodayCards.HRV -> if (io.github.excusemi.pulsesquared.ui.sleep.HrvTrend.of(ui.nights, today, range.days) == null) roomy()
+            else io.github.excusemi.pulsesquared.ui.sleep.HrvTrendCard(ui.nights, today, range.days, onOpen = s.onOpenSleep)
+        TodayCards.BREATHING_RATE -> trend(Measure.NIGHT_BREATHING, "today-big-breathing")
+        TodayCards.TRENDS -> if (hasDays) Column(verticalArrangement = Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.gap)) {
+            SectionLabel(stringResource(R.string.today_trends), Modifier.testTag("today-trends"), icon = Icons.AutoMirrored.Filled.ShowChart, action = {
+                Row { HistoryRange.entries.forEach { r -> LabelAction(r.text(), { onRange(r) }, selected = r == range) } }
+            })
+            // The page's actions with this card are on its label, not on every chart.
+            androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.ui.design.LocalCardActions provides null) {
+                StepsTrendCard(ui.days, today, range.days) { s.onOpenDetail(Measure.STEPS) }
+                HeartTrendCard(ui.days, today, range.days, ui.hrRanges) { s.onOpenDetail(if (it == HeartTrend.CARDIO_LOAD) Measure.CARDIO else Measure.HEART) }
+                MeasureTrendCard(Measure.ACTIVITY, ui.days, emptyList(), today, range.days, TrendCardIds.ACTIVITY, onOpen = { s.onOpenDetail(Measure.ACTIVITY) })
+                EnergyTrendCard(ui.days, today, range.days, ui.dayline) { s.onOpenDetail(Measure.ENERGY) }
+                // Distance: a row to its history, so the trends stay short.
+                TrendLinksCard(listOf(Measure.DISTANCE), ui.days, emptyList(), today, range.days, s.onOpenDetail)
+            }
+        }
+        // The table of the period against the one before, shown as it is.
+        TodayCards.TABLE -> if (hasDays) MoreSection { TrendsCard(ui.days, today, range.days, s.miles) }
+        TodayCards.INSIGHT -> weekInsight()
+        else -> if (plugin != null) PluginTodayCard(plugin.card) { onOpenPluginCard(plugin.plugin, plugin.card) } else if (hasValue(id)) roomy()
     }
 }
 

@@ -245,7 +245,7 @@ object AppSteps {
     /** Times as the app shows them (its 12/24 h setting), distances in km. */
     fun format(c: Context): RoutineText.Format = object : RoutineText.Format {
         override fun time(ms: Long): String = io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderText.time(ms, java.time.ZoneId.systemDefault(),
-            android.text.format.DateFormat.is24HourFormat(c))
+            io.github.excusemi.pulsesquared.utils.AppClock.hour24(c))
         override fun distance(metres: Double): String = "%.1f km".format(metres / 1000)
         override fun number(v: Double): String = RoutineText.number(v, io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c).configuration.locales[0])
     }

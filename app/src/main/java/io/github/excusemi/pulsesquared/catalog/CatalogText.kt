@@ -19,6 +19,8 @@ object CatalogText {
     fun subtitle(s: CatalogSetting) = "catalog_set_${s.id}_subtitle"
     fun eventTitle(s: CatalogSetting) = "catalog_set_${s.id}_event_title"
     fun option(s: CatalogSetting, value: Any) = "catalog_opt_${s.id}_${slug(value.toString(), 24)}"
+    fun line(s: CatalogSetting, value: Any) = "catalog_line_${s.id}_${slug(value.toString(), 24)}"
+    fun hint(s: CatalogSetting) = "catalog_hint_${s.id}"
     fun unit(unit: String) = "catalog_unit_${slug(unit, 16).ifEmpty { "percent" }}"
     fun reason(text: String) = "catalog_reason_${slug(text)}"
     fun measurement(m: Measurement) = "catalog_measure_${m.id}"
@@ -53,6 +55,8 @@ object CatalogText {
                     s.eventTitle?.let { put(eventTitle(s), it) }
                     (s.control as? Control.Choice)?.let { ch ->
                         ch.values.forEach { v -> if (optionTranslated(s, v)) put(option(s, v), ch.label(v) ?: v.toString()) }
+                        ch.lines.forEach { (v, line) -> put(line(s, v), line) }
+                        ch.hint?.let { put(hint(s), it) }
                     }
                     s.unit?.takeIf { it !in SAME_UNITS }?.let { put(unit(it), it) }
                     s.rules.map { it.reason }.filter { it.isNotBlank() }.forEach { put(reason(it), it) }

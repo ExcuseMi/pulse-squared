@@ -202,10 +202,10 @@ fun PickerSheet(
 
 /** [options] as a [PickerSheet]: [onPick] gets the position; [groups]: per option the heading it is listed under. */
 @Composable
-internal fun OptionsSheet(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?, groups: List<String>?) {
+internal fun OptionsSheet(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?, groups: List<String>?, hint: String? = null) {
     val items = Picker.items(options, selected, lines).mapIndexed { i, it ->
         val g = groups?.getOrNull(i).orEmpty()
         it.copy(group = g, groupName = g)
     }
-    PickerSheet(title, items, { onPick(it.id.toInt()) }, onDismiss)
+    PickerSheet(title, items, { onPick(it.id.toInt()) }, onDismiss, header = hint?.let { { ChoiceHint(it) } })
 }

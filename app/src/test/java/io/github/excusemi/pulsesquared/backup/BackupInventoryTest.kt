@@ -34,6 +34,8 @@ class BackupInventoryTest {
         // CalendarStore's folder parameter: files/calendar.
         "Calendars.kt:cacheDir" to "files/calendar/",
         "WorkoutDownloads.kt:getExternalFilesDir" to "external/",
+        // The name ends with the watch's key.
+        """HealthConnectSink.kt:noBackupFilesDir, "health_connect.${"$"}{watch.key.filter { it.isLetterOrDigit() || it == '-' }}"""" to "no_backup/health_connect.",
     )
 
     /** Files made next to another store's folder (File(x.parentFile, name)). */

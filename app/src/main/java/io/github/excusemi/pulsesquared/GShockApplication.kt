@@ -263,6 +263,7 @@ class GShockApplication : Application() {
         // The watch's workout asks for the phone's distance (0x48): answered only when it asks.
         io.github.excusemi.pulsesquared.runlocation.PhoneDistanceService.install(this)
         AppClock.load(this)
+        io.github.excusemi.pulsesquared.theme.AppTheme.load(this)
         HrSensor.load(this)
         // Units is one setting: a length unit changed on the watch becomes the app's unit.
         WatchUnits.install(this)

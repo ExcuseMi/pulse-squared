@@ -145,6 +145,14 @@ fun SleepContent(
     var picks by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(picks) { if (picks > 0) scroll.animateScrollTo(0) }
     val open = { date: String? -> opened = date; picks++ }
+    // A night tapped in the timeline: opened as one picked here, once it is in the list.
+    val asked by io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(asked, nights) {
+        val date = asked ?: return@LaunchedEffect
+        if (nights.none { it.date == date }) return@LaunchedEffect
+        io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = null
+        open(date)
+    }
     SwScreen(stringResource(R.string.sleep_title), actions = actions, scrollState = scroll, refreshing = loading, readingLabel = stringResource(R.string.load_loading_nights)) {
         bedNow?.let { BedNowLine(it) }
         if (shown == null && loading) {

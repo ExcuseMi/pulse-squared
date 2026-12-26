@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.design
 
 import io.github.excusemi.pulsesquared.R
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -31,6 +32,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.theme.Sw
 import androidx.compose.runtime.getValue
@@ -94,13 +97,17 @@ fun SwCard(
     ) {
         Box {
             StaleInk(stale) {
-                Column(
-                    Modifier
-                        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                        .padding(padding),
-                    verticalArrangement = Arrangement.spacedBy(Space.row),
-                    content = content,
-                )
+                // A card that opens something is one node for a screen reader: the page's actions with it go there, else on its label.
+                val actions = LocalCardActions.current
+                androidx.compose.runtime.CompositionLocalProvider(LocalCardActions provides if (onClick != null) null else actions) {
+                    Column(
+                        Modifier
+                            .then(if (onClick != null) (if (actions.isNullOrEmpty()) Modifier else Modifier.semantics { customActions = actions }).clickable(onClick = onClick) else Modifier)
+                            .padding(padding),
+                        verticalArrangement = Arrangement.spacedBy(Space.row),
+                        content = content,
+                    )
+                }
             }
             if (reading) CardReadingLine()
         }
@@ -134,6 +141,7 @@ fun heroInks(): HeroInks {
 fun SwHeroCard(
     modifier: Modifier = Modifier,
     reading: Boolean = false,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.(HeroInks) -> Unit,
 ) {
     val inks = heroInks()
@@ -144,7 +152,7 @@ fun SwHeroCard(
         contentColor = inks.text,
     ) {
         Box {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(Space.row)) { content(inks) }
+            Column((if (onClick != null) Modifier.cardActions().clickable(onClick = onClick) else Modifier).padding(20.dp), verticalArrangement = Arrangement.spacedBy(Space.row)) { content(inks) }
             if (reading) CardReadingLine()
         }
     }
@@ -162,14 +170,38 @@ fun HeroLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVecto
     }
 }
 
-/** Progress to a goal on a [SwHeroCard]: a thick rounded bar in the hero's inks; full at the goal and over it. */
+/** The parts of a goal's bar as shares of its width: up to the goal, and over it. Over the goal the whole bar is what was reached. Pure. */
+internal fun goalParts(fraction: Float): Pair<Float, Float> = when {
+    fraction.isNaN() || fraction <= 0f -> 0f to 0f
+    fraction <= 1f -> fraction to 0f
+    // The part over the goal is never too small to see, and the goal's part never either.
+    else -> (1f / fraction).coerceIn(0.1f, 0.96f).let { it to 1f - it }
+}
+
+/**
+ * Progress to a goal: [color] on a faint [track]. Over the goal the bar goes on: a gap marks the goal, the part after it
+ * in [over] is what came on top (at 140 % the gap is at 100 of 140).
+ */
 @Composable
-fun HeroProgress(fraction: Float, inks: HeroInks, modifier: Modifier = Modifier) {
-    val f = fraction.coerceIn(0f, 1f)
-    Box(modifier.fillMaxWidth().height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(inks.track)) {
-        if (f > 0f) Box(Modifier.fillMaxWidth(f).height(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(inks.number))
+fun GoalBar(fraction: Float, color: Color, over: Color, track: Color, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val (reached, extra) = goalParts(fraction)
+    val round = androidx.compose.foundation.shape.CircleShape
+    if (extra > 0f) Row(modifier.fillMaxWidth().height(height).testTag("goal-bar-over"), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.weight(reached).height(height).clip(round).background(color))
+        Box(Modifier.weight(extra).height(height).clip(round).background(over))
+    }
+    else Box(modifier.fillMaxWidth().height(height).clip(round).background(track)) {
+        if (reached > 0f) Box(Modifier.fillMaxWidth(reached).height(height).clip(round).background(color))
     }
 }
+
+/** [GoalBar] on a [SwHeroCard], in the hero's inks; the part over the goal in a light green. */
+@Composable
+fun HeroProgress(fraction: Float, inks: HeroInks, modifier: Modifier = Modifier) =
+    GoalBar(fraction, inks.number, HERO_OVER, inks.track, 8.dp, modifier)
+
+/** Over the goal on the accent card: light enough on the light and the dark theme's hero. */
+private val HERO_OVER = Color(0xFF7BE495)
 
 /** A thin rounded bar from 0 to [fraction] in the accent over a faint track: how far a short list of steps is. */
 @Composable

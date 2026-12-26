@@ -69,6 +69,10 @@
     <string name="hide">Verbergen</string>
     <string name="app_settings">App-instellingen</string>
     <string name="units">Eenheden</string>
+    <string name="settings_theme">Thema</string>
+    <string name="settings_theme_sub">Licht of donker. Automatisch volgt de telefoon</string>
+    <string name="theme_light">Licht</string>
+    <string name="theme_dark">Donker</string>
     <string name="settings_clock">Klok</string>
     <string name="settings_clock_sub">12 of 24 uur, in de app en op het horloge</string>
     <string name="clock_12h">12 uur</string>
@@ -196,6 +200,13 @@
     <string name="catalog_opt_training_background_heavy">Intensief</string>
     <string name="catalog_opt_training_background_semi_pro">Semiprof</string>
     <string name="catalog_opt_training_background_pro">Prof</string>
+    <string name="catalog_line_training_background_occasional">0 tot 1 uur per week</string>
+    <string name="catalog_line_training_background_regular">1 tot 3 uur per week</string>
+    <string name="catalog_line_training_background_frequent">3 tot 5 uur per week</string>
+    <string name="catalog_line_training_background_heavy">5 tot 8 uur per week</string>
+    <string name="catalog_line_training_background_semi_pro">8 tot 12 uur per week</string>
+    <string name="catalog_line_training_background_pro">12 uur of meer per week</string>
+    <string name="catalog_hint_training_background">Kies wat past bij je laatste drie maanden.</string>
     <string name="catalog_sec_health_sleep_title">Slaap</string>
     <string name="catalog_set_bedtime_title">Gewone bedtijd</string>
     <string name="catalog_set_bedtime_subtitle">Wanneer je meestal gaat slapen</string>

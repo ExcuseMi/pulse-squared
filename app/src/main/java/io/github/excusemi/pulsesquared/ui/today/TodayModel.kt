@@ -61,6 +61,10 @@ data class TodayUi(
     val dayline: DayTimeline? = null,
     /** Per day (ISO date), the lowest to highest trusted heart rate of the stored samples, for the heart rate trend. */
     val hrRanges: Map<String, io.github.excusemi.pulsesquared.history.HrDayRange> = emptyMap(),
+    /** The moments of today, newest first ([TimelineModel]), for the timeline card. */
+    val moments: List<Moment> = emptyList(),
+    /** The stored nights, for the per-night charts of the big cards. */
+    val nights: List<NightRow> = emptyList(),
 ) {
     /** Nothing was ever synced for this watch: no value of today, no night, no workout, no day of history. */
     val nothingYet: Boolean
@@ -220,6 +224,16 @@ object TodayModel {
 
     /** "7 h 32" from minutes. */
     fun hours(min: Int?, w: Words = Words.English): String = min?.let { w.t("recent_hours_minutes", "%1\$d h %2\$s", it / 60, "%02d".format(Locale.US, it % 60)) } ?: "--"
+
+    /**
+     * [hrGap] for the day chart, where an empty stretch shows from midnight on: also when the day has no reading yet, or
+     * its first one came [HR_GAP_MINUTES] or more after midnight. [slots]: of today.
+     */
+    fun hrDayGap(hrMeasurement: String?, slots: List<org.avmedia.gshockapi.model.HeartRateSlot>, now: java.time.LocalDateTime): HrGap? {
+        val mode = when (hrMeasurement) { "activities" -> HrGap.ACTIVITIES; "off" -> HrGap.OFF; else -> return null }
+        val first = slots.minOfOrNull { it.time } ?: return mode
+        return if (first.hour * 60 + first.minute >= HR_GAP_MINUTES) mode else hrGap(hrMeasurement, slots, now)
+    }
 
     /** The smallest gap in the day's readings that [hrGap] explains. */
     const val HR_GAP_MINUTES = 60L

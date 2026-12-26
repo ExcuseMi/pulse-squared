@@ -93,7 +93,7 @@ class PluginUiScreenshotTest : ScreenshotTest() {
     private val todayUi = TodayUi(steps = 6420, distanceKm = 4.8f, kcal = 310, activeMin = 52, hrNow = 68, hrRest = 54, hrMin = 49, hrMax = 131, battery = 83)
     private val cards = listOf(TodayPluginCard("jsruntime", PluginCard("stress", "Stress", stress.ui!!.blocks, userPlugin = "stress")))
     // Plugin cards start under Add a card: this one is added.
-    private val added = io.github.excusemi.pulsesquared.ui.today.TodayCards.add(io.github.excusemi.pulsesquared.ui.today.TodayCards.STANDARD_LAYOUT, io.github.excusemi.pulsesquared.ui.today.TodayCards.plugin("jsruntime", "stress", "stress"))
+    private val added = io.github.excusemi.pulsesquared.ui.today.TestLayouts.BIG.let { it.copy(rows = it.rows + listOf(listOf(io.github.excusemi.pulsesquared.ui.today.TodayCards.plugin("jsruntime", "stress", "stress")))) }
     private val toTheCard = { composeRule.onNodeWithTag("today-plugin:stress").performScrollTo(); Unit }
 
     @Test fun stressLight() = snap("plugin_ui_stress", dark = false) { JsPluginPreview(stress) }

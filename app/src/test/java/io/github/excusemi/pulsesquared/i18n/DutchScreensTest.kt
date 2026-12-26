@@ -41,7 +41,7 @@ class DutchScreensTest {
         listOf("App-instellingen", "Taal", "Klok", "12 of 24 uur, in de app en op het horloge", "Synchronisatie op de achtergrond", "Gaat naar: Home Assistant", "Kilometer",
             "OVER EN UPDATES", "Problemen oplossen")
             .forEach { rule.onNodeWithText(it).assertExists() }
-        assertEquals(3, rule.onAllNodesWithText("Automatisch").fetchSemanticsNodes().size)
+        assertEquals(4, rule.onAllNodesWithText("Automatisch").fetchSemanticsNodes().size)
     }
 
     @Test fun aCategoryInDutch() {

@@ -69,7 +69,7 @@ private const val GHOST_FUTURE_ALPHA = 0.06f
 private const val AWAY_ALPHA = 0.35f
 
 /** An hour of heart rate values the watch does not trust ([DayHour.hrDim]). */
-private const val DIM_ALPHA = 0.3f
+internal const val DIM_ALPHA = 0.3f
 
 /**
  * The steps of today per hour, for the Steps card: a bar per hour up to now, a ghost bar for the usual steps of that hour
@@ -169,7 +169,7 @@ private fun stepsDescription(t: DayTimeline, hour24: Boolean): String {
 }
 
 /** The hour labels under the steps chart: every six hours. */
-private fun hourLabel(h: Int, hour24: Boolean): String = when {
+internal fun hourLabel(h: Int, hour24: Boolean): String = when {
     hour24 -> "%02d".format(h)
     h % 24 == 0 -> "12a"
     h == 12 -> "12p"
@@ -179,26 +179,34 @@ private fun hourLabel(h: Int, hour24: Boolean): String = when {
 
 /** The numbers of the charts: the axis style, muted. */
 @Composable
-private fun scaleStyle() = SwType.axis.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun scaleStyle() = SwType.axis.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * The plot's width in a chart [width] px wide: the same in both charts, the rest a gutter on the right as wide as the
  * widest scale number either can have, so their hours line up.
  */
-private fun plotWidth(measurer: TextMeasurer, style: TextStyle, d: Density, width: Float): Float {
+internal fun plotWidth(measurer: TextMeasurer, style: TextStyle, d: Density, width: Float): Float {
     val gutter = measurer.measure("00,000", style).size.width + with(d) { 6.dp.toPx() }
     return (width - gutter).coerceAtLeast(1f)
 }
 
 /** A tap or a drag on [onSelect]'s hour, at most [lastHour]; a tap on the chosen hour lets it go. */
-private fun Modifier.hourCursor(lastHour: Int, measurer: TextMeasurer, style: TextStyle, current: () -> Int?, onSelect: (Int?) -> Unit): Modifier {
-    fun PointerInputScope.hourAt(x: Float): Int = ((x / plotWidth(measurer, style, this, size.width.toFloat())) * 24).toInt().coerceIn(0, lastHour)
-    return pointerInput(lastHour) { detectTapGestures { p -> val h = hourAt(p.x); onSelect(if (h == current()) null else h) } }
-        .pointerInput(lastHour) { detectHorizontalDragGestures(onDragStart = { onSelect(hourAt(it.x)) }) { change, _ -> onSelect(hourAt(change.position.x)) } }
+private fun Modifier.hourCursor(lastHour: () -> Int, measurer: TextMeasurer, style: TextStyle, current: () -> Int?, onSelect: (Int?) -> Unit): Modifier {
+    fun PointerInputScope.hourAt(x: Float): Int = ((x / plotWidth(measurer, style, this, size.width.toFloat())) * 24).toInt().coerceIn(0, lastHour())
+    // Never keyed on the time: that would end a finger on the chart each time it moves on.
+    return pointerInput(measurer) { detectTapGestures { p -> val h = hourAt(p.x); onSelect(if (h == current()) null else h) } }
+        .pointerInput(measurer) { detectHorizontalDragGestures(onDragStart = { onSelect(hourAt(it.x)) }) { change, _ -> onSelect(hourAt(change.position.x)) } }
+}
+
+/** As [hourCursor] to the minute, at most [lastMinute]; a tap within a quarter of an hour of the chosen one lets it go. */
+internal fun Modifier.minuteCursor(lastMinute: () -> Int, measurer: TextMeasurer, style: TextStyle, current: () -> Int?, onSelect: (Int?) -> Unit): Modifier {
+    fun PointerInputScope.minuteAt(x: Float): Int = ((x / plotWidth(measurer, style, this, size.width.toFloat())) * 24 * 60).toInt().coerceIn(0, lastMinute())
+    return pointerInput(measurer) { detectTapGestures { p -> val m = minuteAt(p.x); onSelect(if (current()?.let { kotlin.math.abs(it - m) <= 15 } == true) null else m) } }
+        .pointerInput(measurer) { detectHorizontalDragGestures(onDragStart = { onSelect(minuteAt(it.x)) }) { change, _ -> onSelect(minuteAt(change.position.x)) } }
 }
 
 /** A thin dashed line from [from] to [to]: now, or a scale's top. */
-private fun DrawScope.dashed(color: Color, from: Offset, to: Offset) =
+internal fun DrawScope.dashed(color: Color, from: Offset, to: Offset) =
     drawLine(color, from, to, 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())))
 
 /**
@@ -240,12 +248,12 @@ private fun HourBarsPlot(values: List<Int?>, nowMin: Int?, steps: Color, usual: 
     val nowText = stringResource(R.string.today_now)
     val locale = LocalConfiguration.current.locales[0]
     val current by rememberUpdatedState(selected)
-    val lastHour = nowMin?.let { it / 60 } ?: 23
+    val lastHour by rememberUpdatedState(nowMin?.let { it / 60 } ?: 23)
     val maxSteps = maxOf(values.maxOfOrNull { it ?: 0 } ?: 0, usual?.maxOf { it ?: 0f }?.let { Math.round(it) } ?: 0)
     val stepsTop = DayTimelineModel.stepsTop(maxSteps)
     val topText = TodayModel.steps(stepsTop, locale)
     val labelH = with(androidx.compose.ui.platform.LocalDensity.current) { measurer.measure("0", style).size.height.toDp() }
-    Canvas(modifier.height(STEPS_PLOT + labelH + 6.dp).hourCursor(lastHour, measurer, style, { current }, onSelect)) {
+    Canvas(modifier.height(STEPS_PLOT + labelH + 6.dp).hourCursor({ lastHour }, measurer, style, { current }, onSelect)) {
         val plotW = plotWidth(measurer, style, this, size.width)
         val slot = plotW / 24f
         val tickH = measurer.measure("0", style).size.height.toFloat()
@@ -306,11 +314,11 @@ private fun HeartPlot(t: DayTimeline, low: Int, high: Int, selected: Int?, onSel
     val card = MaterialTheme.colorScheme.surfaceContainer
     val heart = Sw.colors.heart
     val current by rememberUpdatedState(selected)
-    val lastHour = t.nowMin?.let { it / 60 } ?: 23
+    val lastHour by rememberUpdatedState(t.nowMin?.let { it / 60 } ?: 23)
     // The scale is the day's own low to high, a little wider when they are one value.
     val lo = if (high > low) low else low - 5
     val hi = if (high > low) high else high + 5
-    Canvas(modifier.hourCursor(lastHour, measurer, style, { current }, onSelect)) {
+    Canvas(modifier.hourCursor({ lastHour }, measurer, style, { current }, onSelect)) {
         val plotW = plotWidth(measurer, style, this, size.width)
         val slot = plotW / 24f
         val pad = 4.dp.toPx()

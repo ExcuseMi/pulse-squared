@@ -335,7 +335,13 @@ private fun MainPageBody(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val openCalendars: () -> Unit = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) }
+    val openNight: (String) -> Unit = { io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = it; nav.select(Screens.Sleep.route) }
+    val openWorkout: (io.github.excusemi.pulsesquared.history.WorkoutRow) -> Unit = {
+        io.github.excusemi.pulsesquared.ui.today.TimelineOpen.workout.value = it.startMs to it.sport
+        nav.select(Screens.Activities.route)
+    }
     when (p.screen) {
+        Screens.Timeline -> io.github.excusemi.pulsesquared.ui.today.TimelineScreen(onBack = back, onOpenNight = openNight, onOpenWorkout = openWorkout)
         Screens.Today -> TodayScreen(
             onOpenSleep = { nav.select(Screens.Sleep.route) },
             onOpenActivities = { nav.select(Screens.Activities.route) },
@@ -354,13 +360,20 @@ private fun MainPageBody(
             },
             onOpenAlarms = { nav.openIn(Screens.Device.route, Screens.Alarms.route) },
             onOpenDetail = { open(Screens.Detail.route(it)) },
+            // The steps' page has every day in its list; an open day shows all that is stored of it.
+            onOpenDay = { open(Screens.Detail.route(io.github.excusemi.pulsesquared.ui.detail.Measure.STEPS, it)) },
             onOpenTide = if (caps.tide) ({ open(Screens.Tide.route) }) else null,
+            onOpenBattery = { open(Screens.Battery.route) },
+            onOpenTimeline = { open(Screens.Timeline.route) },
+            onOpenNight = openNight,
+            onOpenWorkout = openWorkout,
         )
         Screens.Activities -> ActivitiesScreen(topActions, onWatch = { open(Screens.WorkoutSettings.route) }, onZones = { open(Screens.HeartZones.route) },
             onOpenLive = { open(Screens.LiveWorkout.route) }, onOpenPlugin = { open(Screens.Plugin.route(it)) })
         Screens.Sleep -> SleepScreen(topActions, onOpenDetail = { open(Screens.Detail.route(it)) }) { open(CategoryPages.routeOf(it)) }
         Screens.Detail -> io.github.excusemi.pulsesquared.ui.detail.MeasureDetailScreen(
-            io.github.excusemi.pulsesquared.ui.detail.Measure.of(p.entry.arguments?.getString("measure")) ?: io.github.excusemi.pulsesquared.ui.detail.Measure.STEPS, onBack = back)
+            io.github.excusemi.pulsesquared.ui.detail.Measure.of(p.entry.arguments?.getString("measure")) ?: io.github.excusemi.pulsesquared.ui.detail.Measure.STEPS,
+            day = p.entry.arguments?.getString("day")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }, onBack = back)
         Screens.Device -> DeviceScreen(
             DeviceLinks(
                 watches = onOpenWatchList,

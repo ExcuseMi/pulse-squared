@@ -31,7 +31,7 @@ class TodayNightUnreadScreenshotTest : ScreenshotTest() {
         battery = 83, lastNight = n)
     private val toNight = { composeRule.onNodeWithTag("today-night").performScrollTo(); Unit }
 
-    private fun card(name: String, n: NightRow) = snap(name, false, before = toNight) { TodayContent(ui(n), today = friday, now = morning) }
+    private fun card(name: String, n: NightRow) = snap(name, false, before = toNight) { TodayContent(ui(n), today = friday, now = morning, layout = io.github.excusemi.pulsesquared.ui.today.TestLayouts.BIG) }
 
     private fun nightCardHas(text: String) = composeRule.onAllNodes(hasText(text, substring = true, ignoreCase = true) and hasAnyAncestor(hasTestTag("today-night")), useUnmergedTree = true)
         .fetchSemanticsNodes().isNotEmpty()

@@ -42,6 +42,13 @@ internal object DemoMonth {
     private const val SPAN = 120
     private const val WORKOUT_SPAN = 63
 
+    /** Now, for a screen that reads the phone's own zone. */
+    val HERE: java.time.Instant get() = NOW.atZone(java.time.ZoneId.systemDefault()).toInstant()
+    /** The workouts at the same clock time in the phone's own zone, for a screen that shows them in it (Today). */
+    fun workoutsHere(): List<io.github.excusemi.pulsesquared.history.WorkoutRow> = workouts.map { it.workout }.map { w ->
+        w.copy(startMs = java.time.Instant.ofEpochMilli(w.startMs).atZone(ZoneOffset.UTC).withZoneSameLocal(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }
+
     private fun rnd(date: LocalDate, salt: Int): Random = Random(SEED * 31 + date.toEpochDay() * 1_000 + salt)
     private fun ms(t: LocalDateTime): Long = t.toInstant(ZoneOffset.UTC).toEpochMilli()
     private fun weekend(d: LocalDate) = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY

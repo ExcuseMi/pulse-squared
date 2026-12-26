@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.excusemi.pulsesquared.theme.SwType
 
 /**
  * One tile of a [TileGrid]: a page or an action of its own, a peer of the tiles beside it. [opens]: the tap goes to
@@ -155,29 +154,6 @@ private fun WideTile(tile: ActionTile) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) { TileWords(tile) }
             if (tile.opens) { Spacer(Modifier.width(8.dp)); TileArrow() }
-        }
-    }
-}
-
-/** One value of a [StatTiles] row: "Distance", "2.8", "km". */
-class StatTile(val label: String, val value: String, val unit: String = "")
-
-/**
- * Two or three small values beside each other under a hero card (distance, energy, active time): each on its own
- * small card, the label muted above the number. The unit goes under the number where both do not fit on one line.
- */
-@Composable
-fun StatTiles(tiles: List<StatTile>, modifier: Modifier = Modifier, stale: Boolean = false) {
-    EqualRow(tiles.size, Space.row, modifier) { i, probe ->
-        val t = tiles[i]
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface, border = swCardBorder()) {
-            StaleInk(stale && !probe) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(t.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Metric(t.value, t.unit, style = SwType.medium, mark = false)
-                }
-            }
         }
     }
 }

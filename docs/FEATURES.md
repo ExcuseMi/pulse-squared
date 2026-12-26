@@ -10,9 +10,18 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 
 ## Today
 <img src="gallery/main_today.png" alt="Today" width="260">
-- Steps against the goal, energy, active time, floors, heart rate now and at rest, blood oxygen, breathing.
-- Last night's sleep score and the last workout.
-- Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, heart rate range and resting).
+- Steps against the goal, large at the top; over the goal the bar shows how much came on top.
+- Press and hold a card, then drag it: between two rows it gets its own row and is large, beside other cards it is half
+  or a third of the width. Undo after each move. A screen reader moves and hides cards with its actions.
+- Edit Today: switch cards on or off, or go back to the standard page. Kept per watch.
+- Cards at every size: steps, distance, energy, active time, sleep, recovery, cardio load, heart rate, timeline, last
+  workout, breathing exercise, tide; to switch on: resting heart rate, heart rate variability, blood oxygen, battery,
+  step goal in a row, next alarm, readiness, breathing rate. A measurement the watch does not have is not offered.
+- Heart rate of today in 2-minute detail (times without a measurement stay empty), or per week, month or year.
+- Timeline: fell asleep, woke up, naps, workouts and the hour the step goal was reached, by day, back to the oldest
+  stored one. The step goal is left out where the stored steps per hour do not show the hour.
+- Steps per hour against your usual day.
+- Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, floors, heart rate range and resting).
 - Cardio load, recent against usual.
 - Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
 - Tide card for the phone's place or a chosen one.
@@ -32,7 +41,7 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 ## Sleep
 <img src="gallery/sleep_normal.png" alt="A night" width="260">
 - Nights from the watch: score, deep, light and REM stages, heart rate and heart rate variability per night.
-- Night recovery and advice for the day.
+- Night recovery on the watch's ring, in 16 steps from very poor to very good, and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
 - Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
 - Quiet night: from the start of the night until the night is read, the light, hourly signal, sleep hours and heart
@@ -142,8 +151,9 @@ messages, new email, messages from a plugin; plugins can add their own.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
 - Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 
-## Languages
+## Languages and colours
 - English, Dutch and German. The texts of plugins are in English or Dutch.
+- Light or dark (App settings > Theme): Automatic follows the phone.
 
 ## Testing builds
 Testing builds (the pre-release `testing`) add support tools (log sharing, remote help). They are off until turned on

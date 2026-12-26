@@ -48,6 +48,11 @@ class HistoryViewModel @Inject constructor(
         runCatching { dao.hrSlotsBetween(from, to) }.getOrDefault(emptyList())
     }
 
+    /** The stored hours of the days [from] to [to], for the timeline's step goal moments. */
+    suspend fun hoursBetween(from: LocalDate, to: LocalDate): List<io.github.excusemi.pulsesquared.history.HourRow> = withContext(Dispatchers.IO) {
+        runCatching { dao.hoursBetween(from.toString(), to.toString()) }.getOrDefault(emptyList())
+    }
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             ShownHistory.keys(context).collect { k ->

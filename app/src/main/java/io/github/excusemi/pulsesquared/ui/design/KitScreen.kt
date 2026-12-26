@@ -185,7 +185,7 @@ val LocalShortLink = androidx.compose.runtime.staticCompositionLocalOf { false }
  * sync. Nothing while [waiting] is false.
  */
 @Composable
-fun NextSyncWork(waiting: Boolean) = TrackWork(waiting, stringResource(R.string.classic_work_next_sync))
+fun NextSyncWork(waiting: Boolean) = TrackWork(waiting, stringResource(R.string.classic_work_next_sync), way = Work.Way.WAIT)
 
 /**
  * A large top bar: a slim action row (back arrow or the [LocalTopStatus], then the refresh indicator and the
@@ -215,7 +215,7 @@ fun SwTopBar(
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
             }
-            // The status (battery, connected) keeps its own width; the indicator takes what is left and shortens its words.
+            // The status (battery, connected) keeps its own width; the indicator takes what is left, without its words where they do not fit.
             Row(verticalAlignment = Alignment.CenterVertically) { status?.invoke(this) }
             // Every button keeps its 48 dp touch target; a small phone fits by fewer actions (MainTopActions' More menu), not smaller ones.
             val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < NARROW_DP

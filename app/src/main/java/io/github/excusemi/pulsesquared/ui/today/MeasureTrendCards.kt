@@ -125,7 +125,7 @@ enum class EnergyView { PER_DAY, TODAY }
  * choice between that and today hour by hour ([DayEnergyChart]).
  */
 @Composable
-fun EnergyTrendCard(days: List<DayRow>, today: LocalDate, n: Int, day: DayTimeline? = null, initial: EnergyView = EnergyView.PER_DAY, onOpen: (() -> Unit)? = null) {
+fun EnergyTrendCard(days: List<DayRow>, today: LocalDate, n: Int, day: DayTimeline? = null, initial: EnergyView = EnergyView.PER_DAY, below: @Composable ColumnScope.() -> Unit = {}, onOpen: (() -> Unit)? = null) {
     val hasHours = day?.hasKcal == true
     var chosen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initial) }
     val shown = if (hasHours) chosen else EnergyView.PER_DAY
@@ -136,7 +136,7 @@ fun EnergyTrendCard(days: List<DayRow>, today: LocalDate, n: Int, day: DayTimeli
         }
     }
     if (shown == EnergyView.PER_DAY) {
-        MeasureTrendCard(Measure.ENERGY, days, emptyList(), today, n, TrendCardIds.ENERGY, onOpen, header = if (hasHours) choice else null)
+        MeasureTrendCard(Measure.ENERGY, days, emptyList(), today, n, TrendCardIds.ENERGY, onOpen, header = if (hasHours) choice else null, below = below)
         return
     }
     val kj = io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow()

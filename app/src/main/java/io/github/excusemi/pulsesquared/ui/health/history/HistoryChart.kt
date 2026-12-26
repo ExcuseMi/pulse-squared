@@ -310,7 +310,7 @@ fun HistoryChart(
                             moveTo(cx(run.first()), y(at(run.first())!!.second))
                             run.drop(1).forEach { lineTo(cx(it), y(at(it)!!.second)) }
                             run.reversed().forEach { lineTo(cx(it), y(at(it)!!.first)) }
-                            close()
+                            this.close()
                         }, b.color)
                         else if (run.size == 1) at(run[0])!!.let { (lo, hi) -> drawLine(b.color, Offset(cx(run[0]), y(hi)), Offset(cx(run[0]), y(lo)), 3f, StrokeCap.Round) }
                         run = mutableListOf()

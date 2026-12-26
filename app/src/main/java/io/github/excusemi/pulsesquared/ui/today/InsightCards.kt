@@ -1,5 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.today
 
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +66,7 @@ fun ReadinessCard(r: ReadinessResult) {
     val text = InsightText(recentWords(), LocalConfiguration.current.locales[0])
     val c = Sw.colors.sleep
     SwCard(Modifier.testTag("today-readiness")) {
-        SectionLabel(text.readinessLabel(), dot = c)
+        SectionLabel(text.readinessLabel(), dot = c, icon = Icons.Filled.Bolt)
         when (r) {
             is ReadinessResult.Score -> {
                 Metric(r.score.toString(), "/ 100")

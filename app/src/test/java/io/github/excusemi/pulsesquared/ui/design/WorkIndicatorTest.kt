@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.ui.design
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -98,5 +99,28 @@ class WorkIndicatorTest {
         assertEquals(1, Work.ops.value.size)
         Work.end("Reading steps…")
         assertEquals(0, Work.ops.value.size)
+    }
+
+    @Test fun readingAndWritingHaveTheirOwnPicture() {
+        screen()
+        Work.start("Reading steps…")
+        rule.onNodeWithTag("work-reading", useUnmergedTree = true).assertExists()
+        Work.end("Reading steps…")
+        Work.start("Saving Step goal…", save = true)
+        rule.onNodeWithTag("work-writing", useUnmergedTree = true).assertExists()
+        Work.end("Saving Step goal…")
+        // The link itself goes neither way.
+        Work.start("Reconnecting…", way = Work.Way.WAIT)
+        rule.onNodeWithTag("work").assertExists()
+        rule.onNodeWithTag("work-reading", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("work-writing", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun wordsThatDoNotFitAreLeftToThePictureAndTheScreenReader() {
+        val label = "Reading the watch's notification settings and all of its alarms…"
+        screen()
+        Work.start(label)
+        rule.onNodeWithTag("work-label", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("work").assertContentDescriptionEquals(label)
     }
 }

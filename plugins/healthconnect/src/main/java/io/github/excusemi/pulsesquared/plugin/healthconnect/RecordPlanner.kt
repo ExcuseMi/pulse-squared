@@ -31,15 +31,20 @@ class RecordPlanner(private val zone: ZoneId, private val now: () -> Instant = I
         PlannedSteps("steps/${h.start}", start, end, count)
     }
 
-    /** One record per day with that day's samples. */
-    fun heartRate(samples: List<HeartRateSample>): List<Planned> =
-        samples.filter { it.bpm in 1..300 }
-            .groupBy { it.time.toLocalDate() }
-            .toSortedMap()
-            .map { (day, list) ->
-                val points = list.sortedBy { it.time }.distinctBy { it.time }.map { BpmSample(instant(it.time), it.bpm.toLong()) }
-                PlannedHeartRate("hr/$day", points)
-            }
+    /**
+     * One record per 10 minutes on the clock ([HR_PIECE]) with that piece's samples; none for a piece without. Short, as
+     * Health Connect gives another app no average over a workout from a record that began before it. [clock] gives each
+     * its moment: one still to come is left out (Health Connect refuses it), and so is a time the clock shows again
+     * after a flight west.
+     */
+    fun heartRate(samples: List<HeartRateSample>, clock: LocalClock = LocalClock(zone)): List<PlannedHeartRate> {
+        val latest = now()
+        return PlannedHeartRate.of(
+            samples.filter { it.bpm in 1..300 && !clock.repeated(it.time) }.sortedBy { it.time }
+                .map { PlacedSample(clock.instant(it.time), clock.offset(it.time), it.bpm.toLong()) }.filter { it.time <= latest }.distinctBy { it.time },
+            clock,
+        )
+    }
 
     /**
      * Resting heart rate and blood oxygen of finished days ([today] and later are still changing). The day's blood
@@ -53,13 +58,13 @@ class RecordPlanner(private val zone: ZoneId, private val now: () -> Instant = I
         )
     }
 
-    /** Each blood oxygen reading at its measurement time. */
-    fun oxygen(readings: List<OxygenReading>): List<Planned> = readings.filter { it.percent in 1..100 }.distinctBy { it.time }
+    /** Each blood oxygen reading at its measurement time; none still to come (after a flight west: when it has). */
+    fun oxygen(readings: List<OxygenReading>): List<Planned> = readings.filter { it.percent in 1..100 && instant(it.time) <= now() }.distinctBy { it.time }
         .map { PlannedOxygen("spo2/${it.time}", instant(it.time), it.percent.toDouble()) }
 
     /**
      * The session when both ends are known; its stages only when they are proven for this night and every one is
-     * understood. With the night's breathing rate, one respiratory rate at the middle of the session.
+     * understood; none that ends in the time to come. With the night's breathing rate, one respiratory rate at the middle of the session.
      */
     fun night(n: NightRecord): List<Planned> {
         val asleep = n.fellAsleep ?: return emptyList()
@@ -67,6 +72,7 @@ class RecordPlanner(private val zone: ZoneId, private val now: () -> Instant = I
         if (!asleep.isBefore(woke)) return emptyList()
         val start = instant(asleep)
         val end = instant(woke)
+        if (end > now()) return emptyList()
         val session = PlannedSleep(nightKey(n.date), start, end, if (n.stagesConfirmed) stages(n, asleep, woke) else emptyList())
         val rate = n.breathing?.toDouble()?.takeIf { it in BREATHS_PER_MINUTE }
             ?.let { PlannedRespiratoryRate("resp/${n.date}", start.plusMillis(Duration.between(start, end).toMillis() / 2), it) }
@@ -104,6 +110,15 @@ class RecordPlanner(private val zone: ZoneId, private val now: () -> Instant = I
             .map { PlannedLocation(it.time, it.latitude, it.longitude, it.accuracyM?.takeIf { a -> a >= 0 }) }
 
     companion object {
+        /** How long a heart rate record is at most. */
+        val HR_PIECE: Duration = Duration.ofMinutes(10)
+
+        /** The begin of the 10 minutes [t] is in. */
+        fun pieceOf(t: LocalDateTime): LocalDateTime = t.toLocalDate().atTime(t.hour, t.minute / 10 * 10)
+
+        /** The key of a day's heart rate as one record, as it was written before the pieces. */
+        fun dailyHeartRateKey(d: LocalDate): String = "hr/$d"
+
         /** The end of [w]: its own, else start plus its duration; null when neither is known. */
         fun endOf(w: WorkoutRecord): Instant? = w.end ?: w.totalSec?.let { w.start.plusSeconds(it.toLong()) }
 

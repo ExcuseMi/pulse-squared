@@ -41,6 +41,7 @@ Home Assistant, MQTT, ntfy, Telegram, Nextcloud Talk, email, web links, TRMNL, H
 calendar links and plugins send or receive only what you configure, to the server or account you enter. Plugins are
 JavaScript from the official plugin repository or a GitHub repository you add; each is off until you turn it on and
 shows the permissions it asks for. An MQTT connection is only encrypted when you choose an ssl:// or wss:// address.
+Health Connect: the app writes to it and reads back only heart rate it wrote itself, never data of other apps.
 
 ## Storage, backup and deletion
 - Everything is stored in the app's private storage on the phone.

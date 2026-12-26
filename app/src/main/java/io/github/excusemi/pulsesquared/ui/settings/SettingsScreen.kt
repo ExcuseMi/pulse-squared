@@ -86,6 +86,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val miles by AppUnits.miles.collectAsState()
     val clock by AppClock.choice.collectAsState()
+    val theme by io.github.excusemi.pulsesquared.theme.AppTheme.choice.collectAsState()
     val temperature by io.github.excusemi.pulsesquared.utils.AppTemperature.choice.collectAsState()
     var minutes by remember { mutableIntStateOf(BackgroundHealthSync.intervalMinutes(context)) }
     val states by vm.states.collectAsState()
@@ -99,7 +100,7 @@ fun SettingsScreen(
     SettingsContent(
         SettingsUi(minutes, receivers, miles, null, language, clock, temperature,
             UsesUi(placesOn, plugins.connectionsOn, plugins.pluginsOn, plugins.pluginsTotal, plugins.waiting),
-            permissionsAttention = permissions?.let(io.github.excusemi.pulsesquared.permissions.AppPermissions::attention) ?: 0),
+            permissionsAttention = permissions?.let(io.github.excusemi.pulsesquared.permissions.AppPermissions::attention) ?: 0, theme = theme),
         onBack = onBack, links = links,
         onLanguage = {
             language = it
@@ -108,6 +109,7 @@ fun SettingsScreen(
         onInterval = { minutes = it; BackgroundHealthSync.setIntervalMinutes(context, it) },
         onMiles = { AppUnits.setMiles(context, it); WatchUnits.write(context, it) },
         onClock = { AppClock.set(context, it) },
+        onTheme = { io.github.excusemi.pulsesquared.theme.AppTheme.set(context, it) },
         onTemperature = { io.github.excusemi.pulsesquared.utils.AppTemperature.set(context, it) },
         data = { DataTransferGroup(healthConnect = { io.github.excusemi.pulsesquared.ui.healthconnect.HealthConnectSettingsRow(vm) }) },
         freeDays = { FreeDaysLink(links.freeDays) },
@@ -128,6 +130,7 @@ data class SettingsUi(
     val uses: UsesUi = UsesUi(),
     /** Permissions missing while something that is on needs them: the count mark on the Permissions row. */
     val permissionsAttention: Int = 0,
+    val theme: io.github.excusemi.pulsesquared.theme.AppTheme.Choice = io.github.excusemi.pulsesquared.theme.AppTheme.Choice.AUTO,
 )
 
 /** The lines of Places and connections: phone events on, connections on, plugins on of all and waiting for the OK. */
@@ -142,6 +145,7 @@ fun SettingsContent(
     onInterval: (Int) -> Unit = {},
     onMiles: (Boolean) -> Unit = {},
     onClock: (AppClock.Choice) -> Unit = {},
+    onTheme: (io.github.excusemi.pulsesquared.theme.AppTheme.Choice) -> Unit = {},
     onTemperature: (io.github.excusemi.pulsesquared.utils.AppTemperature.Choice) -> Unit = {},
     onLanguage: (String?) -> Unit = {},
     /** Your data: back up, restore and the exports ([DataTransferGroup]). */
@@ -163,6 +167,7 @@ fun SettingsContent(
             permissionsTile(ui.permissionsAttention, links.permissions),
         ))
         GroupCard(rows = listOf(
+            { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/theme")) { ThemeRow(ui.theme, onTheme) } },
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/units")) { UnitsRow(ui.miles, onMiles) } },
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/temperature")) { TemperatureRow(ui.temperature, onTemperature) } },
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/clock")) { ClockRow(ui.clock, onClock) } },
@@ -263,6 +268,16 @@ fun TemperatureRow(choice: io.github.excusemi.pulsesquared.utils.AppTemperature.
         RowText(stringResource(R.string.settings_temperature), stringResource(R.string.settings_temperature_sub)),
         listOf(stringResource(R.string.language_automatic), stringResource(R.string.temperature_celsius), stringResource(R.string.temperature_fahrenheit)), choices.indexOf(choice),
     ) { onChoice(choices[it]) }
+}
+
+/** Light or dark colours in the app: Automatic follows the phone. */
+@Composable
+fun ThemeRow(theme: io.github.excusemi.pulsesquared.theme.AppTheme.Choice, onTheme: (io.github.excusemi.pulsesquared.theme.AppTheme.Choice) -> Unit) {
+    val choices = io.github.excusemi.pulsesquared.theme.AppTheme.Choice.entries
+    SettingChoiceRow(
+        RowText(stringResource(R.string.settings_theme), stringResource(R.string.settings_theme_sub)),
+        listOf(stringResource(R.string.language_automatic), stringResource(R.string.theme_light), stringResource(R.string.theme_dark)), choices.indexOf(theme),
+    ) { onTheme(choices[it]) }
 }
 
 /** 12 or 24 hours, in the app and on the watch: Automatic follows the phone. */

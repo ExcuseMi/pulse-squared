@@ -5,6 +5,8 @@ import androidx.health.connect.client.records.ExerciseSessionRecord as E
 /** The watch's sport name to a Health Connect exercise type; anything not known is "other workout". */
 object SportTypes {
     private val rules: List<Pair<List<String>, Int>> = listOf(
+        // Health Connect has no walking on a treadmill.
+        listOf("treadmill walk") to E.EXERCISE_TYPE_WALKING,
         listOf("treadmill") to E.EXERCISE_TYPE_RUNNING_TREADMILL,
         listOf("run", "jog") to E.EXERCISE_TYPE_RUNNING,
         listOf("hik", "trek", "mountain") to E.EXERCISE_TYPE_HIKING,

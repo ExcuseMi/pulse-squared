@@ -166,7 +166,7 @@ class TodayCompactTest {
     @Test
     fun anOlderNightIsNotShownAsLastNightWhichIsNotReceived() {
         val older = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-22", score = 52, totalMin = 224, fellAsleep = "2026-11-21T23:30")
-        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, hints = hints,
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, layout = TestLayouts.BIG, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 20, 0)) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
         rule.onNodeWithText("Not received from the watch").assertExists()
@@ -177,7 +177,7 @@ class TodayCompactTest {
     @Test
     fun inTheMorningAMissingNightSaysItIsStillOnTheWatch() {
         val older = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-22", score = 52, totalMin = 224, fellAsleep = "2026-11-21T23:30")
-        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, hints = hints,
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, layout = TestLayouts.BIG, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 7, 45)) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
         rule.onNodeWithText("Still on the watch").assertExists()
@@ -188,7 +188,7 @@ class TodayCompactTest {
     @Test
     fun lastNightStaysLastNight() {
         val last = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-24", score = 70, totalMin = 450, fellAsleep = "2026-11-23T23:30")
-        show(TodayUi(steps = 3120, lastNight = last))
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = last), today = today, hints = hints, layout = TestLayouts.BIG) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
         rule.onNodeWithText("score 70 of 100").assertExists()
     }

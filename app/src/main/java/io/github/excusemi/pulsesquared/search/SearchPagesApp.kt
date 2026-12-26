@@ -16,6 +16,8 @@ object AppSettingsSearch : SearchPage(Screens.Settings.route) {
             entry("settings/activity", c.s(R.string.act_title), c.s(R.string.settings_activity_sub), p, r, icon = SearchIcon.PAGE),
             entry("settings/permissions", c.s(R.string.perm_title), c.s(R.string.perm_settings_sub), p, r, icon = SearchIcon.PAGE,
                 words = listOf("permission", "machtiging", "toestemming", "allow", "toestaan")),
+            entry("settings/theme", c.s(R.string.settings_theme), c.s(R.string.settings_theme_sub), p, r,
+                words = listOf(c.s(R.string.language_automatic), c.s(R.string.theme_light), c.s(R.string.theme_dark), "dark mode", "donkere modus", "Dunkelmodus")),
             entry("settings/units", c.s(R.string.units), c.s(R.string.settings_units_sub), p, r, words = listOf(c.s(R.string.kilometres), c.s(R.string.miles))),
             entry("settings/temperature", c.s(R.string.settings_temperature), c.s(R.string.settings_temperature_sub), p, r,
                 words = listOf(c.s(R.string.language_automatic), c.s(R.string.temperature_celsius), c.s(R.string.temperature_fahrenheit))),

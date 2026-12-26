@@ -12,7 +12,7 @@ object TodaySearch : SearchPage(Screens.Today.route) {
         val t = Screens.Today.route
         return listOf(
             entry(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, c.s(R.string.today_edit), c.s(R.string.today_edit_sub), listOf(c.tab(R.string.misc_tab_today)), t, t,
-                words = listOf(c.s(R.string.today_edit_add), c.s(R.string.today_edit_reset), c.s(R.string.today_edit_full), c.s(R.string.today_edit_half), c.s(R.string.today_trends), c.s(R.string.today_card_insight)), icon = SearchIcon.PAGE),
+                words = listOf(c.s(R.string.today_edit_hold), c.s(R.string.today_edit_shown), c.s(R.string.today_edit_hidden), c.s(R.string.today_edit_reset), c.s(R.string.today_trends), c.s(R.string.today_card_insight)), icon = SearchIcon.PAGE),
         )
     }
 }

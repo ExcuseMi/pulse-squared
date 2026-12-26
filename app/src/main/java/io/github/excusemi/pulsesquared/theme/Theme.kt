@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -49,7 +50,7 @@ fun colorSchemeOf(p: SwPalette, dark: Boolean): ColorScheme {
 
 @Composable
 fun PulseSquaredTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = AppTheme.dark(AppTheme.choice.collectAsState().value, isSystemInDarkTheme()),
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) SwTokens.Dark else SwTokens.Light

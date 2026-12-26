@@ -77,7 +77,7 @@ object MainRoutes {
         Screens.WorkoutSettings, Screens.WorkoutActivity, Screens.HeartZones, Screens.LiveWorkout, Screens.Category, Screens.WatchTime, Screens.Battery,
         Screens.Detail, Screens.Source,
         Screens.WhileRoutine, Screens.Routine, Screens.RoutineRun, Screens.RoutinesSent, Screens.OnTheWatch, Screens.Slot,
-        Screens.Tide, Screens.WatchSettings, Screens.WatchModes, Screens.WorldTime,
+        Screens.Tide, Screens.Timeline, Screens.WatchSettings, Screens.WatchModes, Screens.WorldTime,
     )
 
     val appPages: List<Screens> = listOf(
@@ -471,6 +471,10 @@ private fun argumentsOf(s: Screens) = when (s) {
     Screens.Plugin, Screens.PluginOwn -> listOf(navArgument("id") { type = NavType.StringType })
     Screens.UserPlugin -> listOf(navArgument("host") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })
     Screens.WorkoutActivity -> listOf(navArgument("activity") { type = NavType.IntType })
+    Screens.Detail -> listOf(
+        navArgument("measure") { type = NavType.StringType },
+        navArgument("day") { type = NavType.StringType; nullable = true; defaultValue = null },
+    )
     Screens.Activity -> listOf(
         navArgument("kind") { type = NavType.StringType; nullable = true; defaultValue = null },
         navArgument("item") { type = NavType.StringType; nullable = true; defaultValue = null },

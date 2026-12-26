@@ -1,5 +1,7 @@
 package io.github.excusemi.pulsesquared.screenshots
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import io.github.excusemi.pulsesquared.history.DayRow
 import io.github.excusemi.pulsesquared.history.HourRow
 import io.github.excusemi.pulsesquared.history.NightRow
@@ -34,4 +36,13 @@ class MeasureDetailScreenshotTest : ScreenshotTest() {
     @Test fun customLight() = snap("detail_custom", false, content = content(Measure.STEPS, DetailPeriod.custom(today.minusDays(200), today.minusDays(100))))
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun stepsDutchNarrow() = snap("detail_steps_nl_360", false, content = content(Measure.STEPS))
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun sleepLarge() = snap("detail_sleep_large", false, content = content(Measure.SLEEP))
+
+    /** A page opened for one day shows that day at once, also where the day has no value of the page's own measure. */
+    @Test fun aPageOpenedForADayShowsThatDay() {
+        val day = today.minusDays(5)
+        val noSteps = days.map { if (it.date == day.toString()) it.copy(steps = null) else it }
+        composeRule.setContent { MeasureDetailContent(Measure.STEPS, noSteps, nights, today, initialOpen = day) }
+        composeRule.onNodeWithTag("detail-day-$day").assertExists()
+        composeRule.onNodeWithTag("detail-open-day").assertIsDisplayed()
+    }
 }

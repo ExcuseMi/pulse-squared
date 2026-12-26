@@ -134,7 +134,7 @@ fun CategoryCards(
     val nextSync = io.github.excusemi.pulsesquared.ui.design.LocalShortLink.current && !ui.connected && ui.saver.waiting.isNotEmpty()
     if (nextSync) io.github.excusemi.pulsesquared.ui.design.NextSyncWork(true)
     else if (onTheirWay.isNotEmpty()) io.github.excusemi.pulsesquared.ui.design.TrackWork(true,
-        if (onTheirWay.size == 1) stringResource(R.string.work_saving, t.title(onTheirWay[0])) else stringResource(R.string.work_saving_changes))
+        if (onTheirWay.size == 1) stringResource(R.string.work_saving, t.title(onTheirWay[0])) else stringResource(R.string.work_saving_changes), way = io.github.excusemi.pulsesquared.ui.design.Work.Way.WRITE)
     // While the page reads, the values shown stay under a thin moving line; a value kept from an earlier read is in the stale ink.
     val reading = ui.loading
     for (section in ui.category.sections) {
@@ -250,12 +250,12 @@ private fun SettingControl(s: CatalogSetting, ui: CategoryUi, onChange: (String,
             val labels = if (s.id == io.github.excusemi.pulsesquared.watchface.FaceNames.FACE)
                 values.map { t.face(it, ui.saver.shown[io.github.excusemi.pulsesquared.watchface.FaceNames.ITEM]) ?: t.option(s, it) }
             else values.map { t.option(s, it) }
-            val lines = if (sensor) values.map { sensorLine(it.toString()).orEmpty() } else null
+            val lines = if (sensor) values.map { sensorLine(it.toString()).orEmpty() } else values.map { t.line(s, it).orEmpty() }
             val at = values.indexOf(value).takeIf { it >= 0 }
             // A value the watch holds that is not offered here (a breathing length of 1 min): shown as it is, with why.
             val unlisted = value?.takeIf { at == null }?.let { v -> if (unit.isEmpty()) t.option(s, v) else "$v $unit" }
             SettingChoiceRow(if (unlisted != null) text.copy(error = io.github.excusemi.pulsesquared.ui.design.unlistedProblem(c)) else text,
-                labels, at, lines, unlisted) { onChange(s.id, values[it]) }
+                labels, at, lines, unlisted, hint = t.hint(s)) { onChange(s.id, values[it]) }
         }
         is Control.Stepper -> SettingStepperRow(text, (value as? Number)?.toInt(), c.range, { onChange(s.id, it) }, c.step, unit)
         is Control.Slider -> SettingSliderRow(text, (value as? Number)?.toInt(), c.range, { onChange(s.id, it) }, c.step, unit)

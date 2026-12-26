@@ -174,6 +174,28 @@ class CategoryScreenshotTest : ScreenshotTest() {
     @Test fun sensorChoicesLight() = sensorDialog("category_health_sensor_choices_light")
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sensorChoicesDutch() = sensorDialog("category_health_sensor_choices_light_nl")
 
+    /** Training background's list: the hours a week under each choice and how to pick above; the row and the value sent stay the short name. */
+    private fun trainingChoices(name: String, dark: Boolean = false) {
+        val changes = mutableListOf<Pair<String, Any>>()
+        composeRule.setContent { ThemedFrameForDialog(dark) { CategoryContent(health(), onChange = { id, v -> changes += id to v }) } }
+        val hours = listOf("occasional", "regular", "frequent", "heavy", "semi_pro", "pro").map { str("catalog_line_training_background_$it") }
+        val hint = str("catalog_hint_training_background")
+        (hours + hint).forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+        composeRule.onNodeWithText(str("catalog_opt_training_background_regular")).assertExists()
+        composeRule.onNodeWithTag("setting:" + settingTitle("training_background")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        (hours + hint).forEach { composeRule.onAllNodesWithText(it).assertCountEquals(1) }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+        composeRule.onNodeWithText(hours[4]).performScrollTo().performClick()
+        assertEquals(listOf("training_background" to "semi_pro"), changes)
+    }
+
+    @Test fun trainingChoicesLight() = trainingChoices("category_health_training_choices_light")
+    @Test fun trainingChoicesDark() = trainingChoices("category_health_training_choices_dark", dark = true)
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun trainingChoicesDutch() = trainingChoices("category_health_training_choices_light_nl")
+    @Test @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f)
+    fun trainingChoicesGermanLargeText() = trainingChoices("category_health_training_choices_light_de_large")
+
     /** The dialog of a value the watch can measure; [pick] does the person's part; what it sent comes back. */
     private fun measured(id: String, picture: String? = null, pick: () -> Unit): List<Pair<String, Any>> {
         val changes = mutableListOf<Pair<String, Any>>()
@@ -237,5 +259,5 @@ class CategoryScreenshotTest : ScreenshotTest() {
 }
 
 @Composable
-private fun ThemedFrameForDialog(content: @Composable () -> Unit) =
-    io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) { androidx.compose.material3.Surface { content() } }
+private fun ThemedFrameForDialog(dark: Boolean = false, content: @Composable () -> Unit) =
+    io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = dark) { androidx.compose.material3.Surface { content() } }

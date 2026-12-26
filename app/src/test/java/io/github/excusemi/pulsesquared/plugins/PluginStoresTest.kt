@@ -69,6 +69,23 @@ class PluginStoresTest {
         assertEquals("the app's own values stay", "x", mem.m["app.lastSync@gshock-bbbbbbbbbb02"])
     }
 
+    /** A full store takes a write that removes as many keys as it adds, for one watch and for all. */
+    @Test fun aFullStoreTakesAWriteThatMakesRoom() {
+        val mem = Mem()
+        val log = mutableListOf<String>()
+        for (s in listOf(WatchStorage(mem, WatchStore(mem), "plugin.p.", "gshock-aaaaaaaaaa01") { log += it }, NamespacedStorage(mem, "plugin.q.") { log += it })) {
+            s.putAll((1..StorageRules.MAX_KEYS).associate { "k$it" to "v" })
+            s.putAll(mapOf("k1" to null, "new" to "v"))
+            assertEquals("v", s.get("new"))
+            assertNull(s.get("k1"))
+            assertEquals(emptyList<String>(), log)
+            s.put("more", "v")
+            assertNull("still bounded", s.get("more"))
+            assertEquals(1, log.size)
+            log.clear()
+        }
+    }
+
     @Test fun theStatusShowsTheLastErrorAndClearsOnSuccess() {
         var now = 1_000L
         val b = PluginHealthBoard { now }

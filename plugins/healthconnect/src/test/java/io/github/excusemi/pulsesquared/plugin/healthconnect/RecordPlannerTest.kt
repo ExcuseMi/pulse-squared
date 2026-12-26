@@ -5,6 +5,7 @@ import io.github.excusemi.pulsesquared.plugin.api.DayRecord
 import io.github.excusemi.pulsesquared.plugin.api.HeartRateSample
 import io.github.excusemi.pulsesquared.plugin.api.HourRecord
 import io.github.excusemi.pulsesquared.plugin.api.NightRecord
+import io.github.excusemi.pulsesquared.plugin.api.OxygenReading
 import io.github.excusemi.pulsesquared.plugin.api.SleepStage
 import io.github.excusemi.pulsesquared.plugin.api.WorkoutRecord
 import org.junit.Assert.assertEquals
@@ -43,19 +44,43 @@ class RecordPlannerTest {
         ), got)
     }
 
-    @Test fun heartRateIsOneRecordPerDayWithItsSamplesInOrder() {
-        val got = planner.heartRate(listOf(
+    @Test fun heartRateIsOneRecordPerTenMinutesOnTheClockWithItsSamplesInOrder() {
+        val got = RecordPlanner(ZoneOffset.UTC) { i("2026-11-26T00:00:00Z") }.heartRate(listOf(
             HeartRateSample(t("2026-11-24T10:02"), 70),
             HeartRateSample(t("2026-11-24T10:00"), 64),
             HeartRateSample(t("2026-11-24T10:04"), 0),
+            HeartRateSample(t("2026-11-24T10:10"), 80),
+            HeartRateSample(t("2026-11-24T10:30"), 0),
             HeartRateSample(t("2026-11-25T00:01"), 55),
         ))
-        assertEquals(2, got.size)
-        val day = got[0] as PlannedHeartRate
-        assertEquals("hr/2026-11-24", day.key)
-        assertEquals(listOf(64L, 70L), day.samples.map { it.bpm })
-        assertEquals(i("2026-11-24T10:00:00Z"), day.start)
-        assertEquals("hr/2026-11-25", got[1].key)
+        assertEquals("no record for a piece without a sample", listOf("hr/2026-11-24T10:00Z", "hr/2026-11-24T10:10Z", "hr/2026-11-25T00:00Z"), got.map { it.key })
+        assertEquals(listOf(64L, 70L), got[0].samples.map { it.bpm })
+        assertEquals("from its first to its last sample", i("2026-11-24T10:00:00Z") to i("2026-11-24T10:02:00Z"), got[0].start to got[0].end)
+        assertEquals(got[1].start, got[1].end)
+    }
+
+    /** Every 2 minutes of the days around both clock changes, in zones of whole, half and quarter hours. */
+    @Test fun noTwoHeartRatePiecesShareAKeyOrATimeWhenTheClockChanges() {
+        for (id in listOf("Europe/Brussels", "Asia/Kathmandu", "Australia/Lord_Howe", "America/St_Johns")) {
+            val zone = java.time.ZoneId.of(id)
+            for (day in listOf("2026-03-07", "2026-03-28", "2026-04-04", "2026-10-03", "2026-10-24", "2026-10-31").map(LocalDate::parse)) {
+                val samples = (0 until 3 * 720).map { HeartRateSample(day.atStartOfDay().plusMinutes(it * 2L), 60 + it % 50) }
+                val got = RecordPlanner(zone) { i("2026-12-01T00:00:00Z") }.heartRate(samples)
+                assertEquals("$id $day keys", got.size, got.map { it.key }.distinct().size)
+                val times = got.flatMap { p -> p.samples.map { it.time } }
+                assertEquals("$id $day no sample twice, in order", times.distinct().sorted(), times)
+                assertTrue("$id $day a piece is under 10 minutes", got.all { java.time.Duration.between(it.start, it.end) < RecordPlanner.HR_PIECE })
+            }
+        }
+    }
+
+    /** After a flight west the last readings and the night are still to come in the new time zone. */
+    @Test fun whatIsStillToComeWaits() {
+        val at = RecordPlanner(ZoneOffset.UTC) { i("2026-11-24T06:00:00Z") }
+        assertEquals(listOf("spo2/2026-11-24T05:59"), at.oxygen(listOf(OxygenReading(t("2026-11-24T05:59"), 96), OxygenReading(t("2026-11-24T06:01"), 97))).map { it.key })
+        fun night(woke: String) = at.night(NightRecord(LocalDate.parse("2026-11-24"), fellAsleep = t("2026-11-23T23:00"), wokeUp = t(woke), breathing = 14f))
+        assertEquals(0, night("2026-11-24T06:10").size)
+        assertEquals(2, night("2026-11-24T06:00").size)
     }
 
     @Test fun restingHeartRateAndOxygenOnlyForFinishedDays() {
@@ -135,6 +160,7 @@ class RecordPlannerTest {
 
     @Test fun sportNamesMapToExerciseTypes() {
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL, SportTypes.exerciseType("Treadmill run"))
+        assertEquals("the watch's sport 6", ExerciseSessionRecord.EXERCISE_TYPE_WALKING, SportTypes.exerciseType("Treadmill walking"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY, SportTypes.exerciseType("Indoor bike"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_BIKING, SportTypes.exerciseType("Cycling"))
         assertEquals(ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL, SportTypes.exerciseType("Pool swim"))

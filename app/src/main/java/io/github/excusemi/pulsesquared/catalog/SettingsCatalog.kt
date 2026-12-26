@@ -131,7 +131,12 @@ object SettingsCatalog {
                 coded("max_heart_rate_by_you", "Highest heart rate set by hand", "Off: the watch measures it", Control.Switch, onPage = false),
                 coded("resting_heart_rate_by_you", "Resting heart rate set by hand", "Off: the watch measures it", Control.Switch, onPage = false),
                 coded("vo2max_by_you", "VO2max set by hand", "Off: the watch measures it", Control.Switch, onPage = false),
-                coded("training_background", "Training background", "How much you train", choice(PhysicalSettingsCodec.TRAINING_BACKGROUNDS)),
+                coded("training_background", "Training background", "How much you train", choice(PhysicalSettingsCodec.TRAINING_BACKGROUNDS).copy(
+                    // The hours a week as the watch's manual has them.
+                    lines = mapOf(
+                        "occasional" to "0 to 1 hour a week", "regular" to "1 to 3 hours a week", "frequent" to "3 to 5 hours a week",
+                        "heavy" to "5 to 8 hours a week", "semi_pro" to "8 to 12 hours a week", "pro" to "12 or more hours a week",
+                    ), hint = "Pick what fits your last three months.")),
                 // Sets heart rate measurement ([io.github.excusemi.pulsesquared.hrsensor.HrSensor]); last, so the routine that may set it
                 // follows it.
                 CatalogSetting("phone_hr_sensor", "Heart rate sensor", "When the watch measures your heart rate",

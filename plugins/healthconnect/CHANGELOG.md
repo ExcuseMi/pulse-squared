@@ -1,6 +1,28 @@
 # Changelog
 
 ## Unreleased
+- Heart rate is written in records of 10 minutes on the clock, no longer one per day, so other apps get a workout's
+  average, lowest and highest heart rate from Health Connect. The daily records are replaced by them, a few days with
+  each read that writes.
+- Each day's heart rate is in Health Connect once, also after an update, a new install, a restored backup, a new pairing
+  or a journey: the app then reads back the heart rate it wrote itself and joins it with its own. It still has no read
+  permission and cannot read data of other apps. Exceptions: while Health Connect does not give the records back a day
+  can be there twice; Android 13 and lower (maybe early Android 14) give back 30 days only; after a new install or a
+  restored backup some samples around a journey can be missing or at a wrong moment.
+- After a journey west the local times the clock shows again are left out of heart rate; Health Connect keeps the first.
+  A heart rate sample that is there keeps its value.
+- A food entry that comes on another day by a new time zone is no longer deleted. Blood oxygen and nights still to come
+  after a flight west wait, instead of making the write of all of them fail.
+- After a flight records get the phone's new time zone at once, no longer only when the app was started again.
+- Heart rate that could not be written goes with the next read, up to 14 days.
+- After the app was installed again, a workout without its route or a night without its stages no longer replaces the
+  one in Health Connect that has them.
+- The write ledger forgets old days (food after 90 days), and its oldest entries before the storage is full. With an entry for each hour of steps it reached the 2000 entries a plugin may keep
+  after about three months; from then on nothing new was kept and every read wrote its records again.
+- A record's clientRecordVersion is the time of the write, no longer a count from 0. Health Connect keeps the records of
+  an app that is deleted and drops an update with a lower version without an error, so after installing the app again
+  corrections of records updated before did not arrive until the count had passed the old one.
+- "Treadmill walking" is written as walking, no longer as running on a treadmill.
 - Writes the app's food entries (written by plugins, plugin interface 0.4.27) as nutrition: energy, name and the
   macros given, one record per entry whatever watch's read wrote it, changed in place and deleted when the entry is
   removed. Asks for the nutrition permission with the others and reads "what you ate".

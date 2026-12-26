@@ -37,12 +37,6 @@
  <string name="today_nothing_read_for_day">Keine Daten für diesen Tag.</string>
  <string name="today_steps_per_hour">Schritte pro Stunde</string>
  <string name="today_night">Nacht</string>
- <string name="today_walking">Gehen</string>
- <string name="today_running">Laufen</string>
- <string name="today_cycling">Radfahren</string>
- <string name="today_day_by_watch">Von der Uhr erkannte Aktivitäten</string>
- <string name="today_day_info_title">Über deinen Tag</string>
- <string name="today_day_info">Von der Uhr anhand deiner Bewegung erkannt. Radfahren kann auch eine langsame Fahrt im Auto oder einem anderen Fahrzeug sein.</string>
  <string name="today_lowest_hr">Niedrigste Herzfrequenz</string>
  <string name="today_highest_hr">Höchste Herzfrequenz</string>
  <string name="today_floors_up">Stockwerke hinauf</string>
@@ -89,14 +83,7 @@
  <string name="today_hr_gap_by_you">%1$s · von dir eingestellt, %2$s</string>
  <string name="today_hr_gap_by">%1$s · von %2$s eingestellt, %3$s</string>
  <string name="today_hr_gap_by_plugin_off">%1$s · von %2$s eingestellt (jetzt ausgeschaltet), %3$s</string>
- <string name="today_day_title">Dein Tag</string>
- <string name="today_day_active">Aktive Zeit</string>
- <string name="today_day_other">Sonstige Aktivität</string>
- <string name="today_day_hm">%1$d h %2$d min</string>
- <string name="today_day_m">%1$d Min.</string>
-  <string name="today_day_under_minute">&lt; 1 Min.</string>
  <string name="today_day_per_day">Aktive Zeit pro Tag</string>
- <string name="today_day_description">Dein Tag: %1$s aktive Zeit. %2$s</string>
  <string name="today_dayline_desc_steps">%1$s Schritte, die meisten in der Stunde ab %2$s</string>
  <string name="today_dayline_desc_heart">%1$d bis %2$d bpm</string>
  <string name="today_hr_age_min">vor %1$d Min.</string>
@@ -137,7 +124,6 @@
  <string name="today_card_heart_line">Herzfrequenz jetzt und im Tagesverlauf</string>
  <string name="today_card_breathing_line">Deine neueste Atemübung, falls es in den letzten 7 Tagen eine gab</string>
  <string name="today_card_night_line">Schlaf und Schlafscore der letzten Nacht</string>
- <string name="today_card_day_line">So hast du deinen Tag verbracht</string>
  <string name="today_card_workout_line">Dein neuestes Workout</string>
  <string name="today_card_tide_line">Heutiges Hoch- und Niedrigwasser</string>
  <string name="today_card_trends_line">Diagramme der letzten Woche oder des letzten Monats</string>

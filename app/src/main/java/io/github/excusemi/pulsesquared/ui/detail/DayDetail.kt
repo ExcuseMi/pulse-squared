@@ -100,8 +100,6 @@ internal fun dayLines(d: DayRow): List<Pair<String, String>> {
         d.steps?.let { line(R.string.steps, java.text.NumberFormat.getIntegerInstance(locale).format(it)) },
         d.stepGoal?.takeIf { it > 0 }?.let { g -> line(R.string.catalog_set_step_goal_title, goalText(g, d.steps, locale)) }, d.distanceM?.let { line(R.string.distance, io.github.excusemi.pulsesquared.utils.Distance.text(it / 1000.0, miles, locale)) },
         d.kcal?.let { line(R.string.today_energy, io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale)) }, d.activeMin?.let { line(R.string.today_active, "$it min") },
-        d.walkSec?.let { line(R.string.today_walking, "${it / 60} min") }, d.runSec?.let { line(R.string.today_running, "${it / 60} min") },
-        d.cycleSec?.let { line(R.string.today_cycling, "${it / 60} min") }, d.otherSec?.let { line(R.string.today_day_other, "${it / 60} min") },
         d.hrRest?.let { line(R.string.resting_heart_rate, "$it bpm") }, d.hrMin?.let { line(R.string.today_lowest_hr, "$it bpm") },
         d.hrMax?.let { line(R.string.today_highest_hr, "$it bpm") },
         d.cardioRatio?.takeIf { it.isFinite() }?.let { line(R.string.stats_load_title, String.format(locale, "%.1f", it)) },

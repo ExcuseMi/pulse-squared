@@ -105,13 +105,50 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     private val early = ArrayList<Pair<String, Fire>>()
 
     /**
+     * What the routines left when the last one went off: the [keys] of what has not ended yet (a notification on the
+     * watch, one that waits for its link) and until when a message waits for its watch. Null while a routine is on.
+     */
+    private class Left(val keys: Set<String>, val queuedUntil: Long)
+    private var left: Left? = null
+
+    /** Nothing planned and nothing waits: a wake finds nothing to do. */
+    private var nothingOpen = false
+
+    /**
+     * Whether a routine is on. With none, the first call after the last went off (or the app's start) closes what is
+     * open; the calls after it read nothing.
+     */
+    private suspend fun needed(): Boolean {
+        if (env.routines().any { it.on }) { left = null; return true }
+        if (left == null) {
+            early.clear()
+            replanLocked()
+            wakeLocked()
+            val messages = state.messages(null, 500)
+            left = Left(
+                state.occurrences().filter { it.end == null }.map { it.source }.toSet() + messages.filter { it.outcome == WatchMessageRecord.MIRROR_LATER }.map { it.key },
+                messages.filter { it.outcome == WatchMessageRecord.QUEUED }.maxOfOrNull { it.until } ?: 0,
+            )
+        }
+        return false
+    }
+
+    /** Whether something of [key] (a phone notification) may still be open: always while a routine is on. */
+    suspend fun mayBeOpen(key: String): Boolean = lock.withLock { needed() || key in left?.keys.orEmpty() }
+
+    /** Whether a message may wait for its watch's next link: always while a routine is on. */
+    suspend fun mayWaitForLink(): Boolean = lock.withLock { needed() || (left?.queuedUntil ?: 0) > env.now() }
+
+    /** No routine that is on uses [trigger]'s feed any more: a later one starts from a new feed, not from this old one. */
+    suspend fun forgetFeed(trigger: String) = lock.withLock { state.removeFeed(trigger) }
+
+    /**
      * A MOMENT trigger's provider published its upcoming moments (replacing the ones before). [edit]: published for a
      * routine saved in the editor ([replan]).
      */
     suspend fun publish(trigger: String, moments: List<Moment>, edit: Boolean = false) = lock.withLock {
         state.putFeed(trigger, RoutinePlanner.encodeFeed(moments))
-        replanLocked(edit)
-        wakeLocked()
+        replanAllLocked(edit)
     }
 
     /**
@@ -130,15 +167,16 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     private suspend fun replanAllLocked(edit: Boolean = false) {
+        if (!needed()) return
         replanLocked(edit)
         wakeLocked()
     }
 
     /** The alarm, the 15-min safety net, or a fact that changed: fire what is due, recheck what waits. */
-    suspend fun wake() = lock.withLock { wakeLocked() }
+    suspend fun wake() = lock.withLock { if (needed() && !nothingOpen) wakeLocked() }
 
     /** An EVENT happened, or a MIRROR began or changed. */
-    suspend fun fire(trigger: String, f: Fire) = lock.withLock { fireLocked(trigger, f) }
+    suspend fun fire(trigger: String, f: Fire) = lock.withLock { if (needed()) fireLocked(trigger, f) }
 
     private suspend fun fireLocked(trigger: String, f: Fire, schedule: Boolean = true) {
         val def = env.catalog.trigger(trigger) ?: run {
@@ -146,6 +184,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             if (schedule) scheduleLocked()
             return
         }
+        // No routine that is on starts on it, and nothing waits that it could end.
+        if (nothingOpen && env.routines().none { it.on && it.trigger.key == trigger }) return
         val now = env.now()
         endWaiting(trigger, f, now)
         val batch = Batch()
@@ -215,7 +255,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     /** A MIRROR's object is gone (the notification removed), or an EVENT's thing ended: what waits for it stops. */
-    suspend fun end(trigger: String, key: String) = lock.withLock {
+    suspend fun end(trigger: String, key: String): Unit = lock.withLock {
+        if (!needed() && key !in left?.keys.orEmpty()) return
         early.removeAll { it.first == trigger && it.second.key == key }
         val now = env.now()
         for (o in state.occurrences().filter { it.trigger == trigger && it.source == key && it.end == null }) {
@@ -444,6 +485,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         val notReady = !ready()
         fun held(o: Occurrence): Boolean = notReady && (env.catalog.trigger(o.trigger) == null || routines[o.routine]?.let { early(env.health(it)) } == true)
         val all = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING))
+        nothingOpen = all.isEmpty() && early.isEmpty()
         val open = all.filterNot(::held)
         // Something held: woken again soon (in Doze nothing else may wake us), until the providers are ready.
         val retry = if (notReady && (open.size < all.size || early.isNotEmpty())) now + HELD_RETRY_MS else null

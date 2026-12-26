@@ -335,7 +335,6 @@ fun TodayContent(
                     nowMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), today = today, reading = ui.readingLifeLog)
                 TodayCards.BREATHING -> BreathingCard(ui.breathing, today, reading = ui.readingLifeLog)
                 TodayCards.NIGHT -> NightTile(ui, today, now, readiness, onOpenSleep, half)
-                TodayCards.DAY -> DayCard(ui.activity)
                 TodayCards.WORKOUT -> LastWorkoutCard(ui, miles, onOpenActivities, half)
                 TodayCards.TIDE -> tide?.invoke()
                 TodayCards.TRENDS -> if (hasDays) Column(verticalArrangement = Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.gap)) {
@@ -346,7 +345,7 @@ fun TodayContent(
                     })
                     StepsTrendCard(ui.days, today, range.days) { onOpenDetail(Measure.STEPS) }
                     HeartTrendCard(ui.days, today, range.days, ui.hrRanges) { onOpenDetail(if (it == HeartTrend.CARDIO_LOAD) Measure.CARDIO else Measure.HEART) }
-                    ActivityTrendCard(ui.activity, ui.days, today, range.days) { onOpenDetail(Measure.ACTIVITY) }
+                    MeasureTrendCard(Measure.ACTIVITY, ui.days, emptyList(), today, range.days, TrendCardIds.ACTIVITY, onOpen = { onOpenDetail(Measure.ACTIVITY) })
                     EnergyTrendCard(ui.days, today, range.days, ui.dayline) { onOpenDetail(Measure.ENERGY) }
                     // Distance: a row to its history, so the trends stay short.
                     TrendLinksCard(listOf(Measure.DISTANCE), ui.days, emptyList(), today, range.days, onOpenDetail)

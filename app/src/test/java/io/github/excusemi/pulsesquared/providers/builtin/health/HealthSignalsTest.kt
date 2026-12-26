@@ -90,6 +90,14 @@ class HealthSignalsTest {
         assertEquals("taken off (no heart rate since 14:30)", r.decisions.single().why)
     }
 
+    @Test fun aHeartRateTheWatchStoppedByItselfIsNoTakenOff() {
+        // As above, but the watch measures in activities and at night only: the same end at 14:30 is a workout's.
+        val hr = (0..45).map { HrSample(at(13) + it * 120_000L, 90, 75) }
+        val set = io.github.excusemi.pulsesquared.autolight.HrMeasuring("activities", 0, io.github.excusemi.pulsesquared.utils.NightGuard.Span(23 * 60, 8 * 60), utc)
+        val r = HealthSignals.check(snap(hours = stillHours, hr = hr).copy(measuring = set), HealthState())
+        assertEquals(listOf(HealthSignalKind.STILL), kinds(r))
+    }
+
     @Test fun stillNotAtNightAsleepOrWithoutData() {
         val night = at(23, 10)
         val nightHours = listOf(HourSteps(at(21), 0), HourSteps(at(22), 0))

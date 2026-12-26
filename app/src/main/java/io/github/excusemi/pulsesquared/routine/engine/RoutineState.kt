@@ -44,6 +44,7 @@ interface RoutineState {
 
     /** A MOMENT trigger's last published feed, as JSON (the planner reads it again when a routine changes). */
     fun putFeed(trigger: String, json: String)
+    fun removeFeed(trigger: String)
     fun feed(trigger: String): String?
     fun feeds(): Map<String, String>
 
@@ -93,6 +94,7 @@ class MemoryRoutineState : RoutineState {
         messages.replaceAll { if (it.key == key && it.watch == watch && it.outcome == from) it.copy(outcome = outcome, id = id) else it }
     }
     @Synchronized override fun putFeed(trigger: String, json: String) { feeds[trigger] = json }
+    @Synchronized override fun removeFeed(trigger: String) { feeds.remove(trigger) }
     @Synchronized override fun feed(trigger: String) = feeds[trigger]
     @Synchronized override fun feeds(): Map<String, String> = HashMap(feeds)
     @Synchronized override fun putValue(key: String, json: String?) { if (json == null) kv.remove(key) else kv[key] = json }

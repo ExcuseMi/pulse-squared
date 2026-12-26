@@ -20,11 +20,12 @@ import io.github.excusemi.pulsesquared.ui.sleep.NightValuesTrendCard
 import io.github.excusemi.pulsesquared.ui.sleep.SleepCompareCard
 import io.github.excusemi.pulsesquared.ui.sleep.SleepScoreTrendCard
 import io.github.excusemi.pulsesquared.ui.stats.SleepRhythmCard
-import io.github.excusemi.pulsesquared.ui.today.ActivityTrendCard
 import io.github.excusemi.pulsesquared.ui.today.DistanceTrendCard
 import io.github.excusemi.pulsesquared.ui.today.EnergyTrendCard
 import io.github.excusemi.pulsesquared.ui.today.HeartTrendCard
+import io.github.excusemi.pulsesquared.ui.today.MeasureTrendCard
 import io.github.excusemi.pulsesquared.ui.today.StepsTrendCard
+import io.github.excusemi.pulsesquared.ui.today.TrendCardIds
 import io.github.excusemi.pulsesquared.ui.today.TrendLinksCard
 import java.time.LocalDate
 import org.junit.Test
@@ -58,12 +59,12 @@ class DataChartsScreenshotTest : ScreenshotTest() {
     private val todayBefore = page {
         StepsTrendCard(days, today, 7) {}
         HeartTrendCard(days, today, 7) {}
-        ActivityTrendCard(null, days, today, 7) {}
+        MeasureTrendCard(Measure.ACTIVITY, days, emptyList(), today, 7, TrendCardIds.ACTIVITY, onOpen = {})
     }
     private val todayAfter = page {
         StepsTrendCard(days, today, 7) {}
         HeartTrendCard(days, today, 7) {}
-        ActivityTrendCard(null, days, today, 7) {}
+        MeasureTrendCard(Measure.ACTIVITY, days, emptyList(), today, 7, TrendCardIds.ACTIVITY, onOpen = {})
         EnergyTrendCard(days, today, 7) {}
         TrendLinksCard(listOf(Measure.DISTANCE), days, emptyList(), today, 7) {}
     }

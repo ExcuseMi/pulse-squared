@@ -310,7 +310,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val TITLE = "title"
         const val TEXT = "text"
         const val PATTERN = "pattern"
-        /** The forward step's "Show the app name": a chat's first line starts with its app. */
+        /** The forward step's "Show the app name": a chat's or email's first line starts with its app. */
         const val APP_NAME = "app_name"
         const val NORMAL = "normal"
         const val URGENT_PATTERN = "urgent"

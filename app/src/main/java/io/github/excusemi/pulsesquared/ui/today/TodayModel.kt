@@ -57,8 +57,6 @@ data class TodayUi(
     val stored: Boolean = true,
     /** The watch is connected and can answer a read. */
     val connected: Boolean = true,
-    /** Today's active time by the watch's categories ([DayActivity]); null when nothing was measured today. */
-    val activity: DayActivity? = null,
     /** Today hour by hour: the steps and heart rate charts of their cards ([DayTimelineModel]); null when there is nothing to draw. */
     val dayline: DayTimeline? = null,
     /** Per day (ISO date), the lowest to highest trusted heart rate of the stored samples, for the heart rate trend. */
@@ -195,9 +193,6 @@ object TodayModel {
             hours = hours,
             stored = storageRead,
             connected = connected,
-            // The live read where it is of today, else today's stored row.
-            activity = h?.activity?.let(DayActivity::of)
-                ?: days.firstOrNull { it.date == now.toLocalDate().toString() }?.let(DayActivity::of),
             dayline = DayTimelineModel.of(now.toLocalDate(), now, data.hourlyByHour, data.timestamp?.toLocalDate(), hours, slots, nights,
                 // Today's step reminders: the stored ones and those of a read of today.
                 reminders = (DayTimelineModel.reminders(days.firstOrNull { it.date == now.toLocalDate().toString() }?.stepReminders) +

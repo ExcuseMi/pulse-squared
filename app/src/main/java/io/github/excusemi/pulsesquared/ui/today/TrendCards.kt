@@ -1,19 +1,12 @@
 package io.github.excusemi.pulsesquared.ui.today
 
-import androidx.compose.foundation.background
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,7 +44,7 @@ import java.time.LocalDate
 
 /*
  * The charts under Trends on Today, all over the one Week/Month choice of the section: steps per day with the period's
- * average on the chart, the heart rate per day (or the cardio load), and the active time per day by category.
+ * average on the chart, and the heart rate per day (or the cardio load).
  */
 
 /** The mean of the values that are there, rounded; null when none is. */
@@ -165,34 +157,6 @@ fun HeartTrendCard(
                 grid = grid, gapColor = grid, height = 130.dp, marks = listOfNotNull(mark),
             )
         }
-    }
-}
-
-/** The active time per day as stacked bars of the watch's categories ([ActiveBars]); nothing while no day of the period has any. */
-@Composable
-fun ActivityTrendCard(activity: DayActivity?, days: List<DayRow>, today: LocalDate, n: Int, onOpen: (() -> Unit)? = null) {
-    val c = DayCompare.of(days, today, n, activity)
-    if (c.days.none { (it?.activeSeconds ?: 0) > 0 }) return
-    val locale = LocalConfiguration.current.locales[0]
-    val perDay = c.dates.zip(c.days).filter { it.second != null }.map { (d, a) ->
-        "${d.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH)).let(io.github.excusemi.pulsesquared.i18n.DateText::noDots)} ${dayDuration(a!!.activeSeconds)}"
-    }
-    val barsDescription = stringResource(R.string.today_day_per_day) + ": " + perDay.joinToString(", ")
-    SwCard(Modifier.testTag("today-trend-activity"), onClick = onOpen) {
-        SectionLabel(stringResource(R.string.today_day_per_day), action = onOpen?.let { { OpenHint() } })
-        ActiveBars(c, today, Modifier.fillMaxWidth().height(128.dp).testTag("today-day-bars").semantics { contentDescription = barsDescription })
-        // The parts in the bars, in their order.
-        val inBars = BAR_ORDER.filter { p -> c.days.any { (it?.seconds?.get(p) ?: 0) > 0 } }
-        FlowRow(Modifier.testTag("today-day-bar-legend"), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            inBars.forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(partColor(p)))
-                    Spacer(Modifier.width(6.dp))
-                    Text(partName(p), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        Text(stringResource(R.string.today_day_by_watch), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

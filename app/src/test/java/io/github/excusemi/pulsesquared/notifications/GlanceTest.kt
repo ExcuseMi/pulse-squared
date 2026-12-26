@@ -104,6 +104,18 @@ class GlanceTest {
         assertEquals("Chatty: Anna", Glance.phone(phone(NotificationType.GENERIC, "Chatty", "Anna", "Hi"), anna, own, appName = true).app)
     }
 
+    @Test fun anEmailStartsWithItsAppWhenAsked() {
+        val mail = phone(NotificationType.EMAIL_SMS, "FairEmail", "Anna", "Re: Dinner at 7?")
+        val who = Who("Anna", false, null, "", named = false)
+        val off = Glance.phone(mail, who, own)
+        assertEquals("Anna", off.app)
+        // Only the first line differs.
+        assertEquals(off.copy(app = "FairEmail: Anna"), Glance.phone(mail, who, own, appName = true))
+        // One without a sender shows its app already.
+        val bare = phone(NotificationType.EMAIL_SMS, "FairEmail", "", "3 new emails")
+        assertEquals(Glance.phone(bare, null, own), Glance.phone(bare, null, own, appName = true))
+    }
+
     @Test fun theAppNameIsNotSaidTwice() {
         fun line1(app: String, title: String) = Glance.phone(phone(NotificationType.MESSAGE, app, title, "Hi"), Who(title, false, null, "", named = true), own, appName = true).app
         assertEquals("Signal news", line1("Signal", "Signal news"))
@@ -113,9 +125,9 @@ class GlanceTest {
         assertEquals("Signal", Glance.phone(phone(NotificationType.MESSAGE, "Signal", "", "Hi"), null, own, appName = true).app)
     }
 
-    @Test fun callsMailEventsAndAppsThatNameNoOneKeepTheirFormWithTheAppName() {
+    @Test fun callsEventsAndAppsThatNameNoOneKeepTheirFormWithTheAppName() {
         val anna = Who("Anna", false, null, "", named = true)
-        for (t in listOf(NotificationType.PHONE_CALL, NotificationType.PHONE_CALL_URGENT, NotificationType.EMAIL, NotificationType.EMAIL_SMS, NotificationType.CALENDAR)) {
+        for (t in listOf(NotificationType.PHONE_CALL, NotificationType.PHONE_CALL_URGENT, NotificationType.EMAIL, NotificationType.CALENDAR)) {
             val n = phone(t, "Example", "Anna", "Hello there")
             assertEquals("$t", Glance.phone(n, anna, own), Glance.phone(n, anna, own, appName = true))
         }

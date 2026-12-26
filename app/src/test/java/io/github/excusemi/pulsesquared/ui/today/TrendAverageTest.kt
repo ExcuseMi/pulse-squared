@@ -32,8 +32,8 @@ class TrendAverageTest {
 
     // Made-up values: 1,000 to 7,000 steps on the 7 days before today, 100 so far today.
     private val days = (1..7).map { b ->
-        DayRow(today.minusDays(b.toLong()).toString(), steps = b * 1000, kcal = 2000 + b * 100, distanceM = b * 1000, walkSec = b * 600)
-    } + DayRow(today.toString(), steps = 100, kcal = 300, distanceM = 50, walkSec = 60)
+        DayRow(today.minusDays(b.toLong()).toString(), steps = b * 1000, kcal = 2000 + b * 100, distanceM = b * 1000, activeMin = b * 10)
+    } + DayRow(today.toString(), steps = 100, kcal = 300, distanceM = 50, activeMin = 1)
 
     @Test fun counterAveragesLeaveTodayOut() {
         val stats = Trends.days(days, today, 7) { it.steps }.now!!.average
@@ -85,7 +85,7 @@ class TrendAverageTest {
     }
 
     // The first day: only today has a value.
-    private val firstDay = listOf(DayRow(today.toString(), steps = 1200, kcal = 300, distanceM = 50, walkSec = 60))
+    private val firstDay = listOf(DayRow(today.toString(), steps = 1200, kcal = 300, distanceM = 50, activeMin = 1))
 
     @Test fun onlyTodaySaysTodayNotNoData() {
         val t = MeasureTrend.of(Measure.STEPS, firstDay, emptyList(), today, 7, DisplayUnits())

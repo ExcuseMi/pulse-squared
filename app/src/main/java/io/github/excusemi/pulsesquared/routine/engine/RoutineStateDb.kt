@@ -116,6 +116,8 @@ class RoutineStateDb(context: Context, name: String? = NAME) : SQLiteOpenHelper(
         writableDatabase.insertWithOnConflict("feed", null, ContentValues().apply { put("trig", trigger); put("json", json) }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    override fun removeFeed(trigger: String) { writableDatabase.delete("feed", "trig = ?", arrayOf(trigger)) }
+
     override fun feed(trigger: String): String? =
         readableDatabase.query("feed", arrayOf("json"), "trig = ?", arrayOf(trigger), null, null, null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 

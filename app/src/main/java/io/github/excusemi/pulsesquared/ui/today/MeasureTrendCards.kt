@@ -42,7 +42,7 @@ import java.time.LocalDate
 
 /*
  * Cards of one measure over the days (or nights) of the Week/Month choice, each self-contained under a stable id
- * ([TrendCardIds]) so a screen can place it where it fits: energy and distance per day, the sleep score
+ * ([TrendCardIds]) so a screen can place it where it fits: active time, energy and distance per day, the sleep score
  * and the night's values per night. A tap opens the measure's history ([io.github.excusemi.pulsesquared.ui.detail.MeasureDetailScreen]).
  */
 
@@ -50,6 +50,7 @@ import java.time.LocalDate
 object TrendCardIds {
     const val ENERGY = "today-trend-energy"
     const val DISTANCE = "today-trend-distance"
+    const val ACTIVITY = "today-trend-activity"
     const val LINKS = "today-trend-links"
     const val SLEEP_SCORE = "sleep-score-trend"
     const val NIGHT_VALUES = "sleep-night-values"

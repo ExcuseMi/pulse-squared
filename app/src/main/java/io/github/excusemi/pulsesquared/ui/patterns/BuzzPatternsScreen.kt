@@ -46,7 +46,7 @@ class PatternActions(
     /** "Vibrate only during Do Not Disturb". */
     val vibrateOnly: Boolean = false,
     val setVibrateOnly: (Boolean) -> Unit = {},
-    /** "Show the app name": a chat's first line on the watch starts with its app. */
+    /** "Show the app name": a chat's or email's first line on the watch starts with its app. */
 )
 
 /**

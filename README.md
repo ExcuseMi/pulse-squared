@@ -14,6 +14,8 @@ requests. Found a bug? Report it in
 all day, like the H5600 family, and it will stay that way. Donations on [Ko-fi](https://ko-fi.com/excusemi) go toward
 more watches of that kind, so the app can be tested on them. A donation doesn't come with support or feature requests.
 
+The pictures use made-up data.
+
 | Today | Trends | Heart rate |
 |---|---|---|
 | <img src="docs/screenshots/today.png" width="260"> | <img src="docs/gallery/main_today_trends.png" width="260"> | <img src="docs/gallery/detail_heart.png" width="260"> |
@@ -49,8 +51,8 @@ more watches of that kind, so the app can be tested on them. A donation doesn't 
 More: [features](docs/FEATURES.md), [screens](docs/gallery/README.md).
 
 ## Install
-Step by step, with what to do when Android blocks the install: [install guide](docs/INSTALL.md)
-([Nederlands](docs/INSTALL.nl.md)). Needs Android 8 or newer and a phone with Bluetooth LE, an accelerometer and a
+Step by step, with what to do when Android blocks the install: [install guide](docs/INSTALL.md).
+Needs Android 8 or newer and a phone with Bluetooth LE, an accelerometer and a
 proximity sensor.
 
 - Recommended: [Obtainium](https://obtainium.imranr.dev/); the guide has a one-tap link. It installs and updates.

@@ -347,6 +347,9 @@ class AwakeCheckTest {
             CheckLog.line(asked.state, again.state, WakeEvent.Tick, min(9), clock))
         assertEquals("Wake-up: stopped again, the awake check goes on until 08:02",
             CheckLog.line(again.state, m.proof(again, sum.submit(42), min(10)).wake.state, WakeEvent.Proof(sum), min(10), clock))
+        // Stopped after the hour's end: nothing goes on, the check is over.
+        assertEquals("Wake-up: stopped again, the awake check is over (it went on until 08:02)",
+            CheckLog.line(again.state, m.proof(again, sum.submit(42), min(63)).wake.state, WakeEvent.Proof(sum), min(63), clock))
         assertEquals("Wake-up: awake check ended at 08:02, up since 07:02",
             CheckLog.line(c.state, WakeState.Idle, WakeEvent.Tick, min(62), clock))
         // A walk's signs, one each 20 s, are not logged one by one.

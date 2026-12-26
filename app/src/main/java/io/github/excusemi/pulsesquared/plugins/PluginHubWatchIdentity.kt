@@ -81,6 +81,8 @@ internal fun PluginHub.joined(from: WatchId, to: WatchId) {
     runCatching { io.github.excusemi.pulsesquared.watch.PerWatch.mergeInto(kv, from.key, to.key) }
         .onSuccess { n -> if (n > 0) AppLog.log(LogSource.App, "Watch paired again: $n feature values written under ${from.key} joined ${to.key}") }
         .onFailure { AppLog.failure(LogSource.App, "Watch paired again: the feature values of ${from.key} did not join ${to.key}", it) }
+    // After the values: a hold that ends here sends the waiting changes, which joined just now.
+    io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.joined(from.key, to.key)
     WatchFacts.info(from.key, paired = false)
     runtime.dispatch(WatchEvent.WatchRePaired(from, to))
 }
@@ -126,6 +128,7 @@ internal fun PluginHub.readySession(watchAddress: String, watchName: String, cau
     post {
         val w = WatchId(settle(address, name))
         PairedWatchList.seen(kv, w.key)
+        runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.watchKnown(context) }
         runCatching { watchStore.put(w.key, KEY_CAPS, Capabilities.names(caps)) }
         WatchFacts.info(w.key, paired = true, name = name, capabilities = caps.map { it.name }, model = modelOf(w.key, name))
         scheduler.onConnected(w)

@@ -51,7 +51,7 @@ class Fix40TodayLayoutScreenshotTest : ScreenshotTest() {
 
     /** Night and workout half wide, side by side; the trends hidden. */
     private val paired = TodayCards.complete(null, all).let { l ->
-        TodayCards.hide(TodayCards.toggleWidth(TodayCards.toggleWidth(l, TodayCards.NIGHT, fullOnly), TodayCards.WORKOUT, fullOnly), TodayCards.DAY)
+        TodayCards.toggleWidth(TodayCards.toggleWidth(l, TodayCards.NIGHT, fullOnly), TodayCards.WORKOUT, fullOnly)
     }
 
     @androidx.compose.runtime.Composable
@@ -85,7 +85,7 @@ class Fix40TodayLayoutScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag("today-hide:$weatherId").performScrollTo().performClick()
         composeRule.onNodeWithTag("today-add:$weatherId").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("today-full-only:steps").assertIsDisplayed()
-        composeRule.onNodeWithTag("today-hide:day").performScrollTo().performClick()
+        composeRule.onNodeWithTag("today-hide:table").performScrollTo().performClick()
         composeRule.onNodeWithTag("today-down:steps").performClick()
         composeRule.onNode(hasText(str(R.string.today_edit_half)) and hasAnyAncestor(hasTestTag("today-width:night")), useUnmergedTree = true)
             .performScrollTo().performClick()
@@ -94,11 +94,11 @@ class Fix40TodayLayoutScreenshotTest : ScreenshotTest() {
         val l = saved!!
         val shown = TodayCards.shown(l, all).map { it.id }
         assertEquals(listOf(TodayCards.HEART, TodayCards.STEPS), shown.take(2))
-        assertTrue(TodayCards.DAY !in shown)
+        assertTrue(TodayCards.TABLE !in shown)
         assertEquals(TodayCards.plugin("weather", null, "now"), shown.last())
         composeRule.onNodeWithTag("today-edit-done").performScrollTo().performClick()
         composeRule.onNodeWithTag("today-plugin:now").performScrollTo().assertIsDisplayed()
-        assertTrue(composeRule.onAllNodesWithTag("today-day").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("today-more").fetchSemanticsNodes().isEmpty())
         // Reset: back to the standard layout.
         composeRule.onNodeWithTag("today-edit").performScrollTo().performClick()
         composeRule.onNodeWithTag("today-edit-reset").performScrollTo().performClick()

@@ -58,11 +58,7 @@ import io.github.excusemi.pulsesquared.ui.health.history.ChartSeries
 import io.github.excusemi.pulsesquared.ui.health.history.HistoryChart
 import io.github.excusemi.pulsesquared.ui.health.history.HistoryViewModel
 import io.github.excusemi.pulsesquared.ui.recent.recentWords
-import io.github.excusemi.pulsesquared.ui.today.ActiveBars
-import io.github.excusemi.pulsesquared.ui.today.DayActivity
-import io.github.excusemi.pulsesquared.ui.today.DayCompare
 import io.github.excusemi.pulsesquared.ui.today.TodayModel
-import io.github.excusemi.pulsesquared.ui.today.dayDuration
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -149,10 +145,6 @@ fun MeasureDetailContent(
             val labels = ChartLabels.days(period.to, n, locale, every = DetailModel.labelEvery(n))
             val grid = MaterialTheme.colorScheme.outline
             when (measure) {
-                Measure.ACTIVITY -> {
-                    val c = DayCompare.of(days, period.to, n, null)
-                    ActiveBars(c, period.to, Modifier.fillMaxWidth().height(220.dp), realToday = today)
-                }
                 Measure.HEART -> {
                     // Each day's lowest to highest (trusted samples) behind the resting heart rate.
                     val (low, high) = io.github.excusemi.pulsesquared.ui.today.heartBand(hrRanges, period.to, n)

@@ -46,7 +46,6 @@ class MainScreensScreenshotTest : ScreenshotTest() {
 
     private val slots = DemoMonth.slots
     private val days = DemoMonth.days.take(30)
-    private val dayActivity = io.github.excusemi.pulsesquared.ui.today.DayActivity.of(DemoMonth.todayRow)
     private val nights = DemoMonth.nights.take(29)
     private val workouts = DemoMonth.workouts
     private val ha = Actor.plugin("home_assistant", "Home Assistant", null)
@@ -77,12 +76,9 @@ class MainScreensScreenshotTest : ScreenshotTest() {
         TodayUi(
             steps = d.steps, goal = 8000, distanceKm = d.distanceM!! / 1000f, kcal = d.kcal, activeMin = d.activeMin, hrNow = slots.last().bpm, hrRest = d.hrRest,
             hrMin = slots.minOf { it.bpm }, hrMax = slots.maxOf { it.bpm }, slots = slots, battery = 83, lastNight = nights.first(), lastWorkout = workouts.first().workout,
-            days = days, activity = dayActivity, hours = hourRows, dayline = dayline,
+            days = days, hours = hourRows, dayline = dayline,
         )
     }
-    // The steps card's active time is the watch's too: the same as the day's.
-    private val todayDayUi = todayUi
-    private val toDay = { composeRule.onNodeWithTag("today-day").performScrollTo(); Unit }
     // The trends at the bottom of Today: steps with the average line, heart, and the active time per day.
     private val toCompare = {
         composeRule.onNodeWithTag("today-trend-activity").performScrollTo()
@@ -108,14 +104,10 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     @Test fun todayMoreLight() = snap("main_today_more", false, before = toMore) { TodayContent(todayUi, today = today) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayHolidayDutch() = snap("main_today_holiday_nl", false) { TodayContent(todayUi, today = today, alarm = holidayAlarm) }
     @Test fun todayNoAlarmLight() = snap("main_today_no_alarm", false) { TodayContent(todayUi, today = today, alarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(null, today = today)) }
-    @Test fun todayDayLight() = snap("main_today_day", false, before = toDay) { TodayContent(todayDayUi, today = today) }
-    @Test fun todayDayDark() = snap("main_today_day", true, before = toDay) { TodayContent(todayDayUi, today = today) }
-    @Test fun todayTrendsLight() = snap("main_today_trends", false, before = toCompare) { TodayContent(todayDayUi, today = today) }
-    @Test fun todayTrendsDark() = snap("main_today_trends", true, before = toCompare) { TodayContent(todayDayUi, today = today) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayDayDutchNarrow() = snap("main_today_day_nl_360", false, before = toDay) { TodayContent(todayDayUi, today = today) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayDayDutchNarrowDark() = snap("main_today_day_nl_360", true, before = toDay) { TodayContent(todayDayUi, today = today) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayTrendsDutchNarrow() = snap("main_today_trends_nl_360", true, before = toCompare) { TodayContent(todayDayUi, today = today) }
-    @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayTrendsLarge() = snap("main_today_trends_large", false, before = toCompare) { TodayContent(todayDayUi, today = today) }
+    @Test fun todayTrendsLight() = snap("main_today_trends", false, before = toCompare) { TodayContent(todayUi, today = today) }
+    @Test fun todayTrendsDark() = snap("main_today_trends", true, before = toCompare) { TodayContent(todayUi, today = today) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayTrendsDutchNarrow() = snap("main_today_trends_nl_360", true, before = toCompare) { TodayContent(todayUi, today = today) }
+    @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayTrendsLarge() = snap("main_today_trends_large", false, before = toCompare) { TodayContent(todayUi, today = today) }
     // The cards' four states: fresh; fresh and read again (only a thin line, values in the normal ink); stale and read
     // (the line and the stale ink); stale after a read that failed (the stale ink, no line).
     private val todayReadingUi = todayUi.copy(refreshing = true, readingLifeLog = true)

@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import io.github.excusemi.pulsesquared.events.ContextState
+import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.events.Event
+import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.plugin.api.EventContext
 import io.github.excusemi.pulsesquared.plugin.api.EventQuery
 import io.github.excusemi.pulsesquared.plugin.api.EventRecord
@@ -27,6 +29,8 @@ class PluginEventFeed(
     /** The context now, and at an earlier version (null when it is not kept). */
     private val contextNow: () -> ContextState,
     private val contextAt: (Long) -> ContextState?,
+    /** What the plugins follow changed ([wants]). */
+    private val changed: () -> Unit = {},
     /** Puts an event in the plugin's own queue. */
     private val deliver: (pluginId: String, event: WatchEvent) -> Unit,
 ) {
@@ -45,12 +49,18 @@ class PluginEventFeed(
 
     /** [query] replaces the plugin's subscription (null ends it); the context follows at once. */
     fun subscribe(pluginId: String, query: EventQuery?) {
-        if (query == null) { subs.remove(pluginId); return }
-        subs[pluginId] = Sub(query, events().take(IN_FLIGHT).mapTo(HashSet()) { it.id })
+        if (query == null) return unsubscribe(pluginId)
+        val before = subs.put(pluginId, Sub(query, events().take(IN_FLIGHT).mapTo(HashSet()) { it.id }))
         replay(pluginId)
+        if (before?.query?.kinds != query.kinds || before.query.families != query.families) changed()
     }
 
-    fun unsubscribe(pluginId: String) { subs.remove(pluginId) }
+    fun unsubscribe(pluginId: String) { if (subs.remove(pluginId) != null) changed() }
+
+    /** Whether a plugin follows the events of [kind] now: what makes them is then worked out with no routine on too. */
+    fun wants(kind: EventKind): Boolean = subs.values.any { s ->
+        (s.query.kinds.isEmpty() || kind in s.query.kinds) && (s.query.families.isEmpty() || kind.family in s.query.families)
+    }
 
     fun subscribed(pluginId: String): Boolean = subs.containsKey(pluginId)
 
@@ -90,8 +100,12 @@ class PluginEventFeed(
         }
     }
 
-    private companion object {
+    companion object {
+        /** [wants] of the app's plugins; false while they are not there. */
+        fun wanted(context: android.content.Context, kind: EventKind): Boolean =
+            runCatching { context.applicationContext.appEntry().pluginHub().eventFeed.wants(kind) }.getOrDefault(false)
+
         /** More than the live events a collector can be behind ([io.github.excusemi.pulsesquared.events.Events.LIVE_BUFFER]) plus the one it is on. */
-        const val IN_FLIGHT = io.github.excusemi.pulsesquared.events.Events.LIVE_BUFFER + 1
+        private const val IN_FLIGHT = io.github.excusemi.pulsesquared.events.Events.LIVE_BUFFER + 1
     }
 }

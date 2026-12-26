@@ -1,7 +1,5 @@
 # Install Pulse Squared
 
-Nederlands: [INSTALL.nl.md](INSTALL.nl.md)
-
 Pulse Squared is not in Google Play. You install it from this project's
 [GitHub releases](https://github.com/ExcuseMi/pulse-squared/releases). Needs Android 8 or newer and a DW-H5600,
 GBX-H5600 or GM-H5600.

@@ -1,6 +1,6 @@
 # Pulse Squared gallery
 
-Screens of the app from the screenshot tests (test data, light mode).
+Screens of the app from the screenshot tests, in light mode. The data in the pictures is made up.
 
 ## Today
 

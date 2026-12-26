@@ -6,7 +6,7 @@ An Android app that reads health data from your watch, sets it up, and changes i
 Not affiliated with Casio.
 
 Tabs: Today, Workouts, Sleep, Routines, Watch. Search in the top bar of every tab; several watches at once, each with
-its own data and settings. Screens: [docs/gallery](gallery/README.md).
+its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictures use made-up data.
 
 ## Today
 <img src="gallery/main_today.png" alt="Today" width="260">
@@ -106,8 +106,8 @@ messages, new email, messages from a plugin; plugins can add their own.
   the number. Without it, or when the phone does not say so in time, the call comes from the phone app's notification.
   Calls of chat apps are notifications of their app. An idea for it is in Ideas, off as every idea.
 - The Watch tab has App notifications and Phone calls as fixed rows: what of them reaches the watch now, and their routines.
-- "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's first line on the watch starts with its app,
-  "Signal: Anna". Calls, mail and calendar events stay as they are.
+- "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's or email's first line on the watch starts with its app,
+  "Signal: Anna". Calls and calendar events stay as they are.
 - Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.

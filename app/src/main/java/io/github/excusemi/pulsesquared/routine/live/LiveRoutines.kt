@@ -25,6 +25,7 @@ import io.github.excusemi.pulsesquared.routine.engine.Moment
 import io.github.excusemi.pulsesquared.routine.engine.Occurrence
 import io.github.excusemi.pulsesquared.routine.engine.RoutineEngine
 import io.github.excusemi.pulsesquared.routine.engine.RoutineEnv
+import io.github.excusemi.pulsesquared.routine.engine.RoutineState
 import io.github.excusemi.pulsesquared.routine.engine.StepContext
 import io.github.excusemi.pulsesquared.routine.engine.StepOutcome
 import io.github.excusemi.pulsesquared.routine.model.Call
@@ -40,8 +41,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 
@@ -81,29 +84,25 @@ object LiveRoutines {
             settings = { c.appEntry().pluginHub().settingCatalog(io.github.excusemi.pulsesquared.plugin.api.WatchId(Events.currentWatch())) },
             patterns = { io.github.excusemi.pulsesquared.ui.patterns.PatternText.choices(io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c),
                 io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(c).all()) }))
-        val db = io.github.excusemi.pulsesquared.routine.engine.RoutineStateDb(c)
+        val db = openState(c)
         FactValues.attach(db)
         AppRefs.Options.attach(db)
         engineRef = RoutineEngine(Env(c).also { envRef = it }, db)
         scope.launch { for ((why, block) in calls) runCatching { block() }.onFailure { AppLog.failure(LogSource.App, "Routines: $why not taken", it) } }
-        scope.launch { ProviderRegistry.app.all.drop(1).collect { built = null; replan("providers") } }
+        if (anyOn(c)) listen(c)
         scope.launch {
-            RoutineStore.of(c).all.drop(1).collect {
+            var start = true
+            // The first one is the app's start.
+            RoutineStore.of(c).all.collect {
                 // A save (in the editor too): one left unfinished between steps is not recorded broken.
-                publishTimes(c, edit = true)
-                replan("routines", edit = true)
-                // What the routines use is worked out only while one that is on needs it.
-                io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
-                RoutineWorker.update(c)
+                runCatching { follow(c, start) }.onFailure { AppLog.failure(LogSource.App, "Routines: plan (routines) failed", it) }
+                if (!start) {
+                    // What the routines use is worked out only while one that is on needs it.
+                    io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
+                    RoutineWorker.update(c)
+                }
+                start = false
             }
-        }
-        scope.inOrder(Events.live.onSubscription { listening.complete(Unit) }, keep = { it.kind in KINDS || it.kind in RECHECK }) { e ->
-            runCatching { onEvent(c, e) }.onFailure { AppLog.failure(LogSource.App, "Routines: ${e.kind.name} not followed", it) }
-        }
-        scope.launch {
-            publishCalendar(c)
-            publishTimes(c)
-            engineRef?.replan()
         }
         // The plugins' providers are registered once the hub started them: the routines on them are judged then.
         scope.launch { runCatching { awaitProviders(c, Long.MAX_VALUE) } }
@@ -114,13 +113,76 @@ object LiveRoutines {
         }
     }
 
-    /** Completed once the engine listens to the app's events: a trigger fired before then would be lost. */
-    private val listening = kotlinx.coroutines.CompletableDeferred<Unit>()
+    /** Whether a routine is on ([trigger]: one that starts on it). */
+    private fun anyOn(c: Context, trigger: String? = null): Boolean =
+        RoutineStore.of(c).all.value.any { it.on && (trigger == null || it.trigger.key == trigger) }
 
-    /** Installs the routines and waits up to [waitMs] for them to listen to the events; true once they do. */
+    /** The triggers whose feed the app gives now; at the start any may be left from before. */
+    private val fed = HashSet<String>()
+
+    /** The routines changed, or the app started ([start]): the events, the feeds and the plan as those that are on need them. */
+    private suspend fun follow(c: Context, start: Boolean) {
+        if (anyOn(c)) listen(c)
+        // A calendar feed once, when a routine first needs it: after that at each change of the calendars.
+        if (!anyOn(c, B.CAL_EVENT)) { if (fed.remove(B.CAL_EVENT) || start) engineRef?.forgetFeed(B.CAL_EVENT) }
+        else if (fed.add(B.CAL_EVENT)) publishCalendar(c, edit = !start)
+        if (!anyOn(c, B.TIME_AT)) { if (fed.remove(B.TIME_AT) || start) engineRef?.forgetFeed(B.TIME_AT) }
+        else { fed += B.TIME_AT; publishTimes(c, edit = !start) }
+        engineRef?.replan(edit = !start)
+        rest(c)
+    }
+
+    private var events: Job? = null
+
+    /** Follows the app's events and the providers, while a routine is on. */
+    @Synchronized
+    private fun listen(c: Context) {
+        if (events?.isActive == true) return
+        val known = ProviderRegistry.app.all.value
+        events = RoutineWork.track("routine events", scope.launch {
+            launch { ProviderRegistry.app.all.dropWhile { it === known }.collect { built = null; replan("providers") } }
+            inOrder(Events.live.onSubscription { listening.value = true }, keep = { it.kind in KINDS || it.kind in RECHECK }) { e ->
+                runCatching { onEvent(c, e) }.onFailure { AppLog.failure(LogSource.App, "Routines: ${e.kind.name} not followed", it) }
+            }
+        })
+    }
+
+    /**
+     * No routine is on and none left a message that waits for its watch: the events are not followed any more. With
+     * such a message they are, also when the app started since.
+     */
+    private suspend fun rest(c: Context) {
+        if ((engineRef ?: return).mayWaitForLink()) return listen(c)
+        synchronized(this) {
+            if (anyOn(c)) return
+            events?.cancel()
+            events = null
+            listening.value = false
+        }
+    }
+
+    /** Whether the engine listens to the app's events: a trigger fired before then would be lost. */
+    private val listening = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Installs the routines and waits up to [waitMs] for them to listen to the events; true once they do, or when none is on. */
     suspend fun awaitListening(context: Context, waitMs: Long): Boolean {
         install(context)
-        return kotlinx.coroutines.withTimeoutOrNull(waitMs) { listening.await() } != null
+        if (!anyOn(context)) return true
+        listen(context.applicationContext)
+        return kotlinx.coroutines.withTimeoutOrNull(waitMs) { listening.first { it } } != null
+    }
+
+    /** Tests: the state the engine keeps. */
+    internal var openState: (Context) -> RoutineState = { io.github.excusemi.pulsesquared.routine.engine.RoutineStateDb(it) }
+
+    /** Tests: as before [install] (the object outlives a test's app). */
+    @Synchronized
+    internal fun resetForTest() {
+        scope.coroutineContext.cancelChildren()
+        engineRef = null; envRef = null; app = null; built = null; events = null; marking = null; timer = null
+        providersReady = false
+        listening.value = false
+        fed.clear()
     }
 
     /** The providers count as ready: marked ([awaitProviders]), or the start's grace is over. The engine's readiness. */
@@ -147,6 +209,8 @@ object LiveRoutines {
                         built = null
                         providersReady = true
                     }
+                    // The plugins' triggers are known now: which routines need the 15-minute job may differ.
+                    RoutineWorker.update(c)
                 }.onFailure { AppLog.failure(LogSource.App, "Routines: plan (providers ready) failed", it) }
             }.also { marking = it }
         }
@@ -158,7 +222,7 @@ object LiveRoutines {
     suspend fun alarm(context: Context) {
         val c = context.applicationContext
         install(c)
-        awaitProviders(c, RECEIVER_WAIT_MS)
+        if (anyOn(c)) awaitProviders(c, RECEIVER_WAIT_MS)
         engineRef?.wake()
     }
 
@@ -193,6 +257,9 @@ object LiveRoutines {
     suspend fun fire(trigger: String, f: Fire) { engineRef?.fire(trigger, f) }
     suspend fun end(trigger: String, key: String) { engineRef?.end(trigger, key) }
 
+    /** Whether something of the phone notification [key] may still be open ([RoutineEngine.mayBeOpen]). */
+    suspend fun mayBeOpen(key: String): Boolean = engineRef?.mayBeOpen(key) == true
+
     /** Fire what is due and recheck what waits (the alarm, the safety net, a fact that changed). */
     fun poke(why: String) { scope.launch { runCatching { engineRef?.wake() }.onFailure { AppLog.failure(LogSource.App, "Routines: wake ($why) failed", it) } } }
 
@@ -202,13 +269,15 @@ object LiveRoutines {
     /** The calendars changed (a link fetched, a plugin published): their events as the calendar trigger's feed. */
     fun calendarsChanged() { val c = app ?: return; scope.launch { publishCalendar(c) } }
 
-    private suspend fun publishCalendar(c: Context) {
+    /** Only for a routine that starts on it. */
+    private suspend fun publishCalendar(c: Context, edit: Boolean = false) {
+        if (!anyOn(c, B.CAL_EVENT)) return
         val cal = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() ?: return
         val now = System.currentTimeMillis()
         // A read that failed publishes nothing: an empty feed took every fired reminder off the watch, and the next
         // read sent them again.
         val events = calendarEvents { cal.events(now - 24 * 3_600_000L, now + BuiltinFeeds.CALENDAR_HORIZON_MS) } ?: return
-        engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()))
+        engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()), edit)
     }
 
     /** The calendars' events, or null when the read failed (logged once per failure). */
@@ -219,6 +288,7 @@ object LiveRoutines {
     }
 
     private suspend fun publishTimes(c: Context, edit: Boolean = false) {
+        if (!anyOn(c, B.TIME_AT)) return
         engineRef?.publish(B.TIME_AT, BuiltinFeeds.times(RoutineStore.of(c).all.value, System.currentTimeMillis(), ZoneId.systemDefault()), edit)
     }
 
@@ -226,6 +296,7 @@ object LiveRoutines {
     suspend fun safetyNet(context: Context, waitMs: Long = 60_000L) {
         val c = context.applicationContext
         install(c)
+        if (!anyOn(c)) return
         awaitProviders(c, waitMs)
         publishCalendar(c)
         publishTimes(c)
@@ -253,9 +324,12 @@ object LiveRoutines {
             values = { LiveTriggers.values(it) })
         f?.let { (trigger, fire) -> engineRef?.fire(trigger, fire) }
         if (e.kind == EventKind.WATCH_CONNECTION_CHANGED && e.fields[RoutineEvents.CONNECTED]?.value == true) e.watch?.takeIf { it.isNotBlank() }?.let { w ->
-            AppSteps.sendQueued(c, w, engineRef?.state ?: return@let)
+            val engine = engineRef?.takeIf { it.mayWaitForLink() } ?: return@let
+            AppSteps.sendQueued(c, w, engine.state)
         }
         if (wakes(e.kind, fired = f != null)) engineRef?.wake()
+        // Followed only for a message a routine left, now off: done once that went out or is over.
+        if (!anyOn(c)) rest(c)
     }
 
     /**
@@ -323,10 +397,10 @@ object LiveRoutines {
             RoutineAlarm.set(c, at)
             timer?.cancel()
             if (at == null) return
-            timer = scope.launch {
+            timer = RoutineWork.track("routine timer", scope.launch {
                 delay((at - System.currentTimeMillis()).coerceIn(0L, 15 * 60_000L))
                 engineRef?.wake()
-            }
+            })
         }
 
         override fun log(line: String) = AppLog.log(LogSource.App, line)

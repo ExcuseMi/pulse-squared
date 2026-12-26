@@ -11,6 +11,7 @@ import io.github.excusemi.pulsesquared.autolight.AutoLightRunner
 import io.github.excusemi.pulsesquared.autolight.Place
 import io.github.excusemi.pulsesquared.tide.TideMode
 import io.github.excusemi.pulsesquared.tide.TidePorts
+import io.github.excusemi.pulsesquared.routine.live.RoutineWork
 import io.github.excusemi.pulsesquared.services.PhonePosition
 import io.github.excusemi.pulsesquared.watchvalues.PhoneLocation
 import io.github.excusemi.pulsesquared.catalog.Capabilities
@@ -49,13 +50,17 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -95,7 +100,7 @@ object AutoFaceRunner {
     /** At the app's start: the job when on, the events, the health reads, the clock and the warning on a JS plugin's page that sets the face too. */
     fun install(context: Context) {
         val app = context.applicationContext
-        AutoFaceWorker.schedule(app, isOn(app))
+        AutoFaceWorker.schedule(app, anyOn(app))
         JsRuntimePlugin.addSettingOwner(SettingOwner { keys ->
             if (keys.any { it in FacePin.KEYS } && isOn(app)) app.getString(R.string.autoface_conflict) else null
         })
@@ -106,10 +111,6 @@ object AutoFaceRunner {
             }
         }
         scope.launch {
-            // The pin taken off by hand: the face for the moment at once (a pin that runs out is seen by the clock).
-            FacePin.until.drop(1).collect { runCatching { pinEnded(app) }.onFailure { Timber.w(it, "Automatic watch face: the end of the pin was not followed") } }
-        }
-        scope.launch {
             // At the start: the state as kept, then what the phone says now (an event lost over the restart).
             runCatching {
                 if (isOn(app)) {
@@ -117,12 +118,45 @@ object AutoFaceRunner {
                     reconcile(app, System.currentTimeMillis())
                 }
             }.onFailure { Timber.w(it, "Automatic watch face: the start was not followed") }
-            while (isActive) {
-                delay(TICK_MS)
-                clock(app)
-            }
+            follow(app)
         }
     }
+
+    /** Whether the face's routine is on for any watch. */
+    private fun anyOn(app: Context): Boolean = isOn(app) || io.github.excusemi.pulsesquared.routines.WhileRunner.watches(app).any { isOn(app, it) }
+
+    private var loop: Job? = null
+
+    /** The minute clock and the pin, while the face's routine is on for a watch. A check that runs when the last goes off is finished. */
+    @Synchronized
+    private fun follow(app: Context) {
+        if (!anyOn(app)) { loop?.cancel(); loop = null; return }
+        if (loop?.isActive == true) return
+        loop = RoutineWork.track("face clock", scope.launch {
+            launch {
+                // The pin taken off by hand: the face for the moment at once (a pin that runs out is seen by the clock).
+                FacePin.until.drop(1).collect {
+                    withContext(NonCancellable) { runCatching { pinEnded(app) }.onFailure { Timber.w(it, "Automatic watch face: the end of the pin was not followed") } }
+                }
+            }
+            while (isActive) {
+                delay(TICK_MS)
+                withContext(NonCancellable) { clock(app) }
+            }
+        })
+    }
+
+    /** As [io.github.excusemi.pulsesquared.routines.WhileRunner.watchKnown], for the face's routine. */
+    fun watchKnown(context: Context) {
+        val app = context.applicationContext
+        val on = anyOn(app)
+        if (on == (loop?.isActive == true)) return
+        AutoFaceWorker.schedule(app, on)
+        follow(app)
+    }
+
+    /** Tests: nothing runs any more. */
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); loop = null }
 
     /** The state in one App log line: at the app's start and once a day. */
     private fun logState(context: Context, why: String) {
@@ -247,7 +281,8 @@ object AutoFaceRunner {
         val st = store(app, watch)
         val on = isOn(app, watch)
         val was = st.routineOn
-        AutoFaceWorker.schedule(app, io.github.excusemi.pulsesquared.routines.WhileRunner.watches(app).any { isOn(app, it) })
+        AutoFaceWorker.schedule(app, anyOn(app))
+        follow(app)
         if (on != was) {
             st.routineOn = on
             AppLog.log(LogSource.App, "Automatic watch face: " + if (on) "on, by the rules: " + ValueRulesEval.describe(rules(app, watch), ::faceName) else "off")

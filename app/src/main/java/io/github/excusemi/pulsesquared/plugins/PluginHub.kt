@@ -146,6 +146,7 @@ class PluginHub @Inject constructor(
         uses = { key -> values.useOf(key) },
         contextNow = { Events.context.value }, contextAt = { v -> Events.contextAt(v) },
         deliver = { id, e -> runtime.offer(id, e) },
+        changed = { io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context) },
     )
 
     /** The person's yes to plugin [id] reading the activity log; a runtime for user plugins needs none (their own pages approve). */

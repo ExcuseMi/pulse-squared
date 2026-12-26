@@ -6,6 +6,7 @@ import io.github.excusemi.pulsesquared.plugin.jsruntime.CalendarInfo
 import io.github.excusemi.pulsesquared.providers.core.ConditionSpec
 import io.github.excusemi.pulsesquared.providers.core.FactStore
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
+import io.github.excusemi.pulsesquared.routine.live.RoutineWork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,25 +70,31 @@ object CalendarFacts {
 
     /**
      * Works the facts out again from the shared calendars, forgets those of calendars no longer shared, and (while the
-     * app runs) does it again when the first one runs out. Reads the calendars: not on the main thread.
+     * app runs) does it again when the first one runs out. Reads the calendars: not on the main thread. [first]: nothing
+     * used them until now ([FactStore.putAll]). False when the calendars are not open yet.
      */
-    fun refresh(context: Context, store: FactStore = FactStore.app) {
-        val cal = CalendarData.shared() ?: return
+    fun refresh(context: Context, store: FactStore = FactStore.app, first: Boolean = false): Boolean {
+        val cal = CalendarData.shared() ?: return false
         val now = System.currentTimeMillis()
         val calendars = runCatching { cal.calendars() }.getOrDefault(emptyList())
         // An event that started up to a day ago may still run; the next ones up to the horizon.
         val events = runCatching { cal.events(now - 24 * 3_600_000L, now + HORIZON_MS) }.getOrDefault(emptyList())
         val facts = all(calendars, events, now)
         rememberNames(calendars)
-        store.putAll(facts, now)
+        store.putAll(facts, now, first)
         store.removeAll(PREFIX, keep = facts.keys)
         val next = facts.values.mapNotNull { it.second }.filter { it > now }.minOrNull()
         synchronized(this) {
             timer?.cancel()
-            if (next != null) timer = scope.launch {
+            if (next != null) timer = RoutineWork.track("calendar facts", scope.launch {
                 delay((next - System.currentTimeMillis()).coerceIn(1_000L, HORIZON_MS))
-                runCatching { refresh(context, store) }
-            }
+                runCatching { if (CalendarRuntime.wanted(context)) refresh(context, store) }
+            })
         }
+        return true
     }
+
+    /** Nothing needs the facts any more: no next time. */
+    @Synchronized
+    fun stop() { timer?.cancel(); timer = null }
 }

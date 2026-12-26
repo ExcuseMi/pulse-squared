@@ -25,11 +25,14 @@ import io.github.excusemi.pulsesquared.providers.core.ProviderRegistry
 import io.github.excusemi.pulsesquared.providers.core.SlotKind
 import io.github.excusemi.pulsesquared.providers.core.SourceKeys
 import io.github.excusemi.pulsesquared.providers.plugin.PluginProviders
+import io.github.excusemi.pulsesquared.routine.live.RoutineWork
 import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watchface.FacePin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -83,13 +86,27 @@ object LiveContent {
         val c = context.applicationContext
         app = c
         ProviderRegistry.app.register(BuiltinContent { app?.let { io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(it) } })
-        scope.launch {
+        FactUse.listen { scope.launch { followTide(it) } }
+        scope.launch { followTide(c) }
+    }
+
+    private var tide: Job? = null
+
+    /** The tide facts are worked out again and again only while a rule or routine uses one. Reads the whole store: not on the main thread. */
+    @Synchronized
+    private fun followTide(c: Context) {
+        if (!FactUse.usesProvider(c, BuiltinContent.TIDE)) { tide?.cancel(); tide = null; return }
+        if (tide?.isActive == true) return
+        tide = RoutineWork.track("tide facts", scope.launch {
             while (isActive) {
                 runCatching { tideFacts(c) }.onFailure { timber.log.Timber.w(it, "Tide facts not worked out") }
                 delay(TIDE_TICK_MS)
             }
-        }
+        })
     }
+
+    /** Tests: nothing runs any more. */
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); tide = null; app = null }
 
     /** Whether built-in [provider] fills [slot] on [watch] now (it is the default owner while it does). */
     fun active(provider: ProviderId, watch: String, slot: ContentSlot): Boolean {
@@ -192,9 +209,8 @@ object LiveContent {
         return queue.changeValue(io.github.excusemi.pulsesquared.worldtime.WorldTime.QUEUE_ID, io.github.excusemi.pulsesquared.worldtime.WorldTime.encode(picks), null, auto = true)
     }
 
-    /** The tide facts (`app:tide/...`) while a rule uses one: high or low water within an hour at the watch's port, in the tide area. */
+    /** The tide facts (`app:tide/...`): high or low water within an hour at the watch's port, in the tide area. */
     private suspend fun tideFacts(context: Context) {
-        if (!FactUse.usesProvider(context, BuiltinContent.TIDE)) return
         val now = System.currentTimeMillis()
         val port = context.appEntry().tidePort()
         val stations = stations ?: port.stations().also { stations = it }

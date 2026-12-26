@@ -37,12 +37,6 @@
     <string name="today_nothing_read_for_day">No data for this day.</string>
     <string name="today_steps_per_hour">Steps per hour</string>
     <string name="today_night">Night</string>
-    <string name="today_walking">Walking</string>
-    <string name="today_running">Running</string>
-    <string name="today_cycling">Cycling</string>
-    <string name="today_day_by_watch">Activities as detected by the watch</string>
-    <string name="today_day_info_title">About your day</string>
-    <string name="today_day_info">Detected by the watch from your movement. Cycling can also be a slow ride in a car or other vehicle.</string>
     <string name="today_lowest_hr">Lowest heart rate</string>
     <string name="today_highest_hr">Highest heart rate</string>
     <string name="today_floors_up">Floors up</string>
@@ -89,14 +83,7 @@
     <string name="today_hr_gap_by_you">%1$s · set by you, %2$s</string>
     <string name="today_hr_gap_by">%1$s · set by %2$s, %3$s</string>
     <string name="today_hr_gap_by_plugin_off">%1$s · set by %2$s (now off), %3$s</string>
-    <string name="today_day_title">Your day</string>
-    <string name="today_day_active">active time</string>
-    <string name="today_day_other">Other activity</string>
-    <string name="today_day_hm">%1$d h %2$d m</string>
-    <string name="today_day_m">%1$d m</string>
-    <string name="today_day_under_minute">&lt; 1 m</string>
     <string name="today_day_per_day">Active time per day</string>
-    <string name="today_day_description">Your day: %1$s active time. %2$s</string>
     <string name="today_dayline_desc_steps">%1$s steps, most in the hour from %2$s</string>
     <string name="today_dayline_desc_heart">%1$d to %2$d bpm</string>
     <string name="today_hr_age_min">%1$d min ago</string>
@@ -137,7 +124,6 @@
     <string name="today_card_heart_line">Heart rate now and through the day</string>
     <string name="today_card_breathing_line">Your newest breathing exercise, if there was one in the last 7 days</string>
     <string name="today_card_night_line">Last night\'s sleep and score</string>
-    <string name="today_card_day_line">How your day was spent</string>
     <string name="today_card_workout_line">Your newest workout</string>
     <string name="today_card_tide_line">Today\'s high and low tides</string>
     <string name="today_card_trends_line">Charts of the last week or month</string>

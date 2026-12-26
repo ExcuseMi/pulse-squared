@@ -42,6 +42,8 @@ object CheckLog {
                 // The stop itself (held, the watch button, the proof) is no awake sign: the check asks after the quiet stretch.
                 else "Wake-up: stopped at ${clock(at)} (${stopWay(event)}), the stop does not end the awake check: until ${clock(n.until)} " +
                     "no sign of being up for $q min asks \"Are you awake?\" (at ${clock(n.lastSign + WakeUpMachine.QUIET)}), no answer in $a min rings again"
+            // Rung past the hour's end: the check ends with the stop.
+            n != null && o == null && at >= n.until -> "Wake-up: stopped again, the awake check is over (it went on until ${clock(n.until)})"
             n != null && o == null -> "Wake-up: stopped again, the awake check goes on until ${clock(n.until)}"
             o != null && n != null && o.asked == null && n.asked != null ->
                 "Wake-up: awake check, no sign for $q min: asks \"Are you awake?\" on the phone and the watch ($a min to answer)"

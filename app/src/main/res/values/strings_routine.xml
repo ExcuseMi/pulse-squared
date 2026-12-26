@@ -161,7 +161,7 @@
     <string name="rt_p_text">Text</string>
     <string name="rt_p_pattern">Alert pattern</string>
     <string name="rt_p_app_name">Show the app name</string>
-    <string name="rt_p_app_name_help">Chats start with it, as “Signal: Anna”. About 15 characters fit</string>
+    <string name="rt_p_app_name_help">Chats and emails start with it, as “Signal: Anna”. About 15 characters fit</string>
 
     <string name="rt_v_title">Title</string>
     <string name="rt_v_event_title">Event title</string>

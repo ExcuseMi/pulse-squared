@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.routine.live
 
+import io.github.excusemi.pulsesquared.notifications.Glance
 import io.github.excusemi.pulsesquared.notifications.Who
 import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
 import io.github.excusemi.pulsesquared.routine.model.Arg
@@ -7,6 +8,8 @@ import io.github.excusemi.pulsesquared.routine.model.Call
 import io.github.excusemi.pulsesquared.routine.model.Ref
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.routine.model.StepCall
+import org.avmedia.gshockapi.AppNotification
+import org.avmedia.gshockapi.NotificationType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -24,6 +27,14 @@ class PhoneResendTest {
         assertEquals(PhoneRoutines.Resend(null), resend(routine("a", null)))
         assertEquals(PhoneRoutines.Resend(null, appName = true), resend(routine("a", "true")))
         assertEquals(PhoneRoutines.Resend(null), resend(routine("a", "false")))
+    }
+
+    /** The new link's resend of an email, as the listener makes it. */
+    @Test fun anEmailSentAgainKeepsTheAppName() {
+        val mail = AppNotification(NotificationType.EMAIL_SMS, "20261201T090000", "FairEmail", "Anna", "Dinner at 7?")
+        fun line1(appName: String?) = Glance.phone(mail, Who.NONE, appName = resend(routine("a", appName)).appName).app
+        assertEquals("FairEmail: Anna", line1("true"))
+        assertEquals("Anna", line1(null))
     }
 
     /** Two routines forward it: the strongest pattern is what the watch got, the first of equals. */

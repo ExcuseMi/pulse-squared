@@ -9,7 +9,6 @@ import io.github.excusemi.pulsesquared.history.DayRow
 import io.github.excusemi.pulsesquared.history.NightEvening
 import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.theme.Sw
-import io.github.excusemi.pulsesquared.ui.today.DayActivity
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -120,7 +119,7 @@ object DetailModel {
         Measure.STEPS -> d.steps?.toFloat()
         Measure.HEART -> d.hrRest?.toFloat()
         Measure.CARDIO -> d.cardioRatio?.takeIf { it.isFinite() }
-        Measure.ACTIVITY -> DayActivity.of(d)?.activeSeconds?.takeIf { it > 0 }?.let { it / 60f }
+        Measure.ACTIVITY -> d.activeMin?.takeIf { it > 0 }?.toFloat()
         Measure.ENERGY -> d.kcal?.takeIf { it > 0 }?.let { io.github.excusemi.pulsesquared.utils.Energy.value(it.toDouble(), u.kj).toFloat() }
         Measure.DISTANCE -> d.distanceM?.takeIf { it > 0 }?.let { io.github.excusemi.pulsesquared.utils.Distance.value(it / 1000.0, u.miles).toFloat() }
         else -> null

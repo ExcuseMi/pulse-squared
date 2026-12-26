@@ -124,6 +124,9 @@ object AppDataFiles {
             io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context.applicationContext).save(routines.read)
             runCatching { io.github.excusemi.pulsesquared.routine.live.LiveRoutines.replan("data import") }
         }
+        // The watch settings routines, the face's and the automatic rules came with the settings.
+        runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.restored(context) }
+            .onFailure { AppLog.log(LogSource.App, "Data import: the watch settings routines not started (${it.javaClass.simpleName})") }
         AppLog.log(
             LogSource.App,
             "Data imported from ${content.manifest.app}${if (content.full) " (full backup, secrets, ${secretPrefs.size} secret files and plugin approvals too)" else ""}: " +

@@ -45,7 +45,6 @@ object TodayCards {
     const val HEART = "heart"
     const val BREATHING = "breathing"
     const val NIGHT = "night"
-    const val DAY = "day"
     const val WORKOUT = "workout"
     const val TIDE = "tide"
     const val TRENDS = "trends"
@@ -53,10 +52,10 @@ object TodayCards {
     const val INSIGHT = "insight"
 
     /** The app's own cards in their standard order: all shown, all full width. */
-    val STANDARD: List<String> = listOf(STEPS, HEART, BREATHING, NIGHT, DAY, WORKOUT, TIDE, TRENDS, TABLE, INSIGHT)
+    val STANDARD: List<String> = listOf(STEPS, HEART, BREATHING, NIGHT, WORKOUT, TIDE, TRENDS, TABLE, INSIGHT)
 
     /** Cards with a chart or a table that needs the width: never half. */
-    val FULL_ONLY: Set<String> = setOf(STEPS, HEART, BREATHING, DAY, TRENDS, TABLE, INSIGHT)
+    val FULL_ONLY: Set<String> = setOf(STEPS, HEART, BREATHING, TRENDS, TABLE, INSIGHT)
 
     /**
      * Cards that were a part of another card before: a saved layout that does not know one yet gets it right after that

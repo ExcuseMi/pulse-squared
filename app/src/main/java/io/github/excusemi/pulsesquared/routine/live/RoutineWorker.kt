@@ -11,6 +11,11 @@ import io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarFacts
 import io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime
 import io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner
 import io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner
+import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
+import io.github.excusemi.pulsesquared.routine.model.Otherwise
+import io.github.excusemi.pulsesquared.routine.model.Routine
+import io.github.excusemi.pulsesquared.routine.model.Shape
+import io.github.excusemi.pulsesquared.routine.model.TriggerDef
 import io.github.excusemi.pulsesquared.routine.store.RoutineStore
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -18,15 +23,15 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
- * The 15-minute work, set while a routine is on, an ntfy subscription or a mail account is there to poll, or a rule
- * uses a calendar's fact: the calendar links fetched when due, the calendars' facts, the ntfy and mail polls, and the
+ * The 15-minute work, set while a routine that is on plans or waits ([needsJob]), an ntfy subscription or a mail
+ * account is there to poll, or a rule uses a calendar's fact: the calendar links fetched when due, the calendars' facts, the ntfy and mail polls, and the
  * routines' safety net (their feeds again and what is due; the routines' alarm is the real timer).
  */
 class RoutineWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = applicationContext
         if (CalendarRuntime.used(c)) JsRuntimePlugin.tickCalendars()
-        withContext(Dispatchers.IO) { runCatching { CalendarFacts.refresh(c) } }
+        withContext(Dispatchers.IO) { runCatching { if (CalendarRuntime.wanted(c)) CalendarFacts.refresh(c) } }
         withContext(Dispatchers.IO) { NtfyRunner.poll(c) }
         withContext(Dispatchers.IO) { EmailRunner.poll(c) }
         runCatching { LiveRoutines.safetyNet(c) }
@@ -37,17 +42,24 @@ class RoutineWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         private const val NAME = "routines"
         const val EVERY_MS = 15 * 60_000L
 
-        /** Set while a routine is on, a poll is wanted, or a rule uses a calendar's fact. Pure. */
-        fun wanted(routinesOn: Boolean, poll: Boolean, calendarFacts: Boolean = false) = routinesOn || poll || calendarFacts
+        /**
+         * Whether [r] needs the job, the safety net of the routines' alarm: it is on and starts at a planned time or on
+         * sleep left, or may wait for its conditions; also when its trigger is not known (yet). One that runs on an
+         * event at once has no alarm to miss. Pure.
+         */
+        fun needsJob(r: Routine, trigger: (String) -> TriggerDef?): Boolean {
+            if (!r.on) return false
+            val def = trigger(r.trigger.key) ?: return true
+            return def.shape == Shape.MOMENT || def.key == BuiltinRoutines.SLEEP_LEFT ||
+                (r.conditions.isNotEmpty() && (r.otherwise ?: def.defaultOtherwise) is Otherwise.Wait)
+        }
 
         /** Follows a change of any. */
         fun update(context: Context) {
             val c = context.applicationContext
-            schedule(c, wanted(
-                runCatching { RoutineStore.of(c).all.value.any { it.on } }.getOrDefault(false),
-                runCatching { NtfyRunner.pollWanted(c) || EmailRunner.pollWanted(c) }.getOrDefault(false),
-                runCatching { CalendarRuntime.factsUsed(c) }.getOrDefault(false),
-            ))
+            schedule(c, runCatching { RoutineStore.of(c).all.value.any { r -> needsJob(r) { LiveRoutines.catalog(c).trigger(it) } } }.getOrDefault(true) ||
+                runCatching { NtfyRunner.pollWanted(c) || EmailRunner.pollWanted(c) }.getOrDefault(false) ||
+                runCatching { CalendarRuntime.used(c) }.getOrDefault(false))
         }
 
         fun schedule(context: Context, on: Boolean) {

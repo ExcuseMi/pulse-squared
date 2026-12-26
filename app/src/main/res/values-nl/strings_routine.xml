@@ -160,7 +160,7 @@
     <string name="rt_p_text">Tekst</string>
     <string name="rt_p_pattern">Meldingspatroon</string>
     <string name="rt_p_app_name">Toon de app-naam</string>
-    <string name="rt_p_app_name_help">Chats beginnen ermee: “Signal: Anna”. Er passen ongeveer 15 tekens</string>
+    <string name="rt_p_app_name_help">Chats en e-mails beginnen ermee: “Signal: Anna”. Er passen ongeveer 15 tekens</string>
 
     <string name="rt_v_title">Titel</string>
     <string name="rt_v_event_title">Titel van de afspraak</string>

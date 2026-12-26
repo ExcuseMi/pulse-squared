@@ -33,7 +33,7 @@ object Glance {
         val inMinutes: ((Int) -> String)? = null,
         /** An email: "Re:" and "Fwd:" off the subject. */
         val mail: Boolean = false,
-        /** A chat's app before the person or group on the first line ("Signal: Anna"). */
+        /** A chat's or email's app before the person or group on the first line ("Signal: Anna"). */
         val appName: Boolean = false,
     )
 
@@ -135,8 +135,8 @@ object Glance {
     }
 
     /**
-     * A phone notification [n] (app, title, text as the phone has them) with who it is from ([who]). [appName]: a chat's
-     * first line starts with its app (the forward step's "Show the app name"); a call, mail and an event keep theirs.
+     * A phone notification [n] (app, title, text as the phone has them) with who it is from ([who]). [appName]: a chat's or
+     * email's first line starts with its app (the forward step's "Show the app name"); a call and an event keep theirs.
      */
     fun phone(n: AppNotification, who: Who?, ownNames: Collection<String> = emptyList(), appName: Boolean = false): AppNotification {
         // An app that names a person, or a chat, mail, call or calendar app: the person or event first, not the app.
@@ -145,8 +145,8 @@ object Glance {
             kind = if (person) Kind.PHONE_PERSON else Kind.PHONE, source = n.app, title = n.title, text = n.text,
             sender = who?.sender?.takeIf { who.named }, group = who?.conversation?.takeIf { who.group }, ownNames = ownNames,
             mail = n.type == NotificationType.EMAIL_SMS,
-            // A chat: a message app, or any other app that names the person.
-            appName = appName && (n.type == NotificationType.MESSAGE || n.type == NotificationType.GENERIC),
+            // An email, or a chat: a message app, or any other app that names the person.
+            appName = appName && n.type in setOf(NotificationType.MESSAGE, NotificationType.GENERIC, NotificationType.EMAIL_SMS),
         ))
     }
 

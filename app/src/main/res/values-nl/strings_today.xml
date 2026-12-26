@@ -36,12 +36,6 @@
     <string name="today_nothing_read_for_day">Geen gegevens voor deze dag.</string>
     <string name="today_steps_per_hour">Stappen per uur</string>
     <string name="today_night">Nacht</string>
-    <string name="today_walking">Wandelen</string>
-    <string name="today_running">Hardlopen</string>
-    <string name="today_cycling">Fietsen</string>
-    <string name="today_day_by_watch">Activiteiten volgens het horloge</string>
-    <string name="today_day_info_title">Over je dag</string>
-    <string name="today_day_info">Herkend door het horloge aan je beweging. Fietsen kan ook een trage rit met de auto of een ander voertuig zijn.</string>
     <string name="today_lowest_hr">Laagste hartslag</string>
     <string name="today_highest_hr">Hoogste hartslag</string>
     <string name="today_floors_up">Verdiepingen omhoog</string>
@@ -88,14 +82,7 @@
     <string name="today_hr_gap_by_you">%1$s · ingesteld door jou, %2$s</string>
     <string name="today_hr_gap_by">%1$s · ingesteld door %2$s, %3$s</string>
     <string name="today_hr_gap_by_plugin_off">%1$s · ingesteld door %2$s (staat nu uit), %3$s</string>
-    <string name="today_day_title">Je dag</string>
-    <string name="today_day_active">actieve tijd</string>
-    <string name="today_day_other">Overige activiteit</string>
-    <string name="today_day_hm">%1$d u %2$d m</string>
-    <string name="today_day_m">%1$d m</string>
-    <string name="today_day_under_minute">&lt; 1 m</string>
     <string name="today_day_per_day">Actieve tijd per dag</string>
-    <string name="today_day_description">Je dag: %1$s actieve tijd. %2$s</string>
     <string name="today_dayline_desc_steps">%1$s stappen, de meeste in het uur vanaf %2$s</string>
     <string name="today_dayline_desc_heart">%1$d tot %2$d bpm</string>
     <string name="today_hr_age_min">%1$d min geleden</string>
@@ -136,7 +123,6 @@
     <string name="today_card_heart_line">Hartslag nu en door de dag</string>
     <string name="today_card_breathing_line">Je nieuwste ademhalingsoefening, als er een was in de afgelopen 7 dagen</string>
     <string name="today_card_night_line">Slaap en score van afgelopen nacht</string>
-    <string name="today_card_day_line">Hoe je dag verliep</string>
     <string name="today_card_workout_line">Je nieuwste training</string>
     <string name="today_card_tide_line">Hoog- en laagwater van vandaag</string>
     <string name="today_card_trends_line">Grafieken van de afgelopen week of maand</string>

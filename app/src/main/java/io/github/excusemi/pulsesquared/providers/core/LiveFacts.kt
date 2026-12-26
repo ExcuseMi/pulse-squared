@@ -114,6 +114,9 @@ object FactUse {
 
     fun listen(l: (Context) -> Unit) { listeners += l }
 
+    /** Tests: the runners of an earlier app listen no more. */
+    internal fun resetForTest() = listeners.clear()
+
     fun changed(context: Context) = listeners.forEach { runCatching { it(context.applicationContext) } }
 
     /** The fact keys of the custom rules in [raw] (the stored "when." values, each a watch store envelope). Pure. */

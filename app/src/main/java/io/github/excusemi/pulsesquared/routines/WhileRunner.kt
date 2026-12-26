@@ -28,6 +28,7 @@ import io.github.excusemi.pulsesquared.log.EventText
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin
 import io.github.excusemi.pulsesquared.plugin.jsruntime.SettingOwner
+import io.github.excusemi.pulsesquared.routine.live.RoutineWork
 import io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner
 import io.github.excusemi.pulsesquared.ui.catalog.watchCapabilities
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
@@ -39,12 +40,15 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -85,6 +89,7 @@ object WhileRunner {
         val c = context.applicationContext
         scope.launch {
             WhileWorker.schedule(c, anyOn(c))
+            follow(c)
             tick(c)
         }
         JsRuntimePlugin.addSettingOwner(SettingOwner { keys ->
@@ -93,21 +98,46 @@ object WhileRunner {
                 keys.firstNotNullOfOrNull { k -> (owners[k] ?: owners["classic_$k"])?.let { c.getString(R.string.wr_set_by, RoutineNames.shown(it, c.resources)) } }
             }.getOrNull()
         })
-        scope.launch {
-            Events.live.collect { e ->
-                if (e.kind in WhenFacts.KINDS || e.kind == EventKind.SLEEP_STARTED || e.kind == EventKind.SLEEP_STOPPED) runCatching { check(c) }
+    }
+
+    private var facts: Job? = null
+
+    /** The facts are followed while a routine is on, on any watch. A check that runs when the last goes off is finished. */
+    @Synchronized
+    private fun follow(c: Context) {
+        if (!anyOn(c)) { facts?.cancel(); facts = null; return }
+        if (facts?.isActive == true) return
+        facts = RoutineWork.track("setting routines", scope.launch {
+            launch {
+                Events.live.collect { e ->
+                    if (e.kind in WhenFacts.KINDS || e.kind == EventKind.SLEEP_STARTED || e.kind == EventKind.SLEEP_STOPPED) withContext(NonCancellable) { runCatching { check(c) } }
+                }
             }
-        }
-        scope.launch {
-            WhenFacts.changes.collect { e -> if (e.kind == EventKind.CONDITION_CHANGED) runCatching { check(c) } }
-        }
-        // Each health read, once it is in the history: "only when worn" follows the read that shows the watch worn (the
-        // check at the link ran before the read's heart rate and steps were stored).
-        scope.launch {
+            launch {
+                WhenFacts.changes.collect { e -> if (e.kind == EventKind.CONDITION_CHANGED) withContext(NonCancellable) { runCatching { check(c) } } }
+            }
+            // Each health read, once it is in the history: "only when worn" follows the read that shows the watch worn (the
+            // check at the link ran before the read's heart rate and steps were stored).
             io.github.excusemi.pulsesquared.ui.health.H5600Session.storedCount.drop(1).collect {
-                runCatching { io.github.excusemi.pulsesquared.history.HistoryStore.settled(); check(c) }
+                withContext(NonCancellable) { runCatching { io.github.excusemi.pulsesquared.history.HistoryStore.settled(); check(c) } }
             }
+        })
+    }
+
+    /**
+     * A watch connected and its id is settled: one paired again brings its kept routines back, which no start or change
+     * told. Does nothing while what runs fits them.
+     */
+    fun watchKnown(context: Context) {
+        val c = context.applicationContext
+        val on = anyOn(c)
+        val fits = if (on) facts?.isActive == true && timer?.isActive == true else facts == null
+        if (!fits) {
+            WhileWorker.schedule(c, on)
+            follow(c)
+            tick(c)
         }
+        io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.watchKnown(c)
     }
 
     /** The routines of [watch] changed (the person, a template): kept already; the job, the facts and a check follow. */
@@ -119,17 +149,25 @@ object WhileRunner {
         io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
         // The face's routine runs through the face's own runner (its facts, the pin, faces that cannot be shown now).
         runCatching { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.routineChanged(c, watch) }
+        follow(c)
         scope.launch { check(c) }
         tick(c)
     }
 
-    /** A routine that is on was made outside the pages (a move): the job, the facts it follows, the clock. */
-    private fun started(c: Context) {
-        WhileWorker.schedule(c, true)
-        runCatching { io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c) }
-        // A clock already running finds the new routine's edges at its next turn (it may be the one checking now).
-        if (timer?.isActive != true) tick(c)
+    /** A backup brought its routines and rules, on any watch: what they need starts now, not at the app's next start. */
+    fun restored(context: Context) {
+        val c = context.applicationContext
+        said.clear()
+        WhileWorker.schedule(c, anyOn(c))
+        io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
+        watches(c).forEach { w -> runCatching { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.routineChanged(c, w) } }
+        follow(c)
+        scope.launch { check(c) }
+        tick(c)
     }
+
+    /** Tests: nothing runs any more. */
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); facts = null; timer = null; said.clear() }
 
     /** One check of every connected watch's routines. Safe to call often. */
     suspend fun check(context: Context): Unit = PerWatch.eachLive { address -> checkOne(context.applicationContext, address) }
@@ -142,16 +180,17 @@ object WhileRunner {
         runCatching {
             val watch = (address?.let(WatchIds::of) ?: ScreenWatch.key()).ifBlank { return@runCatching }
             val st = store(c)
+            val all = st.all(watch)
+            if (all.none { it.on }) return@runCatching
             // Routines run at night too ("while asleep" ones included): only the sleep-hours settings wait until the
             // night is read (the catalog holds them, [io.github.excusemi.pulsesquared.catalog.CatalogStore.writeAllForApp]).
             if (SmartAlarmRunner.live.isNullOrBlank()) {
-                st.all(watch).filter { it.on }.forEach { r -> once("$watch/${r.id}/guard", "NO_WATCH", "${label(r, watch)}: ${WhileGuard.NO_WATCH.log}") }
+                all.filter { it.on }.forEach { r -> once("$watch/${r.id}/guard", "NO_WATCH", "${label(r, watch)}: ${WhileGuard.NO_WATCH.log}") }
                 return@runCatching
             }
             val entry = c.appEntry()
             // Inside this watch's work: its own capabilities, not those of the watch opened on screen.
             val caps = watchCapabilities(entry.features())
-            val all = st.all(watch)
             val owners = WhileRules.owners(all)
             // A setting a "When" rule switches (the hourly signal): its rule keeps it, no routine writes it.
             val ruled = io.github.excusemi.pulsesquared.conditions.WhenRunner.ownedKeys(c, watch)
@@ -321,7 +360,7 @@ object WhileRunner {
     private fun tick(c: Context) {
         timer?.cancel()
         if (!anyOn(c)) return
-        timer = scope.launch {
+        timer = RoutineWork.track("setting routines clock", scope.launch {
             while (true) {
                 val now = java.time.LocalDateTime.now()
                 val next = runCatching {
@@ -333,7 +372,7 @@ object WhileRunner {
                 check(c)
                 if (!anyOn(c)) break
             }
-        }
+        })
     }
 }
 

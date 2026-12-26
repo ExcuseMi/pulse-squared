@@ -39,10 +39,11 @@ object PhoneForward {
         WatchNotifications.removedOnPhone(key)
         PhoneMirror.removed(key)
         LiveRoutines.submit(c, "notification removed") {
-            // Behind its forward: one that waited for a watch is not sent any more.
-            AppSteps.mirrorGone(key)
             // In the line behind its forward and before the next call's.
             if (call) AppSteps.callEnded(key)
+            if (!LiveRoutines.mayBeOpen(key)) return@submit
+            // Behind its forward: one that waited for a watch is not sent any more.
+            AppSteps.mirrorGone(key)
             LiveRoutines.end(B.NOTIFICATION, key)
             if (call) LiveRoutines.end(B.CALL, key)
         }

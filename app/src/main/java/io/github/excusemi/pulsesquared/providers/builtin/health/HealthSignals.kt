@@ -130,7 +130,7 @@ object HealthSignals {
         val worn = hourStarts.all { h -> s.hr.count { it.atMs in h until h + 3_600_000L && it.bpm > 0 && HrTrust.trusted(it.reliability) } >= HealthRules.WORN_SAMPLES }
         if (!worn) return null to "not worn"
         val trusted = s.hr.filter { it.bpm > 0 && HrTrust.trusted(it.reliability) }.map { it.atMs to it.bpm }
-        if (io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist(s.nowMs, trusted, s.hours.map { it.startMs to (it.steps ?: 0) }, s.hr.filter { it.bpm > 0 }.map { it.atMs }))
+        if (io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist(s.nowMs, trusted, s.hours.map { it.startMs to (it.steps ?: 0) }, s.hr.filter { it.bpm > 0 }.map { it.atMs }, s.measuring))
             return null to "taken off (no heart rate since ${java.time.Instant.ofEpochMilli(trusted.maxOf { it.first }).atZone(s.zone).toLocalTime().withSecond(0).withNano(0)})"
         if (s.asleep == true) return null to "asleep"
         s.nightHeld?.let { return null to it }

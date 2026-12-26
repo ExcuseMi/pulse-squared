@@ -101,6 +101,50 @@ class WatchBusyGateTest {
         assertTrue("a new busy spell after a clear holds", gate.holds(a))
     }
 
+    /** Paired again while its screen was busy: the hold was under the new address's own id, the clear 0x28 came under the old one. */
+    @Test fun aHoldFollowsAWatchPairedAgain() {
+        gate.onCondition(b, "BB:02", frame(0x04))
+        gate.held(b, "the LifeLog read")
+        gate.joined(b, a)
+        assertTrue("still busy", gate.measuringAt("BB:02"))
+        gate.held(a, "auto_light")
+        now += 2 * 60_000
+        assertEquals(listOf(a to "BB:02"), gate.dueChecks())
+        gate.onCondition(a, "BB:02", frame(0x00))
+        assertFalse(gate.measuringAt("BB:02"))
+        assertFalse(gate.anyHeld())
+        assertEquals(listOf(a), released)
+        assertTrue(lines.last(), "waited: the LifeLog read, auto_light;" in lines.last())
+        gate.joined(b, a)
+        assertFalse("nothing to move", gate.anyHeld())
+    }
+
+    /** The clear 0x28 came under the id it keeps before the hold moved there: free at once, not at the next check. */
+    @Test fun aClearUnderTheKeptIdBeforeTheHoldMovesEndsIt() {
+        val free = mutableListOf<Set<String>>()
+        gate.onFree += { _, _, waited -> free += waited }
+        gate.onCondition(b, "BB:02", frame(0x04))
+        gate.held(b, "the LifeLog read")
+        now += 60_000
+        gate.onCondition(a, "BB:02", frame(0x00))
+        gate.joined(b, a)
+        assertFalse(gate.anyHeld())
+        assertEquals(listOf(a), released)
+        assertEquals(listOf(setOf("the LifeLog read")), free)
+        // One older than the hold ends nothing, nor does it a hold until the next link.
+        gate.onCondition(b, "BB:02", frame(0x04), at = now + 1)
+        now += 60_000
+        gate.onCondition(b, "BB:02", frame(0x04))
+        gate.joined(b, a)
+        assertTrue("busy since the clear", gate.measuring(a))
+        gate.onCondition(a, "BB:02", frame(0x00))
+        gate.busyUntilLink(b, "BB:02")
+        now += 60_000
+        gate.onCondition(a, "BB:02", frame(0x00))
+        gate.joined(b, a)
+        assertTrue("until its next link", gate.holds(a))
+    }
+
     @Test fun anotherWatchIsNotHeld() {
         gate.onCondition(a, "AA:01", frame(0x04))
         assertTrue(gate.holds(a))

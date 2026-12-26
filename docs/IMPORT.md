@@ -107,7 +107,7 @@ An argument is a string, a list of strings (choices, minutes) or a list of refer
 that matches nothing stays: the routine shows it as not working until it is picked again.
 
 The step `app:phone/forward` (show the phone's notification on the watch) takes `pattern` and `app_name`: `"true"` starts a
-chat's first line with its app ("Signal: Anna"); without it, not.
+chat's or email's first line with its app ("Signal: Anna"); without it, not.
 
 The trigger `app:phone/call` (incoming call) takes `who`, a string of JSON; without it, everyone's calls: `{"people": ["Anna"],
 "only": [], "never": []}` (`people`: the names as the contacts have them; `only`, `never`: parts of the name or number).

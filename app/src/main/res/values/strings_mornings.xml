@@ -59,6 +59,7 @@
     <string name="mornings_step_still_in_bed">No sign of being up: \"Still in bed?\" rang</string>
     <string name="mornings_step_snoozed">Snoozed</string>
     <string name="mornings_step_asked_awake">No sign of being up: asked \"Are you awake?\"</string>
+    <string name="mornings_step_asked_up">You seemed to be up: first asked \"Are you awake?\"</string>
     <string name="mornings_step_no_answer">No answer in 2 min: the alarm started again</string>
     <plurals name="mornings_no_answer">
         <item quantity="one">rang again %1$d time after no answer</item>

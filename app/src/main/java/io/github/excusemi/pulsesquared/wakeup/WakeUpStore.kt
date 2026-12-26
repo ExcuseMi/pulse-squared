@@ -53,8 +53,18 @@ object WakeCodec {
     fun decode(text: String?): Wake {
         val parts = text?.split('|') ?: return Wake()
         if (parts.size != 2) return Wake()
+        early(parts[1].split(','))?.let { return it }
         return runCatching { Wake(state(parts[1]), parts[0].takeIf { it != "-" }?.let { Instant.ofEpochMilli(it.toLong()) }) }.getOrDefault(Wake())
     }
+
+    /**
+     * A check kept by an older version that took you for up before the alarm's time ("by the watch", or an awake check
+     * from before it): it is dropped and the alarm not counted as rung, so it rings if its time is still to come.
+     */
+    private fun early(p: List<String>): Wake? = runCatching {
+        val before = p[0] == "check" && p.getOrNull(6) == "1" || p[0] == "awake" && p[2].toLong() < p[1].toLong()
+        if (before) Wake(WakeState.Idle, t(p[1]).minusMillis(1)) else null
+    }.getOrNull()
 
     private fun Instant.ms() = toEpochMilli().toString()
     private fun t(s: String) = Instant.ofEpochMilli(s.toLong())
@@ -62,10 +72,11 @@ object WakeCodec {
     private fun state(s: WakeState): String = when (s) {
         is WakeState.Idle -> "idle"
         is WakeState.Early -> "early,${s.alarm.ms()},${if (s.phone) 1 else 0},${s.seen.entries.joinToString(";") { "${it.key.name}:${it.value.ms()}" }}"
+        is WakeState.Asking -> "ask,${s.alarm.ms()},${s.asked.ms()},${if (s.phone) 1 else 0}"
         is WakeState.Buzzing -> "buzz,${s.alarm.ms()},${s.since.ms()},${if (s.phone) 1 else 0},${s.awakeUntil?.ms() ?: "-"},${s.phoneAfter.toMillis()}"
         is WakeState.Ringing -> "ring,${s.alarm.ms()},${s.since.ms()},${s.snoozesLeft},${if (s.stillInBed) 1 else 0},${s.reRings},${proof(s.proof)},${s.stretch},${if (s.loud) 1 else 0},${s.awakeUntil?.ms() ?: "-"},${if (s.afterBuzz) 1 else 0}"
         is WakeState.Snoozed -> "snooze,${s.alarm.ms()},${s.until.ms()},${s.snoozesLeft}"
-        is WakeState.Checking -> "check,${s.alarm.ms()},${s.dismissed.ms()},${s.lastSign.ms()},${s.firstSign?.ms() ?: "-"},${s.reRings},${if (s.byWatch) 1 else 0},${if (s.afterBuzz) 1 else 0}"
+        is WakeState.Checking -> "check,${s.alarm.ms()},${s.dismissed.ms()},${s.lastSign.ms()},${s.firstSign?.ms() ?: "-"},${s.reRings},0,${if (s.afterBuzz) 1 else 0}"
         is WakeState.AwakeCheck -> "awake,${s.alarm.ms()},${s.stopped.ms()},${s.until.ms()},${s.lastSign.ms()},${s.firstSign?.ms() ?: "-"},${s.asked?.ms() ?: "-"},${if (s.phone) 1 else 0}"
     }
 
@@ -75,13 +86,14 @@ object WakeCodec {
             "early" -> WakeState.Early(t(p[1]), p.getOrNull(2) != "0", p.getOrNull(3).orEmpty().split(';').filter { it.isNotEmpty() }.associate { e ->
                 e.substringBefore(':').let(SignKind::valueOf) to t(e.substringAfter(':'))
             })
+            "ask" -> WakeState.Asking(t(p[1]), t(p[2]), p[3] == "1")
             "buzz" -> WakeState.Buzzing(t(p[1]), t(p[2]), p[3] == "1", p.getOrNull(4)?.takeIf { it != "-" }?.let(::t),
                 p.getOrNull(5)?.toLongOrNull()?.let(Duration::ofMillis) ?: WakeUpMachine.PHONE_AFTER)
-            // The last field of "ring" and "check" came later: a state kept before reads as the first stretch, not by the watch.
+            // The last field of "ring" and "check" came later: a state kept before reads as the first stretch.
             "ring" -> WakeState.Ringing(t(p[1]), t(p[2]), proof(p[6]), p[3].toInt(), p[4] == "1", p[5].toInt(), p.getOrNull(7)?.toInt() ?: 0, p.getOrNull(8) == "1",
                 p.getOrNull(9)?.takeIf { it != "-" }?.let(::t), p.getOrNull(10) == "1")
             "snooze" -> WakeState.Snoozed(t(p[1]), t(p[2]), p[3].toInt())
-            "check" -> WakeState.Checking(t(p[1]), t(p[2]), t(p[3]), p[4].takeIf { it != "-" }?.let(::t), p[5].toInt(), p.getOrNull(6) == "1", p.getOrNull(7) == "1")
+            "check" -> WakeState.Checking(t(p[1]), t(p[2]), t(p[3]), p[4].takeIf { it != "-" }?.let(::t), p[5].toInt(), p.getOrNull(7) == "1")
             "awake" -> WakeState.AwakeCheck(t(p[1]), t(p[2]), t(p[3]), t(p[4]), p[5].takeIf { it != "-" }?.let(::t), p[6].takeIf { it != "-" }?.let(::t), p[7] == "1")
             else -> WakeState.Idle
         }
@@ -230,12 +242,30 @@ class WakeUpStore(context: Context) {
         get() = prefs.getLong("planned", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
         set(v) { prefs.edit().putLong("planned", v?.toEpochMilli() ?: 0L).commit() }
 
-    /** The mornings skipped because you were up already, and those back on ([AlarmSkip]). */
+    /** The alarms you were seen up before: likely up, skipped by the tap, back on ([AlarmSkip]). */
     fun skips(): List<SkipMark> = AlarmSkip.decode(prefs.getString("skips", null))
 
     fun saveSkips(list: List<SkipMark>) { prefs.edit().putString("skips", AlarmSkip.encode(list).ifEmpty { null }).commit() }
 
-    /** The alarms skipped now. */
+    /** Changes the marks as they are now (the up check, the alarm's window and the tap run on different threads). */
+    fun changeSkips(change: (List<SkipMark>) -> List<SkipMark>): List<SkipMark> = synchronized(lock) {
+        val old = skips()
+        change(old).also { if (it != old) saveSkips(it) }
+    }
+
+    /** The watches' health reads of the last hour with their new steps, for the decision at the alarm's time ([AlarmTime]). */
+    fun watchSteps(): List<WatchSteps> = AlarmTime.decode(prefs.getString("watch_steps", null))
+
+    fun addWatchSteps(r: WatchSteps, now: Instant = Instant.now()) = synchronized(lock) {
+        prefs.edit().putString("watch_steps", AlarmTime.encode(AlarmTime.keep(watchSteps() + r, now))).commit()
+    }
+
+    /** The wake-up whose smart alarm on the watch was taken back shortly before it, you were proven up ([WakeUpRuntime.look]). */
+    var smartOff: Instant?
+        get() = prefs.getLong("smart_off", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+        set(v) { prefs.edit().putLong("smart_off", v?.toEpochMilli() ?: 0L).commit() }
+
+    /** The alarms skipped by the tap ([AlarmSkip.skipped]). */
     fun skipped(): Set<Instant> = AlarmSkip.skipped(skips())
 
     /** Whether the wake-up at [alarm] is a heavy sleeper's (kept for the last few planned, so a ringing knows its own). */
@@ -252,6 +282,9 @@ class WakeUpStore(context: Context) {
     fun plannedFrom(alarm: Instant): PlannedFrom? = prefs.getString("planned_from", null).orEmpty().split(';')
         .firstOrNull { it.startsWith("${alarm.toEpochMilli()}:") }?.substringAfter(':')?.split('|', limit = 3)
         ?.takeIf { it.size == 3 }?.let { (zone, watch, id) -> PlannedFrom(zone, watch, id) }
+
+    /** Whether the wake-up at [alarm] rings also when you are up, by its alarm's switch now. */
+    fun alsoWhenUpFor(alarm: Instant): Boolean = plannedFrom(alarm)?.let { from -> alarms().any { it.id == from.alarmId && it.alsoWhenUp } } == true
 
     fun markPlannedFrom(alarm: Instant, from: PlannedFrom) = mark("planned_from", alarm, "${from.zone}|${from.watch}|${from.alarmId}")
 

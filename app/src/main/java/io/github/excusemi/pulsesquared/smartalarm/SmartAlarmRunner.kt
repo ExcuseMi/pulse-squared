@@ -177,7 +177,7 @@ object SmartAlarmRunner {
             // From a few minutes back: the backup of a wake-up that just passed still rings until you are up.
             val occ = WakePlanner.occurrences(now.minus(WatchAlarmMapper.BACKUP), i.alarms, i.oneOffs, i.free, i.appts, days = 3)
             val managed = i.alarms.isNotEmpty()
-            val want = WatchAlarmMapper.want(now.toInstant(), occ, now.zone, managed, WakeUpStore(app).let { io.github.excusemi.pulsesquared.wakeup.AlarmSkip.handled(it.skips(), it.awake) })
+            val want = WakeUpRuntime.watchWant(WakeUpStore(app), now, occ, managed)
             WakeUpRuntime.watchJob(app, want.nextChange)
             // A watch in a measurement or exercise screen is not read: the check runs when it is free again.
             if (io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(watch)) {

@@ -118,6 +118,8 @@ class WakeUpService : Service() {
 
     private fun render(s: WakeState) {
         if (s is WakeState.Idle || s is WakeState.Snoozed) {
+            // Answered on the notification that stood in for the service.
+            WakeUpNotifications.cancelFallback(this)
             // A snooze is no end of the wake-up: the 4 min reads go on until it rings again.
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = false
@@ -143,13 +145,14 @@ class WakeUpService : Service() {
             if (ringing != null) startRinging(ringing)
             if (buzzing != null) startBuzzing(buzzing)
             if (asking != null) startAsking()
+            if (s is WakeState.Asking) startQuestion()
             // The question comes and goes inside the same check: the notification follows it.
             if (s is WakeState.AwakeCheck) foreground(s)
             ringKey = key
         }
         // From the window's start until the morning is done, the watch is read more often for signs of waking.
         io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
-        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = s is WakeState.Buzzing || s is WakeState.Ringing
+        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = s is WakeState.Asking || s is WakeState.Buzzing || s is WakeState.Ringing
         // The heart rate setting is the person's: the wake-up never changes it (a change inside the watch's sleep window
         // looked to cost the night's sleep record). Set Always for the heart rate signs of waking.
         val listen = when (s) {
@@ -256,6 +259,14 @@ class WakeUpService : Service() {
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine("awake check question"))
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.Kind.ASK, "")
         buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).rising() }
+    }
+
+    /** The question at the alarm's time: one buzz, its entry stays on the watch until answered or the alarm starts. */
+    private fun startQuestion() {
+        WakeUpSoundTest.stop()
+        val hub = WakeUpRuntime.hub(this) ?: return
+        val (title, text) = WatchBuzzText.of(this, WatchBuzzText.Kind.ASK_UP, "")
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).once() }
     }
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -400,12 +411,11 @@ class WakeUpService : Service() {
                 // Asleep again in the check after the alarm: "Still in bed?" ([WakeUpMachine.asleep]).
                 if (e.kind == EventKind.SLEEP_STARTED) controller.handle(WakeEvent.Asleep)
                 // In the window the phone's asleep ended (the watch's night read, PHONE FINDER on the watch, steps, the Sleep API's
-                // night segment): known awake, up on its own. The phone used once is one kind only: the alarm still rings.
+                // night segment): known awake, likely up on its own. The phone used once is one kind only.
                 if (e.kind == EventKind.SLEEP_STOPPED && WakeSigns.sleepStoppedIsSign(controller.state.value)) {
                     val basis = e.fields[io.github.excusemi.pulsesquared.phoneevents.PhoneEventKinds.BASIS]?.value as? String
                     sign(strong = true, what = WakeSigns.awakeWhat(basis), kind = WakeSigns.awakeKind(basis), now = true)
                 }
-                if (read) upAlready()
                 val button = e.kind == EventKind.WATCH_BUTTON_PRESSED
                 if (button || (e.kind == EventKind.WATCH_HEALTH_READ_DONE && added >= WATCH_STEPS)) {
                     val what = if (button) "Phone Finder" else "$added new watch steps"
@@ -417,19 +427,8 @@ class WakeUpService : Service() {
         // In the window a phone already in use gives no new unlock: looked at every 2 min. After the alarm the phone is
         // no sign ([WakeUpMachine.sign]).
         if (controller.state.value is WakeState.Early) inUseJob = scope.launch {
-            upAlready()
-            while (true) { delay(IN_USE_EVERY_MS); inUseSign(); upAlready() }
+            while (true) { delay(IN_USE_EVERY_MS); inUseSign() }
         }
-    }
-
-    /**
-     * In the window: up already as for skipping the alarm ([WakeUpRuntime.upInWindow]: the phone saw the wake-up, and the
-     * night is read or there was activity since), also from before the window opened. Known awake, up on its own.
-     */
-    private fun upAlready() {
-        val early = controller.state.value as? WakeState.Early ?: return
-        val woke = runCatching { WakeUpRuntime.upInWindow(this, early.alarm) }.getOrNull() ?: return
-        sign(strong = true, what = WakeSigns.upWhat(WakeUpRuntime.clock(this, woke)), kind = SignKind.AWAKE, now = true)
     }
 
     private var heartLogged = false
@@ -448,7 +447,7 @@ class WakeUpService : Service() {
         if (!interactive) PageHold.current.screenOff()
         val s = controller.state.value
         // Only before the alarm: from the alarm until its check ends the phone is no sign ([WakeUpMachine.sign]).
-        if (s !is WakeState.Early && !(s is WakeState.Checking && s.byWatch)) return
+        if (s !is WakeState.Early) return
         val keyguard = getSystemService(android.app.KeyguardManager::class.java)
         if (WakeSigns.phoneInUse(interactive, keyguard?.isKeyguardLocked != false, PageHold.current.holds)) sign(strong = true, what = "phone in use", kind = SignKind.PHONE_USE, now = true)
     }
@@ -466,7 +465,7 @@ class WakeUpService : Service() {
             // The same kind again within SIGN_EVERY_MS changes nothing (a walk gives a step a second).
             if (last[kind]?.let { Instant.now().toEpochMilli() - it.toEpochMilli() < SIGN_EVERY_MS } == true) return
             val seen = last.keys
-            // Known awake is up on its own: the line of the window's end names it.
+            // Known awake is likely up on its own: that line names it.
             if (kind !in seen && kind != SignKind.AWAKE) AppLog.log(LogSource.App, "Wake-up: in the window, a sign of being up ($what)" +
                 if (seen.isEmpty()) "; one more kind of sign within ${WakeUpMachine.PAIR.toMinutes()} min is needed" else "")
         }

@@ -58,7 +58,7 @@ fun todayAlarm(): TodayAlarm? {
         runCatching {
             val now = ZonedDateTime.now()
             val i = WakeUpRuntime.inputs(context, now)
-            val next = WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired, WakeUpStore(context).skipped())
+            val next = WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired)
             TodayAlarm(next?.at, i.free.holiday?.takeIf { it.isOn(now.toLocalDate()) }, now.toLocalDate())
         }.getOrNull()
     }

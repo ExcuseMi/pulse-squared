@@ -212,7 +212,7 @@ class GShockApplication : Application() {
         runCatching { io.github.excusemi.pulsesquared.phoneevents.SleepKeep.install(this) }.onFailure { Timber.w(it, "Asleep not restored") }
         // A watch button press, the phone in use or steps end asleep.
         runCatching { io.github.excusemi.pulsesquared.phoneevents.AwakeWatch.install(this) }.onFailure { Timber.w(it, "Awake signs not installed") }
-        // The morning's alarm skipped when you are up already, back on when asleep again.
+        // The morning's alarm when you are up already: the phone offers to skip it.
         runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.installUpCheck(this) }.onFailure { Timber.w(it, "Wake-up: up check not installed") }
         // A silent wake-up check under way when the process died: its service starts again to watch for signs of being
         // up, after the rest of the start.

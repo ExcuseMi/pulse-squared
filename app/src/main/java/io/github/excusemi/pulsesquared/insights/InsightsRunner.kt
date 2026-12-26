@@ -215,7 +215,7 @@ object InsightsRunner {
         val next = runCatching {
             val zoned = now.atZone(zone)
             val i = io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.inputs(app, zoned)
-            io.github.excusemi.pulsesquared.wakeup.WakePlanner.next(zoned, i.alarms, i.oneOffs, i.free, i.appts, wake.lastFired, WakeUpStore(app).skipped())
+            io.github.excusemi.pulsesquared.wakeup.WakePlanner.next(zoned, i.alarms, i.oneOffs, i.free, i.appts, wake.lastFired)
         }.getOrNull()?.at?.toLocalDateTime()
         val hold = InsightGate.hold(now, wake.state.takeIf { it !is WakeState.Idle }?.let { it::class.simpleName },
             wake.state.alarm?.atZone(zone)?.toLocalDateTime(), next,

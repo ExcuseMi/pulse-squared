@@ -27,8 +27,8 @@ class NextWakeChangeTest {
     private val holiday = FreeDays(holiday = Holiday(LocalDate.of(2026, 12, 13), LocalDate.of(2026, 12, 21)))
     private val noHoliday = FreeDays()
 
-    private fun plan(alarms: List<WakeAlarm>, free: FreeDays, lastFired: java.time.Instant? = null, skipped: Set<java.time.Instant> = emptySet()) =
-        NextWakeChange.Plan(alarms, emptyList(), free, lastFired = lastFired, skipped = skipped)
+    private fun plan(alarms: List<WakeAlarm>, free: FreeDays, lastFired: java.time.Instant? = null) =
+        NextWakeChange.Plan(alarms, emptyList(), free, lastFired = lastFired)
 
     @Test fun holidayOffAt0431MovesFridayFrom10To8() {
         assertEquals(listOf(NextWakeChange.AlarmMove(alarm, at(friday, 10), at(friday, 8))),
@@ -55,15 +55,11 @@ class NextWakeChangeTest {
         assertEquals(listOf("b"), NextWakeChange.endingToday(at(friday, 7, 30), p).map { it.alarm.id })
     }
 
-    /** "Was" is what the scheduler plans: the wake-up that rang already, or one skipped, is not the next. */
-    @Test fun wasFollowsLastFiredAndSkipped() {
+    /** "Was" is what the scheduler plans: the wake-up that rang already is not the next. */
+    @Test fun wasFollowsLastFired() {
         // Today's 10:00 rang early (its window) and is the last that fired: at 09:59 the next is Saturday's.
         val rang = at(friday, 10).toInstant()
         val p = plan(listOf(alarm), holiday, lastFired = rang)
-        // Skipped today (already up): the holiday's next is Saturday's 10:00; without it Friday 08:00.
-        val skipped = plan(listOf(alarm), holiday, skipped = setOf(rang))
-        assertEquals(listOf(NextWakeChange.AlarmMove(alarm, at(friday.plusDays(1), 10), at(friday, 8))), NextWakeChange.byFree(night, skipped, noHoliday))
-        assertEquals(at(friday.plusDays(1), 10), NextWakeChange.nextPerAlarm(night, skipped)["wake-1"])
         assertEquals(at(friday.plusDays(1), 10), NextWakeChange.nextPerAlarm(at(friday, 9, 59), p)["wake-1"])
     }
 

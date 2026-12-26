@@ -26,6 +26,9 @@ object LockedWakeUp {
     private const val KEY = "next"
     private const val KEY_LINES = "log_lines"
     private const val KEY_RANG = "rang"
+    private const val KEY_ASKED = "asked"
+    private const val CODE_ASKED = 57
+    private const val KEY_STOPPED = "stopped"
     /** A copy whose time passed by more than this at the restart is not rung any more. */
     val LATE: Duration = Duration.ofMinutes(30)
 
@@ -49,6 +52,26 @@ object LockedWakeUp {
             e.apply()
         }.onFailure { Timber.w(it, "Wake-up: boot copy not kept") }
     }
+
+    /**
+     * The alarm that asks "Are you awake?" now ([s]; null: none): after a restart nobody can answer it any more, so it
+     * rings from this copy while the phone is locked ([rearm]).
+     */
+    fun saveAsking(context: Context, s: WakeState.Asking?, sound: String?) {
+        runCatching {
+            val p = prefs(context)
+            if (s == null && !p.contains(KEY_ASKED)) return
+            val copy = s?.let { encode(BootCopy(it.alarm, "", if (it.phone) WakeLevel.WATCH_THEN_PHONE else WakeLevel.WATCH, sound)) }
+            p.edit().putString(KEY_ASKED, copy).commit()
+        }.onFailure { Timber.w(it, "Wake-up: asked alarm not kept") }
+    }
+
+    private fun asked(context: Context): BootCopy? = runCatching { decode(prefs(context).getString(KEY_ASKED, null)) }.getOrNull()
+
+    /** [alarm] rang while the phone was locked and was stopped there, or ended at its cap. */
+    fun stopped(context: Context, alarm: Instant) { runCatching { prefs(context).edit().putLong(KEY_STOPPED, alarm.toEpochMilli()).commit() } }
+
+    fun wasStopped(context: Context, alarm: Instant): Boolean = runCatching { prefs(context).getLong(KEY_STOPPED, 0L) == alarm.toEpochMilli() }.getOrDefault(false)
 
     fun load(context: Context): BootCopy? = runCatching { decode(prefs(context).getString(KEY, null)) }.getOrNull()
 
@@ -78,6 +101,7 @@ object LockedWakeUp {
 
     /** LOCKED_BOOT_COMPLETED: the alarm clock of the kept copy, when it is still ahead (or only just passed). */
     fun rearm(context: Context, now: Instant = Instant.now()): BootCopy? {
+        ringAsked(context, now)
         val copy = load(context) ?: return null
         if (copy.at < now - LATE) {
             note(context, "Wake-up: restart while locked, the kept alarm at ${phoneTime(copy.at)} passed, not set")
@@ -93,6 +117,17 @@ object LockedWakeUp {
         }.onFailure { Timber.w(it, "Wake-up: locked alarm not set") }.getOrNull()
     }
 
+    /** The alarm that was asking when the phone restarted: it rings when its answer was due, or now. */
+    private fun ringAsked(context: Context, now: Instant) {
+        val asked = asked(context)?.takeIf { it.at >= now - LATE } ?: return
+        val at = maxOf(asked.at + WakeUpMachine.ANSWER, now.plusSeconds(5))
+        runCatching {
+            context.getSystemService(AlarmManager::class.java)!!.setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), WakeUpRuntime.show(context)),
+                WakeUpRuntime.broadcast(context, CODE_ASKED, WakeUpRuntime.ACTION_FIRE, asked.at, asked.phone))
+            note(context, "Wake-up: restart while locked, the alarm at ${phoneTime(asked.at)} was asking \"Are you awake?\", it rings")
+        }.onFailure { Timber.w(it, "Wake-up: asked alarm not set") }
+    }
+
     /**
      * An alarm broadcast while the phone is locked: the alarm's time rings the phone (the app cannot reach the watch
      * before the unlock; the watch's own alarm rings on the watch). Everything else waits for the unlock.
@@ -102,7 +137,7 @@ object LockedWakeUp {
             Timber.i("Wake-up: $action while locked, left for the unlock")
             return false
         }
-        val copy = load(context)?.takeIf { it.at.toEpochMilli() == alarm }
+        val copy = listOf(load(context), asked(context)).firstOrNull { it?.at?.toEpochMilli() == alarm }
         // Before the unlock the app cannot reach the watch: a watch-only alarm rings on the phone too.
         note(context, "Wake-up: the alarm at ${phoneTime(Instant.ofEpochMilli(alarm))} rings while the phone is locked" + if (copy != null && !copy.phone) " (watch-only, no watch reachable)" else "")
         val started = LockedWakeUpService.start(context, Instant.ofEpochMilli(alarm), copy?.sound)

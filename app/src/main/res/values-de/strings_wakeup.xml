@@ -116,7 +116,6 @@
  <string name="wakeup_perm_notifications_why">Zeigt den Alarm und seine Nachrichten an</string>
  <string name="wakeup_perm_activity">Körperliche Aktivität</string>
  <string name="wakeup_perm_activity_why">Zählt deine Schritte, um zu prüfen, ob du aufgestanden bist</string>
- <string name="wakeup_quiet_checking_watch">Du bist mit der Uhr aufgewacht, daher ertönt kein lauter Alarm. Es wird bis %1$s geprüft, ob du auf bist.</string>
  <string name="wakeup_ringing_text_heavy">Kann nur mit dem Nachweis beendet werden, dass du aufgestanden bist</string>
  <string name="wakeup_heavy">Tiefschläfer</string>
  <string name="wakeup_heavy_on_sub">Volle Lautstärke, alles vibriert: stoppt erst mit der Stopp-Aufgabe</string>
@@ -128,14 +127,15 @@
  <string name="wakeup_awake_check">Wach-Check</string>
  <string name="wakeup_awake_check_sub">In der Stunde danach: fragt, ob du wach bist, und klingelt ohne Antwort erneut</string>
  <string name="wakeup_also_when_up">Auch wenn du bereits auf bist</string>
- <string name="wakeup_also_when_up_sub">Andernfalls wird dieser Alarm übersprungen, wenn du bereits aus dem Bett bist</string>
- <string name="wakeup_up_in_window_title">Alarm von %1$s klingelt nicht</string>
- <string name="wakeup_up_in_window_text">Du warst um %1$s auf, also vor dem Alarm.</string>
- <string name="wakeup_back_on_text">Er klingelt wie eingestellt.</string>
- <string name="wakeup_skip_line">Alarm von %1$s übersprungen: Du warst um %2$s auf</string>
- <string name="wakeup_back_on_line">Alarm von %1$s wieder aktiv: um %2$s wieder eingeschlafen</string>
+ <string name="wakeup_also_when_up_sub">Andernfalls bleibt er still, wenn du herumläufst, oder fragt zuerst, ob du wach bist</string>
+ <string name="wakeup_up_notice">Schon auf? Der Alarm von %1$s ist noch an.</string>
+ <string name="wakeup_up_notice_text">Wenn du ihn überspringst, fragt er um %1$s einmal, ob du wach bist, außer du läufst dann herum. Schläfst du wieder, klingelt er.</string>
+ <string name="wakeup_up_skipped">Alarm von %1$s übersprungen</string>
+ <string name="wakeup_up_skipped_text">Er fragt um %1$s einmal, ob du wach bist, außer du läufst dann herum. Schläfst du wieder, klingelt er.</string>
+ <string name="wakeup_up_notice_skip">Ich bin auf, überspringen</string>
  <string name="wakeup_awake_ask">Bist du wach?</string>
  <string name="wakeup_awake_ask_text">Es gibt seit 5 Minuten kein Anzeichen, dass du auf bist. Ohne Antwort startet der Alarm um %1$s erneut.</string>
+ <string name="wakeup_ask_up_text">Du scheinst auf zu sein. Ohne Antwort startet der Alarm von %1$s um %2$s.</string>
  <string name="wakeup_awake_yes">Ich bin wach</string>
  <string name="wakeup_awake_no_more">Heute Morgen nicht erneut fragen</string>
  <string name="wakeup_quiet_awake">Wach-Check bis %1$s: fragt, ob du wach bist, wenn kein Anzeichen dafür kommt, dass du auf bist</string>
@@ -146,6 +146,7 @@
  <string name="wakeup_watch_text_alarm">Zeit zum Aufstehen. Stoppe den Alarm auf deinem Telefon.</string>
  <string name="wakeup_watch_title_ask">Bist du wach? Am Telefon antworten</string>
  <string name="wakeup_watch_text_ask">Kein Anzeichen, dass du auf bist. Antworte auf deinem Telefon.</string>
+ <string name="wakeup_watch_text_ask_up">Du scheinst auf zu sein. Ohne Antwort am Telefon innerhalb von 2 Min. startet der Alarm.</string>
  <string name="wakeup_watch_text_again">Keine rechtzeitige Antwort, deshalb hat der Alarm erneut gestartet. Antworte auf deinem Telefon.</string>
  <string name="wakeup_watch_text_loud">Das Telefon klingelt. Erledige die Stopp-Aufgabe auf deinem Telefon.</string>
  <string name="wakeup_watch_title_still">Noch im Bett? Am Telefon stoppen</string>

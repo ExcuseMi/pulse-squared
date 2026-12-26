@@ -116,7 +116,6 @@
     <string name="wakeup_perm_notifications_why">Toont de wekker en zijn berichten</string>
     <string name="wakeup_perm_activity">Lichamelijke activiteit</string>
     <string name="wakeup_perm_activity_why">Telt je stappen om te zien of je op bent</string>
-    <string name="wakeup_quiet_checking_watch">Op met het horloge, dus geen luide wekker. Kijkt tot %1$s of je op bent</string>
     <string name="wakeup_ringing_text_heavy">Stopt alleen met het bewijs dat je op bent</string>
     <string name="wakeup_heavy">Zware slaper</string>
     <string name="wakeup_heavy_on_sub">Vol volume, trillen, zoemend horloge: stopt pas als je de stoptaak doet</string>
@@ -128,14 +127,15 @@
     <string name="wakeup_awake_check">Wakker-check</string>
     <string name="wakeup_awake_check_sub">Een uur erna: vraagt of je wakker bent, gaat opnieuw zonder antwoord</string>
     <string name="wakeup_also_when_up">Ook als je al op bent</string>
-    <string name="wakeup_also_when_up_sub">Anders slaat hij over als je al uit bed bent</string>
-    <string name="wakeup_up_in_window_title">Wekker van %1$s gaat niet af</string>
-    <string name="wakeup_up_in_window_text">Je was om %1$s al op, voor de wekker.</string>
-    <string name="wakeup_back_on_text">Hij gaat af zoals ingesteld.</string>
-    <string name="wakeup_skip_line">Wekker van %1$s overgeslagen: je was op om %2$s</string>
-    <string name="wakeup_back_on_line">Wekker van %1$s weer aan: weer in slaap om %2$s</string>
+    <string name="wakeup_also_when_up_sub">Anders blijft hij stil als je rondloopt, of vraagt hij eerst of je wakker bent</string>
+    <string name="wakeup_up_notice">Al op? De wekker van %1$s staat nog aan.</string>
+    <string name="wakeup_up_notice_text">Sla je hem over, dan vraagt hij om %1$s één keer of je wakker bent, tenzij je dan rondloopt. Slaap je weer, dan gaat hij af.</string>
+    <string name="wakeup_up_skipped">Wekker van %1$s overgeslagen</string>
+    <string name="wakeup_up_skipped_text">Hij vraagt om %1$s één keer of je wakker bent, tenzij je dan rondloopt. Slaap je weer, dan gaat hij af.</string>
+    <string name="wakeup_up_notice_skip">Ik ben op, sla over</string>
     <string name="wakeup_awake_ask">Ben je wakker?</string>
     <string name="wakeup_awake_ask_text">Al 5 minuten geen teken dat je op bent. Zonder antwoord begint de wekker opnieuw om %1$s.</string>
+    <string name="wakeup_ask_up_text">Je lijkt op te zijn. Zonder antwoord begint de wekker van %1$s om %2$s.</string>
     <string name="wakeup_awake_yes">Ik ben wakker</string>
     <string name="wakeup_awake_no_more">Vandaag niet meer vragen</string>
     <string name="wakeup_quiet_awake">Wakker-check tot %1$s: vraagt of je wakker bent als er geen teken komt dat je op bent</string>
@@ -146,6 +146,7 @@
     <string name="wakeup_watch_text_alarm">Tijd om op te staan. Stop hem op je telefoon.</string>
     <string name="wakeup_watch_title_ask">Ben je wakker? Antwoord op je telefoon</string>
     <string name="wakeup_watch_text_ask">Geen teken dat je op bent. Antwoord op je telefoon.</string>
+    <string name="wakeup_watch_text_ask_up">Je lijkt op te zijn. Geen antwoord op je telefoon binnen 2 min: de wekker begint.</string>
     <string name="wakeup_watch_text_again">Geen antwoord op tijd, dus de wekker begon opnieuw. Antwoord op je telefoon.</string>
     <string name="wakeup_watch_text_loud">De telefoon gaat af. Doe de stoptaak op je telefoon.</string>
     <string name="wakeup_watch_title_still">Nog in bed? Stop op je telefoon</string>

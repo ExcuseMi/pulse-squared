@@ -17,7 +17,7 @@ class BackAsleepTest {
     private fun min(n: Long) = alarm + Duration.ofMinutes(n)
     private val sum = WakeUpProof.Sum(20, 22)
     private fun machine(heavy: Boolean = false, awakeCheck: Boolean = false) =
-        WakeUpMachine(snoozes = 2, watchFirst = true, heavySleeper = heavy, watchConnected = true, awakeCheck = awakeCheck) { sum }
+        WakeUpMachine(snoozes = 2, heavySleeper = heavy, watchConnected = true, awakeCheck = awakeCheck) { sum }
     private val clock: (Instant) -> String = { val t = it.atZone(ZoneOffset.UTC); "%02d:%02d".format(t.hour, t.minute) }
 
     /** Window 07:30, the watch buzzes at 08:00, stopped on the phone at 08:01:25. */
@@ -36,7 +36,6 @@ class BackAsleepTest {
         var w = stopped(m)
         val c = check(w)
         assertTrue(c.afterBuzz)
-        assertFalse(c.byWatch)
         // A screen lighting up is no sign of being up after a stopped buzz.
         assertSame(w, m.sign(w, at(8, 2, 33), strong = false).wake)
         // No strong sign for 5 min: "Still in bed?" at 08:06:25.
@@ -106,17 +105,6 @@ class BackAsleepTest {
         assertTrue(m.tick(asked, at(8, 8, 25)).wake.state is WakeState.Buzzing)
         // The phone saying asleep is the awake check's own business (it asks); nothing rings at once.
         assertSame(w, m.asleep(w, at(8, 3)).wake)
-    }
-
-    /** Up with the watch in its early window: the check only notes it, also when the phone says asleep. */
-    @Test fun upInTheEarlyWindowNeverRings() {
-        val m = machine(heavy = true)
-        var w = m.window(Wake(), alarm, at(7, 30)).wake
-        w = m.sign(w, at(7, 40), strong = true, kind = SignKind.PHONE_USE).wake
-        w = m.sign(w, at(7, 41), strong = true, kind = SignKind.WATCH_STEPS).wake
-        assertTrue(check(w).byWatch)
-        assertSame(w, m.asleep(w, at(7, 50)).wake)
-        assertTrue(CheckLog.line(w.state, w.state, WakeEvent.Asleep, at(7, 50), clock)!!.contains("this check does not ring"))
     }
 
     @Test fun decisionsAreLogged() {

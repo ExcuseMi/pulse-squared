@@ -37,7 +37,7 @@ object SleepLeftLive {
     fun inputs(context: Context, now: ZonedDateTime): SleepLeftInputs {
         val alarm = runCatching {
             val i = WakeUpRuntime.inputs(context, now)
-            WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired, WakeUpStore(context).skipped())?.at
+            WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired)?.at
         }.getOrNull()
         val today = now.toLocalDate()
         val nights = runCatching {

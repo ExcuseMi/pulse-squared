@@ -13,8 +13,10 @@ object WatchBuzzText {
     enum class Kind {
         /** The watch buzzes at the alarm's time. */
         ALARM,
-        /** "Are you awake?" */
+        /** "Are you awake?" in the awake check. */
         ASK,
+        /** "Are you awake?" at the alarm's time, likely up already. */
+        ASK_UP,
         /** The watch buzzes again after an unanswered question. */
         AGAIN,
         /** The phone rings loud (the first ring, or again in the awake hour). */
@@ -30,6 +32,7 @@ object WatchBuzzText {
     fun of(context: Context, kind: Kind, time: String): Pair<String, String> = when (kind) {
         Kind.ALARM -> alarmTitle(context, time) to context.getString(R.string.wakeup_watch_text_alarm)
         Kind.ASK -> context.getString(R.string.wakeup_watch_title_ask) to context.getString(R.string.wakeup_watch_text_ask)
+        Kind.ASK_UP -> context.getString(R.string.wakeup_watch_title_ask) to context.getString(R.string.wakeup_watch_text_ask_up)
         Kind.AGAIN -> context.getString(R.string.wakeup_watch_title_ask) to context.getString(R.string.wakeup_watch_text_again)
         Kind.LOUD -> alarmTitle(context, time) to context.getString(R.string.wakeup_watch_text_loud)
         Kind.STILL_IN_BED -> context.getString(R.string.wakeup_watch_title_still) to context.getString(R.string.wakeup_watch_text_loud)

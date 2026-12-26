@@ -37,10 +37,12 @@ object CheckLog {
             event is WakeEvent.Unplanned && old is WakeState.Early && old != new ->
                 "Wake-up: the window of the ${clock(old.alarm)} alarm closed: it was turned off or moved, it does not ring" +
                     if (new is WakeState.Early) "; the window of the ${clock(new.alarm)} alarm is open" else ""
-            n != null && o == null && !old.inAwakeHour -> if (old is WakeState.Early)
-                "Wake-up: awake check until ${clock(n.until)}: no sign of being up for $q min asks \"Are you awake?\", no answer in $a min rings again"
+            old is WakeState.Asking && event == WakeEvent.Answer -> "Wake-up: answered \"I'm awake\" on the phone, the ${clock(old.alarm)} alarm does not ring"
+            old is WakeState.Asking && (new is WakeState.Buzzing || new is WakeState.Ringing) && new.alarm == old.alarm ->
+                "Wake-up: no answer in $a min: the ${clock(old.alarm)} alarm starts (" + (if (new is WakeState.Buzzing) "the watch buzzes" else "the phone rings") + ")"
+            n != null && o == null && !old.inAwakeHour ->
                 // The stop itself (held, the watch button, the proof) is no awake sign: the check asks after the quiet stretch.
-                else "Wake-up: stopped at ${clock(at)} (${stopWay(event)}), the stop does not end the awake check: until ${clock(n.until)} " +
+                "Wake-up: stopped at ${clock(at)} (${stopWay(event)}), the stop does not end the awake check: until ${clock(n.until)} " +
                     "no sign of being up for $q min asks \"Are you awake?\" (at ${clock(n.lastSign + WakeUpMachine.QUIET)}), no answer in $a min rings again"
             // Rung past the hour's end: the check ends with the stop.
             n != null && o == null && at >= n.until -> "Wake-up: stopped again, the awake check is over (it went on until ${clock(n.until)})"
@@ -81,9 +83,8 @@ object CheckLog {
                 "Wake-up: \"Still in bed?\" rings (ring ${new.reRings}): " + if (event == WakeEvent.Asleep) "the phone says asleep again"
                 else "no ${if (old.afterBuzz) "strong " else ""}sign of being up for $q min since ${clock(old.lastSign)}"
             event == WakeEvent.Asleep && old is WakeState.Checking && new == old ->
-                if (old.byWatch) "Wake-up: the phone says asleep again; up with the watch in its window, this check does not ring"
-                else "Wake-up: the phone says asleep again; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), no more ringing"
-            old is WakeState.Checking && !old.byWatch && new is WakeState.Idle && event == WakeEvent.Tick ->
+                "Wake-up: the phone says asleep again; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), no more ringing"
+            old is WakeState.Checking && new is WakeState.Idle && event == WakeEvent.Tick ->
                 if (old.lastSign + WakeUpMachine.QUIET <= at && old.lastSign + WakeUpMachine.QUIET < old.dismissed + WakeUpMachine.CHECK)
                     "Wake-up: no sign of being up for $q min; \"Still in bed?\" rang ${times(old.reRings)} already (not a heavy sleeper), the check ends"
                 else "Wake-up: the check ended at ${clock(at)}, up since ${clock(old.firstSign ?: old.dismissed)} (last sign of being up ${clock(old.lastSign)})"

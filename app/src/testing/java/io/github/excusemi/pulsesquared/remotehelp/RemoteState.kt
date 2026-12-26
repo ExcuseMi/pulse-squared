@@ -359,7 +359,7 @@ object RemoteState {
         val occ = WakePlanner.occurrences(now, i.alarms, i.oneOffs, i.free, i.appts, days = 7).take(12)
         val near = WakePlanner.occurrences(now.minus(WatchAlarmMapper.BACKUP), i.alarms, i.oneOffs, i.free, i.appts, days = 3)
         val store = WakeUpStore(app)
-        val want = WatchAlarmMapper.want(now.toInstant(), near, now.zone, i.alarms.isNotEmpty(), io.github.excusemi.pulsesquared.wakeup.AlarmSkip.handled(store.skips(), store.awake))
+        val want = WakeUpRuntime.watchWant(store, now, near, i.alarms.isNotEmpty())
         return wake(i.alarms, i.oneOffs, occ, SmartAlarmRunner.state(app), want).apply {
             addProperty("state", WakeUpRuntime.controller(app).state.value.toString())
             addProperty("awake", store.awake?.toString())

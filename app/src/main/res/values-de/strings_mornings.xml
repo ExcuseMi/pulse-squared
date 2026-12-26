@@ -59,6 +59,7 @@
  <string name="mornings_step_still_in_bed">Kein Anzeichen des Aufstehens: „Noch im Bett?“ hat geklingelt</string>
  <string name="mornings_step_snoozed">Schlummern aktiviert</string>
  <string name="mornings_step_asked_awake">Kein Anzeichen des Aufstehens: „Bist du wach?“ wurde gefragt</string>
+ <string name="mornings_step_asked_up">Du schienst auf zu sein: Zuerst wurde „Bist du wach?“ gefragt</string>
  <string name="mornings_step_no_answer">Keine Antwort innerhalb von 2 Min.: Der Alarm startete erneut</string>
  <plurals name="mornings_no_answer">
  <item quantity="one">nach ausbleibender Antwort %1$d-mal erneut geklingelt</item>

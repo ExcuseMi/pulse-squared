@@ -34,12 +34,12 @@ class WindowStepsTest {
         repeat(30) { i -> assertFalse(s.detector(i * 61_000L)) }
     }
 
-    /** Why it matters: an unlock with a step sign ends the window, an unlock alone does not. */
-    @Test fun onlyWithTheStepSignDoesOneUnlockEndTheWindow() {
+    /** Why it matters: an unlock with a step sign is likely up, an unlock alone is not. */
+    @Test fun onlyWithTheStepSignIsOneUnlockLikelyUp() {
         val at = alarm - Duration.ofMinutes(10)
-        val m = WakeUpMachine(1, watchFirst = true) { WakeUpProof.Sum(3, 4) }
-        val unlocked = m.sign(m.window(Wake(), alarm, alarm - Duration.ofMinutes(30)).wake, at, strong = true, kind = SignKind.PHONE_USE).wake
-        assertTrue(unlocked.state is WakeState.Early)
-        assertFalse(m.sign(unlocked, at, strong = true, kind = SignKind.PHONE_STEPS).wake.state is WakeState.Early)
+        val m = WakeUpMachine(1) { WakeUpProof.Sum(3, 4) }
+        val unlocked = m.sign(m.window(Wake(), alarm, alarm - Duration.ofMinutes(30)).wake, at, strong = true, kind = SignKind.PHONE_USE)
+        assertEquals(null, unlocked.likely)
+        assertEquals(at, m.sign(unlocked.wake, at, strong = true, kind = SignKind.PHONE_STEPS).likely)
     }
 }

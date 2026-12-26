@@ -92,7 +92,7 @@ class SleepDetector(
      * night segment ends asleep, not the alarm or its checks; null: idle or its early window.
      */
     private val wakeUpGoesOn: () -> String? = { null },
-    /** A wake-up alarm skipped because the person was up is still ahead at [it] (ms): asleep again brings it back on. */
+    /** A wake-up alarm the person tapped to skip is still ahead at [it] (ms): seen asleep again it asks at its time. */
     private val skippedAhead: (Long) -> Boolean = { false },
     /** The watch's last health read ([AwakeSigns.lastRead] with its heart rate); null: none known. */
     private val lastRead: () -> WatchRead? = { null },
@@ -276,7 +276,7 @@ class SleepDetector(
         dayProof(hr)?.let { return "$it, $hours" }
         // Lying in bed awake after getting up looks like a nap for half an hour: by day asleep needs a longer still
         // spell. Not while the wake-up alarm goes on: its "Still in bed?" keeps the rule it had.
-        // Nor while a skipped alarm is ahead: a late asleep would bring it back too late.
+        // Nor while a skipped alarm is ahead: a late asleep would miss its time.
         val still = if (runCatching(wakeUpGoesOn).getOrNull() != null || runCatching { skippedAhead(atMs) }.getOrDefault(false)) WAKE_UP_STILL_MIN else STILL_MIN
         lastActiveMs()?.let { active ->
             val ago = (atMs - active) / 60_000

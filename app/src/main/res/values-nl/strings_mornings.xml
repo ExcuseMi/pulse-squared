@@ -56,6 +56,7 @@
     <string name="mornings_step_still_in_bed">Geen teken dat je op was: \"Nog in bed?\" ging</string>
     <string name="mornings_step_snoozed">Gesnoozed</string>
     <string name="mornings_step_asked_awake">Geen teken dat je op was: \"Ben je wakker?\" gevraagd</string>
+    <string name="mornings_step_asked_up">Je leek op te zijn: eerst \"Ben je wakker?\" gevraagd</string>
     <string name="mornings_step_no_answer">Geen antwoord in 2 min: de wekker begon opnieuw</string>
     <plurals name="mornings_no_answer">
         <item quantity="one">ging %1$d keer opnieuw na geen antwoord</item>

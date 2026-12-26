@@ -13,7 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The morning's alarm when you are up already: skipped before its window, back on when asleep again, the switch keeps it. */
+/** The morning's alarm when you are up already: likely up, skipped by the tap only, back on when asleep again, the switch keeps it. */
 class AlarmSkipTest {
     private val zone = ZoneId.of("Europe/Brussels")
     private fun at(hm: String, day: Int = 6): ZonedDateTime = ZonedDateTime.of(java.time.LocalDateTime.parse("2026-12-%02dT%s".format(day, hm)), zone)
@@ -24,18 +24,19 @@ class AlarmSkipTest {
     private fun step(now: String, next: WakeOccurrence? = alarm, marks: List<SkipMark> = emptyList(), over: String? = "06:56", woke: String? = "08:11", asleep: String? = null, active: String? = null) =
         AlarmSkip.step(i(now), next, marks, over?.let { i(it) }, woke?.let { i(it) }, asleep?.let { i(it) }, zone, active?.let { i(it) })
 
-    @Test fun upAfterTheNightBeforeTheWindowSkipsTheAlarm() {
-        assertEquals(SkipStep.Skip(i("10:00"), i("08:11")), step("08:12"))
-        // Woke before the night was read: skipped once it is.
-        assertEquals(SkipStep.Skip(i("10:00"), i("06:30")), step("06:57", woke = "06:30"))
+    @Test fun upAfterTheNightIsLikelyUp() {
+        assertEquals(SkipStep.Likely(i("10:00"), i("08:11")), step("08:12"))
+        // Woke before the night was read: once it is.
+        assertEquals(SkipStep.Likely(i("10:00"), i("06:30")), step("06:57", woke = "06:30"))
     }
 
-    @Test fun notSkippedWithoutTheNightOverOrWhileAsleepOrOnceTheWindowIsOpen() {
+    @Test fun notUpWithoutTheNightOverOrWhileAsleepOrFromTheAlarmOn() {
         assertEquals("the night not over", SkipStep.None, step("08:12", over = null))
         assertEquals("the night over yesterday", SkipStep.None, AlarmSkip.step(i("08:12"), alarm, emptyList(), i("07:00", 5), i("08:11"), null, zone))
         assertEquals("asleep now", SkipStep.None, step("08:12", asleep = "08:12"))
         assertEquals("no wake-up seen", SkipStep.None, step("08:12", woke = null))
-        assertEquals("the window opened", SkipStep.None, step("09:31", woke = "09:31"))
+        assertEquals("in the window too", SkipStep.Likely(i("10:00"), i("09:31")), step("09:31", woke = "09:31"))
+        assertEquals("its time came", SkipStep.None, step("10:00", woke = "09:31"))
         assertEquals("up long before the alarm (02:00)", SkipStep.None, step("07:00", woke = "02:00"))
         assertEquals("tomorrow's alarm", SkipStep.None, step("20:00", next = alarm.copy(at = at("10:00", 7)), woke = "08:11"))
     }
@@ -52,32 +53,35 @@ class AlarmSkipTest {
     }
 
     @Test fun asleepAgainBeforeTheAlarmPutsItBackOn() {
-        val skipped = listOf(SkipMark(i("10:00"), i("08:11")))
+        val skipped = listOf(SkipMark(i("10:00"), i("08:11"), tapped = true))
         assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), step("09:27", next = null, marks = skipped, asleep = "09:07"))
-        // Awake: it stays skipped; after the alarm's time nothing comes back.
+        // Awake, or its time came: nothing changes, the alarm itself decides.
         assertEquals(SkipStep.None, step("09:08", next = null, marks = skipped))
         assertEquals(SkipStep.None, step("10:01", next = null, marks = skipped, asleep = "09:07"))
-        assertEquals("asleep for 1 min only", SkipStep.None, step("09:08", next = null, marks = skipped, asleep = "09:07"))
-        // Back on: not skipped again that morning.
+        assertEquals("at once", SkipStep.BackOn(i("10:00"), i("09:07")), step("09:08", next = null, marks = skipped, asleep = "09:07"))
+        assertEquals("asleep before the tap", SkipStep.None, step("09:08", next = null, marks = skipped, asleep = "08:00"))
+        // Back on: an up from before that asleep says nothing new, one after it does.
         val back = AlarmSkip.apply(skipped, SkipStep.BackOn(i("10:00"), i("09:07")), i("09:08"))
         assertEquals(emptySet<Instant>(), AlarmSkip.skipped(back))
-        assertEquals(SkipStep.None, step("09:20", marks = back, woke = "09:15"))
+        assertEquals(SkipStep.None, step("09:20", marks = back, woke = "09:05"))
+        assertEquals(SkipStep.Likely(i("10:00"), i("09:15")), step("09:20", marks = back, woke = "09:15"))
     }
 
     @Test fun theMarksAreKeptAndPlannedAround() {
-        val marks = AlarmSkip.apply(emptyList(), SkipStep.Skip(i("10:00"), i("08:11")), i("08:12"))
+        val likely = AlarmSkip.apply(emptyList(), SkipStep.Likely(i("10:00"), i("08:11")), i("08:12"))
+        assertEquals("likely up skips nothing", emptySet<Instant>(), AlarmSkip.skipped(likely))
+        assertEquals(likely, AlarmSkip.decode(AlarmSkip.encode(likely)))
+        assertEquals("said once", likely, AlarmSkip.apply(likely, SkipStep.Likely(i("10:00"), i("08:20")), i("08:21")))
+        assertEquals("another alarm", likely, AlarmSkip.tap(likely, i("11:00"), i("08:13")))
+        val marks = AlarmSkip.tap(likely, i("10:00"), i("08:13"))
+        assertEquals(listOf(SkipMark(i("10:00"), i("08:13"), tapped = true)), marks)
+        // Kept by the version before, which skipped by itself: likely up only.
+        val old = AlarmSkip.decode("${i("10:00").toEpochMilli()},${i("08:11").toEpochMilli()},-").single()
+        assertTrue(old.likely && !old.skipped)
         assertEquals(marks, AlarmSkip.decode(AlarmSkip.encode(marks)))
         assertEquals(setOf(i("10:00")), AlarmSkip.skipped(marks))
-        // The watch's backup takes the skipped morning as handled, a later awake wins.
-        assertEquals(i("10:00"), AlarmSkip.handled(marks, i("07:00", 5)))
-        assertEquals(i("07:00", 7), AlarmSkip.handled(marks, i("07:00", 7)))
         // A day later the mark is gone.
         assertEquals(emptyList<SkipMark>(), AlarmSkip.apply(marks, SkipStep.None, i("10:01", 7)))
-        // The planner passes over the skipped morning: the next is Monday's.
-        val a = WakeAlarm("a", time = LocalTime.of(10, 0))
-        val free = FreeDays(WeekendWindow())
-        assertEquals(at("10:00", 7), WakePlanner.next(at("08:12"), listOf(a), emptyList(), free, skipped = AlarmSkip.skipped(marks))!!.at)
-        assertEquals(at("10:00"), WakePlanner.next(at("08:12"), listOf(a), emptyList(), free)!!.at)
     }
 
     @Test fun upIsTodaysNightAndWakeUpWhileAwake() {
@@ -89,21 +93,19 @@ class AlarmSkipTest {
 
     /**
      * Alarm 10:00, window 09:30. Woke 06:47, the night not read yet; phone in use again at 07:20: up for over 30 min,
-     * skipped at 07:21. A short wake at 06:47 with nothing after it is not enough.
+     * likely up at 07:21. A short wake at 06:47 with nothing after it is not enough.
      */
-    @Test fun upForAWhileSkipsWithoutTheNightRead() {
-        assertEquals(SkipStep.Skip(i("10:00"), i("06:47")), step("07:21", over = null, woke = "06:47", active = "07:20"))
+    @Test fun upForAWhileIsLikelyUpWithoutTheNightRead() {
+        assertEquals(SkipStep.Likely(i("10:00"), i("06:47")), step("07:21", over = null, woke = "06:47", active = "07:20"))
         assertEquals("active only right after waking", SkipStep.None, step("07:21", over = null, woke = "06:47", active = "06:50"))
         assertEquals("active long ago", SkipStep.None, step("08:30", over = null, woke = "06:47", active = "07:20"))
         assertEquals("no activity known", SkipStep.None, step("07:21", over = null, woke = "06:47"))
     }
 
-    /** Skipped at 08:12 (up 08:11, 216 watch steps); the phone says asleep at 09:07 while it lies still: active at 09:15, stays skipped. */
-    @Test fun aPhoneLyingStillDoesNotPutTheAlarmBackOn() {
-        val skipped = listOf(SkipMark(i("10:00"), i("08:11")))
-        assertEquals("activity after the asleep", SkipStep.None, step("09:30", next = null, marks = skipped, asleep = "09:07", active = "09:15"))
-        assertEquals("asleep 19 min", SkipStep.None, step("09:26", next = null, marks = skipped, asleep = "09:07", active = "09:00"))
-        assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), step("09:27", next = null, marks = skipped, asleep = "09:07", active = "09:00"))
+    /** Moving after the asleep (the phone in a bed that is turned in) does not keep it from coming back. */
+    @Test fun activityAfterTheAsleepBlocksNothing() {
+        for (tapped in listOf(true, false)) assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")),
+            step("09:30", next = null, marks = listOf(SkipMark(i("10:00"), i("08:11"), tapped = tapped)), asleep = "09:07", active = "09:29"))
     }
 
     /** Only the night's own record is proof that it is over: not the phone's wake-up or the time that ended the quiet night. */
@@ -125,17 +127,18 @@ class AlarmSkipTest {
 
     /** Asleep brings the skipped alarm back and skips none; activity that is no proof of being up skips none either. */
     @Test fun asleepBringsBackAndNeverSkips() {
-        val skipped = listOf(SkipMark(i("10:00"), i("08:11")))
+        val skipped = listOf(SkipMark(i("10:00"), i("08:11"), tapped = true))
         assertTrue(AlarmSkip.ahead(skipped, i("09:59")))
         assertFalse(AlarmSkip.ahead(skipped, i("10:00")))
+        assertFalse("not tapped", AlarmSkip.ahead(listOf(skipped.single().copy(tapped = false)), i("09:30")))
         assertFalse(AlarmSkip.ahead(listOf(skipped.single().copy(backOnAt = i("09:07"))), i("09:30")))
         fun look(now: String, marks: List<SkipMark>, next: WakeOccurrence?) =
             AlarmSkip.step(i(now), next, marks, i("08:20"), i("08:11"), i("09:07"), zone, i("08:11"))
         assertEquals(SkipStep.BackOn(i("10:00"), i("09:07")), look("09:27", skipped, null))
         assertEquals(SkipStep.None, look("09:27", emptyList(), alarm))
-        fun active(any: String, up: String) = AlarmSkip.step(i("08:45"), alarm, emptyList(), null, i("08:11"), null, zone, i(any), upActiveAt = i(up))
-        assertEquals(SkipStep.None, active("08:44", "08:11"))
-        assertEquals(SkipStep.Skip(i("10:00"), i("08:11")), active("08:44", "08:44"))
+        fun active(up: String) = AlarmSkip.step(i("08:45"), alarm, emptyList(), null, i("08:11"), null, zone, i(up))
+        assertEquals(SkipStep.None, active("08:11"))
+        assertEquals(SkipStep.Likely(i("10:00"), i("08:11")), active("08:44"))
     }
 
     @Test fun withTwoWatchesTheNightOfTheWornWatchCounts() {

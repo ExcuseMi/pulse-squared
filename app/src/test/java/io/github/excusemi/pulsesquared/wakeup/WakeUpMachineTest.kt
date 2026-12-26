@@ -40,43 +40,32 @@ class WakeUpMachineTest {
         assertEquals(WakeState.Early(alarm), early.state)
         // The screen lighting up for a message is no sign of waking.
         assertSame(early, m.sign(early, min(-10), strong = false).wake)
-        val rang = m.sign(early, min(-10), strong = true).wake
-        assertTrue(rang.state is WakeState.Ringing)
-        assertEquals(min(-10), ringing(rang).since)
-        // The alarm at its time finds it rang already.
-        assertSame(rang, m.fire(rang, alarm, alarm).wake)
-        // No sign in the window: the alarm at its time rings, also from the window's own deadline.
-        assertTrue(m.tick(early, alarm).wake.state is WakeState.Ringing)
+        // A strong one never rings before the time.
+        val seen = m.sign(early, min(-10), strong = true).wake
+        assertTrue(seen.state is WakeState.Early)
+        // The alarm at its time rings, also from the window's own deadline.
+        for (w in listOf(early, seen)) assertTrue(m.tick(w, alarm).wake.state is WakeState.Ringing)
     }
 
-    @Test fun followingTheWatchASignInItsWindowChecksInsteadOfRinging() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true) { proof }
+    @Test fun twoKindsOfSignInTheWindowAreLikelyUpAndItStillRings() {
+        val wm = WakeUpMachine(snoozes = 2) { proof }
         val early = wm.window(Wake(), alarm, min(-30)).wake
         // A message lighting the screen is no sign.
         assertSame(early, wm.sign(early, min(-20), strong = false).wake)
-        // One kind of sign (the phone unlocked) is kept, the alarm stays on; a second kind within 15 min: up.
+        // One kind of sign (the phone unlocked) is kept, a second kind within 15 min: likely up.
         val one = wm.sign(early, min(-14), strong = true, kind = SignKind.PHONE_USE).wake
         assertTrue(one.state is WakeState.Early)
         val step = wm.sign(one, min(-12), strong = true, kind = SignKind.PHONE_STEPS)
-        val check = step.wake.state as WakeState.Checking
-        assertTrue(check.byWatch)
-        assertEquals(min(-12), check.dismissed)
-        assertEquals(min(-14), check.firstSign)
-        // The alarm counts as rung: at its time it does not ring, and it is not planned again.
-        assertEquals(alarm, step.wake.lastFired)
-        assertSame(step.wake, wm.fire(step.wake, alarm, alarm).wake)
-        // Signs keep coming: no ringing at all, the morning is recorded as up at the first sign.
-        var w = step.wake
-        for (t in listOf(-8L, -4L, 0L)) w = wm.sign(w, min(t), strong = true).wake
-        assertTrue(w.state is WakeState.Checking)
-        val end = wm.tick(w, min(3))
-        assertEquals(WakeState.Idle, end.wake.state)
-        assertEquals(WakeUpRecord(alarm, min(-14)), end.record)
+        assertEquals(min(-12), step.likely)
+        assertTrue(step.wake.state is WakeState.Early)
+        assertEquals(null, step.wake.lastFired)
+        assertNull(step.record)
+        assertTrue(wm.tick(step.wake, alarm).wake.state is WakeState.Ringing)
     }
 
     /** Alarm 08:00, window 07:30: the smart alarm stopped on the watch at 07:47 and nothing else. The alarm rings at 08:00. */
     @Test fun oneKindOfSignInTheWindowStillRings() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true) { proof }
+        val wm = WakeUpMachine(snoozes = 2, watchConnected = true) { proof }
         var w = wm.window(Wake(), alarm, min(-30)).wake
         w = wm.sign(w, min(-13), strong = true, kind = SignKind.WATCH_BUTTON).wake
         // The same kind again is still one kind.
@@ -87,32 +76,18 @@ class WakeUpMachineTest {
 
     /** Phone unlocked at 07:31 for the time, back to sleep; watch steps at 07:52 are too far apart: rings at 08:00. */
     @Test fun twoKindsTooFarApartStillRing() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true) { proof }
+        val wm = WakeUpMachine(snoozes = 2, watchConnected = true) { proof }
         var w = wm.window(Wake(), alarm, min(-30)).wake
         w = wm.sign(w, min(-29), strong = true, kind = SignKind.PHONE_USE).wake
         w = wm.sign(w, min(-8), strong = true, kind = SignKind.WATCH_STEPS).wake
         assertEquals(setOf(SignKind.WATCH_STEPS), (w.state as WakeState.Early).seen.keys)
         assertTrue(wm.tick(w, alarm).wake.state is WakeState.Buzzing)
-        // Phone in use at 07:55 pairs with the 07:52 steps: up, no ringing.
-        val up = wm.sign(w, min(-5), strong = true, kind = SignKind.PHONE_USE).wake
-        assertTrue((up.state as WakeState.Checking).byWatch)
-        assertEquals(min(-8), (up.state as WakeState.Checking).firstSign)
-    }
-
-    /** Awake by the watch, the phone never makes a sound; the check only notes when you were up. */
-    @Test fun upWithTheWatchThePhoneStaysSilent() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true) { proof }
-        val first = wm.sign(wm.window(Wake(), alarm, min(-30)).wake, min(-12), strong = true, kind = SignKind.WATCH_STEPS).wake
-        val w = wm.sign(first, min(-12), strong = true, kind = SignKind.PHONE_USE).wake
-        assertSame(w, wm.tick(w, min(-7)).wake)
-        assertEquals(min(3), WakeUpMachine.deadline(w.state))
-        val end = wm.tick(w, min(3))
-        assertEquals(WakeState.Idle, end.wake.state)
-        assertEquals(WakeUpRecord(alarm, min(-12)), end.record)
+        // Phone in use at 07:55 pairs with the 07:52 steps: likely up.
+        assertEquals(min(-5), wm.sign(w, min(-5), strong = true, kind = SignKind.PHONE_USE).likely)
     }
 
     @Test fun atTheTimeTheWatchBuzzesThenThePhoneRingsLoud() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true) { proof }
+        val wm = WakeUpMachine(snoozes = 2, watchConnected = true) { proof }
         val early = wm.window(Wake(), alarm, min(-30), phone = true).wake
         val buzz = wm.tick(early, alarm).wake
         assertEquals(WakeState.Buzzing(alarm, alarm, true), buzz.state)
@@ -127,7 +102,6 @@ class WakeUpMachineTest {
         // Stopped on the watch (a button) or the phone before that: the check after a stopped buzz, the phone silent for now.
         val up = wm.sign(buzz, min(2), strong = true).wake.state as WakeState.Checking
         assertTrue(up.afterBuzz)
-        assertFalse(up.byWatch)
         assertEquals(min(2), up.firstSign)
         assertEquals(up, wm.stop(buzz, min(2)).wake.state)
         // A stop means nothing while the phone rings: only the proof stops it.
@@ -136,7 +110,7 @@ class WakeUpMachineTest {
     }
 
     @Test fun watchOnlyBuzzesUntilStoppedOrTheCap() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true) { proof }
+        val wm = WakeUpMachine(snoozes = 2, watchConnected = true) { proof }
         val buzz = wm.fire(Wake(), alarm, alarm, phone = false).wake
         assertEquals(WakeState.Buzzing(alarm, alarm, false), buzz.state)
         assertSame(buzz, wm.tick(buzz, min(5)).wake)
@@ -144,26 +118,26 @@ class WakeUpMachineTest {
         assertEquals(WakeState.Idle, end.wake.state)
         assertEquals(WakeUpRecord(alarm, null), end.record)
         // No watch connected: the phone rings at once, for watch then phone and for watch only.
-        val alone = WakeUpMachine(snoozes = 2, watchFirst = true) { proof }
+        val alone = WakeUpMachine(snoozes = 2) { proof }
         assertTrue(alone.fire(Wake(), alarm, alarm, phone = true).wake.state is WakeState.Ringing)
     }
 
     /** Watch-only alarm 05:45, the watch away overnight (or its battery empty): the phone rings at 05:45, never silence. */
     @Test fun watchOnlyWithoutAWatchRingsThePhone() {
-        val alone = WakeUpMachine(snoozes = 2, watchFirst = true) { proof }
+        val alone = WakeUpMachine(snoozes = 2) { proof }
         val early = alone.window(Wake(), alarm, min(-30), phone = false).wake
         val rang = alone.tick(early, alarm).wake.state as WakeState.Ringing
         assertEquals(alarm, rang.since)
         assertEquals(2, rang.snoozesLeft)
         // The awake check's ring again, no watch: the phone too.
-        val check = WakeUpMachine(snoozes = 2, watchFirst = true, awakeCheck = true) { proof }
+        val check = WakeUpMachine(snoozes = 2, awakeCheck = true) { proof }
         var w = check.proof(check.fire(Wake(), alarm, alarm, phone = false).wake, WakeUpProof.Sum(20, 22).submit(42), min(1)).wake
         w = check.tick(w, min(6)).wake
         assertTrue(check.tick(w, min(8)).wake.state is WakeState.Ringing)
     }
 
     @Test fun followingTheWatchNoSignInTheWindowRingsAtTheTime() {
-        val wm = WakeUpMachine(snoozes = 2, watchFirst = true) { proof }
+        val wm = WakeUpMachine(snoozes = 2) { proof }
         val early = wm.window(Wake(), alarm, min(-30)).wake
         val rang = wm.tick(early, alarm).wake.state as WakeState.Ringing
         assertFalse(rang.stillInBed)
@@ -342,7 +316,7 @@ class WakeUpMachineTest {
             Wake(WakeState.Checking(alarm, min(2), min(4), min(3), 1), alarm),
             Wake(WakeState.Checking(alarm, min(2), min(2), null, 0), alarm),
             Wake(WakeState.Ringing(alarm, min(41), WakeUpProof.Steps(20, 4), 1, true, 3, stretch = 4), alarm),
-            Wake(WakeState.Checking(alarm, min(-12), min(-8), min(-12), 0, byWatch = true), alarm),
+            Wake(WakeState.Asking(alarm, min(0)), alarm), Wake(WakeState.Asking(alarm, min(1), phone = false), alarm),
             Wake(WakeState.Checking(alarm, min(1), min(1), min(1), 1, afterBuzz = true), alarm),
             Wake(WakeState.Ringing(alarm, min(6), WakeUpProof.Sum(20, 22), 0, stillInBed = true, reRings = 1, afterBuzz = true), alarm),
             Wake(WakeState.Early(alarm, phone = false), null),
@@ -352,8 +326,15 @@ class WakeUpMachineTest {
             Wake(WakeState.Ringing(alarm, min(5), WakeUpProof.Sum(13, 29), 2, loud = true), alarm),
         )
         for (w in states) assertEquals(w, WakeCodec.decode(WakeCodec.encode(w)))
-        // A state kept by the version before: the first stretch, not woken by the watch.
+        // A state kept by the version before: the first stretch.
         val ms = alarm.toEpochMilli()
+        // One that took you for up before the alarm's time: dropped, and the alarm rings.
+        val before = min(-15).toEpochMilli()
+        for (old in listOf("$ms|check,$ms,$before,$before,$before,0,1,0", "$ms|awake,$ms,$before,${min(45).toEpochMilli()},$before")) {
+            val w = WakeCodec.decode(old)
+            assertEquals(WakeState.Idle, w.state)
+            assertTrue(m.fire(w, alarm, alarm).wake.state is WakeState.Ringing)
+        }
         assertEquals(Wake(WakeState.Ringing(alarm, alarm, WakeUpProof.Sum(1, 2), 2, false, 0), alarm), WakeCodec.decode("$ms|ring,$ms,$ms,2,0,0,sum:1:2"))
         assertEquals(Wake(WakeState.Checking(alarm, alarm, alarm, null, 1), alarm), WakeCodec.decode("$ms|check,$ms,$ms,$ms,-,1"))
         assertEquals(Wake(), WakeCodec.decode("garbage"))

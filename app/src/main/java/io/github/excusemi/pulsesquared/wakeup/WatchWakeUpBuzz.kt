@@ -26,6 +26,12 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
         }
     }
 
+    /** One buzz; the watch keeps the entry on screen until this is cancelled. */
+    suspend fun once() = finishing {
+        runCatching { sendIfConnected() }
+        kotlinx.coroutines.awaitCancellation()
+    }
+
     /** Runs [block], then always [finish] (also when cancelled: the alarm stopped), so the watch's entry goes. */
     private suspend fun finishing(block: suspend () -> Unit) {
         try { block() } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { finish() } } }
@@ -137,9 +143,6 @@ object WakeSigns {
     private val KNOWN_AWAKE = io.github.excusemi.pulsesquared.phoneevents.AwakeSign.entries.map { it.basis } + listOf(
         io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_SEGMENT, io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_PHONE,
         io.github.excusemi.pulsesquared.phoneevents.SleepDetector.BASIS_HEART_RATE)
-
-    /** The sign of being up already as for skipping the alarm ([AlarmSkip.up]): awake since [woke]. */
-    fun upWhat(woke: String): String = "up already: awake since $woke, the night read or active since"
 
     /**
      * One LifeLog read in the early window: what it showed and what the app does. The app sees no sleep stages before

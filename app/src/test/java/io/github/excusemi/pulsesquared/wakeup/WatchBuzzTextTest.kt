@@ -86,8 +86,8 @@ class WatchBuzzTextTest {
     @Test fun everyBuzzOfTheServiceTakesItsTextFromHere() {
         val src = File("src/main/java/io/github/excusemi/pulsesquared/wakeup/WakeUpService.kt").readText()
         val uses = Regex("""WatchWakeUpBuzz\.using\(hub, ([^)]*)\)""").findAll(src).map { it.groupValues[1] }.toList()
-        assertEquals(3, uses.size)
+        assertEquals(4, uses.size)
         uses.forEach { assertEquals("title, text", it) }
-        assertEquals(3, Regex("""WatchBuzzText\.of\(""").findAll(src).count())
+        assertEquals(4, Regex("""WatchBuzzText\.of\(""").findAll(src).count())
     }
 }

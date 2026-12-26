@@ -77,6 +77,7 @@ object MorningText {
         return when (s.what) {
             MorningWhat.WOKE_IN_WINDOW -> r.getString(R.string.mornings_step_woke_window)
             MorningWhat.UP_BEFORE -> r.getString(R.string.mornings_step_up_before)
+            MorningWhat.ASKED_UP -> r.getString(R.string.mornings_step_asked_up)
             MorningWhat.BUZZED -> r.getString(R.string.mornings_step_buzzed)
             MorningWhat.RANG -> r.getString(R.string.mornings_step_rang)
             MorningWhat.PHONE_RANG -> r.getString(R.string.mornings_step_phone_rang)

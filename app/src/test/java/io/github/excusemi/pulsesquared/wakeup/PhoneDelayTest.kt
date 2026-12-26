@@ -16,7 +16,7 @@ class PhoneDelayTest {
     private val sum = WakeUpProof.Sum(20, 22)
 
     private fun machine(after: Duration?, awakeCheck: Boolean = false, heavy: Boolean = false, watch: Boolean = true) =
-        WakeUpMachine(snoozes = 2, watchFirst = true, heavySleeper = heavy, watchConnected = watch, awakeCheck = awakeCheck, phoneAfter = after) { sum }
+        WakeUpMachine(snoozes = 2, heavySleeper = heavy, watchConnected = watch, awakeCheck = awakeCheck, phoneAfter = after) { sum }
 
     @Test fun theDefaultsKeepFiveMinutesAndOneMinuteOfFading() {
         val s = WakeUpSettings()

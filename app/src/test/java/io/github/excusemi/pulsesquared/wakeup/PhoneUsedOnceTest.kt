@@ -38,7 +38,7 @@ import org.robolectric.shadows.ShadowLooper
 
 /**
  * The phone used once never cancels the alarm, also when that use ended the quiet night. Night window 22:00 to 09:00,
- * alarm 11:00 with its window from 10:30, all tomorrow (made-up times). Asleep again after a skip brings it back.
+ * alarm 11:00 with its window from 10:30, all tomorrow (made-up times). Asleep again after the tap brings it back.
  */
 @RunWith(RobolectricTestRunner::class)
 class PhoneUsedOnceTest {
@@ -58,6 +58,7 @@ class PhoneUsedOnceTest {
     private val usualWokeAt = QuietNight.wokeAt
     private val usualWokeBasis = QuietNight.wokeBasis
     private var sent = 0
+    private val likely = mutableListOf<Pair<Instant, Instant>>()
     private lateinit var c: WakeUpController
 
     private fun at(hm: String): ZonedDateTime = day.atTime(LocalTime.parse(hm)).atZone(zone)
@@ -113,12 +114,13 @@ class PhoneUsedOnceTest {
             override fun capped(alarm: Instant) = Unit
             override fun missed(alarm: Instant) = Unit
             override fun replan() = Unit
+            override fun likelyUp(alarm: Instant, up: Instant, why: String) { likely += alarm to up }
         }
         val kept = store
         c = WakeUpController(port, object : WakeUpController.Memory {
             override fun load() = kept.wake()
             override fun save(w: Wake) = kept.saveWake(w)
-        }, { WakeUpMachine(1, watchFirst = true) { WakeUpProof.Sum(3, 4) } }, { now })
+        }, { WakeUpMachine(1) { WakeUpProof.Sum(3, 4) } }, { now })
         shared(c)
     }
 
@@ -179,12 +181,10 @@ class PhoneUsedOnceTest {
     /** The app's 2-minute look (and the one after a health read). */
     private fun look(hm: String) { clock(hm); NightGuard.quiet(null); WakeUpRuntime.checkUp(context, at(hm)); ShadowLooper.idleMainLooper() }
 
-    /** The service's look in the window; true: up already. */
+    /** Likely up as the alarm's decision sees it at [hm]. */
     private fun up(hm: String): Boolean {
         clock(hm)
-        val woke = WakeUpRuntime.upInWindow(context, i("11:00"), i(hm)) ?: return false
-        c.handle(WakeEvent.Sign(true, what = "up since $woke", kind = SignKind.AWAKE))
-        return true
+        return WakeUpRuntime.upSince(context, i(hm)) != null && store.skips().none { !it.likely }
     }
 
     private fun open() {
@@ -217,8 +217,8 @@ class PhoneUsedOnceTest {
         useInWindow()
         clock("10:53")
         c.handle(WakeEvent.Sign(true, what = "phone steps", kind = SignKind.PHONE_STEPS))
-        assertTrue(c.state.value is WakeState.Checking)
-        assertEquals(false, rings())
+        assertEquals(listOf(i("11:00") to i("10:53")), likely)
+        assertTrue(c.state.value is WakeState.Early)
     }
 
     /** The record read at 09:04 while still asleep, one unlock at 10:50: a read night completes no proof from the phone alone. */
@@ -261,9 +261,8 @@ class PhoneUsedOnceTest {
             unlock("10:50", by)
             assertEquals("$by, not read", false, up("10:51"))
             night("10:52", at("08:55"))
-            assertTrue(by, WakeUpRuntime.upInWindow(context, i("11:00"), i("10:53")) != null)
             assertTrue(by, up("10:53"))
-            assertEquals(false, rings())
+            assertTrue(by, WakeUpRuntime.atTime(context, i("11:00"), i("11:00"), emptySet()) is AtTime.Ask)
             if (by != AwakeSigns.BASIS_WATCH_STEPS) night(null, null)
         }
         for (t in listOf("10:54", "11:10", "11:30")) assertEquals(t, 1, readiness(t))
@@ -334,7 +333,7 @@ class PhoneUsedOnceTest {
         assertTrue(rings())
     }
 
-    @Test fun theNightReadOrActivityBeforeTheWindowSkips() {
+    @Test fun theNightReadOrActivityBeforeTheWindowIsLikelyUp() {
         unlock("09:20")
         look("09:22")
         assertTrue(store.skips().isEmpty())
@@ -361,17 +360,16 @@ class PhoneUsedOnceTest {
         assertTrue(up("10:52"))
     }
 
-    /** Skipped at 09:22; asleep from 09:35, soon after the night window: the alarm comes back on, stays on and rings. */
+    /** Skipped by the tap at 09:22; asleep from 09:35, soon after the night window: no longer up; the alarm is on all along and starts. */
     @Test fun asleepSoonAfterTheNightBringsTheAlarmBackAndItRings() {
         unlock("09:20", AwakeSigns.BASIS_WATCH_STEPS)
         night("09:21", at("09:15"))
         look("09:22")
-        assertTrue(store.skips().single().skipped)
+        assertTrue(store.skips().single().likely)
+        store.changeSkips { AlarmSkip.tap(it, i("11:00"), i("09:22")) }
         asleep("09:35")
         assertNotNull("the morning after the night", NightGuard.phoneAsleepNotNight(null))
-        look("09:54")
-        assertTrue("asleep 19 min", store.skips().single().skipped)
-        look("09:56")
+        look("09:36")
         assertEquals(i("09:35"), store.skips().single().backOnAt)
         assertNull("no quiet night starts", NightGuard.quiet(null))
         // The night read and the wake-up of 09:20 are no proof any more, nor is one more phone use.

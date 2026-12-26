@@ -15,9 +15,9 @@ class AwakeCheckTest {
     private fun min(n: Long) = alarm + Duration.ofMinutes(n)
     private fun sec(n: Long) = alarm + Duration.ofSeconds(n)
     private val sum = WakeUpProof.Sum(20, 22)
-    private val m = WakeUpMachine(snoozes = 2, watchFirst = true, awakeCheck = true) { sum }
-    private val watch = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true, awakeCheck = true) { sum }
-    private val off = WakeUpMachine(snoozes = 2, watchFirst = true) { sum }
+    private val m = WakeUpMachine(snoozes = 2, awakeCheck = true) { sum }
+    private val watch = WakeUpMachine(snoozes = 2, watchConnected = true, awakeCheck = true) { sum }
+    private val off = WakeUpMachine(snoozes = 2) { sum }
 
     private fun check(w: Wake) = w.state as WakeState.AwakeCheck
 
@@ -105,7 +105,7 @@ class AwakeCheckTest {
      * until 08:34:37; "Don't ask again" 35 s later. The log says it was the tap that ended it, and where the up time comes from.
      */
     @Test fun dontAskAgainRightAfterTheQuestionSaysWhyItEnded() {
-        val w = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true, awakeCheck = true) { sum }
+        val w = WakeUpMachine(snoozes = 2, watchConnected = true, awakeCheck = true) { sum }
         val stop = sec(34 * 60 + 37)
         val stopped = w.stop(w.fire(Wake(), alarm, alarm).wake, stop).wake
         val asked = w.tick(stopped, stop + WakeUpMachine.QUIET).wake
@@ -249,19 +249,14 @@ class AwakeCheckTest {
         assertNull(step.awake)
     }
 
-    @Test fun wokenByTheWatchInItsWindowStartsTheCheckThatRings() {
-        val early = m.window(Wake(), alarm, min(-30), phone = true).wake
-        val w = m.sign(m.sign(early, min(-11), strong = true, kind = SignKind.PHONE_USE).wake, min(-10), strong = true, kind = SignKind.PHONE_STEPS).wake
-        val c = check(w)
-        assertEquals(min(50), c.until)
-        assertEquals(alarm, w.lastFired)
-        // Unlike the byWatch check, it asks and rings.
-        val asked = m.tick(w, min(-5)).wake
-        assertNotNull(check(asked).asked)
-        assertTrue(m.tick(asked, min(-3)).wake.state is WakeState.Ringing)
-        // Without the option, the watch's window keeps its quiet check.
-        val offOne = off.sign(off.window(Wake(), alarm, min(-30)).wake, min(-11), strong = true, kind = SignKind.PHONE_USE).wake
-        assertTrue((off.sign(offOne, min(-10), strong = true, kind = SignKind.WATCH_BUTTON).wake.state as WakeState.Checking).byWatch)
+    @Test fun signsInTheWindowStartNoCheck() {
+        for (x in listOf(m, off)) {
+            val early = x.window(Wake(), alarm, min(-30), phone = true).wake
+            val w = x.sign(x.sign(early, min(-11), strong = true, kind = SignKind.PHONE_USE).wake, min(-10), strong = true, kind = SignKind.PHONE_STEPS).wake
+            assertTrue(w.state is WakeState.Early)
+            for (n in -9L..-1L) assertEquals(w, x.tick(w, min(n)).wake)
+            assertTrue(x.tick(w, alarm).wake.state is WakeState.Ringing)
+        }
     }
 
     @Test fun holdingTheButtonGoesBackToTheCheckRemoteHelpEndsIt() {

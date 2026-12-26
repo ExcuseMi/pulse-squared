@@ -53,7 +53,7 @@ data class WakeAlarm(
     val heavy: Boolean = false,
     /** Awake check: for an hour after it is stopped, asks "Are you awake?" when no sign of being up follows. */
     val awakeCheck: Boolean = false,
-    /** Also when I'm already up: rings even when the phone saw you up after the night before its window ([AlarmSkip]). */
+    /** Also when I'm already up: rings at its time without asking or staying quiet ([AlarmTime]). */
     val alsoWhenUp: Boolean = false,
 ) {
     companion object {
@@ -129,13 +129,9 @@ object WakePlanner {
             alarms.mapNotNull { forDay(date, it, oneOffs, free, appts, now.zone) }
         }.filter { it.instant > now.toInstant() }.sortedWith(compareBy({ it.instant }, { it.level != WakeLevel.WATCH_THEN_PHONE }))
 
-    /**
-     * The next wake-up the app rings after [after] (the one that rang already is not planned again); one of [skipped]
-     * (you were up already, [AlarmSkip]) is passed over.
-     */
-    fun next(now: ZonedDateTime, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment> = emptyList(), after: Instant? = null,
-        skipped: Set<Instant> = emptySet()): WakeOccurrence? =
-        occurrences(now, alarms, oneOffs, free, appts).firstOrNull { (after == null || it.instant > after) && it.instant !in skipped }
+    /** The next wake-up the app rings after [after] (the one that rang already is not planned again). */
+    fun next(now: ZonedDateTime, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment> = emptyList(), after: Instant? = null): WakeOccurrence? =
+        occurrences(now, alarms, oneOffs, free, appts).firstOrNull { after == null || it.instant > after }
 
     /**
      * Whether the person's settings no longer plan the wake-up at [alarm], planned before [from]: its alarm was turned

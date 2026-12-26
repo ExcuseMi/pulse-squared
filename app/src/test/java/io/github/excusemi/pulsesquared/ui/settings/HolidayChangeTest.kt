@@ -48,13 +48,4 @@ class HolidayChangeTest {
         assertEquals(emptyList<NextWakeChange.AlarmMove>(), holidayChange(context, now) { settings.set(holiday.copy(until = friday), friday) })
         assertEquals(friday, settings.stored()?.until)
     }
-
-    @Test fun theSkippedWakeUpIsNotTheWas() {
-        // B's 10:00 today was skipped (already up): what it was is Saturday's 10:00.
-        WakeUpStore(context).let { s -> s.saveAlarms(listOf(b)) }
-        val plan = io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.plan(context, now)
-        val skipped = plan.copy(skipped = setOf(friday.atTime(10, 0).atZone(zone).toInstant()))
-        assertEquals(listOf(NextWakeChange.AlarmMove(b, friday.plusDays(1).atTime(10, 0).atZone(zone), friday.atTime(8, 0).atZone(zone))),
-            NextWakeChange.byFree(now, skipped, plan.free.copy(holiday = null)))
-    }
 }

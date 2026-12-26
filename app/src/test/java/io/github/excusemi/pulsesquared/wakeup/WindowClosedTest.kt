@@ -59,7 +59,7 @@ class WindowClosedTest {
         c = WakeUpController(port, object : WakeUpController.Memory {
             override fun load() = kept.wake()
             override fun save(w: Wake) = kept.saveWake(w)
-        }, { WakeUpMachine(1, watchFirst = true) { WakeUpProof.Sum(3, 4) } }, { now })
+        }, { WakeUpMachine(1) { WakeUpProof.Sum(3, 4) } }, { now })
         shared(c)
     }
 

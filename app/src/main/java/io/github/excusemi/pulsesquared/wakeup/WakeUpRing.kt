@@ -81,6 +81,7 @@ class WakeUpRing(private val player: RingPlayer, private val log: (String) -> Un
         fun key(s: WakeState): Any? = when (s) {
             is WakeState.Ringing -> Triple(s.alarm, s.since, s.stillInBed)
             is WakeState.Buzzing -> Triple(s.alarm, s.since, "buzz")
+            is WakeState.Asking -> Triple(s.alarm, s.asked, "ask")
             is WakeState.AwakeCheck -> s.asked?.let { Triple(s.alarm, it, "ask") }
             else -> null
         }

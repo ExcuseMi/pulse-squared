@@ -42,9 +42,16 @@ class WakeUpReceiver : BroadcastReceiver() {
             io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.replanAsync(context, "the alarms due to change by time")
             return
         }
-        if (intent.action == WakeUpRuntime.ACTION_UP_CHECK) {
+        if (intent.action == WakeUpRuntime.ACTION_LOOK) {
+            val alarm = java.time.Instant.ofEpochMilli(intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0))
             val pending = goAsync()
-            WakeUpRuntime.checkUpLater(context) { pending.finish() }
+            WakeUpRuntime.lookLater(context, alarm) { pending.finish() }
+            return
+        }
+        if (intent.action == WakeUpRuntime.ACTION_SKIP) {
+            val alarm = java.time.Instant.ofEpochMilli(intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0))
+            val pending = goAsync()
+            WakeUpRuntime.skipLater(context, alarm) { pending.finish() }
             return
         }
         val event = WakeUpRuntime.eventOf(intent.action, intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0), intent.getBooleanExtra(WakeUpRuntime.EXTRA_PHONE, true))
@@ -57,7 +64,7 @@ class WakeUpReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 val why = causeOf(intent.action)
-                val work = async { WakeUpRuntime.replan(context, why = why) }
+                val work = async { WakeUpRuntime.restore(context, why) }
                 if (withTimeoutOrNull(BUDGET_MS) { work.await() } == null) WakeUpReplanWorker.enqueue(context)
             } catch (e: Exception) {
                 Timber.w(e, "Wake-up: planning after a broadcast failed")
@@ -92,6 +99,7 @@ class WakeUpReceiver : BroadcastReceiver() {
             AppLog.log(LogSource.App, "Wake-up: service refused, notification instead")
             val state = WakeUpRuntime.controller(context).handle(event)
             if (state is WakeState.Ringing) WakeUpNotifications.fallback(context, state)
+            if (state is WakeState.Asking) WakeUpNotifications.fallbackAsk(context, state)
             if (state is WakeState.Buzzing) {
                 AppLog.log(LogSource.App, "Wake-up: the watch could not be made to buzz (no service); its own alarms ring")
                 WakeUpRuntime.note(context, state.alarm, MorningWhat.NO_WATCH)
@@ -103,7 +111,7 @@ class WakeUpReceiver : BroadcastReceiver() {
 /** Plans the wake-up again when its receiver ran out of time. Expedited from Android 12, so it runs in Doze too. */
 class WakeUpReplanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        WakeUpRuntime.replan(applicationContext, why = "a broadcast's planning, taken up by a job")
+        WakeUpRuntime.restore(applicationContext, "a broadcast's planning, taken up by a job")
         Result.success()
     } catch (e: Exception) {
         Timber.w(e, "Wake-up: planning failed")

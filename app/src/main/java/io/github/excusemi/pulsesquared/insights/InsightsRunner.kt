@@ -180,6 +180,13 @@ object InsightGate {
      */
     fun weekStartOf(day: LocalDate, firstDay: java.time.DayOfWeek = java.time.DayOfWeek.MONDAY): LocalDate =
         io.github.excusemi.pulsesquared.i18n.WeekDays.startOf(day, firstDay)
+
+    /**
+     * The first stored date readiness and the insights of the week that starts on [weekStart] look at: the two weeks
+     * before it, which hold readiness' [Readiness.WINDOW_DAYS] mornings too (its day is in that week or the first of
+     * it), and two days for a night stored under another date than its evening or morning.
+     */
+    fun historyFrom(weekStart: LocalDate): LocalDate = weekStart.minusDays(Readiness.WINDOW_DAYS + 2L)
 }
 
 /**
@@ -222,8 +229,12 @@ object InsightsRunner {
             up = runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.upNow(app, now.atZone(zone).toInstant()) }.getOrDefault(false))
         val dao = InsightsDb.get(app).dao()
         val history = HistoryDb.get(app).dao()
-        val nights = history.allNights()
+        // Only what they look at, not every night and workout ever stored. The days whole: whether a day's resting heart
+        // rate holds depends on the days kept before it, however far back ([io.github.excusemi.pulsesquared.history.RestHr]).
+        val from = InsightGate.historyFrom(monday)
+        val nights = history.nightsFrom(from.toString())
         val days = history.allDays()
+        val workouts = { history.workoutsFrom(from.atStartOfDay(zone).toInstant().toEpochMilli()) }
         val text = InsightText(ResWords(app), app.resources.configuration.locales[0])
         val watchNight = Readiness.mainNights(nights)[today]
         // The watch kept no night (it sometimes keeps none): the phone's sleep stands in, after time for the watch's.
@@ -264,7 +275,7 @@ object InsightsRunner {
         // A kept week is worked out again from the history as it is now (a day's value left out later, as a resting heart
         // rate far from the days around it, drops out of it); a sent week stays sent and is not sent again.
         if (settings.weekly && week != null) {
-            val again = WeeklyInsights.refreshed(week, WeeklyInsights.compute(nights, days, history.allWorkouts(), monday))
+            val again = WeeklyInsights.refreshed(week, WeeklyInsights.compute(nights, days, workouts(), monday))
             if (again != week) {
                 dao.putWeek(again)
                 AppLog.log(LogSource.App, "Week insights: worked out again from the stored history: ${WeekCodec.decode(again.items).joinToString(" ") { InsightText().week(it) }.ifEmpty { "much like the week before" }}")
@@ -272,17 +283,18 @@ object InsightsRunner {
             }
         }
         if (settings.weekly && today == monday && week?.sentAtMs == null) {
-            val outcome = InsightGate.week(now, cutoff, settings.readiness, readiness, hold) ?: weekNow(app, dao, history, text, monday, week, nights, days)
+            val outcome = InsightGate.week(now, cutoff, settings.readiness, readiness, hold) ?: weekNow(app, dao, text, monday, week, nights, days, workouts())
             weekLog.line(monday.toString(), outcome)?.let { AppLog.log(LogSource.App, it) }
         }
     }
 
     /** The week's insights of [monday] worked out, kept and sent: what happened. */
     private suspend fun weekNow(
-        app: Context, dao: InsightsDao, history: io.github.excusemi.pulsesquared.history.HistoryDao, text: InsightText, monday: LocalDate, week: WeekRow?,
+        app: Context, dao: InsightsDao, text: InsightText, monday: LocalDate, week: WeekRow?,
         nights: List<io.github.excusemi.pulsesquared.history.NightRow>, days: List<io.github.excusemi.pulsesquared.history.DayRow>,
+        workouts: List<io.github.excusemi.pulsesquared.history.WorkoutRow>,
     ): InsightOutcome {
-        val r = WeeklyInsights.compute(nights, days, history.allWorkouts(), monday)
+        val r = WeeklyInsights.compute(nights, days, workouts, monday)
         val t = (r as? WeekResult.Changes)?.let { text.weekWatch(it.items) }
         var row = (r as? WeekResult.Changes)?.let { WeekRow(monday.toString(), WeekCodec.encode(it.items)) }
         val pattern = InsightsSettings(app).weeklyPattern

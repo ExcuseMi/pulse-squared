@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 object LocalDataStorage {
 
@@ -43,6 +44,13 @@ object LocalDataStorage {
     private val writes = Channel<Pair<suspend () -> Unit, CompletableDeferred<Unit>?>>(Channel.UNLIMITED)
     private val writing = AtomicBoolean(false)
 
+    /** How often a change was passed on to the store in this process ([io.github.excusemi.pulsesquared.log.CpuLine]). */
+    val edits = AtomicInteger()
+
+    /** A write failed in this process: the copy may hold what the disk does not, so no write is left out any more. */
+    @Volatile
+    private var writeFailed = false
+
     private fun startWriter() {
         if (writing.compareAndSet(false, true)) {
             scope.launch {
@@ -51,6 +59,7 @@ object LocalDataStorage {
                         write()
                         done?.complete(Unit)
                     } catch (e: Exception) {
+                        writeFailed = true
                         timber.log.Timber.w(e, "Settings store: a write failed")
                         done?.completeExceptionally(e)
                     }
@@ -70,15 +79,28 @@ object LocalDataStorage {
         }
     }
 
-    /** Applies [change] to the copy now and queues the same change for the disk, in order; the write's completion. */
+    /**
+     * Applies [change] to the copy now and queues the same change for the disk, in order; the write's completion. A
+     * change that leaves everything as it is (the same value again) is not passed on to the store: its place in the
+     * queue only completes after the writes before it, the one that stored this value among them.
+     */
     private fun change(context: Context, change: (MutablePreferences) -> Unit): CompletableDeferred<Unit> {
         val appContext = context.applicationContext
         val base = snapshot(appContext)
         startWriter()
         val done = CompletableDeferred<Unit>()
         synchronized(lock) {
-            cache = (cache ?: base).toMutablePreferences().also(change).toPreferences()
-            writes.trySend(suspend { appContext.dataStore.edit { change(it) }; Unit } to done)
+            val before = cache ?: base
+            val next = before.toMutablePreferences().also(change).toPreferences()
+            val same = next == before
+            if (!same) cache = next
+            writes.trySend(suspend {
+                if (!same || writeFailed) {
+                    edits.incrementAndGet()
+                    appContext.dataStore.edit { change(it) }
+                }
+                Unit
+            } to done)
         }
         return done
     }
@@ -104,7 +126,7 @@ object LocalDataStorage {
 
     /** Tests: forget the in-memory copy, so the next read comes from the disk. */
     @androidx.annotation.VisibleForTesting
-    internal fun forgetCopy() { synchronized(lock) { cache = null } }
+    internal fun forgetCopy() { synchronized(lock) { cache = null; writeFailed = false } }
 
     fun get(context: Context, key: String, defaultValue: String? = null): String? =
         snapshot(context)[stringPreferencesKey(key)] ?: defaultValue

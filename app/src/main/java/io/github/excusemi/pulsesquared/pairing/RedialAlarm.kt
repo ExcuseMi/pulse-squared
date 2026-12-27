@@ -30,7 +30,7 @@ object RedialAlarm {
     const val EXTRA_GUARD = "guard"
     /** The guard under a try: from the try's start, well past its connect window and setup ([HOLD_MS]). */
     const val TRY_GUARD_MS = 2 * 60_000L
-    /** How long a try keeps the phone awake: the connect window and its setup. */
+    /** How long a try keeps the phone awake at most: the connect window and its setup. It ends sooner by [release]. */
     const val HOLD_MS = 45_000L
 
     /** One alarm per watch: its address in the intent's data keeps two watches' alarms apart (one request code). */
@@ -59,14 +59,25 @@ object RedialAlarm {
         pending(context, address, PendingIntent.FLAG_NO_CREATE)?.let { manager.cancel(it); it.cancel() }
     }
 
-    /** Keeps the phone awake for one try ([HOLD_MS]); released by itself. */
-    fun hold(context: Context) {
+    /** Each watch's own lock: its alarm and its try hold the same one, and letting it go leaves another watch's alone. */
+    private val locks = java.util.concurrent.ConcurrentHashMap<String, PowerManager.WakeLock>()
+
+    /**
+     * Keeps the phone awake for one try of [address] ([HOLD_MS] from now); [release] lets it go when the try ended, the
+     * time is the safety. Without an address (a tap that finds its watch later) only the time ends it.
+     */
+    fun hold(context: Context, address: String = "") {
         runCatching {
-            context.getSystemService(PowerManager::class.java)
-                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseSquared:redial")
-                ?.apply { setReferenceCounted(false) }
-                ?.acquire(HOLD_MS)
+            val manager = context.getSystemService(PowerManager::class.java) ?: return
+            locks.computeIfAbsent(address.uppercase()) {
+                manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PulseSquared:redial").apply { setReferenceCounted(false) }
+            }.acquire(HOLD_MS)
         }.onFailure { Timber.w(it, "Reconnect: no wake lock") }
+    }
+
+    /** The try of [address] ended: the phone may sleep again. Nothing without a [hold]. */
+    fun release(address: String) {
+        runCatching { locks.remove(address.uppercase())?.takeIf { it.isHeld }?.release() }.onFailure { Timber.w(it, "Reconnect: wake lock not released") }
     }
 
     @EntryPoint
@@ -85,7 +96,7 @@ class RedialAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != RedialAlarm.ACTION) return
         val address = intent.getStringExtra(RedialAlarm.EXTRA_ADDRESS)?.takeIf { it.isNotBlank() } ?: return
-        RedialAlarm.hold(context)
+        RedialAlarm.hold(context, address)
         RedialAlarm.coordinator(context)?.onRedialAlarm(address, afterUpdate = intent.getBooleanExtra(RedialAlarm.EXTRA_AFTER_UPDATE, false),
             guard = intent.getBooleanExtra(RedialAlarm.EXTRA_GUARD, false))
     }

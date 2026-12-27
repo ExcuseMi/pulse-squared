@@ -393,6 +393,8 @@ object Updater {
                             log = { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) },
                         )
                     }.onFailure { Timber.w(it, "Watch links not ended before the install") }
+                    // The install ends the process: the events of the last seconds are written first.
+                    io.github.excusemi.pulsesquared.events.Events.saveNow()
                 },
                 // Looked up again: a check may have found or downloaded a newer build while the links ended.
                 session = { InstallGate.say(InstallStep.INSTALLING); newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code, it.chosen) } ?: false },

@@ -1,9 +1,14 @@
 package io.github.excusemi.pulsesquared.events
 
+import io.github.excusemi.pulsesquared.log.EventText
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,8 +59,7 @@ object Events {
     /** Where an event's words go: the App log (set by [io.github.excusemi.pulsesquared.log.AppLog]). */
     @Volatile var sink: (Event) -> Unit = { io.github.excusemi.pulsesquared.log.AppLog.eventLine(it) }
 
-    @Volatile private var store = EventStore(null)
-    @Volatile private var persist: Executor = Executor { it.run() }
+    @Volatile private var saver = Saver(EventStore(null), Executor { it.run() })
     @Volatile private var contexts = ContextStore(null)
 
     private val _context = MutableStateFlow(ContextState.EMPTY)
@@ -80,11 +84,65 @@ object Events {
     /** Each event as it is emitted. */
     val live: SharedFlow<Event> = _live
 
-    /** Reads the stored events of [file] and keeps every later one there; writes go to [writer] (one thread by default). */
+    /**
+     * How long an event may wait for its write to the file: a burst (a sync makes dozens) is one write of the history,
+     * not one for each. Counted from the first event not yet written, so a steady stream is still written every time.
+     * The wait does not run while the phone sleeps.
+     */
+    const val SAVE_DELAY_MS = 5_000L
+
+    /** How often the history file was written in this process ([io.github.excusemi.pulsesquared.log.CpuLine]). */
+    val saves = AtomicInteger()
+
+    /**
+     * Whether [e] is written at once: what the app reads back from the history after its process ended (asleep and the
+     * signs of being up for the wake-up, the phone's states, who changed a setting) and the wake-up's own steps.
+     */
+    internal fun savedAtOnce(e: Event): Boolean = when (e.kind) {
+        EventKind.WATCH_BUTTON_PRESSED, EventKind.WATCH_HEALTH_READ_DONE,
+        EventKind.WAKEUP_ALARM_STOPPED, EventKind.AWAKE_CHECK_CONFIRMED, EventKind.AWAKE_CHECK_MISSED -> true
+        // The context, written at once, holds the new value: a change lost here is never told again. Only the first values
+        // wait: a new watch's whole catalogue comes in one go, and they say no more than the context does.
+        EventKind.WATCH_SETTING_CHANGED -> e.fields[EventText.CHANGE]?.value != EventText.Change.FIRST.name
+        else -> e.kind.family == EventFamily.PHONE && e.kind.isState
+    }
+
+    /** Writes the kept events to [store] on [writer]: one write waits at a time and takes the events of its moment. */
+    private class Saver(val store: EventStore, val writer: Executor) {
+        private val pending = AtomicBoolean(false)
+
+        /** An event was added: written at once ([now]), else within [SAVE_DELAY_MS] (at once on a [writer] without a clock). */
+        fun changed(now: Boolean) {
+            val first = pending.compareAndSet(false, true)
+            when {
+                now -> writer.execute(::flush)
+                !first -> Unit
+                writer is ScheduledExecutorService -> writer.schedule(Runnable { flush() }, SAVE_DELAY_MS, TimeUnit.MILLISECONDS)
+                else -> writer.execute(::flush)
+            }
+        }
+
+        /** Writes what waits, on this thread; nothing when all is written. */
+        @Synchronized
+        fun flush() {
+            if (!pending.getAndSet(false)) return
+            store.save(_events.value)
+            saves.incrementAndGet()
+        }
+    }
+
+    /** Writes the events that still wait for their write, on this thread: before the process ends (an update, a crash). */
+    fun saveNow() { saver.flush() }
+
+    /**
+     * Reads the stored events of [file] and keeps every later one there; writes go to [writer] (one thread by default).
+     * What still waits for the file before it is written there first.
+     */
     @Synchronized
-    fun install(file: File?, writer: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "events").apply { isDaemon = true } }) {
-        store = EventStore(file)
-        persist = writer
+    fun install(file: File?, writer: Executor = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "events").apply { isDaemon = true } }) {
+        saver.flush()
+        val store = EventStore(file)
+        saver = Saver(store, writer)
         // The state events of this run made before it (the kept events are not read yet) come after what was kept.
         val early = _events.value.asReversed().filter { it.kind.isState }
         contexts = ContextStore(file?.let { File(it.parentFile, "context.json") }).also { c -> c.load(); early.forEach { c.apply(it) } }
@@ -177,19 +235,18 @@ object Events {
             _context.value = contexts.current
             saveContext()
         }
-        val all = store.bound(listOf(e) + _events.value, clock())
+        val all = saver.store.bound(listOf(e) + _events.value, clock())
         _events.value = all
-        val s = store
-        persist.execute { s.save(all) }
+        saver.changed(now = savedAtOnce(e))
         return e
     }
 
-    private val contextSavePending = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val contextSavePending = AtomicBoolean(false)
 
     /** Writes the context on the writer thread; several changes before it runs make one write. */
     private fun saveContext() {
         if (!contextSavePending.compareAndSet(false, true)) return
-        persist.execute {
+        saver.writer.execute {
             contextSavePending.set(false)
             val (c, text) = synchronized(this) { contexts to contexts.snapshotText() }
             c.save(text)
@@ -202,8 +259,7 @@ object Events {
         _events.value = emptyList()
         contexts.clear()
         _context.value = contexts.current
-        val s = store
-        persist.execute { s.save(emptyList()) }
+        saver.changed(now = true)
         saveContext()
     }
 

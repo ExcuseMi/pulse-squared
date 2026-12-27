@@ -104,6 +104,7 @@ abstract class HistoryDao {
     @Query("SELECT * FROM day ORDER BY date") abstract fun allDays(): List<DayRow>
     @Query("SELECT * FROM hour ORDER BY date, hour") abstract fun allHours(): List<HourRow>
     @Query("SELECT * FROM night ORDER BY date") abstract fun allNights(): List<NightRow>
+    @Query("SELECT * FROM night WHERE date >= :from ORDER BY date") abstract fun nightsFrom(from: String): List<NightRow>
 
     @Query("SELECT * FROM day ORDER BY date") abstract fun watchDays(): Flow<List<DayRow>>
     @Query("SELECT * FROM night ORDER BY date") abstract fun watchNights(): Flow<List<NightRow>>
@@ -136,6 +137,7 @@ abstract class HistoryDao {
     }
 
     @Query("SELECT * FROM workout ORDER BY startMs DESC") abstract fun allWorkouts(): List<WorkoutRow>
+    @Query("SELECT * FROM workout WHERE startMs >= :fromMs ORDER BY startMs DESC") abstract fun workoutsFrom(fromMs: Long): List<WorkoutRow>
     @Query("SELECT * FROM workout ORDER BY startMs DESC LIMIT 1") abstract fun newestWorkout(): WorkoutRow?
     @Query("SELECT * FROM workout ORDER BY startMs DESC") abstract fun watchWorkouts(): Flow<List<WorkoutRow>>
     @Query("SELECT * FROM workout_lap ORDER BY startMs, sport, idx") abstract fun allLaps(): List<WorkoutLapRow>

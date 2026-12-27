@@ -55,7 +55,9 @@ object StartupLine {
             prefs.edit().putString(KEY, BuildConfig.VERSION_NAME).putInt(KEY_PID, android.os.Process.myPid())
                 .putLong(KEY_STARTED, startedMs).putLong(KEY_ALIVE, now).apply()
             lastBeat.set(now)
+            CpuLine.start(android.os.Process.getStartElapsedRealtime())
             AppLog.onLine = {
+                CpuLine.tick()
                 val t = System.currentTimeMillis()
                 val l = lastBeat.get()
                 if (t - l >= BEAT_MS && lastBeat.compareAndSet(l, t)) prefs.edit().putLong(KEY_ALIVE, t).apply()

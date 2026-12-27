@@ -71,9 +71,9 @@ Signing certificate SHA-256: `eec0c753e1e40a4ed27792936e7056b065db3d8d4c5948c6ee
 and key, so it installs over a release. The testing build updates itself over Wi-Fi only.
 
 ## Privacy
-No analytics, no crash reporting, no account. Health data stays on the phone and the watch. Android's own backup
-copies the app's data, the health history included, to your Google account when you have that backup on; passwords and
-tokens are left out. The public build contacts:
+No analytics, no crash reporting, no account. Health data stays on the phone and the watch, unless you send it somewhere
+yourself or have Android's own backup on. That backup copies the app's data, the health history included, to your Google
+account. Passwords and tokens are left out; private calendar links are in it. The public build contacts:
 - GitHub: updates (standard APK) and the plugin list.
 - Open-Meteo: tide, surf and wind, with your position rounded to about 1 km, and the place name you type when you
   search a place. Only when those are on.

@@ -56,4 +56,68 @@ class LocalDataStorageOrderTest {
         assertEquals(listOf("AA:BB:CC:DD:EE:FF"), LocalDataStorage.getDeviceAddresses(context).filter { it.startsWith("AA:BB:CC:DD:EE") })
         assertEquals("r50", LocalDataStorage.get(context, "addr.name"))
     }
+
+    /** The writes that reach the store while [block] runs, counted after a write that waits for all before it. */
+    private fun edits(block: suspend () -> Unit): Int = runBlocking {
+        LocalDataStorage.putAndWait(context, "same.mark", "${System.nanoTime()}")
+        val before = LocalDataStorage.edits.get()
+        block()
+        LocalDataStorage.putAndWait(context, "same.mark", "${System.nanoTime()}")
+        LocalDataStorage.edits.get() - before - 1
+    }
+
+    @Test fun theSameValueAgainIsNoWrite() {
+        runBlocking {
+            LocalDataStorage.putAndWait(context, "same.k", "v")
+            LocalDataStorage.deleteAsync(context, "same.gone")
+            LocalDataStorage.addDeviceAddress(context, "AA:BB:CC:DD:EE:01")
+        }
+        assertEquals(0, edits {
+            LocalDataStorage.put(context, "same.k", "v")
+            LocalDataStorage.putAndWait(context, "same.k", "v")
+            LocalDataStorage.putAllAndWait(context, mapOf("same.k" to "v", "same.gone" to null))
+            LocalDataStorage.delete(context, "same.gone")
+            LocalDataStorage.deleteAsync(context, "same.gone")
+            LocalDataStorage.addDeviceAddress(context, "aa:bb:cc:dd:ee:01")
+        })
+        assertEquals("v", LocalDataStorage.get(context, "same.k"))
+        LocalDataStorage.forgetCopy()
+        assertEquals("v", LocalDataStorage.get(context, "same.k"))
+        runBlocking { LocalDataStorage.removeDeviceAddress(context, "AA:BB:CC:DD:EE:01") }
+    }
+
+    @Test fun aValueChangedAndChangedBackIsWrittenBothTimes() {
+        runBlocking { LocalDataStorage.putAndWait(context, "back.k", "a") }
+        assertEquals("only what is stored now counts, in order", 2, edits {
+            LocalDataStorage.put(context, "back.k", "b")
+            LocalDataStorage.put(context, "back.k", "b")
+            LocalDataStorage.put(context, "back.k", "a")
+        })
+        LocalDataStorage.forgetCopy()
+        assertEquals("a", LocalDataStorage.get(context, "back.k"))
+    }
+
+    @Test fun waitingForTheSameValueWaitsForTheWriteThatStoresIt() = runBlocking {
+        for (i in 1..50) {
+            LocalDataStorage.put(context, "wait.k", "v$i")
+            LocalDataStorage.putAndWait(context, "wait.k", "v$i")
+            LocalDataStorage.forgetCopy()
+            assertEquals("v$i", LocalDataStorage.get(context, "wait.k"))
+        }
+    }
+
+    /** The copy then says what the disk does not: "the same again" is no reason to leave the write out. */
+    @Test fun afterAFailedWriteTheSameChangeGoesToTheDisk() = runBlocking {
+        LocalDataStorage.putAndWait(context, "fail.k", "a")
+        // The change works on the copy and fails in the store.
+        var runs = 0
+        val failed = runCatching {
+            LocalDataStorage.deleteMatching(context) { name -> name == "fail.k" && (++runs == 1 || error("made-up disk error")) }
+        }
+        assertEquals("the write failed", true, failed.isFailure)
+        assertEquals("gone from the copy", null, LocalDataStorage.get(context, "fail.k"))
+        LocalDataStorage.deleteAsync(context, "fail.k")
+        LocalDataStorage.forgetCopy()
+        assertEquals("gone from the disk too", null, LocalDataStorage.get(context, "fail.k"))
+    }
 }

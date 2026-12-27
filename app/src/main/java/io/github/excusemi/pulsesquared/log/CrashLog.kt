@@ -39,6 +39,8 @@ object CrashLog {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             runCatching { record(folder, version, thread.name, e, clock()) }
+            // The events of the last seconds may still wait for their write.
+            runCatching { Events.saveNow() }
             runCatching { onCrash?.invoke() }
             previous?.uncaughtException(thread, e)
         }

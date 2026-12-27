@@ -340,10 +340,19 @@ class CompanionDeviceCoordinator @Inject constructor(
         val letGo = !afterUpdate && LinkKeeper.intendedAt(a).let { it != 0L && it >= since - io.github.excusemi.pulsesquared.session.LinkDropCause.INTENDED_MS }
         if (!KeepConnected.holds(a) || repository.isConnectedTo(a) || letGo) {
             RedialAlarm.cancel(context, a)
+            letSleep(a)
             return
         }
         AppLog.log(LogSource.App, redialLine(afterUpdate, LinkRedial.downText(clock() - since)))
         startRedial(a, since, firstTry = LinkRedial.GAPS_MIN.size, now = true)
+    }
+
+    /**
+     * The redial of [address] waits (its alarm is set) or ended: its wake lock goes, unless the watch is connected or an
+     * attempt runs (its setup and first read, another trigger's try): then the lock runs out by its own time.
+     */
+    private fun letSleep(address: String) {
+        if (address !in connecting && !repository.isConnectedTo(address)) RedialAlarm.release(address)
     }
 
     /** A try of the redial, running since [startedAt]; [guarded]: its guard alarm went off once already. */
@@ -433,6 +442,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                         // The app's wait does not run while the phone sleeps: the alarm wakes it for the try.
                         plan.dueAt = clock() + wait
                         RedialAlarm.set(context, address, plan.dueAt)
+                        letSleep(address)
                         // A presence event may bring the end closer ([onPresenceAppeared]); a poke ends it at once.
                         LinkRedial.waitUntil(poke, cut, { plan.dueAt }, clock)
                         plan.dueAt = 0L
@@ -466,7 +476,7 @@ class CompanionDeviceCoordinator @Inject constructor(
                     }
                     val present = LinkKeeper.presentNow(address)
                     val down = LinkRedial.downText(clock() - droppedAt)
-                    RedialAlarm.hold(context)
+                    RedialAlarm.hold(context, address)
                     // The try waits in coroutine delays, which stop while Android freezes the cached app (a wake lock does
                     // not prevent that, emu481): a guard alarm under the try wakes it. The next wait's alarm replaces it.
                     val inFlight = TryInFlight(clock(), coroutineContext[kotlinx.coroutines.Job])
@@ -512,7 +522,10 @@ class CompanionDeviceCoordinator @Inject constructor(
             } finally {
                 pokes.remove(address, poke)
                 cuts.remove(address, cut)
-                if (redials[address] == null || redials[address] == coroutineContext[kotlinx.coroutines.Job]) RedialAlarm.cancel(context, address)
+                if (redials[address] == null || redials[address] == coroutineContext[kotlinx.coroutines.Job]) {
+                    RedialAlarm.cancel(context, address)
+                    letSleep(address)
+                }
             }
         }
         pokes[address] = poke

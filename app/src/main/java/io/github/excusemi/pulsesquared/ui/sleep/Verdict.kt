@@ -28,7 +28,8 @@ fun readinessOf(date: String): ReadinessLoad {
     val flow = remember(date) {
         runCatching { InsightsDb.get(context).dao().watchReadiness(date).map<_, ReadinessLoad> { ReadinessLoad.Done(it?.result()) } }.getOrNull()
     } ?: return ReadinessLoad.Done(null)
-    val v by flow.collectAsState(ReadinessLoad.Loading)
+    // Another date starts as being read, never with the readiness of the one before.
+    val v by androidx.compose.runtime.key(date) { flow.collectAsState(ReadinessLoad.Loading) }
     return v
 }
 

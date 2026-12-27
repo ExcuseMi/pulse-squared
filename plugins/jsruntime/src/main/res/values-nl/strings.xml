@@ -131,7 +131,7 @@
     <string name="jsruntime_cal_phone_allow_sub">Android vraagt eerst toestemming. Er wordt niets gedeeld tot je een agenda aanzet.</string>
     <string name="jsruntime_cal_phone_none">Geen agenda\'s op deze telefoon.</string>
     <string name="jsruntime_cal_links">Agendalinks</string>
-    <string name="jsruntime_cal_links_note">ICS- of webcal-links. De app haalt ze om de 3 uur op en bij het openen. Het adres blijft op deze telefoon en zit niet in een gewone back-up. Tik op een link om die te wijzigen.</string>
+    <string name="jsruntime_cal_links_note">ICS- of webcal-links. De app haalt ze om de 3 uur op en bij het openen. Het adres zit niet in een gewone back-up. Tik op een link om die te wijzigen.</string>
     <string name="jsruntime_cal_links_none">Nog geen links.</string>
     <string name="jsruntime_cal_plugins">Van je plug-ins</string>
     <string name="jsruntime_cal_plugins_note">Agenda\'s die een plug-in voor je bijhoudt. Ze geven herinneringen en werken in Wanneer-regels zoals de andere; zet de plug-in uit om ze te stoppen.</string>

@@ -17,7 +17,7 @@
  <string name="email_note_outlook">Outlook und Hotmail: Erstelle in den Sicherheitseinstellungen deines Microsoft-Kontos ein App-Passwort. Einige Microsoft-Konten erlauben IMAP mit Passwort nicht mehr; der Verbindungstest meldet dann, dass die Anmeldung abgelehnt wurde.</string>
  <string name="email_note_icloud">iCloud: Erstelle unter account.apple.com ein anwendungsspezifisches Passwort. Als Adresse verwendest du deine iCloud-Mail-Adresse.</string>
  <string name="email_note_custom">IMAP über TLS, normalerweise Port 993. Verwende ein App-Passwort, falls dein E-Mail-Dienst eines anbietet. Der Postausgangsserver wird nur für den Schritt „Nachricht senden“ benötigt.</string>
- <string name="email_secrets_note">Adresse und App-Passwort bleiben auf diesem Telefon und werden nicht in Backups, Exporten oder Protokollen gespeichert. E-Mails werden beim Lesen weder als gelesen markiert noch verschoben oder gelöscht. E-Mails werden nur durch einen von dir eingerichteten Schritt „Nachricht senden“ verschickt.</string>
+ <string name="email_secrets_note">Adresse und App-Passwort sind nicht im Cloud-Backup von Android, in normalen Backups, Exporten oder Protokollen. Ein vollständiges Backup und eine direkte Kopie auf ein neues Telefon nehmen sie mit. E-Mails werden beim Lesen weder als gelesen markiert noch verschoben oder gelöscht. E-Mails werden nur durch einen von dir eingerichteten Schritt „Nachricht senden“ verschickt.</string>
  <string name="email_test">Verbindung testen</string>
  <string name="email_save">Hinzufügen</string>
  <plurals name="email_test_ok">

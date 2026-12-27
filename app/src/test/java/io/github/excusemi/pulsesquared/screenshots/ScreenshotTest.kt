@@ -79,7 +79,7 @@ abstract class ScreenshotTest {
 }
 
 @Composable
-private fun ThemedFrame(dark: Boolean, content: @Composable () -> Unit) {
+internal fun ThemedFrame(dark: Boolean, content: @Composable () -> Unit) {
     val base = LocalConfiguration.current
     val config = Configuration(base).apply {
         val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO

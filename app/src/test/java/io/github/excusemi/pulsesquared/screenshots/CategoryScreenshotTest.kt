@@ -1,5 +1,8 @@
 package io.github.excusemi.pulsesquared.screenshots
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -24,7 +27,7 @@ import org.junit.Test
 class CategoryScreenshotTest : ScreenshotTest() {
     private val h5600 = TestCaps.GBX_H5600
     private val healthValues = mapOf(
-        "profile_height_cm" to 178, "profile_weight_kg" to 74, "profile_sex" to "male", "hr_measurement" to "always", "phone_hr_sensor" to "always",
+        "profile_height_cm" to 178, "profile_weight_kg" to 74, "profile_sex" to "male",
         "max_heart_rate" to 186, "resting_heart_rate" to 52, "vo2max" to 48, "training_background" to "regular",
         // Highest heart rate set by hand; resting heart rate and VO2max measured by the watch (their rows read "Automatic, 52 bpm").
         "max_heart_rate_by_you" to true, "resting_heart_rate_by_you" to false, "vo2max_by_you" to false,
@@ -44,11 +47,12 @@ class CategoryScreenshotTest : ScreenshotTest() {
         h5600, connected = false)
 
     private val watchOn = CategoryUi(SettingsCatalog.WATCH,
-        SaverState(shown = mapOf("auto_light" to true, "light_duration" to "short", "length_unit" to "km", "button_tone" to true, "power_saving" to false)),
+        SaverState(shown = mapOf("auto_light" to true, "light_duration" to "short", "length_unit" to "km", "hr_measurement" to "always", "phone_hr_sensor" to "always",
+            "wear_detection" to true, "wrist_side" to "left")),
         h5600, connected = true)
 
     private val healthScreen = @Composable { CategoryContent(health(SaveState.Saving)) }
-    // Profile and goals as the app gives it: the heart rate sensor and the step reminder with the routine button, or set by their routine.
+    // Profile and goals as the app gives it: the step reminder with the routine button, or set by its routine.
     private val stepRoutine = io.github.excusemi.pulsesquared.routines.SubjectRoutines.apply(
         io.github.excusemi.pulsesquared.routines.SubjectRoutines.Template.STEP_WORK_HOURS, emptyList(), emptyMap(), "Step reminder").routine
     private fun healthPage(rules: Boolean, opened: (String) -> Unit = {}) = @Composable {
@@ -56,6 +60,7 @@ class CategoryScreenshotTest : ScreenshotTest() {
         androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.ui.catalog.LocalSetBy provides setBy) {
             WithRoutineButtons(mapOf(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.STEP to stepRoutine.takeIf { rules }), opened) {
                 CategoryContent(health(SaveState.Saved), afterSection = { section ->
+                    if (section == "heart") io.github.excusemi.pulsesquared.ui.device.HrSensorLink {}
                     if (section == "sleep") io.github.excusemi.pulsesquared.ui.sleep.SleepTimesLink {}
                 })
             }
@@ -64,7 +69,7 @@ class CategoryScreenshotTest : ScreenshotTest() {
     private val facesScreen = @Composable { CategoryContent(faces) }
     private val awayScreen = @Composable { CategoryContent(watchAway) }
 
-    private val healthNight = health().copy(saver = SaverState(shown = healthValues + ("hr_measurement" to "activities") + ("phone_hr_sensor" to "always")),
+    private val watchNight = watchOn.copy(saver = SaverState(shown = watchOn.saver.shown + ("hr_measurement" to "activities")),
         night = listOf(io.github.excusemi.pulsesquared.utils.NightGuard.Span(21 * 60, 9 * 60)))
 
     // A page with values of an earlier read: shown at once in the stale ink under a thin line while it reads, with their age while the watch is away;
@@ -73,7 +78,7 @@ class CategoryScreenshotTest : ScreenshotTest() {
     private fun kept(connected: Boolean, loading: Boolean) = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = healthValues, confirmed = healthValues), h5600,
         connected = connected, loading = loading, read = !loading, cachedAt = keptAt, cachedIds = healthValues.keys)
     // The read gave some rows back: those are in the normal ink, the rest still in the stale ink while the read goes on.
-    private val partlyRead = kept(connected = true, loading = true).copy(readIds = setOf("profile_height_cm", "profile_weight_kg", "hr_measurement", "step_goal"))
+    private val partlyRead = kept(connected = true, loading = true).copy(readIds = setOf("profile_height_cm", "profile_weight_kg", "step_goal"))
     @Test fun keptReadingDark() = snap("category_kept_reading", true) { CategoryContent(kept(connected = true, loading = true)) }
     @Test fun partlyReadLight() = snap("category_partly_read", false) { CategoryContent(partlyRead) }
     @Test fun partlyReadDark() = snap("category_partly_read", true) { CategoryContent(partlyRead) }
@@ -83,7 +88,21 @@ class CategoryScreenshotTest : ScreenshotTest() {
         composeRule.setContent { CategoryContent(partlyRead) }
         val marks = composeRule.onAllNodesWithTag("stale-mark", useUnmergedTree = true).fetchSemanticsNodes().size
         org.junit.Assert.assertTrue("stale rows show the clock", marks > 0)
-        composeRule.onAllNodesWithContentDescription(str(io.github.excusemi.pulsesquared.R.string.stale_not_read_yet)).fetchSemanticsNodes().size.let { org.junit.Assert.assertEquals(marks, it) }
+        composeRule.onAllNodesWithContentDescription(str(io.github.excusemi.pulsesquared.R.string.stale_mark)).fetchSemanticsNodes().size.let { org.junit.Assert.assertEquals(marks, it) }
+    }
+
+    /** 0.1.508 G4: a value the first read has not brought yet read as Off or "Not set". */
+    @Test fun aValueNotHereYetInTheFirstReadIsNotOff() {
+        val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = healthValues - "step_goal" - "step_reminder" - "bedtime"), h5600, connected = true, loading = true)
+        val now = androidx.compose.runtime.mutableStateOf(ui)
+        composeRule.setContent { CategoryContent(now.value) }
+        val words = str(io.github.excusemi.pulsesquared.R.string.stale_not_read_yet)
+        org.junit.Assert.assertTrue(composeRule.onAllNodesWithText(words, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        composeRule.onAllNodesWithText(str(io.github.excusemi.pulsesquared.R.string.not_set), useUnmergedTree = true).assertCountEquals(0)
+        // The read ended without it: as before.
+        now.value = ui.copy(loading = false, read = true)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(words, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun allReadLight() = snap("category_all_read", false) { CategoryContent(kept(connected = true, loading = false).copy(readIds = healthValues.keys)) }
@@ -118,8 +137,8 @@ class CategoryScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag("work").assertExists()
     }
 
-    @Test fun healthNightLight() = snap("category_health_night", false) { CategoryContent(healthNight) }
-    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun healthNightDutch() = snap("category_health_night_nl", false) { CategoryContent(healthNight) }
+    @Test fun watchNightLight() = snap("category_watch_night", false) { CategoryContent(watchNight) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun watchNightDutch() = snap("category_watch_night_nl", false) { CategoryContent(watchNight) }
     @Test fun healthLight() = snap("category_health", false, content = healthScreen)
     @Test fun healthDark() = snap("category_health", true, content = healthScreen)
     // Profile and goals as a whole (scrolled to its end): no Advanced, the heart rate values in their section, one Step reminder row.
@@ -134,11 +153,10 @@ class CategoryScreenshotTest : ScreenshotTest() {
     @Test fun profileAndGoalsHasNoAdvancedAndTheHeartValuesShow() {
         composeRule.setContent { healthPage(rules = false)() }
         composeRule.onNodeWithText("Advanced", ignoreCase = true).assertDoesNotExist()
-        listOf("max_heart_rate", "resting_heart_rate", "vo2max", "training_background", "phone_hr_sensor", "step_reminder").forEach {
+        listOf("max_heart_rate", "resting_heart_rate", "vo2max", "training_background", "step_reminder").forEach {
             composeRule.onNodeWithTag("setting:" + settingTitle(it)).assertExists()
         }
         // No routine sets them: no routine button on their rows, no card.
-        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.HR)).assertDoesNotExist()
         composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.STEP)).assertDoesNotExist()
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.when_switch_step_reminder)).assertDoesNotExist()
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.when_title)).assertDoesNotExist()
@@ -162,7 +180,7 @@ class CategoryScreenshotTest : ScreenshotTest() {
     /** Heart rate sensor's choices, each with its line; Off among them (no Advanced to open first). */
     private fun sensorDialog(name: String) {
         val changes = mutableListOf<Pair<String, Any>>()
-        composeRule.setContent { ThemedFrameForDialog { CategoryContent(health(), onChange = { id, v -> changes += id to v }) } }
+        composeRule.setContent { ThemedFrameForDialog { CategoryContent(watchOn, onChange = { id, v -> changes += id to v }) } }
         composeRule.onNodeWithTag("setting:" + settingTitle("phone_hr_sensor")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.hr_sensor_line_workouts)).assertExists()
         composeRule.onAllNodesWithText(str(io.github.excusemi.pulsesquared.R.string.hr_sensor_line_off)).assertCountEquals(1)
@@ -171,8 +189,8 @@ class CategoryScreenshotTest : ScreenshotTest() {
         assertEquals(listOf("phone_hr_sensor" to "workouts"), changes)
     }
 
-    @Test fun sensorChoicesLight() = sensorDialog("category_health_sensor_choices_light")
-    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sensorChoicesDutch() = sensorDialog("category_health_sensor_choices_light_nl")
+    @Test fun sensorChoicesLight() = sensorDialog("category_watch_sensor_choices_light")
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sensorChoicesDutch() = sensorDialog("category_watch_sensor_choices_light_nl")
 
     /** Training background's list: the hours a week under each choice and how to pick above; the row and the value sent stay the short name. */
     private fun trainingChoices(name: String, dark: Boolean = false) {
@@ -253,8 +271,10 @@ class CategoryScreenshotTest : ScreenshotTest() {
     fun notConnectedShowsTheReasonAndTheFailure() {
         composeRule.setContent { awayScreen() }
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.catalog_reason_the_watch_did_not_answer_nothing_was_changed)).assertExists()
-        // Watch settings can be changed while it is away (the change waits for the watch): no "connect" line.
-        composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.catalog_reason_connect_the_watch_to_change_this)).assertDoesNotExist()
+        // Watch settings can be changed while it is away (the change waits for the watch), the heart rate sensor not: only its row says "connect".
+        val connect = str(io.github.excusemi.pulsesquared.R.string.catalog_reason_connect_the_watch_to_change_this)
+        composeRule.onAllNodesWithText(connect, useUnmergedTree = true).assertCountEquals(1)
+        composeRule.onNode(hasText(connect) and hasAnyAncestor(hasTestTag("setting:" + settingTitle("phone_hr_sensor"))), useUnmergedTree = true).assertExists()
     }
 }
 

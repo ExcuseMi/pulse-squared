@@ -65,7 +65,7 @@
     <string name="msg_setup_ha">Set up Home Assistant first</string>
     <string name="msg_setup_ha_sub">Its address and token send the notification</string>
     <string name="msg_setup_messages">Set up %1$s first</string>
-    <string name="msg_setup_messages_sub">On the Messages page; the account stays on this phone</string>
+    <string name="msg_setup_messages_sub">On the Messages page, with your own account</string>
     <string name="msg_pick_contact">Pick a contact</string>
     <string name="msg_pick_contact_sub">Adds the contact\'s number</string>
     <string name="msg_find_chat">Find my chat</string>
@@ -99,9 +99,9 @@
     <string name="msg_talk_user">User</string>
     <string name="msg_talk_password">App password</string>
     <string name="msg_talk_password_sub">Nextcloud: Personal settings, Security, Create new app password</string>
-    <string name="msg_page_note">These stay on this phone: not in backups, exports or the App log.</string>
-    <string name="msg_page_others">Email, ntfy and Home Assistant use their own pages. A web link needs nothing here.</string>
-    <string name="msg_page_row_none">SMS, Telegram, Nextcloud Talk: none set up yet</string>
+    <string name="msg_page_note">These are not in Android\'s cloud backup, a normal backup, exports or the App log. A full backup and a direct copy to a new phone take them along.</string>
+    <string name="msg_page_others">Home Assistant has its own page under Connections. A web link needs nothing here.</string>
+    <string name="msg_page_row_none">Email, ntfy, SMS, Telegram, Nextcloud Talk: none set up yet</string>
     <string name="msg_page_row_set">Set up: %1$s</string>
     <!-- The ready-made idea On my way home. -->
     <string name="msg_talk_pick_sub">Tap to pick one of your conversations</string>

@@ -81,7 +81,12 @@ class RoutinePageEnv(
     val callsHeard: Boolean = true,
     /** The phone app: picked for its notifications, a line says that calls have their own start. */
     val dialer: String? = null,
+    /** The ways of "Send a message" that are not set up yet, by id: the step says so and opens where that is done. */
+    val waysToSetUp: Map<String, WayToSetUp> = emptyMap(),
 )
+
+/** A way to send that is not set up yet: its kind and name, and [at] where it is set up. */
+data class WayToSetUp(val kind: io.github.excusemi.pulsesquared.messages.ChannelKind, val label: String, val at: io.github.excusemi.pulsesquared.messages.ChannelSetup)
 
 const val ROUTINE_PICKER = "routine-param"
 val ROUTINE_PICKER_TAGS = PickerTags(ROUTINE_PICKER)
@@ -106,6 +111,9 @@ object RefReturn {
         val path = ArgPath.of(p.path) ?: return null
         val fresh = all(p.kind).filter { it.id !in p.before }
         if (fresh.isEmpty()) return null
+        // "Send with" Email without an account: the new account is the way to send.
+        if (p.kind == RefKinds.EMAIL && path.param == io.github.excusemi.pulsesquared.messages.MessageStep.CHANNEL)
+            return RoutineEdit.set(r, path, Arg.Ids(listOf(io.github.excusemi.pulsesquared.providers.builtin.email.EmailChannel.id(fresh.last().id))))
         val multi = (RoutineEdit.spec(r, path, catalog)?.type as? ParamType.Refs)?.multi ?: return null
         val now = (RoutineEdit.get(r, path) as? Arg.Refs)?.v.orEmpty()
         return RoutineEdit.set(r, path, Arg.Refs(if (multi) now + fresh.filter { f -> now.none { it.id == f.id } } else listOf(fresh.last())))
@@ -116,11 +124,12 @@ object RefReturn {
  * The picker of one param, by its type: options (one or several), minutes (picks or typed), a time, a number, a
  * text (with the trigger's [values] to insert), references (gone ones listed so they can be taken out), alert
  * patterns, watch settings. [owner]: the key of the trigger, condition or step (a dynamic option's kind). [onDone]
- * gets the new arg (null: none).
+ * gets the new arg (null: none). [onAddNew]: a new one of a reference kind is to be made ([RefAdd]), with what is
+ * picked so far.
  */
 @Composable
 fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, values: List<ValueSpec>, onDone: (Arg?) -> Unit, onDismiss: () -> Unit,
-    onAddNew: ((String) -> Unit)? = null) {
+    onAddNew: ((RefAdd, Arg.Refs) -> Unit)? = null) {
     val current = arg ?: spec.default
     when (val t = spec.type) {
         is ParamType.Enum -> if (t.dynamic) {
@@ -162,7 +171,7 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
             { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss, help = spec.help)
         ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
         is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
-            onAdd = onAddNew?.let { add -> { add(t.kind) } }, allowNone = !spec.required)
+            onAdd = onAddNew?.let { go -> RefAdd.of(t.kind)?.let { a -> { refs -> go(a, Arg.Refs(refs)) } } }, allowNone = !spec.required)
         ParamType.Callers -> CallersSheet(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callersOf(current),
             { onDone(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)) }, onDismiss)
         ParamType.AlertPattern -> {
@@ -204,7 +213,7 @@ fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, multi: Boolean, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
-    add: Pair<String, () -> Unit>? = null, empty: String? = null, allowNone: Boolean = false,
+    add: Pair<String, (Set<String>) -> Unit>? = null, empty: String? = null, allowNone: Boolean = false,
     /** Picks of several at once on top (Every day, Weekdays, Weekend): a tap ticks just those. */
     quick: List<Pair<String, Set<String>>> = emptyList()) {
     var picked by remember { mutableStateOf(initial) }
@@ -219,7 +228,7 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
         val addHeader: (@Composable () -> Unit)? = add?.let { (text, onAdd) -> {
             // A new one is made on its own page; the routine's page takes it in on the way back.
             io.github.excusemi.pulsesquared.ui.design.GroupCard(rows = listOf {
-                io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = onAdd)
+                io.github.excusemi.pulsesquared.ui.design.SwListRow(text, Modifier.testTag(ROUTINE_PICKER_ADD), icon = Icons.Filled.Add, opens = true, onClick = { onAdd(picked) })
             })
         } }
         val quickHeader: (@Composable () -> Unit)? = if (quick.isEmpty()) null else ({
@@ -232,7 +241,9 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
         PickerList(title, shown, { item ->
             if (!multi) onDone(setOf(item.id))
             else picked = if (item.id in picked) picked - item.id else picked + item.id
-        }, ROUTINE_PICKER_TAGS, noMatch = empty?.takeIf { items.isEmpty() } ?: stringResource(R.string.picker_none), header = addHeader ?: quickHeader, startOpen = true, footer = if (!multi) null else ({
+        }, ROUTINE_PICKER_TAGS, noMatch = empty?.takeIf { items.isEmpty() } ?: stringResource(R.string.picker_none), header = addHeader ?: quickHeader, startOpen = true,
+            // Nothing there at all: nothing to search or to be done with.
+            searchable = items.isNotEmpty(), footer = if (!multi || items.isEmpty()) null else ({
             // Done stays in sight under the list, however far it is scrolled.
             SwButton(stringResource(R.string.picker_done), { onDone(picked) }, Modifier.fillMaxWidth().testTag(ROUTINE_PICKER_DONE), kind = ButtonKind.FILLED,
                 enabled = picked.isNotEmpty() || allowNone)
@@ -246,25 +257,18 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
  */
 @Composable
 fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, multi: Boolean, onDone: (List<Ref>) -> Unit, onDismiss: () -> Unit,
-    onAdd: (() -> Unit)? = null, allowNone: Boolean = false) {
+    onAdd: ((List<Ref>) -> Unit)? = null, allowNone: Boolean = false) {
     val gone = current.filter { c -> all.none { it.id == c.id } }
     val list = gone + all
     val goneLine = stringResource(R.string.rp_gone_ref)
     val items = list.map { r -> PickItem(r.id, r.label, if (r in gone) goneLine else null) }
-    val addText = when (kind) {
-        RefKinds.PLACE -> stringResource(R.string.rp_add_place)
-        RefKinds.CALENDAR -> stringResource(R.string.rp_add_calendar)
-        else -> stringResource(R.string.rp_add_new)
-    }
-    ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids ->
-        // Kept in the order of the list; a pick keeps its chip settings.
-        onDone(list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) })
-    }, onDismiss, add = onAdd?.let { a -> addText to a }, allowNone = allowNone, empty = when (kind) {
-        // An empty list is said as such, not as a search that found nothing.
-        RefKinds.PLACE -> stringResource(R.string.rp_no_places)
-        RefKinds.CALENDAR -> stringResource(R.string.rp_no_calendars)
-        else -> null
-    })
+    val new = RefAdd.of(kind)?.takeIf { onAdd != null }
+    // Kept in the order of the list; a pick keeps its chip settings.
+    val refs = { ids: Set<String> -> list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) } }
+    ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids -> onDone(refs(ids)) }, onDismiss,
+        add = new?.let { a -> stringResource(a.add) to { ids -> onAdd?.invoke(refs(ids)) } }, allowNone = allowNone,
+        // An empty list is said as such with how to make one, not as a search that found nothing.
+        empty = new?.let { stringResource(it.none) + " " + stringResource(R.string.rp_none_how, stringResource(it.add)) } ?: stringResource(R.string.rp_none_yet))
 }
 
 /** The days in the order of the week's first day (the While editor's), Monday first by default. */

@@ -18,8 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.BeachAccess
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
@@ -74,18 +73,15 @@ import io.github.excusemi.pulsesquared.ui.devices.WatchManual
 import io.github.excusemi.pulsesquared.ui.devices.WatchPicture
 import io.github.excusemi.pulsesquared.ui.devices.manualOpener
 import io.github.excusemi.pulsesquared.ui.devices.rememberFamilyProfiles
-import io.github.excusemi.pulsesquared.ui.settings.holidayLine
 import io.github.excusemi.pulsesquared.ui.time.HomeSnapshotStore
 import io.github.excusemi.pulsesquared.ui.time.TimeAction
 import io.github.excusemi.pulsesquared.ui.time.TimeViewModel
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
-import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.CurrentWatch
 import io.github.excusemi.pulsesquared.watch.LastSeenAndroid
 import io.github.excusemi.pulsesquared.watch.LastSeenPoint
 import io.github.excusemi.pulsesquared.watch.WatchModelAndroid
 import io.github.excusemi.pulsesquared.watch.WatchModels
-import java.time.LocalDate
 import androidx.compose.runtime.getValue
 
 /** Where each Device row goes. */
@@ -98,8 +94,6 @@ class DeviceLinks(
     /** Workouts on the watch: which ones, their order, and each one's settings. */
     val workouts: () -> Unit = {},
     val phoneNotifications: () -> Unit = {},
-    /** "Weekends and holidays", from the holiday line. */
-    val freeDays: () -> Unit = {},
     /** The full Recent screen ("All" of Latest). */
     val recent: () -> Unit = {},
     /** Opens a web page; null opens it in the browser. */
@@ -116,7 +110,7 @@ class DeviceLinks(
     val watchSound: () -> Unit = {},
     /** Send a test notification. */
     val testNotification: () -> Unit = {},
-    /** Watch settings: light, face, time, button and sound in one page. */
+    /** Watch settings: light, heart rate, face, time and widgets in one page. */
     val watchSettings: () -> Unit = {},
     /** Places and waypoints: the waypoints saved with the watch button live there. */
     val waypoints: () -> Unit = {},
@@ -143,13 +137,11 @@ data class DeviceUi(
     val watchKey: String = "",
     /** The battery with its history: its colour step and how long it lasts. */
     val batteryNow: BatteryNow? = null,
-    /** Holiday mode while it is on: the Device tab says so in one line. */
-    val holiday: io.github.excusemi.pulsesquared.notifications.Holiday? = null,
     /** Today's automatic syncs ([io.github.excusemi.pulsesquared.session.Syncs]); no line before the first one. */
     val syncs: SyncDay? = null,
     /** The watch values (battery, name, home time) could not be read: the page says so, with "Try again". */
     val load: Load = Load.Ready,
-    /** The sections of Light and time this model shows ([displaySections]), for the row's line. */
+    /** The sections of the catalog's Watch settings this model shows ([displaySections]), for the row's line. */
     val displaySections: List<String> = displaySections(setOf(Capabilities.CODED_SETTINGS)),
     /** What the shown watch's model has: the rows of health, workouts and faces only where it has them. */
     val caps: io.github.excusemi.pulsesquared.TabCaps = io.github.excusemi.pulsesquared.TabCaps(),
@@ -164,7 +156,7 @@ data class DeviceUi(
 )
 
 /**
- * The sections of Light and time the watch shows: one with a row this model has (on the page, capabilities and the
+ * The sections of the catalog's Watch settings the watch shows: one with a row this model has (on the page, capabilities and the
  * rules that hide), and Light always (Auto light after dark is the app's own).
  */
 fun displaySections(capabilities: Set<String>): List<String> {
@@ -219,7 +211,6 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
     val syncsByWatch by io.github.excusemi.pulsesquared.session.Syncs.byWatch.collectAsState()
     val syncs = io.github.excusemi.pulsesquared.session.Syncs.shown(syncsByWatch, allSyncs)
     LaunchedEffect(connected) { io.github.excusemi.pulsesquared.session.Syncs.refresh() }
-    val holiday = remember(connected, opened) { runCatching { AppStores.holiday(context).active(LocalDate.now()) }.getOrNull() }
     val features = LocalWatchFeatureManager.current
     val sections = remember(connected, opened, s.watchName) {
         displaySections(runCatching { watchCapabilities(features) }.getOrDefault(emptySet()))
@@ -265,7 +256,7 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
     val buttonLinks = startLinks(Builtin.FIND_PHONE, Builtin.BUTTON)
     DeviceContent(
         DeviceUi(watchName, s.batteryLevel.takeIf { it in 0..100 && !(s.fromStore && it == 0) }, connected, s.updating, lastSeen,
-            timeSource, lastSync, model, key, batteryNow?.takeIf { it.watch == key }, holiday, syncs,
+            timeSource, lastSync, model, key, batteryNow?.takeIf { it.watch == key }, syncs,
             HomeSnapshotStore.load(s, connected), sections,
             // The opened watch's own model (by its stored name), never the connected watch's.
             remember(s.watchName) { io.github.excusemi.pulsesquared.TabCaps.of(io.github.excusemi.pulsesquared.session.ScreenWatch.name().ifBlank { s.watchName }) },
@@ -308,9 +299,6 @@ fun DeviceContent(
     SwScreen(stringResource(R.string.device_title), refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions) {
         // The read of the watch values timed out or failed: said here, never passed over (the values below are stored ones).
         LoadLine(ui.load, onRetry = onRefresh)
-        ui.holiday?.let { h ->
-            GroupCard(rows = listOf { SwListRow(holidayLine(h), icon = Icons.Filled.BeachAccess, opens = true, onClick = links.freeDays, modifier = Modifier.testTag("holiday-line")) })
-        }
         // The watch, its status and battery, and the paired watches in one card.
         GroupCard(rows = listOf({ CardBlock {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +332,7 @@ fun DeviceContent(
                 modifier = Modifier.testTag(WATCH_SETTINGS_ROW_TAG).searchTarget("device/settings")),
             // What it fills is listed on its page; the tile keeps to one short line.
             ui.onTheWatch?.let {
-                ActionTile(stringResource(R.string.content_title), Icons.Filled.Widgets, links.onTheWatch, subtitle = stringResource(R.string.content_tile_sub),
+                ActionTile(stringResource(R.string.content_title), Icons.Filled.Dashboard, links.onTheWatch, subtitle = stringResource(R.string.content_tile_sub),
                     modifier = Modifier.testTag(ON_THE_WATCH_ROW_TAG).searchTarget("device/on_the_watch"))
             },
             waypoints?.let { n ->
@@ -373,7 +361,7 @@ fun DeviceContent(
     }
 }
 
-/** "Light, face, time, button": what Watch settings holds for this watch. */
+/** "Light, heart rate, face, time": what Watch settings holds for this watch. */
 @Composable
 internal fun watchSettingsLine(face: Boolean): String = stringResource(if (face) R.string.rt_watch_settings_sub_face else R.string.rt_watch_settings_sub)
 

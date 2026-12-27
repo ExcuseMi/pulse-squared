@@ -36,9 +36,10 @@ class CatalogStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
     /**
-     * The values of [settings] as last read from the watch the app shows (the connected one, else the last one), kept
-     * by the app ([io.github.excusemi.pulsesquared.plugins.WatchValuesHost.kept]), and when the newest of them was read;
-     * nothing for a watch never read. No watch is asked: a page shows these at once, before its read.
+     * The values of [settings] as last read from the watch the app shows (the connected one, else the last one): by a
+     * screen since the app started ([SeenSettings]) or kept for the plugins
+     * ([io.github.excusemi.pulsesquared.plugins.WatchValuesHost.kept]), and when the newest of them was read; nothing for
+     * a watch never read. Only shown, never written. No watch is asked: a page shows these at once, before its read.
      */
     fun cached(settings: List<CatalogSetting>): Pair<Map<String, Any>, Long?> = cached(context, settings)
 
@@ -69,8 +70,9 @@ class CatalogStore @Inject constructor(
                 }
             }
         }
+        SeenSettings.shared.seen(watch, out.filterKeys { id -> settings.first { it.id == id }.source !is Source.Phone })
         // Every catalogue setting's value is state: what the context does not hold yet is a WATCH_SETTING_CHANGED.
-        runCatching { WatchFacts.settingsSeen(watch, out) }
+        runCatching { WatchFacts.settingsSeen(watch, out, appKept = settings.filter { it.source is Source.Phone }.map { it.id }.toSet()) }
         return out
     }
 
@@ -98,7 +100,7 @@ class CatalogStore @Inject constructor(
             UserRequests.run(
                 EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
                 after = { request, answer ->
-                    if (answer == WriteOutcome.Done) { WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id); SettingWrites.wrote(watchKeyOf(address), setting.id) }
+                    if (answer == WriteOutcome.Done) { SeenSettings.shared.seen(watchKeyOf(address), mapOf(setting.id to value)); WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id); SettingWrites.wrote(watchKeyOf(address), setting.id) }
                 },
             ) { writeNow(setting, value) }
         } }.also { if (through) queue.afterThrough(watchKeyOf(address), setting.id, it) }
@@ -134,7 +136,7 @@ class CatalogStore @Inject constructor(
                 UserRequests.run(
                     EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(mapOf(key to value)), ::outcomeOf,
                     after = { request, answer ->
-                        if (answer == WriteOutcome.Done) { WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id, reason); SettingWrites.wrote(watchKeyOf(address), setting.id) }
+                        if (answer == WriteOutcome.Done) { SeenSettings.shared.seen(watchKeyOf(address), mapOf(setting.id to value)); WatchFacts.settingsWritten(watchKeyOf(address), mapOf(setting.id to value), request?.id, reason); SettingWrites.wrote(watchKeyOf(address), setting.id) }
                     },
                     actor = actor, reason = reason,
                 ) { io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(setting.id), watchKeyOf(address))?.let { WriteOutcome.Failed(it) } ?: writeNow(setting, value) }
@@ -206,7 +208,7 @@ class CatalogStore @Inject constructor(
                 UserRequests.run(
                     EventKind.WATCH_SETTING_CHANGE_REQUESTED, RecentWords.settingFields(checked.associate { (r, v) -> r.key to v }), ::outcomeOf,
                     after = { request, answer ->
-                        if (answer == WriteOutcome.Done) { WatchFacts.settingsWritten(watch, values.associate { (s, v) -> s.id to v }, request?.id, reason); values.forEach { (s, _) -> SettingWrites.wrote(watch, s.id) } }
+                        if (answer == WriteOutcome.Done) { SeenSettings.shared.seen(watch, values.associate { (s, v) -> s.id to v }); WatchFacts.settingsWritten(watch, values.associate { (s, v) -> s.id to v }, request?.id, reason); values.forEach { (s, _) -> SettingWrites.wrote(watch, s.id) } }
                     },
                     actor = actor, reason = reason,
                 ) {
@@ -338,9 +340,16 @@ class CatalogStore @Inject constructor(
             val key = io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(context).takeIf { it.isNotBlank() } ?: return@runCatching emptyMap<String, Any>() to null
             val kept = context.appEntry().pluginHub().values.kept(io.github.excusemi.pulsesquared.plugin.api.WatchId(key))
             val keys = settings.filter { it.source !is Source.Phone }.associate { it.id to CatalogValues.keyOf(it) }
-            val values = keys.mapNotNull { (id, k) -> kept.values[k]?.let { id to it } }.toMap()
-            values to keys.values.mapNotNull { kept.readAtMillis[it] }.maxOrNull()
+            SeenSettings.shared.over(key, keys.keys,
+                keys.mapNotNull { (id, k) -> kept.values[k]?.let { id to (it to (kept.readAtMillis[k] ?: 0L)) } }.toMap())
+                .let { (values, at) -> withSensor(context, key, settings, values) to at }
         }.getOrDefault(emptyMap<String, Any>() to null)
+
+        /** [values] with the heart rate sensor's choice for [watch], which the app keeps itself: shown beside the others, not "Not set". */
+        internal fun withSensor(context: Context, watch: String, settings: List<CatalogSetting>, values: Map<String, Any>): Map<String, Any> {
+            val sensor = settings.firstOrNull { (it.source as? Source.Phone)?.key == PhoneKey.HR_SENSOR } ?: return values
+            return io.github.excusemi.pulsesquared.hrsensor.HrSensor.keptFor(context, watch)?.let { values + (sensor.id to it) } ?: values
+        }
 
         fun outcomeOf(w: WriteOutcome): Outcome = when (w) {
             WriteOutcome.Done -> Outcome(OutcomeStatus.OK)

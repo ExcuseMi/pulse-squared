@@ -107,8 +107,8 @@
     <string name="about">About</string>
 
     <!-- The settings catalog (CatalogText keys; TranslationsTest checks them against the catalog's English) -->
-    <string name="catalog_cat_watch_title">Light and time</string>
-    <string name="catalog_cat_watch_subtitle">Light, units and time</string>
+    <string name="catalog_cat_watch_title">Watch settings</string>
+    <string name="catalog_cat_watch_subtitle">Light, heart rate and time</string>
     <string name="catalog_sec_watch_light_title">Light</string>
     <string name="catalog_set_auto_light_title">Auto light</string>
     <string name="catalog_set_auto_light_subtitle">Light on when you turn to look</string>
@@ -174,7 +174,7 @@
     <string name="catalog_set_profile_sex_subtitle">For calories and heart rate zones</string>
     <string name="catalog_opt_profile_sex_male">Male</string>
     <string name="catalog_opt_profile_sex_female">Female</string>
-    <string name="catalog_sec_health_heart_title">Heart rate</string>
+    <string name="catalog_sec_health_heart_title">Fitness</string>
     <string name="catalog_set_hr_measurement_title">Heart rate measurement</string>
     <string name="catalog_set_hr_measurement_subtitle">When the watch measures your heart rate</string>
     <string name="catalog_opt_hr_measurement_off">Off</string>
@@ -354,6 +354,7 @@
     <string name="data_full_wrong">Wrong password</string>
     <string name="data_full_import_settings">%1$s and %2$s.</string>
     <string name="data_full_import_note">Full backup: passwords, tokens, calendar links and plugins (on and approved) come back too.</string>
+    <string name="data_import_note">Normal backup: passwords and tokens are not in it. After a new install, enter them again.</string>
     <string name="data_import">Restore</string>
     <string name="data_import_line">From a file made with \"Back up\"</string>
     <string name="data_exported">Backed up. Passwords, tokens and webhook addresses are not in the file.</string>
@@ -405,6 +406,9 @@
     </plurals>
     <string name="data_import_routines_sensitive">The routines hold message recipients (phone numbers, e-mail addresses, chat ids) or web links with keys. They come along so the steps keep working; share this file with care.</string>
     <string name="data_import_reenter">Enter again after the import: %1$s</string>
+    <string name="data_left_calendar_links">Calendar links</string>
+    <string name="data_left_address">Web address</string>
+    <string name="data_left_secrets">Secret settings</string>
     <string name="data_merge">Merge</string>
     <string name="data_replace">Replace</string>
     <string name="pairing_unknown_error">unknown error</string>
@@ -419,6 +423,7 @@
     <string name="data_import_modes_note">Merge: keep what is here and add the file. Replace: delete what is here first.</string>
     <string name="load_reading">Reading from the watch…</string>
     <string name="stale_not_read_yet">Not read yet</string>
+    <string name="stale_mark">From an earlier read</string>
     <string name="load_loading">Loading…</string>
     <string name="load_not_connected">Connect the watch to read this.</string>
     <string name="load_failed">The watch did not answer.</string>

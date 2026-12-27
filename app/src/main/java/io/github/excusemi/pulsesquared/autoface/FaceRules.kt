@@ -189,6 +189,16 @@ object FaceFacts {
         return s.copy(tick = maxOf(s.tick, now))
     }
 
+    /**
+     * Whether [next] is written over the [kept] state: when anything but the time of the last step changed, else at most
+     * every [TICK_KEPT_MS]. The clock steps every minute, and each write is the whole settings file. The kept time only
+     * says whether 05:00 passed since, and that step made again with nothing changed gives the same state.
+     */
+    fun toKeep(kept: AutoFaceState, next: AutoFaceState): Boolean =
+        next.copy(tick = kept.tick) != kept || next.tick - kept.tick >= TICK_KEPT_MS
+
+    const val TICK_KEPT_MS = 15 * 60_000L
+
     /** The facts that differ between [a] and [b], for the log: "asleep false to true, woke up false to true". */
     fun changes(a: AutoFaceState, b: AutoFaceState): String = listOf(
         "driving" to (a.driving to b.driving), "asleep" to (a.asleep to b.asleep), "near a tide port" to (a.inTide to b.inTide),

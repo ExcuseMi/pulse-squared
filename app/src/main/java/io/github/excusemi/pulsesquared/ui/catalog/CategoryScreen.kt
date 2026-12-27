@@ -95,8 +95,7 @@ fun CategoryLoadLine(ui: CategoryUi, onRetry: (() -> Unit)? = null): Boolean {
     val t = catalogStrings()
     val load = ui.load
     // Rows that cannot wait for the watch say so themselves, dimmed; the line speaks for the ones that can.
-    val queued = shownSettings(ui).any { io.github.excusemi.pulsesquared.catalog.SettingQueue.queues(it) }
-    val allQueue = shownSettings(ui).none { !io.github.excusemi.pulsesquared.catalog.SettingQueue.queues(it) }
+    val queued = someWait(ui)
     val kept = ui.cachedAt?.takeIf { load == Load.Ready && !ui.connected && !ui.fresh && !ui.loading }
     if (kept != null) {
         // The values of an earlier read while the watch is away: from when, and what a change does now.
@@ -108,8 +107,8 @@ fun CategoryLoadLine(ui: CategoryUi, onRetry: (() -> Unit)? = null): Boolean {
             InfoNote(stringResource(if (queued) R.string.load_last_read_queue else R.string.load_last_read_connect, ago), modifier = Modifier.testTag("load-last-read"))
         }
     }
-    // Not connected without values is said by the load line itself. A change that waits for the watch needs no note.
-    else if (load != Load.NotConnected && !allQueue) globalReason(ui)?.let { InfoNote(t.reason(it).orEmpty(), signal = true) }
+    // Not connected without values is said by the load line itself. A page where changes wait for the watch needs no note.
+    else if (load != Load.NotConnected && !queued && shownSettings(ui).isNotEmpty()) globalReason(ui)?.let { InfoNote(t.reason(it).orEmpty(), signal = true) }
     LoadLine(load, notConnected = stringResource(R.string.load_connect_settings), failed = stringResource(R.string.load_failed_settings), onRetry = onRetry)
     return load == Load.Ready
 }
@@ -215,7 +214,7 @@ private fun SettingRowBody(s: CatalogSetting, ui: CategoryUi, onChange: (String,
     }
     // Heart rate sensor: the line of its choice under the title.
     val subtitle = (if (sensor) (value as? String)?.let { sensorLine(it) } else null) ?: t.subtitle(s)
-    val reason = if (p.enabled) null else if (p.reason == globalReason(ui)) subtitle else (t.reason(p.reason) ?: "")
+    val reason = if (p.enabled) null else if (p.reason == globalReason(ui) && !someWait(ui)) subtitle else (t.reason(p.reason) ?: "")
     val text = RowText(t.title(s), subtitle, disabledReason = reason, error = t.reason(ui.saver.errors[s.id]) ?: night, busy = s.id in ui.saver.saving,
         stale = ui.stale(s.id))
     val unit = t.unit(s.unit).orEmpty()
@@ -240,6 +239,11 @@ private fun SettingRowBody(s: CatalogSetting, ui: CategoryUi, onChange: (String,
 @Composable
 private fun SettingControl(s: CatalogSetting, ui: CategoryUi, onChange: (String, Any) -> Unit, text: RowText, p: io.github.excusemi.pulsesquared.catalog.Presentation,
     value: Any?, sensor: Boolean, unit: String) {
+    // The page's first read still runs: a value not here yet is said as such, not as Off or "Not set".
+    if (value == null && ui.loading && !ui.read) {
+        io.github.excusemi.pulsesquared.ui.design.SettingRowFrame(text) { io.github.excusemi.pulsesquared.ui.design.RowValue(stringResource(R.string.stale_not_read_yet)) }
+        return
+    }
     val t = catalogStrings()
     val rangeText = stringResource(R.string.range_from_to, (s.control as? Control.Number)?.range?.first ?: 0, (s.control as? Control.Number)?.range?.last ?: 0)
     when (val c = s.control) {
@@ -326,6 +330,9 @@ private fun sensorLine(id: String): String? = when (io.github.excusemi.pulsesqua
 
 /** Null when [text] is a whole number in [range]; else [why] (the range in words). */
 internal fun numberProblem(text: String, range: IntRange, why: String): String? = if (text.trim().toIntOrNull()?.let { it in range } == true) null else why
+
+/** Some setting of this page can be changed while the watch is away: the page has no "Connect the watch" line, a row that cannot wait says it. */
+private fun someWait(ui: CategoryUi) = shownSettings(ui).any { io.github.excusemi.pulsesquared.catalog.SettingQueue.queues(it) }
 
 /** The reason of the first global rule that holds now (not connected, a transfer running), or null. */
 fun globalReason(ui: CategoryUi): String? =

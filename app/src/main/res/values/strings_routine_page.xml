@@ -108,9 +108,12 @@
     <string name="rp_fix_edit">Edit</string>
     <string name="rp_add_place">Add a new place</string>
     <string name="rp_add_calendar">Add a calendar</string>
-    <string name="rp_no_calendars">No calendars yet</string>
-    <string name="rp_no_places">No places yet</string>
-    <string name="rp_add_new">Add a new one</string>
+    <string name="rp_no_calendars">No calendars yet.</string>
+    <string name="rp_no_places">No places yet.</string>
+    <string name="rp_no_topics">No topics yet.</string>
+    <string name="rp_no_accounts">No email accounts yet.</string>
+    <string name="rp_none_how">Tap \"%1$s\" first.</string>
+    <string name="rp_none_yet">Nothing to pick yet.</string>
     <string name="rp_fix_pick">Pick</string>
     <string name="rp_fix_turn_on">Turn on</string>
     <string name="rp_fix_plugins">Plugins</string>

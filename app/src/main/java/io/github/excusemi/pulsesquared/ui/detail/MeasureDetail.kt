@@ -76,7 +76,8 @@ fun MeasureDetailScreen(measure: Measure, day: LocalDate? = null, onBack: () -> 
     val vm: HistoryViewModel = hiltViewModel()
     androidx.compose.runtime.LaunchedEffect(day) { if (day != null) vm.events.onSelect(day) }
     val ui by vm.ui.collectAsState()
-    MeasureDetailContent(measure, ui.days, ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), onBack = onBack, initialOpen = day, selectedHours = ui.selectedHours,
+    val today = io.github.excusemi.pulsesquared.ui.common.rememberToday()
+    MeasureDetailContent(measure, ui.days, ui.nights, today, initial = DetailPeriod.with(day, today), onBack = onBack, initialOpen = day, selectedHours = ui.selectedHours,
         onSelectDay = { vm.events.onSelect(it) }, loading = !ui.loaded, hrRanges = ui.hrRanges, selectedSlots = ui.selectedSlots)
 }
 

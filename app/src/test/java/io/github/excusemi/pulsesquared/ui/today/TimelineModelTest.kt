@@ -24,7 +24,8 @@ class TimelineModelTest {
     private fun workout(at: Instant) = WorkoutRow(startMs = at.toEpochMilli(), sport = 1, sportName = "RUNNING", totalSec = 1800)
     private fun hours(date: LocalDate, vararg steps: Pair<Int, Int>) = steps.map { (h, s) -> HourRow(date.toString(), h, steps = s) }
 
-    private fun days(m: List<Moment>) = TimelineModel.days(TimelineModel.dates(m, emptyList()), m)
+    private val all = TimelineGroup.entries.toSet()
+    private fun days(m: List<Moment>) = TimelineModel.days(m.map { it.date }.distinct(), m)
 
     @Test fun asleepBeforeMidnightIsUnderTheEveningBefore() {
         val m = TimelineModel.of(listOf(night(today, today.minusDays(1).atTime(23, 52), today.atTime(7, 4), 432)), emptyList(), now, utc)
@@ -110,7 +111,7 @@ class TimelineModelTest {
         val m = TimelineModel.today(today, nights, listOf(workout(today.atTime(17, 52).toInstant(ZoneOffset.UTC))),
             listOf(DayRow(today.toString(), steps = 8200, stepGoal = 8000), DayRow(today.minusDays(1).toString(), steps = 9000, stepGoal = 8000)),
             hours(today, 10 to 5000, 18 to 3200), now, utc)
-        assertEquals(listOf(MomentKind.STEP_GOAL, MomentKind.WORKOUT, MomentKind.WOKE), m.map { it.kind })
+        assertEquals(listOf(MomentKind.STEP_GOAL, MomentKind.WORKOUT, MomentKind.ACTIVE_HOUR, MomentKind.WOKE), m.map { it.kind })
     }
 
     @Test fun daysWithoutAnythingAreLeftOut() {
@@ -118,7 +119,7 @@ class TimelineModelTest {
         val m = TimelineModel.of(emptyList(), w, now, utc)
         // A day that reached its goal is asked for its hours, and left out when they give none.
         val reached = listOf(DayRow(today.minusDays(3).toString(), steps = 9000, stepGoal = 8000))
-        val dates = TimelineModel.dates(m, reached)
+        val dates = TimelineModel.dates(TimelineData(workouts = w, days = reached), all, now, utc)
         assertEquals(listOf(today, today.minusDays(3), today.minusDays(9)), dates)
         assertEquals(listOf(today, today.minusDays(9)), TimelineModel.days(dates, m).map { it.date })
         assertEquals(emptyList<TimelineDay>(), TimelineModel.days(emptyList(), emptyList()))

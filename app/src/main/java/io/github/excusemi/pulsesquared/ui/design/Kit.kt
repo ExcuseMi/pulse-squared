@@ -253,12 +253,12 @@ fun StaleInk(stale: Boolean, content: @Composable () -> Unit) {
 /** True inside a [StaleInk] that is stale: a [Metric] there shows the [StaleMark]. */
 val LocalStale = androidx.compose.runtime.compositionLocalOf { false }
 
-/** The small clock beside a value kept from an earlier read ("Not read yet"), in the stale ink. Fresh values have none. */
+/** The small clock beside a value kept from an earlier read (said so to a screen reader), in the stale ink. Fresh values have none. */
 @Composable
 fun StaleMark(modifier: Modifier = Modifier) {
     Icon(
         androidx.compose.material.icons.Icons.Outlined.Schedule,
-        contentDescription = stringResource(R.string.stale_not_read_yet),
+        contentDescription = stringResource(R.string.stale_mark),
         tint = Sw.colors.stale,
         modifier = modifier.size(14.dp).testTag("stale-mark"),
     )

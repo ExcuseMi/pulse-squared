@@ -87,4 +87,20 @@ class HrDayRangeDbTest {
         assertEquals(plan.joinToString("\n"), 2, lookUps.size)
         lookUps.forEach { org.junit.Assert.assertTrue(it, it.startsWith("SEARCH") && it.contains("date=? AND minute")) }
     }
+
+    @Test fun theDaysPeakIsTheHighestTrustedSampleAndTheEarliestOfEqualOnes() {
+        val rows = listOf(
+            HrSlotRow("2026-12-01", 0, 120), HrSlotRow("2026-12-01", 600, 140, 75), HrSlotRow("2026-12-01", 900, 140), HrSlotRow("2026-12-01", 1000, 190, 25), HrSlotRow("2026-12-01", 1002, 250, 100),
+            HrSlotRow("2026-12-02", 0, 90), HrSlotRow("2026-12-02", 1438, 60), HrSlotRow("2026-12-03", 0, 60), HrSlotRow("2026-12-03", 1438, 99), HrSlotRow("2026-12-04", 5, 99, 10), HrSlotRow("2026-12-09", 5, 99),
+        )
+        db.dao().putHrSlots(rows)
+        val read = db.dao().hrDayPeaks("2026-12-01", "2026-12-04")
+        assertEquals(listOf(HrDayPeak.of("2026-12-01", 140, 600, 3), HrDayPeak.of("2026-12-02", 90, 0, 2), HrDayPeak.of("2026-12-03", 99, 1438, 2)), read)
+        assertEquals(listOf(140 to 600, 90 to 0, 99 to 1438), read.map { it.bpm to it.minute })
+    }
+
+    @Test fun oxygenOfTheDaysAsked() {
+        db.dao().putSpo2(listOf("2026-12-01T23:50:00", "2026-12-02T03:00:00", "2026-12-03T04:00:00").map { Spo2Row(it, it.take(10), 96) })
+        assertEquals(listOf("2026-12-02T03:00:00", "2026-12-03T04:00:00"), db.dao().spo2Between("2026-12-02", "2026-12-03").map { it.time })
+    }
 }

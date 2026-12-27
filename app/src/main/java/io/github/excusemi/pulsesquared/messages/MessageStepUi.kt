@@ -18,9 +18,6 @@ import io.github.excusemi.pulsesquared.ui.design.SwDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-/** Opens a source page by its key (the Email "add account" page); the app's navigation provides it. */
-val LocalOpenSource = staticCompositionLocalOf<(String) -> Unit> { {} }
-
 /** Opens where a way to send is set up (an Email page, the Messages page, a plugin's page); the app's navigation provides it. */
 val LocalOpenSetup = staticCompositionLocalOf<(ChannelSetup) -> Unit> { {} }
 

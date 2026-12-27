@@ -28,11 +28,11 @@ class DriverRowsTest {
         "notifications" to listOf("classic_button_tone", "hourly_signal"),
     )
 
-    private val h5600Watch = listOf("auto_light", "light_duration")
+    private val h5600Watch = listOf("auto_light", "light_duration", "phone_hr_sensor", "wear_detection", "wrist_side")
     private val h5600 = mapOf(
         "watch" to h5600Watch,
-        "health" to listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex", "energy_unit", "wrist_side", "wear_detection", "max_heart_rate",
-            "resting_heart_rate", "vo2max", "training_background", "phone_hr_sensor", "step_goal", "step_reminder",
+        "health" to listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex", "energy_unit", "max_heart_rate",
+            "resting_heart_rate", "vo2max", "training_background", "step_goal", "step_reminder",
             "monthly_run_km", "monthly_run_hours", "breathing_minutes"),
         "activity" to listOf("activity_running", "activity_walking", "activity_gym_workout", "activity_interval_timer"),
         "faces" to listOf("watch_face", "custom_slot"),

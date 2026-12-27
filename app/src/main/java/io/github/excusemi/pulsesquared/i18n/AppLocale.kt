@@ -88,6 +88,8 @@ object AppLocale {
         // The context holds the locale as state: LOCALE_CHANGED, UNITS_CHANGED, TIMEZONE_CHANGED for what changed.
         runCatching { io.github.excusemi.pulsesquared.plugins.StateFacts.locale(now) }
         events.forEach(send)
+        // The phone's clock, language or colours changed too, not only what the plugins hear of.
+        io.github.excusemi.pulsesquared.widget.HomeWidget.poke(context)
     }
 
     /**

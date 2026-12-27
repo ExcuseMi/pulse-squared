@@ -66,12 +66,30 @@ class SearchIndexTest {
         assertTrue(find("long").any { it.key == SearchKeys.catalog("light_duration") })
     }
 
+    /** Watch widgets (its page or its row) is found by its name and by the name it had (Watch functions); the heart rate sensor on Watch settings. */
+    private fun widgetsBy(vararg words: String) = words.forEach { q ->
+        assertTrue("$q: ${find(q, gbx).take(3).map { it.key }}", find(q, gbx).any { it.key == "watchsettings/functions" || it.key == "functions/page" })
+    }
+    private val gbx = h5600.copy(catalog = TestCaps.GBX_H5600)
+    @Test fun theWidgetsAreFoundByTheirOldNameToo() {
+        widgetsBy("widgets", "watch widgets", "watch functions", "functions")
+        assertEquals(Screens.WatchSettings.route, find("Heart rate sensor", gbx).first { it.key == SearchKeys.catalog("phone_hr_sensor") }.route)
+    }
+    @Test @Config(qualifiers = "+nl") fun theWidgetsAreFoundInDutch() = widgetsBy("widgets", "horlogewidgets", "horlogefuncties", "functies")
+    @Test @Config(qualifiers = "+de") fun theWidgetsAreFoundInGerman() = widgetsBy("widgets", "uhr-widgets", "uhrfunktionen", "funktionen")
+
     /** Where calendar links are added: Calendars in App settings and Manage calendars under Notifications come first. */
     @Test fun addingACalendarIsFound() {
         val homes = setOf("settings/calendars")
         for (q in listOf("ics", "webcal", "agenda toevoegen", "add calendar", "calendar link", "calendars", "kalender"))
             assertTrue("$q: ${find(q).take(3).map { it.key }}", find(q).first().key in homes)
         for (q in listOf("agenda", "calendar")) assertTrue(q, find(q).map { it.key }.containsAll(homes))
+    }
+
+    /** 0.1.508 G1: nothing led to the email accounts and ntfy topics. */
+    @Test fun emailAccountsAndTopicsAreFound() {
+        for ((q, key) in listOf("ntfy" to "messages/ntfy", "add a topic" to "messages/ntfy", "email" to "messages/email", "mail account" to "messages/email"))
+            assertTrue("$q: ${find(q).take(5).map { it.key }}", find(q).any { it.key == key && it.route == Screens.Messages.route })
     }
 
     @Test fun synonymsInEnglishAndDutch() {
@@ -117,7 +135,7 @@ class SearchIndexTest {
         assertEquals(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, hit.key)
         assertEquals(Screens.Today.route, hit.route)
         assertEquals(Screens.Today.route, hit.tab)
-        assertTrue(find("press and hold").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
+        assertTrue(find("add card").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
         val classic = SearchWatch("GMW-B5000", 1, TabCaps(health = false), TestCaps.of("GMW-B5000"))
         assertFalse(index(classic).any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
     }

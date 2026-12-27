@@ -89,7 +89,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.io.WatchModesCodec
 
-/** What the Watch functions page shows of one watch. */
+/** What the Watch widgets page shows of one watch. */
 data class WatchModesUi(
     /** The list as the watch has it (read now or kept from the last read); null: never read. */
     val onWatch: List<Int>? = null,
@@ -133,7 +133,7 @@ class LatestWrites<T>(scope: CoroutineScope, private val write: suspend (T) -> U
     fun offer(value: T) { next.trySend(value) }
 }
 
-/** The Watch functions page of the opened watch: reads its list, writes the whole list through the setting queue on each change. */
+/** The Watch widgets page of the opened watch: reads its list, writes the whole list through the setting queue on each change. */
 @HiltViewModel
 class WatchModesViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -207,7 +207,7 @@ class WatchModesViewModel @Inject constructor(
 
     private suspend fun write(list: List<Int>) {
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-            "Watch functions: picked ${WatchModesCodec.describe(list)}")
+            "Watch widgets: picked ${WatchModesCodec.describe(list)}")
         _ui.update { it.copy(save = SaveState.Saving) }
         val was = _ui.value.onWatch?.let(WatchModes::encode)
         val out = runCatching { queue.changeValue(WatchModes.QUEUE_ID, WatchModes.encode(list), was) }

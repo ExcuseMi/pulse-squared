@@ -90,6 +90,9 @@ data class DetailPeriod(val range: DetailRange, val from: LocalDate, val to: Loc
         /** The period of [range] that ends on [end]. */
         fun of(range: DetailRange, end: LocalDate): DetailPeriod = DetailPeriod(range, end.minusDays(range.days - 1L), end)
 
+        /** The month a detail opens with: the last one, or the one that ends on [day] when that is before it. */
+        fun with(day: LocalDate?, today: LocalDate): DetailPeriod = of(DetailRange.MONTH, today).let { if (day == null || day >= it.from) it else of(DetailRange.MONTH, day) }
+
         fun custom(a: LocalDate, b: LocalDate): DetailPeriod = DetailPeriod(DetailRange.CUSTOM, minOf(a, b), maxOf(a, b))
 
         val Saver = listSaver<DetailPeriod, String>(

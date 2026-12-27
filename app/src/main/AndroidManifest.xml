@@ -185,6 +185,28 @@
             android:name=".insights.InsightsAlarmReceiver"
             android:exported="false" />
 
+        <!-- The home screen widget. Twice in the widget list, one and two cells wide. Launchers keep these class names with each placed one. Not exported: Android itself still reaches it. -->
+        <receiver
+            android:name=".widget.HomeWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget" />
+        </receiver>
+        <receiver
+            android:name=".widget.HomeWidgetSquareProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget_square" />
+        </receiver>
+
         <!-- "Sleep left drops below" and its conditions: the alarm at the next crossing; the clock, the time zone or the
              exact alarm permission changed: plan again. -->
         <receiver

@@ -47,6 +47,13 @@ class TodayCompactTest {
         }
     }
 
+    /** The steps of the first run stay when every card is removed. */
+    @Test fun theFirstRunStepsShowOnAnEmptyPage() {
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120), today = today, layout = TodayLayout(TodayCards.STANDARD_ROWS, TodayCards.ALL.toSet()),
+            firstRun = { androidx.compose.material3.Text("made-up steps") }) } }
+        rule.onNodeWithText("made-up steps").assertIsDisplayed()
+    }
+
     private fun show(ui: TodayUi) = rule.setContent { PulseSquaredTheme { TodayContent(ui, today = today, hints = hints) } }
 
     @Test
@@ -138,7 +145,7 @@ class TodayCompactTest {
     @Test
     fun aGapSaysItWasSetOnTheWatch() {
         gapBy(SettingChangedBy(SettingChangedBy.Who.WATCH, "Watch", fri27, "Europe/Brussels"), mode = "off")
-        rule.onNodeWithText("Heart rate measurement is off · set on the watch, Fri, Nov 27").assertIsDisplayed()
+        rule.onNodeWithText("Heart rate sensor is off · set on the watch, Fri, Nov 27").assertIsDisplayed()
     }
 
     @Test

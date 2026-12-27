@@ -65,17 +65,26 @@ class DevicesModelTest {
     }
 
     @Test fun aPairingJoinsTheOneRestoredWatchNotLinkedHereOnly() {
-        val restored = RePairCandidate(old.address, "GBX-H5600")
-        val removed = RePairCandidate("AA:00:00:00:00:09", "GBX-H5600", removedAtMs = 1L)
+        val restored = RePairCandidate(old.address, "GBX-H5600", id = "w1")
+        val removed = RePairCandidate("AA:00:00:00:00:09", "GBX-H5600", removedAtMs = 1L, id = "w2")
         val yes = { _: String -> true }
         assertEquals(restored, DevicesModel.restoredMatch(listOf(restored), listOf(new), yes))
-        // A removed watch of the model a backup kept does not stop it.
-        assertEquals(restored, DevicesModel.restoredMatch(listOf(restored, removed), listOf(new), yes))
-        // Not from a restore, linked on this phone, or two cards of the model: asked.
+        // Not from a restore, linked on this phone, or another watch of the model, removed or not: asked.
         assertEquals(null, DevicesModel.restoredMatch(listOf(restored), listOf(new), { false }))
         assertEquals(null, DevicesModel.restoredMatch(listOf(restored), listOf(new, old.address.lowercase()), yes))
-        assertEquals(null, DevicesModel.restoredMatch(listOf(restored, restored.copy(address = "AA:AA:AA:AA:AA:AA")), listOf(new), yes))
+        assertEquals(null, DevicesModel.restoredMatch(listOf(restored, restored.copy(address = "AA:AA:AA:AA:AA:AA", id = "w3")), listOf(new), yes))
+        assertEquals(null, DevicesModel.restoredMatch(listOf(restored, removed), listOf(new), yes))
         assertEquals(null, DevicesModel.restoredMatch(listOf(removed), listOf(new), yes))
+        assertEquals(null, DevicesModel.restoredMatch(emptyList(), listOf(new), yes))
+    }
+
+    /** Paired again on the old phone, the backup may list two addresses of one watch: still that one watch, by its latest address. */
+    @Test fun severalOldAddressesOfOneRestoredWatchAreOneWatch() {
+        val first = RePairCandidate(old.address, "GBX-H5600", id = "w1")
+        val later = first.copy(address = "AA:AA:AA:AA:AA:AA")
+        assertEquals(later, DevicesModel.restoredMatch(listOf(first, later), listOf(new), { true }))
+        // One of them linked here: that watch is live, the new one is asked about.
+        assertEquals(null, DevicesModel.restoredMatch(listOf(first, later), listOf(new, first.address), { true }))
     }
 
     @Test fun lastSyncReadsShort() {

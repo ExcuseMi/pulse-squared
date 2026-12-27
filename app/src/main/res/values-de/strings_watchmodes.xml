@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <!-- Watch functions: the watch's mode list (0x52), its order and which ones it shows. -->
- <string name="watchmodes_title">Uhrfunktionen</string>
+ <!-- Watch widgets: the watch's mode list (0x52), its order and which ones it shows. -->
+ <string name="watchmodes_title">Uhr-Widgets</string>
  <string name="watchmodes_row_sub">Auswählen und sortieren</string>
- <string name="watchmodes_intro">Die Funktionen, die du mit der Modustaste der Uhr nach „Uhrzeit und Datum“ durchblätterst, erscheinen in dieser Reihenfolge. Ziehe am Anfasser, um eine Funktion zu verschieben.</string>
+ <string name="watchmodes_intro">Die Widgets, die du mit der Modustaste der Uhr nach „Uhrzeit und Datum“ durchblätterst, erscheinen in dieser Reihenfolge. Ziehe am Anfasser, um ein Widget zu verschieben.</string>
  <string name="watchmodes_shown">Auf der Uhr angezeigt</string>
  <string name="watchmodes_hidden">Ausgeblendet</string>
- <string name="watchmodes_hidden_note">Nur Funktionen, die diese Uhr schon angezeigt hat, werden angeboten.</string>
+ <string name="watchmodes_hidden_note">Nur Widgets, die diese Uhr schon angezeigt hat, werden angeboten.</string>
  <string name="watchmodes_fixed">Immer zuerst</string>
  <string name="watchmodes_move_up">Nach oben</string>
  <string name="watchmodes_move_down">Nach unten</string>
  <string name="watchmodes_cancel">Wartende Änderung abbrechen</string>
- <string name="watchmodes_not_read">Noch nicht gelesen. Verbinde die Uhr, um ihre Funktionen zu lesen.</string>
+ <string name="watchmodes_not_read">Noch nicht gelesen. Verbinde die Uhr, um ihre Widgets zu lesen.</string>
  <string name="watchmodes_kept">Die Uhr hat eine andere Liste gespeichert. Dies ist die aktuelle Liste.</string>
- <string name="watchmodes_not_checked">Das Ändern der Funktionen wurde noch nicht auf einer Uhr überprüft.</string>
- <string name="watchmodes_list">die Funktionen</string>
+ <string name="watchmodes_not_checked">Das Ändern der Widgets wurde noch nicht auf einer Uhr überprüft.</string>
+ <string name="watchmodes_list">die Widgets</string>
  <string name="watchmodes_fn_01">Uhrzeit und Datum</string>
  <string name="watchmodes_fn_02">Herzfrequenz</string>
  <string name="watchmodes_fn_03">Lifelog</string>
@@ -34,9 +34,9 @@
  <string name="watchmodes_fn_11">Almanach</string>
  <string name="watchmodes_fn_12">QR-Code</string>
  <string name="watchmodes_fn_13">Gezeitendiagramm</string>
- <string name="watchmodes_fn_other">Funktion %1$s</string>
- <!-- Profile and goals > On the wrist (catalog texts). -->
- <string name="catalog_sec_health_wrist_title">Am Handgelenk</string>
+ <string name="watchmodes_fn_other">Widget %1$s</string>
+ <!-- Watch settings > Heart rate (catalog texts). -->
+ <string name="catalog_sec_watch_heart_title">Herzfrequenz</string>
  <string name="catalog_set_wrist_side_title">Handgelenk</string>
  <string name="catalog_set_wrist_side_subtitle">An welchem Handgelenk du die Uhr trägst</string>
  <string name="catalog_opt_wrist_side_left">Links</string>
@@ -50,7 +50,7 @@
  <string name="catalog_set_energy_unit_subtitle">Kalorien auf der Uhr</string>
  <string name="catalog_opt_energy_unit_kcal">Kilokalorien</string>
  <string name="catalog_opt_energy_unit_kj">Kilojoule</string>
- <!-- Watch settings > Time and functions: the sunrise and sunset place. -->
+ <!-- Watch settings > Time and widgets: the sunrise and sunset place. -->
  <string name="watchsettings_almanac_not_checked">Der Ort für Sonnenauf- und -untergang wurde auf dieser Uhr noch nicht überprüft.</string>
  <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
  <string name="watchsettings_almanac_choice">Wähle auf der Uhr in den Almanach-Einstellungen LATEST POSITION; mit SAME AS TIDE SETTINGS nutzt sie ihren Gezeitenhafen.</string>

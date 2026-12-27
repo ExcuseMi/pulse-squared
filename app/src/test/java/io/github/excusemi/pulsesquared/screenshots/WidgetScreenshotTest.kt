@@ -1,0 +1,235 @@
+package io.github.excusemi.pulsesquared.screenshots
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.battery.BatteryScale
+import io.github.excusemi.pulsesquared.theme.AppTheme
+import io.github.excusemi.pulsesquared.widget.WidgetBattery
+import io.github.excusemi.pulsesquared.widget.WidgetContent
+import io.github.excusemi.pulsesquared.widget.WidgetHeart
+import io.github.excusemi.pulsesquared.widget.WidgetLook
+import io.github.excusemi.pulsesquared.widget.WidgetSize
+import io.github.excusemi.pulsesquared.widget.WidgetViews
+import java.io.File
+import java.time.LocalTime
+import java.util.Locale
+import kotlin.math.roundToInt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The home screen widget as a launcher inflates it, on a plain wallpaper, by size, theme, language and font size. The
+ * pictures of widget_preview and widget_preview_square are the picker's (drawable-nodpi and drawable-night-nodpi): copy them there when the widget changes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w412dp-h915dp-420dpi")
+class WidgetScreenshotTest {
+    private val all = WidgetContent(WidgetBattery(BatteryScale.percent(4), true), ring = 11, recovery = 5, sleepMin = 452,
+        heart = WidgetHeart(71, LocalTime.of(17, 4)), steps = 12420)
+    private val german = all.copy(recovery = 3, ring = 5)
+    private val dutch = all.copy(recovery = 6, ring = 14)
+    /** A new watch's first day: no night yet, no heart rate. */
+    private val partly = all.copy(ring = null, recovery = null, sleepMin = null, heart = null, steps = 840)
+    /** Read last at 10:36, now it is 23:15. */
+    private val notMeasured = all.copy(heart = WidgetHeart(71, LocalTime.of(10, 36), old = true))
+
+    private fun context(dark: Boolean, language: String, font: Float): Context {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        return base.createConfigurationContext(Configuration(base.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            setLocale(Locale.forLanguageTag(language))
+            fontScale = font
+        })
+    }
+
+    private fun view(content: WidgetContent, width: Int, height: Int, dark: Boolean, language: String = "en", font: Float = 1f, hour24: Boolean = true): View {
+        val c = context(dark, language, font)
+        val px = c.resources.displayMetrics.density
+        val host = FrameLayout(c)
+        val v = WidgetViews(c, content, WidgetLook.of(AppTheme.Choice.AUTO, dark, 31), null, hour24).of(WidgetSize.of(width, height)).apply(c, host)
+        host.addView(v)
+        fun spec(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * px).roundToInt(), View.MeasureSpec.EXACTLY)
+        host.measure(spec(width), spec(height))
+        host.layout(0, 0, host.measuredWidth, host.measuredHeight)
+        // Autosize settles on the second pass.
+        host.measure(spec(width), spec(height))
+        host.layout(0, 0, host.measuredWidth, host.measuredHeight)
+        return host
+    }
+
+    private fun save(v: View, name: String, margin: Int, wall: Int) {
+        val image = Bitmap.createBitmap(v.width + 2 * margin, v.height + 2 * margin, Bitmap.Config.ARGB_8888)
+        Canvas(image).apply { drawColor(wall); translate(margin.toFloat(), margin.toFloat()); v.draw(this) }
+        File("build/outputs/roborazzi/$name.png").also { it.parentFile?.mkdirs() }.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun texts(v: View): List<TextView> = when (v) {
+        is TextView -> listOf(v).filter { it.isShown || it.visibility == View.VISIBLE }
+        is android.view.ViewGroup -> if (v.visibility != View.VISIBLE) emptyList() else (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun snap(name: String, content: WidgetContent, width: Int, height: Int, language: String = "en", font: Float = 1f, hour24: Boolean = true) {
+        for (dark in listOf(false, true)) {
+            val v = view(content, width, height, dark, language, font, hour24)
+            save(v, "widget_${name}_${if (dark) "dark" else "light"}", 24, if (dark) 0xFF30404A.toInt() else 0xFF9DB4C0.toInt())
+            fits(name, v)
+        }
+    }
+
+    private fun fits(name: String, v: View) {
+        texts(v).forEach { t ->
+            assertTrue("$name: ${t.text} is wider than its place", (0 until t.layout.lineCount).all { t.layout.getLineMax(it) <= t.width + 0.5f })
+            assertTrue("$name: ${t.text} is broken over lines", t.layout.lineCount == t.text.count { it == '\n' } + 1)
+            assertTrue("$name: ${t.text} is higher than its place", t.layout.height <= t.height + 1)
+        }
+        texts(v).filter { it.id == R.id.widget_cell_value }.forEach { t ->
+            assertTrue("$name: ${t.text} is too small to read: ${t.textSize / t.resources.displayMetrics.density} dp", t.textSize / t.resources.displayMetrics.density >= 7.5f)
+        }
+        val parts = parts(v)
+        for ((i, a) in parts.withIndex()) for (b in parts.drop(i + 1))
+            assertFalse("$name: ${a.first} touches ${b.first}", Rect(a.second).apply { inset(-1, 0) }.let { Rect.intersects(it, b.second) })
+        parts.forEach { (what, r) -> assertTrue("$name: $what leaves the widget at $r of ${v.width}x${v.height}", Rect(0, 0, v.width, v.height).contains(r)) }
+        // The values of a line of cards: one baseline, and the numbers one size.
+        val cards = cells(v).filter { it.findViewById<View>(R.id.widget_cell_card) != null }.map { it.findViewById<TextView>(R.id.widget_cell_value) }
+        cards.groupBy { (generateSequence(it as View) { p -> p.parent as? View }.first { p -> p.id == R.id.widget_line1 || p.id == R.id.widget_line2 }).id }.values.forEach { line ->
+            val ends = line.map { rect(it, v).bottom - it.height + it.layout.getLineBaseline(it.layout.lineCount - 1) }
+            assertTrue("$name: baselines $ends", ends.max() - ends.min() <= 1)
+            assertEquals("$name: sizes", 1, line.filter { it !== cards.first() }.map { it.textSize }.distinct().size)
+        }
+    }
+
+    private fun rect(v: View, root: View) = Rect(0, 0, v.width, v.height).also { (root as android.view.ViewGroup).offsetDescendantRectToMyCoords(v, it) }
+
+    /** Everything that is drawn on the ground and the cards, with its place. */
+    private fun parts(root: View): List<Pair<String, Rect>> {
+        fun walk(v: View): List<View> = when {
+            v.visibility != View.VISIBLE || v.id == R.id.widget_background || v.id == R.id.widget_cell_card -> emptyList()
+            v is android.view.ViewGroup -> (0 until v.childCount).flatMap { walk(v.getChildAt(it)) }
+            else -> listOf(v)
+        }
+        return walk(root).map { ((it as? TextView)?.text?.toString() ?: it.resources.getResourceEntryName(it.id)) to rect(it, root) }
+    }
+
+    private fun cells(v: View): List<View> = when {
+        v.id == R.id.widget_cell -> listOf(v)
+        v is android.view.ViewGroup -> (0 until v.childCount).flatMap { cells(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    /** Every recovery word, with and without the ring, in every language, clock and a large font, in every size: whole, and nothing touches. */
+    @Test fun noWordIsCutOff() {
+        val places = listOf(57 to 118, 57 to 150, 57 to 200, 72 to 160, 78 to 224, 84 to 212, 110 to 110, 127 to 117, 155 to 150, 172 to 205, 172 to 224, 200 to 220, 240 to 105, 290 to 110, 276 to 180, 276 to 220)
+        // A long word gives way by itself: the numbers beside it are as large as beside any other word.
+        val numbers = mutableMapOf<String, List<Float>>()
+        for (language in listOf("en", "nl", "de")) for (status in 1..6) for (font in listOf(1f, 1.5f)) for (ring in listOf(null, 3)) for (h24 in listOf(true, false)) {
+            val c = all.copy(ring = ring, recovery = status, steps = 28_888, heart = WidgetHeart(188, LocalTime.of(22, 58)))
+            for ((w, h) in places) {
+                val v = view(c, w, h, false, language, font, h24)
+                fits("$language $status $font $h24 ${w}x$h", v)
+                val sizes = texts(v).filter { it.id == R.id.widget_cell_value }.drop(1).map { it.textSize }
+                assertEquals("$language $status $font $h24 ${w}x$h", numbers.getOrPut("$language $font $ring $h24 ${w}x$h") { sizes }, sizes)
+            }
+        }
+    }
+
+    /** The heart rate's time is there and never too small to read. */
+    @Test fun theTimeIsReadable() {
+        for (h24 in listOf(true, false)) for ((w, h) in listOf(57 to 150, 78 to 224, 110 to 110, 172 to 224, 240 to 105, 276 to 220)) {
+            val time = texts(view(all, w, h, false, "en", 1f, h24)).single { ':' in it.text }
+            val dp = time.textSize / time.resources.displayMetrics.density
+            assertTrue("$h24 ${w}x$h $dp", dp >= if (h24) 9f else 8f)
+        }
+    }
+
+    /** The oldest Android the app runs on takes every call of it. */
+    @Test @Config(sdk = [26], application = android.app.Application::class) fun onAndroid8() {
+        for ((w, h) in listOf(57 to 150, 110 to 110, 172 to 224, 290 to 110, 276 to 220)) for (c in listOf(all, notMeasured, WidgetContent())) fits("Android 8", view(c, w, h, true))
+    }
+
+    /** The pictures to look at, each in light and dark. */
+    @Test fun oneCellWide() {
+        snap("narrow", all, 78, 224)
+        snap("narrow_84x212", all, 84, 212)
+        snap("narrow_57x150", all, 57, 150)
+        snap("narrow_57x150_12h", all, 57, 150, hour24 = false)
+        snap("narrow_57x150_font15", all, 57, 150, font = 1.5f)
+        snap("narrow_72x160", all, 72, 160)
+        snap("narrow_12h", all, 78, 224, hour24 = false)
+        snap("narrow_de", german, 78, 224, "de")
+        snap("narrow_57x200_de", german, 57, 200, "de")
+        snap("narrow_nl", dutch, 78, 224, "nl")
+        snap("narrow_font15", all, 78, 224, font = 1.5f)
+        snap("narrow_low", all, 57, 118)
+        snap("narrow_old", notMeasured, 78, 224)
+        snap("narrow_57x150_old", notMeasured, 57, 150)
+        snap("narrow_empty", WidgetContent(), 78, 224)
+        snap("narrow_partly", partly, 78, 224)
+    }
+
+    @Test fun twoByTwo() {
+        snap("square", all, 172, 224)
+        snap("square_12h", all, 172, 224, hour24 = false)
+        snap("square_110x110", all, 110, 110)
+        snap("square_110x110_12h", all, 110, 110, hour24 = false)
+        snap("square_110x110_de", german, 110, 110, "de")
+        snap("square_110x110_font15", all, 110, 110, font = 1.5f)
+        snap("square_127x117", all, 127, 117)
+        snap("square_155x150", all, 155, 150)
+        snap("square_200x220", all, 200, 220)
+        snap("square_de", german, 172, 224, "de")
+        snap("square_nl", dutch, 172, 224, "nl")
+        snap("square_nl_reduced", dutch.copy(recovery = 3, ring = 5), 172, 224, "nl")
+        snap("square_nl_very_poor", dutch.copy(recovery = 1, ring = 1), 172, 224, "nl")
+        snap("square_172x205_de", german, 172, 205, "de")
+        snap("square_200x220_de", german, 200, 220, "de")
+        snap("square_nl_font15", dutch, 172, 224, "nl", 1.5f)
+        snap("square_old", notMeasured, 172, 224)
+        snap("square_empty", WidgetContent(), 172, 224)
+        snap("square_partly", partly, 172, 224)
+    }
+
+    @Test fun wide() {
+        snap("wide", all, 276, 220)
+        snap("wide_de", german, 276, 220, "de")
+        snap("wide_nl_font15", dutch, 276, 220, "nl", 1.5f)
+        snap("wide_276x180", all, 276, 180)
+        snap("wide_290x110", all, 290, 110)
+        snap("wide_240x105_de", german, 240, 105, "de")
+        snap("wide_old", notMeasured, 276, 220)
+        snap("wide_empty", WidgetContent(), 276, 220)
+    }
+
+    @Test fun thePickersPicture() {
+        for (dark in listOf(false, true)) {
+            val shown = all.copy(steps = 6420)
+            save(view(shown, 73, 190, dark), "widget_preview_${if (dark) "dark" else "light"}", 0, 0)
+            save(view(shown, 172, 200, dark), "widget_preview_square_${if (dark) "dark" else "light"}", 0, 0)
+        }
+    }
+
+    @Test fun spokenAsOne() {
+        fun spoken(c: WidgetContent) = WidgetViews(context(false, "en", 1f), c, WidgetLook.of(AppTheme.Choice.LIGHT, false), null).spoken()
+        val app = context(false, "en", 1f).getString(R.string.app_name)
+        assertEquals("$app. Watch battery 3 bars. Recovery: Good, Step 12 of 16. Sleep: 7 h 32 min. Heart rate: 71, measured at 17:04. Steps: 12,420", spoken(all))
+        assertEquals("$app. Watch battery no value. Recovery: no value. Sleep: no value. Heart rate: no value. Steps: no value", spoken(WidgetContent()))
+        assertFalse("never a percentage", "%" in spoken(all.copy(battery = WidgetBattery(100, true))))
+        val root = view(all, 57, 200, false).findViewById<View>(R.id.widget_root)
+        assertEquals(spoken(all), root.contentDescription)
+    }
+}

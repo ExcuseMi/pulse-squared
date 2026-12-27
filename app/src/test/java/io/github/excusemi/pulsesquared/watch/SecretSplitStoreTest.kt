@@ -4,9 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
-/** The Home Assistant token and the MQTT password stay out of Android's backup. */
+/** The Home Assistant token and the MQTT password go to the file that Android's cloud backup leaves out (AndroidBackupRulesTest). */
 class SecretSplitStoreTest {
     private class Mem : KeyValueStore {
         val m = linkedMapOf<String, String>()
@@ -37,13 +36,5 @@ class SecretSplitStoreTest {
         kv.put("plugin.jsruntime.token-tracker.files", "code")
         assertEquals(2, main.m.size)
         assertTrue(secrets.m.isEmpty())
-    }
-
-    @Test fun theSecretsFileIsLeftOutOfBackups() {
-        for (f in listOf("src/main/res/xml/backup_rules.xml", "src/main/res/xml/data_extraction_rules.xml")) {
-            val xml = File(f).readText()
-            val want = if ("data_extraction" in f) 2 else 1
-            assertEquals(f, want, Regex("""<exclude domain="sharedpref" path="${SecretSplitStore.FILE}.xml"/>""").findAll(xml).count())
-        }
     }
 }

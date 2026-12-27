@@ -58,7 +58,8 @@
  <string name="device_repair_from_backup">Aus einem Backup</string>
  <string name="device_repair_likely">Wahrscheinlich diese Uhr</string>
  <string name="device_restore_first">Aus einem Backup wiederherstellen</string>
- <string name="device_restore_first_sub">Mache das, bevor du deine Uhr hinzufügst: Ihr Verlauf und ihre Einstellungen kommen damit zurück</string>
+ <string name="device_restore_first_sub">Die App schon einmal genutzt? Dann mach das zuerst.</string>
+ <string name="device_restore_first_done">Wiederhergestellt. Schließe und öffne Pulse Squared und füge dann deine Uhr hinzu.</string>
  <string name="device_restored_note">Aus deinem Backup wiederhergestellt. Füge deine Uhr hinzu: Ihr Verlauf wird fortgeführt.</string>
  <string name="device_devices">Uhren</string>
  <string name="device_add_your_watch">Deine Uhr hinzufügen</string>

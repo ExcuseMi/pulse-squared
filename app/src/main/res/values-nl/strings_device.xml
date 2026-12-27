@@ -58,7 +58,8 @@
     <string name="device_repair_from_backup">Uit een back-up</string>
     <string name="device_repair_likely">Waarschijnlijk dit horloge</string>
     <string name="device_restore_first">Terugzetten uit een back-up</string>
-    <string name="device_restore_first_sub">Doe dit voor je je horloge toevoegt: de geschiedenis en instellingen komen mee terug</string>
+    <string name="device_restore_first_sub">De app al eerder gebruikt? Doe dit eerst.</string>
+    <string name="device_restore_first_done">Teruggezet. Sluit Pulse Squared, open de app opnieuw en voeg dan je horloge toe.</string>
     <string name="device_restored_note">Teruggezet uit je back-up. Voeg je horloge toe: het gaat verder met de geschiedenis van dit horloge.</string>
     <string name="device_devices">Horloges</string>
     <string name="device_add_your_watch">Voeg je horloge toe</string>

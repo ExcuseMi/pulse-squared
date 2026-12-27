@@ -16,6 +16,8 @@ class BackupInventoryTest {
         // Back-up maken walks AppDataTransfer.EXPORT_PREFS: those files are checked in theExportedPreferenceFilesAreInTheInventory.
         "AppDataFiles.kt:it" to null,
         "AppDataFiles.kt:name" to null,
+        // The first start of a restored app clears secret files that are listed already.
+        "RestoreCleanup.kt:name" to null,
         // PrefsKeyValueStore's own parameter: every place that makes one is scanned.
         "NtfyRunner.kt:name" to null,
         "NtfyRunner.kt:name: String" to null,

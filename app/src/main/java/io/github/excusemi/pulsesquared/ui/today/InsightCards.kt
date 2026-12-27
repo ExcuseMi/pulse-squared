@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import io.github.excusemi.pulsesquared.R
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.insights.InsightGate
 import io.github.excusemi.pulsesquared.insights.InsightText
@@ -36,28 +38,39 @@ import java.time.LocalDate
  * [readiness] and [week] pick which of the two this shows (Today has readiness at the top and the week under More).
  */
 @Composable
-fun InsightCards(today: LocalDate = LocalDate.now(), readiness: Boolean = true, week: Boolean = true) {
+fun InsightCards(today: LocalDate = LocalDate.now(), readiness: Boolean = true, week: Boolean = true, past: Boolean = false) {
     val showReadiness = readiness
     val showWeek = week
     val context = LocalContext.current
     val changes by InsightsSettings.changes.collectAsState()
-    val settings = remember(changes) { InsightsSettings(context).let { it.readiness to it.weekly } }
+    val readinessIsOn = remember(changes) { InsightsSettings(context).readiness }
     val dao = remember { InsightsDb.get(context).dao() }
-    val readinessRow by remember(today) { dao.watchReadiness(today.toString()) }.collectAsState(null)
-    val weekRow by remember(today) { dao.watchWeek(InsightGate.weekStartOf(today, io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).toString()) }.collectAsState(null)
+    val readinessRow by androidx.compose.runtime.key(today) { remember { dao.watchReadiness(today.toString()) }.collectAsState(null) }
     // A readiness that took the phone's sleep (the watch kept no night) says so; the row has no place for it.
     val phoneSleep = remember(readinessRow) { readinessRow != null && InsightsSettings(context).phoneSleepDate == today.toString() }
     InsightCardsContent(
-        readiness = readinessRow?.takeIf { showReadiness && settings.first }?.result()
+        readiness = readinessRow?.takeIf { showReadiness && readinessIsOn }?.result()
             ?.let { r -> if (phoneSleep && r is ReadinessResult.Score) r.copy(phoneSleep = true) else r },
-        week = weekRow?.takeIf { showWeek && settings.second }?.let { WeekCodec.decode(it.items) },
+        week = if (showWeek) weekInsightsOf(today) else null,
+        past = past,
     )
 }
 
+/** What stood out in the week before [day]'s, as stored; null while there is none or the week's insights are off. */
 @Composable
-fun InsightCardsContent(readiness: ReadinessResult?, week: List<WeekInsight>?) {
+fun weekInsightsOf(day: LocalDate): List<WeekInsight>? {
+    val context = LocalContext.current
+    val changes by InsightsSettings.changes.collectAsState()
+    val on = remember(changes) { InsightsSettings(context).weekly }
+    val dao = remember { InsightsDb.get(context).dao() }
+    val row by androidx.compose.runtime.key(day) { remember { dao.watchWeek(InsightGate.weekStartOf(day, io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).toString()) }.collectAsState(null) }
+    return row?.takeIf { on }?.let { WeekCodec.decode(it.items) }
+}
+
+@Composable
+fun InsightCardsContent(readiness: ReadinessResult?, week: List<WeekInsight>?, past: Boolean = false) {
     readiness?.let { ReadinessCard(it) }
-    week?.let { WeekCard(it) }
+    week?.let { WeekCard(it, past) }
 }
 
 /** The score and its one-line why; with too little history the line that says so, no number. */
@@ -78,12 +91,12 @@ fun ReadinessCard(r: ReadinessResult) {
     }
 }
 
-/** The week just ended against the week before: one or two sentences. */
+/** The week just ended against the week before: one or two sentences. [past]: as it was on an earlier day, the week before that day's. */
 @Composable
-fun WeekCard(items: List<WeekInsight>) {
+fun WeekCard(items: List<WeekInsight>, past: Boolean = false) {
     val text = InsightText(recentWords(), LocalConfiguration.current.locales[0])
     SwCard(Modifier.testTag("today-week")) {
-        SectionLabel(text.weekLabel())
+        SectionLabel(if (past) stringResource(R.string.insight_week_label_past) else text.weekLabel())
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             text.weekLines(items).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
         }

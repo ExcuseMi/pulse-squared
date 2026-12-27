@@ -144,9 +144,8 @@ private fun Compare(label: String, value: String?, under: String?, usual: Boolea
             under?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
+    else io.github.excusemi.pulsesquared.ui.design.NameAndValue(Modifier.fillMaxWidth(), Alignment.Top,
+        name = { Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }) {
         Column(horizontalAlignment = Alignment.End) {
             value?.let { Text(it, style = SwType.value, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
             under?.let {

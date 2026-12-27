@@ -120,4 +120,43 @@ class LocalDataStorageOrderTest {
         LocalDataStorage.forgetCopy()
         assertEquals("gone from the disk too", null, LocalDataStorage.get(context, "fail.k"))
     }
+
+    @Test fun severalValuesAreOneWriteReadAtOnce() {
+        runBlocking { LocalDataStorage.putAndWait(context, "all.gone", "x") }
+        assertEquals(1, edits {
+            LocalDataStorage.putAll(context, mapOf("all.a" to "1", "all.b" to "2", "all.gone" to null))
+            assertEquals("2", LocalDataStorage.get(context, "all.b"))
+            assertEquals(null, LocalDataStorage.get(context, "all.gone"))
+        })
+        LocalDataStorage.forgetCopy()
+        assertEquals("1", LocalDataStorage.get(context, "all.a"))
+        assertEquals(null, LocalDataStorage.get(context, "all.gone"))
+    }
+
+    /** The step goal is not in every read: one without it keeps the last. */
+    @Test fun aReadWithoutAStepGoalKeepsTheGoalBefore() {
+        val store = io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context)
+        store.put("w", "health.last_read.goal", "8000")
+        assertEquals(1, edits { io.github.excusemi.pulsesquared.history.LastReadStore.save(context, org.avmedia.gshockapi.model.StepCounterData(hourlySteps = emptyList(), dailyHistory = emptyList(), currentDaySteps = null), "w") })
+        assertEquals(8000, io.github.excusemi.pulsesquared.history.LastReadStore.stepGoal(context, "w"))
+        assertEquals(true, io.github.excusemi.pulsesquared.history.LastReadStore.readAt(context, "w") != null)
+    }
+
+    @Test fun writesAreCountedByWhatTheyAreAbout() {
+        val before = LocalDataStorage.editsOf["watch face"] ?: 0
+        edits {
+            LocalDataStorage.put(context, "gshock-aabbccddeeff/auto_face.state", "1")
+            LocalDataStorage.put(context, "gshock-aabbccddeeff/auto_face.state", "1")
+            LocalDataStorage.put(context, "gshock-aabbccddeeff/auto_face.state", "2")
+        }
+        assertEquals(before + 2, LocalDataStorage.editsOf["watch face"])
+    }
+
+    @Test fun aLabelNeverHoldsAKeysOwnWords() {
+        for ((key, label) in mapOf(
+            "auto_face.state@gshock-aabbccddeeff" to "watch face", "while.state@anna" to "setting routines", "plugin.annas_plugin.token" to "plugins",
+            "plugin.jsruntime.calendar.link.anna.meta" to "calendar links", "plugin.jsruntime.annas-timer.timers" to "JS plugins", "email.state.anna" to "email",
+            "DeviceName_AA:BB:CC:DD:EE:01" to SettingLabels.OTHER, "Anna" to SettingLabels.OTHER, "x/anna" to SettingLabels.OTHER, "" to SettingLabels.OTHER,
+        )) assertEquals(key, label, SettingLabels.of(key))
+    }
 }

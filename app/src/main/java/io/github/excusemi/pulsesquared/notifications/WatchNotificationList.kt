@@ -107,7 +107,10 @@ class WatchNotificationList(private val kv: KeyValueStore, private val key: Stri
     @Synchronized fun leftOut(): Set<String> = kv.get("$key$LEFT_OUT")?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
 
     @Synchronized fun addLeftOut(k: String) {
-        val now = leftOut().toMutableList().apply { remove(k); add(k) }.takeLast(LEFT_OUT_MAX)
+        val was = leftOut().toList()
+        // Posted again (some apps do it all the time): nothing to write while it is among the newest half, far from the end that drops out.
+        if (k in was.takeLast(LEFT_OUT_MAX / 2)) return
+        val now = (was - k + k).takeLast(LEFT_OUT_MAX)
         kv.put("$key$LEFT_OUT", now.joinToString("\n"))
     }
 

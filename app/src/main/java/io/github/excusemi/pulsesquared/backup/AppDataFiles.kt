@@ -25,9 +25,10 @@ object AppDataFiles {
         val content = AppDataTransfer.collect(kv(context), historyOf(context), BuildConfig.VERSION_NAME, System.currentTimeMillis(), full = password != null)
             .let { c ->
                 val food = runCatching { io.github.excusemi.pulsesquared.history.FoodDb.get(app).dao().all() }.getOrDefault(emptyList())
-                val secretPrefs = if (password == null) emptyMap()
-                    else AppDataTransfer.exportSecretPrefs(AppDataTransfer.SECRET_PREFS.associateWith { app.getSharedPreferences(it, Context.MODE_PRIVATE).all })
-                c.copy(manifest = c.manifest.copy(food = food.size, leftOut = c.manifest.leftOut + listOfNotNull(RoutineRestore.INCLUDED.takeIf { included })), prefs = prefs, secretPrefs = secretPrefs, pluginStores = pluginStores(app), food = food,
+                val secretFiles = AppDataTransfer.SECRET_PREFS.associateWith { app.getSharedPreferences(it, Context.MODE_PRIVATE).all }
+                val secretPrefs = if (password == null) emptyMap() else AppDataTransfer.exportSecretPrefs(secretFiles)
+                val secretsLeft = if (password == null) AppDataTransfer.secretPrefsLeftOut(secretFiles) else emptyList()
+                c.copy(manifest = c.manifest.copy(food = food.size, leftOut = c.manifest.leftOut + secretsLeft + listOfNotNull(RoutineRestore.INCLUDED.takeIf { included })), prefs = prefs, secretPrefs = secretPrefs, pluginStores = pluginStores(app), food = food,
                     places = PhonePlaces.of(app).all(),
                     routines = routineList.takeIf { it.isNotEmpty() }?.let(io.github.excusemi.pulsesquared.routine.model.RoutineJson::encode))
             }
@@ -116,6 +117,7 @@ object AppDataFiles {
         // Food entries by their id: one in the file takes the place of the same one here, the others stay.
         if (content.food.isNotEmpty()) io.github.excusemi.pulsesquared.history.FoodDb.get(context.applicationContext).dao().putAll(content.food)
         io.github.excusemi.pulsesquared.history.WorkoutUploadMarks.reload(context.applicationContext)
+        io.github.excusemi.pulsesquared.widget.HomeWidget.poke(context)
         val places = importPlaces(context.applicationContext, content.places)
         // The routines of the file take the place of those here (a backup is the whole set), each on the watch it joined
         // here; a file whose routines read as none (another format) leaves the ones here as they are.

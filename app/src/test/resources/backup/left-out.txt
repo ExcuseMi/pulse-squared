@@ -64,6 +64,7 @@ prefs/platform_sensing/* derived: the areas are watched again at the end of a re
 locked-prefs/wake_up_boot/* derived: written again when the alarms are planned
 
 # ---- Files.
+files/transfer.marker phone only: only a direct copy by Android brings it to another phone
 files/plugin_ui/* cache: plugins show their blocks again
 files/plugin_catalog/* cache: the list of official plugins is fetched again
 files/plugin_calendars/* cache: plugins publish their calendars again

@@ -127,9 +127,12 @@ fun DevicesContent(
         }
         // A watch a restore brought is not linked yet: the watch to add is still "your watch".
         val noneLinked = ui.devices.none { it.supported && it.address.uppercase() !in ui.restored }
+        // A new, empty app: the restore comes first, before the watch is added. Later it waits under the add card.
+        val fresh = ui.devices.isEmpty() && ui.removed.isEmpty()
+        if (fresh) RestoreFirst(restoredHere = false, actions.restore)
         SectionLabel(stringResource(if (noneLinked) R.string.device_add_your_watch else R.string.device_another_watch))
         AddCard(ui.devices.firstOrNull { it.isLastUsed && it.supported }?.modelName.orEmpty(), actions, ui.refused, newer)
-        if (noneLinked) RestoreFirst(restoredHere = ui.restored.isNotEmpty(), actions.restore)
+        if (noneLinked && !fresh) RestoreFirst(restoredHere = ui.restored.isNotEmpty(), actions.restore)
         RemovedWatchesGroup(ui.removed, ui.homeAssistant, ui.deleting, actions.deleteData, nowMs = ui.nowMs)
     }
 }

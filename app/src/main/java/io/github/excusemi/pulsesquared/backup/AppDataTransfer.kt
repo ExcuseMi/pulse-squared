@@ -192,6 +192,16 @@ object AppDataTransfer {
             all[name].orEmpty().mapNotNull { (k, v) -> PrefValue.of(v)?.let { k to it } }.toMap().takeIf { it.isNotEmpty() }?.let { name to it }
         }.toMap()
 
+    /**
+     * The tokens and passwords of the secret preference files [all] (by name) a normal backup leaves out, as
+     * [ExportRules.describe] writes one: "message_secrets: talk.password", "ntfy_secrets: token". Never a value. Pure.
+     */
+    fun secretPrefsLeftOut(all: Map<String, Map<String, Any?>>): List<String> = SECRET_PREFS.flatMap { name ->
+        all[name].orEmpty().filter { (k, v) -> k.substringAfterLast('.') in setOf("token", "password") && (v as? String)?.isNotBlank() == true }.keys.sorted()
+            // One line for several ntfy topics or mail accounts: "ntfy.secret.<id>.token".
+            .map { k -> "$name: " + if (".secret." in k) k.substringAfterLast('.') else k }.distinct()
+    }
+
     /** What an import writes of a file's secret preference files: nothing unless its password opened it ([AppDataContent.full]). Pure. */
     fun importSecretPrefs(content: AppDataContent): Map<String, Map<String, PrefValue>> =
         if (!content.full) emptyMap() else content.secretPrefs.filter { (name, values) -> name in SECRET_PREFS && values.isNotEmpty() }

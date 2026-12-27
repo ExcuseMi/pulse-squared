@@ -45,8 +45,10 @@ import io.github.excusemi.pulsesquared.theme.SwType
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null,
     /** In the dot's place, in its colour: the subject's icon on a card of Today, as its small card has it. */
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, action: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /** Nothing follows on its line; false where the caller puts more at the right. */
+    ends: Boolean = true, action: (@Composable () -> Unit)? = null) {
+    Row((if (ends && action == null) modifier.cardCornerRoom() else modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
             androidx.compose.material3.Icon(icon, contentDescription = null, tint = dot ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
@@ -54,9 +56,39 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
         }
-        // Two lines at a large font size rather than a label cut short.
-        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f).cardActions())
-        action?.invoke()
+        // More lines at a large font size rather than a label cut short.
+        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, modifier = Modifier.weight(1f).cardActions())
+        if (action != null) Row(Modifier.cardCorner(), verticalAlignment = Alignment.CenterVertically) { action() }
+    }
+}
+
+/** The card around is edited on its page: an x stands in the place of what it has in its top right corner. */
+@androidx.compose.runtime.Stable
+class CardEdited {
+    /** The card has its value there and keeps it: the x takes the place of the icon at the start ([RoomyCard]). */
+    var atStart by androidx.compose.runtime.mutableStateOf(false)
+}
+
+/** [CardEdited] of the card around; null: it is not edited. */
+val LocalCardEdited = androidx.compose.runtime.compositionLocalOf<CardEdited?> { null }
+
+/** What a card has in its top right corner (its icon, an arrow, "See all"): not seen while the x stands there, and its room stays, so nothing moves. */
+@Composable
+internal fun Modifier.cardCorner(): Modifier = if (LocalCardEdited.current != null) alpha(0f) else this
+
+/** A line of words that may reach the corner: it ends before the x. */
+@Composable
+internal fun Modifier.cardCornerRoom(): Modifier = if (LocalCardEdited.current != null) padding(end = 28.dp) else this
+
+/** A thin x in [ink], fainter than the words beside it: a page full of cards stays a page of cards. */
+@Composable
+internal fun QuietCross(ink: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(24.dp)) {
+        val a = 7.5.dp.toPx()
+        val b = size.width - a
+        // One shape, so the strokes are not darker where they cross.
+        val cross = androidx.compose.ui.graphics.Path().apply { moveTo(a, a); lineTo(b, b); moveTo(b, a); lineTo(a, b) }
+        drawPath(cross, ink, alpha = 0.7f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 
@@ -114,12 +146,39 @@ fun StatRow(label: String, value: String, dot: Color? = null, valueColor: Color 
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Text(value, style = SwType.value, color = valueColor, maxLines = 1)
+        NameAndValue(Modifier.weight(1f), name = { Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }) {
+            Text(value, style = SwType.value, color = valueColor, maxLines = 1)
+        }
     }
 }
+
+/**
+ * A name at the left and its value at the right. The name takes more lines where it is long; where one word of it does not
+ * fit beside the value (a large font), the value goes under it, so no word is cut.
+ */
+@Composable
+fun NameAndValue(modifier: Modifier = Modifier, alignment: Alignment.Vertical = Alignment.CenterVertically, name: @Composable () -> Unit, value: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(content = { Box { name() }; Box { value() } }, modifier = modifier) { (n, v), c ->
+        val gap = 8.dp.roundToPx()
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        if (!c.hasBoundedWidth) {
+            val a = n.measure(loose)
+            val b = v.measure(loose)
+            val h = maxOf(a.height, b.height)
+            return@Layout layout(a.width + gap + b.width, h) { a.place(0, alignment.align(a.height, h)); b.place(a.width + gap, alignment.align(b.height, h)) }
+        }
+        val w = c.maxWidth
+        val b = v.measure(loose.copy(maxWidth = (w - gap).coerceAtLeast(0)))
+        val room = w - gap - b.width
+        if (n.minIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= room) {
+            val a = n.measure(loose.copy(maxWidth = room))
+            val h = maxOf(a.height, b.height)
+            layout(w, h) { a.place(0, alignment.align(a.height, h)); b.place(w - b.width, alignment.align(b.height, h)) }
+        } else {
+            val a = n.measure(loose)
+            layout(w, a.height + b.height) { a.place(0, 0); b.place(w - b.width, a.height) }
+        }
+    }
 
 /**
  * A list row: icon, title and one short line under it, then [trailing] (a value, a switch) or an arrow when it [opens]

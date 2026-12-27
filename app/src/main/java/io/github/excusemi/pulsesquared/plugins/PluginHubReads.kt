@@ -24,6 +24,8 @@ import io.github.excusemi.pulsesquared.plugin.api.WatchId
 import io.github.excusemi.pulsesquared.ui.health.H5600Session
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 internal suspend fun PluginHub.onHealthRead(of: String) {
@@ -148,6 +150,8 @@ internal suspend fun PluginHub.readValuesResult(cause: ValueCause, address: Stri
         fields = mapOf("cause" to EventField(cause.name)), reason = reason, causedBy = causedBy, actor = asker, after = changed, work = read,
     )
     else runCatching { read() }.getOrElse {
+        // The work that asked is cancelled: that is no failure of the read.
+        currentCoroutineContext().ensureActive()
         AppLog.failure(LogSource.App, "Reading the watch values failed", it)
         PluginResult.Failed(FailReason.INTERNAL, it.javaClass.simpleName)
     }.also { r -> changed(r, null) } // read without the watch: those values are state too

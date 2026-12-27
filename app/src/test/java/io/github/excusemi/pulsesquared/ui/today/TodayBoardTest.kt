@@ -1,5 +1,8 @@
 package io.github.excusemi.pulsesquared.ui.today
 
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.History
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -149,14 +152,14 @@ class TodayBoardTest {
         rule.waitForIdle()
         rule.onNodeWithText(undo).assertIsDisplayed()
         // Elsewhere a card is hidden meanwhile.
-        val now = TodayCards.hide(layout as TodayLayout, "alarm")
+        val now = TodayCards.remove(layout as TodayLayout, "alarm")
         layout = now
         rule.waitForIdle()
         rule.onNodeWithText(undo).assertDoesNotExist()
         assertEquals(now, layout)
     }
 
-    @Test fun undoEndsWhenTheEditListOpens() {
+    @Test fun undoStaysWhenEditingBegins() {
         show()
         carry("oxygen", center("energy"))
         touch { up() }
@@ -164,7 +167,10 @@ class TodayBoardTest {
         rule.onNodeWithTag("today-edit").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         rule.onNodeWithTag("today-edit-top").assertExists()
-        rule.onNodeWithText(undo).assertDoesNotExist()
+        // The layout is still what the move made it: its Undo stays.
+        rule.onNodeWithText(undo).performClick()
+        rule.waitForIdle()
+        assertEquals(start, layout)
     }
 
     @Test fun undoAndADragNeverReachAnotherWatch() {
@@ -207,6 +213,9 @@ class TodayBoardTest {
         chosen()
         touch { up() }
         rule.waitForIdle()
+        rule.onNodeWithTag("today-edit-top-done").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("today-edit-top").assertDoesNotExist()
         chosen()
         touch { hold(center("tide")) }
         rule.waitForIdle()
@@ -215,10 +224,10 @@ class TodayBoardTest {
         assertEquals(listOf(listOf("heart"), listOf("oxygen"), listOf("tide")), rows())
         assertEquals("the card was built once", 1, built)
         // Small beside another card and big again: still the year.
-        layout = TodayCards.drop(layout as TodayLayout, rows(), "heart", Drop.Beside("oxygen", after = true)) { 3 }
+        layout = TodayCards.drop(layout as TodayLayout, rows(), "heart", Drop.Beside("oxygen", after = true))
         rule.waitForIdle()
         rule.onNodeWithTag("small-card:heart", useUnmergedTree = true).assertExists()
-        layout = TodayCards.drop(layout as TodayLayout, rows(), "heart", Drop.Between("oxygen")) { 3 }
+        layout = TodayCards.drop(layout as TodayLayout, rows(), "heart", Drop.Between("oxygen"))
         rule.waitForIdle()
         chosen()
     }
@@ -288,18 +297,199 @@ class TodayBoardTest {
         assertEquals(listOf(at.toLocalDate()), days)
     }
 
-    @Test fun aLongPressWithoutAMoveChangesNothingAndOpensNothing() {
+    @Test fun aLongPressWithoutAMoveEditsAndOpensNothing() {
         show()
         val at = center("oxygen")
         touch { hold(at); up() }
         rule.waitForIdle()
         assertEquals(0, changes)
         assertEquals(emptyList<Measure>(), opened)
-        // And back at its own place after a move.
+        rule.onNodeWithTag("today-edit-top").assertExists()
+        rule.onNodeWithTag("today-edit-top-done").performClick()
+        rule.waitForIdle()
+        // Back at its own place after a move: neither.
         carry("oxygen", center("alarm"))
         touch { drag(at); up() }
         rule.waitForIdle()
         assertEquals(0, changes)
+        rule.onNodeWithTag("today-edit-top").assertDoesNotExist()
+    }
+
+    // ---- editing
+
+    private fun edit() { rule.onNodeWithTag("today-edit-pencil").performClick(); rule.waitForIdle() }
+    private fun handle(first: String) = rule.onNodeWithTag("today-row:$first").getUnclippedBoundsInRoot().let { Offset.of((it.left + it.right) / 2, (it.top + it.bottom) / 2) }
+
+    @Test fun aRowMovesWholeByItsHandleAndUndoPutsItBack() {
+        show()
+        edit()
+        val to = box("battery")
+        val from = handle("distance")
+        touch { down(from) }
+        touch { drag(Offset.of(200.dp, to.bottom - 4.dp)) }
+        rule.waitForIdle()
+        assertEquals("nothing changes before it is let go", 0, changes)
+        touch { up() }
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("resting", "streak"), listOf("oxygen"), listOf("battery"), listOf("distance", "energy", "active"), listOf("alarm")), rows())
+        assertTrue("it lies there", box("energy").top > box("battery").top)
+        rule.onNodeWithText(undo).performClick()
+        rule.waitForIdle()
+        assertEquals(start, layout)
+        // Dragged back to where it was: nothing.
+        changes = 0
+        val again = handle("oxygen")
+        touch { down(again); drag(handle("alarm")); drag(again); up() }
+        rule.waitForIdle()
+        assertEquals(0, changes)
+    }
+
+    @Test fun whileEditingATapOpensNothingTheXRemovesAndAShortHoldMoves() {
+        show()
+        edit()
+        rule.onNodeWithTag("today-card:oxygen").performTouchInput { click(Offset(width * 0.3f, height * 0.6f)) }
+        assertEquals(emptyList<Measure>(), opened)
+        rule.onNodeWithTag("today-remove:energy").performTouchInput { down(center); advanceEventTime(400); up() }
+        rule.waitForIdle()
+        assertEquals("a slow press on the x is a press", listOf("distance", "active"), rows()[0])
+        val gap = (box("resting").bottom + handle("oxygen").let { with(rule.density) { it.y.toDp() } }) / 2
+        val from = center("active")
+        touch { down(from); advanceEventTime(220); move() }
+        rule.waitForIdle()
+        touch { drag(Offset.of(200.dp, gap)); up() }
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("distance"), listOf("resting", "streak"), listOf("active"), listOf("oxygen")), rows().take(4))
+        // Back ends it, and the cards open again.
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithTag("today-edit-top").assertDoesNotExist()
+        rule.onNodeWithTag("today-card:distance").performTouchInput { click() }
+        assertEquals(listOf(Measure.DISTANCE), opened)
+    }
+
+    @Test fun theXStandsInsideItsCardAndNothingChangesSize() {
+        show()
+        val ids = rows().flatten()
+        fun size(id: String) = box(id).let { (it.right - it.left) to (it.bottom - it.top) }
+        val before = ids.associateWith(::size)
+        edit()
+        for (id in ids) {
+            val card = box(id)
+            val x = rule.onNodeWithTag("today-remove:$id").getUnclippedBoundsInRoot()
+            assertTrue("$id: 48 dp to touch", x.right - x.left >= 47.9.dp && x.bottom - x.top >= 47.9.dp)
+            assertTrue("$id: inside", x.left >= card.left && x.top >= card.top && x.right <= card.right + 0.5.dp && x.bottom <= card.bottom + 0.5.dp)
+            assertTrue("$id: under the handle", x.top >= rule.onNodeWithTag("today-row:${rows().first { id in it }.first()}").getUnclippedBoundsInRoot().bottom - 0.5.dp)
+        }
+        // Alone in its row a value card keeps its value, and its x is at the left.
+        assertTrue(rule.onNodeWithTag("today-remove:oxygen").getUnclippedBoundsInRoot().left <= box("oxygen").left + 0.5.dp)
+        assertTrue(rule.onNodeWithTag("today-remove:energy").getUnclippedBoundsInRoot().left > box("energy").left + 10.dp)
+        // A small or roomy card is what it was; only a tall one shows just its top.
+        for (id in ids.filter { before.getValue(it).second <= 132.dp }) {
+            val (w, h) = before.getValue(id)
+            assertEquals(id, w.value, size(id).first.value, 0.1f)
+            assertEquals(id, h.value, size(id).second.value, 0.1f)
+        }
+    }
+
+    @Test fun aQuickSwipeStillScrollsWhileEditing() {
+        layout = TodayLayout(TodayCards.ALL.map { listOf(it) })
+        show()
+        edit()
+        val before = box("distance").top
+        rule.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f, durationMillis = 150) }
+        rule.waitForIdle()
+        assertTrue(box("distance").top < before - 100.dp)
+        assertEquals(0, changes)
+    }
+
+    /** Emulator round of 0.1.508, F2: a scroll that began between two cards moved the row under it. */
+    @Test fun aSwipeOnTheStripAboveACardScrollsAndAShortHoldThereMovesTheRow() {
+        layout = TodayLayout(TodayCards.ALL.map { listOf(it) })
+        show()
+        edit()
+        val before = box("distance").top
+        for (x in listOf(20.dp, 130.dp, 390.dp)) {
+            val from = Offset(Offset.of(x, 0.dp).x, handle("distance").y)
+            touch { down(from); repeat(10) { moveBy(Offset(0f, -30f), delayMillis = 40) }; up() }
+            rule.waitForIdle()
+            rule.onNodeWithTag("today-row:distance").assertExists()
+            assertEquals("no row moved from $x", 0, changes)
+            assertTrue("it scrolled from $x", box("distance").top < before - 40.dp)
+            touch { down(Offset(from.x, from.y - 200f)); repeat(10) { moveBy(Offset(0f, 30f), delayMillis = 40) }; up() }
+            rule.waitForIdle()
+            assertEquals(0, changes)
+        }
+    }
+
+    @Test fun aRowIsLiftedAtOnceByItsHandleOrByAHoldBesideIt() {
+        show()
+        edit()
+        val strip = rule.onNodeWithTag("today-row:oxygen").getUnclippedBoundsInRoot()
+        val y = (strip.top + strip.bottom) / 2
+        fun lifts(at: Offset, hold: Long): Boolean {
+            changes = 0
+            layout = start
+            rule.waitForIdle()
+            touch { down(at); advanceEventTime(hold); move() }
+            rule.waitForIdle()
+            touch { drag(Offset(at.x, Offset.of(0.dp, box("battery").bottom - 4.dp).y)); up() }
+            rule.waitForIdle()
+            return changes == 1
+        }
+        val middle = (strip.left + strip.right) / 2
+        // 48 dp to touch: the edges of the handle, and the space above it.
+        for (at in listOf(Offset.of(middle - 23.dp, y), Offset.of(middle + 23.dp, y), Offset.of(middle, strip.bottom - 47.dp))) assertTrue("$at", lifts(at, 0))
+        assertTrue("a short hold beside it", lifts(Offset.of(60.dp, y), 220))
+    }
+
+    @Test fun withoutCardsTheButtonsAreThereOnce() {
+        layout = TodayLayout(TodayCards.ALL.map { listOf(it) }, TodayCards.ALL.toSet())
+        show()
+        edit()
+        rule.onNodeWithTag("today-edit-top").assertExists()
+        rule.onNodeWithTag("today-edit-end").assertDoesNotExist()
+        layout = start
+        rule.waitForIdle()
+        rule.onNodeWithTag("today-edit-end").assertExists()
+    }
+
+    @Test fun aCardIsAddedAtTheBottomAndOnceMoreInAnotherSize() {
+        show()
+        edit()
+        fun add(id: String) {
+            rule.onNodeWithTag("today-edit-top-add").performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
+            rule.onNodeWithTag("today-add:$id").performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
+        }
+        add("night")
+        assertEquals(listOf("night"), rows().last())
+        // Large at the bottom: the next one goes into the row of two, small. For the third the row of three makes room.
+        add("night")
+        assertEquals(listOf("resting", "streak", "night#2"), rows()[1])
+        val two = layout
+        add("night")
+        assertEquals(listOf(listOf("distance", "energy"), listOf("active", "night#3"), listOf("resting", "streak", "night#2")), rows().take(3))
+        rule.onNodeWithText(undo).performClick()
+        rule.waitForIdle()
+        assertEquals("Undo brings the row back", two, layout)
+        rule.onNodeWithTag("today-remove:night").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        assertEquals("the other one stays what it is", listOf("resting", "streak", "night#2"), rows()[1])
+        rule.onNodeWithTag("today-edit-top-done").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        rule.onNodeWithTag("small-card:night#2", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aScreenReaderMovesARow() {
+        show()
+        edit()
+        fun actions(first: String) = rule.onNodeWithTag("today-row:$first").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf(rule.activity.getString(R.string.today_edit_move_down)), actions("distance").map { it.label })
+        val up = actions("oxygen").first()
+        rule.runOnUiThread { up.action() }
+        rule.waitForIdle()
+        assertEquals(listOf(listOf("distance", "energy", "active"), listOf("oxygen"), listOf("resting", "streak")), rows().take(3))
     }
 
     @Test fun aTouchThatIsTakenAwayPutsTheCardBack() {
@@ -385,7 +575,7 @@ class TodayBoardTest {
         fun actions(id: String) = rule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and
             androidx.compose.ui.test.hasAnyAncestor(hasTestTag("today-card:$id"))).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)!!
         fun s(r: Int, vararg a: Any) = rule.activity.getString(r, *a)
-        assertEquals(listOf(s(R.string.today_edit_move_up), s(R.string.today_edit_move_down), s(R.string.today_move_beside), s(R.string.today_edit_hide, s(R.string.today_small_battery_title))),
+        assertEquals(listOf(s(R.string.today_edit_move_up), s(R.string.today_edit_move_down), s(R.string.today_move_beside), s(R.string.today_move_beside_next), s(R.string.today_edit_remove, s(R.string.today_small_battery_title))),
             actions("battery").map { it.label })
         val beside = actions("battery").first { it.label == s(R.string.today_move_beside) }
         rule.runOnUiThread { beside.action() }
@@ -398,4 +588,12 @@ class TodayBoardTest {
     }
 
     private companion object { val SHOWN = setOf("distance", "energy", "active", "resting", "streak", "oxygen", "battery", "alarm") }
+
+    /** A card's icon in the add sheet is its own, whatever the newest moment or the last sport is. */
+    @Test fun theTimelineAndTheLastWorkoutHaveTheirOwnIconInTheAddSheet() {
+        val flag = androidx.compose.material.icons.Icons.Filled.Flag
+        assertEquals(androidx.compose.material.icons.Icons.Filled.History, addIcon(TodayCards.TIMELINE, flag))
+        assertEquals(androidx.compose.material.icons.Icons.Filled.FitnessCenter, addIcon(TodayCards.WORKOUT, flag))
+        assertEquals(flag, addIcon(TodayCards.STREAK, flag))
+    }
 }

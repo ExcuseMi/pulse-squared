@@ -73,7 +73,8 @@ and key, so it installs over a release. The testing build updates itself over Wi
 ## Privacy
 No analytics, no crash reporting, no account. Health data stays on the phone and the watch, unless you send it somewhere
 yourself or have Android's own backup on. That backup copies the app's data, the health history included, to your Google
-account. Passwords and tokens are left out; private calendar links are in it. The public build contacts:
+account. Passwords and tokens are left out; private calendar links are in it. When you set up a new phone with a direct copy from
+the old one (Android 12 or newer), the passwords, tokens and calendar links go along. The public build contacts:
 - GitHub: updates (standard APK) and the plugin list.
 - Open-Meteo: tide, surf and wind, with your position rounded to about 1 km, and the place name you type when you
   search a place. Only when those are on.

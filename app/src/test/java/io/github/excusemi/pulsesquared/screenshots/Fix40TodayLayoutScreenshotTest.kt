@@ -53,8 +53,6 @@ class Fix40TodayLayoutScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun todayDutchDark() = snap("fix40_today_nl_360", true, before = toEdit) { content() }
     @Test fun editEnglish() = snap("fix40_edit_en_360", false) { content(editing = true) }
     @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun editDutch() = snap("fix40_edit_nl_360", false) { content(editing = true) }
-    @Test fun editAddEnglish() = snap("fix40_edit_add_en_360", false, before = { composeRule.onNodeWithTag("today-edit-done").performScrollTo(); Unit }) { content(paired, editing = true) }
-    @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun editAddDutch() = snap("fix40_edit_add_nl_360", false, before = { composeRule.onNodeWithTag("today-edit-done").performScrollTo(); Unit }) { content(paired, editing = true) }
     @Test fun pairEnglish() = snap("fix40_pair_en_360", false, before = toPair) { content(paired) }
     @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun pairDutch() = snap("fix40_pair_nl_360", false, before = toPair) { content(paired) }
 

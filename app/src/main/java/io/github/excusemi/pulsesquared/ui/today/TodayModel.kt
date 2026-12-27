@@ -10,12 +10,14 @@ import io.github.excusemi.pulsesquared.ui.health.HealthState
 import org.avmedia.gshockapi.model.HeartRateSlot
 
 /** What the Steps & HR screen shows. Null is "no value yet", never 0. */
-/** A blood oxygen reading as Today shows it: [percent] and when it was taken (phone's clock). */
-data class Spo2Shown(val percent: Int, val at: LocalDateTime)
+/** A blood oxygen reading as Today shows it: [percent] and when it was taken (phone's clock); null: only its day is known. */
+data class Spo2Shown(val percent: Int, val at: LocalDateTime?)
 
 data class TodayUi(
     val steps: Int? = null,
     val goal: Int = 8000,
+    /** On an earlier day the goal now, for the days stored without one ([goal] is that day's); null on today. */
+    val goalNow: Int? = null,
     val distanceKm: Float? = null,
     val kcal: Int? = null,
     val activeMin: Int? = null,
@@ -32,6 +34,8 @@ data class TodayUi(
     /** [lastNight] against the usual of the nights before it; null with too few nights. */
     val lastNightVsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null,
     val lastWorkout: WorkoutRow? = null,
+    /** On an earlier day its workouts, newest first; empty on today, which shows [lastWorkout]. */
+    val dayWorkouts: List<WorkoutRow> = emptyList(),
     /** One short line for a problem (a failed background read), else null. */
     val problem: String? = null,
     /** The background read line [problem] is made from, to word it in the app's language on screen. */
@@ -51,6 +55,8 @@ data class TodayUi(
     val spo2: Spo2Shown? = null,
     /** The newest breathing exercise, stored or of the last read; null when none. */
     val breathing: io.github.excusemi.pulsesquared.history.BreathingShown? = null,
+    /** Today has the breathing card, so an earlier day has it too, also without an exercise of its own. */
+    val breathingCard: Boolean = false,
     /** The hours of the last days, for the steps of an average day. */
     val hours: List<io.github.excusemi.pulsesquared.history.HourRow> = emptyList(),
     /** The stored days, nights and workouts were read: before that nothing is known, not even "no data yet". */
@@ -121,11 +127,11 @@ object TodayModel {
      * outside 1 to 100 % is no reading. Readings are filtered first, so a wrong one never hides a good one.
      */
     fun spo2(read: List<org.avmedia.gshockapi.model.Spo2Reading>, stored: List<io.github.excusemi.pulsesquared.history.Spo2Row>, now: LocalDateTime): Spo2Shown? {
-        val live = read.map { Spo2Shown(it.percent, it.time) }
-        val kept = stored.mapNotNull { r -> runCatching { LocalDateTime.parse(r.time) }.getOrNull()?.let { Spo2Shown(r.percent, it) } }
+        val live = read.map { it.time to it.percent }
+        val kept = stored.mapNotNull { r -> runCatching { LocalDateTime.parse(r.time) }.getOrNull()?.let { it to r.percent } }
         return (live + kept)
-            .filter { it.percent in 1..100 && it.at.isAfter(now.minusHours(SPO2_HOURS)) && !it.at.isAfter(now.plusMinutes(5)) }
-            .maxByOrNull { it.at }
+            .filter { (at, percent) -> percent in 1..100 && at.isAfter(now.minusHours(SPO2_HOURS)) && !at.isAfter(now.plusMinutes(5)) }
+            .maxByOrNull { it.first }?.let { (at, percent) -> Spo2Shown(percent, at) }
     }
 
     /** A heart rate slot this recent counts as "now". */
@@ -151,7 +157,7 @@ object TodayModel {
         val ofToday = data.timestamp?.toLocalDate()?.let { it == now.toLocalDate() } ?: true
         val h = data.h5600?.takeIf { ofToday }
         val liveSteps = data.currentDaySteps?.takeIf { ofToday }
-        val slots = data.h5600?.heartRateSlots.orEmpty()
+        val slots = HeartReadings.today(data)
         // The heart rate now: the newest 2-minute slot when recent, the one value the zones of an app workout show too.
         // A value the watch does not trust (just put on) is not the heart rate now.
         val sample = io.github.excusemi.pulsesquared.hrnow.HeartRateNow.latest(slots.filter { io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.reliability) }, data.timestamp, zone)
@@ -234,6 +240,13 @@ object TodayModel {
         val first = slots.minOfOrNull { it.time } ?: return mode
         return if (first.hour * 60 + first.minute >= HR_GAP_MINUTES) mode else hrGap(hrMeasurement, slots, now)
     }
+
+    /** Whether the newest heart rate ([atMs]; null: none, or of an unknown time) is so old that its clock time says more than its age. */
+    fun hrOld(atMs: Long?, nowMs: Long): Boolean = atMs != null && nowMs - atMs >= HR_GAP_MINUTES * 60_000L
+
+    /** Why there is no heart rate of now ([bpm] none, or [hrOld]): the watch does not measure now. Null for "always", a setting not read, or a new enough one. */
+    fun hrNowGap(hrMeasurement: String?, bpm: Int?, atMs: Long?, nowMs: Long): HrGap? = if (bpm != null && !hrOld(atMs, nowMs)) null
+        else when (hrMeasurement) { "activities" -> HrGap.ACTIVITIES; "off" -> HrGap.OFF; else -> null }
 
     /** The smallest gap in the day's readings that [hrGap] explains. */
     const val HR_GAP_MINUTES = 60L

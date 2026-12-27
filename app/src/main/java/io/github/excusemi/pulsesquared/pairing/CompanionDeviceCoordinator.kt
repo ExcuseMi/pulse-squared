@@ -25,6 +25,7 @@ import io.github.excusemi.pulsesquared.data.repository.GShockRepository
 import io.github.excusemi.pulsesquared.session.KeepConnected
 import io.github.excusemi.pulsesquared.session.OpenOnConnect
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
+import io.github.excusemi.pulsesquared.watch.RestoredWatches
 import org.avmedia.gshockapi.EventAction
 import org.avmedia.gshockapi.ProgressEvents
 import io.github.excusemi.pulsesquared.session.WatchPaired
@@ -718,10 +719,19 @@ class CompanionDeviceCoordinator @Inject constructor(
     private suspend fun cleanupLocalStorage() {
         val repositoryAssociations = repository.getAssociations(context)
         val localAddresses = LocalDataStorage.getDeviceAddresses(context)
+        val kv = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context)
+        val identity = io.github.excusemi.pulsesquared.watch.WatchIdentity(kv)
         // Android names an association's address in lower case, the watch list in upper case: the same watch.
         localAddresses.filter { a -> repositoryAssociations.none { io.github.excusemi.pulsesquared.watch.DeviceAddressList.same(it, a) } }.forEach { address ->
+            // Brought by a restore and not paired here yet: it has no association by nature, and its pairing finds its
+            // history by this entry. Paired here at another address already (a join cut short): the entry is old.
+            if (RestoredWatches.isRestored(kv, address) && repositoryAssociations.none { identity.of(it) == identity.of(address) }) {
+                Timber.i("Restored watch ${io.github.excusemi.pulsesquared.session.WatchLabel.unnamed(address)} waits to be paired: its entry stays")
+                return@forEach
+            }
             Timber.i("Cleaning up orphaned local association: $address")
             LocalDataStorage.removeDeviceAddress(context, address)
+            RestoredWatches.clear(kv, address)
         }
     }
 
@@ -733,10 +743,13 @@ class CompanionDeviceCoordinator @Inject constructor(
     @SuppressLint("NewApi")
     suspend fun syncAssociations() {
         val systemAssociations = repository.getAssociationsWithNames(context)
+        val kv = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context)
         systemAssociations.forEach { association ->
             // Android's "aa:bb:..." is the watch the list keeps as "AA:BB:...": one entry, one name key.
             val address = association.address.uppercase()
             LocalDataStorage.addDeviceAddress(context, address)
+            // Linked here now: from here on it is a watch like any other.
+            if (RestoredWatches.isRestored(kv, address)) RestoredWatches.clear(kv, address)
             association.name?.let { LocalDataStorage.setDeviceName(context, address, it) }
         }
 
@@ -749,8 +762,9 @@ class CompanionDeviceCoordinator @Inject constructor(
         // CDM is authoritative for newly paired devices; local storage updates may
         // still be in flight when this synchronization runs. A watch the app does not support is left out: its
         // association stays (its card and Remove need it), but its presence is not observed and it is not scanned for.
+        // Nor is a restored one not paired here yet: its old address never comes.
         val activeAddresses = (
-                LocalDataStorage.getDeviceAddresses(context) + systemAssociations.map { it.address }
+                LocalDataStorage.getDeviceAddresses(context).filterNot { RestoredWatches.isRestored(kv, it) } + systemAssociations.map { it.address }
                 ).map { it.uppercase() }.toSet()
                 .filter { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, it) }.toSet()
 

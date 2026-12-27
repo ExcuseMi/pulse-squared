@@ -5,11 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.excusemi.pulsesquared.ui.today.StoredDay
+import io.github.excusemi.pulsesquared.ui.today.TimelineStored
+import io.github.excusemi.pulsesquared.ui.today.TodayAgain
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -41,6 +45,30 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
+    /** The earlier day Today is asked for (null: today); [HistoryUi.past] follows once it is read. */
+    private val asked = MutableStateFlow<LocalDate?>(null)
+
+    /** An arrow beside Today's date: counted from the day asked for last, so quick taps end on the right one. */
+    fun stepDay(by: Int, first: LocalDate?, today: LocalDate) = ask(io.github.excusemi.pulsesquared.ui.today.DayPick.step(asked.value, by, first, today))
+
+    /** Today shows today again. */
+    fun showToday() = ask(null)
+
+    private fun ask(day: LocalDate?) {
+        asked.value = day
+        if (day == null) _ui.update { it.copy(past = null) }
+    }
+
+    /** What is stored of [day]; an empty day when it cannot be read. Blocking. */
+    private fun storedDay(watch: String, day: LocalDate): StoredDay = ShownHistory.dao(context, watch).let { dao ->
+        val iso = day.toString()
+        StoredDay(day,
+            hours = runCatching { dao.hoursBetween(day.minusDays(31).toString(), iso) }.getOrDefault(emptyList()),
+            slots = runCatching { dao.hrSlotsOf(iso) }.getOrDefault(emptyList()),
+            spo2 = runCatching { dao.spo2Of(iso) }.getOrDefault(emptyList()),
+            timeline = timelineOf(dao, day, day))
+    }
+
     /** The stored heart rate slots of the days [n] runs over, for the line under its stage chart; none without a chart. */
     suspend fun nightHeart(n: io.github.excusemi.pulsesquared.history.NightRow): List<io.github.excusemi.pulsesquared.history.HrSlotRow> = withContext(Dispatchers.IO) {
         val h = io.github.excusemi.pulsesquared.history.HypnogramModel.of(n) ?: return@withContext emptyList()
@@ -48,16 +76,33 @@ class HistoryViewModel @Inject constructor(
         runCatching { dao.hrSlotsBetween(from, to) }.getOrDefault(emptyList())
     }
 
-    /** The stored hours of the days [from] to [to], for the timeline's step goal moments. */
-    suspend fun hoursBetween(from: LocalDate, to: LocalDate): List<io.github.excusemi.pulsesquared.history.HourRow> = withContext(Dispatchers.IO) {
-        runCatching { dao.hoursBetween(from.toString(), to.toString()) }.getOrDefault(emptyList())
-    }
+    /** What the timeline needs of the days [from] to [to]. */
+    suspend fun timelineStored(from: LocalDate, to: LocalDate): TimelineStored = withContext(Dispatchers.IO) { timelineOf(dao, from, to) }
+
+    private fun timelineOf(dao: io.github.excusemi.pulsesquared.history.HistoryDao, from: LocalDate, to: LocalDate) = TimelineStored(
+        hours = runCatching { dao.hoursBetween(from.toString(), to.toString()) }.getOrDefault(emptyList()),
+        peaks = runCatching { dao.hrDayPeaks(from.toString(), to.toString()) }.getOrDefault(emptyList()),
+        spo2 = runCatching { dao.spo2Between(from.minusDays(1).toString(), to.plusDays(1).toString()) }.getOrDefault(emptyList()))
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             ShownHistory.keys(context).collect { k ->
                 // Another watch: its own days from the start, nothing of the one before.
-                if (k != key.value) { _ui.value = HistoryUi(loaded = false); key.value = k }
+                if (k != key.value) { asked.value = null; _ui.value = HistoryUi(loaded = false); key.value = k }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            // Read again when a sync brought more of it. Only the day asked for now is shown, never one tapped past.
+            combine(key, asked, io.github.excusemi.pulsesquared.ui.health.H5600Session.storedCount) { k, d, _ -> k to d }.collectLatest { (k, d) ->
+                if (d == null) return@collectLatest
+                val day = storedDay(k, d)
+                _ui.update { if (asked.value == d && key.value == k) it.copy(past = day) else it }
+            }
+        }
+        viewModelScope.launch {
+            TodayAgain.asks.collectLatest { atOnce ->
+                if (!atOnce) kotlinx.coroutines.delay(LEAVE_MS)
+                showToday()
             }
         }
         val daos = key.map { ShownHistory.dao(context, it) }
@@ -75,5 +120,10 @@ class HistoryViewModel @Inject constructor(
                 _ui.update { it.copy(days = d, nights = n, today = LocalDate.now(), loaded = true) }
             }
         }
+    }
+
+    private companion object {
+        /** Longer than the tabs' fade: a page being left does not change under the eye. */
+        const val LEAVE_MS = 400L
     }
 }

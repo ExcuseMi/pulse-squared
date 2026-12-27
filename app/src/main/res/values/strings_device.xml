@@ -58,7 +58,8 @@
     <string name="device_repair_from_backup">From a backup</string>
     <string name="device_repair_likely">Most likely this watch</string>
     <string name="device_restore_first">Restore from a backup</string>
-    <string name="device_restore_first_sub">Do this before adding your watch: its history and settings come back with it</string>
+    <string name="device_restore_first_sub">Used the app before? Do this first.</string>
+    <string name="device_restore_first_done">Restored. Close and open Pulse Squared, then add your watch.</string>
     <string name="device_restored_note">Restored from your backup. Add your watch: it continues this watch\'s history.</string>
     <string name="device_devices">Watches</string>
     <string name="device_add_your_watch">Add your watch</string>

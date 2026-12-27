@@ -108,9 +108,12 @@
  <string name="rp_fix_edit">Bearbeiten</string>
  <string name="rp_add_place">Neuen Ort hinzufügen</string>
  <string name="rp_add_calendar">Kalender hinzufügen</string>
- <string name="rp_no_calendars">Noch keine Kalender</string>
- <string name="rp_no_places">Noch keine Orte</string>
- <string name="rp_add_new">Neuen hinzufügen</string>
+ <string name="rp_no_calendars">Noch keine Kalender.</string>
+ <string name="rp_no_places">Noch keine Orte.</string>
+ <string name="rp_no_topics">Noch keine Themen.</string>
+ <string name="rp_no_accounts">Noch keine E-Mail-Konten.</string>
+ <string name="rp_none_how">Tippe zuerst auf „%1$s“.</string>
+ <string name="rp_none_yet">Noch nichts zur Auswahl.</string>
  <string name="rp_fix_pick">Auswählen</string>
  <string name="rp_fix_turn_on">Einschalten</string>
  <string name="rp_fix_plugins">Plugins</string>

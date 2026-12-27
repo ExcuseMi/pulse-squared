@@ -38,7 +38,7 @@ fun holidayWords(h: Holiday?, today: LocalDate): String {
     }
 }
 
-/** "Holiday until Sun 30 Nov" for the Device tab. */
+/** "Holiday until Sun 30 Nov" for the Routines tab. */
 @Composable
 fun holidayLine(h: Holiday): String {
     val locale = LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()

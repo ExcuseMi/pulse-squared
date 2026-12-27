@@ -2,10 +2,11 @@ package io.github.excusemi.pulsesquared.ui.device
 
 import io.github.excusemi.pulsesquared.search.searchTarget
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,13 +40,13 @@ class WatchSettingsLinks(
     val time: () -> Unit = {},
     /** A While routine's page by its id (the light's and the face's routine). */
     val routine: (String) -> Unit = {},
-    /** The Watch functions page (the watch's mode list); shown only for a watch that has it. */
+    /** The Watch widgets page (the watch's mode list); shown only for a watch that has it. */
     val functions: () -> Unit = {},
     /** The World time page (home city and world cities); shown only for a watch with world cities. */
     val worldTime: () -> Unit = {},
 )
 
-/** The sunrise and sunset place row of Time and functions: "Place for sunrise and sunset". */
+/** The sunrise and sunset place row of Time and widgets: "Place for sunrise and sunset". */
 enum class AlmanacRow {
     /** The watch takes the app's place. */
     PHONE,
@@ -58,6 +59,15 @@ enum class AlmanacRow {
     }
 }
 
+const val HR_SENSOR_LINK_TAG = "hr-sensor-link"
+
+/** Profile and goals > Fitness: the heart rate sensor is on Watch settings; one row that opens it there. */
+@Composable
+fun HrSensorLink(onOpen: () -> Unit) = GroupCard(rows = listOf {
+    SwListRow(stringResource(R.string.catalog_set_phone_hr_sensor_title), Modifier.testTag(HR_SENSOR_LINK_TAG),
+        subtitle = stringResource(R.string.content_face_home_sub), icon = Icons.Filled.Favorite, opens = true, onClick = onOpen)
+})
+
 const val WATCH_SETTINGS_TAG = "watch-settings"
 const val FACE_BY_ITSELF_TAG = "watch-settings-face-by-itself"
 const val FUNCTIONS_ROW_TAG = "watch-settings-functions"
@@ -65,9 +75,9 @@ const val WORLD_TIME_ROW_TAG = "watch-settings-world-time"
 const val ALMANAC_ROW_TAG = "watch-settings-almanac"
 
 /**
- * Watch settings, one page: the light (and the rest of the watch's own settings), the face (the one home of the face:
- * the current face and its item, and while its routine is on "Keep this face"), then Time and functions: Time, World
- * time, the sunrise and sunset place, the watch button (a link to its routine) and Watch functions. A setting a
+ * Watch settings, one page: the light and the heart rate (the sensor, wear detection, the wrist), the face (the one home
+ * of the face: the current face and its item, and while its routine is on "Keep this face"), then Time and widgets: Time,
+ * World time, the sunrise and sunset place and Watch widgets. A setting a
  * routine keeps says "Set by your routine <name>" on its row; a setting a routine can set has the routine button.
  */
 @Composable
@@ -124,7 +134,7 @@ fun WatchSettingsContent(
     links: WatchSettingsLinks = WatchSettingsLinks(),
     /** The Time row's line ("From the phone, last set 1:40 PM"). */
     time: String? = null,
-    /** Opens the Watch functions page; null: this watch has no function list. */
+    /** Opens the Watch widgets page; null: this watch has no such list. */
     functions: (() -> Unit)? = null,
     /** The World time row's line (the cities, "" none, null never read); shown when [hasWorldTime]. */
     worldTime: String? = null,
@@ -167,7 +177,7 @@ fun WatchSettingsContent(
             }) else null,
             almanacUi?.let { a -> { AlmanacPlaceRow(a, Modifier.testTag(ALMANAC_ROW_TAG).searchTarget("watchsettings/almanac")) } },
             functions?.let { f -> {
-                SwListRow(stringResource(R.string.watchmodes_title), subtitle = stringResource(R.string.watchmodes_row_sub), icon = Icons.Filled.ViewList,
+                SwListRow(stringResource(R.string.watchmodes_title), subtitle = stringResource(R.string.watchmodes_row_sub), icon = Icons.Filled.Widgets,
                     opens = true, onClick = f, modifier = Modifier.testTag(FUNCTIONS_ROW_TAG).searchTarget("watchsettings/functions"))
             } },
         ), note = when (almanac) {

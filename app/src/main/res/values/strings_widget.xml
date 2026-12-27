@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Your watch\'s battery, last night\'s recovery and sleep, the latest heart rate and today\'s steps</string>
+    <!-- Hours asleep on the home screen widget, as short as it reads: one cell is about 57 dp wide. -->
+    <string name="widget_hours_minutes">%1$d h %2$s</string>
+    <!-- Read aloud: the heart rate and its clock time. -->
+    <string name="widget_heart_spoken">%1$d, measured at %2$s</string>
+    <!-- Under the heart rate: when it was measured. -->
+    <string name="widget_heart_at">at %1$s</string>
+    <!-- recovery_status_3 on two lines, where one cell is too narrow for it on one. -->
+    <string name="widget_recovery_3_lines">Compro-\nmised</string>
+</resources>

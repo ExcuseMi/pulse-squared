@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.excusemi.pulsesquared.ActionContainer
@@ -346,6 +348,8 @@ class HealthViewModel @Inject constructor(
                         }
                     }
                 }.onFailure {
+                    // The page went while it read (this job is cancelled): that is no failure, the cancellation goes on.
+                    currentCoroutineContext().ensureActive()
                     // The opened watch has no link (just after a start, before it connects): expected, not an error.
                     if (it is io.github.excusemi.pulsesquared.session.ScreenWatch.NotShown) AppLog.log(LogSource.Health, "LifeLog step refresh: the watch is not connected yet")
                     else {

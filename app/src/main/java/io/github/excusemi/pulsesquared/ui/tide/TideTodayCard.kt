@@ -54,8 +54,14 @@ fun tideNextNow(viewModel: TidePageViewModel = hiltViewModel(key = "today-tide")
     val ui by viewModel.ui.collectAsState()
     LaunchedEffect(Unit) { viewModel.load() }
     val report = ui.data?.report ?: return null
-    val next = TideCurve.extremes(report.levels).filter { it.atSec > Instant.now().epochSecond }.minByOrNull { it.atSec } ?: return null
-    return io.github.excusemi.pulsesquared.ui.today.TideNext(TideText.clock(next.atSec, report.utcOffsetSeconds, io.github.excusemi.pulsesquared.i18n.hour24()), next.high,
+    return tideNextOf(TideCurve.extremes(report.levels), report.utcOffsetSeconds, Instant.now().epochSecond)
+}
+
+/** The first of [extremes] after [nowSec], in the words the card shows: the time as the app's clock setting has it. */
+@Composable
+internal fun tideNextOf(extremes: List<Extreme>, offsetSec: Int, nowSec: Long): io.github.excusemi.pulsesquared.ui.today.TideNext? {
+    val next = extremes.filter { it.atSec > nowSec }.minByOrNull { it.atSec } ?: return null
+    return io.github.excusemi.pulsesquared.ui.today.TideNext(TideText.clock(next.atSec, offsetSec, io.github.excusemi.pulsesquared.i18n.hour24()), next.high,
         TideText.height(next.m, io.github.excusemi.pulsesquared.utils.AppUnits.miles.collectAsState().value, androidx.compose.ui.platform.LocalConfiguration.current.locales[0]))
 }
 

@@ -99,8 +99,8 @@
     </plurals>
 
     <!-- The settings catalog -->
-    <string name="catalog_cat_watch_title">Licht en tijd</string>
-    <string name="catalog_cat_watch_subtitle">Licht, eenheden en tijd</string>
+    <string name="catalog_cat_watch_title">Horloge-instellingen</string>
+    <string name="catalog_cat_watch_subtitle">Licht, hartslag en tijd</string>
     <string name="catalog_sec_watch_light_title">Licht</string>
     <string name="catalog_set_auto_light_title">Automatisch licht</string>
     <string name="catalog_set_auto_light_subtitle">Licht aan bij een polsdraai</string>
@@ -166,7 +166,7 @@
     <string name="catalog_set_profile_sex_subtitle">Voor calorieën en hartslagzones</string>
     <string name="catalog_opt_profile_sex_male">Man</string>
     <string name="catalog_opt_profile_sex_female">Vrouw</string>
-    <string name="catalog_sec_health_heart_title">Hartslag</string>
+    <string name="catalog_sec_health_heart_title">Conditie</string>
     <string name="catalog_set_hr_measurement_title">Hartslagmeting</string>
     <string name="catalog_set_hr_measurement_subtitle">Wanneer het horloge je hartslag meet</string>
     <string name="catalog_opt_hr_measurement_off">Uit</string>
@@ -346,6 +346,7 @@
     <string name="data_full_wrong">Verkeerd wachtwoord</string>
     <string name="data_full_import_settings">%1$s en %2$s.</string>
     <string name="data_full_import_note">Volledige back-up: wachtwoorden, tokens, agendalinks en plug-ins (aan en goedgekeurd) komen ook terug.</string>
+    <string name="data_import_note">Gewone back-up: wachtwoorden en tokens zitten er niet in. Vul ze na een nieuwe installatie opnieuw in.</string>
     <string name="data_import">Terugzetten</string>
     <string name="data_import_line">Uit een bestand van \"Back-up maken\"</string>
     <string name="data_exported">Back-up gemaakt. Wachtwoorden, tokens en webhookadressen staan niet in het bestand.</string>
@@ -397,6 +398,9 @@
     </plurals>
     <string name="data_import_routines_sensitive">De routines bevatten ontvangers van berichten (telefoonnummers, e-mailadressen, chat-id\'s) of weblinks met sleutels. Ze komen mee zodat de stappen blijven werken; deel dit bestand voorzichtig.</string>
     <string name="data_import_reenter">Na het importeren opnieuw invullen: %1$s</string>
+    <string name="data_left_calendar_links">Agendalinks</string>
+    <string name="data_left_address">Webadres</string>
+    <string name="data_left_secrets">Geheime instellingen</string>
     <string name="data_merge">Samenvoegen</string>
     <string name="data_replace">Vervangen</string>
     <string name="pairing_unknown_error">onbekende fout</string>
@@ -411,6 +415,7 @@
     <string name="data_import_modes_note">Samenvoegen: houd wat hier staat en voeg het bestand toe. Vervangen: wis eerst wat hier staat.</string>
     <string name="load_reading">Horloge uitlezen…</string>
     <string name="stale_not_read_yet">Nog niet uitgelezen</string>
+    <string name="stale_mark">Van een eerdere uitlezing</string>
     <string name="load_loading">Laden…</string>
     <string name="load_not_connected">Verbind het horloge om dit te lezen.</string>
     <string name="load_failed">Het horloge antwoordde niet.</string>

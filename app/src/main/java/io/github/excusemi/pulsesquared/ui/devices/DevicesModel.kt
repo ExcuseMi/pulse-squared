@@ -12,6 +12,8 @@ data class RePairCandidate(
     val model: String = "",
     /** What the prompt says of it to tell it apart ([DevicesModel.rePairDetails]); null while it is read. */
     val details: RePairDetails? = null,
+    /** The watch's id in the app's stores: two addresses with one id are one watch, paired again once. */
+    val id: String = "",
 ) {
     val removed: Boolean get() = removedAtMs != null
 }
@@ -109,8 +111,8 @@ object DevicesModel {
         val cards = devices.filter { !OpenOnConnect.sameAddress(it.address, newAddress) && base(it.modelName) == model }
         val cardIds = cards.map { it.watchKey }.filter { it.isNotBlank() }.toSet()
         val gone = removed.filter { base(it.name) == model && it.id !in cardIds && !OpenOnConnect.sameAddress(it.address, newAddress) }
-        return cards.map { RePairCandidate(it.address, it.name, model = it.model) } +
-            gone.map { RePairCandidate(it.address, aliasOf(it.id)?.takeIf { a -> a.isNotBlank() } ?: model, removedAtMs = it.atMs, model = model) }
+        return cards.map { RePairCandidate(it.address, it.name, model = it.model, id = it.watchKey) } +
+            gone.map { RePairCandidate(it.address, aliasOf(it.id)?.takeIf { a -> a.isNotBlank() } ?: model, removedAtMs = it.atMs, model = model, id = it.id) }
     }
 
     /**
@@ -146,15 +148,17 @@ object DevicesModel {
     }
 
     /**
-     * The watch a new pairing joins without asking: the one card of the model a restore brought ([restored]) and this
-     * phone has no link to ([associated]: the addresses linked here). A restored watch was never linked on this phone,
-     * so its old address can never connect: the pairing of its model is that watch. Removed watches of the model do not
-     * count (a backup keeps older ones); with another card of the model the person is asked.
+     * The watch a new pairing joins without asking: the one watch of the model the app knows, when a restore brought it
+     * ([restored]) and this phone has no link to it ([associated]: the addresses linked here). A restored watch was
+     * never linked on this phone, so its old address can never connect: the pairing of its model is that watch. Several
+     * old addresses of it (one id) are one watch, the last one listed its latest. With any other watch of the model, a
+     * card or a removed one with an id of its own, the person is asked.
      */
     fun restoredMatch(candidates: List<RePairCandidate>, associated: List<String>, restored: (String) -> Boolean): RePairCandidate? {
-        val cards = candidates.filter { !it.removed }
-        val one = cards.singleOrNull() ?: return null
-        return one.takeIf { restored(it.address) && associated.none { a -> OpenOnConnect.sameAddress(a, it.address) } }
+        if (candidates.map { it.id.ifBlank { it.address.uppercase() } }.distinct().size != 1) return null
+        return candidates.last().takeIf {
+            candidates.all { c -> !c.removed && restored(c.address) && associated.none { a -> OpenOnConnect.sameAddress(a, c.address) } }
+        }
     }
 
     /** "GBX-H5600" from "CASIO GBX-H5600". */

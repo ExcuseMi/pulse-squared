@@ -91,10 +91,8 @@ class RoutinePageLinks(
     /** A provider's page ("js:weather"), to turn it on. */
     val openProvider: (String) -> Unit = {},
     val openPlugins: () -> Unit = {},
-    /** Where a new one of a reference kind is made (a place, a calendar link); the page comes back to the picker's arg. */
-    val addNew: (kind: String) -> Unit = {},
-    /** The kinds [addNew] can make. */
-    val canAdd: Set<String> = emptySet(),
+    /** Where a new one of a reference kind is made ([RefAdd.route]); the page comes back to the picker's arg. */
+    val addNew: (RefAdd) -> Unit = {},
     /** Android's notification access for this app, for a routine on phone notifications. */
     val openNotificationAccess: () -> Unit = {},
     /** Android's own request for the phone calls (state, number, contacts), for a routine on the phone app. */
@@ -285,7 +283,14 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     })
                 }
                 // A message step shows only the fields its way of sending uses, "To" in that way's words.
-                d?.params?.let { SendRows.shown(s.call, it, sendWords()) }?.forEach { p -> add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } } }
+                d?.params?.let { SendRows.shown(s.call, it, sendWords()) }?.forEach { p ->
+                    add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } }
+                    // The way picked is not set up yet: what it needs, a tap opens where that is done.
+                    if (s.call.key == B.SEND && p.id == io.github.excusemi.pulsesquared.messages.MessageStep.CHANNEL)
+                        Params.ids(Params.of(s.call, p)).firstOrNull()?.let(env.waysToSetUp::get)?.let { way -> add @Composable {
+                            WaySetupRow(way) { RefReturn.start(r.id, ArgPath(part, p.id).code, RefAdd.EMAIL.kind, env.all(RefAdd.EMAIL.kind).map { it.id }.toSet()) }
+                        } }
+                }
                 // A settings step: each setting's value, as the While routines set them.
                 d?.params?.firstOrNull { it.type == ParamType.WatchSettings }?.let { p ->
                     val values = settingsOf(Params.of(s.call, p))
@@ -333,8 +338,13 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         val owner = RoutineEdit.call(r, path.part)?.key
         if (spec == null || owner == null) picking = null
         else ParamPicker(spec, RoutineEdit.get(r, path), owner, env, trigger?.values.orEmpty(), { a -> picking = null; onChange(RoutineEdit.set(r, path, a)) }, { picking = null },
-            onAddNew = if ((spec.type as? ParamType.Refs)?.kind !in links.canAdd) null
-                else { kind: String -> picking = null; RefReturn.start(r.id, path.code, kind, env.all(kind).map { it.id }.toSet()); links.addNew(kind) })
+            onAddNew = { add, picked ->
+                picking = null
+                // What was ticked before a new one is made stays picked.
+                if (picked != RoutineEdit.get(r, path) && picked.v.isNotEmpty()) onChange(RoutineEdit.set(r, path, picked))
+                RefReturn.start(r.id, path.code, add.kind, env.all(add.kind).map { it.id }.toSet())
+                links.addNew(add)
+            })
     }
     filtering?.let { (path, id) ->
         val chip = (RoutineEdit.get(r, path) as? io.github.excusemi.pulsesquared.routine.model.Arg.Refs)?.v?.firstOrNull { it.id == id }
@@ -700,6 +710,30 @@ private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Pro
         // What the field takes ("Email addresses, separated by commas"), under its value.
         below = p.help?.takeIf { it.isNotBlank() }?.let { h -> { HelpLine(h) } })
 }
+
+/** What the way to send picked still needs: a tap opens where it is set up ([onEmail] first for an email account); SMS asks for its permission here. */
+@Composable
+private fun WaySetupRow(way: WayToSetUp, onEmail: () -> Unit) {
+    val open = io.github.excusemi.pulsesquared.messages.LocalOpenSetup.current
+    val sms = way.kind == io.github.excusemi.pulsesquared.messages.ChannelKind.SMS
+    var explain by remember { mutableStateOf(false) }
+    val (title, line) = when (way.kind) {
+        io.github.excusemi.pulsesquared.messages.ChannelKind.EMAIL -> stringResource(R.string.msg_no_channel) to stringResource(R.string.msg_no_channel_sub)
+        io.github.excusemi.pulsesquared.messages.ChannelKind.SMS -> stringResource(R.string.msg_setup_sms) to stringResource(R.string.msg_setup_sms_sub)
+        io.github.excusemi.pulsesquared.messages.ChannelKind.HA -> stringResource(R.string.msg_setup_ha) to stringResource(R.string.msg_setup_ha_sub)
+        else -> stringResource(R.string.msg_setup_messages, way.label) to stringResource(R.string.msg_setup_messages_sub)
+    }
+    SwListRow(title, Modifier.testTag(ROUTINE_WAY_SETUP_TAG), subtitle = line, subtitleLines = 3, icon = Icons.Filled.Add, iconTint = Sw.colors.signal, opens = !sms, onClick = {
+        if (sms) explain = true else {
+            if (way.kind == io.github.excusemi.pulsesquared.messages.ChannelKind.EMAIL) onEmail()
+            open(way.at)
+        }
+    })
+    if (explain) io.github.excusemi.pulsesquared.messages.SmsPermissionDialog(onDone = { explain = false })
+}
+
+/** The row of "Send a message" that sets up the way picked. */
+const val ROUTINE_WAY_SETUP_TAG = "routine-way-setup"
 
 /** A field's help, quiet, under its value. */
 @Composable

@@ -64,7 +64,7 @@
     <string name="msg_setup_ha">Stel eerst Home Assistant in</string>
     <string name="msg_setup_ha_sub">Het adres en de token sturen de melding</string>
     <string name="msg_setup_messages">Stel eerst %1$s in</string>
-    <string name="msg_setup_messages_sub">Op de pagina Berichten; het account blijft op deze telefoon</string>
+    <string name="msg_setup_messages_sub">Op de pagina Berichten, met je eigen account</string>
     <string name="msg_pick_contact">Contact kiezen</string>
     <string name="msg_pick_contact_sub">Voegt het nummer van het contact toe</string>
     <string name="msg_find_chat">Mijn chat zoeken</string>
@@ -98,9 +98,9 @@
     <string name="msg_talk_user">Gebruiker</string>
     <string name="msg_talk_password">App-wachtwoord</string>
     <string name="msg_talk_password_sub">Nextcloud: Instellingen, Beveiliging, Nieuw app-wachtwoord</string>
-    <string name="msg_page_note">Deze blijven op deze telefoon: niet in back-ups, exports of het app-logboek.</string>
-    <string name="msg_page_others">E-mail, ntfy en Home Assistant hebben hun eigen pagina. Een weblink heeft hier niets nodig.</string>
-    <string name="msg_page_row_none">Sms, Telegram, Nextcloud Talk: nog niets ingesteld</string>
+    <string name="msg_page_note">Deze zitten niet in de cloudback-up van Android, een gewone back-up, exports of het app-logboek. Een volledige back-up en een directe kopie naar een nieuwe telefoon nemen ze wel mee.</string>
+    <string name="msg_page_others">Home Assistant heeft een eigen pagina onder Koppelingen. Een weblink heeft hier niets nodig.</string>
+    <string name="msg_page_row_none">E-mail, ntfy, sms, Telegram, Nextcloud Talk: nog niets ingesteld</string>
     <string name="msg_page_row_set">Ingesteld: %1$s</string>
     <!-- The ready-made idea On my way home. -->
     <string name="msg_talk_pick_sub">Tik om een van je gesprekken te kiezen</string>

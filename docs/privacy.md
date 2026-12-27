@@ -2,7 +2,7 @@
 
 Pulse Squared (`io.github.excusemi.pulsesquared`), an open-source Android app for Casio H5600 watches.
 Developer: ExcuseMi. Contact: [GitHub issues](https://github.com/ExcuseMi/pulse-squared/issues).
-Last changed: 2026-12-25.
+Last changed: 2026-12-27.
 
 ## In short
 - No account, no ads, no analytics, no crash reporting.
@@ -45,9 +45,12 @@ Health Connect: the app writes to it and reads back only heart rate it wrote its
 
 ## Storage, backup and deletion
 - Everything is stored in the app's private storage on the phone.
-- Android's own backup and device transfer may copy the app's data, the health history included, to your Google
-  account when you have that on; passwords and tokens are left out. Private calendar links are in it; the app drops
-  them at the first start after a restore.
+- Android's own backup may copy the app's data, the health history included, to your Google account when you have that
+  on; passwords and tokens are left out. Private calendar links are in it; the app drops them at the first start after
+  a restore.
+- Android's direct copy from your old phone to a new one (device transfer) copies the app's data without a server in
+  between. From Android 12 the passwords, tokens and private calendar links go along, so you need not enter them again;
+  on older Android, or when the app cannot tell that it was a direct copy, they are left out or dropped at the first start.
 - Export and backup files are made only when you ask, and go where you save them.
 - Delete a watch's data or a plugin's data in the app, or delete everything by clearing the app's storage or
   uninstalling. There is nothing for the developer to delete: the developer holds no data.

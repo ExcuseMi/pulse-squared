@@ -15,9 +15,9 @@ sealed class Screens(val route: String) {
      */
     data object Routines : Screens("Routines")
     data object Device : Screens("Device")
-    /** Watch settings: light, face, time, button and sound in one page, from the Watch tab. */
+    /** Watch settings: light, heart rate, face, time and widgets in one page, from the Watch tab. */
     data object WatchSettings : Screens("WatchSettings")
-    /** Watch functions: which functions the watch shows with its mode button and their order, from Watch settings. */
+    /** Watch widgets: which ones the watch shows with its mode button and their order, from Watch settings. */
     data object WatchModes : Screens("WatchModes")
     /** World time: the home city and the world cities of the watch, from Watch settings. */
     data object WorldTime : Screens("WorldTime")

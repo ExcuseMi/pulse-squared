@@ -30,7 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 
 /**
- * Heart rate sensor (Profile and goals > Heart rate): one choice of the phone that sets the watch's heart rate
+ * Heart rate sensor (Watch settings > Heart rate): one choice of the phone that sets the watch's heart rate
  * measurement (hr_measurement), named as the watch names it: Always on, Activity & night time and Off. The choice is
  * written and kept, never inside the night window ([NightGuard]: then at the first connection after it). A change made
  * on the watch itself becomes the matching choice. Plugins never write the setting ([REFUSED]).
@@ -74,6 +74,8 @@ object HrSensor {
 
     private const val STORE = "hr_sensor"
     private const val SET_AT = "hr_sensor_set_at"
+    /** Set by a choice in the app until the watch is read after it ([firstRead]). */
+    private const val UNREAD = "hr_sensor_unread"
     private const val NIGHT_READ = "hr_sensor_night_read"
     /** When the night of the last [NIGHT_READ] ended (its wake-up), ms. */
     private const val NIGHT_END = "hr_sensor_night_end"
@@ -151,6 +153,9 @@ object HrSensor {
     fun nightReadAt(context: Context, watch: String?): NightGuard.NightRead? = runCatching {
         readIn(storeOf(context.applicationContext, watch))
     }.getOrNull()
+
+    /** The choice of the watch with key [watch] as a page shows it before its read; null: none kept yet. Only read, never written to the watch. */
+    fun keptFor(context: Context, watch: String): String? = modeIn(storeOf(context.applicationContext, watch))?.id
 
     /** The choice kept in a watch's [store]; null before the first value was read. */
     fun modeIn(store: io.github.excusemi.pulsesquared.watch.KeyValueStore): Mode? = runCatching { Mode.kept(store.get(STORE)) }.getOrNull()
@@ -253,13 +258,23 @@ object HrSensor {
         if (woke != null) runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake.nightRead(endedMs, at) }
     }
 
+    /**
+     * The first read of the watch after a choice in the app ([UNREAD]) ended: what it brought may be a change made on the
+     * watch before the choice (the watch was away), which never takes the choice back. A change a later read finds is newer.
+     */
+    private fun firstRead(nowMs: Long) {
+        if (get(UNREAD) == null) return
+        put(SET_AT, nowMs.toString())
+        put(UNREAD, null)
+    }
+
     /** A change made on the watch itself after the last choice: the mode becomes the matching one. */
     private fun adoptIf(e: Event) {
         if (e.kind != EventKind.WATCH_SETTING_CHANGED) return
         if ((e.fields[EventText.CHANGE]?.value ?: EventText.Change.WATCH.name) != EventText.Change.WATCH.name) return
         val to = Mode.fromWatch(e.fields[KEY]?.value?.toString()) ?: return
         val now = _mode.value ?: return
-        if (now == to || e.createdAt < (time(SET_AT) ?: 0L)) return
+        if (now == to || get(UNREAD) != null || e.createdAt <= (time(SET_AT) ?: -1L)) return
         _mode.value = to
         put(STORE, to.id)
         put(SET_AT, e.createdAt.toString())
@@ -314,6 +329,7 @@ object HrSensor {
         val m = Mode.of(id) ?: return
         app = context.applicationContext
         handChoice = m
+        put(UNREAD, "1")
         _mode.value = m
         put(STORE, m.id)
         put(SET_AT, System.currentTimeMillis().toString())
@@ -328,7 +344,9 @@ object HrSensor {
         scope.launch { applyNow(c) }
     }
 
-    private fun catalog(context: Context) = EntryPointAccessors.fromApplication(context, SmartAlarmRunner.WatchEntry::class.java).catalog()
+    /** The app's catalog; a test puts its own. */
+    internal var catalogOf: (Context) -> io.github.excusemi.pulsesquared.catalog.CatalogStore = ::appCatalog
+    internal fun appCatalog(context: Context) = EntryPointAccessors.fromApplication(context, SmartAlarmRunner.WatchEntry::class.java).catalog()
 
     private suspend fun applyNow(context: Context) = io.github.excusemi.pulsesquared.watch.PerWatch.eachLive { applyOne(context) }
 
@@ -341,8 +359,9 @@ object HrSensor {
     private suspend fun applyLocked(context: Context) {
         if (SmartAlarmRunner.live == null) return
         val setting = SettingsCatalog.find(KEY) ?: return
-        val catalog = catalog(context)
+        val catalog = catalogOf(context)
         val held = catalog.read(listOf(setting))[KEY] as? String ?: return
+        firstRead(System.currentTimeMillis())
         // A change made on the watch is seen by the read above: followed before anything is written back.
         Events.events.value.firstOrNull { it.kind == EventKind.WATCH_SETTING_CHANGED && KEY in it.fields }?.let(::adoptIf)
         val nowMs = System.currentTimeMillis()

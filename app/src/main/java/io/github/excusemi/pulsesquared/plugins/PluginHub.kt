@@ -197,6 +197,7 @@ class PluginHub @Inject constructor(
     fun start() {
         if (started) return
         started = true
+        holdUndecided()
         // The watch of the read is taken now (with several watches it may not be the focused one).
         H5600Session.onDownloaded = { key -> post { onHealthRead(key) } }
         WorkoutStore.onDownloaded = { key -> post { onWorkoutStored(key) } }

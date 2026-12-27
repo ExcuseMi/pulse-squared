@@ -105,8 +105,8 @@
  <string name="about">Über</string>
 
  <!-- The settings catalog (CatalogText keys; TranslationsTest checks them against the catalog's English) -->
- <string name="catalog_cat_watch_title">Licht und Zeit</string>
- <string name="catalog_cat_watch_subtitle">Licht, Einheiten und Zeit</string>
+ <string name="catalog_cat_watch_title">Uhreinstellungen</string>
+ <string name="catalog_cat_watch_subtitle">Licht, Herzfrequenz und Zeit</string>
  <string name="catalog_sec_watch_light_title">Licht</string>
  <string name="catalog_set_auto_light_title">Automatisches Licht</string>
  <string name="catalog_set_auto_light_subtitle">Licht an, wenn du die Uhr zu dir drehst</string>
@@ -172,7 +172,7 @@
  <string name="catalog_set_profile_sex_subtitle">Für Kalorien und Herzfrequenzzonen</string>
  <string name="catalog_opt_profile_sex_male">Männlich</string>
  <string name="catalog_opt_profile_sex_female">Weiblich</string>
- <string name="catalog_sec_health_heart_title">Herzfrequenz</string>
+ <string name="catalog_sec_health_heart_title">Fitness</string>
  <string name="catalog_set_hr_measurement_title">Herzfrequenzmessung</string>
  <string name="catalog_set_hr_measurement_subtitle">Wann die Uhr deine Herzfrequenz misst</string>
  <string name="catalog_opt_hr_measurement_off">Aus</string>
@@ -352,6 +352,7 @@
  <string name="data_full_wrong">Falsches Passwort</string>
  <string name="data_full_import_settings">%1$s und %2$s.</string>
  <string name="data_full_import_note">Vollständiges Backup: Passwörter, Tokens, Kalenderlinks und Plugins (eingeschaltet und genehmigt) kommen ebenfalls zurück.</string>
+ <string name="data_import_note">Normales Backup: Passwörter und Tokens sind nicht enthalten. Gib sie nach einer Neuinstallation erneut ein.</string>
  <string name="data_import">Wiederherstellen</string>
  <string name="data_import_line">Aus einer Datei, die mit „Sichern“ erstellt wurde</string>
  <string name="data_exported">Gesichert. Passwörter, Token und Webhook-Adressen sind nicht in der Datei enthalten.</string>
@@ -403,6 +404,9 @@
  </plurals>
  <string name="data_import_routines_sensitive">Die Routinen enthalten Nachrichtenempfänger (Telefonnummern, E-Mail-Adressen, Chat-IDs) oder Weblinks mit Schlüsseln. Sie werden mitgenommen, damit die Schritte weiter funktionieren; teile diese Datei vorsichtig.</string>
  <string name="data_import_reenter">Nach dem Import erneut eingeben: %1$s</string>
+ <string name="data_left_calendar_links">Kalenderlinks</string>
+ <string name="data_left_address">Webadresse</string>
+ <string name="data_left_secrets">Geheime Einstellungen</string>
  <string name="data_merge">Zusammenführen</string>
  <string name="data_replace">Ersetzen</string>
  <string name="pairing_unknown_error">unbekannter Fehler</string>
@@ -417,6 +421,7 @@
  <string name="data_import_modes_note">Zusammenführen: behält, was hier ist, und fügt die Datei hinzu. Ersetzen: löscht zuerst, was hier ist.</string>
  <string name="load_reading">Lese von der Uhr…</string>
  <string name="stale_not_read_yet">Noch nicht gelesen</string>
+ <string name="stale_mark">Von einem früheren Auslesen</string>
  <string name="load_loading">Laden…</string>
  <string name="load_not_connected">Verbinde die Uhr, um dies zu lesen.</string>
  <string name="load_failed">Die Uhr hat nicht geantwortet.</string>

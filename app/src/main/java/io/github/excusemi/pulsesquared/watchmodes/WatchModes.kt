@@ -15,7 +15,7 @@ import org.avmedia.gshockapi.io.WatchModesCodec
 
 /**
  * The watch's functions (its mode list, 0x52): which ones it shows with its mode button and in which order. The person
- * orders (drag) and hides them on the Watch functions page; each change (a drop, a switch) puts the whole list in the
+ * orders (drag) and hides them on the Watch widgets page; each change (a drop, a switch) puts the whole list in the
  * setting queue as one value ([QUEUE_ID]), which goes to the watch in one write through its driver, then is read back.
  * Time and date is always first and Notifications right after it; neither is on the page to move. Only functions this
  * watch has sent are offered ([Seen]): which ones a model has is not in the frame. Each read, write and read-back is one
@@ -120,10 +120,10 @@ object WatchModes {
         val r = context.appEntry().repository().onWatch(address) { runCatching { access.driverGet(Keys.WATCH_MODES) }.getOrNull() }
         val list = (r as? DriverResult.Ok)?.value
         if (list == null) {
-            log("Watch functions: not read (${(r as? DriverResult.Failed)?.message ?: "no answer"}) [$key]")
+            log("Watch widgets: not read (${(r as? DriverResult.Failed)?.message ?: "no answer"}) [$key]")
             return null
         }
-        log("Watch functions: on the watch ${WatchModesCodec.describe(list)} [$key]")
+        log("Watch widgets: on the watch ${WatchModesCodec.describe(list)} [$key]")
         runCatching { Seen(io.github.excusemi.pulsesquared.watch.AppStores.watchStore(context)).read(key, list) }
         return list
     }
@@ -137,14 +137,14 @@ object WatchModes {
         val list = decode(value as? String) ?: return WriteOutcome.Failed(SettingReasons.NOT_TAKEN)
         val key = watchKey()
         if (WatchModesCodec.refusal(list) != null) {
-            AppLog.failure(LogSource.App, "Watch functions: ${WatchModesCodec.describe(list)} not taken: ${WatchModesCodec.refusal(list)} [$key]")
+            AppLog.failure(LogSource.App, "Watch widgets: ${WatchModesCodec.describe(list)} not taken: ${WatchModesCodec.refusal(list)} [$key]")
             return WriteOutcome.Failed(SettingReasons.NOT_TAKEN)
         }
         if (runCatching { context.appEntry().catalog().queue.busyHolds(key) }.getOrDefault(false)) {
-            log("Watch functions: ${WatchModesCodec.describe(list)} waits, the watch asks not to be changed [$key]")
+            log("Watch widgets: ${WatchModesCodec.describe(list)} waits, the watch asks not to be changed [$key]")
             return WriteOutcome.Waiting
         }
-        log("Watch functions: writing ${WatchModesCodec.describe(list)} [$key]")
+        log("Watch widgets: writing ${WatchModesCodec.describe(list)} [$key]")
         val r = context.appEntry().repository().onWatch(address()) {
             runCatching { access.driverSet(Keys.WATCH_MODES, list) }.getOrElse { DriverResult.Failed(Keys.WATCH_MODES.id, it.message ?: it.javaClass.simpleName) }
         } ?: DriverResult.Failed(Keys.WATCH_MODES.id, SettingReasons.NO_ANSWER_UNCHANGED)
@@ -160,17 +160,17 @@ object WatchModes {
             is DriverResult.Unsupported -> "not possible: ${r.reason}"
             is DriverResult.Unconfirmed -> "not confirmed by the watch"
         }
-        if (out == WriteOutcome.Done) log("Watch functions: ${WatchModesCodec.describe(list)} $said [$key]")
-        else AppLog.failure(LogSource.App, "Watch functions: ${WatchModesCodec.describe(list)} $said [$key]")
+        if (out == WriteOutcome.Done) log("Watch widgets: ${WatchModesCodec.describe(list)} $said [$key]")
+        else AppLog.failure(LogSource.App, "Watch widgets: ${WatchModesCodec.describe(list)} $said [$key]")
         // What the watch has now, whatever the write gave: the page shows it.
         val back = read(context, access)
         if (back != null && back != list) {
             // A failed write has its one problem line already: what the watch kept is a note to it.
             if (out == WriteOutcome.Done) {
-                AppLog.failure(LogSource.App, "Watch functions: the watch kept ${WatchModesCodec.describe(back)}, not ${WatchModesCodec.describe(list)} [$key]")
+                AppLog.failure(LogSource.App, "Watch widgets: the watch kept ${WatchModesCodec.describe(back)}, not ${WatchModesCodec.describe(list)} [$key]")
                 return WriteOutcome.Failed(SettingReasons.NOT_KEPT)
             }
-            log("Watch functions: the watch keeps ${WatchModesCodec.describe(back)} [$key]")
+            log("Watch widgets: the watch keeps ${WatchModesCodec.describe(back)} [$key]")
         }
         return out
     }

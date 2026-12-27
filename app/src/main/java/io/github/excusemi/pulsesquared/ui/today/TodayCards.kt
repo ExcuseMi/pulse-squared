@@ -67,14 +67,17 @@ import io.github.excusemi.pulsesquared.i18n.DateText
 
 /**
  * Last night: its length, the night's one verdict and score. When last night is not in yet, the card is still last
- * night, with where it is (on the watch, or not received) and what to do; the older night stays on the Sleep page.
+ * night, with where it is (on the watch, or not received) and what to do; the older night stays on the Sleep page. Of an
+ * earlier day ([past]): the night that ended that morning.
  */
 @Composable
-internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readiness: @Composable (String) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad, onOpenSleep: () -> Unit) {
+internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readiness: @Composable (String) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad, onOpenSleep: () -> Unit, past: Boolean = false) {
+    val title = stringResource(if (past) R.string.sleep_title else R.string.today_last_night)
+    val none = stringResource(if (past) R.string.today_nothing_read_for_day else R.string.today_no_night_yet)
     val state = TodayModel.lastNightState(ui.lastNight, today, now)
     if (state == LastNightState.ON_WATCH || state == LastNightState.NOT_RECEIVED) {
         SwCard(Modifier.fillMaxWidth().testTag("today-night"), onClick = onOpenSleep) {
-            SectionLabel(stringResource(R.string.today_last_night), dot = Sw.colors.sleep, icon = Icons.Filled.Bedtime)
+            SectionLabel(title, dot = Sw.colors.sleep, icon = Icons.Filled.Bedtime)
             io.github.excusemi.pulsesquared.ui.sleep.LastNightNotIn(onWatch = state == LastNightState.ON_WATCH)
         }
         return
@@ -89,11 +92,11 @@ internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readin
             ?.let { v -> io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.status(v.status)?.let { stringResource(it) } }
             ?: stringResource(R.string.recovery_reading).takeIf { load is io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad.Loading }
     }
-    val nightSub = if (ui.lastNight == null) stringResource(R.string.today_no_night_yet)
-        else listOfNotNull(verdict, nightScore).joinToString(" · ").ifEmpty { stringResource(R.string.today_no_night_yet) }
+    val nightSub = if (ui.lastNight == null) none
+        else listOfNotNull(verdict, nightScore).joinToString(" · ").ifEmpty { none }
     // The same line as the Sleep tab's last night: better or worse than usual.
     val vsUsual = ui.lastNightVsUsual?.let { io.github.excusemi.pulsesquared.ui.sleep.sleepVsUsualText(it) }
-    Tile(stringResource(R.string.today_last_night), TodayModel.hours(ui.lastNight?.totalMin, recentWords()), "", Sw.colors.sleep, nightSub,
+    Tile(title, TodayModel.hours(ui.lastNight?.totalMin, recentWords()), "", Sw.colors.sleep, nightSub,
         Modifier.fillMaxWidth().testTag("today-night"), onClick = onOpenSleep, extra = vsUsual)
 }
 
@@ -115,7 +118,9 @@ internal fun FirstSyncCard(problem: String?, syncing: Boolean, onSync: () -> Uni
 @Composable
 internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, today: LocalDate, reading: Boolean = false, usual: List<Float?>? = null,
     /** The steps and the goal are in the [StepsHero] above: this card keeps the distance, energy, active time and the day. */
-    hero: Boolean = false) {
+    hero: Boolean = false,
+    /** [today] is an earlier day; [counted]: the day the goal's days in a row are counted to. */
+    past: Boolean = false, counted: LocalDate = today) {
     val c = Sw.colors.steps
     SwCard(reading = reading, stale = ui.stale) {
         SectionLabel(stringResource(R.string.steps), dot = c, icon = Icons.AutoMirrored.Filled.DirectionsWalk)
@@ -137,8 +142,10 @@ internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, on
             }
         }
         // Today per hour, with the usual day behind it.
-        ui.dayline?.let { DayStepsChart(it, usual, hour24(), onOpenSetting) }
-        StepGoalLine(ui.days, today, ui.goal)
+        // An earlier day without steps is empty: its usual steps alone would look like a day.
+        if (past && ui.dayline?.hasSteps != true) EmptyLine(stringResource(R.string.today_nothing_read_for_day))
+        else ui.dayline?.let { androidx.compose.runtime.key(today) { DayStepsChart(it, usual, hour24(), onOpenSetting) } }
+        StepGoalLine(ui.days, counted, ui.goalNow ?: ui.goal)
         EmptyHints(listOf(stringResource(R.string.steps) to "steps".takeIf { ui.steps == null }, stringResource(R.string.today_energy) to "energy".takeIf { ui.kcal == null && ui.steps != null }), hints, onOpenSetting)
     }
 }
@@ -156,17 +163,17 @@ private fun StepsStats(ui: TodayUi, miles: Boolean) {
  * "48% of your 8,000 step goal". Steps kept from an earlier read carry the small clock beside the number.
  */
 @Composable
-internal fun StepsHero(ui: TodayUi, reading: Boolean = false, onOpen: (() -> Unit)? = null) {
+internal fun StepsHero(ui: TodayUi, reading: Boolean = false, past: Boolean = false, onOpen: (() -> Unit)? = null) {
     val steps = ui.steps ?: return
     val goal = ui.goal.coerceAtLeast(1)
     val percent = (steps.toLong() * 100 / goal).toInt().coerceAtMost(999)
     SwHeroCard(Modifier.testTag("today-hero"), reading = reading, onClick = onOpen) { inks ->
-        io.github.excusemi.pulsesquared.ui.design.HeroLabel(stringResource(R.string.today_hero_steps), androidx.compose.material.icons.Icons.AutoMirrored.Filled.DirectionsWalk, inks)
+        io.github.excusemi.pulsesquared.ui.design.HeroLabel(stringResource(if (past) R.string.steps else R.string.today_hero_steps), androidx.compose.material.icons.Icons.AutoMirrored.Filled.DirectionsWalk, inks)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(TodayModel.steps(steps), style = SwType.hero, color = inks.number, maxLines = 1, modifier = Modifier.testTag("today-hero-steps"))
             if (ui.stale) {
                 Spacer(Modifier.width(8.dp))
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, contentDescription = stringResource(R.string.stale_not_read_yet),
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, contentDescription = stringResource(R.string.stale_mark),
                     tint = inks.text, modifier = Modifier.size(18.dp).testTag("stale-mark"))
             }
         }
@@ -204,18 +211,20 @@ internal fun HeartCard(
     /** The cardio load and the blood oxygen as rows of this card: while they have no card of their own on the page. */
     cardio: Boolean = true,
     oxygen: Boolean = true,
+    /** [today] is an earlier day: its resting heart rate in place of the one now, and no line of now in its chart. */
+    past: Boolean = false,
 ) {
     val c = Sw.colors.heart
     var range by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initial) }
     SwCard(Modifier.testTag("today-heart"), onClick = onOpen, reading = reading, stale = ui.stale) {
         SectionLabel(stringResource(R.string.today_heart_rate), dot = c, icon = Icons.Filled.Favorite, action = if (onOpen == null) null else { { OpenHint() } })
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth()) {
-            HeartRange.entries.forEach { r -> io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(r.label), { range = r }, selected = r == range) }
+            HeartRange.entries.forEach { r -> io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(if (past && r == HeartRange.TODAY) R.string.today_this_day else r.label), { range = r }, selected = r == range) }
         }
-        if (range == HeartRange.TODAY) HeartToday(ui, hints, onOpenSetting, historyLine, gap, gapBy, nowMs, today, now)
+        if (range == HeartRange.TODAY) HeartToday(ui, hints, onOpenSetting, historyLine, gap, gapBy, nowMs, today, now, past)
         else HeartPeriod(ui, range.period!!, today)
         // The watch's cardio load of the last days, as one row of this card.
-        if (cardio) CardioLoadRow(ui.days, today)
+        if (cardio) CardioLoadRow(io.github.excusemi.pulsesquared.ui.stats.cardioDays(ui.days, today, past), today)
         // The newest blood oxygen reading of the last 24 hours, as one row of this card.
         if (oxygen) io.github.excusemi.pulsesquared.ui.stats.BloodOxygenRow(ui.spo2, today)
     }
@@ -273,19 +282,23 @@ private fun HeartPeriod(ui: TodayUi, period: io.github.excusemi.pulsesquared.ui.
 
 @Composable
 private fun HeartToday(ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, historyLine: Boolean, gap: HrGap?, gapBy: SettingChangedBy?,
-    nowMs: Long, today: LocalDate, now: LocalDateTime) {
+    nowMs: Long, today: LocalDate, now: LocalDateTime, past: Boolean) {
         // Last night's, as the Sleep page's recovery card has it.
         val hrv = ui.lastNight?.takeIf { TodayModel.lastNightState(it, today, now) == LastNightState.READ }
             ?.let { io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.of(it)?.hrv }
         HeartNumbers({
-            Column {
+            if (past) Column {
+                Metric(ui.hrRest?.toString() ?: "--", "bpm")
+                Text(stringResource(R.string.resting_heart_rate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else Column {
                 Metric(ui.hrNow?.toString() ?: "--", "bpm")
                 // The value is the newest 2-minute slot: its age, not "now", when it is known.
                 // No value: no age line ("--" with "now" under it said nothing true).
                 val age = ui.hrNowAtMs?.let { ageMinutesText(nowMs - it) } ?: if (ui.hrNow != null) stringResource(R.string.today_now) else ""
                 if (age.isNotEmpty()) Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
             }
-        }, listOfNotNull(stringResource(R.string.today_rest) to ui.hrRest, stringResource(R.string.today_low) to ui.hrMin,
+        }, listOfNotNull((stringResource(R.string.today_rest) to ui.hrRest).takeIf { !past }, stringResource(R.string.today_low) to ui.hrMin,
             stringResource(R.string.today_high) to ui.hrMax, hrv?.let { stringResource(R.string.today_hrv) to it }))
         val hrHint = hints("heart_rate").takeIf { ui.hrNow == null && ui.slots.isEmpty() }
         if (hrHint != null) {
@@ -293,7 +306,8 @@ private fun HeartToday(ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (St
         } else {
             val day = remember(ui.slots, today, now) { HeartDay.of(ui.slots, today, now) }
             // One value is no curve: the chart shows from the next read on.
-            if (day != null && ui.slots.size >= MIN_CHART_SLOTS) HeartDayChart(day, now.hour * 60 + now.minute, ui.hrMin, ui.hrMax, hour24())
+            if (day != null && ui.slots.size >= MIN_CHART_SLOTS) androidx.compose.runtime.key(today) { HeartDayChart(day, if (past) null else now.hour * 60 + now.minute, ui.hrMin, ui.hrMax, hour24()) }
+            else if (past) EmptyLine(stringResource(R.string.today_nothing_read_for_day))
             else if (historyLine && gap == null) EmptyLine(stringResource(R.string.today_hr_history_next_read))
             if (ui.slots.size >= MIN_CHART_SLOTS || day == null) gap?.let { HrGapLine(it, gapBy) { onOpenSetting(HrSensor.SETTING_ID) } }
         }
@@ -371,6 +385,27 @@ internal fun LastWorkoutCard(ui: TodayUi, miles: Boolean, onOpen: () -> Unit) {
     }
 }
 
+/** The workouts of an earlier day, newest first; a tap opens the one. */
+@Composable
+internal fun DayWorkoutsCard(workouts: List<io.github.excusemi.pulsesquared.history.WorkoutRow>, miles: Boolean, onOpen: (io.github.excusemi.pulsesquared.history.WorkoutRow) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    SwCard(Modifier.testTag("today-workout")) {
+        SectionLabel(stringResource(R.string.today_workouts), icon = Icons.Filled.FitnessCenter)
+        if (workouts.isEmpty()) EmptyLine(stringResource(R.string.today_day_no_workout))
+        workouts.forEach { w ->
+            Column(Modifier.fillMaxWidth().clickable { onOpen(w) }.padding(vertical = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(LibraryNames.sport(w.sport, w.sportName), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Instant.ofEpochMilli(w.startMs).atZone(ZoneId.systemDefault()).let { io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, hour24(), locale) },
+                        style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(WorkoutText.line(w, miles, recentWords(), io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(), locale), style = SwType.value, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 /** "6,420 avg" ([text] with the rounded mean) over the days that have a value; "no data" when none has. */
 @Composable
 internal fun average(values: List<Float?>, @StringRes text: Int): String {
@@ -384,10 +419,10 @@ internal fun average(values: List<Float?>, @StringRes text: Int): String {
  * time in each of the watch's zones. Nothing without one.
  */
 @Composable
-internal fun BreathingCard(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate, reading: Boolean = false) {
+internal fun BreathingCard(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate, reading: Boolean = false, past: Boolean = false) {
     b ?: return
     SwCard(Modifier.testTag("today-breathing-card"), reading = reading) {
         SectionLabel(stringResource(R.string.body_breathing), dot = Sw.colors.heart, icon = Icons.Filled.Air)
-        io.github.excusemi.pulsesquared.ui.stats.BreathingRow(b, today)
+        io.github.excusemi.pulsesquared.ui.stats.BreathingRow(b, today, past)
     }
 }

@@ -45,10 +45,10 @@ class DutchScreensTest {
     }
 
     @Test fun aCategoryInDutch() {
-        val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = mapOf("hr_measurement" to "always", "phone_hr_sensor" to "always", "profile_sex" to "female")),
+        val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = mapOf("profile_sex" to "female")),
             TestCaps.H5600_PLAIN, connected = false)
         rule.setContent { PulseSquaredTheme { CategoryContent(ui) } }
-        listOf("Profiel en doelen", "Verbind het horloge om dit te wijzigen", "Hartslagsensor", "Altijd aan", "Vrouw", "Stapdoel")
+        listOf("Profiel en doelen", "CONDITIE", "Vrouw", "Stapdoel")
             .forEach { rule.onNodeWithText(it, substring = true).assertExists() }
     }
 
@@ -64,7 +64,7 @@ class DutchScreensTest {
     }
 
     @Test @Config(qualifiers = "de-w412dp-h915dp-420dpi") fun aCategoryInGerman() {
-        val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = mapOf("hr_measurement" to "always", "phone_hr_sensor" to "always", "profile_sex" to "female")),
+        val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = mapOf("profile_sex" to "female")),
             TestCaps.H5600_PLAIN, connected = false)
         rule.setContent { PulseSquaredTheme { CategoryContent(ui) } }
         listOf("Profil und Ziele", "Schrittziel", "Weiblich").forEach { rule.onNodeWithText(it, substring = true).assertExists() }

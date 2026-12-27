@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The small H5600 settings: the countdown timer on the Alarms page, the running goal and breathing length on Profile and
- * goals, the place for sunrise and sunset on Watch settings under Time and functions, the stride reset on Workouts on the watch and the
+ * goals, the place for sunrise and sunset on Watch settings under Time and widgets, the stride reset on Workouts on the watch and the
  * software versions on About this watch.
  */
 class H5600SmallSettingsScreenshotTest : ScreenshotTest() {
@@ -34,7 +34,7 @@ class H5600SmallSettingsScreenshotTest : ScreenshotTest() {
     }
 
     private val healthValues = mapOf<String, Any>(
-        "profile_height_cm" to 178, "profile_weight_kg" to 74, "profile_sex" to "male", "phone_hr_sensor" to "always",
+        "profile_height_cm" to 178, "profile_weight_kg" to 74, "profile_sex" to "male",
         "max_heart_rate" to 186, "resting_heart_rate" to 52, "vo2max" to 48, "training_background" to "regular",
         "max_heart_rate_by_you" to true, "resting_heart_rate_by_you" to false, "vo2max_by_you" to false,
         "bedtime" to "23:00", "wake_time" to "07:00", "step_goal" to 8000, "step_reminder" to true,

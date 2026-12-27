@@ -101,6 +101,11 @@ abstract class HistoryDao {
     /** Per day, the lowest, highest and mean trusted heart rate of its stored samples ([HourlyHeart.DAY_QUERY]). */
     @Query(HourlyHeart.DAY_QUERY) abstract fun hrDayRanges(): Flow<List<HrDayRange>>
 
+    /** The highest trusted heart rate of each day from [from] to [to] ([HrDayPeak.QUERY]). */
+    @Query(HrDayPeak.QUERY) abstract fun hrDayPeaks(from: String, to: String): List<HrDayPeak>
+    /** The blood oxygen readings of the days [from] to [to] (ISO dates, both included). */
+    @Query("SELECT * FROM spo2 WHERE date >= :from AND date <= :to ORDER BY time") abstract fun spo2Between(from: String, to: String): List<Spo2Row>
+
     @Query("SELECT * FROM day ORDER BY date") abstract fun allDays(): List<DayRow>
     @Query("SELECT * FROM hour ORDER BY date, hour") abstract fun allHours(): List<HourRow>
     @Query("SELECT * FROM night ORDER BY date") abstract fun allNights(): List<NightRow>

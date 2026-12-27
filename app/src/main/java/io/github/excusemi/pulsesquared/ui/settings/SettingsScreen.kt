@@ -67,7 +67,7 @@ data class SettingsLinks(
     val plugin: (String) -> Unit = {},
     /** An official JS plugin's page: its runtime's id and its own. */
     val userPlugin: (String, String) -> Unit = { _, _ -> },
-    /** Profile and goals (step goal, sleep times, heart rate sensor); null: none (a watch without health data). */
+    /** Profile and goals (body, fitness, goals); null: none (a watch without health data). */
     val profile: (() -> Unit)? = null,
 )
 

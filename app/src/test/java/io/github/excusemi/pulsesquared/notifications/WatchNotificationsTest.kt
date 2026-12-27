@@ -686,4 +686,19 @@ class WatchNotificationsTest {
         assertTrue(ResendPlan.isPhoneKey("0|com.chat|1|null|10"))
         assertFalse(ResendPlan.isPhoneKey("own:1:2"))
     }
+
+    @Test
+    fun onePostedAgainAndAgainIsNotWrittenAndNeverDropsOut() {
+        var writes = 0
+        val kv = object : KeyValueStore by mem { override fun put(key: String, value: String) { writes++; mem.put(key, value) } }
+        val list = WatchNotificationList(kv)
+        list.addLeftOut("music")
+        list.addLeftOut("chat")
+        repeat(20) { list.addLeftOut("music"); list.addLeftOut("chat") }
+        assertEquals(2, writes)
+        for (i in 1..200) { list.addLeftOut("other $i"); list.addLeftOut("music") }
+        assertTrue("music" in list.leftOut())
+        assertEquals(WatchNotificationList.LEFT_OUT_MAX, list.leftOut().size)
+        assertTrue("other 200" in list.leftOut())
+    }
 }

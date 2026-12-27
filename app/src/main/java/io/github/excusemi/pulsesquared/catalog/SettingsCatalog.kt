@@ -56,7 +56,7 @@ object SettingsCatalog {
     )
 
     val WATCH = Category(
-        "watch", "Light and time", "Light, units and time", CategoryIcon.WATCH, "accent", listOf(
+        "watch", "Watch settings", "Light, heart rate and time", CategoryIcon.WATCH, "accent", listOf(
             Section("light", "Light", listOf(
                 coded("auto_light", "Auto light", "Light on when you turn to look", Control.Switch),
                 coded("light_duration", "Light duration", "How long the light stays on", choice(listOf("Short", "Long"))),
@@ -64,6 +64,18 @@ object SettingsCatalog {
                     ClassicField.AUTO_LIGHT, "light.auto_light"),
                 classic("classic_light_duration", "Light duration", "How long the light stays on", Control.Choice(listOf("2s", "4s"), listOf("Short", "Long")),
                     ClassicField.LIGHT_DURATION, "light.duration"),
+            )),
+            // What the watch measures of you: the heart rate, whether it is worn and on which wrist.
+            Section("heart", "Heart rate", listOf(
+                // Heart rate sensor sets it: no row of its own; plugins and Home Assistant read it.
+                coded("hr_measurement", "Heart rate measurement", "When the watch measures your heart rate",
+                    Control.Choice(listOf("off", "activities", "always"), listOf("Off", "Activity & night time", "Always")), onPage = false),
+                // Sets heart rate measurement ([io.github.excusemi.pulsesquared.hrsensor.HrSensor]).
+                CatalogSetting("phone_hr_sensor", "Heart rate sensor", "When the watch measures your heart rate",
+                    Control.Choice(listOf("always", "workouts", "off"), listOf("Always on", "Activity & night time", "Off")),
+                    Source.Phone(PhoneKey.HR_SENSOR), capability = CODED_SETTINGS, driverKey = Keys.HR_MEASUREMENT.id),
+                coded("wear_detection", "Wear detection", "The back of the watch senses when you wear it", Control.Switch),
+                coded("wrist_side", "Wrist", "The wrist you wear the watch on", Control.Choice(listOf("left", "right"), listOf("Left", "Right"))),
             )),
             Section("units", "Units and format", listOf(
                 // Settings > General > Units sets it with the app's unit ([io.github.excusemi.pulsesquared.ui.settings.WatchUnits]).
@@ -115,15 +127,8 @@ object SettingsCatalog {
             Section("units", "Units on the watch", listOf(
                 coded("energy_unit", "Energy unit", "Calories on the watch", Control.Choice(listOf("kcal", "kj"), listOf("Kilocalories", "Kilojoules"))),
             ), note = "The app shows energy in the same unit."),
-            // The wrist and wear detection of the H5600 family.
-            Section("wrist", "On the wrist", listOf(
-                coded("wrist_side", "Wrist", "The wrist you wear the watch on", Control.Choice(listOf("left", "right"), listOf("Left", "Right"))),
-                coded("wear_detection", "Wear detection", "The back of the watch senses when you wear it", Control.Switch),
-            )),
-            Section("heart", "Heart rate", listOf(
-                // Heart rate sensor sets it: no row of its own; plugins and Home Assistant read it.
-                coded("hr_measurement", "Heart rate measurement", "When the watch measures your heart rate",
-                    Control.Choice(listOf("off", "activities", "always"), listOf("Off", "Activity & night time", "Always")), onPage = false),
+            // The heart rate sensor itself is on Watch settings: a link after this group ([CategoryHook.HR_SENSOR]).
+            Section("heart", "Fitness", listOf(
                 coded("max_heart_rate", "Highest heart rate", "Top of your heart rate zones", Control.Number(PhysicalSettingsCodec.MAX_HR_RANGE), "bpm"),
                 coded("resting_heart_rate", "Resting heart rate", "Bottom of your heart rate zones", Control.Number(PhysicalSettingsCodec.RESTING_HR_RANGE), "bpm"),
                 coded("vo2max", "VO2max", "Your fitness, for training status", Control.Number(PhysicalSettingsCodec.VO2MAX_RANGE)),
@@ -137,11 +142,6 @@ object SettingsCatalog {
                         "occasional" to "0 to 1 hour a week", "regular" to "1 to 3 hours a week", "frequent" to "3 to 5 hours a week",
                         "heavy" to "5 to 8 hours a week", "semi_pro" to "8 to 12 hours a week", "pro" to "12 or more hours a week",
                     ), hint = "Pick what fits your last three months.")),
-                // Sets heart rate measurement ([io.github.excusemi.pulsesquared.hrsensor.HrSensor]); last, so the routine that may set it
-                // follows it.
-                CatalogSetting("phone_hr_sensor", "Heart rate sensor", "When the watch measures your heart rate",
-                    Control.Choice(listOf("always", "workouts", "off"), listOf("Always on", "Activity & night time", "Off")),
-                    Source.Phone(PhoneKey.HR_SENSOR), capability = CODED_SETTINGS, driverKey = Keys.HR_MEASUREMENT.id),
             )),
             Section("sleep", "Sleep", listOf(
                 // On the Sleep page's "Sleep recording hours" card with the night's hours (the automatic hours set all

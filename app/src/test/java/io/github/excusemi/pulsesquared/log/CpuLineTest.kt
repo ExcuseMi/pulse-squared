@@ -89,4 +89,15 @@ class CpuLineTest {
         assertFalse(CpuLine.due(69 * min, 10 * min, first = false))
         assertTrue(CpuLine.due(70 * min, 10 * min, first = false))
     }
+
+    @Test fun endedThreadsAreNamedByWhatWasSeenOfThem() {
+        val before = Sample(0, 1_000, listOf(Task(7, 50, "DefaultDispatch", 1_000)), settings = mapOf("facts" to 4, "email" to 2))
+        val now = Sample(60 * min, 31_000, listOf(Task(7, 99, "DefaultDispatch", 2_000)), 0, 9, mapOf("facts" to 9, "email" to 2, "watch face" to 4))
+        val seen = listOf(
+            // Its time before the last line was told then; the thread that has its id now is another.
+            Task(7, 50, "DefaultDispatch", 11_000), Task(7, 99, "DefaultDispatch", 1_500), Task(8, 60, "OkHttp TaskRunn", 3_000), Task(9, 61, "annas.server", 4_000),
+        )
+        assertEquals("Processor time: 30.0 s in the last 60 min (coroutines 2.0 s, ended threads 28.0 s (coroutines 10.0 s, network 3.0 s))" +
+            "; event history written 0 times, settings 9 times (facts 5, watch face 4)", CpuLine.line(before, now, 1, seen))
+    }
 }

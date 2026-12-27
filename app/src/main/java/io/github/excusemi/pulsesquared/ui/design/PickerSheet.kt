@@ -131,6 +131,8 @@ fun PickerList(
     footer: (@Composable () -> Unit)? = null,
     /** Drawn after the groups, with what is searched (the new routine's other kind, after the starts). */
     afterGroups: (@Composable (query: String) -> Unit)? = null,
+    /** False: no search field (a list with nothing in it). */
+    searchable: Boolean = true,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val shown = Picker.search(items, query)
@@ -142,7 +144,7 @@ fun PickerList(
         .padding(bottom = if (footer == null) 24.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(Space.row)) {
         header?.invoke()
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(tags.search), singleLine = true,
+        if (searchable) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(tags.search), singleLine = true,
             placeholder = { Text(searchHint) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
         belowSearch?.invoke()

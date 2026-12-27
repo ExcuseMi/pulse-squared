@@ -49,6 +49,7 @@ internal object BackupInventory {
         Store("prefs/platform_sensing/", "the areas the platform watches (foss build)"),
         Store("locked-prefs/wake_up_boot/", "the next alarm's copy for a locked phone after a restart"),
 
+        Store("files/transfer.marker", "tells the next phone that a copy came straight from this one"),
         Store("files/routines.json", "the routines"),
         Store("files/plugin_storage/", "the JS plugins' stores, one file per plugin, per watch and shared"),
         Store("files/plugin_ui/", "the blocks JS plugins show", scanned = false),

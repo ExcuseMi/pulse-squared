@@ -22,6 +22,7 @@ import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.design.SectionLabel
 import io.github.excusemi.pulsesquared.ui.design.SwCard
+import io.github.excusemi.pulsesquared.ui.design.cardCornerRoom
 import io.github.excusemi.pulsesquared.ui.health.history.ChartAxes
 import io.github.excusemi.pulsesquared.ui.health.history.ChartKind
 import io.github.excusemi.pulsesquared.ui.health.history.ChartLabels
@@ -49,10 +50,10 @@ data class HrvTrend(val end: LocalDate, val values: List<Float?>, val average: I
 /**
  * The heart rate variability per night as a line, only the nights that have one, over the person's normal range as a
  * band, with the last 7 nights' status above; too few nights: how many more, and no band. Nothing when no night of the
- * period has one.
+ * period has one. [status]: the line on the last 7 nights, not for an earlier day.
  */
 @Composable
-fun HrvTrendCard(nights: List<NightRow>, today: LocalDate, days: Int, onOpen: (() -> Unit)? = null) {
+fun HrvTrendCard(nights: List<NightRow>, today: LocalDate, days: Int, status: Boolean = true, onOpen: (() -> Unit)? = null) {
     val t = HrvTrend.of(nights, today, days) ?: return
     val locale = LocalConfiguration.current.locales[0]
     val grid = MaterialTheme.colorScheme.outline
@@ -69,15 +70,15 @@ fun HrvTrendCard(nights: List<NightRow>, today: LocalDate, days: Int, onOpen: ((
     }
     val bandText = ready?.let { stringResource(R.string.sleep_hrv_band_line, Math.round(it.low).toString(), Math.round(it.high).toString()) }
     SwCard(Modifier.testTag("sleep-hrv-trend"), onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(stringResource(R.string.sleep_hrv_per_night), Modifier.weight(1f), dot = Sw.colors.sleep)
+        Row(Modifier.cardCornerRoom(), verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel(stringResource(R.string.sleep_hrv_per_night), Modifier.weight(1f), dot = Sw.colors.sleep, ends = false)
             Text(avgText, style = SwType.small, color = ink)
         }
-        Text(statusText, Modifier.testTag("sleep-hrv-status"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        if (status) Text(statusText, Modifier.testTag("sleep-hrv-status"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         HistoryChart(
             listOf(ChartSeries(t.values, Sw.colors.sleep)), ChartKind.LINES,
             ChartAxes("ms", ChartLabels.days(t.end, days, locale)),
-            Modifier.testTag("sleep-hrv-chart").semantics { contentDescription = listOfNotNull(avgText, statusText, bandText).joinToString(", ") },
+            Modifier.testTag("sleep-hrv-chart").semantics { contentDescription = listOfNotNull(avgText, statusText.takeIf { status }, bandText).joinToString(", ") },
             grid = grid, gapColor = grid, height = 130.dp,
             rangeBand = ready?.let { ChartRangeBand(it.low, it.high, Sw.colors.sleep.copy(alpha = 0.18f)) },
         )

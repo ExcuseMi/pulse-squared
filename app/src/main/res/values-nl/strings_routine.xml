@@ -144,7 +144,7 @@
     <string name="rt_p_places">Plaatsen</string>
     <string name="rt_p_apps">Apps</string>
     <string name="rt_p_who">Wie</string>
-    <string name="rt_p_topics">Onderwerpen</string>
+    <string name="rt_p_topics">Topics</string>
     <string name="rt_p_priority">Prioriteit</string>
     <string name="rt_p_priority_any">elke prioriteit</string>
     <string name="rt_p_priority_high">hoog of dringend</string>
@@ -171,7 +171,7 @@
     <string name="rt_v_app">App</string>
     <string name="rt_v_caller">Beller</string>
     <string name="rt_v_text">Tekst</string>
-    <string name="rt_v_topic">Onderwerp</string>
+    <string name="rt_v_topic">Topic</string>
     <string name="rt_v_place">Plaats</string>
     <string name="rt_v_bpm">Hartslag</string>
     <string name="rt_v_usual">Gewoonlijk</string>

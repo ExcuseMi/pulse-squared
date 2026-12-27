@@ -101,7 +101,7 @@ fun DayStepsChart(t: DayTimeline, usual: List<Float?>?, hour24: Boolean, onOpenS
         HourBarsPlot(t.hours.map { it.steps }, t.nowMin, Sw.colors.steps, usualSteps, selected, { selected = it }, hour24,
             Modifier.fillMaxWidth().testTag("today-steps-chart").semantics { contentDescription = description })
         if (t.reminders.isNotEmpty()) Text(
-            stringResource(R.string.today_dayline_reminders_today, t.reminders.size), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(if (t.nowMin == null) R.string.today_dayline_reminders_day else R.string.today_dayline_reminders_today, t.reminders.size), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = (if (onOpenSetting != null) Modifier.clickable { onOpenSetting("step_reminder") } else Modifier)
                 .padding(top = 8.dp, bottom = 2.dp).testTag("today-steps-reminders"),
         )

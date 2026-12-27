@@ -8,14 +8,13 @@ import org.junit.Test
 
 /** Where a dragged card lands, by the place of the finger over the rows (300 wide, 100 high, 10 between them). */
 class DropTargetTest {
-    private val most: (String) -> Int = { if (it == "wide") 1 else if (it == "plugin") 2 else 3 }
     private fun boxes(vararg rows: List<String>) = rows.mapIndexed { i, ids ->
         val top = i * 110f
         val w = 300f / ids.size
         RowBox(ids, Rect(0f, top, 300f, top + 100f), ids.indices.map { Rect(it * w, top, (it + 1) * w, top + 100f) })
     }
     private val rows = boxes(listOf("a", "b"), listOf("c"), listOf("d", "e", "f"), listOf("wide"))
-    private fun at(id: String, x: Float, y: Float, previous: Drop? = null, held: Boolean = false) = DropTarget.of(rows, id, Offset(x, y), previous, held, hold = 8f, edgeMax = 36f, most = most)
+    private fun at(id: String, x: Float, y: Float, previous: Drop? = null, held: Boolean = false) = DropTarget.of(rows, id, Offset(x, y), previous, held, hold = 8f, edgeMax = 36f)
 
     @Test fun nearARowsEdgeIsBetweenTheRows() {
         assertEquals(Drop.Between("a"), at("c", 150f, -20f))
@@ -49,11 +48,14 @@ class DropTargetTest {
         assertEquals(Drop.Between("wide"), at("c", 150f, 318f))
     }
 
-    @Test fun aCardThatNeedsTheWidthOnlyGoesBetween() {
-        assertEquals(Drop.Between("c"), at("wide", 150f, 150f))
-        assertEquals(Drop.Between("d"), at("wide", 150f, 170f))
-        assertEquals(Drop.Between("wide"), at("a", 150f, 370f))
-        assertEquals(Drop.Between(null), at("a", 150f, 390f))
+    @Test fun whereItWouldHaveItsTwinsSizeIsNoPlaceToDrop() {
+        val rows = boxes(listOf("a", "b"), listOf("n"), listOf("d", "e", "n#2"), listOf("c"))
+        fun at(id: String, x: Float, y: Float) = DropTarget.of(rows, id, Offset(x, y), null, held = false, hold = 8f, edgeMax = 36f)
+        assertNull("large is taken", at("n#2", 150f, 205f))
+        assertEquals("half is free", Drop.Beside("c", after = false), at("n#2", 50f, 380f))
+        assertNull("small is taken", at("n", 290f, 50f))
+        assertEquals("large to large", Drop.Between("a"), at("n", 150f, 5f))
+        assertNull("beside its twin both are half", at("n#2", 50f, 160f))
     }
 
     @Test fun theMarkerHoldsUntilTheFingerIsClearlyPastTheEdge() {
@@ -68,7 +70,7 @@ class DropTargetTest {
     }
 
     @Test fun inARowWhoseCardsLieUnderEachOtherTheHeightDecides() {
-        fun at(rows: List<RowBox>, id: String, x: Float, y: Float) = DropTarget.of(rows, id, Offset(x, y), null, held = false, hold = 8f, edgeMax = 36f, most = most)
+        fun at(rows: List<RowBox>, id: String, x: Float, y: Float) = DropTarget.of(rows, id, Offset(x, y), null, held = false, hold = 8f, edgeMax = 36f)
         // "a" and "b" under each other, each the whole width; "c" above them.
         val row = RowBox(listOf("a", "b"), Rect(0f, 110f, 300f, 310f), listOf(Rect(0f, 110f, 300f, 205f), Rect(0f, 215f, 300f, 310f)))
         val rows = listOf(RowBox(listOf("c"), Rect(0f, 0f, 300f, 100f), listOf(Rect(0f, 0f, 300f, 100f))), row)

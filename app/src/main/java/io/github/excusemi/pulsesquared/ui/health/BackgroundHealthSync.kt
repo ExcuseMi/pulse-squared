@@ -54,7 +54,8 @@ class BackgroundHealthSync @Inject constructor(
             set(v) = watches.put(key, KEY_OK, v.toString())
         override var lastFailureMs: Long
             get() = watches.get(key, KEY_FAIL)?.value?.toLongOrNull() ?: 0L
-            set(v) = watches.put(key, KEY_FAIL, v.toString())
+            // Every good read says 0 again: written only when that is new.
+            set(v) { if (v != lastFailureMs) watches.put(key, KEY_FAIL, v.toString()) }
     }
 
     private fun schedulerOf(key: String) = HealthReadScheduler(

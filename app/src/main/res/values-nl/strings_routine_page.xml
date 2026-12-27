@@ -106,9 +106,12 @@
     <string name="rp_fix_edit">Aanpassen</string>
     <string name="rp_add_place">Nieuwe plaats toevoegen</string>
     <string name="rp_add_calendar">Agenda toevoegen</string>
-    <string name="rp_no_calendars">Nog geen agenda\'s</string>
-    <string name="rp_no_places">Nog geen plaatsen</string>
-    <string name="rp_add_new">Nieuwe toevoegen</string>
+    <string name="rp_no_calendars">Nog geen agenda\'s.</string>
+    <string name="rp_no_places">Nog geen plaatsen.</string>
+    <string name="rp_no_topics">Nog geen topics.</string>
+    <string name="rp_no_accounts">Nog geen e-mailaccounts.</string>
+    <string name="rp_none_how">Tik eerst op \"%1$s\".</string>
+    <string name="rp_none_yet">Nog niets om te kiezen.</string>
     <string name="rp_fix_pick">Kies</string>
     <string name="rp_fix_turn_on">Aanzetten</string>
     <string name="rp_fix_plugins">Plug-ins</string>
@@ -194,7 +197,7 @@
     <string name="rt_sg_battery_title">Horlogebatterij bijna leeg</string>
     <string name="rt_sg_battery_text">Laad op: bij Laag geen verbinding</string>
     <string name="rt_sg_ntfy">ntfy-berichten</string>
-    <string name="rt_sg_ntfy_about">Berichten van de onderwerpen die je kiest, niet terwijl je slaapt</string>
+    <string name="rt_sg_ntfy_about">Berichten van de topics die je kiest, niet terwijl je slaapt</string>
     <string name="rt_sg_ntfy_urgent">Dringende ntfy-berichten</string>
     <string name="rt_sg_ntfy_urgent_about">Dringende berichten, ook \'s nachts, met het dringende patroon</string>
     <string name="rt_sg_email">Nieuwe e-mail</string>

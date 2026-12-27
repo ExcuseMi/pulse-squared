@@ -100,6 +100,17 @@ class FullBackupTest {
         assertFalse(content.manifest.full)
     }
 
+    @Test fun aNormalBackupNamesTheAccountsPasswordsItLeavesOutNeverTheirValues() {
+        val left = AppDataTransfer.secretPrefsLeftOut(mapOf(
+            "message_secrets" to mapOf("talk.server" to "https://talk.example.org", "talk.user" to "someone", "talk.password" to "hunter2", "telegram.token" to ""),
+            "ntfy_secrets" to mapOf("ntfy.secret.a1.token" to "tk_1", "ntfy.secret.b2.token" to "tk_2"),
+            "email_secrets" to mapOf("email.secret.m1.password" to "hunter3"),
+            "other" to mapOf("some.password" to "hunter4"),
+        ))
+        assertEquals(setOf("message_secrets: talk.password", "ntfy_secrets: token", "email_secrets: password"), left.toSet())
+        assertEquals(3, left.size)
+    }
+
     @Test fun aPlainFileThatSaysFullIsStillANormalBackup() {
         val crafted = AppDataTransfer.collect(full = true, kv = phone(), historyOf = { error("no history") }, app = "0.1.99", now = 1L)
         val bytes = ByteArrayOutputStream().also { AppDataArchive.write(it, crafted) }.toByteArray()

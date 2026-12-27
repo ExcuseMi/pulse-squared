@@ -160,7 +160,7 @@ class GShockApplication : Application() {
         // The last sync of each watch outlives the process: the pages of a watch that comes now and then show it.
         io.github.excusemi.pulsesquared.sync.SyncVisits.kept = io.github.excusemi.pulsesquared.watchkept.KeptSyncs(
             io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(applicationContext))
-        // Restored by Android (backup, a new phone): the secrets and this phone's ids are dropped before anything reads them.
+        // Restored by Android (backup, a new phone): this phone's ids, and the secrets unless it was a direct copy, are dropped before anything reads them.
         val restored = io.github.excusemi.pulsesquared.backup.RestoreCleanup.runAtStart(applicationContext,
             io.github.excusemi.pulsesquared.backup.RestoreCleanup.updated(applicationContext))
         // The H5600 battery kept by versions that read it one step too high, once, before anything shows or adds a reading.
@@ -307,6 +307,8 @@ class GShockApplication : Application() {
         }
         // The watch's battery from each 0x28 too: its history, the daily summaries and the trigger "Watch battery low".
         io.github.excusemi.pulsesquared.battery.WatchBattery.install(this)
+        // The home screen widget, when one is placed: from what is stored only.
+        io.github.excusemi.pulsesquared.widget.HomeWidget.install(this)
         // The watch's temperature from each 0x28, kept per watch for the Battery page.
         io.github.excusemi.pulsesquared.battery.WatchTemperature.install(this)
         // Phone events (App settings > Phone events): each source off until turned on.

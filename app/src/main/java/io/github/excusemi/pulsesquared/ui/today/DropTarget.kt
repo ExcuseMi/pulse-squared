@@ -3,8 +3,8 @@ package io.github.excusemi.pulsesquared.ui.today
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 
-/** One row of Today as it lies on the page: its cards, its place, and each card's place. [stacks]: with the lifted card its cards would lie under each other (a large font). */
-data class RowBox(val ids: List<String>, val rect: Rect, val cards: List<Rect>, val stacks: Boolean = false) {
+/** One row of Today as it lies on the page: its cards, its place, and each card's place. [stacks]: with the lifted card its cards would lie under each other (a large font). [handle]: the strip that moves the whole row, while Today is edited; [grip]: the part of it that does so without a hold. */
+data class RowBox(val ids: List<String>, val rect: Rect, val cards: List<Rect>, val stacks: Boolean = false, val handle: Rect? = null, val grip: Rect? = null) {
     /** Whether [at] is past the middle of card [i], in reading order: beside it where cards lie side by side, under it where it fills a line. */
     fun past(i: Int, at: Offset): Boolean {
         val r = cards[i]
@@ -24,14 +24,17 @@ object DropTarget {
      * finger is [hold] px past its edge, so the marker does not flicker. [edgeMax]: the most px of a tall row's edge that
      * mean "between".
      */
-    fun of(rows: List<RowBox>, id: String, at: Offset, previous: Drop?, held: Boolean, hold: Float, edgeMax: Float, most: (String) -> Int): Drop? {
-        val now = raw(rows, id, at, edgeMax, most)
+    fun of(rows: List<RowBox>, id: String, at: Offset, previous: Drop?, held: Boolean, hold: Float, edgeMax: Float): Drop? {
+        val now = raw(rows, id, at, edgeMax)
         if (!held || now == previous) return now
         val near = listOf(Offset(hold, 0f), Offset(-hold, 0f), Offset(0f, hold), Offset(0f, -hold))
-        return if (near.any { raw(rows, id, at + it, edgeMax, most) == previous }) previous else now
+        return if (near.any { raw(rows, id, at + it, edgeMax) == previous }) previous else now
     }
 
-    private fun raw(rows: List<RowBox>, id: String, at: Offset, edgeMax: Float, most: (String) -> Int): Drop? {
+    /** The place under the finger; null also where the card may not be ([TodayCards.can]): such a place has no marker. */
+    private fun raw(rows: List<RowBox>, id: String, at: Offset, edgeMax: Float): Drop? = place(rows, id, at, edgeMax)?.takeIf { TodayCards.can(rows.map { it.ids }, id, it) }
+
+    private fun place(rows: List<RowBox>, id: String, at: Offset, edgeMax: Float): Drop? {
         val from = rows.indexOfFirst { id in it.ids }
         if (from < 0) return null
         val alone = rows[from].ids.size == 1
@@ -50,7 +53,7 @@ object DropTarget {
         if (at.y > row.rect.bottom - edge) return between(i + 1)
         val others = row.ids - id
         if (others.isEmpty()) return null
-        if (TodayCards.fits(others + id, most)) {
+        if (others.size < TodayCards.ROW) {
             val cell = others.count { row.past(row.ids.indexOf(it), at) }
             return when {
                 i == from && cell == row.ids.indexOf(id) -> null
@@ -61,8 +64,7 @@ object DropTarget {
         // No room in it: the card under the finger changes places with this one, else above or below the row.
         if (row.ids.size > 1) {
             val with = row.ids.getOrNull(row.cards.indexOfFirst { it.contains(at) })
-            fun swapped(r: List<String>) = r.map { if (it == id) with!! else if (it == with) id else it }
-            if (with != null && TodayCards.fits(swapped(row.ids), most) && TodayCards.fits(swapped(rows[from].ids), most)) return Drop.Swap(with)
+            if (with != null) return Drop.Swap(with)
         }
         return between(if (at.y < row.rect.center.y) i else i + 1)
     }

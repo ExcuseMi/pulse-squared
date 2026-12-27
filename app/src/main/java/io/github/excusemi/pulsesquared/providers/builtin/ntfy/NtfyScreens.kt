@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The Sources page's "Add subscription" key: not a source, the add page. */
+/** The key of the page that adds topics: not a source. */
 val NTFY_ADD_KEY = SourceKeys.of(NtfySupplier.ID, "+add")
 
 /** How a subscription signs in: the choice's position. */

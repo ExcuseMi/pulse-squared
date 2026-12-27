@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ntfy_add">Abonnement toevoegen</string>
+    <string name="ntfy_add">Topic toevoegen</string>
     <string name="ntfy_server">Server</string>
     <string name="ntfy_server_invalid">Een https-adres zoals https://ntfy.sh</string>
     <string name="ntfy_signin">Aanmelden</string>
@@ -13,7 +13,7 @@
     <string name="ntfy_secret_set">Ingesteld</string>
     <string name="ntfy_find">Mijn topics zoeken</string>
     <string name="ntfy_topics">Topics</string>
-    <string name="ntfy_topics_note">Elk topic dat je kiest is een eigen melding, met eigen voorwaarden en waar ze verschijnt.</string>
+    <string name="ntfy_topics_note">Elk topic dat je kiest, kan eigen routines starten.</string>
     <string name="ntfy_topics_found">Van je account op deze server: de topics waarop je in ntfy geabonneerd bent en de topics die je gereserveerd hebt.</string>
     <string name="ntfy_topics_none">Je account heeft nog geen topics op deze server: typ er hieronder een.</string>
     <string name="ntfy_topics_unavailable">Deze server geeft geen lijst met topics (niet aangemeld, of een oudere server): typ het topic.</string>
@@ -26,7 +26,7 @@
     <string name="ntfy_instant_sub">Luistert doorlopend zolang de app de verbinding met het horloge vasthoudt; anders elke 15 minuten</string>
     <string name="ntfy_save">Toevoegen</string>
     <string name="ntfy_http_blocked">Deze server gebruikt http, wat Android blokkeert. Verwijder hem en voeg hem opnieuw toe met https.</string>
-    <string name="ntfy_secrets_note">Tokens en wachtwoorden blijven op deze telefoon: niet in back-ups, exports of logs.</string>
+    <string name="ntfy_secrets_note">Tokens en wachtwoorden zitten niet in de cloudback-up van Android, een gewone back-up, exports of logs. Een volledige back-up en een directe kopie naar een nieuwe telefoon nemen ze wel mee.</string>
     <string name="ntfy_remove">Abonnement verwijderen</string>
     <string name="ntfy_remove_q">Dit abonnement verwijderen? De aanmelding wordt van deze telefoon gewist.</string>
     <string name="ntfy_remove_ok">Verwijderen</string>

@@ -21,15 +21,24 @@ object StaleDataCleanup {
         runCatching { associations(context.applicationContext) }.getOrDefault(emptyList())
             .filter { it.isNotBlank() }.distinctBy { it.uppercase() }.map { it.uppercase() }
 
+    /**
+     * The watches whose data and list entry stay: the linked ones and the restored ones that wait to be paired. Without
+     * any watch linked none, as before.
+     */
+    private fun current(app: Context, kv: KeyValueStore): List<String> = linked(app).let { l ->
+        if (l.isEmpty()) l else (l + DeviceAddressList.parse(kv.get(DeviceAddressList.KEY)).filter { RestoredWatches.isRestored(kv, it) }).distinct()
+    }
+
     fun scan(context: Context): List<StaleData.Item> {
         val app = context.applicationContext
         val prefs = io.github.excusemi.pulsesquared.backup.AppDataTransfer.EXPORT_PREFS.keys.associateWith { name ->
             runCatching { app.getSharedPreferences(name, Context.MODE_PRIVATE).all.keys.toSet() }.getOrDefault(emptySet())
         }
         val plugins = PLUGIN_DIRS.flatMap { d -> File(app.filesDir, d).listFiles().orEmpty().filter { it.isFile }.map { "$d/${it.name}" } }
+        val kv = AppStores.LocalKeyValueStore(app)
         return StaleData.find(StaleData.Input(
-            kv = AppStores.LocalKeyValueStore(app),
-            linked = linked(app),
+            kv = kv,
+            linked = current(app, kv),
             databases = app.databaseList().toList(),
             history = { HistoryDb.snapshotOf(app, it) },
             prefs = prefs,
@@ -64,8 +73,8 @@ object StaleDataCleanup {
 
         val list = todo.filter { it.category == StaleData.Category.ADDRESS_LIST }
         if (list.isNotEmpty()) {
-            val linkedNow = linked(app)
-            val next = DeviceAddressList.parse(kv.get(DeviceAddressList.KEY)).filter { a -> linkedNow.any { DeviceAddressList.same(it, a) } }
+            val stay = current(app, kv)
+            val next = DeviceAddressList.parse(kv.get(DeviceAddressList.KEY)).filter { a -> stay.any { DeviceAddressList.same(it, a) } }
             runCatching { kv.put(DeviceAddressList.KEY, DeviceAddressList.join(next)) }
                 .onSuccess { done(StaleData.Category.ADDRESS_LIST, list.size) }.onFailure { e -> list.forEach { kept += it to "not written: ${e.javaClass.simpleName}" } }
         }

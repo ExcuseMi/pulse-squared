@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
@@ -65,21 +67,7 @@ fun RecoveryRing(step: Int, size: Dp, modifier: Modifier = Modifier, word: Strin
     val description = stringResource(R.string.recovery_step, step + 1, RecoverySteps.COUNT)
     val width = size * if (word == null) 0.2f else 0.11f
     Box(modifier.size(size).testTag("recovery-ring").semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = width.toPx()
-            val at = Offset(stroke / 2, stroke / 2)
-            val arc = Size(this.size.width - stroke, this.size.height - stroke)
-            // The gap as an angle, the same width at every size.
-            val gap = Math.toDegrees((this.size.width * 0.03f / (arc.width / 2)).toDouble()).toFloat()
-            val reached = 360f * (step + 1) / RecoverySteps.COUNT
-            repeat(4) { q ->
-                val from = q * 90f + gap / 2
-                val to = (q + 1) * 90f - gap / 2
-                drawArc(rest, from - 90f, to - from, false, at, arc, style = Stroke(stroke))
-                val end = minOf(to, reached)
-                if (end > from) drawArc(color, from - 90f, end - from, false, at, arc, style = Stroke(stroke))
-            }
-        }
+        Canvas(Modifier.fillMaxSize()) { recoveryRing(step, color, rest, width.toPx()) }
         if (word != null) {
             val lines = word.trim().split(' ')
             BasicText(
@@ -89,5 +77,21 @@ fun RecoveryRing(step: Int, size: Dp, modifier: Modifier = Modifier, word: Strin
                 autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 9.dp.toSp() }, maxFontSize = with(LocalDensity.current) { 24.dp.toSp() }, stepSize = 0.5.sp),
             )
         }
+    }
+}
+
+/** The ring of [RecoveryRing] over the whole (square) drawing, [stroke] wide: the part reached in [color], what is left in [rest]. */
+internal fun DrawScope.recoveryRing(step: Int, color: Color, rest: Color, stroke: Float) {
+    val at = Offset(stroke / 2, stroke / 2)
+    val arc = Size(this.size.width - stroke, this.size.height - stroke)
+    // The gap as an angle, the same width at every size.
+    val gap = Math.toDegrees((this.size.width * 0.03f / (arc.width / 2)).toDouble()).toFloat()
+    val reached = 360f * (step + 1) / RecoverySteps.COUNT
+    repeat(4) { q ->
+        val from = q * 90f + gap / 2
+        val to = (q + 1) * 90f - gap / 2
+        drawArc(rest, from - 90f, to - from, false, at, arc, style = Stroke(stroke))
+        val end = minOf(to, reached)
+        if (end > from) drawArc(color, from - 90f, end - from, false, at, arc, style = Stroke(stroke))
     }
 }

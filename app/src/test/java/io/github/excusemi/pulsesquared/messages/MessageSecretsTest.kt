@@ -35,7 +35,9 @@ class MessageSecretsTest {
         ZipFile(file).use { z ->
             z.entries().asSequence().forEach { e ->
                 val text = z.getInputStream(e).readBytes().toString(Charsets.UTF_8)
-                assertFalse(e.name, text.contains("AAH-secret") || text.contains("abcde-fghij") || text.contains(MessagesRunner.SECRETS))
+                assertFalse(e.name, text.contains("AAH-secret") || text.contains("abcde-fghij"))
+                // Only the manifest names the file, in its list of what was left out (to enter again after a restore).
+                if (e.name != "manifest.json") assertFalse(e.name, text.contains(MessagesRunner.SECRETS))
             }
         }
         store.set(MessagesStore.TELEGRAM_TOKEN, " ")
@@ -45,7 +47,7 @@ class MessageSecretsTest {
     @Test fun backupsLeaveTheFileOut() {
         for (f in listOf("src/main/res/xml/backup_rules.xml", "src/main/res/xml/data_extraction_rules.xml")) {
             val xml = File(f).readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
-            assertEquals(f, if (f.endsWith("backup_rules.xml")) 1 else 2,
+            assertEquals("$f: the cloud section only (AndroidBackupRulesTest)", 1,
                 Regex("""<exclude domain="sharedpref" path="${MessagesRunner.SECRETS}.xml"/>""").findAll(xml).count())
         }
     }

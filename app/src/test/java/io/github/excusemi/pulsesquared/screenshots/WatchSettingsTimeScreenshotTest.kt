@@ -35,7 +35,7 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /**
- * Watch settings > Time and functions with World time and the sunrise and sunset place: what is sent,
+ * Watch settings > Time and widgets with World time and the sunrise and sunset place: what is sent,
  * with its not-checked note, on a GBX-H5600 also what to choose on the watch.
  */
 class WatchSettingsTimeScreenshotTest : ScreenshotTest() {
@@ -138,7 +138,8 @@ class WatchSettingsTimeScreenshotTest : ScreenshotTest() {
                 time = time, worldTime = "", hasWorldTime = true, almanac = AlmanacRow.PHONE_OR_TIDE, almanacUi = AlmanacUi(phone))
         }
         composeRule.onNodeWithTag(WORLD_TIME_ROW_TAG).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.worldtime_empty)).assertIsDisplayed()
+        composeRule.onNode(androidx.compose.ui.test.hasText(str(R.string.worldtime_empty)) and
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(WORLD_TIME_ROW_TAG)), useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag(WORLD_TIME_ROW_TAG).performClick()
         assertEquals(listOf("world"), opened)
     }

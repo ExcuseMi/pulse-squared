@@ -159,6 +159,7 @@ class BackupCompletenessTest {
         s.putAll(mapOf(
             "DeviceAddresses" to address, "DeviceName_$address" to "CASIO GBX-H5600", "WatchAlias_$address" to "Orange",
             "watch.id.AABBCCDD063D" to watch, "LastDeviceName" to "CASIO GBX-H5600", "units_miles" to "false",
+            io.github.excusemi.pulsesquared.ui.today.TimelineFilter.KEY to "SLEEP=1,HEART=0,PLACES=1",
             "plugin.home_assistant_mqtt.ha.url" to "http://homeassistant.local:8123",
             "plugin.home_assistant_mqtt.ha.token" to jwt,
             "plugin.home_assistant_mqtt.broker.password" to "hunter2",
@@ -240,6 +241,7 @@ class BackupCompletenessTest {
         file(app.filesDir, "plugin_ui/hello.json", "{}")
         file(app.filesDir, "plugin_catalog/official.json", "{}")
         file(app.filesDir, "plugin_calendars/js_hello.shifts.json", """{"name":"Shifts","events":[]}""")
+        file(app.filesDir, "transfer.marker", "1")
         file(app.filesDir, "crash/lines.txt", "a crash")
         file(app.filesDir, "routines.json", """{"v":1,"routines":[{"id":"r1","on":false,"watch":"all","trigger":{"key":"app:watch/button"},"steps":[]}]}""")
         file(app.filesDir, "events/events.jsonl", "{}")

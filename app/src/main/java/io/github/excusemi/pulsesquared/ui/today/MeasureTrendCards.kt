@@ -59,7 +59,7 @@ object TrendCardIds {
 /**
  * The [n] values of [m] up to [today] (a per-night measure: up to the last night's evening), oldest first. [averaged]:
  * the values the average is of, for a day counter ([Measure.counter]) the [n] full days before today, as "Last 7 days"
- * has it: today's counters are still running. Its bar stays in the chart.
+ * has it: today's counters are still running. Its bar stays in the chart. [past]: [today] is an earlier day, over, so it counts.
  */
 internal data class MeasureTrend(val end: LocalDate, val values: List<Float?>, val averaged: List<Float?> = values) {
     val average: Float? get() = averaged.filterNotNull().takeIf { it.isNotEmpty() }?.average()?.toFloat()
@@ -68,11 +68,11 @@ internal data class MeasureTrend(val end: LocalDate, val values: List<Float?>, v
     val todayOnly: Float? get() = if (average == null) values.lastOrNull() else null
 
     companion object {
-        fun of(m: Measure, days: List<DayRow>, nights: List<NightRow>, today: LocalDate, n: Int, units: io.github.excusemi.pulsesquared.ui.detail.DisplayUnits): MeasureTrend {
+        fun of(m: Measure, days: List<DayRow>, nights: List<NightRow>, today: LocalDate, n: Int, units: io.github.excusemi.pulsesquared.ui.detail.DisplayUnits, past: Boolean = false): MeasureTrend {
             val end = if (m.nightly) NightEvening.last(nights, today) else today
             val p = DetailPeriod(DetailRange.CUSTOM, end.minusDays(n - 1L), end)
             val values = DetailModel.values(m, days, nights, p, units).map { it.value }
-            if (!m.counter) return MeasureTrend(end, values)
+            if (!m.counter || past) return MeasureTrend(end, values)
             return MeasureTrend(end, values, DetailModel.values(m, days, nights, DetailModel.fullDays(n, today), units).map { it.value })
         }
     }
@@ -88,10 +88,11 @@ fun MeasureTrendCard(
     m: Measure, days: List<DayRow>, nights: List<NightRow>, today: LocalDate, n: Int, id: String,
     onOpen: (() -> Unit)? = null,
     header: (@Composable ColumnScope.() -> Unit)? = null,
+    past: Boolean = false,
     below: @Composable ColumnScope.() -> Unit = {},
 ) {
     val units = displayUnits()
-    val t = MeasureTrend.of(m, days, nights, today, n, units)
+    val t = MeasureTrend.of(m, days, nights, today, n, units, past)
     if (!t.hasValue) return
     val locale = LocalConfiguration.current.locales[0]
     val grid = MaterialTheme.colorScheme.outline
@@ -102,7 +103,7 @@ fun MeasureTrendCard(
     SwCard(Modifier.testTag(id), onClick = onOpen) {
         header?.invoke(this)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(title, Modifier.weight(1f), dot = m.color())
+            SectionLabel(title, Modifier.weight(1f), dot = m.color(), ends = false)
             Text(headText ?: stringResource(R.string.today_no_data), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onOpen != null) OpenHint()
         }
@@ -125,18 +126,18 @@ enum class EnergyView { PER_DAY, TODAY }
  * choice between that and today hour by hour ([DayEnergyChart]).
  */
 @Composable
-fun EnergyTrendCard(days: List<DayRow>, today: LocalDate, n: Int, day: DayTimeline? = null, initial: EnergyView = EnergyView.PER_DAY, below: @Composable ColumnScope.() -> Unit = {}, onOpen: (() -> Unit)? = null) {
+fun EnergyTrendCard(days: List<DayRow>, today: LocalDate, n: Int, day: DayTimeline? = null, initial: EnergyView = EnergyView.PER_DAY, past: Boolean = false, below: @Composable ColumnScope.() -> Unit = {}, onOpen: (() -> Unit)? = null) {
     val hasHours = day?.hasKcal == true
     var chosen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initial) }
     val shown = if (hasHours) chosen else EnergyView.PER_DAY
     val choice: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.fillMaxWidth().testTag("${TrendCardIds.ENERGY}-choice"), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
             io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(R.string.trend_per_day), { chosen = EnergyView.PER_DAY }, selected = shown == EnergyView.PER_DAY)
-            io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(R.string.trend_today), { chosen = EnergyView.TODAY }, selected = shown == EnergyView.TODAY)
+            io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(if (past) R.string.today_this_day else R.string.trend_today), { chosen = EnergyView.TODAY }, selected = shown == EnergyView.TODAY)
         }
     }
     if (shown == EnergyView.PER_DAY) {
-        MeasureTrendCard(Measure.ENERGY, days, emptyList(), today, n, TrendCardIds.ENERGY, onOpen, header = if (hasHours) choice else null, below = below)
+        MeasureTrendCard(Measure.ENERGY, days, emptyList(), today, n, TrendCardIds.ENERGY, onOpen, header = if (hasHours) choice else null, past = past, below = below)
         return
     }
     val kj = io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow()
@@ -144,11 +145,11 @@ fun EnergyTrendCard(days: List<DayRow>, today: LocalDate, n: Int, day: DayTimeli
     SwCard(Modifier.testTag(TrendCardIds.ENERGY)) {
         choice()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(stringResource(R.string.trend_energy_today), Modifier.weight(1f), dot = Measure.ENERGY.color())
+            SectionLabel(stringResource(if (past) R.string.trend_energy_per_hour else R.string.trend_energy_today), Modifier.weight(1f), dot = Measure.ENERGY.color())
             // The hours' sum: the energy read hour by hour so far, which can be less than the day's total.
             Text(io.github.excusemi.pulsesquared.utils.Energy.text(day!!.hours.sumOf { it.kcal ?: 0 }, kj, locale), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DayEnergyChart(day!!, kj, io.github.excusemi.pulsesquared.i18n.hour24())
+        androidx.compose.runtime.key(today) { DayEnergyChart(day!!, kj, io.github.excusemi.pulsesquared.i18n.hour24()) }
     }
 }
 
@@ -162,10 +163,10 @@ fun DistanceTrendCard(days: List<DayRow>, today: LocalDate, n: Int, onOpen: (() 
  * its history. Rows without a value in the period are left out; nothing when none is left.
  */
 @Composable
-fun TrendLinksCard(measures: List<Measure>, days: List<DayRow>, nights: List<NightRow>, today: LocalDate, n: Int, onOpen: (Measure) -> Unit) {
+fun TrendLinksCard(measures: List<Measure>, days: List<DayRow>, nights: List<NightRow>, today: LocalDate, n: Int, past: Boolean = false, onOpen: (Measure) -> Unit) {
     val units = displayUnits()
     val locale = LocalConfiguration.current.locales[0]
-    val rows = measures.mapNotNull { m -> MeasureTrend.of(m, days, nights, today, n, units).takeIf { it.hasValue }?.let { m to it } }
+    val rows = measures.mapNotNull { m -> MeasureTrend.of(m, days, nights, today, n, units, past).takeIf { it.hasValue }?.let { m to it } }
     if (rows.isEmpty()) return
     SwCard(Modifier.testTag(TrendCardIds.LINKS), padding = 0.dp) {
         rows.forEachIndexed { i, (m, t) ->

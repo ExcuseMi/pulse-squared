@@ -37,7 +37,7 @@ import org.avmedia.gshockapi.io.H5600SettingsIO
  * places when chosen ([choose]); else, Automatic: the phone's position when the app may read it (the permission is never
  * asked for this by itself), else the city of the time zone ([ZoneCities]). The GBX-H5600 uses it while its own almanac
  * setting is LATEST POSITION; with SAME AS TIDE SETTINGS it takes its tide port's. Its row is on Watch settings, under
- * Time and functions. Checked on a GBX-H5600; on the DW-H5600 and GM-H5600 not yet.
+ * Time and widgets. Checked on a GBX-H5600; on the DW-H5600 and GM-H5600 not yet.
  *
  * The time sync never waits for a position: it takes the newest one known, and an old one (or none) starts one cheap
  * request beside it ([refresh], GPS only on a phone set to it alone); a new place clearly elsewhere goes to the watch then. Only a sync the person asked for

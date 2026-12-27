@@ -153,6 +153,7 @@ class TabNav(private val nav: NavHostController) {
      */
     fun select(tab: String) {
         while (MainRoutes.isAppPage(nav.currentDestination?.route) && nav.popBackStack()) Unit
+        io.github.excusemi.pulsesquared.ui.today.TodayAgain.ask(atOnce = tab == Screens.Today.route)
         if (tab == currentTab) {
             nav.popBackStack(tab, inclusive = false)
             return
@@ -165,7 +166,10 @@ class TabNav(private val nav: NavHostController) {
     }
 
     /** Back to the start tab's root, every other page closed (the inactivity timeout). */
-    fun home() { nav.popBackStack(Screens.Today.route, inclusive = false) }
+    fun home() {
+        io.github.excusemi.pulsesquared.ui.today.TodayAgain.ask(atOnce = true)
+        nav.popBackStack(Screens.Today.route, inclusive = false)
+    }
 }
 
 /**
@@ -338,6 +342,17 @@ fun MainTabsHost(
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
             "Wake-up notification tapped: " + if (there) "the alarm page already shows" else "the alarm page opens")
         if (!there) tabNav.openIn(Screens.Device.route, Screens.Alarms.route)
+    }
+    // The home screen widget was tapped: Today, its pages closed (a watch without it: the tab that shows).
+    val openToday by io.github.excusemi.pulsesquared.ui.today.TodayOpen.asked.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(openToday, entry == null) {
+        if (!openToday || entry == null) return@LaunchedEffect
+        io.github.excusemi.pulsesquared.ui.today.TodayOpen.consumed()
+        if (tabs.any { it.route == Screens.Today.route }) {
+            tabNav.select(Screens.Today.route)
+            // Another tab showed: Today came back with the page it was left on.
+            tabNav.home()
+        }
     }
     // Without Today on the bar, Back on a tab's root goes to the first tab, and from there leaves the app (the start
     // under it is hidden: going back to it would only open the first tab again).

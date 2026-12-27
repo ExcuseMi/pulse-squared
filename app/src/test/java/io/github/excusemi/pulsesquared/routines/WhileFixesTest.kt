@@ -126,4 +126,26 @@ class WhileFixesTest {
         assertEquals("not read: nothing is known, it stays", emptySet<String>(),
             WhileResolver.staleWaiting(d, mapOf("auto_light" to null), mapOf("auto_light" to "off")))
     }
+
+    // The check at every fact and quarter of an hour finds nothing new most times: the settings file is then left alone.
+    @Test fun aCheckThatChangedNothingIsNotWritten() {
+        var writes = 0
+        val kv = object : io.github.excusemi.pulsesquared.watch.KeyValueStore {
+            val m = HashMap<String, String>()
+            override fun get(key: String) = m[key]
+            override fun put(key: String, value: String) { m[key] = value; writes++ }
+            override fun delete(key: String) { m.remove(key) }
+        }
+        val st = WhileStore(io.github.excusemi.pulsesquared.watch.WatchStore(kv))
+        val p = WhileResolver.pick(light, snap(asleep = true, dark = true))
+        val s = WhileState(case = 0, written = mapOf("auto_light" to "off"), at = 5, line = "Light off (asleep)", rule = WhileResolver.caseKey(light, p), said = WhileSaid.of(light, p))
+        st.saveState("w", "light", s)
+        st.saveState("w", "light", s.copy(written = HashMap(s.written)))
+        assertEquals(1, writes)
+        st.saveState("w", "light", s.copy(at = 6))
+        st.saveState("w", "other", WhileState())
+        assertEquals(3, writes)
+        assertEquals(s.copy(at = 6), st.state("w", "light"))
+        assertEquals(setOf("light", "other"), st.states("w").keys)
+    }
 }

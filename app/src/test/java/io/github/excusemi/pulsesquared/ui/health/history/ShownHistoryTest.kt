@@ -80,4 +80,42 @@ class ShownHistoryTest {
             workouts.viewModelScope.cancel()
         }
     }
+
+    /** Quick taps on Today's arrow end on the last day asked for, whole; the watch is never asked, and another watch starts at today. */
+    @Test fun theDayTodayShowsFollowsTheLastTap() {
+        val today = java.time.LocalDate.of(2026, 12, 8)
+        off {
+            HistoryDb.forWatch(app, WatchIds.of(a)).dao().apply {
+                (0L..6L).forEach { putDay(DayRow(today.minusDays(it).toString(), steps = it.toInt())) }
+                putHrSlots((0L..6L).map { io.github.excusemi.pulsesquared.history.HrSlotRow(today.minusDays(it).toString(), 600, 60 + it.toInt()) })
+            }
+        }
+        LocalDataStorage.put(app, "LastDeviceAddress", a)
+        val vm = HistoryViewModel(app)
+        try {
+            until("loaded") { vm.ui.value.loaded && vm.ui.value.days.size == 7 }
+            val first = today.minusDays(6)
+            repeat(4) { vm.stepDay(-1, first, today) }
+            vm.stepDay(1, first, today)
+            until("the third day back") { vm.ui.value.past?.date == today.minusDays(3) }
+            assertEquals("with its own readings", listOf(63), vm.ui.value.past!!.slots.map { it.bpm })
+            repeat(9) { vm.stepDay(-1, first, today) }
+            until("not before the first day") { vm.ui.value.past?.date == first }
+            vm.stepDay(-1, first, today)
+            vm.showToday()
+            assertEquals("today at once", null, vm.ui.value.past)
+            Thread.sleep(200)
+            assertEquals("and no late day over it", null, vm.ui.value.past)
+            vm.stepDay(-1, first, today)
+            until("yesterday") { vm.ui.value.past?.date == today.minusDays(1) }
+            io.github.excusemi.pulsesquared.ui.today.TodayAgain.ask(atOnce = true)
+            until("the Today tab was tapped") { vm.ui.value.past == null }
+            vm.stepDay(-1, first, today)
+            until("yesterday again") { vm.ui.value.past?.date == today.minusDays(1) }
+            OpenedWatch.open(b)
+            until("another watch starts at today") { vm.ui.value.past == null }
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
 }

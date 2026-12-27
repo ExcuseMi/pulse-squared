@@ -25,7 +25,8 @@ sealed interface StoredLayout {
  * Today's cards for one watch as rows of cards; a card's size follows from how many show in its row. [hidden]: the cards
  * that do not show. They, and cards that are not there now (a plugin turned off), stay in the row they had, so they come
  * back where they were. [waiting]: the plugins that were on when this was first saved but had no card yet (the app had just
- * started), as the start of their cards' ids ([TodayCards.pluginStart]): such a card shows when it comes. Pure.
+ * started), as the start of their cards' ids ([TodayCards.pluginStart]): such a card shows when it comes. A card can be on
+ * the page once in each size: each time is a place of its own with its own id ([TodayCards.place]). Pure.
  */
 data class TodayLayout(val rows: List<List<String>>, val hidden: Set<String> = emptySet(), val waiting: Set<String> = emptySet()) : StoredLayout {
     // The JSON tree, not reflection: the release build renames fields.
@@ -110,6 +111,8 @@ object TodayCards {
     const val ALARM = "alarm"
     const val READINESS = "readiness"
     const val BREATHING_RATE = "breathing_rate"
+    /** Last night's sleep score. */
+    const val SCORE = "sleep_score"
 
     /** The app's own cards as Today shows them while nothing is changed. */
     val STANDARD_ROWS: List<List<String>> = listOf(
@@ -118,21 +121,33 @@ object TodayCards {
     )
 
     /** The app's own cards that show only once chosen. */
-    val EXTRA: List<String> = listOf(RESTING, HRV, OXYGEN, BATTERY, STREAK, ALARM, READINESS, BREATHING_RATE)
+    val EXTRA: List<String> = listOf(RESTING, HRV, OXYGEN, BATTERY, STREAK, ALARM, READINESS, BREATHING_RATE, SCORE)
 
     val ALL: List<String> = STANDARD_ROWS.flatten() + EXTRA
 
-    /** The most cards a row can have. */
+    /** The most cards a row can have: alone a card is large, of two half, of three small. */
     const val ROW = 3
 
-    /** Cards with a chart or a table that needs the whole width. */
+    /** The most places a card has: more than its sizes, as two of them can get the same size when a card beside one moves. */
+    private const val PLACES = 9
+
+    /** The id of a card's [n]th place on the page: its own id, then "night#2", "night#3" and so on. One stays what it is when another goes. */
+    fun place(id: String, n: Int): String = if (n == 1) id else "$id#$n"
+
+    /** The card at [place]. */
+    fun base(place: String): String = (2..PLACES).firstOrNull { place.endsWith("#$it") }?.let { place.dropLast(2) } ?: place
+
+    /** Cards an [OldLayout] never had beside another one, whatever it stored. */
     val FULL_ONLY: Set<String> = setOf(HOURS, TRENDS, TABLE, INSIGHT)
+
+    /** Cards of this moment only: not on an earlier day (nor a plugin's card, which has no day). */
+    val NOW_ONLY: Set<String> = setOf(ALARM, TIDE, BATTERY)
 
     /** The measurement of the watch's family profile a card needs that is only a value; a card not here is there for every watch. */
     val MEASUREMENT: Map<String, String> = mapOf(
         DISTANCE to "distance", ENERGY to "energy", ACTIVE to "active_time", RECOVERY to "nightly_recharge", CARDIO to "cardio_load",
         RESTING to "heart_rate", HRV to "nightly_recharge", OXYGEN to "blood_oxygen", BATTERY to "battery", STREAK to "steps",
-        READINESS to "sleep", BREATHING_RATE to "nightly_recharge",
+        READINESS to "sleep", BREATHING_RATE to "nightly_recharge", SCORE to "sleep",
     )
 
     /** The id of a plugin's card: the plugin, the person's own plugin inside it (if any) and the card. */
@@ -147,16 +162,16 @@ object TodayCards {
      * The rows of every card there is. Nothing saved yet: the standard rows, every plugin card of [available] after Tide
      * and the [EXTRA] ones hidden. Once saved: [stored] (an [OldLayout] as rows, [fromOld]), and a card of [available] it
      * does not know hidden at the end; one it waited for ([TodayLayout.waiting]) shows where the standard layout has it.
-     * [pluginsOn]: the plugins that are on ([pluginStart]). [most]: the most cards a row with that card can have.
+     * [pluginsOn]: the plugins that are on ([pluginStart]). [pairs]: the cards an [OldLayout] could have side by side.
      */
-    fun complete(stored: StoredLayout?, available: List<String>, most: (String) -> Int, pluginsOn: Set<String> = emptySet()): TodayLayout {
+    fun complete(stored: StoredLayout?, available: List<String>, pairs: (String) -> Boolean = { it !in FULL_ONLY }, pluginsOn: Set<String> = emptySet()): TodayLayout {
         val base = when (stored) {
             null -> {
                 val at = STANDARD_ROWS.indexOf(listOf(TIDE)) + 1
                 TodayLayout(STANDARD_ROWS.take(at) + available.filter(::isPlugin).distinct().map { listOf(it) } + STANDARD_ROWS.drop(at),
                     waiting = pluginsOn.filter { p -> available.none { it.startsWith(p) } }.toSet())
             }
-            is OldLayout -> fromOld(stored, most)
+            is OldLayout -> fromOld(stored, pairs)
             is TodayLayout -> stored
         }
         val known = base.rows.flatten().toSet()
@@ -172,7 +187,7 @@ object TodayCards {
      * and their card further down was the steps per hour. A layout from before breathing had its own card has it after
      * the heart rate, which held it.
      */
-    fun fromOld(old: OldLayout, most: (String) -> Int): TodayLayout {
+    fun fromOld(old: OldLayout, pairs: (String) -> Boolean): TodayLayout {
         val cards = old.cards.flatMap { c ->
             if (c.id == HEART && old.cards.none { it.id == BREATHING }) listOf(c, OldPlace(BREATHING, c.shown)) else listOf(c)
         }.map { if (it.id == STEPS) it.copy(id = HOURS) else it }
@@ -182,7 +197,7 @@ object TodayCards {
         var half: Int? = null
         cards.forEach { c ->
             val there = c.shown && (c.id in ALL || isPlugin(c.id))
-            val isHalf = c.half && most(c.id) >= 2
+            val isHalf = c.half && pairs(c.id)
             val open = half
             if (there && isHalf && open != null) {
                 rows[open] = rows[open] + c.id
@@ -198,30 +213,14 @@ object TodayCards {
         return TodayLayout(top + rows, if (steps.shown) hidden else hidden + top.flatten())
     }
 
-    /**
-     * The rows as they show: only cards that are shown and [available]. A row whose cards no longer go together (a plugin's
-     * card that now has a chart) shows as more rows.
-     */
-    fun visible(layout: TodayLayout, available: List<String>, most: (String) -> Int): List<List<String>> {
+    /** Whether card [id] is on the page by what is [stored], in any size (null: the standard layout). */
+    fun shows(stored: StoredLayout?, id: String): Boolean = complete(stored, emptyList()).let { l -> l.rows.any { r -> r.any { base(it) == id && it !in l.hidden } } }
+
+    /** The rows as they show: only cards that are shown and [available]. A row that has more than fit in one (a card that is there again) shows as more rows. */
+    fun visible(layout: TodayLayout, available: List<String>): List<List<String>> {
         val there = available.toSet()
-        return layout.rows.flatMap { r -> split(r.filter { it in there && it !in layout.hidden }, most) }
+        return layout.rows.flatMap { r -> r.filter { base(it) in there && it !in layout.hidden }.chunked(ROW) }
     }
-
-    private fun split(row: List<String>, most: (String) -> Int): List<List<String>> {
-        val out = mutableListOf<List<String>>()
-        row.forEach { id ->
-            val last = out.lastOrNull()
-            if (last != null && fits(last + id, most)) out[out.lastIndex] = last + id else out += listOf(id)
-        }
-        return out
-    }
-
-    /** Whether [row] can be one row. */
-    fun fits(row: List<String>, most: (String) -> Int): Boolean = row.isNotEmpty() && row.size <= minOf(ROW, row.minOf(most))
-
-    /** The cards of [available] that do not show, in the app's order, then the plugins'. */
-    fun hidden(layout: TodayLayout, available: List<String>): List<String> =
-        available.filter { it in layout.hidden }.distinct().sortedBy { if (isPlugin(it)) 1 else 0 }
 
     /** [layout] with each row that shows ([shown]) as a stored row, so an edit of it is an edit of what the person sees. */
     private fun settle(layout: TodayLayout, shown: List<List<String>>): List<List<String>> {
@@ -233,58 +232,119 @@ object TodayCards {
         }
     }
 
-    /** [id] dropped at [drop] on the rows that show ([shown]); [layout] itself when that cannot be. */
-    fun drop(layout: TodayLayout, shown: List<List<String>>, id: String, drop: Drop, most: (String) -> Int): TodayLayout {
+    /**
+     * [id] dropped at [drop] on the rows that show ([shown]); [layout] itself when that cannot be: no room, or it would get
+     * the size another place of the same card has already.
+     */
+    fun drop(layout: TodayLayout, shown: List<List<String>>, id: String, drop: Drop): TodayLayout {
         val from = shown.firstOrNull { id in it } ?: return layout
         val rows = settle(layout, shown)
         val without = rows.map { it - id }
         val next = when (drop) {
             is Drop.Between -> {
                 if (drop.before == id) return layout
-                val at = drop.before?.let { b -> without.indexOfFirst { b in it }.takeIf { it >= 0 } ?: return layout }
-                    ?: (without.indexOfLast { r -> r.any { c -> shown.any { c in it } } } + 1)
+                val at = drop.before?.let { b -> without.indexOfFirst { b in it }.takeIf { it >= 0 } ?: return layout } ?: afterShown(without, shown)
                 without.take(at) + listOf(listOf(id)) + without.drop(at)
             }
             is Drop.Beside -> {
                 val row = shown.firstOrNull { drop.anchor in it } ?: return layout
-                if (drop.anchor == id || !fits(row - id + id, most)) return layout
+                if (drop.anchor == id || (row - id).size >= ROW) return layout
                 without.map { r -> r.indexOf(drop.anchor).let { i -> if (i < 0) r else r.toMutableList().apply { add(if (drop.after) i + 1 else i, id) } } }
             }
             is Drop.Swap -> {
-                val row = shown.firstOrNull { drop.with in it } ?: return layout
-                fun swapped(r: List<String>) = r.map { if (it == id) drop.with else if (it == drop.with) id else it }
-                if (drop.with == id || !fits(swapped(row), most) || !fits(swapped(from), most)) return layout
-                rows.map(::swapped)
+                if (drop.with == id || shown.none { drop.with in it }) return layout
+                rows.map { r -> r.map { if (it == id) drop.with else if (it == drop.with) id else it } }
             }
         }.filter { it.isNotEmpty() }
+        val cards = shown.flatten().toSet()
+        fun size(card: String) = next.first { card in it }.count { it in cards }
+        val gets = size(id)
+        if (gets != from.size && cards.any { it != id && base(it) == base(id) && size(it) == gets }) return layout
         return if (next == rows) layout else layout.copy(rows = next)
     }
 
-    fun hide(layout: TodayLayout, id: String): TodayLayout = layout.copy(hidden = layout.hidden + id)
+    /** The place in [rows] right under the last one that shows. */
+    private fun afterShown(rows: List<List<String>>, shown: List<List<String>>): Int = rows.indexOfLast { r -> r.any { c -> shown.any { c in it } } } + 1
 
-    /** [id] shown again: in the row it had when there is room for it, else in a row of its own at the end. */
-    fun show(layout: TodayLayout, available: List<String>, id: String, most: (String) -> Int): TodayLayout {
-        val hidden = layout.hidden - id
-        val there = available.toSet()
-        val row = layout.rows.firstOrNull { id in it }?.filter { it in there && it !in hidden }
-        if (row != null && fits(row, most)) return layout.copy(hidden = hidden)
-        return layout.copy(rows = layout.rows.map { it - id }.filter { it.isNotEmpty() } + listOf(listOf(id)), hidden = hidden)
+    /** Row [from] of the rows that show, whole, before row [before] of them (their number: under the last). */
+    fun moveRow(layout: TodayLayout, shown: List<List<String>>, from: Int, before: Int): TodayLayout {
+        if (from !in shown.indices || before == from || before == from + 1) return layout
+        val rows = settle(layout, shown)
+        val row = rows.first { shown[from].first() in it }
+        val without = rows - setOf(row)
+        val at = shown.getOrNull(before)?.let { b -> without.indexOfFirst { b.first() in it } } ?: afterShown(without, shown)
+        return layout.copy(rows = without.take(at) + listOf(row) + without.drop(at))
+    }
+
+    /** The place [id] off the page. The card's own one is only hidden, so it stays known; a further one is gone. */
+    fun remove(layout: TodayLayout, id: String): TodayLayout =
+        if (base(id) == id) layout.copy(hidden = layout.hidden + id) else layout.copy(rows = layout.rows.map { it - id }.filter { it.isNotEmpty() })
+
+    /** Whether card [id] can still be added, once in each size; [ALONE]: a size is left, but no other cards to stand beside. */
+    enum class Room { FREE, ALONE, ALL_SIZES }
+
+    fun room(layout: TodayLayout, shown: List<List<String>>, id: String): Room =
+        if (shown.filter { r -> r.any { base(it) == id } }.map { it.size }.toSet().size >= ROW) Room.ALL_SIZES else if (add(layout, shown, id) == null) Room.ALONE else Room.FREE
+
+    /**
+     * Card [id] put on the page, with the place it got: alone at the bottom; when it is there large already, beside other
+     * cards in a size it does not have yet ([beside]). Null: no such place.
+     */
+    fun add(layout: TodayLayout, shown: List<List<String>>, id: String): Pair<TodayLayout, String>? {
+        val here = shown.flatMap { r -> r.filter { base(it) == id }.map { r.size } }
+        val cards = shown.flatten()
+        val place = (1..PLACES).map { place(id, it) }.firstOrNull { it !in cards } ?: return null
+        val rows = settle(layout, shown).map { it - place }
+        val next = if (1 !in here) afterShown(rows, shown).let { rows.take(it) + listOf(listOf(place)) + rows.drop(it) }
+            else beside(rows, shown, place, (2..ROW).filter { it !in here }) ?: return null
+        return layout.copy(rows = next.filter { it.isNotEmpty() }, hidden = layout.hidden - place) to place
+    }
+
+    /**
+     * [rows] with [place] beside other cards, in one of the [sizes]: in the last row of two with room, else in one made by
+     * splitting the last row of three. A large card gets it beside it only when there are no such rows. Where it can be,
+     * no other card gets the size its own twin has.
+     */
+    private fun beside(rows: List<List<String>>, shown: List<List<String>>, place: String, sizes: List<Int>): List<List<String>>? {
+        fun twins(all: List<List<String>>) = all.flatMap { r -> r.map { base(it) to r.size } }.let { it.size - it.toSet().size }
+        // The rows [from] that show become [to], where the first of them was; a hidden card of theirs stays in the first.
+        fun with(from: List<List<String>>, to: List<List<String>>, all: List<List<String>>): List<List<String>> {
+            val gone = from.flatten().toSet()
+            val at = all.indexOfFirst { r -> r.any { it in gone } }
+            val rest = all.map { it - gone }
+            return rest.take(at) + listOf(to.first() + rest[at]) + to.drop(1) + rest.drop(at + 1)
+        }
+        fun pick(ways: List<Pair<List<List<String>>, List<List<String>>>>) =
+            (ways.firstOrNull { (from, to) -> twins(with(from, to, shown)) <= twins(shown) } ?: ways.firstOrNull())?.let { (from, to) -> with(from, to, rows) }
+        val others = shown.filter { r -> r.none { base(it) == base(place) } }.asReversed()
+        val threes = others.filter { it.size == ROW }
+        val ones = others.filter { it.size == 1 }
+        return pick(
+            others.filter { it.size == 2 && 3 in sizes }.map { listOf(it) to listOf(it + place) } +
+                threes.filter { 2 in sizes }.map { r -> listOf(r) to listOf(r.take(2), r.drop(2) + place) } +
+                threes.filter { 3 in sizes }.flatMap { r -> r.asReversed().map { out -> listOf(r) to listOf(r - out + place, listOf(out)) } },
+        ) ?: pick(sizes.filter { ones.size >= it - 1 }.map { n -> ones.take(n - 1).asReversed().let { from -> from to listOf(from.flatten() + place) } })
     }
 
     /** What a screen reader can do with a card without dragging it; null where it cannot. */
-    enum class Step { UP, DOWN, BESIDE_PREVIOUS, OWN_ROW }
+    enum class Step { UP, DOWN, BESIDE_PREVIOUS, BESIDE_NEXT, OWN_ROW }
 
-    fun step(shown: List<List<String>>, id: String, step: Step, most: (String) -> Int): Drop? {
+    fun step(shown: List<List<String>>, id: String, step: Step): Drop? {
         val at = shown.indexOfFirst { id in it }
         if (at < 0) return null
         val row = shown[at]
         val shared = row.size > 1
         val under = Drop.Between(shown.getOrNull(at + 1)?.first())
-        return when (step) {
+        val drop = when (step) {
             Step.UP -> if (shared) Drop.Between((row - id).first()) else shown.getOrNull(at - 1)?.let { Drop.Between(it.first()) }
             Step.DOWN -> if (shared) under else if (at == shown.lastIndex) null else Drop.Between(shown.getOrNull(at + 2)?.first())
-            Step.BESIDE_PREVIOUS -> shown.getOrNull(at - 1)?.takeIf { row.first() == id && fits(it + id, most) }?.let { Drop.Beside(it.last(), after = true) }
+            Step.BESIDE_PREVIOUS -> shown.getOrNull(at - 1)?.takeIf { row.first() == id }?.let { Drop.Beside(it.last(), after = true) }
+            Step.BESIDE_NEXT -> shown.getOrNull(at + 1)?.takeIf { row.last() == id }?.let { Drop.Beside(it.first(), after = false) }
             Step.OWN_ROW -> under.takeIf { shared }
         }
+        return drop?.takeIf { can(shown, id, it) }
     }
+
+    /** Whether [id] can be dropped at [drop] on the rows [shown] and that changes something. */
+    fun can(shown: List<List<String>>, id: String, drop: Drop): Boolean = TodayLayout(shown).let { drop(it, shown, id, drop) != it }
 }

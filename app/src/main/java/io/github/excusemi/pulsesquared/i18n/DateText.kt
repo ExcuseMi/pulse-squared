@@ -17,6 +17,8 @@ object DateText {
     const val WEEKDAY_DAY_MONTH = "EEEdMMM"
     const val DAY_MONTH_YEAR = "dMMMy"
     const val WEEKDAY_DAY_MONTH_YEAR = "EEEdMMMy"
+    const val LONG_DAY_MONTH = "dMMMM"
+    const val LONG_DAY_MONTH_YEAR = "dMMMMy"
     const val LONG_WEEKDAY_DAY_MONTH = "EEEEdMMMM"
     const val LONG_WEEKDAY_DAY_MONTH_YEAR = "EEEEdMMMMy"
 
@@ -24,6 +26,7 @@ object DateText {
     private val FALLBACK = mapOf(
         WEEKDAY to "EEE", WEEKDAY_DAY to "EEE d", DAY_MONTH to "d MMM", WEEKDAY_DAY_MONTH to "EEE d MMM",
         DAY_MONTH_YEAR to "d MMM y", WEEKDAY_DAY_MONTH_YEAR to "EEE d MMM y", LONG_WEEKDAY_DAY_MONTH to "EEEE d MMMM",
+        LONG_DAY_MONTH to "d MMMM", LONG_DAY_MONTH_YEAR to "d MMMM y",
         LONG_WEEKDAY_DAY_MONTH_YEAR to "EEEE d MMMM y",
     )
 

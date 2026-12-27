@@ -11,21 +11,39 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 ## Today
 <img src="gallery/main_today.png" alt="Today" width="260">
 - Steps against the goal, large at the top; over the goal the bar shows how much came on top.
+- Arrows beside the date show the days before, back to the first one stored: every card has that day's values, the pages
+  opened from a card open at that day. Cards of now (alarm, tide, battery, plugins) show on today only. Tap Today, or
+  leave the tab or the app, and it is today again.
 - Press and hold a card, then drag it: between two rows it gets its own row and is large, beside other cards it is half
-  or a third of the width. Undo after each move. A screen reader moves and hides cards with its actions.
-- Edit Today: switch cards on or off, or go back to the standard page. Kept per watch.
-- Cards at every size: steps, distance, energy, active time, sleep, recovery, cardio load, heart rate, timeline, last
-  workout, breathing exercise, tide; to switch on: resting heart rate, heart rate variability, blood oxygen, battery,
-  step goal in a row, next alarm, readiness, breathing rate. A measurement the watch does not have is not offered.
+  or a third of the width. Undo after each move.
+- Edit Today on the page itself: press and hold a card and let go, or tap the pencil beside the date. Each row has a
+  handle that moves it whole, each card an x, and Add card lists every card there is. A screen reader has the same as
+  actions. Kept per watch; the standard layout can be put back.
+- Every card at every size. The same card can be there up to three times, once large, once half and once small.
+- To add: resting heart rate, heart rate variability, sleep score, blood oxygen, battery, step goal in a row, next alarm,
+  readiness, breathing rate. A measurement the watch does not have is not offered.
+- A small heart rate card whose last reading is an hour old or more shows its clock time, and says so when the watch
+  measures only at night and in workouts, or not at all; a tap then opens that setting.
 - Heart rate of today in 2-minute detail (times without a measurement stay empty), or per week, month or year.
-- Timeline: fell asleep, woke up, naps, workouts and the hour the step goal was reached, by day, back to the oldest
-  stored one. The step goal is left out where the stored steps per hour do not show the hour.
+- Timeline, by day back to the oldest stored one: fell asleep, woke up, naps, workouts, the hour the step goal was
+  reached, the most active hour (1,000 steps or more), the highest heart rate (not when a workout had it), blood oxygen
+  (a night's readings as one line), the day's last breathing exercise, wake-up alarms (rang, up already, skipped; kept
+  31 days), and Home and areas left and entered (kept at most 7 days; a move back within 10 minutes is left out). An hour
+  is left out where the stored steps per hour do not show it.
+- Chips on the timeline page choose what it shows, there and on Today's card, and stay as you set them. Places are off
+  until you switch them on.
 - Steps per hour against your usual day.
 - Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, floors, heart rate range and resting).
 - Cardio load, recent against usual.
 - Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
+- Home screen widget: the watch's battery as its bars, last night's recovery as the watch's ring and sleep, the latest
+  heart rate of today with its time (grey after half an hour) and today's steps, of the watch Today shows. In the widget
+  list one cell wide as a list or two cells wide as four cards; the names stand under the values where they fit, and a
+  very low one leaves out the heart rate. It shows what the app has stored and
+  never reads the watch or wakes the phone; a value that is not of today or of last night shows as "--". A tap opens
+  Today. On the home screen only, not on the lock screen.
 
 ## Workouts
 <img src="gallery/main_workout.png" alt="A workout" width="260">
@@ -83,11 +101,12 @@ messages, new email, messages from a plugin; plugins can add their own.
 ## Watch
 <img src="gallery/main_device.png" alt="Watch tab" width="260">
 - Light: auto light, light duration.
-- Profile and goals: height, weight, birth date, sex, energy unit, wrist, wear detection.
-- Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor Always on, Activity & night time (in activities and during the sleep recording hours; sleep after them is without heart rate), or Off.
+- Profile and goals: height, weight, birth date, sex, energy unit.
+- Fitness (Profile and goals): highest and resting heart rate and VO2max (automatic or your own), training background.
+- Heart rate (Watch settings): sensor Always on, Activity & night time (in activities and during the sleep recording hours; sleep after them is without heart rate), or Off; wear detection; the wrist you wear the watch on.
 - Step goal, step reminder, monthly running goal (distance and time), breathing exercise length (2 to 20 min).
 - Workout list on the watch: which sports, in which order.
-- Watch functions: drag to reorder.
+- Watch widgets (what the mode button steps through): drag to reorder, hide or show.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
@@ -145,15 +164,16 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Health history, workouts and settings stay on the phone; no account.
 - Export history or workouts as CSV or JSON; one workout as GPX, TCX, FIT or CSV.
 - Back up and restore to a file: history, settings, your plugins, without passwords and tokens; or a full backup
-  locked with a password that holds them too.
+  locked with a password that holds them too. A new install offers the restore on its first screen.
 - Android backup (when on) holds the health history and settings and leaves out passwords and tokens. Private
   calendar links are in it; the app drops them after a restore.
+- Android's direct copy to a new phone (Android 12 or newer) also takes passwords, tokens and calendar links along.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
 - Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 
 ## Languages and colours
 - English, Dutch and German. The texts of plugins are in English or Dutch.
-- Light or dark (App settings > Theme): Automatic follows the phone.
+- Light or dark (App settings > Theme): Automatic follows the phone. The home screen widget follows it too.
 
 ## Testing builds
 Testing builds (the pre-release `testing`) add support tools (log sharing, remote help). They are off until turned on

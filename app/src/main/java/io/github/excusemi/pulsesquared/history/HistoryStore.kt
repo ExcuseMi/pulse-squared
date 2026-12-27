@@ -86,6 +86,7 @@ object HistoryStore {
                 return@write
             }
             // Stored: what follows is not waited for by [settled].
+            io.github.excusemi.pulsesquared.widget.HomeWidget.poke(context)
             after.launch {
                 try {
                     // The morning's night may be in: readiness and the week's insights, when due.

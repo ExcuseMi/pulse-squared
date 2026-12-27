@@ -18,10 +18,12 @@ object LastReadStore {
     fun save(context: Context, data: StepCounterData, of: String? = null) {
         runCatching {
             val watch = of ?: CurrentWatch.key()
-            val store = AppStores.watchStore(context)
-            data.timestamp?.let { store.put(watch, W_AT, it.toString()) }
-            data.h5600?.stepGoal?.let { store.put(watch, W_GOAL, it.toString()) }
-            store.put(watch, W_READ, readAt(java.time.OffsetDateTime.now()))
+            // One write; what the read did not bring keeps its value.
+            AppStores.watchStore(context).putAll(watch, listOfNotNull(
+                data.timestamp?.let { W_AT to it.toString() },
+                data.h5600?.stepGoal?.let { W_GOAL to it.toString() },
+                W_READ to readAt(java.time.OffsetDateTime.now()),
+            ).toMap())
         }
     }
 
@@ -33,6 +35,10 @@ object LastReadStore {
             stepGoal = store.get(watch, W_GOAL)?.value?.toIntOrNull(),
         )
     }.getOrNull()
+
+    /** The watch's own time of the last stored read of [watch]; null before the first. */
+    fun recordedAt(context: Context, watch: String): LocalDateTime? =
+        runCatching { AppStores.watchStore(context).get(watch, W_AT)?.value?.let { LocalDateTime.parse(it) } }.getOrNull()
 
     /** The step goal the last stored read of [watch] carried; null before the first or when the watch gave none. */
     fun stepGoal(context: Context, watch: String): Int? =

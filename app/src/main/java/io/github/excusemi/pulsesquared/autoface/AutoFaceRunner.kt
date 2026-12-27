@@ -460,7 +460,7 @@ object AutoFaceRunner {
                 lastSkip = plan.skipped
                 plan.skipped?.let { AppLog.log(LogSource.App, "Automatic watch face: $it") }
             }
-            if (plan.state != st.state) st.state = plan.state
+            if (FaceFacts.toKeep(st.state, plan.state)) st.state = plan.state
             // After this step's write (it holds the lock): the nearest port, so the watch shows the one it is near.
             if (plan.reason == Reason.TIDE_IN) scope.launch { lock.withLock { sendNearestPort(context) } }
             val f = plan.show ?: return@runCatching

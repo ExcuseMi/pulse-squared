@@ -4,8 +4,12 @@
    Email's users and app passwords (email_secrets), the Messages page's accounts (message_secrets: the Telegram bot token, the Nextcloud Talk server, user and app password), Remote help's wake topic (remote_help_secrets), the plugins' tokens and passwords (plugin_secrets), the names seen in phone notifications (notification_names), the routines' runtime state (routine_state.db: forwarded
    notification texts) and the last known position (location_provider_cache). The secrets in the settings store and this phone's ids are
    dropped at the first start of a restored app (RestoreCleanup), see data_extraction_rules.xml.
+   A direct copy to another phone leaves the secrets out here too: requireFlags="deviceToDeviceTransfer" exists only on
+   an include, from API 28, and one include turns "everything" into a list of every file, which would lose new ones.
+   transfer.marker stays out, so such a copy counts as a cloud backup.
 -->
 <full-backup-content>
+    <exclude domain="file" path="transfer.marker"/>
     <exclude domain="sharedpref" path="ntfy_secrets.xml"/>
     <exclude domain="sharedpref" path="email_secrets.xml"/>
     <exclude domain="sharedpref" path="message_secrets.xml"/>

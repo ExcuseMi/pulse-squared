@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlinx.coroutines.launch
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -140,6 +141,25 @@ class MainRoutesTest {
         rule.onNodeWithText("Watch").performClick()
         rule.waitForIdle()
         shows("Device", "Device")
+    }
+
+    /** Today shows today again: at once on a tap on its own tab, after the fade when it is left; a page opened from it keeps the day. */
+    @Test
+    fun theTabsTellTodayToShowTodayAgain() {
+        val asks = mutableListOf<Boolean>()
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { io.github.excusemi.pulsesquared.ui.today.TodayAgain.asks.collect { asks += it } }
+        try {
+            host()
+            onUi { nav.open(Screens.Timeline.route) }
+            pressBack()
+            assertEquals("a page of the tab and back", emptyList<Boolean>(), asks)
+            rule.onNodeWithText("Today").performClick()
+            rule.waitForIdle()
+            assertEquals(listOf(true), asks)
+            rule.onNodeWithText("Sleep").performClick()
+            rule.waitForIdle()
+            assertEquals(listOf(true, false), asks)
+        } finally { job.cancel() }
     }
 
     @Test

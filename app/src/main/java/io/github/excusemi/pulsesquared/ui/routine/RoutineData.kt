@@ -69,8 +69,13 @@ object RoutineData {
             off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()),
             notificationAccess = access,
             callsAsk = dialer != null && io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.missing(c).isNotEmpty(),
-            callsHeard = access || io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.on(c), dialer = dialer)
+            callsHeard = access || io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.on(c), dialer = dialer,
+            waysToSetUp = waysToSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()))
     }
+
+    /** The ways to send of [all] that are not set up yet, by id. */
+    fun waysToSetUp(all: List<io.github.excusemi.pulsesquared.messages.MessageChannel>): Map<String, WayToSetUp> =
+        all.filter { !it.ready }.mapNotNull { ch -> ch.setup?.let { ch.id to WayToSetUp(ch.kind, ch.label, it) } }.toMap()
 
     /** Each routine's next moment: the earliest one waiting to fire. */
     fun next(now: Long = System.currentTimeMillis()): Map<String, Long> = runCatching {

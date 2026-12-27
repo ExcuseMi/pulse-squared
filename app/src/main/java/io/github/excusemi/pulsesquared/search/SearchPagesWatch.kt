@@ -19,6 +19,9 @@ private val PAUSE_WORDS = listOf("pause", "pauze", "quiet", "stil", "meeting", "
 /** The words skipping tomorrow's alarm is found by, in both languages. */
 private val SKIP_WORDS = listOf("skip", "overslaan", "tomorrow", "morgen", "one-off", "eenmalig")
 
+/** What Watch widgets is looked for by beside its name: its name until 0.1.507 (Watch functions), in the three languages. */
+private val WIDGET_WORDS = listOf("widget", "widgets", "watch functions", "functions", "horlogefuncties", "functies", "uhrfunktionen", "funktionen")
+
 /** What Find my phone is looked for by, in the three languages and as the watch's own menu calls it. */
 internal val FIND_PHONE_WORDS = listOf("phone finder", "find phone", "find my phone", "telefoon zoeken", "zoek mijn telefoon", "handy suchen", "telefon suchen", "telefon finden")
 
@@ -136,7 +139,7 @@ internal fun soundGroup(id: String): Int = when (id) {
     else -> R.string.notify_group_alerts
 }
 
-/** Watch settings' own rows beside the catalog's: time, world time, the functions. */
+/** Watch settings' own rows beside the catalog's: time, world time, the widgets. */
 object WatchSettingsSearch : SearchPage(Screens.WatchSettings.route, Screens.WatchTime.route, Screens.WatchModes.route, Screens.WorldTime.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val r = Screens.WatchSettings.route
@@ -144,13 +147,13 @@ object WatchSettingsSearch : SearchPage(Screens.WatchSettings.route, Screens.Wat
         val p = c.watchTab(c.s(R.string.rt_watch_settings))
         return listOfNotNull(
             entry("watchsettings/time", c.s(R.string.device_time), null, p + c.s(R.string.rt_more_watch), r, t, icon = SearchIcon.PAGE),
-            // The watch's functions (its mode list): only a watch whose driver has it.
-            entry("watchsettings/functions", c.s(R.string.watchmodes_title), c.s(R.string.watchmodes_row_sub), p + c.s(R.string.rt_more_watch), r, t, icon = SearchIcon.PAGE)
+            // The watch's widgets (its mode list): only a watch whose driver has it.
+            entry("watchsettings/functions", c.s(R.string.watchmodes_title), c.s(R.string.watchmodes_row_sub), p + c.s(R.string.rt_more_watch), r, t, words = WIDGET_WORDS, icon = SearchIcon.PAGE)
                 .takeIf { org.avmedia.gshockapi.driver.Keys.WATCH_MODES.id in c.watch.catalog },
             entry("functions/page", c.s(R.string.watchmodes_title), null, p, Screens.WatchModes.route, t)
                 .takeIf { org.avmedia.gshockapi.driver.Keys.WATCH_MODES.id in c.watch.catalog },
             entry("time/page", c.s(R.string.device_time), null, p, Screens.WatchTime.route, t),
-            // World time and the sunrise and sunset place, in Time and functions.
+            // World time and the sunrise and sunset place, in Time and widgets.
             entry("watchsettings/worldtime", c.s(R.string.worldtime_title), c.s(R.string.worldtime_cities), p + c.s(R.string.rt_more_watch), r, t, icon = SearchIcon.PAGE)
                 .takeIf { c.watch.caps.worldCities },
             entry("worldtime/page", c.s(R.string.worldtime_title), null, p, Screens.WorldTime.route, t).takeIf { c.watch.caps.worldCities },

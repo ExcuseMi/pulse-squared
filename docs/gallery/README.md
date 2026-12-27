@@ -62,7 +62,7 @@ Routines: "when this happens, do that", and watch settings that follow the situa
 
 The watch, its settings and the extras sent to it.
 
-| Watch tab | Several watches | Watch settings: light and time |
+| Watch tab | Several watches | Watch settings: light and heart rate |
 |---|---|---|
 | <img src="main_device.png" width="260"> | <img src="devices_two_watches.png" width="260"> | <img src="category_watch.png" width="260"> |
 

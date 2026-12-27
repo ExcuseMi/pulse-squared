@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -15,11 +16,16 @@ import kotlinx.coroutines.launch
  * since the line before, from the kernel's own counters (/proc/self/task). For a report of battery use: the log then
  * shows which part works. It has no timer and never wakes the phone: a log line written anyway asks for it ([tick]),
  * first [FIRST_MS] after the process started, then at most every [EVERY_MS]. A thread's name can hold a server's name
- * or an id the person chose, so only names known here are written ([label]).
+ * or an id the person chose, so only names known here are written ([label]). A thread that ended is gone from the
+ * counters, with only its time in the process's: in between, the threads are looked at after a log line too ([look], at
+ * most every [LOOK_EVERY_MS]), so the line can say what kind most of them were.
  */
 object CpuLine {
     const val FIRST_MS = 10 * 60_000L
     const val EVERY_MS = 60 * 60_000L
+    const val LOOK_EVERY_MS = 60_000L
+    /** The look waits until the work around the log line is done; a coroutine thread ends a minute after its last work. */
+    const val LOOK_AFTER_MS = 20_000L
     /** The threads named in a line; the rest is one sum. */
     const val TOP = 6
     const val OTHER = "other threads"
@@ -27,8 +33,14 @@ object CpuLine {
     /** One thread: its id, when it started ([start], kernel ticks: an id is used again), its name and its time. */
     data class Task(val tid: Int, val start: Long, val name: String, val ms: Long)
 
-    /** The counters at one moment: the clock with the phone's sleep in it, the process's time with its ended threads'. */
-    data class Sample(val atMs: Long, val processMs: Long, val tasks: List<Task>, val historyWrites: Int = 0, val settingWrites: Int = 0)
+    /**
+     * The counters at one moment: the clock with the phone's sleep in it, the process's time with its ended threads'.
+     * [settings]: the settings writes by what they are about ([io.github.excusemi.pulsesquared.utils.SettingLabels]).
+     */
+    data class Sample(
+        val atMs: Long, val processMs: Long, val tasks: List<Task>, val historyWrites: Int = 0, val settingWrites: Int = 0,
+        val settings: Map<String, Int> = emptyMap(),
+    )
 
     /**
      * A name as the kernel keeps it begins with one of these: what the line calls it. Android gives the kernel the first
@@ -62,8 +74,11 @@ object CpuLine {
         Task(stat.substring(0, open).trim().toInt(), f[19].toLong(), stat.substring(open + 1, close), (f[11].toLong() + f[12].toLong()) * tickMs)
     }.getOrNull()
 
-    /** The line on what was used between [before] and [now]; [pid]: the process, whose first thread is the main one. */
-    fun line(before: Sample, now: Sample, pid: Int): String {
+    /**
+     * The line on what was used between [before] and [now]; [pid]: the process, whose first thread is the main one;
+     * [seen]: the threads as last looked at in between, for those that ended.
+     */
+    fun line(before: Sample, now: Sample, pid: Int, seen: Collection<Task> = emptyList()): String {
         val earlier = before.tasks.associate { (it.tid to it.start) to it.ms }
         val used = now.tasks.map { label(it.tid, pid, it.name) to (it.ms - (earlier[it.tid to it.start] ?: 0L)).coerceAtLeast(0) }
             .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
@@ -72,12 +87,23 @@ object CpuLine {
         val rest = used.values.sum() - named.sumOf { it.value }
         // Threads that ended since: only the process still counts their time.
         val ended = total - used.values.sum()
+        val alive = now.tasks.mapTo(HashSet()) { it.tid to it.start }
+        val kinds = seen.filter { (it.tid to it.start) !in alive }
+            .groupBy({ label(it.tid, pid, it.name) }, { (it.ms - (earlier[it.tid to it.start] ?: 0L)).coerceAtLeast(0) }).mapValues { it.value.sum() }
+            .filter { it.key != OTHER && it.value >= SHOWN_MS }.entries.sortedByDescending { it.value }.take(TOP_ENDED)
+            .joinToString(", ") { "${it.key} ${seconds(it.value)}" }
+        val written = now.settings.mapValues { it.value - (before.settings[it.key] ?: 0) }.filter { it.value > 0 }.entries
+            .sortedWith(compareBy({ -it.value }, { it.key })).take(TOP_SETTINGS).joinToString(", ") { "${it.key} ${it.value}" }
         val parts = named.map { "${it.key} ${seconds(it.value)}" } +
-            listOfNotNull(rest.takeIf { it >= SHOWN_MS }?.let { "$OTHER ${seconds(it)}" }, ended.takeIf { it >= SHOWN_MS }?.let { "ended threads ${seconds(it)}" })
+            listOfNotNull(rest.takeIf { it >= SHOWN_MS }?.let { "$OTHER ${seconds(it)}" }, ended.takeIf { it >= SHOWN_MS }?.let { "ended threads ${seconds(it)}" + if (kinds.isEmpty()) "" else " ($kinds)" })
         return "Processor time: ${seconds(total)} in the last ${(now.atMs - before.atMs) / 60_000} min" +
             (if (parts.isEmpty()) "" else parts.joinToString(", ", prefix = " (", postfix = ")")) +
-            "; event history written ${now.historyWrites - before.historyWrites} times, settings ${now.settingWrites - before.settingWrites} times"
+            "; event history written ${now.historyWrites - before.historyWrites} times, settings ${now.settingWrites - before.settingWrites} times" +
+            if (written.isEmpty()) "" else " ($written)"
     }
+
+    private const val TOP_ENDED = 3
+    private const val TOP_SETTINGS = 8
 
     /** Less than this is not named. */
     private const val SHOWN_MS = 100L
@@ -90,6 +116,10 @@ object CpuLine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** When the last line was taken (elapsed real time); 0: not started, no line is made. */
     private val last = AtomicLong(0)
+    /** When a [look] was last asked for. */
+    private val looked = AtomicLong(0)
+    /** The threads seen since the last line, each as last seen. */
+    private val seen = HashMap<Pair<Int, Long>, Task>()
     @Volatile private var before: Sample? = null
     @Volatile private var startedAt = 0L
 
@@ -103,20 +133,35 @@ object CpuLine {
     /** A log line was written: this one follows when it is due, off the caller's thread. */
     fun tick(now: Long = android.os.SystemClock.elapsedRealtime()) {
         val l = last.get()
-        if (l == 0L || !due(now, l, first = l == startedAt) || !last.compareAndSet(l, now)) return
+        if (l == 0L) return
+        if (!due(now, l, first = l == startedAt)) return look(now)
+        if (!last.compareAndSet(l, now)) return
         scope.launch {
             runCatching {
                 val sample = sample(now)
                 val from = before ?: Sample(startedAt, 0, emptyList())
                 before = sample
-                AppLog.log(LogSource.App, line(from, sample, android.os.Process.myPid()))
+                val ended = synchronized(seen) { seen.values.toList().also { seen.clear() } }
+                AppLog.log(LogSource.App, line(from, sample, android.os.Process.myPid(), ended))
             }
         }
     }
 
-    private fun sample(now: Long): Sample {
+    /** The threads as they are soon after a log line, kept for the next line. A wait, no alarm: a sleeping phone sleeps on. */
+    private fun look(now: Long) {
+        val l = looked.get()
+        if (l != 0L && now - l < LOOK_EVERY_MS || !looked.compareAndSet(l, now)) return
+        scope.launch {
+            delay(LOOK_AFTER_MS)
+            runCatching { tasks().let { all -> synchronized(seen) { all.forEach { seen[it.tid to it.start] = it } } } }
+        }
+    }
+
+    private fun sample(now: Long) =
+        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.edits.get(), HashMap(LocalDataStorage.editsOf))
+
+    private fun tasks(): List<Task> {
         val tickMs = 1000 / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK).coerceIn(1, 1000)
-        val tasks = File("/proc/self/task").listFiles().orEmpty().mapNotNull { d -> runCatching { File(d, "stat").readText() }.getOrNull()?.let { parse(it, tickMs) } }
-        return Sample(now, android.os.Process.getElapsedCpuTime(), tasks, Events.saves.get(), LocalDataStorage.edits.get())
+        return File("/proc/self/task").listFiles().orEmpty().mapNotNull { d -> runCatching { File(d, "stat").readText() }.getOrNull()?.let { parse(it, tickMs) } }
     }
 }

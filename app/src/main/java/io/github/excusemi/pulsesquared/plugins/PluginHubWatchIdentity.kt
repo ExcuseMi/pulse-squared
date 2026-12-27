@@ -9,7 +9,9 @@ import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.plugin.api.WatchEvent
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
 import io.github.excusemi.pulsesquared.session.ConnectionCause
+import io.github.excusemi.pulsesquared.ui.devices.DevicesModel
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
+import io.github.excusemi.pulsesquared.watch.RestoredWatches
 import io.github.excusemi.pulsesquared.data.repository.Watches
 
 /**
@@ -18,6 +20,11 @@ import io.github.excusemi.pulsesquared.data.repository.Watches
  */
 internal fun PluginHub.settleWatchId(address: String, name: String): String {
     if (identity.decided(address)) return identity.of(address)
+    // A restored watch of its model waits for its pairing: never decided here by name, nor as a watch of its own.
+    if (awaitsRestored(address, name)) {
+        RePairHold.hold(address)
+        return identity.of(address)
+    }
     val paired = LocalDataStorage.getDeviceAddresses(context)
     val s = identity.settle(address, name, PluginWatchData.known(kv), paired, { watchName(WatchId(it)) }) { watchStore.get(it, KEY_CAPS) != null }
     s.mergeFrom?.let { from ->
@@ -26,6 +33,27 @@ internal fun PluginHub.settleWatchId(address: String, name: String): String {
         AppLog.log(LogSource.App, "Plugins: $name paired again, it keeps its id")
     }
     return s.id
+}
+
+/**
+ * Whether the watch at [address] (named [name]) may be one a restore brought: its id is not decided, the app never saw
+ * it at a connection, and a restored watch of its model is still listed. The pairing decides it, by the join or the
+ * person's answer ([RePairHold]); when the app ended before that, the next start of the Watches page does
+ * ([io.github.excusemi.pulsesquared.ui.devices.DevicesViewModel]). Always false without a restored watch.
+ */
+internal fun PluginHub.awaitsRestored(address: String, name: String): Boolean {
+    if (address.isBlank() || identity.decided(address)) return false
+    val model = DevicesModel.base(name.ifBlank { LocalDataStorage.getDeviceName(context, address).orEmpty() })
+    if (model.isBlank() || RestoredWatches.isRestored(kv, address)) return false
+    return LocalDataStorage.getDeviceAddresses(context).any { a ->
+        RestoredWatches.isRestored(kv, a) && DevicesModel.base(LocalDataStorage.getDeviceName(context, a).orEmpty()) == model
+    } && watchStore.get(identity.of(address), KEY_CAPS) == null
+}
+
+/** At the app's start: the plugins hear of no watch that still has to be decided ([awaitsRestored]). */
+internal fun PluginHub.holdUndecided() {
+    LocalDataStorage.getDeviceAddresses(context)
+        .filter { awaitsRestored(it, LocalDataStorage.getDeviceName(context, it).orEmpty()) }.forEach(RePairHold::hold)
 }
 
 /** The removed watches that are not paired now ([WatchIdentity.removed]): candidates of "Same watch as X?". */
@@ -115,6 +143,7 @@ internal fun PluginHub.forgetRemovedAddress(address: String) {
  */
 internal fun PluginHub.readySession(watchAddress: String, watchName: String, cause: ConnectionCause) {
     val address = watchAddress.ifBlank { Watches.only().orEmpty() }
+    if (awaitsRestored(address, watchName)) RePairHold.hold(address)
     if (connectedWatchAt(address.ifBlank { null }) == null) {
         // The person is asked "Same watch?" first: the plugins hear of this watch once its id is decided.
         if (RePairHold.waiting(address)) heldReady[address.uppercase()] = Ready(watchName, cause)

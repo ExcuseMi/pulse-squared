@@ -252,7 +252,11 @@ object InsightsRunner {
                 val fromPhone = (result as? ReadinessResult.Score)?.phoneSleep == true
                 if (fromPhone) settings.phoneSleepDate = today.toString()
                 else if (settings.phoneSleepDate == today.toString()) settings.phoneSleepDate = null
-                if (row != readiness) dao.putReadiness(row); readiness = row
+                if (row != readiness) {
+                    dao.putReadiness(row)
+                    io.github.excusemi.pulsesquared.widget.HomeWidget.poke(app)
+                }
+                readiness = row
             }
             val outcome = InsightGate.readiness(now, cutoff, result, hold, phone.takeIf { phoneNow == null }) ?: (result as ReadinessResult.Score).let { score ->
                 when (val sent = send(app, text.readinessWatch(score), settings.pattern)) {

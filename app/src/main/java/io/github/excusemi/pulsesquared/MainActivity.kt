@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
         io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
+        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(intent)
         takeImport(intent)
     }
 
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
         io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
+        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(intent)
         // Once per intent: not again when the activity is made anew over the same one.
         if (savedInstanceState == null) takeImport(intent)
         // Started with the watch away: the watch opened last shows on its stored data, not the watch list.

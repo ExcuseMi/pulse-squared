@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher glyph without its margins, for the home screen widget; tinted there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="21.2dp" android:viewportWidth="68" android:viewportHeight="60">
+    <group android:translateX="-20" android:translateY="-24">
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5"
+            android:pathData="M40,30H68A10,10 0,0 1,78,40V68A10,10 0,0 1,68,78H40A10,10 0,0 1,30,68V40A10,10 0,0 1,40,30Z" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="5"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M23,56H39L43.5,48L49,67L55,37L60.5,56H85" />
+    </group>
+</vector>

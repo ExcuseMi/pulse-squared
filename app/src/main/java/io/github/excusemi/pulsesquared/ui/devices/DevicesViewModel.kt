@@ -43,6 +43,7 @@ import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.LastSeenAndroid
 import io.github.excusemi.pulsesquared.watch.WatchIds
 import io.github.excusemi.pulsesquared.watch.WatchModelAndroid
+import io.github.excusemi.pulsesquared.watch.WatchNames
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import javax.inject.Inject
@@ -74,8 +75,7 @@ constructor(
     private companion object {
         const val KEY_LAST_DEVICE_NAME = "LastDeviceName"
         const val KEY_LAST_DEVICE_ADDRESS = "LastDeviceAddress"
-        const val PREFIX_CASIO = "CASIO"
-        const val KEY_ALIAS = "WatchAlias_"
+        const val KEY_ALIAS = WatchNames.KEY_ALIAS
     }
 
     private val noWatchString = appContext.getString(R.string.no_watch)
@@ -221,6 +221,11 @@ constructor(
     /** The model of the last watch a pairing refused (not supported); null when none was refused. */
     val refused: StateFlow<String?> = _refused
 
+    private val _already = MutableStateFlow<String?>(null)
+
+    /** The name of the watch the last "Add a watch" picked although the app has it already; null otherwise. */
+    val already: StateFlow<String?> = _already
+
     /**
      * Whether a pairing of the watch named [name] at [address] may go on. Another model is refused: the line on the
      * page says so, and the association the chooser made is undone (not for a watch that was paired before: its card
@@ -275,9 +280,10 @@ constructor(
         disassociate(context, a, deleteData = RePairGuard.deletesData(fresh))
     }
 
-    /** A new pairing starts: the line of the last refused one goes. */
+    /** A new pairing starts: the line of the last one goes. */
     fun clearRefused() {
         _refused.value = null
+        _already.value = null
         pairingReports.newPairing()
     }
 
@@ -329,9 +335,8 @@ constructor(
         // Before anything is decided for it (settle, setDevice): whether the app knew this watch.
         if (io.github.excusemi.pulsesquared.watch.WatchIds.identity?.unknown(a) == true) unknownAtPairing += a.uppercase() else unknownAtPairing -= a.uppercase()
         val before = _pairedDevices.value
-        val candidates = if (_rePair.value == null) {
-            DevicesModel.rePairCandidates(a, name, before, pluginHub.removedWatches(), pluginHub::keptAlias)
-        } else emptyList()
+        val same = if (_rePair.value == null) sameWatch(a, name, before) else null
+        val candidates = same?.candidates.orEmpty()
         // Asked first: until the answer no plugin hears of the watch (a second Home Assistant device otherwise).
         if (candidates.isNotEmpty()) { decidedHere += a.uppercase(); RePairHold.hold(a) }
         else viewModelScope.launch(Dispatchers.IO) { runCatching { pluginHub.settle(a, name) } }
@@ -340,7 +345,46 @@ constructor(
         io.github.excusemi.pulsesquared.session.ConnectFromWatch.paired(appContext, a)
         setDevice(a, name)
         // With a "same watch?" question, after its answer: the old watch's pick may come back with it.
-        if (candidates.isEmpty()) askModel(a, name) else joinOrAsk(a, name, candidates)
+        if (same == null || candidates.isEmpty()) askModel(a, name) else joinOrAsk(a, name, same)
+    }
+
+    /** The addresses of the watches whose link is up now. */
+    private fun connectedOf(sessions: Map<String, SessionState>): Set<String> = sessions.filterValues {
+        it.phase is io.github.excusemi.pulsesquared.session.SessionPhase.Ready && it.link == io.github.excusemi.pulsesquared.session.LinkState.UP
+    }.keys
+
+    /**
+     * The old watches the new one at [a] may be. One connected right now is not among them: it is another watch.
+     * [restored]: the only one known is a watch a restore brought; it joins without a question
+     * ([DevicesModel.restoredMatch], with a connected watch of the model beside it the person is asked).
+     */
+    private class SameWatch(val candidates: List<RePairCandidate>, val restored: RePairCandidate?)
+
+    private fun sameWatch(a: String, name: String, devices: List<DeviceItem>): SameWatch {
+        val all = DevicesModel.rePairCandidates(a, name, devices, pluginHub.removedWatches(), pluginHub::keptAlias)
+        val left = DevicesModel.notConnected(all, connectedOf(sessionManager.sessions.value.mapValues { it.value.state.value }))
+        val others = (all - left.toSet()).joinToString { io.github.excusemi.pulsesquared.session.WatchLabel.of(it.address, it.name) ?: "?" }
+        if (left.size < all.size) AppLog.log(LogSource.App, "Watch paired: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(a, name)} is not one of these, connected now: $others")
+        return SameWatch(left, DevicesModel.restoredMatch(all, associated()) {
+            io.github.excusemi.pulsesquared.watch.RestoredWatches.isRestored(AppStores.LocalKeyValueStore(appContext), it)
+        }?.takeIf { it in left })
+    }
+
+    /** While the question is open: a watch that connects is another one, so it is no longer offered. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun followConnectedWhileAsked() {
+        viewModelScope.launch {
+            _rePair.flatMapLatest { ask ->
+                if (ask == null) kotlinx.coroutines.flow.emptyFlow() else sessionManager.sessions.flatMapLatest { map ->
+                    if (map.isEmpty()) kotlinx.coroutines.flow.flowOf(emptySet())
+                    else kotlinx.coroutines.flow.combine(map.map { (a, s) -> s.state.map { a to it } }) { connectedOf(it.toMap()) }
+                }
+            }.collect { connected ->
+                val ask = _rePair.value ?: return@collect
+                val left = RePairGuard.withoutConnected(ask, connected)
+                if (left == null) keepBoth() else if (left !== ask) _rePair.update { RePairGuard.withoutConnected(it, connected) }
+            }
+        }
     }
 
     /** The new watches this page joins or asks about, or did (upper case): [decideUndecided] leaves them alone. */
@@ -358,22 +402,21 @@ constructor(
         for (d in devices) {
             val a = d.address.uppercase()
             if (a !in linked || !pluginHub.awaitsRestored(a, d.modelName) || !decidedHere.add(a)) continue
-            val candidates = DevicesModel.rePairCandidates(a, d.modelName, devices, pluginHub.removedWatches(), pluginHub::keptAlias)
+            val same = sameWatch(a, d.modelName, devices)
             // The cards changed meanwhile: their next load decides it.
-            if (candidates.isEmpty()) { decidedHere -= a; continue }
+            if (same.candidates.isEmpty()) { decidedHere -= a; continue }
             RePairHold.hold(a)
             AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(a, d.modelName)} was paired, but the app ended before it was known which watch it is")
-            joinOrAsk(a, d.modelName, candidates)
+            joinOrAsk(a, d.modelName, same)
             if (_rePair.value != null) return
         }
     }
 
-    /** The new watch at [a] may be one of [candidates] (not empty): the restored one joins at once, else the person is asked. */
-    private fun joinOrAsk(a: String, name: String, candidates: List<RePairCandidate>) {
+    /** The new watch at [a] may be one of [same]'s candidates (not empty): the restored one joins at once, else the person is asked. */
+    private fun joinOrAsk(a: String, name: String, same: SameWatch) {
+        val candidates = same.candidates
         // A watch a restore brought, never linked on this phone: this pairing is that watch, nothing to ask.
-        val restored = DevicesModel.restoredMatch(candidates, associated()) {
-            io.github.excusemi.pulsesquared.watch.RestoredWatches.isRestored(AppStores.LocalKeyValueStore(appContext), it)
-        }
+        val restored = same.restored
         if (restored != null) {
             AppLog.log(LogSource.App, "Watch paired: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(a, name)} joins the watch restored from a backup, ${io.github.excusemi.pulsesquared.session.WatchLabel.of(restored.address)} (not linked on this phone); not asked")
             // Its name from the pairing: the store's copy is written by setDevice in a coroutine that may not have run yet.
@@ -527,6 +570,7 @@ constructor(
         val removed = io.github.excusemi.pulsesquared.pairing.PairedState.removeIds(appContext, extra)
         val watch = io.github.excusemi.pulsesquared.session.WatchLabel.of(address)
         AppLog.log(LogSource.App, "Watch pairing: $watch is already paired with the app; the chooser's second association removed ($removed of ${extra.size}), nothing else changes")
+        _already.value = _pairedDevices.value.firstOrNull { it.address.equals(address, ignoreCase = true) }?.name ?: watch
         pairingReports.ended()
         return true
     }
@@ -577,11 +621,14 @@ constructor(
                 supported = io.github.excusemi.pulsesquared.watch.WatchSupport.allows(known))
         }
 
-        val shown = formatDeviceNames(items).map { item ->
-            LocalDataStorage.get(appContext, KEY_ALIAS + item.address.uppercase())?.takeIf { it.isNotBlank() }
-                ?.let { item.copy(name = it) } ?: item
-        }
+        val numbered = WatchNames.numbered(items.map { it.name })
+        val shown = items.mapIndexed { i, item -> item.copy(name = WatchNames.alias(appContext, item.address) ?: numbered[i]) }
+        val before = _pairedDevices.value
         _pairedDevices.value = shown
+        // The home screen widget names the watch, and counts them: another name, or a watch more or less.
+        if (before.isNotEmpty() && before.map { it.address to it.name } != shown.map { it.address to it.name }) {
+            io.github.excusemi.pulsesquared.widget.HomeWidget.poke(appContext)
+        }
         val linked = associations.map { it.address.uppercase() }.toSet()
         val kv = AppStores.LocalKeyValueStore(appContext)
         _restored.value = shown.map { it.address.uppercase() }
@@ -640,31 +687,6 @@ constructor(
             try { pluginHub.forgetWatch(id, associated()) } finally { _deleting.value -= id }
             loadRemoved()
         }
-    }
-
-    private fun formatDeviceNames(items: List<DeviceItem>): List<DeviceItem> {
-        val nameCount: MutableMap<String, Int> = mutableMapOf()
-        val result: MutableList<DeviceItem> = mutableListOf()
-
-        items.forEach { item ->
-            val baseName = item.name.removePrefix(PREFIX_CASIO).trim()
-            nameCount[baseName] = nameCount.getOrDefault(baseName, 0) + 1
-        }
-
-        val currentCount: MutableMap<String, Int> = mutableMapOf()
-        items.forEach { item ->
-            val baseName = item.name.removePrefix(PREFIX_CASIO).trim()
-            val total = nameCount[baseName] ?: 1
-            val formattedName = if (total > 1) {
-                val index = currentCount.getOrDefault(baseName, 0) + 1
-                currentCount[baseName] = index
-                "$baseName-$index"
-            } else {
-                baseName
-            }
-            result.add(item.copy(name = formattedName))
-        }
-        return result
     }
 
     /** [opened]: its card was tapped, it was not paired now. */
@@ -789,6 +811,7 @@ constructor(
             loadPairedDevices()
         }
         observeConnectedWatch()
+        followConnectedWhileAsked()
         // A card read that ended stored new values: the cards show them.
         viewModelScope.launch { CardRead.finished.drop(1).collect { loadSummaries(_pairedDevices.value) } }
         // A picked model renames the cards.

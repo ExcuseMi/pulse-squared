@@ -81,7 +81,7 @@ object MainRoutes {
     )
 
     val appPages: List<Screens> = listOf(
-        Screens.Activity, Screens.Search, Screens.Integrations, Screens.Settings, Screens.About, Screens.Troubleshooting, Screens.Permissions, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.FreeDays, Screens.AppLog, Screens.Plugin, Screens.PluginOwn, Screens.UserPlugin,
+        Screens.Activity, Screens.Search, Screens.Integrations, Screens.Settings, Screens.About, Screens.Troubleshooting, Screens.Permissions, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.FreeDays, Screens.HomeWidget, Screens.AppLog, Screens.Plugin, Screens.PluginOwn, Screens.UserPlugin,
         Screens.Connections, Screens.Messages, Screens.BuzzPatterns, Screens.TestNotification,
     )
 

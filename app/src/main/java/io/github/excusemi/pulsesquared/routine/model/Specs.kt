@@ -88,10 +88,12 @@ data class ParamSpec(
     val required: Boolean = true,
     val default: Arg? = null,
     val help: String? = null,
+    /** The param of the same call that must be chosen first (a message's "To" after its way of sending): until then this one is not asked or missed. */
+    val after: String? = null,
 )
 
-/** A value a fire carries, a `{id}` placeholder in a step's texts. */
-data class ValueSpec(val id: String, val label: String, val type: ValueType = ValueType.TEXT)
+/** A value a fire carries, a `{id}` placeholder in a step's texts. [about]: what it holds, where its name does not say it. */
+data class ValueSpec(val id: String, val label: String, val type: ValueType = ValueType.TEXT, val about: String? = null)
 
 /** How a value is formatted in a text: TIME epoch ms as a clock time, DURATION minutes, DISTANCE metres. */
 enum class ValueType { TEXT, TIME, DURATION, DISTANCE, NUMBER }
@@ -120,6 +122,11 @@ data class TriggerDef(
     /** Whether the trigger itself is about the watch (connected, button): a routine on it needs no watch step. */
     val watch: Boolean = false,
     val retracts: Boolean = true,
+    /**
+     * The title and text a new routine's message starts with: what it is, then its values, short enough for the
+     * watch's two lines (about 15 and 14 characters); null: made from [name] and [values].
+     */
+    val message: Pair<String, String>? = null,
     /** How often it fires and at what, where the sentence cannot say it ("Once a day at most"); shown under it. */
     val about: String? = null,
     /**
@@ -134,6 +141,10 @@ data class TriggerDef(
      */
     val endedBy: String? = null,
     val endedByFlip: String? = null,
+    /** Its values are known only when it fires (a Kotlin plugin that declares none): no {name} of a text is called wrong. */
+    val openValues: Boolean = false,
+    /** The plugin it is picked under in the list of starts ("Home Assistant"); null: its [group]. */
+    val from: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 }
@@ -196,6 +207,8 @@ data class StepDef(
     val needs: Shape? = null,
     val phoneSide: Boolean = false,
     val under: Map<String, StepDef> = emptyMap(),
+    /** What it does, where its name cannot say it (a plugin's own words); shown under it. */
+    val about: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 

@@ -401,7 +401,7 @@ class RoutineEditorUxTest : ScreenshotTest() {
     /** Keeping settings a certain way comes after the starts, and while searching only when it matches. */
     @Test @Config(qualifiers = "+nl") fun theOtherKindComesAfterTheStarts() {
         composeRule.setContent {
-            io.github.excusemi.pulsesquared.ui.routine.NewRoutineSheet(f.env, RoutineSay(res), {}, {}, {})
+            io.github.excusemi.pulsesquared.ui.routine.NewRoutineSheet(f.env, RoutineSay(res), {}, {}, {}, {})
         }
         val tags = io.github.excusemi.pulsesquared.ui.routine.TRIGGER_PICKER_TAGS
         val last = composeRule.onNodeWithTag(tags.pick + B.TIME_AT).fetchSemanticsNode().positionInRoot.y

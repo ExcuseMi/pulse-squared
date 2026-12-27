@@ -170,6 +170,8 @@ object AppPermissions {
         val sms: Boolean = false,
         /** The watch button takes a photo. */
         val photo: Boolean = false,
+        /** A routine saves a waypoint, or sends a message that says where the phone is. */
+        val position: Boolean = false,
         /** What the plugins that are on still miss (the phone calendars, Tasker). */
         val plugins: Set<String> = emptySet(),
         val sdk: Int = Build.VERSION.SDK_INT,
@@ -189,7 +191,7 @@ object AppPermissions {
                     places = on(io.github.excusemi.pulsesquared.phoneevents.PhoneSource.HOME),
                     phoneNotifications = watch.isNotBlank() && runCatching { io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.forwarding(io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(c).all.value, watch).isNotEmpty() }.getOrDefault(false),
                     healthConnect = healthConnect(c) != null,
-                    sms = steps.sms, photo = steps.photo, plugins = pluginsMissing(c),
+                    sms = steps.sms, photo = steps.photo, position = steps.position, plugins = pluginsMissing(c),
                 )
             }
         }
@@ -201,13 +203,22 @@ object AppPermissions {
         hub.runtime.ids().filter { hub.isOn(it) }.flatMap { id -> hub.missingPermissions(id).map { it.name } }.toSet()
     }.getOrDefault(emptySet())
 
-    /** The steps that need a permission: an SMS or a photo in a routine that is on. */
-    private data class Steps(val sms: Boolean = false, val photo: Boolean = false) {
+    /** Whether step [s] uses the phone's position: a waypoint, or a message with the location, {near} or {distance} in it. */
+    fun usesPosition(s: io.github.excusemi.pulsesquared.routine.model.StepCall): Boolean = when (s.call.key) {
+        io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.WAYPOINT -> true
+        io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.SEND ->
+            io.github.excusemi.pulsesquared.routine.model.Params.switch(s.call.arg(io.github.excusemi.pulsesquared.messages.MessageStep.LOCATION)) ||
+                s.call.args.values.any { a -> a.texts.any { t -> io.github.excusemi.pulsesquared.routine.engine.RoutineText.APP_VALUES.any { "{$it}" in t } } }
+        else -> false
+    }
+
+    /** The steps that need a permission: an SMS, a photo or the position in a routine that is on. */
+    private data class Steps(val sms: Boolean = false, val photo: Boolean = false, val position: Boolean = false) {
         companion object {
             fun of(c: Context, @Suppress("UNUSED_PARAMETER") watch: String): Steps {
                 val steps = io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(c).all.value.filter { it.on }.flatMap { it.steps }
                 val sms = steps.any { s -> s.call.args.values.any { a -> a.texts.any { it.substringBefore(':') == io.github.excusemi.pulsesquared.messages.ChannelKind.SMS.id } } }
-                return Steps(sms, steps.any { it.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.PHOTO })
+                return Steps(sms, steps.any { it.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.PHOTO }, steps.any(::usesPosition))
             }
         }
     }
@@ -221,8 +232,8 @@ object AppPermissions {
         AppPermission.NOTIFICATION_ACCESS -> f.phoneNotifications
         AppPermission.ACTIVITY -> f.stepProof || f.activityEvents
         // Before Android 12 a Bluetooth search needs location.
-        AppPermission.LOCATION -> f.sdk < Build.VERSION_CODES.S || f.places
-        AppPermission.BACKGROUND_LOCATION -> f.places
+        AppPermission.LOCATION -> f.sdk < Build.VERSION_CODES.S || f.places || f.position
+        AppPermission.BACKGROUND_LOCATION -> f.places || f.position
         AppPermission.BATTERY -> false
         AppPermission.HEALTH_CONNECT -> f.healthConnect
         AppPermission.SMS -> f.sms

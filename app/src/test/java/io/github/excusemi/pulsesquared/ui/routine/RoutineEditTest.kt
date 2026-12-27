@@ -366,7 +366,7 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val items = triggerItems(f.env, say)
         val arrived = items.first { it.id == B.ARRIVED }
-        assertEquals("Als je aankomt bij $UNSET", arrived.subtitle)
+        assertEquals("Als je bij $UNSET aankomt", arrived.subtitle)
         // Phone Finder's own line says what to choose on the watch.
         assertTrue(items.none { it.id != B.BUTTON && it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
     }

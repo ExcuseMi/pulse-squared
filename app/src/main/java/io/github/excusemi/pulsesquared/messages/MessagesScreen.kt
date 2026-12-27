@@ -44,6 +44,9 @@ const val MESSAGES_ROW_TAG = "connection-messages"
 data class MessagesUi(val settings: MessagesSettings = MessagesSettings(), val sms: Boolean = false,
     /** The email accounts and the ntfy topics, each its page's key to its name. */
     val email: List<Pair<String, String>> = emptyList(), val ntfy: List<Pair<String, String>> = emptyList()) {
+    /** Whether any way to send is set up. */
+    val any: Boolean get() = sms || email.isNotEmpty() || ntfy.isNotEmpty() || settings.telegramReady || settings.talkReady
+
     companion object {
         fun of(c: android.content.Context) = MessagesUi(
             runCatching { MessagesRunner.store(c).get() }.getOrDefault(MessagesSettings()),

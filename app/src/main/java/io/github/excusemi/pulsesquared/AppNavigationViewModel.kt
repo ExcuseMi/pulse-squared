@@ -40,6 +40,6 @@ class AppNavigationViewModel @Inject constructor(
 
     /** Back from the watch list. Closing it never dials a watch (the opened one may connect when it asks). */
     fun closeWatchList() {
-        WatchList.hide()
+        WatchList.back()
     }
 }

@@ -11,6 +11,9 @@ import io.github.excusemi.pulsesquared.routine.model.ValueType
 object RoutineText {
     private val NAME = Regex("""\{([a-z0-9_]{1,40})\}""")
 
+    /** Whether [text] has any {name}. */
+    fun names(text: String): Boolean = NAME.containsMatchIn(text)
+
     /** How values are shown: a clock time of epoch ms, and a distance of metres. */
     interface Format {
         fun time(ms: Long): String
@@ -46,11 +49,11 @@ object RoutineText {
         ValueType.DURATION, ValueType.TEXT -> raw
     }
 
-    /** The placeholders of [text] that are not among [specs] (the editor flags them). */
-    fun unknown(text: String, specs: List<ValueSpec>): List<String> =
-        NAME.findAll(text).map { it.groupValues[1] }.filter { id -> specs.none { it.id == id } && id !in APP_VALUES }.distinct().toList()
+    /** The placeholders of [text] that are not among [specs] (the editor flags them). [app]: a step that fills {near} and {distance} itself. */
+    fun unknown(text: String, specs: List<ValueSpec>, app: Boolean = true): List<String> =
+        NAME.findAll(text).map { it.groupValues[1] }.filter { id -> specs.none { it.id == id } && !(app && id in APP_VALUES) }.distinct().toList()
 
-    /** Values the app adds to every fire. */
+    /** Values "Send a message" fills itself when it runs; no other step has them. */
     val APP_VALUES = setOf("near", "distance")
 
     /** A web body's own placeholder: `{text}` is the message the web link puts in ([io.github.excusemi.pulsesquared.messages.WebSend.TEXT]). */

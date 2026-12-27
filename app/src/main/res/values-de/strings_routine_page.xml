@@ -15,7 +15,7 @@
  <string name="rp_when">Wenn %1$s</string>
  <string name="rp_next">Nächste: %1$s</string>
  <string name="rp_broken">Funktioniert nicht</string>
- <string name="rp_unfinished">Nicht fertig: ein Wert muss ausgewählt werden</string>
+ <string name="rp_unfinished">Noch nicht fertig: Es fehlt etwas</string>
  <string name="rp_group_broken">%1$s, %2$d ohne Funktion</string>
  <string name="rp_search">Routinen suchen</string>
  <!-- Link next to a closed group's name: opens the group -->
@@ -72,7 +72,8 @@
  <string name="rp_delete_body">Sie stoppt und ist dann gelöscht.</string>
  <string name="rp_recent_none">Noch nichts</string>
  <string name="rp_pick">auswählen</string>
- <string name="rp_source_off_sub">Solange das aus ist, läuft die Routine so, als ob dies zutrifft</string>
+ <string name="rp_source_off_sub">Solange das so ist, läuft die Routine so, als ob dies zutrifft</string>
+ <string name="rp_source_follow">Beachten</string>
  <string name="rp_gone_ref">Nicht mehr gefunden</string>
  <string name="rp_values">Wert einfügen</string>
  <string name="rp_unknown_value">Kein Wert dieses Moments: %1$s</string>
@@ -86,7 +87,7 @@
  <string name="rp_days_weekdays">an Wochentagen</string>
  <string name="rp_days_weekend">am Wochenende</string>
  <string name="rp_days_on">am %1$s</string>
- <string name="rp_days_n_every">ein beliebiger Wochentag</string>
+ <string name="rp_days_n_every">ein beliebiger Tag</string>
  <string name="rp_days_n_weekdays">Montag bis Freitag</string>
  <string name="rp_days_n_weekend">Wochenende</string>
  <string name="rp_or">%1$s oder %2$s</string>
@@ -99,8 +100,8 @@
  <string name="rp_p_provider_missing">Benötigt ein Plugin, das nicht installiert ist</string>
  <string name="rp_missing_call">%1$s: %2$s</string>
  <string name="rp_p_spec_gone">Sein Plugin hat diesen Teil nicht mehr</string>
- <string name="rp_p_param_missing">%1$s auswählen</string>
- <string name="rp_p_param_bad">%1$s ist nicht passend: erneut auswählen</string>
+ <string name="rp_p_param_missing">Fehlt: %1$s</string>
+ <string name="rp_p_param_bad">Passt nicht: %1$s</string>
  <string name="rp_p_step_shape">Dieser Schritt passt nicht zum Auslöser der Routine</string>
  <string name="rp_p_no_steps">Sie hat noch keinen Schritt</string>
  <string name="rp_change_trigger">Anderen Auslöser wählen</string>
@@ -115,10 +116,11 @@
  <string name="rp_none_how">Tippe zuerst auf „%1$s“.</string>
  <string name="rp_none_yet">Noch nichts zur Auswahl.</string>
  <string name="rp_fix_pick">Auswählen</string>
+ <string name="rp_fix_enter">Eingeben</string>
  <string name="rp_fix_turn_on">Einschalten</string>
  <string name="rp_fix_plugins">Plugins</string>
  <string name="rp_broken_note">Funktioniert nicht. Behebe das hier; nach der Korrektur funktioniert die Routine wieder, sofern sie eingeschaltet ist.</string>
- <string name="rp_unfinished_note">Um sie fertigzustellen, wähle aus, was unten markiert ist.</string>
+ <string name="rp_unfinished_note">Noch nicht fertig</string>
  <string name="rp_access_note">Android gewährt dieser App keinen Benachrichtigungszugriff, daher erhält diese Routine keine Benachrichtigungen.</string>
  <string name="rp_access_row">Blockiert: Benachrichtigungszugriff ist aus</string>
  <string name="rp_access_ask_title">Benachrichtigungszugriff erlauben</string>
@@ -135,7 +137,7 @@
 
  <string name="rp_r_fired">Ausgeführt</string>
  <string name="rp_r_held">Wartet, bis %1$s</string>
- <string name="rp_r_skipped">Übersprungen: Es traf nicht zu, dass %1$s</string>
+ <string name="rp_r_skipped">Übersprungen: %1$s</string>
  <string name="rp_r_expired">Beim Warten abgelaufen</string>
  <string name="rp_r_missed">Verpasst: Das Telefon konnte sie nicht rechtzeitig ausführen</string>
  <string name="rp_r_broken">Hat nicht funktioniert</string>
@@ -220,4 +222,24 @@
  <string name="rp_pick_weekdays">Wochentage</string>
  <string name="rp_pick_weekend">Wochenende</string>
  <string name="rp_otherwise_wait_plugin">Später ausführen, sobald alle erfüllt sind (solange es noch zutrifft)</string>
+ <string name="rp_r_skipped_plain">Übersprungen: Eine Bedingung war nicht erfüllt</string>
+ <string name="rp_r_cut_off">Die App wurde beendet, während die Routine lief</string>
+ <string name="rp_s_cut_off">Nicht bekannt, ob es erledigt wurde</string>
+ <string name="rp_r_failed_why">Ein Schritt ist fehlgeschlagen: %1$s</string>
+ <string name="rp_s_failed_why">Fehlgeschlagen: %1$s</string>
+ <string name="rp_start_off_sub">Solange das so ist, startet diese Routine nicht</string>
+ <string name="rp_start_not_in_build">%1$s ist nicht in dieser Version, daher startet diese Routine nicht</string>
+ <string name="rp_allow_camera">Kamera erlauben</string>
+ <string name="rp_allow_camera_sub">Ohne sie macht dieser Schritt kein Foto</string>
+ <string name="rp_allow_notifications">Benachrichtigungen erlauben</string>
+ <string name="rp_allow_notifications_sub">Ohne sie zeigt dieser Schritt nichts an</string>
+ <string name="rp_allow_tasker">Tasker-Aufgaben erlauben</string>
+ <string name="rp_allow_tasker_sub">Ohne das startet dieser Schritt die Aufgabe nicht</string>
+ <string name="rp_allow_location">Standort erlauben</string>
+ <string name="rp_allow_location_sub">Ohne ihn speichert dieser Schritt keinen Wegpunkt</string>
+ <string name="rp_allow_location_open">Jetzt nur erlaubt, während die App geöffnet ist. Von der Uhr aus wird vielleicht keiner gespeichert, bis du „Immer zulassen“ wählst</string>
+ <string name="rp_open_plugin">%1$s öffnen</string>
+ <string name="rp_none_yet_plugin">Noch nichts zur Auswahl. Richte es zuerst in %1$s ein.</string>
+ <string name="rp_a_place">einem Ort</string>
+ <string name="rp_no_places_tap">Noch keine Orte. Tippen, um einen hinzuzufügen.</string>
 </resources>

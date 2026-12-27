@@ -22,6 +22,12 @@ class StepReasonsTest {
 
     private val catalog by lazy { CatalogText.entries().keys }
 
+    /** A message without an answer is in Recent neither done nor failed. */
+    @Test fun aMessageNotKnownToBeSentSaysSo() {
+        assertEquals("Routine r1: Send a message: not known whether it was sent",
+            RecentWords.jobLine("routine r1: Send a message", Outcome(OutcomeStatus.OK, why = StepReasons.SENT_UNKNOWN), null))
+    }
+
     @Test fun everyReasonInTheCodeHasItsWords() {
         val files = roots.flatMap { r -> r.walkTopDown().filter { it.extension == "kt" && "/build/" !in it.invariantSeparatorsPath && "/test/" !in it.invariantSeparatorsPath }.toList() }
         val found = files.flatMap { f -> call.findAll(f.readText()).map { f.name to it.groupValues[2] }.toList() }

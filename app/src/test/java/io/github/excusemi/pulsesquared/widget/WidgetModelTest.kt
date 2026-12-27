@@ -50,6 +50,8 @@ class WidgetModelTest {
         assertNull(WidgetModel.heart(listOf(hr(700, 71, reliability = 0)), null, noon))
         assertNull("yesterday's", WidgetModel.heart(listOf(hr(700, 71, date = "2026-03-09")), null, noon))
         assertNull(WidgetModel.heart(emptyList(), null, noon))
+        // The two minutes still running, read in their first one: not 12:01 at 12:00.
+        assertEquals(WidgetHeart(66, LocalTime.of(12, 0)), WidgetModel.heart(listOf(hr(12 * 60, 66)), at(12, 0), noon))
     }
 
     /** Measuring at night and in activities only: the morning's last one is all there is, grey, until midnight. */

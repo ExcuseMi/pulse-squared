@@ -26,7 +26,10 @@
  <string name="when_only">Nur wenn</string>
  <string name="when_add">Bedingung hinzufügen</string>
  <string name="when_remove">Entfernen</string>
- <string name="when_row_needs">%1$s ist aus, daher wird dies noch nicht geprüft</string>
+ <string name="when_off_dnd">Die App achtet noch nicht auf „Nicht stören“</string>
+ <string name="when_off_driving">Die App achtet noch nicht aufs Fahren</string>
+ <string name="when_off_sleep">Die App achtet noch nicht auf deinen Schlaf</string>
+ <string name="when_off_places">Die App achtet noch nicht auf deine Orte</string>
 
  <string name="when_e_time">Zwischen zwei Uhrzeiten</string>
  <string name="when_e_days">An diesen Tagen</string>

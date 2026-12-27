@@ -25,7 +25,10 @@
     <string name="when_only">Alleen als</string>
     <string name="when_add">Voorwaarde toevoegen</string>
     <string name="when_remove">Verwijderen</string>
-    <string name="when_row_needs">%1$s staat uit, dus dit wordt nog niet nagekeken</string>
+    <string name="when_off_dnd">De app volgt Niet storen nog niet</string>
+    <string name="when_off_driving">De app volgt nog niet of je rijdt</string>
+    <string name="when_off_sleep">De app volgt je slaap nog niet</string>
+    <string name="when_off_places">De app volgt je plaatsen nog niet</string>
 
     <string name="when_e_time">Tussen twee tijden</string>
     <string name="when_e_days">Op deze dagen</string>

@@ -159,6 +159,7 @@ class BackupCompletenessTest {
         s.putAll(mapOf(
             "DeviceAddresses" to address, "DeviceName_$address" to "CASIO GBX-H5600", "WatchAlias_$address" to "Orange",
             "watch.id.AABBCCDD063D" to watch, "LastDeviceName" to "CASIO GBX-H5600", "units_miles" to "false",
+            io.github.excusemi.pulsesquared.widget.HomeWidgetWatch.KEY to watch,
             io.github.excusemi.pulsesquared.ui.today.TimelineFilter.KEY to "SLEEP=1,HEART=0,PLACES=1",
             "plugin.home_assistant_mqtt.ha.url" to "http://homeassistant.local:8123",
             "plugin.home_assistant_mqtt.ha.token" to jwt,

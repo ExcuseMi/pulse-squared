@@ -66,7 +66,7 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
             })
             // Fired: every condition held. Held back: the ones before the one that did not.
             val held = when (run.end) {
-                RunEnd.FIRED, RunEnd.FAILED_STEP -> r.conditions
+                RunEnd.FIRED, RunEnd.FAILED_STEP, RunEnd.CUT_OFF -> r.conditions
                 else -> (run.part as? Part.Condition)?.let { r.conditions.take(it.index) } ?: emptyList()
             }
             SectionLabel(stringResource(R.string.rp_why_conditions))
@@ -78,7 +78,7 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
             add @Composable { SwListRow(say.run(r, run, env.catalog)) }
             run.steps.forEach { s ->
                 val name = r?.steps?.firstOrNull { it.id == s.step }?.let { env.catalog.step(it.call.key)?.on(r.trigger.key)?.name } ?: s.step
-                add @Composable { SwListRow(name, subtitle = say.stepCode(s.code)) }
+                add @Composable { SwListRow(name, subtitle = say.stepCode(s.code), subtitleLines = 3) }
             }
         })
     }
@@ -142,7 +142,15 @@ fun RoutinePageScreen(id: String, onBack: () -> Unit, links: RoutinePageLinks, v
     androidx.lifecycle.compose.LifecycleResumeEffect(id) { if (resumed) vm.open(id) else resumed = true; onPauseOrDispose { } }
     val ui by vm.ui.collectAsState()
     val gone by vm.gone.collectAsState()
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     if (gone && ui == null) { LaunchedEffect(Unit) { onBack() }; return }
     val (env, u) = ui ?: run { SwScreen(stringResource(R.string.rp_title), onBack = onBack) {}; return }
-    RoutinePageContent(u, env, links, vm::change) { vm.delete(onBack) }
+    val turnOn = io.github.excusemi.pulsesquared.ui.settings.rememberSourceAsk {
+        io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.apply(app)
+        vm.open(id)
+    }
+    val whenLinks = io.github.excusemi.pulsesquared.conditions.LocalWhenLinks
+    androidx.compose.runtime.CompositionLocalProvider(whenLinks provides whenLinks.current.copy(turnOn = turnOn)) {
+        RoutinePageContent(u, env, links, vm::change) { vm.delete(onBack) }
+    }
 }

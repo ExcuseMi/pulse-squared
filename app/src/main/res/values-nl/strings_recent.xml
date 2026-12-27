@@ -159,4 +159,27 @@
     <string name="recent_why_a_time">een tijd als UU:MM</string>
     <string name="recent_why_one_of">een van %1$s</string>
     <string name="recent_why_range">%1$s tot %2$s</string>
+    <string name="recent_why_no_camera">de app mag de camera niet gebruiken</string>
+    <string name="recent_why_photo_not_saved">de foto is niet bewaard</string>
+    <string name="recent_why_no_location">de app mag de locatie niet gebruiken</string>
+    <string name="recent_why_no_position">de positie is niet bekend</string>
+    <string name="recent_why_notifications_off">de app mag geen meldingen tonen</string>
+    <string name="recent_why_no_flashlight">deze telefoon heeft geen zaklamp</string>
+    <string name="recent_why_camera_busy">de camera is in gebruik</string>
+    <string name="recent_why_camera_off">de camera staat uit op deze telefoon</string>
+    <string name="recent_why_nothing_playing">er speelt niets</string>
+    <string name="recent_why_no_network">geen netwerk</string>
+    <string name="recent_why_sign_in">het inloggen is geweigerd</string>
+    <string name="recent_why_recipient">de ontvanger is niet aanvaard</string>
+    <string name="recent_why_server">de server of dienst gaf een fout</string>
+    <string name="recent_why_sent_unknown">niet bekend of het verstuurd is</string>
+    <string name="recent_why_send_setup">het versturen is niet volledig ingesteld</string>
+    <string name="recent_why_no_sms">de app mag geen sms versturen</string>
+    <string name="recent_why_nothing_to_send">niets om te versturen</string>
+    <string name="recent_why_plugin_not_connected">de plug-in heeft geen verbinding</string>
+    <string name="recent_why_kept">een andere routine zet dit altijd</string>
+    <string name="recent_why_plugin_off">de plug-in staat uit</string>
+    <string name="recent_why_no_answer">geen antwoord op tijd</string>
+    <string name="recent_why_setting_not_there">dit horloge heeft de instelling niet</string>
+    <string name="recent_why_not_filled_in">niet alles is ingevuld</string>
 </resources>

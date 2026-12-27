@@ -40,6 +40,8 @@ data class WidgetContent(
     val sleepMin: Int? = null,
     val heart: WidgetHeart? = null,
     val steps: Int? = null,
+    /** The watch's name; null with one watch, where it says nothing. */
+    val name: String? = null,
 )
 
 /** What the widget shows of the stored values, by the rules of Today's cards. Pure. */
@@ -63,13 +65,14 @@ object WidgetModel {
 
     /**
      * The newest heart rate of today that the watch trusts, at the time Today gives it ([HeartRateNow]). Today shows it
-     * for half an hour; here it stays for the day, in grey, as what it was at its time.
+     * for half an hour; here it stays for the day, in grey, as what it was at its time. Never later than [now]: a slot
+     * stands for its end, which for the one still running lies up to a minute (without a read time two) ahead.
      */
     fun heart(slots: List<HrSlotRow>, recordedAt: LocalDateTime?, now: LocalDateTime): WidgetHeart? {
         val zone = ZoneId.systemDefault()
         val trusted = DayHeartRate.merge(emptyList(), slots, now.toLocalDate(), now).filter { it.trusted }
         val sample = HeartRateNow.latest(trusted, recordedAt, zone) ?: return null
-        val at = Instant.ofEpochMilli(sample.atMs).atZone(zone).toLocalDateTime()
+        val at = minOf(Instant.ofEpochMilli(sample.atMs).atZone(zone).toLocalDateTime(), now)
         return WidgetHeart(sample.bpm, at.toLocalTime().truncatedTo(ChronoUnit.MINUTES), old = !now.isBefore(greyAt(at)))
     }
 

@@ -23,6 +23,7 @@ import io.github.excusemi.pulsesquared.routine.model.StepDef
 import io.github.excusemi.pulsesquared.routine.model.TriggerDef
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,6 +98,54 @@ class RoutineEngineTest {
     }
 
     private fun spell(key: String, at: Long, kind: String = "rain") = Moment(key, at, attrs = mapOf("kinds" to listOf(kind)), values = mapOf("start" to at.toString()))
+
+    /** The process ends while a step runs (its message may have gone out): the next one says so once and sends nothing again. */
+    @Test fun aRunCutOffByTheEndOfTheProcessIsRecordedAndNotRunAgain() = runBlocking {
+        val r = routine("r1", clock, steps = listOf(StepCall("s1", Call(message.key)), StepCall("s2", Call(fail.key)), StepCall("s3", Call(message.key))))
+        val next = routine("r2", clock)
+        val state = MemoryRoutineState()
+        val at = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val env = Env().apply { routines = listOf(r, next) }
+        val stuck = RoutineEngine(object : RoutineEnv by env {
+            override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome =
+                if (step.id == "s2") { at.complete(Unit); kotlinx.coroutines.awaitCancellation() } else env.step(step, def, ctx)
+        }, state)
+        val process = launch { stuck.publish(clock.key, listOf(Moment("time:08:00:d1", t0))) }
+        at.await()
+        process.cancel()
+        process.join()
+        assertEquals(1, env.sent.size)
+        assertEquals("nothing recorded yet", 0, state.runs().size)
+
+        val again = Env().apply { routines = listOf(r, next); now = t0 + 2 * min }
+        val e = RoutineEngine(again, state)
+        e.wake()
+        val run = state.runs("r1").single()
+        assertEquals(RunEnd.CUT_OFF, run.end)
+        assertEquals(t0, run.at)
+        assertEquals(listOf(true to "sent", null to "cut_off", null to "not_run"), run.steps.map { it.ok to it.code })
+        assertEquals("the one that waited behind it runs, inside its window", listOf("r2"), again.sent.map { it.first })
+        e.wake(); RoutineEngine(again, state).replan()
+        assertEquals(1, state.runs("r1").size)
+        assertEquals(1, again.sent.size)
+        assertEquals("nothing left behind", emptyMap<String, String>(), state.values("running:"))
+    }
+
+    /** A busy chat: a forwarded phone notification writes no record of a run that goes on, any other run does. */
+    @Test fun aForwardedNotificationKeepsNoRunningRecord() = runBlocking {
+        for ((def, kept) in listOf(note to false, clock to true)) {
+            val memory = MemoryRoutineState()
+            val written = mutableListOf<String>()
+            val state = object : RoutineState by memory {
+                override fun putValue(key: String, json: String?) { if (key.startsWith("running:")) written += key; memory.putValue(key, json) }
+            }
+            val env = Env().apply { routines = listOf(routine("r1", def)) }
+            val e = RoutineEngine(env, state)
+            if (def === note) e.fire(note.key, Fire("key1", t0)) else e.publish(clock.key, listOf(Moment("time:08:00:d1", t0)))
+            assertEquals(def.key, 1, memory.runs("r1").size)
+            assertEquals(def.key, kept, written.isNotEmpty())
+        }
+    }
 
     @Test fun eachLeadHasItsOwnMinute() = runBlocking {
         val (env, e) = engine(routine("r1", rain, mapOf("before" to Arg.Ids(listOf("15", "30")))))

@@ -32,7 +32,7 @@ in its repository): copy them when they change, do not edit them.
 |---|---|
 | id | `[a-z0-9_]`, no `__`; keep it when changing a plugin (a new id is a new plugin) |
 | name, version | raise `version` with every change |
-| spi | `0.5.0` (the plugin interface; a plugin of an earlier 0.4 version keeps running, a newer or another minor is refused) |
+| spi | `0.5.1` (the plugin interface; a plugin of an earlier 0.5 version keeps running, a newer or another minor is refused) |
 | main | the code file, default `index.js` |
 | description, author | optional |
 | beta | `true`: still being tried out; the app shows a Beta mark by its name (lists, its page, its Today card) and one line on its page that its numbers may change (0.4.27); leave out when it is not |

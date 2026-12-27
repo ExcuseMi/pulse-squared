@@ -7,7 +7,7 @@ import kotlin.coroutines.cancellation.CancellationException
 object MessageStep {
     const val CHANNEL = "channel"
     const val TO = "to"
-    /** The name of the picked recipient (a Talk conversation's name for its token in [TO]), shown instead of the token. */
+    /** The name of the picked recipient (a Talk conversation's or a Telegram chat's name for its code in [TO]), shown beside the code; never taken from a shared setup. */
     const val TO_NAME = "to_name"
     const val SUBJECT = "subject"
     const val TEXT = "text"
@@ -144,13 +144,15 @@ class MessageSend(
                 if (kind == ChannelKind.EMAIL) subject = subject.ifEmpty { why }
                 val options = if (kind == ChannelKind.WEB) mapOf(MessageStep.METHOD to (params[MessageStep.METHOD] ?: WebSend.POST), MessageStep.BODY to body) else emptyMap()
                 // Every clause held a placeholder not known now: an empty message is no message.
-                if (textHadPlaceholders && text.isBlank()) SendResult.Failed(SendFailure.NO_TEXT, "every part of the text needs what is not known")
+                // Only the location was asked for and there is none: nothing left either, where a text is needed.
+                if (text.isBlank() && (textHadPlaceholders || (place == "not available" && kind.needsText))) SendResult.Failed(SendFailure.NO_TEXT, "every part of the message needs what is not known")
                 else try { ch.send(OutMessage(to, subject, text, options)) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                     SendResult.Failed(SendFailure.SERVER, e.javaClass.simpleName)
                 }
             }
         }
-        val tell = feedback && MessageStep.tells(params, result.ok)
+        // Not known: neither "sent" nor "not sent" is true on the watch.
+        val tell = feedback && result !is SendResult.Unknown && MessageStep.tells(params, result.ok)
         val buzzed = if (tell) {
             try { buzz(result) } catch (e: CancellationException) { throw e } catch (_: Throwable) { false }
         } else null
@@ -168,7 +170,7 @@ class MessageSend(
             placeholders?.let { append(", ").append(it) }
             append(": ").append(Phone.hide(Recipients.hide(result.log)))
             when (buzzed) {
-                null -> if (untold) append("; watch not told (${if (result.ok) "sent" else "not sent"})")
+                null -> if (untold) append("; watch not told (${if (result.ok) "sent" else if (result is SendResult.Unknown) "not known" else "not sent"})")
                 true -> append("; watch buzzed (${if (result.ok) "sent" else "not sent"} pattern)")
                 false -> append("; watch not buzzed (not connected)")
             }

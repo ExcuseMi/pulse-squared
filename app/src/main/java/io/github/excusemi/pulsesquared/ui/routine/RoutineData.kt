@@ -70,12 +70,24 @@ object RoutineData {
             notificationAccess = access,
             callsAsk = dialer != null && io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.missing(c).isNotEmpty(),
             callsHeard = access || io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.on(c), dialer = dialer,
-            waysToSetUp = waysToSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()))
+            waysToSetUp = waysToSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()),
+            waysSetUp = waysSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()),
+            kept = runCatching { kept(io.github.excusemi.pulsesquared.routines.WhileRunner.store(c).all(io.github.excusemi.pulsesquared.session.ScreenWatch.key()), res) }.getOrDefault(emptyMap()),
+            location = runCatching { LocationAccess.of(c) }.getOrDefault(LocationAccess.ALWAYS),
+            accessMissing = runCatching { StepNeed.missing(c) }.getOrDefault(emptySet()))
     }
+
+    /** Each setting a routine of [all] that is on keeps, with its id and name. */
+    fun kept(all: List<io.github.excusemi.pulsesquared.routines.WhileRoutine>, res: android.content.res.Resources): Map<String, Pair<String, String>> =
+        all.filter { it.on }.flatMap { r -> r.sets.map { it to (r.id to io.github.excusemi.pulsesquared.routines.RoutineNames.shown(r, res)) } }.toMap()
 
     /** The ways to send of [all] that are not set up yet, by id. */
     fun waysToSetUp(all: List<io.github.excusemi.pulsesquared.messages.MessageChannel>): Map<String, WayToSetUp> =
         all.filter { !it.ready }.mapNotNull { ch -> ch.setup?.let { ch.id to WayToSetUp(ch.kind, ch.label, it) } }.toMap()
+
+    /** The ways of [all] the person set up; a web link works without, so it says nothing about what they use. */
+    fun waysSetUp(all: List<io.github.excusemi.pulsesquared.messages.MessageChannel>): Set<String> =
+        all.filter { it.ready && it.kind != io.github.excusemi.pulsesquared.messages.ChannelKind.WEB }.map { it.id }.toSet()
 
     /** Each routine's next moment: the earliest one waiting to fire. */
     fun next(now: Long = System.currentTimeMillis()): Map<String, Long> = runCatching {
@@ -255,7 +267,8 @@ class RoutinePageViewModel @Inject constructor(@param:ApplicationContext private
         edits++
         _ui.value = env to page.copy(routine = r, health = RoutineHealth.of(r, env.catalog, env.refs))
         // Stored in the routines' own scope: leaving the page right after a change does not cancel its save.
-        RoutineData.saves.launch { RoutineData.writing.withLock { RoutineData.save(context, r, env) } }
+        // In the queue at once: a read right after (back from the contact picker) waits for it.
+        RoutineData.saves.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { RoutineData.writing.withLock { withContext(Dispatchers.IO) { RoutineData.save(context, r, env) } } }
         viewModelScope.launch {
             // The engine plans again on a change: the next moment follows.
             kotlinx.coroutines.delay(400)

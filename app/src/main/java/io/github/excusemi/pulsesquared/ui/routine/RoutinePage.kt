@@ -18,9 +18,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.routine.engine.Run
+import io.github.excusemi.pulsesquared.routine.model.Arg
 import io.github.excusemi.pulsesquared.routine.model.Call
 import io.github.excusemi.pulsesquared.routine.model.Health
 import io.github.excusemi.pulsesquared.routine.model.Otherwise
@@ -97,6 +100,8 @@ class RoutinePageLinks(
     val openNotificationAccess: () -> Unit = {},
     /** Android's own request for the phone calls (state, number, contacts), for a routine on the phone app. */
     val askCalls: () -> Unit = {},
+    /** Android's own request for what a step needs: the location (or all the time), the camera, notifications, Tasker. */
+    val askAccess: (io.github.excusemi.pulsesquared.permissions.AppPermission) -> Unit = {},
 )
 
 const val ROUTINE_PAGE_TAG = "routine-page"
@@ -132,6 +137,9 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     val say = rememberSay(env)
     val trigger = env.catalog.trigger(r.trigger.key)
     var picking by remember { mutableStateOf<ArgPath?>(null) }
+    /** A recipient picked by name is typed as its code instead; the Telegram chat is looked for. */
+    var typing by remember { mutableStateOf(false) }
+    var findingChat by remember { mutableStateOf<ArgPath?>(null) }
     var filtering by remember { mutableStateOf<Pair<ArgPath, String>?>(null) }
     val onApp = { path: ArgPath, ref: io.github.excusemi.pulsesquared.routine.model.Ref -> filtering = path to ref.id }
     var addCondition by rememberSaveable { mutableStateOf(false) }
@@ -175,12 +183,12 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 opens = true, onClick = { askCalls = true })
         })
         if (problems.isNotEmpty()) {
-            // A routine not finished yet (an idea's value to pick) is not called broken.
-            InfoNote(stringResource(when { ui.health.unfinished -> R.string.rp_unfinished_note; ui.health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
+            // A routine not finished yet (an idea's value to pick) is not called broken; one missing thing says it all itself.
+            if (!ui.health.unfinished || problems.distinct().size > 1) InfoNote(stringResource(when { ui.health.unfinished -> R.string.rp_unfinished_note; ui.health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
                 signal = !ui.health.unfinished)
             GroupCard(Modifier.testTag(ROUTINE_PROBLEMS_TAG), rows = problems.distinct().map { p ->
                 @Composable {
-                    SwListRow(say.problem(r, p, env.catalog, env.providerName), trailing = fixButton(p, r, { picking = it }, links, { addStep = true }, onChange))
+                    SwListRow(say.problem(r, p, env.catalog, env.providerName), trailing = fixButton(p, r, env, say, { picking = it }, links, { addStep = true }, onChange))
                 }
             })
         }
@@ -204,6 +212,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     }
                 }
             }
+            // What tells it is off: this start never comes until it is on.
+            sourceOff(r.trigger.key, env)?.let { s -> add @Composable { SourceOffRow(s, env, start = true, ROUTINE_START_OFF_TAG) } }
             // How often it fires, where the sentence cannot say it ("Once a day at most, not again within 3 days").
             val ownStart = env.dialer?.takeIf { io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.startsOn(r, it) }
                 ?.let { env.catalog.trigger(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.CALL) }?.let { stringResource(R.string.rp_calls_own_start, it.name) }
@@ -249,16 +259,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_CONDITION_ABOUT_TAG + i))
                 } }
                 d?.let { addAll(extraRows(it.params, it.sentence, c.call, part, problems, say, { p -> picking = p }) { p, a -> onChange(RoutineEdit.set(r, p, a)) }) }
-                sourceOff(c.call.key, env)?.let { s ->
-                    add @Composable {
-                        val link = io.github.excusemi.pulsesquared.conditions.LocalWhenLinks.current.phoneEvents?.takeIf { s !in env.notInBuild }
-                        val name = stringResource(io.github.excusemi.pulsesquared.conditions.sourceName(s))
-                        // What is off and what that means, with a button that turns it on (its page).
-                        SwListRow(stringResource(if (s in env.notInBuild) R.string.when_row_not_in_build else R.string.when_row_needs, name),
-                            Modifier.testTag(ROUTINE_SOURCE_OFF_TAG + i), subtitle = stringResource(R.string.rp_source_off_sub), subtitleLines = 3, onClick = link,
-                            trailing = link?.let { l -> { SwTextButton(stringResource(R.string.rp_fix_turn_on), l) } })
-                    }
-                }
+                sourceOff(c.call.key, env)?.let { s -> add @Composable { SourceOffRow(s, env, start = false, ROUTINE_SOURCE_OFF_TAG + i) } }
             }
             add @Composable {
                 SwListRow(stringResource(R.string.rp_add_condition), Modifier.testTag(ROUTINE_ADD_CONDITION_TAG), icon = Icons.Filled.Add, onClick = { addCondition = true })
@@ -282,15 +283,45 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                         }
                     })
                 }
+                // What it does, in the plugin's own words.
+                d?.about?.let { line -> add @Composable {
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_STEP_ABOUT_TAG + s.id))
+                } }
+                StepNeed.of(s.call.key, env)?.let { need -> add @Composable { StepNeedRow(need, links.askAccess) } }
+                if (s.call.key == B.WAYPOINT && env.location != LocationAccess.ALWAYS) add @Composable { WaypointNeedRow(env.location, links.askAccess) }
                 // A message step shows only the fields its way of sending uses, "To" in that way's words.
-                d?.params?.let { SendRows.shown(s.call, it, sendWords()) }?.forEach { p ->
-                    add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, trigger?.values.orEmpty()) { path, a -> onChange(RoutineEdit.set(r, path, a)) } }
+                val shown = d?.params?.let { SendRows.shown(s.call, it, say.send) }.orEmpty()
+                val values = trigger?.values.orEmpty()
+                val places = SendRows.places(s.call, shown, values)
+                shown.forEach { p ->
+                    val path = ArgPath(part, p.id)
+                    if (s.call.key == B.SEND && p.id == M.TO) addAll(toRows(p, s.call, path, problems, say, env, values, trigger?.openValues == true,
+                        onPick = { picking = it }, onType = { typing = true; picking = it }, onFindChat = { findingChat = it }) { onChange(SendRows.set(r, path, it)) })
+                    else if (s.call.key == B.SEND && p.id == M.LOCATION) add @Composable {
+                        LocationRow(RowText(p.label, p.help), Params.switch(Params.of(s.call, p)), env.location, links.askAccess) { onChange(RoutineEdit.set(r, path, Arg.Scalar(it.toString()))) }
+                    }
+                    else add @Composable { ParamRow(p, s.call, path, problems, say, { picking = it }, SendRows.values(s.call, p.id, values, say.send)) { at, a -> onChange(RoutineEdit.set(r, at, a)) } }
                     // The way picked is not set up yet: what it needs, a tap opens where that is done.
-                    if (s.call.key == B.SEND && p.id == io.github.excusemi.pulsesquared.messages.MessageStep.CHANNEL)
-                        Params.ids(Params.of(s.call, p)).firstOrNull()?.let(env.waysToSetUp::get)?.let { way -> add @Composable {
-                            WaySetupRow(way) { RefReturn.start(r.id, ArgPath(part, p.id).code, RefAdd.EMAIL.kind, env.all(RefAdd.EMAIL.kind).map { it.id }.toSet()) }
+                    if (s.call.key == B.SEND && p.id == M.CHANNEL)
+                        SendRows.channel(s.call, shown)?.let(env.waysToSetUp::get)?.let { way -> add @Composable {
+                            WaySetupRow(way) { RefReturn.start(r.id, path.code, RefAdd.EMAIL.kind, env.all(RefAdd.EMAIL.kind).map { it.id }.toSet()) }
                         } }
+                    if (s.call.key == B.SEND && p.id == M.TEXT) {
+                        if (io.github.excusemi.pulsesquared.messages.MessagePlaceholders.DISTANCE in places) add @Composable {
+                            ZoneRow(remember(env) { env.all(io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) }, Params.ids(s.call.arg(M.ZONE)).firstOrNull(),
+                                onAdd = { links.addNew(RefAdd.PLACE) }) { onChange(RoutineEdit.set(r, path.copy(param = M.ZONE), Arg.Scalar(it))) }
+                        }
+                        // With the switch on it is said there.
+                        if (places.isNotEmpty() && env.location != LocationAccess.ALWAYS && !Params.switch(s.call.arg(M.LOCATION)))
+                            add @Composable { LocationNoteRow(env.location, links.askAccess) }
+                    }
                 }
+                // Last, once it can be sent: a real send, now.
+                if (SendRows.channel(s.call, shown) !in env.waysToSetUp) SendRows.test(s.call, shown, values)?.let { fields -> add @Composable {
+                    val kind = SendRows.kind(fields[M.CHANNEL])
+                    TestRow(r.id + "/" + s.id, fields, SendRows.named(kind, fields[M.TO], fields[M.TO_NAME]) ?: kind?.recipients(fields[M.TO]).orEmpty().joinToString(", "))
+                } }
                 // A settings step: each setting's value, as the While routines set them.
                 d?.params?.firstOrNull { it.type == ParamType.WatchSettings }?.let { p ->
                     val values = settingsOf(Params.of(s.call, p))
@@ -333,18 +364,25 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         })
     }
 
+    findingChat?.let { path -> ChatDialog({ id, name -> findingChat = null; onChange(SendRows.set(r, path, Arg.Scalar(id), name)) }) { findingChat = null } }
     picking?.let { path ->
-        val spec = RoutineEdit.spec(r, path, env.catalog)
-        val owner = RoutineEdit.call(r, path.part)?.key
-        if (spec == null || owner == null) picking = null
-        else ParamPicker(spec, RoutineEdit.get(r, path), owner, env, trigger?.values.orEmpty(), { a -> picking = null; onChange(RoutineEdit.set(r, path, a)) }, { picking = null },
+        val spec = SendRows.spec(r, path, env.catalog, say.send)
+        val call = RoutineEdit.call(r, path.part)
+        val to = sendTo(r, path, env)
+        val done = { picking = null; typing = false }
+        if (spec == null || call == null) done()
+        // A conversation by its name, unless its code is typed.
+        else if (listsRooms(r, path, env) && !typing) RoomDialog({ id, name -> done(); onChange(SendRows.set(r, path, Arg.Scalar(id), name)) }, done)
+        else ParamPicker(spec, RoutineEdit.get(r, path), call.key, env, SendRows.values(call, path.param, trigger?.values.orEmpty(), say.send),
+            { a -> done(); onChange(SendRows.set(r, path, a)) }, done, to = to, openValues = trigger?.openValues == true,
             onAddNew = { add, picked ->
-                picking = null
+                done()
                 // What was ticked before a new one is made stays picked.
                 if (picked != RoutineEdit.get(r, path) && picked.v.isNotEmpty()) onChange(RoutineEdit.set(r, path, picked))
                 RefReturn.start(r.id, path.code, add.kind, env.all(add.kind).map { it.id }.toSet())
                 links.addNew(add)
-            })
+            },
+            onOpenProvider = { id -> done(); links.openProvider(id) })
     }
     filtering?.let { (path, id) ->
         val chip = (RoutineEdit.get(r, path) as? io.github.excusemi.pulsesquared.routine.model.Arg.Refs)?.v?.firstOrNull { it.id == id }
@@ -364,7 +402,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         env.catalog.trigger(id)?.let { t ->
             val next = RoutineEdit.changeTrigger(r, t, env.catalog)
             onChange(next)
-            t.params.firstOrNull { it.required && it.default == null }?.let { picking = ArgPath(Part.Trigger, it.id) }
+            Params.asksFirst(next.trigger, t.params)?.let { picking = ArgPath(Part.Trigger, it.id) }
         }
     }) { changeTrigger = false }
     turning?.let { i ->
@@ -387,7 +425,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
             val d = list.first { it.key == key }
             val next = RoutineEdit.addCondition(r, d, not = not)
             onChange(next)
-            d.params.firstOrNull { it.required && it.default == null }?.let { picking = ArgPath(Part.Condition(next.conditions.lastIndex), it.id) }
+            Params.asksFirst(next.conditions.last().call, d.params)?.let { picking = ArgPath(Part.Condition(next.conditions.lastIndex), it.id) }
         }, { addCondition = false }, tags = PickerTags("routine-conditions"), startOpen = true, noMatch = stringResource(R.string.when_search_none))
     }
     if (addStep) {
@@ -395,9 +433,9 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         PickerSheet(stringResource(R.string.rp_add_step), stepItems(list, env, say), { item ->
             addStep = false
             val d = list.first { it.key == item.id }
-            val next = RoutineEdit.addStep(r, d)
+            val next = SendRows.preselect(RoutineEdit.addStep(r, d), env.waysSetUp)
             onChange(next)
-            d.params.firstOrNull { it.required && it.default == null }?.let { picking = ArgPath(Part.Step(next.steps.last().id), it.id) }
+            Params.asksFirst(next.steps.last().call, d.params)?.let { picking = ArgPath(Part.Step(next.steps.last().id), it.id) }
         }, { addStep = false }, tags = PickerTags("routine-steps"), startOpen = true)
     }
     if (otherwiseOpen) {
@@ -445,11 +483,29 @@ const val ROUTINE_CONDITION_TURN_TAG = "routine-condition-turn:"
 /** Where the routine's own words go in "When %1$s". */
 private const val MARK = "\u0001"
 
+/** The way of sending the arg at [path] is the "To" of; null for any other arg, or a way not known. */
+private fun sendTo(r: Routine, path: ArgPath, env: RoutinePageEnv): io.github.excusemi.pulsesquared.messages.ChannelKind? =
+    RoutineEdit.call(r, path.part)?.takeIf { it.key == B.SEND && path.param == M.TO }?.let { SendRows.kind(channelOf(r, path, env)) }
+
+private fun channelOf(r: Routine, path: ArgPath, env: RoutinePageEnv): String? =
+    SendRows.channel(RoutineEdit.call(r, path.part) ?: return null, listOfNotNull(RoutineEdit.spec(r, path.copy(param = M.CHANNEL), env.catalog)))
+
+/** Whether the arg at [path] is a Talk conversation that can be picked by its name: Talk is set up. */
+private fun listsRooms(r: Routine, path: ArgPath, env: RoutinePageEnv): Boolean =
+    sendTo(r, path, env) == io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK && channelOf(r, path, env) !in env.waysToSetUp
+
 /** A problem's fix: pick again, turn its plugin on, find plugins, remove the part, add a step. */
-private fun fixButton(p: Problem, r: Routine, pick: (ArgPath) -> Unit, links: RoutinePageLinks, addStep: () -> Unit, onChange: (Routine) -> Unit): (@Composable () -> Unit)? {
+private fun fixButton(p: Problem, r: Routine, env: RoutinePageEnv, say: RoutineSay, pick: (ArgPath) -> Unit, links: RoutinePageLinks, addStep: () -> Unit, onChange: (Routine) -> Unit): (@Composable () -> Unit)? {
     val key = RoutineEdit.call(r, p.part)?.key.orEmpty()
     return when (p.kind) {
-        ProblemKind.REF_GONE, ProblemKind.PARAM_MISSING, ProblemKind.PARAM_BAD -> p.param?.let { param -> { SwTextButton(stringResource(R.string.rp_fix_pick), { pick(ArgPath(p.part, param)) }) } }
+        ProblemKind.REF_GONE, ProblemKind.PARAM_MISSING, ProblemKind.PARAM_BAD -> p.param?.let { param ->
+            val path = ArgPath(p.part, param)
+            // What the tap does: a text or number is typed, the rest chosen.
+            val type = SendRows.spec(r, path, env.catalog, say.send)?.type
+            val label = if ((type is ParamType.Text || type is ParamType.Number) && !listsRooms(r, path, env)) R.string.rp_fix_enter else R.string.rp_fix_pick
+            val button: @Composable () -> Unit = { SwTextButton(stringResource(label), { pick(path) }) }
+            button
+        }
         ProblemKind.PROVIDER_OFF -> { { SwTextButton(stringResource(R.string.rp_fix_turn_on), { links.openProvider(key.substringBeforeLast('/')) }) } }
         ProblemKind.PROVIDER_MISSING -> { { SwTextButton(stringResource(R.string.rp_fix_plugins), links.openPlugins) } }
         ProblemKind.SPEC_GONE, ProblemKind.STEP_SHAPE -> when (val part = p.part) {
@@ -482,6 +538,7 @@ fun dayNightWords() = DayNightWords(stringResource(R.string.when_s_not_dark), st
     listOf(R.string.when_e_dark, R.string.when_dark_day, R.string.when_dark_night, R.string.when_c_dark, R.string.when_c_not_dark,
         R.string.when_s_dark, R.string.when_s_not_dark).map { stringResource(it) }.joinToString(" "))
 
+private typealias M = io.github.excusemi.pulsesquared.messages.MessageStep
 private typealias B = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines
 private typealias K = io.github.excusemi.pulsesquared.conditions.ConditionKind
 
@@ -560,9 +617,10 @@ fun stepItems(list: List<io.github.excusemi.pulsesquared.routine.model.StepDef>,
  * around it, [MARK] where the sentence goes ("When %1$s").
  */
 const val ROUTINE_CONDITION_ABOUT_TAG = "routine-condition-about:"
+const val ROUTINE_STEP_ABOUT_TAG = "routine-step-about:"
 const val ROUTINE_SOURCE_OFF_TAG = "routine-source-off:"
 
-/** The Phone events source condition [key] reads when it is off on this phone (its fact then unknown); null: fine. */
+/** The Phone events source the start or condition [key] reads when it is off on this phone (its fact then unknown); null: fine. */
 fun sourceOff(key: String, env: RoutinePageEnv): io.github.excusemi.pulsesquared.phoneevents.PhoneSource? =
     io.github.excusemi.pulsesquared.routine.builtin.BuiltinConditions.phoneSource(key)?.takeIf { it in env.sourcesOff }
 
@@ -583,7 +641,7 @@ private fun SentenceRow(lead: String?, sentence: String, params: List<ParamSpec>
                     val spec = params.firstOrNull { it.id == p.id }
                     val path = ArgPath(part, p.id)
                     val bad = problems.any { it.part == part && it.param == p.id }
-                    val text = spec?.let { say.arg(it, call) } ?: pick
+                    val text = spec?.let { say.arg(it, call) ?: say.emptyArg(it, call, pick) } ?: pick
                     // Apps: a chip each, a tap opens that app's filter; the last chip adds one.
                     val apps = (spec?.type as? ParamType.Refs)?.takeIf { it.kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.APP }
                         ?.let { (Params.of(call, spec) as? io.github.excusemi.pulsesquared.routine.model.Arg.Refs)?.v }.orEmpty()
@@ -683,9 +741,15 @@ const val ROUTINE_TRIGGER_ABOUT_TAG = "routine-trigger-about"
 /** One param as a row: its label, its value under it and its help (a switch at its end); a tap opens its picker. */
 @Composable
 private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
-    values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec> = emptyList(), onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit) {
+    values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec> = emptyList(),
+    /** The value by a name of its own (a conversation for its code); [wrong]: what of it cannot be used. */
+    name: String? = null, wrong: List<String> = emptyList(), onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit) {
     val a = Params.of(call, p)
-    val bad = problems.any { it.part == path.part && it.param == p.id }
+    val bad = wrong.isNotEmpty() || problems.any { it.part == path.part && it.param == p.id }
+    val under: (@Composable () -> Unit)? = if (p.help.isNullOrBlank() && wrong.isEmpty()) null else ({
+        if (wrong.isNotEmpty()) HelpLine(stringResource(R.string.msg_to_not_valid, wrong.joinToString(", ")), MaterialTheme.colorScheme.onSurface)
+        else HelpLine(p.help.orEmpty())
+    })
     if (p.type == ParamType.Switch) {
         SettingSwitchRow(RowText(p.label, p.help), Params.switch(a)) { onSet(path, io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(it.toString())) }
         return
@@ -699,16 +763,44 @@ private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Pro
                 Text(p.label, style = MaterialTheme.typography.bodyLarge)
                 Text(ValueTokens.shown(text, values, ValueTokens.style()).text, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
-                p.help?.takeIf { it.isNotBlank() }?.let { HelpLine(it) }
+                under?.invoke()
             }
             if (bad) Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = Sw.colors.signal, modifier = Modifier.size(20.dp))
         }
         return
     }
-    SwListRow(p.label, Modifier.testTag(routineChipTag(path)), subtitle = say.arg(p, a) ?: stringResource(if (p.required) R.string.rp_pick else R.string.not_set), subtitleLines = 3,
+    SwListRow(p.label, Modifier.testTag(routineChipTag(path)), subtitle = name ?: say.arg(p, a) ?: stringResource(R.string.not_set), subtitleLines = 3,
         icon = if (bad) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, onClick = { onPick(path) },
         // What the field takes ("Email addresses, separated by commas"), under its value.
-        below = p.help?.takeIf { it.isNotBlank() }?.let { h -> { HelpLine(h) } })
+        below = under)
+}
+
+/**
+ * A message's "To" in its way's words, what of it that way cannot send to named, then the way's own help: a contact's
+ * number for an SMS, the chat for Telegram; a Talk conversation is picked by name, its code typed on a row of its own.
+ */
+private fun toRows(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, env: RoutinePageEnv, values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec>,
+    open: Boolean, onPick: (ArgPath) -> Unit, onType: (ArgPath) -> Unit, onFindChat: (ArgPath) -> Unit, onSet: (Arg) -> Unit): List<@Composable () -> Unit> = buildList {
+    val channel = Params.ids(call.arg(M.CHANNEL)).firstOrNull() ?: env.catalog.step(call.key)?.param(M.CHANNEL)?.default?.let { Params.ids(it).firstOrNull() }
+    val kind = SendRows.kind(channel)
+    val ready = channel !in env.waysToSetUp
+    val text = Params.text(call.arg(p.id))
+    val rooms = ready && kind == io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK
+    add @Composable {
+        ParamRow(if (rooms) p.copy(help = stringResource(R.string.msg_talk_pick_sub)) else p, call, path, problems, say, onPick, values,
+            name = SendRows.named(kind, text, Params.text(call.arg(M.TO_NAME))), wrong = SendRows.wrong(kind, text, values, open)) { _, _ -> }
+    }
+    when {
+        kind == io.github.excusemi.pulsesquared.messages.ChannelKind.SMS -> add @Composable { ContactRow { onSet(Arg.Scalar(SendRows.addNumber(text, it))) } }
+        !ready -> Unit
+        kind == io.github.excusemi.pulsesquared.messages.ChannelKind.TELEGRAM -> add @Composable {
+            SwListRow(stringResource(R.string.msg_find_chat), Modifier.testTag(SEND_FIND_CHAT_TAG), subtitle = stringResource(R.string.msg_find_chat_sub),
+                icon = Icons.Filled.Search, onClick = { onFindChat(path) })
+        }
+        rooms -> add @Composable {
+            SwListRow(stringResource(R.string.msg_talk_type_code), Modifier.testTag(SEND_CODE_TAG), subtitle = p.help, icon = Icons.Filled.Edit, onClick = { onType(path) })
+        }
+    }
 }
 
 /** What the way to send picked still needs: a tap opens where it is set up ([onEmail] first for an email account); SMS asks for its permission here. */
@@ -737,22 +829,9 @@ const val ROUTINE_WAY_SETUP_TAG = "routine-way-setup"
 
 /** A field's help, quiet, under its value. */
 @Composable
-private fun HelpLine(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp).testTag(ROUTINE_HELP_TAG))
+private fun HelpLine(text: String, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.padding(top = 2.dp).testTag(ROUTINE_HELP_TAG))
 }
 
 /** A field's help line on the routine page. */
 const val ROUTINE_HELP_TAG = "routine-param-help"
-
-/** The words of the message step's "To" per way of sending, in the app's language. */
-@Composable
-private fun sendWords(): SendRows.Words = SendRows.Words(
-    to = mapOf(
-        io.github.excusemi.pulsesquared.messages.ChannelKind.NTFY to (stringResource(R.string.msg_to_ntfy) to stringResource(R.string.msg_to_ntfy_about)),
-        io.github.excusemi.pulsesquared.messages.ChannelKind.HA to (stringResource(R.string.msg_to_ha) to stringResource(R.string.msg_to_ha_about)),
-        io.github.excusemi.pulsesquared.messages.ChannelKind.SMS to (stringResource(R.string.msg_to_sms) to stringResource(R.string.msg_to_sms_about)),
-        io.github.excusemi.pulsesquared.messages.ChannelKind.TELEGRAM to (stringResource(R.string.msg_to_telegram) to stringResource(R.string.msg_to_telegram_about)),
-        io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK to (stringResource(R.string.msg_to_talk) to stringResource(R.string.msg_to_talk_about)),
-        io.github.excusemi.pulsesquared.messages.ChannelKind.WEB to (stringResource(R.string.msg_to_web) to stringResource(R.string.msg_to_web_about)),
-    ),
-)

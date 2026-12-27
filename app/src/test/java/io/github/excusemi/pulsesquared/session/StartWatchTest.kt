@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Started with the watch away: the watch opened last (one paired: that one), else the watch list. Logs name no address. */
+/** The app started: the watch opened last (one paired: that one), else the watch list. Logs name no address. */
 class StartWatchTest {
     private val a = "AA:00:00:00:00:01"
     private val b = "BB:00:00:00:00:02"
@@ -31,15 +31,6 @@ class StartWatchTest {
         assertNull("not supported", OpenedWatch.startPick(a, listOf(a), { false }))
     }
 
-    @Test fun openAtStartOpensItOnlyWithNoWatchConnected() {
-        OpenedWatch.paired = { listOf(a, b) }
-        OpenedWatch.last = { a }
-        OpenedWatch.openAtStart(anyReady = true)
-        assertNull(OpenedWatch.address.value)
-        OpenedWatch.openAtStart(anyReady = false)
-        assertEquals(a, OpenedWatch.address.value)
-    }
-
     @Test fun onlyAPersonsOpenIsRemembered() {
         val kept = mutableListOf<String>()
         OpenedWatch.remember = { kept += it }
@@ -49,30 +40,14 @@ class StartWatchTest {
         OpenedWatch.open(a)
         OpenedWatch.paired = { listOf(a, b) }; OpenedWatch.last = { b }
         OpenedWatch.close()
-        OpenedWatch.openAtStart(anyReady = false)
+        OpenedWatch.openAtStart()
         assertEquals(listOf(b), kept)
-    }
-
-    /** The start's open is an auto-open: a sync watch that becomes active while it is away lets it go. */
-    @Test fun theStartOpenIsLetGoWhenASyncWatchBecomesActive() {
-        val sync = "CC:00:00:00:00:03"
-        OpenedWatch.paired = { listOf(a, sync) }
-        OpenedWatch.last = { a }
-        OpenedWatch.openAtStart(anyReady = false)
-        val pinned = OpenedWatch.takeStartPin(OpenedWatch.address.value)
-        assertEquals(a, pinned)
-        assertNull("taken once", OpenedWatch.takeStartPin(a))
-        val screen = io.github.excusemi.pulsesquared.AppScreen.MAIN_NAVIGATION
-        assertEquals(io.github.excusemi.pulsesquared.AppScreenState.Companion.Pin.Keep,
-            io.github.excusemi.pulsesquared.AppScreenState.pinStep(screen, true, a, pinned, null, pinnedActive = false, othersActive = false))
-        assertEquals("the sync watch connects: released", io.github.excusemi.pulsesquared.AppScreenState.Companion.Pin.Release,
-            io.github.excusemi.pulsesquared.AppScreenState.pinStep(screen, true, a, pinned, sync, pinnedActive = false, othersActive = true))
     }
 
     @Test fun aPersonsOpenIsNoStartPin() {
         OpenedWatch.paired = { listOf(a, b) }
         OpenedWatch.last = { a }
-        OpenedWatch.openAtStart(anyReady = false)
+        OpenedWatch.openAtStart()
         OpenedWatch.open(b, byPerson = true)
         assertNull(OpenedWatch.takeStartPin(b))
     }

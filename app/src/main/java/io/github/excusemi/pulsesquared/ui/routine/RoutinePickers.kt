@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckBox
@@ -83,6 +85,14 @@ class RoutinePageEnv(
     val dialer: String? = null,
     /** The ways of "Send a message" that are not set up yet, by id: the step says so and opens where that is done. */
     val waysToSetUp: Map<String, WayToSetUp> = emptyMap(),
+    /** The ways that were set up (a web link needs nothing, so it is none of them): the only one is picked in a new step. */
+    val waysSetUp: Set<String> = emptySet(),
+    /** The settings a routine that is on keeps a certain way, each with that routine's id and name: no other routine can set them. */
+    val kept: Map<String, Pair<String, String>> = emptyMap(),
+    /** Whether Android gives this app the location, for a message that sends it. */
+    val location: LocationAccess = LocationAccess.ALWAYS,
+    /** What Android does not give this app of what steps need ([StepNeed]). */
+    val accessMissing: Set<io.github.excusemi.pulsesquared.permissions.AppPermission> = emptySet(),
 )
 
 /** A way to send that is not set up yet: its kind and name, and [at] where it is set up. */
@@ -125,17 +135,21 @@ object RefReturn {
  * text (with the trigger's [values] to insert), references (gone ones listed so they can be taken out), alert
  * patterns, watch settings. [owner]: the key of the trigger, condition or step (a dynamic option's kind). [onDone]
  * gets the new arg (null: none). [onAddNew]: a new one of a reference kind is to be made ([RefAdd]), with what is
- * picked so far.
+ * picked so far. [openValues]: the start's values are known only when it fires, so no {name} is called wrong. [to]: the way of sending a text is the "To" of, for its keyboard and its check.
  */
 @Composable
 fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, values: List<ValueSpec>, onDone: (Arg?) -> Unit, onDismiss: () -> Unit,
-    onAddNew: ((RefAdd, Arg.Refs) -> Unit)? = null) {
+    onAddNew: ((RefAdd, Arg.Refs) -> Unit)? = null, to: io.github.excusemi.pulsesquared.messages.ChannelKind? = null,
+    onOpenProvider: ((String) -> Unit)? = null, openValues: Boolean = false) {
+    // Where a plugin makes its choices, for a list of it that is still empty.
+    val provider = owner.substringBeforeLast('/')
+    val setUp = env.providerName(provider)?.let { name -> onOpenProvider?.let { go -> name to { go(provider) } } }
     val current = arg ?: spec.default
     when (val t = spec.type) {
         is ParamType.Enum -> if (t.dynamic) {
             val kind = RefKinds.option("$owner/${spec.id}")
             RefsSheet(spec.label, kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
-                allowNone = !spec.required)
+                allowNone = !spec.required, setUp = setUp)
         } else if (t.multi) {
             val picked = Params.ids(current).toSet()
             // Days: in the order of the week's first day, with Every day, Weekdays and Weekend on top.
@@ -168,10 +182,11 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
             TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(java.util.Locale.ROOT, h, min))) }, onDismiss, title = spec.label)
         }
         is ParamType.Text -> TextValueDialog(spec.label, Params.text(current).orEmpty(), t, if (t.placeholders) values else emptyList(),
-            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss, help = spec.help)
+            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss, help = spec.help,
+            keyboard = to?.keyboard ?: androidx.compose.ui.text.input.KeyboardType.Text, wrong = { SendRows.wrong(to, it, values, openValues) }, openValues = openValues)
         ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
         is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
-            onAdd = onAddNew?.let { go -> RefAdd.of(t.kind)?.let { a -> { refs -> go(a, Arg.Refs(refs)) } } }, allowNone = !spec.required)
+            onAdd = onAddNew?.let { go -> RefAdd.of(t.kind)?.let { a -> { refs -> go(a, Arg.Refs(refs)) } } }, allowNone = !spec.required, setUp = setUp)
         ParamType.Callers -> CallersSheet(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callersOf(current),
             { onDone(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)) }, onDismiss)
         ParamType.AlertPattern -> {
@@ -181,12 +196,12 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
         ParamType.WatchSettings -> {
             val now = settingsOf(current)
             val context = androidx.compose.ui.platform.LocalContext.current
-            io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, now.keys.toList(), emptyMap(), onDone = { picked ->
+            io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, now.keys.toList(), env.kept.filterKeys { it !in now }.mapValues { it.value.second }, onDone = { picked ->
                 // A newly ticked setting starts from a real value: a switch the other way than the watch has it, the
                 // rest as the watch has them, else the row's own first value ([io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.changed]).
                 val fresh = picked.filter { now[it].isNullOrEmpty() }
                 val seed = if (fresh.isEmpty()) emptyMap() else io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.changed(context, fresh)
-                onDone(Arg.Scalar(settingsJson(settingsPicked(picked, now, seed))))
+                onDone(settingsArg(settingsPicked(picked, now, seed)))
             }, onDismiss = onDismiss)
         }
     }
@@ -203,6 +218,13 @@ fun settingsOf(a: Arg?): Map<String, String> = io.github.excusemi.pulsesquared.p
  */
 fun settingsPicked(picked: List<String>, now: Map<String, String>, seed: Map<String, String>): Map<String, String> =
     picked.mapNotNull { id -> (now[id]?.takeIf { it.isNotEmpty() } ?: seed[id]?.takeIf { it.isNotEmpty() })?.let { id to it } }.toMap()
+
+/** The {names} of [text] its window calls unknown: none with no [values] to offer, or with [openValues]. Pure. */
+fun unknownNames(text: String, values: List<ValueSpec>, openValues: Boolean): List<String> =
+    if (values.isEmpty() || openValues) emptyList() else RoutineText.unknown(text, values, app = false)
+
+/** What a settings step keeps of [m]; nothing at all for none, so the step says it still needs one. */
+fun settingsArg(m: Map<String, String>): Arg? = if (m.isEmpty()) null else Arg.Scalar(settingsJson(m))
 
 fun settingsJson(m: Map<String, String>): String = com.google.gson.JsonObject().apply { m.forEach { (k, v) -> addProperty(k, v) } }.toString()
 
@@ -257,7 +279,9 @@ fun ToggleSheet(title: String, items: List<PickItem>, initial: Set<String>, mult
  */
 @Composable
 fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, multi: Boolean, onDone: (List<Ref>) -> Unit, onDismiss: () -> Unit,
-    onAdd: ((List<Ref>) -> Unit)? = null, allowNone: Boolean = false) {
+    onAdd: ((List<Ref>) -> Unit)? = null, allowNone: Boolean = false,
+    /** The plugin the list comes from and its page: where to go while there is nothing to pick. */
+    setUp: Pair<String, () -> Unit>? = null) {
     val gone = current.filter { c -> all.none { it.id == c.id } }
     val list = gone + all
     val goneLine = stringResource(R.string.rp_gone_ref)
@@ -266,9 +290,9 @@ fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, m
     // Kept in the order of the list; a pick keeps its chip settings.
     val refs = { ids: Set<String> -> list.filter { it.id in ids }.map { r -> current.firstOrNull { it.id == r.id }?.let { c -> r.copy(opts = c.opts) } ?: r.copy(kind = kind) } }
     ToggleSheet(title, items, current.map { it.id }.toSet(), multi, { ids -> onDone(refs(ids)) }, onDismiss,
-        add = new?.let { a -> stringResource(a.add) to { ids -> onAdd?.invoke(refs(ids)) } }, allowNone = allowNone,
+        add = new?.let { a -> stringResource(a.add) to { ids -> onAdd?.invoke(refs(ids)) } } ?: setUp?.takeIf { items.isEmpty() }?.let { (name, go) -> stringResource(R.string.rp_open_plugin, name) to { _ -> go() } }, allowNone = allowNone,
         // An empty list is said as such with how to make one, not as a search that found nothing.
-        empty = new?.let { stringResource(it.none) + " " + stringResource(R.string.rp_none_how, stringResource(it.add)) } ?: stringResource(R.string.rp_none_yet))
+        empty = new?.let { stringResource(it.none) + " " + stringResource(R.string.rp_none_how, stringResource(it.add)) } ?: setUp?.let { stringResource(R.string.rp_none_yet_plugin, it.first) } ?: stringResource(R.string.rp_none_yet))
 }
 
 /** The days in the order of the week's first day (the While editor's), Monday first by default. */
@@ -308,15 +332,18 @@ object NumberRange {
 
 /**
  * A text, with the moment's values as chips that put `{value}` where the cursor is; a value it does not know is said.
- * [help]: the param's own line under the field ("Words, separated by commas").
+ * [help]: the param's own line under the field ("Words, separated by commas"); [wrong]: the parts of the text that cannot
+ * be used, named in its place.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit, help: String? = null) {
+fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit, help: String? = null,
+    keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text, wrong: (String) -> List<String> = { emptyList() }, openValues: Boolean = false) {
     var v by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
-    val unknown = if (values.isEmpty()) emptyList() else RoutineText.unknown(v.text, values)
+    val unknown = unknownNames(v.text, values, openValues)
+    val bad = wrong(v.text)
     SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onDone(v.text) }, dismiss = stringResource(R.string.cancel)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val tokenStyle = ValueTokens.style()
             OutlinedTextField(v, { n ->
                 // A deletion that touches a value takes the whole value.
@@ -324,10 +351,12 @@ fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values
                 v = if (text == n.text) n.copy(text = n.text.take(type.max)) else TextFieldValue(text.take(type.max), TextRange(at.coerceAtMost(type.max)))
             }, Modifier.fillMaxWidth().testTag("routine-text-field"),
                 visualTransformation = if (values.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None else ValueTokens.Transformation(values, tokenStyle),
-                singleLine = type.lines <= 1, minLines = type.lines.coerceAtLeast(1),
+                singleLine = type.lines <= 1, minLines = type.lines.coerceAtLeast(1), maxLines = 6,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboard),
                 supportingText = unknown.takeIf { it.isNotEmpty() }?.let { u -> { Text(stringResource(R.string.rp_unknown_value, u.joinToString(", ") { "{$it}" })) } }
+                    ?: bad.takeIf { it.isNotEmpty() }?.let { b -> { Text(stringResource(R.string.msg_to_not_valid, b.joinToString(", "))) } }
                     ?: help?.takeIf { it.isNotBlank() }?.let { h -> { Text(h) } },
-                isError = unknown.isNotEmpty())
+                isError = unknown.isNotEmpty() || bad.isNotEmpty())
             if (values.isNotEmpty()) {
                 Text(stringResource(R.string.rp_values), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -340,6 +369,11 @@ fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values
                             ValueTokens.insert(v.text, s, e, ins, type.max)?.let { text -> v = TextFieldValue(text, TextRange(s + ins.length)) }
                         } }
                     }
+                }
+                // What the app fills in when it sends: what each holds, and what happens without it.
+                values.filter { it.about != null }.takeIf { it.isNotEmpty() }?.let { own ->
+                    own.forEach { Text("${it.label}: ${it.about}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(stringResource(R.string.msg_ph_left_out), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

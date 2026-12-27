@@ -159,4 +159,27 @@
     <string name="recent_why_a_time">a time as HH:MM</string>
     <string name="recent_why_one_of">one of %1$s</string>
     <string name="recent_why_range">%1$s to %2$s</string>
+    <string name="recent_why_no_camera">the app may not use the camera</string>
+    <string name="recent_why_photo_not_saved">the photo was not saved</string>
+    <string name="recent_why_no_location">the app may not use the location</string>
+    <string name="recent_why_no_position">the position is not known</string>
+    <string name="recent_why_notifications_off">the app may not show notifications</string>
+    <string name="recent_why_no_flashlight">this phone has no flashlight</string>
+    <string name="recent_why_camera_busy">the camera is in use</string>
+    <string name="recent_why_camera_off">the camera is turned off on this phone</string>
+    <string name="recent_why_nothing_playing">nothing is playing</string>
+    <string name="recent_why_no_network">no network</string>
+    <string name="recent_why_sign_in">the sign-in was refused</string>
+    <string name="recent_why_recipient">the recipient was not accepted</string>
+    <string name="recent_why_server">the server or service gave an error</string>
+    <string name="recent_why_sent_unknown">not known whether it was sent</string>
+    <string name="recent_why_send_setup">sending is not fully set up</string>
+    <string name="recent_why_no_sms">the app may not send SMS</string>
+    <string name="recent_why_nothing_to_send">nothing to send</string>
+    <string name="recent_why_plugin_not_connected">the plugin has no connection</string>
+    <string name="recent_why_kept">another routine always sets this</string>
+    <string name="recent_why_plugin_off">the plugin is off</string>
+    <string name="recent_why_no_answer">no answer in time</string>
+    <string name="recent_why_setting_not_there">this watch does not have the setting</string>
+    <string name="recent_why_not_filled_in">not everything is filled in</string>
 </resources>

@@ -95,7 +95,7 @@ fun BottomNavigationBarWithPermissions(
     val tabNav = remember(navController) { TabNav(navController) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
 
-    TodayTabBack(navBackStackEntry?.destination?.route, onOpenWatchList)
+    TodayTabBack(navBackStackEntry?.destination?.route)
     // A plugin turned on from any switch that asks for its screen: it opens in the tab it was turned on from.
     val pluginsVm: PluginsViewModel = hiltViewModel()
     LaunchedEffect(pluginsVm) {
@@ -410,7 +410,7 @@ private fun MainPageBody(
             actions = topActions,
         )
         Screens.WatchSettings -> WatchSettingsPage(back, nav, open, caps, watchName)
-        Screens.WatchModes -> io.github.excusemi.pulsesquared.watchmodes.WatchModesScreen(onBack = back)
+        Screens.WatchModes -> io.github.excusemi.pulsesquared.watchmodes.WatchModesScreen(onBack = back, onHomeWidget = { open(Screens.HomeWidget.route) })
         Screens.WorldTime -> io.github.excusemi.pulsesquared.worldtime.WorldTimeScreen(watchName, onBack = back)
         Screens.Connections -> io.github.excusemi.pulsesquared.plugins.ui.ConnectionsScreen(onBack = back, onOpenPlugin = { open(Screens.Plugin.route(it)) },
             onOpenMessages = { open(Screens.Messages.route) })
@@ -429,6 +429,7 @@ private fun MainPageBody(
         Screens.Routine -> io.github.excusemi.pulsesquared.ui.routine.RoutinePageScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
             io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back,
                 askCalls = io.github.excusemi.pulsesquared.ui.settings.rememberPermissionAsk().let { ask -> { ask(io.github.excusemi.pulsesquared.permissions.AppPermission.CALLS) } },
+                askAccess = io.github.excusemi.pulsesquared.ui.settings.rememberPermissionAsk(),
                 openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
                 openProvider = { id -> open(providerRoute(id)) }, openPlugins = { open(Screens.Integrations.route) },
                 addNew = { open(it.route) }))
@@ -479,6 +480,7 @@ private fun MainPageBody(
                 troubleshooting = { open(Screens.Troubleshooting.route) },
                 permissions = { open(Screens.Permissions.route) },
                 freeDays = { open(Screens.FreeDays.route) },
+                homeWidget = { open(Screens.HomeWidget.route) },
                 calendars = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) },
                 plugin = { open(Screens.Plugin.route(it)) },
                 userPlugin = { host, id -> open(Screens.UserPlugin.route(host, id)) },
@@ -492,6 +494,10 @@ private fun MainPageBody(
                 routines = { nav.select(Screens.Routines.route) },
                 smartAlarm = { nav.openIn(Screens.Device.route, Screens.Alarms.route) },
             ),
+        )
+        Screens.HomeWidget -> io.github.excusemi.pulsesquared.ui.settings.HomeWidgetScreen(
+            onBack = back,
+            onWatchWidgets = { nav.openIn(Screens.Device.route, Screens.WatchModes.route) }.takeIf { io.github.excusemi.pulsesquared.watchmodes.WatchModes.offered(watchName) },
         )
         Screens.PhoneEvents -> PhoneEventsScreen(onBack = back)
         Screens.Integrations -> PluginsScreen(

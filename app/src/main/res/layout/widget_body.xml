@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The home screen widget: the app's sign and the watch's battery on top, under it a list (widget_row) or one or two lines
-     of cards (widget_card). The distances are the app's to set, by size (WidgetSize). -->
+     of cards (widget_card). The distances are the app's to set, by size (WidgetSize).
+     With more than one watch its name stands between the sign and the battery; the list is too narrow for that and has it
+     on a line of its own, under a smaller sign. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -35,6 +37,28 @@
                 android:src="@drawable/ic_widget_mark" />
 
             <ImageView
+                android:id="@+id/widget_mark_small"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
+                android:layout_gravity="start|center_vertical"
+                android:scaleType="fitStart"
+                android:src="@drawable/ic_widget_mark"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/widget_watch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="20dp"
+                android:layout_marginEnd="26dp"
+                android:ellipsize="middle"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:visibility="gone" />
+
+            <ImageView
                 android:id="@+id/widget_battery"
                 android:layout_width="22dp"
                 android:layout_height="11dp"
@@ -51,6 +75,16 @@
                 android:textSize="12dp"
                 android:visibility="gone" />
         </FrameLayout>
+
+        <TextView
+            android:id="@+id/widget_watch_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="middle"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:singleLine="true"
+            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/widget_list"

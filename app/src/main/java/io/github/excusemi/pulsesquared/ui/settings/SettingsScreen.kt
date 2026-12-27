@@ -61,6 +61,8 @@ data class SettingsLinks(
     /** Permissions: what Android allows the app. */
     val permissions: () -> Unit = {},
     val freeDays: () -> Unit = {},
+    /** Home screen widget: how to add it and what it shows. */
+    val homeWidget: () -> Unit = {},
     /** Null: no Calendars row (the page is the JS runtime's). */
     val calendars: (() -> Unit)? = null,
     /** A built-in plugin's page, by id. */
@@ -72,7 +74,7 @@ data class SettingsLinks(
 )
 
 /**
- * App settings, for the whole app: Activity; Units, Temperature, Clock, Language; Background sync; Days off (weekend and holiday); You
+ * App settings, for the whole app: Activity; Theme, Units, Temperature, Clock, Language, Home screen widget; Background sync; Days off (weekend and holiday); You
  * (Profile and goals, the morning insights); Your data (sharing with health apps, back up, restore, export); About and updates with
  * Troubleshooting; Places and connections (Places and phone, Connections, Plugins). The watch's own settings and its
  * notifications are on the Watch tab; the routines under Routines.
@@ -97,9 +99,13 @@ fun SettingsScreen(
     val placesOn by androidx.compose.runtime.produceState(0) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.ui.routines.RoutinesCounts.phoneEventsOn(context) }
     }
+    // Messages is a row of Connections without a plugin of its own: on once a way to send is set up.
+    val messagesOn by androidx.compose.runtime.produceState(false) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.messages.MessagesUi.of(context).any }
+    }
     SettingsContent(
         SettingsUi(minutes, receivers, miles, null, language, clock, temperature,
-            UsesUi(placesOn, plugins.connectionsOn, plugins.pluginsOn, plugins.pluginsTotal, plugins.waiting),
+            UsesUi(placesOn, plugins.connectionsOn + (if (messagesOn) 1 else 0), plugins.pluginsOn, plugins.pluginsTotal, plugins.waiting),
             permissionsAttention = permissions?.let(io.github.excusemi.pulsesquared.permissions.AppPermissions::attention) ?: 0, theme = theme),
         onBack = onBack, links = links,
         onLanguage = {
@@ -172,6 +178,7 @@ fun SettingsContent(
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/temperature")) { TemperatureRow(ui.temperature, onTemperature) } },
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/clock")) { ClockRow(ui.clock, onClock) } },
             { androidx.compose.foundation.layout.Box(Modifier.searchTarget("settings/language")) { LanguageRow(ui.language, onLanguage) } },
+            { HomeWidgetRow(links.homeWidget, Modifier.searchTarget("settings/home_widget")) },
         ))
         // How often health data is read in the background for the plugins, with what that means.
         GroupCard(title = stringResource(R.string.settings_background_section),

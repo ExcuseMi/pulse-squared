@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Pulse Squared plugin manifest.yaml (plugin interface 0.5.0)",
+  "title": "Pulse Squared plugin manifest.yaml (plugin interface 0.5.1)",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -28,7 +28,7 @@
     "spi": {
       "type": "string",
       "minLength": 1,
-      "description": "The plugin interface it was written for: 0.5.0."
+      "description": "The plugin interface it was written for: 0.5.1."
     },
     "main": {
       "type": "string",

@@ -9,4 +9,28 @@
     <string name="widget_heart_at">at %1$s</string>
     <!-- recovery_status_3 on two lines, where one cell is too narrow for it on one. -->
     <string name="widget_recovery_3_lines">Compro-\nmised</string>
+    <!-- App settings > Home screen widget: how to add it, what it shows, which watch. -->
+    <string name="homewidget_title">Home screen widget</string>
+    <string name="homewidget_row_sub">Your watch\'s values on the phone\'s home screen</string>
+    <string name="homewidget_add">Add to home screen</string>
+    <!-- The two sizes the launcher offers, in cells: wide × high. -->
+    <string name="homewidget_narrow">Narrow, 1 × 2</string>
+    <string name="homewidget_square">Square, 2 × 2</string>
+    <string name="homewidget_how">How to add it</string>
+    <string name="homewidget_step1">Hold an empty spot on the home screen.</string>
+    <string name="homewidget_step2">Tap Widgets and find %1$s.</string>
+    <string name="homewidget_step3">Drag one of the two sizes to the home screen.</string>
+    <string name="homewidget_step4">Hold the widget to resize it.</string>
+    <string name="homewidget_shows">What it shows</string>
+    <string name="homewidget_values">The watch\'s battery, last night\'s recovery and sleep, the latest heart rate and today\'s steps.</string>
+    <string name="homewidget_low">A very low widget leaves out the heart rate.</string>
+    <string name="homewidget_none">No value of today or last night shows as --.</string>
+    <string name="homewidget_old">A grey heart rate is more than half an hour old.</string>
+    <string name="homewidget_tap">Tap the widget to open Today.</string>
+    <string name="homewidget_stored">It shows what the app last read. It never reads the watch itself.</string>
+    <string name="homewidget_watch">Which watch</string>
+    <string name="homewidget_watch_open">The one open in the app</string>
+    <string name="homewidget_watch_note">For every widget you placed. With more than one watch, the widget also shows the watch\'s name.</string>
+    <!-- Under the link to Watch widgets, the watch's own. -->
+    <string name="homewidget_link_watch">The widgets on the watch itself</string>
 </resources>

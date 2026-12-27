@@ -39,9 +39,6 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var pluginHub: io.github.excusemi.pulsesquared.plugins.PluginHub
 
-    @Inject
-    lateinit var sessionManager: io.github.excusemi.pulsesquared.session.SessionManager
-
     /** The plugins' permission requests, one at a time: each answer goes back to the plugin that asked. */
     private val pluginAsks = io.github.excusemi.pulsesquared.plugins.PermissionQueue<io.github.excusemi.pulsesquared.plugins.PluginHub.PermissionRequest>()
 
@@ -72,7 +69,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
         io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
-        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(intent)
+        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(this, intent)
         takeImport(intent)
     }
 
@@ -92,12 +89,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
         io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
-        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(intent)
+        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(this, intent)
         // Once per intent: not again when the activity is made anew over the same one.
         if (savedInstanceState == null) takeImport(intent)
-        // Started with the watch away: the watch opened last shows on its stored data, not the watch list.
-        if (savedInstanceState == null) io.github.excusemi.pulsesquared.session.OpenedWatch.openAtStart(
-            sessionManager.sessions.value.values.any { it.state.value.phase is io.github.excusemi.pulsesquared.session.SessionPhase.Ready })
+        // The watch opened last shows, not the watch list. Also in a new process with the state of an activity Android
+        // ended: which watch was open is not in it.
+        val firstOfProcess = started.compareAndSet(false, true)
+        if (savedInstanceState == null || firstOfProcess) io.github.excusemi.pulsesquared.session.OpenedWatch.openAtStart()
 
         val requestBluetoothLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -180,6 +178,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** An activity was made in this process. */
+        private val started = java.util.concurrent.atomic.AtomicBoolean(false)
+
         /** The uncaught-exception handler is installed once per process. */
         internal val handlerInstalled = java.util.concurrent.atomic.AtomicBoolean(false)
 

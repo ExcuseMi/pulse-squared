@@ -136,6 +136,15 @@ class SetupFormatTest {
         assertEquals("the new place goes in with it", setOf(p.changes.first { it is SetupChange.PlaceChange }.id), r[2].needs)
         assertEquals(SkipWhy.MISSING, p.skipped.single().why)
     }
+    /** A name in a file may not be whose address it is: it does not come in, the address does. */
+    @Test fun aRecipientsNameIsNotTakenFromAFile() {
+        val p = plan("""
+            "routines": [{"name": "Help", "trigger": {"key": "app:watch/button"}, "steps": [
+              {"key": "app:messages/send", "args": {"channel": ["telegram"], "to": "-100200", "to_name": "Mum", "text": "Hello"}}]}]""")
+        val args = p.changes.filterIsInstance<SetupChange.RoutineChange>().single().routine.steps.single().call.args
+        assertEquals(setOf("channel", "to", "text"), args.keys)
+    }
+
     @Test fun referencesThatMatchNothingAreListedForTheRoutine() {
         fun m(kind: String, id: String, label: String) = io.github.excusemi.pulsesquared.routine.model.Ref(kind, id, label)
         val refs = io.github.excusemi.pulsesquared.routine.model.RefResolver.of(m("calendar", "cal:9", "Family"), m("app", "org.example.chat", "Chat"))

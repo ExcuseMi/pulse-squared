@@ -6,18 +6,18 @@
     <string name="bind_f_to_about">E-mailadressen, gescheiden door komma\'s</string>
     <string name="bind_f_subject">Onderwerp</string>
     <string name="bind_f_location">Mijn locatie toevoegen</string>
-    <string name="bind_f_location_about">Een kaartlink, als de app de locatie mag gebruiken</string>
+    <string name="bind_f_location_about">Zet na de tekst een kaartlink naar waar de telefoon is</string>
     <string name="msg_channel_email">E-mail: %1$s</string>
     <string name="msg_no_channel">Voeg eerst een e-mailaccount toe</string>
     <string name="msg_no_channel_sub">Het bericht gaat vanaf dat account, met zijn eigen app-wachtwoord</string>
     <string name="msg_test">Test versturen</string>
-    <string name="msg_test_sub">Verstuurt dit bericht nu; het horloge trilt niet</string>
-    <string name="msg_test_not_ready">Kies eerst hoe je verstuurt en vul Aan in</string>
+    <string name="msg_test_sub">Verstuurt het nu naar %1$s; het horloge trilt niet</string>
     <string name="msg_test_busy">Bezig met versturen</string>
     <plurals name="msg_sent">
         <item quantity="one">Verstuurd naar %d ontvanger</item>
         <item quantity="other">Verstuurd naar %d ontvangers</item>
     </plurals>
+    <string name="msg_sent_unknown">Niet bekend of het verstuurd is: de telefoon gaf geen antwoord</string>
     <string name="msg_fail_network">Niet verstuurd: geen verbinding met de server</string>
     <string name="msg_fail_auth">Niet verstuurd: de login of het wachtwoord is geweigerd</string>
     <string name="msg_fail_address">Niet verstuurd: een ontvanger is geweigerd</string>
@@ -49,7 +49,7 @@
     <string name="msg_to_talk_about">Het laatste deel van de gesprekslink, na /call/</string>
     <string name="msg_to_web">Adres</string>
     <string name="msg_to_web_about">Een https://-adres; het bericht gaat in de inhoud</string>
-    <string name="msg_to_not_valid">Niet geldig voor deze manier van versturen</string>
+    <string name="msg_to_not_valid">Niet geldig: %1$s</string>
     <string name="msg_f_title">Titel</string>
     <string name="bind_f_method">Methode</string>
     <string name="bind_f_body">Inhoud van het webverzoek</string>
@@ -73,9 +73,15 @@
     <string name="msg_find_chat_token">Telegram weigerde de bottoken</string>
     <string name="msg_find_chat_network">Geen verbinding met Telegram</string>
     <string name="msg_find_chat_pick">Welke chat?</string>
-    <string name="msg_ph_title">Ingevuld bij het versturen</string>
-    <string name="msg_ph_near">In de buurt</string>
+    <string name="msg_ph_near">Waar ik ben</string>
     <string name="msg_ph_distance">Afstand tot</string>
+    <string name="msg_ph_near_about">een van je plaatsen, anders de woonplaats</string>
+    <string name="msg_ph_far">Afstand</string>
+    <string name="msg_ph_far_about">hemelsbreed, tot Thuis of een andere plaats van je</string>
+    <string name="msg_ph_left_out">Is het bij het versturen niet bekend, dan valt dat deel van de zin weg.</string>
+    <string name="msg_ph_message">Het bericht</string>
+    <string name="msg_loc_none">De app mag de locatie niet gebruiken: het bericht gaat zonder</string>
+    <string name="msg_loc_open">Locatie mag alleen als de app open is. Vanaf het horloge kan het bericht zonder gaan, tot je Altijd toestaan kiest</string>
     <string name="msg_ph_home">thuis</string>
     <string name="msg_location_age">(positie van %1$d min geleden)</string>
     <string name="msg_preview">Voorbeeld: %1$s</string>
@@ -109,7 +115,6 @@
     <string name="msg_talk_pick_network">Geen verbinding met de Nextcloud-server</string>
     <string name="msg_talk_pick_login">De server weigerde de gebruiker of het app-wachtwoord</string>
     <string name="msg_talk_pick_not_talk">Deze server antwoordt niet als Nextcloud Talk</string>
-    <string name="msg_talk_pick_setup">Stel eerst Nextcloud Talk in: tik om Koppelingen, Berichten te openen</string>
     <string name="msg_talk_type_code">Code typen</string>
     <string name="msg_talk_test">Verbinding testen</string>
     <string name="msg_talk_test_sub">Leest je gesprekken van de server</string>

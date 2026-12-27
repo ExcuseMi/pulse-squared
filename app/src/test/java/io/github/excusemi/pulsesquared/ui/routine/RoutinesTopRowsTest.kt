@@ -54,6 +54,7 @@ class RoutinesTopRowsTest {
         show(rows)
         compose.onNodeWithTag(ROUTINES_SEARCH_TAG).performTextInput("zzzz-no-match")
         compose.waitForIdle()
+        compose.onNodeWithText("Nothing found for zzzz-no-match").assertExists()
         assertTrue(top(ROUTINES_SEARCH_TAG) < top(ROUTINES_NEW_TAG))
         assertTrue(top(ROUTINES_IDEAS_TAG) < top(ROUTINES_SENT_TAG))
     }

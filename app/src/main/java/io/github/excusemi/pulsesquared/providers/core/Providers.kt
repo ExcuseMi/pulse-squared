@@ -48,6 +48,8 @@ data class FieldSpec(
     val choices: List<Pair<String, String>> = emptyList(),
     /** The step needs a value. */
     val required: Boolean = false,
+    /** The field that is chosen first; before that this one means nothing. */
+    val after: String? = null,
 )
 
 enum class FieldType { TEXT, NUMBER, SWITCH, CHOICE }

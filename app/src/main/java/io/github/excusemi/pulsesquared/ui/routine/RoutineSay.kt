@@ -53,6 +53,9 @@ object Sentence {
 class RoutineSay(private val res: Resources, private val hour24: Boolean = true, private val patterns: List<Option> = emptyList()) {
     private val locale get() = res.configuration.locales[0] ?: java.util.Locale.getDefault()
 
+    /** The words of a message step's fields, by its way of sending. */
+    val send by lazy { SendRows.words(res) }
+
     fun duration(m: Int): String = io.github.excusemi.pulsesquared.conditions.durationText(res, m)
 
     fun clock(hhmm: String): String = io.github.excusemi.pulsesquared.i18n.ClockText.time(hhmm, hour24, locale)
@@ -96,12 +99,23 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
     }
 
     /** [p]'s arg in [call] in words, as [call]'s sentence needs it (a time trigger's days: "every day"). */
-    fun arg(p: ParamSpec, call: Call): String? = arg(p, Params.of(call, p), adverb = call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TIME_AT)
+    fun arg(p: ParamSpec, call: Call): String? = place(p, call) ?: arg(p, Params.of(call, p), adverb = call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TIME_AT)
+
+    /** The places of an arrival, a leaving or "at", with their word before them: "thuis of bij Werk", "von zu Hause". */
+    private fun place(p: ParamSpec, call: Call): String? {
+        val (one, home) = PLACE_WORDS[call.key] ?: return null
+        val refs = ((Params.of(call, p) as? Arg.Refs)?.v ?: return null).filter { it.kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE }
+        return or(refs.map { if (it.id == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.HOME) res.getString(home) else res.getString(one, it.label) }).ifEmpty { null }
+    }
+
+    /** What a place with nothing in it says: [empty], with "at" before it where the sentence needs it. */
+    fun emptyArg(p: ParamSpec, call: Call, empty: String): String =
+        if ((p.type as? ParamType.Refs)?.kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) PLACE_WORDS[call.key]?.let { res.getString(it.first, if (empty == UNSET) empty else res.getString(R.string.rp_a_place)) } ?: empty else empty
 
     /** [a] of [p] in words; null when it holds nothing. [adverb]: days as a time trigger says them. */
     fun arg(p: ParamSpec, a: Arg?, adverb: Boolean = false): String? {
         if (p.type == ParamType.Callers) return callers(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callersOf(a))
-        if (a == null || a.texts.all { it.isBlank() }) return null
+        if (a == null || Params.empty(p.type, a)) return null
         return when (val t = p.type) {
             is ParamType.Enum -> if (a is Arg.Refs) or(a.v.map { it.label })
                 else if (t.options.map { it.id } == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DAY_IDS)
@@ -133,12 +147,12 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
         f.never.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.pnf_never_words) + ": " + it.joinToString(", ") },
     ).joinToString("\n")
 
-    /** A sentence with its places filled by [call]'s args (a place with nothing in it: [empty], by default "pick"). */
-    fun fill(sentence: String, params: List<ParamSpec>, call: Call, empty: String = res.getString(R.string.rp_pick)): String =
+    /** A sentence with its places filled by [call]'s args (a place with nothing in it: [empty]). */
+    fun fill(sentence: String, params: List<ParamSpec>, call: Call, empty: String = UNSET): String =
         Sentence.pieces(sentence).joinToString("") { p ->
             when (p) {
                 is Piece.Words -> p.text
-                is Piece.Param -> params.firstOrNull { it.id == p.id }?.let { arg(it, call) } ?: empty
+                is Piece.Param -> params.firstOrNull { it.id == p.id }?.let { arg(it, call) } ?: params.firstOrNull { it.id == p.id }?.let { emptyArg(it, call, empty) } ?: empty
             }
         }
 
@@ -182,19 +196,19 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
 
     /** A problem of [r] in words. [providerName]: a provider's name by its id. */
     fun problem(r: Routine, p: Problem, catalog: RoutineCatalog, providerName: (String) -> String?): String {
-        val spec = p.param?.let { RoutineEdit.spec(r, ArgPath(p.part, it), catalog) }
-        val label = spec?.label?.let { io.github.excusemi.pulsesquared.i18n.MidSentence.lower(it, locale) } ?: p.param.orEmpty()
+        val spec = p.param?.let { SendRows.spec(r, ArgPath(p.part, it), catalog, send) }
+        val label = spec?.label ?: p.param.orEmpty()
         val key = RoutineEdit.call(r, p.part)?.key.orEmpty()
         return when (p.kind) {
-            ProblemKind.REF_GONE -> res.getString(R.string.rp_p_ref_gone, spec?.label ?: label, p.ref?.label.orEmpty())
+            ProblemKind.REF_GONE -> res.getString(R.string.rp_p_ref_gone, label, p.ref?.label.orEmpty())
             ProblemKind.PROVIDER_OFF -> res.getString(R.string.rp_p_provider_off, providerName(key.substringBeforeLast('/')) ?: key.substringBeforeLast('/'))
             ProblemKind.PROVIDER_MISSING -> res.getString(R.string.rp_p_provider_missing)
             ProblemKind.SPEC_GONE -> res.getString(R.string.rp_p_spec_gone)
             ProblemKind.PARAM_MISSING -> res.getString(R.string.rp_p_param_missing, label)
-            ProblemKind.PARAM_BAD -> res.getString(R.string.rp_p_param_bad, spec?.label ?: label)
+            ProblemKind.PARAM_BAD -> res.getString(R.string.rp_p_param_bad, label)
             ProblemKind.STEP_SHAPE -> res.getString(R.string.rp_p_step_shape)
             ProblemKind.NO_STEPS -> res.getString(R.string.rp_p_no_steps)
-            ProblemKind.VALUE_GONE -> res.getString(R.string.rp_p_value_gone, spec?.label ?: label, p.ref?.id?.let { valueName(it, catalog) }.orEmpty())
+            ProblemKind.VALUE_GONE -> res.getString(R.string.rp_p_value_gone, label, p.ref?.id?.let { valueName(it, catalog) }.orEmpty())
         }
     }
 
@@ -221,11 +235,15 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
         return when (run.end) {
             RunEnd.FIRED -> res.getString(R.string.rp_r_fired)
             RunEnd.HELD -> res.getString(R.string.rp_r_held, cond)
-            RunEnd.SKIPPED -> res.getString(R.string.rp_r_skipped, cond)
+            // What was so at that moment, the condition the other way round: "Skipped: you're asleep or resting".
+            RunEnd.SKIPPED -> (run.part as? Part.Condition)?.let { r?.conditions?.getOrNull(it.index) }?.let { conditionLine(it.copy(not = !it.not), catalog) }
+                ?.let { res.getString(R.string.rp_r_skipped, io.github.excusemi.pulsesquared.i18n.MidSentence.first(it, locale)) } ?: res.getString(R.string.rp_r_skipped_plain)
             RunEnd.EXPIRED -> res.getString(R.string.rp_r_expired)
             RunEnd.MISSED -> res.getString(R.string.rp_r_missed)
             RunEnd.BROKEN -> res.getString(R.string.rp_r_broken)
-            RunEnd.FAILED_STEP -> res.getString(R.string.rp_r_failed)
+            RunEnd.FAILED_STEP -> run.steps.firstNotNullOfOrNull { io.github.excusemi.pulsesquared.routine.live.StepFail.ofCode(it.code) }
+                ?.let { res.getString(R.string.rp_r_failed_why, res.getString(it.words)) } ?: res.getString(R.string.rp_r_failed)
+            RunEnd.CUT_OFF -> res.getString(R.string.rp_r_cut_off)
             RunEnd.RATE -> res.getString(R.string.rp_r_rate)
             RunEnd.TOO_DEEP -> res.getString(R.string.rp_r_deep)
         }
@@ -233,18 +251,27 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
 
     /** A step's result code in words ("sent+queued_for_link": each). */
     fun stepCode(code: String): String = code.split('+').distinct().joinToString(", ") { c ->
-        res.getString(when (c) {
+        io.github.excusemi.pulsesquared.routine.live.StepFail.ofCode(c)?.let { res.getString(R.string.rp_s_failed_why, res.getString(it.words)) } ?: res.getString(when (c) {
             "sent" -> R.string.rp_s_sent
             "queued_for_link", "queued", "waits_for_watch" -> R.string.rp_s_queued
             "paused" -> R.string.rp_s_paused
             "forwarded" -> R.string.rp_s_forwarded
             "updated" -> R.string.rp_s_updated
             "not_run" -> R.string.rp_s_not_run
+            "sent_unknown" -> R.string.msg_sent_unknown
+            "cut_off" -> R.string.rp_s_cut_off
             "no_watch" -> R.string.rp_s_no_watch
             "notification_gone" -> R.string.rp_s_gone
             "already_forwarded" -> R.string.rp_s_already
             "failed", "no_hub", "action_gone", "step_gone", "expired" -> R.string.rp_s_failed
-            else -> R.string.rp_s_done
+            else -> if (c.startsWith("thrown:")) R.string.rp_s_failed else R.string.rp_s_done
         })
     }
 }
+
+/** How a place is said in an arrival, a leaving and "at": the word before a place's name, and Home's own words. */
+private val PLACE_WORDS = mapOf(
+    io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.ARRIVED to (R.string.rt_place_at to R.string.rt_place_at_home),
+    io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.AT to (R.string.rt_place_at to R.string.rt_place_at_home),
+    io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.LEFT to (R.string.rt_place_from to R.string.rt_place_from_home),
+)

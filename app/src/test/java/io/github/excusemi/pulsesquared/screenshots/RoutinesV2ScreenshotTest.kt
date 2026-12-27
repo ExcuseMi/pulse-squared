@@ -191,6 +191,19 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
             RoutinePageContent(RoutinePageUi(f.calendar, RoutineHealth.of(f.calendar, env.catalog, env.refs), now = now), env)
         }
     }
+    // Every source the app does not follow yet, under a condition and under a start: said of the app, not of the phone.
+    private fun notFollowed() = @androidx.compose.runtime.Composable {
+        val env = f.env(sourcesOff = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.toSet())
+        androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.conditions.LocalWhenLinks provides io.github.excusemi.pulsesquared.conditions.WhenLinks(phoneEvents = {})) {
+            androidx.compose.foundation.layout.Column {
+                for (s in io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filter { it != io.github.excusemi.pulsesquared.phoneevents.PhoneSource.CHARGING })
+                    io.github.excusemi.pulsesquared.ui.routine.SourceOffRow(s, env, start = s == io.github.excusemi.pulsesquared.phoneevents.PhoneSource.HOME, "off:$s")
+            }
+        }
+    }
+    @Test fun sourcesNotFollowed() = screen("routines_v2_not_followed", content = notFollowed())
+    @Test @Config(qualifiers = "+nl") fun sourcesNotFollowedNl() = screen("routines_v2_not_followed_nl", dark = true, content = notFollowed())
+    @Test @Config(qualifiers = "+de-w360dp", fontScale = 1.5f) fun sourcesNotFollowedDe() = screen("routines_v2_not_followed_de", content = notFollowed())
     private val toSleepRow = { composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_SOURCE_OFF_TAG + 0).performScrollTo(); Unit }
     @Test fun sleepOffRow() = snap("routines_v2_sleep_off", false, before = toSleepRow, content = sleepOff())
     @Test @Config(qualifiers = "+nl") fun sleepOffRowNl() = snap("routines_v2_sleep_off_nl", false, before = toSleepRow, content = sleepOff())

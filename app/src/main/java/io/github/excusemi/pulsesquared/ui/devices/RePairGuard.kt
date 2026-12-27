@@ -27,6 +27,12 @@ object RePairGuard {
     fun afterGone(ask: DevicesViewModel.RePairAsk?, address: String): DevicesViewModel.RePairAsk? =
         if (ask != null && ask.newAddress.equals(address, ignoreCase = true)) null else ask
 
+    /** The question without the watches connected now ([connected]): null when none is left to ask about. */
+    fun withoutConnected(ask: DevicesViewModel.RePairAsk?, connected: Collection<String>): DevicesViewModel.RePairAsk? {
+        val left = DevicesModel.notConnected(ask?.candidates ?: return null, connected)
+        return when (left.size) { 0 -> null; ask.candidates.size -> ask; else -> ask.copy(candidates = left) }
+    }
+
     /**
      * Waits while [check] says [Verdict.WAIT] (the answer may come before Android's pairing dialog is done), at most
      * [timeoutMs]; still waiting then is a refusal.

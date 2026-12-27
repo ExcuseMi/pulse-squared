@@ -18,8 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.design.Space
 import androidx.compose.ui.res.stringResource
@@ -71,7 +73,7 @@ fun PairingGuide(family: FamilyProfile) {
         Spacer(Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             pairingSteps(family, io.github.excusemi.pulsesquared.ui.recent.recentWords(), listOf(androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()))
-                .forEachIndexed { i, s -> Step(i + 1, s) }
+                .forEachIndexed { i, s -> NumberedStep(i + 1, s) }
         }
     }
 }
@@ -80,10 +82,11 @@ fun PairingGuide(family: FamilyProfile) {
 fun pairingSteps(family: FamilyProfile, w: io.github.excusemi.pulsesquared.log.Words = io.github.excusemi.pulsesquared.log.Words.English, tags: List<String> = emptyList()): List<String> =
     family.pairing.map { MeasurementHints.step(it, family, w, tags) }
 
+/** One step of a short instruction, its number before it. */
 @Composable
-private fun Step(n: Int, text: String) {
+internal fun NumberedStep(n: Int, text: String) {
     Row {
-        Text("$n", style = SwType.value, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(16.dp))
+        Text("$n", style = SwType.value, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(with(LocalDensity.current) { 16.sp.toDp() }))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }

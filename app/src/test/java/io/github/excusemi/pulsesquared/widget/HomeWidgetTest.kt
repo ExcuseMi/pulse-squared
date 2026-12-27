@@ -13,7 +13,9 @@ import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.session.OpenedWatch
 import io.github.excusemi.pulsesquared.theme.AppTheme
 import io.github.excusemi.pulsesquared.ui.today.TodayOpen
+import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import io.github.excusemi.pulsesquared.watch.WatchIds
+import io.github.excusemi.pulsesquared.watch.WatchNames
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +75,24 @@ class HomeWidgetTest {
         runBlocking { HomeWidget.stopFollowing() }
         OpenedWatch.open(a)
     }
-    @After fun end() { OpenedWatch.close(); AppTheme.set(app, AppTheme.Choice.AUTO) }
+    @After fun end() {
+        OpenedWatch.close()
+        AppTheme.set(app, AppTheme.Choice.AUTO)
+        runBlocking {
+            listOf(a, b).forEach { LocalDataStorage.removeDeviceAddress(app, it); LocalDataStorage.deleteAsync(app, WatchNames.KEY_ALIAS + it) }
+            LocalDataStorage.deleteAsync(app, HomeWidgetWatch.KEY)
+        }
+    }
+    private fun pair(vararg addresses: String) = runBlocking {
+        addresses.forEach { LocalDataStorage.addDeviceAddress(app, it); LocalDataStorage.setDeviceName(app, it, "CASIO GBX-H5600") }
+    }
+    /** Not by [HomeWidgetWatch.set]: that also draws, at the real time. */
+    private fun choose(address: String) = LocalDataStorage.put(app, HomeWidgetWatch.KEY, WatchIds.of(address))
+    /** The watch's name as the widget at [id] shows it, null: none. */
+    private fun named(id: Int): String? {
+        val v = shadowOf(manager).getViewFor(id)
+        return listOf(R.id.widget_watch, R.id.widget_watch_line).map { v.findViewById<TextView>(it) }.singleOrNull { it.visibility == android.view.View.VISIBLE }?.text?.toString()
+    }
 
     @Test fun notPlacedDoesNothing() {
         store(a, 6420, 452)
@@ -144,13 +163,65 @@ class HomeWidgetTest {
         assertEquals("--", shown(id, Shown.SLEEP))
     }
 
+    /** The chosen watch stays whatever is open; it is named, and gone it is the open one again. */
+    @Test fun theChosenWatch() {
+        pair(a, b)
+        store(a, 6420, 452)
+        store(b, 99, null)
+        val id = place()
+        draw(force = true)
+        assertEquals("not chosen: the one open in the app", "6,420", shown(id, Shown.STEPS))
+        assertEquals("GBX-H5600-1", named(id))
+        choose(b)
+        draw()
+        assertEquals("99", shown(id, Shown.STEPS))
+        assertEquals("GBX-H5600-2", named(id))
+        LocalDataStorage.put(app, WatchNames.KEY_ALIAS + b, "Blue")
+        assertTrue("renamed", draw())
+        assertEquals("Blue", named(id))
+        // Removed: the open one, and with one watch left no name.
+        runBlocking { LocalDataStorage.removeDeviceAddress(app, b) }
+        assertTrue(draw())
+        assertEquals("6,420", shown(id, Shown.STEPS))
+        assertNull(named(id))
+    }
+
+    /** Paired again a watch has another address and the same id: it stays the chosen one. */
+    @Test fun aChosenWatchPairedAgainStaysChosen() {
+        val again = WatchNames.Paired("gshock-b", "AA:BB:CC:00:00:09", "Blue")
+        val other = WatchNames.Paired("gshock-a", a, "Black")
+        assertEquals(again, HomeWidgetWatch.of("gshock-b", listOf(other, again)))
+        assertNull("the only watch", HomeWidgetWatch.of("gshock-b", listOf(again)))
+        assertNull("removed", HomeWidgetWatch.of("gshock-b", listOf(other, again.copy(id = "gshock-c"))))
+        assertNull("none chosen", HomeWidgetWatch.of(null, listOf(other, again)))
+    }
+
+    @Test fun oneWatchHasNoName() {
+        pair(a)
+        store(a, 6420, 452)
+        val id = place()
+        draw(force = true)
+        assertNull(named(id))
+    }
+
+    /** A tap opens Today of the watch the widget shows, also while another one is open. */
+    @Test fun aTapOpensTheChosenWatch() {
+        pair(a, b)
+        TodayOpen.onIntent(app, TodayOpen.intent(app))
+        assertEquals("not chosen: the open one stays", a, OpenedWatch.address.value)
+        choose(b)
+        TodayOpen.onIntent(app, TodayOpen.intent(app))
+        assertEquals(b, OpenedWatch.address.value)
+        TodayOpen.consumed()
+    }
+
     @Test fun aTapAsksForTodayOnce() {
         val intent = TodayOpen.intent(app)
         assertEquals(ComponentName(app, io.github.excusemi.pulsesquared.MainActivity::class.java), intent.component)
-        TodayOpen.onIntent(intent)
+        TodayOpen.onIntent(app, intent)
         assertTrue(TodayOpen.asked.value)
         TodayOpen.consumed()
-        TodayOpen.onIntent(intent)
+        TodayOpen.onIntent(app, intent)
         assertFalse("the same intent again", TodayOpen.asked.value)
     }
 

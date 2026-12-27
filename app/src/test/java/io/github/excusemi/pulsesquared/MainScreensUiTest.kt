@@ -1,7 +1,6 @@
 package io.github.excusemi.pulsesquared
 
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -15,13 +14,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.excusemi.pulsesquared.session.LinkState
+import io.github.excusemi.pulsesquared.session.WatchList
 import io.github.excusemi.pulsesquared.ui.watchhealth.ValueRow
 import org.avmedia.gshockapi.io.WatchFaceCodec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,23 +47,65 @@ class MainScreensUiTest {
         rule.waitForIdle()
     }
 
-    @Test fun backOnTheTodayTabOpensTheWatchList() {
-        var opened = 0
-        rule.setContent { TodayTabBack(Screens.Today.route) { opened++ } }
+    /**
+     * Another tab, then Today, then out of the app: on Today nothing takes Back, so the system puts the app in the
+     * background with its own animation (the watch list opened there, and Back on it came back to Today without end).
+     */
+    @Test fun backGoesToTodayAndFromThereLeavesTheApp() {
+        lateinit var nav: androidx.navigation.NavHostController
+        lateinit var tabNav: TabNav
+        rule.setContent {
+            nav = androidx.navigation.compose.rememberNavController()
+            val entry by nav.currentBackStackEntryAsState()
+            TodayTabBack(entry?.destination?.route)
+            MainTabsHost(mainTabs(), nav = nav) { p, n -> tabNav = n; Text("page ${p.tab}") }
+        }
+        rule.runOnIdle { tabNav.select(Screens.Device.route) }
+        rule.waitForIdle()
+        rule.onNodeWithText("page ${Screens.Device.route}").assertExists()
         pressBack()
-        assertEquals(1, opened)
+        rule.onNodeWithText("page ${Screens.Today.route}").assertExists()
+        assertFalse("the watch list stays closed", WatchList.open.value)
+        assertFalse("nothing in the app takes Back on Today", rule.activity.onBackPressedDispatcher.hasEnabledCallbacks())
     }
 
-    @Test fun backOnAnotherTabStillGoesToToday() {
-        var opened = 0
-        var toToday = 0
+    /** The watch list opened from the Watch tab: Back returns there; a watch opened in it starts on Today. */
+    @Test fun backFromTheWatchListReturnsToTheTabItWasOpenedFrom() {
+        lateinit var tabNav: TabNav
         rule.setContent {
-            BackHandler { toToday++ } // stands for the NavHost popping back to Today
-            TodayTabBack(Screens.Settings.route) { opened++ }
+            val list by WatchList.open.collectAsState()
+            KeepsMainUnderList(if (list) AppScreen.WATCH_LIST else AppScreen.MAIN_NAVIGATION,
+                main = { MainTabsHost(mainTabs()) { p, n -> tabNav = n; Text("page ${p.tab}") } }) { Text("the list") }
         }
+        try {
+            for ((tab, leave) in listOf(Screens.Device.route to { WatchList.back() }, Screens.Today.route to { WatchList.back() })) {
+                rule.runOnIdle { tabNav.select(tab) }
+                rule.runOnIdle { WatchList.show() }
+                rule.onNodeWithText("the list").assertExists()
+                rule.runOnIdle { leave() }
+                rule.onNodeWithText("page $tab").assertExists()
+            }
+            rule.runOnIdle { tabNav.select(Screens.Device.route) }
+            rule.runOnIdle { WatchList.show() }
+            rule.runOnIdle { WatchList.hide() }
+            rule.onNodeWithText("page ${Screens.Today.route}").assertExists()
+        } finally { WatchList.back() }
+    }
+
+    /** A search result opens a picker with its setting: scrolled into sight when it is far down. */
+    @Test fun aPickerOpensOnTheItemLookedFor() {
+        val items = List(40) { io.github.excusemi.pulsesquared.ui.design.PickItem("i$it", "Item $it", group = "g${it / 4}", groupName = "Group ${it / 4}") }
+        rule.setContent { io.github.excusemi.pulsesquared.ui.design.PickerList("Pick", items, {}, showFirst = "i37") }
+        rule.waitForIdle()
+        rule.onNodeWithText("Item 37").assertIsDisplayed()
+    }
+
+    /** Before Android 12 the system would end the activity: the app goes to the background itself. */
+    @Test fun beforeAndroid12BackOnTodayMovesTheAppToTheBackground() {
+        rule.setContent { TodayTabBack(Screens.Today.route, sdk = 30) }
         pressBack()
-        assertEquals("the watch list does not open", 0, opened)
-        assertEquals(1, toToday)
+        assertTrue(org.robolectric.Shadows.shadowOf(rule.activity).isTaskMovedToBack)
+        assertFalse(rule.activity.isFinishing)
     }
 
     @Test fun reconnectingShowsInTheHeaderNotAsABar() {

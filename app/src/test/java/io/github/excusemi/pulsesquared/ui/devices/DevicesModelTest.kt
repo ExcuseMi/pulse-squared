@@ -48,20 +48,32 @@ class DevicesModelTest {
         assertEquals(0, none.entries)
     }
 
-    @Test fun ofSeveralTheLatestHistoryIsRecommended() {
+    @Test fun ofSeveralOnlyAClearlyLaterHistoryIsRecommended() {
         fun c(a: String, last: String?, n: Int, seen: Long? = null) =
             RePairCandidate(a, a, details = RePairDetails(lastSeenMs = seen, firstDate = last?.let { "2026-11-01" }, lastDate = last, days = n))
         val older = c("A", "2026-11-30", 40)
         val latest = c("B", "2026-12-10", 12)
         assertEquals(latest, DevicesModel.recommended(listOf(older, latest)))
-        // The same last day: the most history.
-        assertEquals(older.copy(details = older.details!!.copy(lastDate = "2026-12-10")),
-            DevicesModel.recommended(listOf(older.copy(details = older.details!!.copy(lastDate = "2026-12-10")), latest)))
+        assertEquals("the only one with history", older, DevicesModel.recommended(listOf(older, c("E", null, 0, seen = 9L))))
+        // Days apart, or the same last day: a guess, no advice.
+        assertEquals(null, DevicesModel.recommended(listOf(c("A", "2026-12-07", 40), latest)))
         // None stands out, one only, or details not read yet: none marked.
         assertEquals(null, DevicesModel.recommended(listOf(c("A", null, 0), c("B", null, 0))))
         assertEquals(null, DevicesModel.recommended(listOf(latest, latest.copy(address = "C"))))
         assertEquals(null, DevicesModel.recommended(listOf(latest)))
         assertEquals(null, DevicesModel.recommended(listOf(latest, RePairCandidate("D", "D"))))
+    }
+
+    /** Walk of 27 Dec: "Most likely this watch" on a watch connected behind the question. */
+    @Test fun aWatchConnectedNowIsNotOffered() {
+        val live = RePairCandidate("AA:00:00:00:00:01", "GBX-H5600-1")
+        val gone = RePairCandidate("AA:00:00:00:00:09", "GBX-H5600-2", removedAtMs = 1L)
+        assertEquals(listOf(gone), DevicesModel.notConnected(listOf(live, gone), setOf(live.address.lowercase())))
+        // It connects while the question is open; with nothing left there is no question.
+        val ask = DevicesViewModel.RePairAsk(new, listOf(live, gone))
+        assertEquals(listOf(gone), RePairGuard.withoutConnected(ask, setOf(live.address))?.candidates)
+        assertEquals(ask, RePairGuard.withoutConnected(ask, setOf(new)))
+        assertEquals(null, RePairGuard.withoutConnected(ask.copy(candidates = listOf(live)), setOf(live.address)))
     }
 
     @Test fun aPairingJoinsTheOneRestoredWatchNotLinkedHereOnly() {

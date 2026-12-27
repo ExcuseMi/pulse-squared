@@ -52,6 +52,10 @@ object BuiltinFeeds {
         )
     }
 
+    /** Each event with a time of its own as the moment it ends ([calendar] gives the starts); an all-day event has no such moment. */
+    fun calendarEnds(events: List<CalEvent>, zone: ZoneId): List<Moment> =
+        calendar(events.filter { !it.allDay && !it.todo && it.end > it.start }, zone).map { it.copy(at = it.end!!, end = null) }
+
     /** Whether [title] has none of the routine's skip words (comma separated, any case). */
     fun noSkipWord(r: Routine, title: String): Boolean {
         val words = Params.text(r.trigger.arg(B.SKIP_WORDS)).orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }

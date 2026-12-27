@@ -1150,6 +1150,7 @@ public abstract interface class io/github/excusemi/pulsesquared/plugin/api/Plugi
 	public fun removeCalendar (Ljava/lang/String;)V
 	public fun removeFood (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun requestPermissions ()V
+	public fun routineCall (Ljava/lang/String;Ljava/lang/String;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public fun setCondition (Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Long;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public static synthetic fun setCondition$default (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Long;ILjava/lang/Object;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public fun setContent (Ljava/lang/String;Lio/github/excusemi/pulsesquared/plugin/api/WatchId;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -1197,6 +1198,7 @@ public final class io/github/excusemi/pulsesquared/plugin/api/PluginHost$Default
 	public static fun publishCalendar (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public static fun removeCalendar (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;)V
 	public static fun removeFood (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun routineCall (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Ljava/lang/String;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public static fun setCondition (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Long;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public static synthetic fun setCondition$default (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/Long;ILjava/lang/Object;)Lio/github/excusemi/pulsesquared/plugin/api/PluginResult;
 	public static fun setContent (Lio/github/excusemi/pulsesquared/plugin/api/PluginHost;Ljava/lang/String;Lio/github/excusemi/pulsesquared/plugin/api/WatchId;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -1655,8 +1657,10 @@ public final class io/github/excusemi/pulsesquared/plugin/api/SourceField {
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getRequired ()Z
 	public final fun getType ()Lio/github/excusemi/pulsesquared/plugin/api/SourceFieldType;
 	public fun hashCode ()I
+	public final fun needed ()Lio/github/excusemi/pulsesquared/plugin/api/SourceField;
 	public fun toString ()Ljava/lang/String;
 }
 

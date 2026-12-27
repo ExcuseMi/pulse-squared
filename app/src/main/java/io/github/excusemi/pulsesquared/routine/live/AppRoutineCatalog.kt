@@ -53,7 +53,8 @@ class AppRoutineCatalog(builtin: BuiltinRoutines, private val providers: List<Pr
     override fun trigger(key: String) = byTrigger[key]
     override fun condition(key: String) = byCondition[key]
     override fun step(key: String) = byStep[key]
-    override fun triggers() = triggers
+    /** Offered: a condition's change only while a plugin gives conditions; a routine already on it keeps its trigger. */
+    override fun triggers() = if (facts.isEmpty()) triggers.filter { it.key != BuiltinRoutines.FACT } else triggers
     override fun conditions() = conditions
     override fun steps() = steps
     override fun suggestions() = suggestions
@@ -88,7 +89,7 @@ class AppRoutineCatalog(builtin: BuiltinRoutines, private val providers: List<Pr
         fun step(p: Provider, a: ActionSpec): StepDef? {
             val key = if (p.id == AutomationsProvider.ID) APP_STEPS[a.id] ?: return null else a.key(p.id)
             val phoneSide = key == BuiltinRoutines.SEND || p.id.value == HOME_ASSISTANT
-            return StepDef(key, a.name, a.fields.map(::param), watch = a.watch, phoneSide = phoneSide)
+            return StepDef(key, a.name, a.fields.map(::param), watch = a.watch, phoneSide = phoneSide, about = a.description?.takeIf { it.isNotBlank() })
         }
 
         /** A provider's field as a param: texts take placeholders, a pattern field the alert patterns. */
@@ -104,7 +105,7 @@ class AppRoutineCatalog(builtin: BuiltinRoutines, private val providers: List<Pr
             }
             return ParamSpec(f.id, f.name, type, required = f.required, default = f.default?.let { Arg.Scalar(it) }.let { d ->
                 if (d != null && type is ParamType.Enum) Arg.Ids(listOf(d.v)) else d
-            }, help = f.description)
+            }, help = f.description, after = f.after)
         }
 
         /** The Home Assistant connection's provider: its actions run on the phone and may make a routine of their own. */

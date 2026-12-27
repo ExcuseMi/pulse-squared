@@ -177,10 +177,18 @@ fun kindName(k: ConditionKind): Int = when (k) {
     ConditionKind.SLEEP_LEFT -> R.string.rules_k_sleep_left
 }
 
-/** What a condition that needs [s] says: turn it on, or (this build cannot run it) not in this version. */
+/** What a condition that needs [s] says: the app does not follow it yet, or (this build cannot run it) not in this version. */
 @Composable
 internal fun needText(s: PhoneSource, ui: WhenUi): String =
-    stringResource(if (s in ui.notInBuild) R.string.when_row_not_in_build else R.string.when_row_needs, stringResource(sourceName(s)))
+    if (s in ui.notInBuild) stringResource(R.string.when_row_not_in_build, stringResource(sourceName(s))) else stringResource(notFollowed(s))
+
+/** The app does not follow [s] yet: said of the app, never as if the phone's own Do Not Disturb (or the sleep itself) is off. */
+internal fun notFollowed(s: PhoneSource): Int = when (s) {
+    PhoneSource.SLEEP -> R.string.when_off_sleep
+    PhoneSource.DRIVING -> R.string.when_off_driving
+    PhoneSource.HOME -> R.string.when_off_places
+    else -> R.string.when_off_dnd
+}
 
 internal fun sourceName(s: PhoneSource): Int = when (s) {
     PhoneSource.SLEEP -> R.string.when_src_sleep

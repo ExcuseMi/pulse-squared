@@ -10,6 +10,7 @@ import io.github.excusemi.pulsesquared.ui.devices.DeviceOptions
 import io.github.excusemi.pulsesquared.ui.devices.DevicesActions
 import io.github.excusemi.pulsesquared.ui.devices.DevicesContent
 import io.github.excusemi.pulsesquared.ui.devices.DevicesUi
+import io.github.excusemi.pulsesquared.ui.devices.ALREADY_TAG
 import io.github.excusemi.pulsesquared.ui.devices.REFUSED_TAG
 import io.github.excusemi.pulsesquared.ui.devices.UNSUPPORTED_TAG
 import io.github.excusemi.pulsesquared.ui.devices.WatchSummary
@@ -40,6 +41,11 @@ class UnsupportedWatchScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun pageNl360() =
         page("devices_unsupported_nl_360", false, ui.copy(summaries = mapOf(gbx.address to WatchSummary(battery = 83, lastSyncMs = now - 4 * 60_000))))
     @Test fun onlyOtherLight() = page("devices_unsupported_only", false, onlyOther)
+    /** "Add a watch" with a watch the app has already: said, not nothing. */
+    @Test fun alreadyInTheApp() = snap("devices_pairing_already", false, before = { composeRule.onNodeWithTag(ALREADY_TAG).performScrollTo() }) {
+        DevicesContent(DevicesUi(devices = listOf(gbx), nowMs = now, already = "GBX-H5600-1"), DevicesActions())
+    }
+
     @Test fun refusedLight() = refusal("devices_pairing_refused", false)
     @Test fun refusedDark() = refusal("devices_pairing_refused", true)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun refusedNl360() = refusal("devices_pairing_refused_nl_360", false)

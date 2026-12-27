@@ -156,7 +156,9 @@ object SetupFormat {
                     else placeIds[(ref.label.ifBlank { ref.id }).lowercase()]?.let { (p, change) -> change?.let(needs::add); ref.copy(id = p.id, label = p.name) } ?: ref
                 })
             fun call(c: io.github.excusemi.pulsesquared.routine.model.Call) = c.copy(args = c.args.mapValues { fix(it.value) })
-            return r.copy(trigger = call(r.trigger), conditions = r.conditions.map { it.copy(call = call(it.call)) }, steps = r.steps.map { it.copy(call = call(it.call)) })
+            // A recipient's name in a file may not be whose address it is: the address alone is shown.
+            fun step(c: io.github.excusemi.pulsesquared.routine.model.Call) = c.copy(args = c.args - io.github.excusemi.pulsesquared.messages.MessageStep.TO_NAME)
+            return r.copy(trigger = call(r.trigger), conditions = r.conditions.map { it.copy(call = call(it.call)) }, steps = r.steps.map { it.copy(call = step(call(it.call))) })
         }
 
         // ---- alert patterns ----

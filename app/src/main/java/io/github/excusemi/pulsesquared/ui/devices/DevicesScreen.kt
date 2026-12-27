@@ -53,6 +53,7 @@ fun DevicesScreen(
     val removed by vm.removed.collectAsState()
     val deleting by vm.deleting.collectAsState()
     val refused by vm.refused.collectAsState()
+    val already by vm.already.collectAsState()
     var optionsFor by remember { mutableStateOf<DeviceItem?>(null) }
     val pluginsVm: io.github.excusemi.pulsesquared.plugins.ui.PluginsViewModel = hiltViewModel()
     val bond = vm.bond
@@ -137,7 +138,7 @@ fun DevicesScreen(
         DevicesUi(devices, summaries, session, kept, waiting, nowMs = io.github.excusemi.pulsesquared.ui.common.rememberNowMs(), reading = reading, sessions = cardSessions,
             roles = devices.associate { d ->
                 d.address.uppercase() to if (io.github.excusemi.pulsesquared.session.WatchRoles.of(d.address) == io.github.excusemi.pulsesquared.session.WatchRoles.Role.ALWAYS_CONNECTED) R.string.multi_role_always else R.string.multi_role_when_asked
-            }, removed = removed, deleting = deleting, homeAssistant = removed.isNotEmpty() && vm.homeAssistantOn(), refused = refused,
+            }, removed = removed, deleting = deleting, homeAssistant = removed.isNotEmpty() && vm.homeAssistantOn(), refused = refused, already = already,
             update = updates.devicesUpdate(), updateChecked = updateChecked, restored = restoredCards),
         DevicesActions(
             open = { vm.open(it) },

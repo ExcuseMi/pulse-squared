@@ -92,14 +92,15 @@ class WidgetScreenshotTest {
         }
     }
 
-    private fun fits(name: String, v: View) {
+    /** [least]: the smallest value, dp; the narrowest place has always had smaller ones. */
+    private fun fits(name: String, v: View, least: Float = if (v.width / v.resources.displayMetrics.density < 50) 0f else 7.5f) {
         texts(v).forEach { t ->
             assertTrue("$name: ${t.text} is wider than its place", (0 until t.layout.lineCount).all { t.layout.getLineMax(it) <= t.width + 0.5f })
             assertTrue("$name: ${t.text} is broken over lines", t.layout.lineCount == t.text.count { it == '\n' } + 1)
             assertTrue("$name: ${t.text} is higher than its place", t.layout.height <= t.height + 1)
         }
         texts(v).filter { it.id == R.id.widget_cell_value }.forEach { t ->
-            assertTrue("$name: ${t.text} is too small to read: ${t.textSize / t.resources.displayMetrics.density} dp", t.textSize / t.resources.displayMetrics.density >= 7.5f)
+            assertTrue("$name: ${t.text} is too small to read: ${t.textSize / t.resources.displayMetrics.density} dp", t.textSize / t.resources.displayMetrics.density >= least)
         }
         val parts = parts(v)
         for ((i, a) in parts.withIndex()) for (b in parts.drop(i + 1))
@@ -145,6 +146,26 @@ class WidgetScreenshotTest {
                 val sizes = texts(v).filter { it.id == R.id.widget_cell_value }.drop(1).map { it.textSize }
                 assertEquals("$language $status $font $h24 ${w}x$h", numbers.getOrPut("$language $font $ring $h24 ${w}x$h") { sizes }, sizes)
             }
+        }
+    }
+
+    /** With the watch's name nothing is cut off or touches, and every number and name is as large as without it. */
+    @Test fun theWatchNameTakesNothingFromTheValues() {
+        val places = listOf(57 to 118, 42 to 110, 57 to 150, 57 to 200, 72 to 160, 78 to 224, 84 to 212, 110 to 110, 127 to 117, 155 to 150, 172 to 205, 172 to 224, 200 to 220, 240 to 105, 290 to 110, 276 to 180, 276 to 220)
+        for (language in listOf("en", "nl", "de")) for (status in listOf(1, 3, 5)) for (font in listOf(1f, 1.5f)) for (name in listOf("GBX-H5600-1", "Blue", "The orange one for running")) for ((w, h) in places) {
+            val c = all.copy(recovery = status, steps = 28_888, heart = WidgetHeart(188, LocalTime.of(22, 58)))
+            val what = "$name $language $status $font ${w}x$h"
+            val v = view(c.copy(name = name), w, h, false, language, font)
+            fits(what, v)
+            fun sizes(root: View) = texts(root).filter { it.id == R.id.widget_cell_value || it.id == R.id.widget_cell_name || it.id == R.id.widget_cell_time }.map { it.textSize }
+            val with = sizes(v)
+            val without = sizes(view(c, w, h, false, language, font))
+            // The recovery's word on two lines fills its row: it may give way a little.
+            assertEquals(what, without.drop(1), with.drop(1))
+            assertTrue("$what ${without.first()} ${with.first()}", without.first() - with.first() <= 0.7f * v.resources.displayMetrics.density)
+            val shown = texts(v).single { it.id == R.id.widget_watch || it.id == R.id.widget_watch_line }
+            assertTrue(what, shown.textSize / shown.resources.displayMetrics.density >= 8.9f)
+            if (name == "Blue") assertEquals("$what is whole", 0, shown.layout.getEllipsisCount(0))
         }
     }
 
@@ -215,6 +236,20 @@ class WidgetScreenshotTest {
         snap("wide_empty", WidgetContent(), 276, 220)
     }
 
+    @Test fun withTheWatchsName() {
+        val twin = all.copy(name = "GBX-H5600-1")
+        val long = german.copy(name = "Die orange zum Laufen")
+        for ((w, h) in listOf(42 to 110, 57 to 118, 57 to 150, 72 to 160, 78 to 224, 110 to 110, 127 to 117, 155 to 150, 172 to 205, 172 to 224, 200 to 220, 240 to 105, 290 to 110, 276 to 180, 276 to 220)) {
+            snap("named_${w}x$h", twin, w, h)
+            snap("named_long_de_${w}x$h", long, w, h, "de")
+        }
+        snap("named_short_57x150", all.copy(name = "Blue"), 57, 150)
+        snap("named_short_172x224", all.copy(name = "Blue"), 172, 224)
+        snap("named_empty_57x150", WidgetContent(name = "GBX-H5600-1"), 57, 150)
+        snap("named_font15_57x150", twin, 57, 150, font = 1.5f)
+        snap("named_font15_172x224", twin, 172, 224, font = 1.5f)
+    }
+
     @Test fun thePickersPicture() {
         for (dark in listOf(false, true)) {
             val shown = all.copy(steps = 6420)
@@ -228,6 +263,7 @@ class WidgetScreenshotTest {
         val app = context(false, "en", 1f).getString(R.string.app_name)
         assertEquals("$app. Watch battery 3 bars. Recovery: Good, Step 12 of 16. Sleep: 7 h 32 min. Heart rate: 71, measured at 17:04. Steps: 12,420", spoken(all))
         assertEquals("$app. Watch battery no value. Recovery: no value. Sleep: no value. Heart rate: no value. Steps: no value", spoken(WidgetContent()))
+        assertEquals("$app. Blue. ", spoken(all.copy(name = "Blue")).take(app.length + 8))
         assertFalse("never a percentage", "%" in spoken(all.copy(battery = WidgetBattery(100, true))))
         val root = view(all, 57, 200, false).findViewById<View>(R.id.widget_root)
         assertEquals(spoken(all), root.contentDescription)

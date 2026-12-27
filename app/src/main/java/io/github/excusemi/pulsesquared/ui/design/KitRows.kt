@@ -201,6 +201,8 @@ fun SwListRow(
     trailing: (@Composable () -> Unit)? = null,
     /** The subtitle's most lines (a card that says what it needs below what it does takes more). */
     subtitleLines: Int = 2,
+    /** The most lines of a title that is a sentence (its last word is what it is about). */
+    titleLines: Int = 2,
     /** A quiet word after the title ("Off"), in the subtitle's ink. */
     titleNote: String? = null,
     /** A long press (start choosing several); with [onClick] only. */
@@ -247,7 +249,7 @@ fun SwListRow(
                 titleMark()
             }
             else if (titleNote == null && shortTitle != null) FitTitle(title, shortTitle)
-            else if (titleNote == null) Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = titleInk)
+            else if (titleNote == null) Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, color = titleInk)
             else Row {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = titleInk,
                     modifier = Modifier.weight(1f, fill = false).alignByBaseline())

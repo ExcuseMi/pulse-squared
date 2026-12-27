@@ -39,7 +39,7 @@ import kotlinx.coroutines.sync.withLock
 object SleepLeftRunner {
     private const val FIRED_KEY = "sleep_left_fired"
     const val ACTION = "io.github.excusemi.pulsesquared.SLEEP_LEFT_ALARM"
-    /** After a fire on the alarm the alarm's wake lock is kept this long, for the routine to send its steps. */
+    /** After a fire on the alarm the phone is kept awake this long, for the routine to start its steps. */
     private const val HOLD_MS = 5_000L
     /** How long a fire waits for the routines to listen (a process the alarm started); not fired nor marked without. */
     private const val LISTEN_MS = 20_000L
@@ -81,23 +81,21 @@ object SleepLeftRunner {
         scope.launch { runCatching { look(c) }.onFailure { AppLog.failure(LogSource.App, "Sleep left: look ($why) failed", it) } }
     }
 
-    /** The phone alarm at a crossing ([SleepLeftAlarmReceiver]). */
-    internal fun onAlarm(context: Context, pending: BroadcastReceiver.PendingResult?) {
+    /** The phone alarm at a crossing ([SleepLeftAlarmReceiver]): held awake, not inside the broadcast ([RoutineHold]). */
+    internal fun onAlarm(context: Context) {
         val c = context.applicationContext
-        scope.launch {
-            try {
-                val conditions = runCatching { look(c) }.onFailure { AppLog.failure(LogSource.App, "Sleep left: look (alarm) failed", it) }.getOrNull()
-                // A sleep left condition may have turned: the automatic settings, the While routines and what waits, now.
-                if (conditions == true) {
-                    SleepLeftLive.forget()
-                    runCatching { io.github.excusemi.pulsesquared.conditions.WhenRunner.check(c) }
-                    runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.check(c) }
-                    io.github.excusemi.pulsesquared.routine.live.LiveRoutines.poke("sleep left")
-                }
-                // A fire on this look (or the start's look of the process this alarm started): awake while the routine sends.
-                val since = System.currentTimeMillis() - firedAtMs
-                if (since in 0 until HOLD_MS) delay(HOLD_MS - since)
-            } finally { pending?.finish() }
+        io.github.excusemi.pulsesquared.routine.live.RoutineHold.start(c, "sleep left alarm") {
+            val conditions = runCatching { look(c) }.onFailure { AppLog.failure(LogSource.App, "Sleep left: look (alarm) failed", it) }.getOrNull()
+            // A sleep left condition may have turned: the automatic settings, the While routines and what waits, now.
+            if (conditions == true) {
+                SleepLeftLive.forget()
+                runCatching { io.github.excusemi.pulsesquared.conditions.WhenRunner.check(c) }
+                runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.check(c) }
+                io.github.excusemi.pulsesquared.routine.live.LiveRoutines.poke("sleep left")
+            }
+            // A fire on this look (or the start's look of the process this alarm started): awake while the routine sends.
+            val since = System.currentTimeMillis() - firedAtMs
+            if (since in 0 until HOLD_MS) delay(HOLD_MS - since)
         }
     }
 
@@ -198,6 +196,6 @@ object SleepLeftRunner {
 /** The alarm at a crossing of sleep left, and the clock or the time zone changed: look and plan again. */
 class SleepLeftAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        SleepLeftRunner.onAlarm(context, goAsync())
+        SleepLeftRunner.onAlarm(context)
     }
 }

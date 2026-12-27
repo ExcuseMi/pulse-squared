@@ -133,18 +133,26 @@ object DevicesModel {
     }
 
     /**
-     * Of several old watches, the one this watch most likely is: the latest history, then the most of it, then the
-     * latest seen. Null with one candidate, before the details are read, or when none stands out (none has history
-     * nor was seen, or two are equal).
+     * [candidates] without the ones connected now ([connected]: addresses): a watch connected under its old address is
+     * another watch than the one just paired.
+     */
+    fun notConnected(candidates: List<RePairCandidate>, connected: Collection<String>): List<RePairCandidate> =
+        candidates.filter { c -> connected.none { OpenOnConnect.sameAddress(it, c.address) } }
+
+    /** Its history ends at least this many days after every other's: only then one old watch is clearly the likely one. */
+    private const val LIKELY_DAYS = 7L
+
+    /**
+     * Of several old watches, the one this watch most likely is: it has history up to at least [LIKELY_DAYS] days after
+     * every other's, or it alone has any. Null when none clearly is, with one candidate, or before the details are read.
      */
     fun recommended(candidates: List<RePairCandidate>): RePairCandidate? {
         if (candidates.size < 2 || candidates.any { it.details == null }) return null
-        val order = compareBy<RePairCandidate>({ it.details?.lastDate.orEmpty() }, { it.details?.entries ?: 0 }, { it.details?.lastSeenMs ?: 0L })
-        val sorted = candidates.sortedWith(order.reversed())
-        val best = sorted[0]
-        val d = best.details ?: return null
-        if (d.entries == 0 && d.lastSeenMs == null) return null
-        return best.takeIf { order.compare(best, sorted[1]) > 0 }
+        fun last(c: RePairCandidate) = c.details?.lastDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        val sorted = candidates.sortedByDescending { last(it) ?: java.time.LocalDate.MIN }
+        val best = last(sorted[0]) ?: return null
+        val next = last(sorted[1]) ?: return sorted[0]
+        return sorted[0].takeIf { !next.plusDays(LIKELY_DAYS).isAfter(best) }
     }
 
     /**

@@ -26,11 +26,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** A step's result: [ok], and [text] (what it did, or why it failed). */
-data class StepResult(val ok: Boolean, val text: String) {
+/**
+ * A step's result: [ok], and [text] (what it did, or why it failed); [why]: the reason as the run keeps it ([StepFail]);
+ * [code]: what the run keeps of one that did not fail.
+ */
+data class StepResult(val ok: Boolean, val text: String, val why: StepFail? = null, val code: String = "done") {
     companion object {
+        /** It left the phone and nothing said how it went: no failure, and not said as done. */
+        fun sentUnknown() = StepResult(true, StepReasons.SENT_UNKNOWN, code = SENT_UNKNOWN)
+        const val SENT_UNKNOWN = "sent_unknown"
+
         fun done(text: String = "done") = StepResult(true, text)
-        fun failed(why: String) = StepResult(false, why)
+        fun failed(text: String, why: StepFail? = StepFail.of(text)) = StepResult(false, text, why)
 
         /** The most of a plugin's own result text a step keeps (the log, the run record). */
         const val TEXT_MAX = 80
@@ -39,8 +46,8 @@ data class StepResult(val ok: Boolean, val text: String) {
         fun thrown(t: Throwable) = failed(t.javaClass.simpleName)
 
         /** A plugin's own result: its text cut to [TEXT_MAX], else [empty]. */
-        fun plugin(ok: Boolean, text: String?, empty: String = if (ok) "done" else "failed") =
-            StepResult(ok, text.orEmpty().trim().take(TEXT_MAX).ifBlank { empty })
+        fun plugin(ok: Boolean, text: String?, empty: String = if (ok) "done" else "failed", why: StepFail? = null) =
+            StepResult(ok, text.orEmpty().trim().take(TEXT_MAX).ifBlank { empty }, why)
     }
 }
 
@@ -69,7 +76,7 @@ object AppActions {
         } catch (e: Throwable) {
             StepResult.thrown(e)
         }
-        Events.result(request, if (r.ok) Outcome(OutcomeStatus.OK) else Outcome(OutcomeStatus.FAILED, why = r.text), what)
+        Events.result(request, if (r.ok) Outcome(OutcomeStatus.OK, why = r.text.takeIf { r.code == StepResult.SENT_UNKNOWN }) else Outcome(OutcomeStatus.FAILED, why = r.text), what)
         return r
     }
 
@@ -82,13 +89,13 @@ object AppActions {
                 val hub = c.appEntry().pluginHub()
                 val pluginId = id.value.removePrefix("plugin:")
                 val p = hub.runtime.plugin(pluginId)
-                if (p == null || hub.runtime.state(pluginId) != PluginState.Active) return StepResult.failed(StepReasons.off(ref.provider.name))
+                if (p == null || hub.runtime.state(pluginId) != PluginState.Active) return StepResult.failed(StepReasons.off(ref.provider.name), StepFail.PLUGIN_OFF)
                 val r = withTimeoutOrNull(io.github.excusemi.pulsesquared.plugin.api.ActionSpec.TIMEOUT_MS) {
                     p.runAction(ref.spec.id, params, ActionContext(watch?.let(::WatchId), ctx.trigger, ctx.routine, ctx.causedBy))
-                } ?: return StepResult.failed(StepReasons.noResult(io.github.excusemi.pulsesquared.plugin.api.ActionSpec.TIMEOUT_MS / 1000))
+                } ?: return StepResult.failed(StepReasons.noResult(io.github.excusemi.pulsesquared.plugin.api.ActionSpec.TIMEOUT_MS / 1000), StepFail.NO_ANSWER)
                 when (r) {
                     is PluginResult.Ok -> StepResult.plugin(true, r.value)
-                    is PluginResult.Failed -> StepResult.plugin(false, r.message)
+                    is PluginResult.Failed -> StepResult.plugin(false, r.message, why = StepFail.of(r.reason))
                 }
             }
             "js" -> JsRuntimePlugin.runAction(id.value.removePrefix("js:"), ref.spec.id, params, watch?.let(::WatchId), ctx.trigger, ctx.routine)
@@ -111,8 +118,12 @@ object AppActions {
                 else buzz(c, target, AppStores.buzzPatterns(c).get(p[AutomationsProvider.F_PATTERN] ?: BuzzPattern.IMPORTANT), c.getString(R.string.bind_provider), ctx.trigger)
             AutomationsProvider.SEND -> {
                 val out = messageSend(c, target, p).run(p, ctx.trigger)
-                if (out.result.ok) StepResult.done("sent to ${out.recipients} recipient${if (out.recipients == 1) "" else "s"}")
-                else StepResult.failed(io.github.excusemi.pulsesquared.messages.Recipients.hide(out.result.log).take(StepResult.TEXT_MAX))
+                when (val r = out.result) {
+                    io.github.excusemi.pulsesquared.messages.SendResult.Sent -> StepResult.done("sent to ${out.recipients} recipient${if (out.recipients == 1) "" else "s"}")
+                    is io.github.excusemi.pulsesquared.messages.SendResult.Unknown -> StepResult.sentUnknown()
+                    // The details stand in the message's own App log line; here only why, in words of the app's language.
+                    is io.github.excusemi.pulsesquared.messages.SendResult.Failed -> StepFail.of(r.failure).let { (why, text) -> StepResult.failed(text, why) }
+                }
             }
             AutomationsProvider.SETTING -> AutomationSetting.write(c, hub, target, SettingsStep.values(p), ctx)
             AutomationsProvider.PHONE -> {
@@ -194,7 +205,7 @@ object AppActions {
             buzz = { r ->
                 val title = c.getString(if (r.ok) R.string.msg_buzz_sent else R.string.msg_buzz_failed)
                 val pattern = AppStores.buzzPatterns(c).get(io.github.excusemi.pulsesquared.messages.MessageStep.patternOf(params, r.ok))
-                buzz(c, target, pattern, title, c.getString(R.string.bind_act_send)).ok
+                RoutineHold.watch(c) { buzz(c, target, pattern, title, c.getString(R.string.bind_act_send)).ok }
             },
             log = { AppLog.log(LogSource.App, it) },
             placeholders = { zone -> io.github.excusemi.pulsesquared.messages.MessagesRunner.placeholderValues(c, zoneId = zone) },

@@ -25,15 +25,15 @@ object TorchRule {
     }
 
     fun whyNot(hasFlash: Boolean, now: TorchNow): String? = when {
-        !hasFlash -> "no flashlight on this phone"
-        !now.available -> "the camera is in use"
+        !hasFlash -> io.github.excusemi.pulsesquared.log.StepReasons.NO_FLASHLIGHT
+        !now.available -> io.github.excusemi.pulsesquared.log.StepReasons.CAMERA_BUSY
         else -> null
     }
 
     /** The reason of a refused change, in the log's words. */
     fun whyOf(e: Throwable): String = when ((e as? CameraAccessException)?.reason) {
-        CameraAccessException.CAMERA_IN_USE, CameraAccessException.MAX_CAMERAS_IN_USE -> "the camera is in use"
-        CameraAccessException.CAMERA_DISABLED -> "the camera is turned off on this phone"
+        CameraAccessException.CAMERA_IN_USE, CameraAccessException.MAX_CAMERAS_IN_USE -> io.github.excusemi.pulsesquared.log.StepReasons.CAMERA_BUSY
+        CameraAccessException.CAMERA_DISABLED -> io.github.excusemi.pulsesquared.log.StepReasons.CAMERA_OFF
         null -> "not switched (${e.javaClass.simpleName})"
         else -> "the camera is not reachable"
     }

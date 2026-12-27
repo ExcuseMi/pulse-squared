@@ -63,12 +63,12 @@ object ButtonCamera {
                     io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
                         r.getString(R.string.photo_buzz_failed), r.getString(R.string.photo_action))
                 }
-                error("no camera permission")
+                error(io.github.excusemi.pulsesquared.log.StepReasons.NO_CAMERA)
             }
             PhotoPress.SHOOT -> {
                 ButtonCamera.target = target
                 // The screen logs and buzzes the result itself (its own shutter button does the same).
-                check(shoot!!.invoke()) { "photo not saved" }
+                check(shoot!!.invoke()) { io.github.excusemi.pulsesquared.log.StepReasons.PHOTO_NOT_SAVED }
             }
             PhotoPress.OPEN -> {
                 ButtonCamera.target = target

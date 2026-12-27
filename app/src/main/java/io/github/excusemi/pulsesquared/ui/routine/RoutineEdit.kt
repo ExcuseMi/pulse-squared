@@ -77,8 +77,9 @@ object RoutineEdit {
 
     /** Whether the arg at [path] holds nothing yet (no value and no default). */
     fun empty(r: Routine, path: ArgPath, catalog: RoutineCatalog): Boolean {
-        val a = get(r, path) ?: spec(r, path, catalog)?.default
-        return a == null || a.texts.all { it.isBlank() }
+        val spec = spec(r, path, catalog)
+        val a = get(r, path) ?: spec?.default
+        return a == null || if (spec != null) Params.empty(spec.type, a) else a.texts.all { it.isBlank() }
     }
 
     /** [d] added at the end; [not]: turned around (dark picked as by day). */
@@ -119,12 +120,26 @@ object RoutineEdit {
             t.shape == Shape.MIRROR -> catalog.step(BuiltinRoutines.FORWARD)?.on(t.key)?.let { StepCall("s1", Params.defaults(it.key, it.params)) }
             t.watch -> null
             else -> catalog.step(BuiltinRoutines.MESSAGE)?.let { d ->
-                val title = t.values.firstOrNull { it.id == BuiltinRoutines.TITLE } ?: t.values.firstOrNull()
-                val call = Params.defaults(d.key, d.params).let { c -> if (title != null) c.with(BuiltinRoutines.TITLE, Arg.Scalar("{${title.id}}")) else c.with(BuiltinRoutines.TITLE, Arg.Scalar(t.name)) }
+                val (title, text) = t.message ?: message(t)
+                val call = Params.defaults(d.key, d.params).with(BuiltinRoutines.TITLE, Arg.Scalar(title)).let { c -> if (text.isEmpty()) c else c.with(BuiltinRoutines.TEXT, Arg.Scalar(text)) }
                 StepCall("s1", call)
             }
         }
         return Routine(id, on = false, trigger = Params.defaults(t.key, t.params), steps = listOfNotNull(step))
+    }
+
+    /** About how many characters the watch shows of a message's first line. */
+    const val TITLE_FITS = 15
+
+    /**
+     * The message of a start that names none (a plugin's): its name with its first two values, or, when the name is too
+     * long for the watch's first line, its first value that is a text and the one after it.
+     */
+    fun message(t: TriggerDef): Pair<String, String> {
+        val v = t.values
+        val first = v.firstOrNull { it.id == BuiltinRoutines.TITLE } ?: v.firstOrNull { it.type == io.github.excusemi.pulsesquared.routine.model.ValueType.TEXT }
+        return if (t.name.length <= TITLE_FITS || first == null) t.name to v.take(2).joinToString(", ") { "{${it.id}}" }
+        else "{${first.id}}" to (v - first).firstOrNull()?.let { "{${it.id}}" }.orEmpty()
     }
 
     /**
@@ -146,7 +161,10 @@ object RoutineEdit {
 
     /** The asks of [s] that are still empty in [r], in order. */
     fun openAsks(r: Routine, asks: List<String>, catalog: RoutineCatalog): List<ArgPath> =
-        asks.mapNotNull(ArgPath::of).filter { empty(r, it, catalog) }
+        asks.mapNotNull(ArgPath::of).filter { empty(r, it, catalog) }.filter { path ->
+            // One that depends on a choice still to be made is asked after it.
+            spec(r, path, catalog)?.after?.let { empty(r, path.copy(param = it), catalog) } != true
+        }
 
     /** The group a routine is listed under: its trigger's, else Other. */
     fun group(r: Routine, catalog: RoutineCatalog): Group = catalog.trigger(r.trigger.key)?.group ?: Group.OTHER

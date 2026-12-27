@@ -47,6 +47,7 @@
     <string name="device_repair_removed_text">Een opnieuw gekoppeld horloge krijgt een nieuw adres. Als hetzelfde horloge houdt het de geschiedenis van het verwijderde horloge.</string>
     <string name="device_same_watch">Hetzelfde horloge</string>
     <string name="device_new_watch">Nieuw horloge</string>
+    <string name="device_already">Dit horloge staat al in de app: %1$s</string>
     <string name="device_repair_which_title">Welk horloge is dit?</string>
     <string name="device_repair_which_text">Een opnieuw gekoppeld horloge krijgt een nieuw adres. Kies welk horloge het was om de geschiedenis te houden.</string>
     <string name="device_repair_removed">Verwijderd %1$s</string>

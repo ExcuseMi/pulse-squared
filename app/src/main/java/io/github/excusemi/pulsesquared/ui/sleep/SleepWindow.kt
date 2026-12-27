@@ -144,6 +144,6 @@ private fun AutoWindowRow(auto: AutoWindowUi, onAuto: (Boolean) -> Unit) {
             auto.on, onAuto,
         )
         // What it set, in full: longer than a row's status line.
-        status?.let { InfoNote(it) }
+        status?.let { InfoNote(it, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) }
     }
 }

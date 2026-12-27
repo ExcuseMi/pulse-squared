@@ -124,8 +124,11 @@ object LiveRoutines {
     private suspend fun follow(c: Context, start: Boolean) {
         if (anyOn(c)) listen(c)
         // A calendar feed once, when a routine first needs it: after that at each change of the calendars.
-        if (!anyOn(c, B.CAL_EVENT)) { if (fed.remove(B.CAL_EVENT) || start) engineRef?.forgetFeed(B.CAL_EVENT) }
-        else if (fed.add(B.CAL_EVENT)) publishCalendar(c, edit = !start)
+        var calendar = false
+        B.CAL_STARTS.forEach { t ->
+            if (!anyOn(c, t)) { if (fed.remove(t) || start) engineRef?.forgetFeed(t) } else if (fed.add(t)) calendar = true
+        }
+        if (calendar) publishCalendar(c, edit = !start)
         if (!anyOn(c, B.TIME_AT)) { if (fed.remove(B.TIME_AT) || start) engineRef?.forgetFeed(B.TIME_AT) }
         else { fed += B.TIME_AT; publishTimes(c, edit = !start) }
         engineRef?.replan(edit = !start)
@@ -218,16 +221,24 @@ object LiveRoutines {
         return ready()
     }
 
-    /** The routines' alarm: wait a little for the providers (in the receiver's time), then what is due. */
+    /**
+     * The routines' alarm ([clock]: the clock or the time zone changed, so their feeds first). Returns at once: the steps
+     * run in the app's own scope, held awake ([RoutineHold]), never inside the broadcast.
+     */
+    fun onBroadcast(context: Context, clock: Boolean) {
+        RoutineHold.start(context, if (clock) "clock changed" else "alarm") { if (clock) net(context, PROVIDERS_WAIT_MS) else alarm(context) }
+    }
+
+    /** What is due, after a little wait for the providers. */
     suspend fun alarm(context: Context) {
         val c = context.applicationContext
         install(c)
-        if (anyOn(c)) awaitProviders(c, RECEIVER_WAIT_MS)
+        if (anyOn(c)) awaitProviders(c, PROVIDERS_WAIT_MS)
         engineRef?.wake()
     }
 
-    /** What a broadcast receiver waits for the providers (its goAsync ends after 10 s; the rest is its work). */
-    const val RECEIVER_WAIT_MS = 3_500L
+    /** What the alarm waits for the providers; not ready by then, the engine is woken again soon. */
+    const val PROVIDERS_WAIT_MS = 3_500L
 
     /** The declarations now, in the app's language. */
     fun catalog(context: Context): AppRoutineCatalog {
@@ -269,15 +280,16 @@ object LiveRoutines {
     /** The calendars changed (a link fetched, a plugin published): their events as the calendar trigger's feed. */
     fun calendarsChanged() { val c = app ?: return; scope.launch { publishCalendar(c) } }
 
-    /** Only for a routine that starts on it. */
+    /** Only for the routines that start on it: at an event's start, or its end. */
     private suspend fun publishCalendar(c: Context, edit: Boolean = false) {
-        if (!anyOn(c, B.CAL_EVENT)) return
+        if (B.CAL_STARTS.none { anyOn(c, it) }) return
         val cal = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() ?: return
         val now = System.currentTimeMillis()
         // A read that failed publishes nothing: an empty feed took every fired reminder off the watch, and the next
         // read sent them again.
         val events = calendarEvents { cal.events(now - 24 * 3_600_000L, now + BuiltinFeeds.CALENDAR_HORIZON_MS) } ?: return
-        engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()), edit)
+        if (anyOn(c, B.CAL_EVENT)) engineRef?.publish(B.CAL_EVENT, BuiltinFeeds.calendar(events, ZoneId.systemDefault()), edit)
+        if (anyOn(c, B.CAL_END)) engineRef?.publish(B.CAL_END, BuiltinFeeds.calendarEnds(events, ZoneId.systemDefault()), edit)
     }
 
     /** The calendars' events, or null when the read failed (logged once per failure). */
@@ -292,8 +304,13 @@ object LiveRoutines {
         engineRef?.publish(B.TIME_AT, BuiltinFeeds.times(RoutineStore.of(c).all.value, System.currentTimeMillis(), ZoneId.systemDefault()), edit)
     }
 
-    /** The 15-minute safety net: the feeds again, then what is due. */
-    suspend fun safetyNet(context: Context, waitMs: Long = 60_000L) {
+    /** The 15-minute safety net. Android may stop its job: the steps then run on, so it only waits for them. */
+    suspend fun safetyNet(context: Context) {
+        scope.launch { runCatching { net(context, 60_000L) }.onFailure { AppLog.failure(LogSource.App, "Routines: safety net failed", it) } }.join()
+    }
+
+    /** The feeds again, then what is due. */
+    private suspend fun net(context: Context, waitMs: Long) {
         val c = context.applicationContext
         install(c)
         if (!anyOn(c)) return
@@ -321,7 +338,7 @@ object LiveRoutines {
         envRef?.forget()
         val f = RoutineEvents.of(e, places = { name -> runCatching { io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.of(c).areas() }.getOrDefault(emptyList())
             .firstOrNull { it.name.equals(name, ignoreCase = true) }?.id },
-            values = { LiveTriggers.values(it) })
+            values = { LiveTriggers.values(it) }, home = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c).getString(io.github.excusemi.pulsesquared.R.string.phoneev_place_home))
         f?.let { (trigger, fire) -> engineRef?.fire(trigger, fire) }
         if (e.kind == EventKind.WATCH_CONNECTION_CHANGED && e.fields[RoutineEvents.CONNECTED]?.value == true) e.watch?.takeIf { it.isNotBlank() }?.let { w ->
             val engine = engineRef?.takeIf { it.mayWaitForLink() } ?: return@let
@@ -383,13 +400,14 @@ object LiveRoutines {
         }
 
         override fun accepts(r: Routine, trigger: TriggerDef, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean = when (trigger.key) {
-            B.CAL_EVENT -> BuiltinFeeds.noSkipWord(r, values["title"].orEmpty())
+            B.CAL_EVENT, B.CAL_END -> BuiltinFeeds.noSkipWord(r, values["title"].orEmpty())
             B.NOTIFICATION -> PhoneRoutines.accepts(r, attrs, values)
             B.CALL -> PhoneRoutines.acceptsCall(r, values)
             else -> true
         }
 
-        override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome = AppSteps.run(c, step, def, ctx, engineRef!!.state)
+        override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome =
+            RoutineHold.step(c) { AppSteps.run(c, step, def, ctx, engineRef!!.state) }
 
         override suspend fun retract(o: Occurrence) = AppSteps.retract(c, o)
 
@@ -441,12 +459,6 @@ object RoutineAlarm {
 /** The routines' alarm, and the clock or the time zone changed: plan again and fire what is due. */
 class RoutineAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val done = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                LiveRoutines.install(context)
-                if (intent.action == RoutineAlarm.ACTION) LiveRoutines.alarm(context) else LiveRoutines.safetyNet(context, LiveRoutines.RECEIVER_WAIT_MS)
-            } finally { done.finish() }
-        }
+        LiveRoutines.onBroadcast(context, clock = intent.action != RoutineAlarm.ACTION)
     }
 }

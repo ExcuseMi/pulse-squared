@@ -71,6 +71,7 @@ internal suspend fun PluginHub.deleteRemovedWatchData(id: String, alsoPaired: Co
         .onFailure { AppLog.failure(LogSource.App, "Watch data of $id: deleting its history failed", it) }.getOrDefault(0L)
     val d = runCatching { data.delete(id, paired) }
         .onFailure { AppLog.failure(LogSource.App, "Watch data of $id: deleting its values failed", it) }.getOrNull()
+    runCatching { io.github.excusemi.pulsesquared.widget.HomeWidgetWatch.forget(context, id) }
     AppLog.log(LogSource.App, "Watch data of $id deleted: history ${files.size} file${if (files.size == 1) "" else "s"} (${bytes / 1024} KB), " +
         "${d?.values ?: 0} values, ${d?.pluginValues ?: 0} plugin values, ${d?.featureValues ?: 0} feature values, ${d?.addressValues ?: 0} address values, " +
         "${d?.identity ?: 0} id marks; plugins told: ${told.joinToString().ifEmpty { "none" }}; Health Connect records kept")

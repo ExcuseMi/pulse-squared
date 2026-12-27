@@ -51,6 +51,11 @@ class SetupFixtures(private val c: Context, private val things: List<Ref> = empt
 
     fun on(trigger: String) = RoutineEdit.new(catalog.trigger(trigger)!!, catalog, "r1")
 
-    fun send(way: String) = Routine("r1", trigger = Call(BuiltinRoutines.BUTTON),
-        steps = listOf(StepCall("s1", Call(BuiltinRoutines.SEND, mapOf(MessageStep.CHANNEL to Arg.Ids(listOf(way)))))))
+    /** The same phone with every way of the fixture set up. */
+    val ready = ready(LocationAccess.ALWAYS)
+
+    fun ready(location: LocationAccess) = RoutinePageEnv(catalog, env.refs, env.all, location = location)
+
+    fun send(way: String, vararg fields: Pair<String, String>, trigger: String = BuiltinRoutines.BUTTON) = Routine("r1", trigger = Call(trigger),
+        steps = listOf(StepCall("s1", Call(BuiltinRoutines.SEND, mapOf(MessageStep.CHANNEL to Arg.Ids(listOf(way))) + fields.associate { (k, v) -> k to Arg.Scalar(v) }))))
 }

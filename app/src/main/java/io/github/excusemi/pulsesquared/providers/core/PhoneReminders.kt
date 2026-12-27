@@ -18,7 +18,7 @@ object PhoneReminders {
     /** Shows [title] and [text] (source line [app]) for [sourceKey]'s message [key] on [watch]; null when shown, else why not. */
     fun show(c: Context, watch: String, sourceKey: String, key: String, app: String?, title: String, text: String): String? {
         val nm = c.getSystemService(NotificationManager::class.java) ?: return "no notification manager"
-        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return "notifications of the app are off"
+        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return io.github.excusemi.pulsesquared.log.StepReasons.NOTIFICATIONS_OFF
         channel(c, nm)
         val open = c.packageManager.getLaunchIntentForPackage(c.packageName)
             ?.let { PendingIntent.getActivity(c, 0x52_02, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }

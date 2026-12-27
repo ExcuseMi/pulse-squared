@@ -106,6 +106,13 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
         RoutineListHost(WhileListUi(whiles = listOf(WhileRow(light, met = true, now = Pick(light.cases.rules[0].value, 0, listOf(Condition.Dark()))))))
     }
 
+    /** Off, and why its switch stays off: another routine sets the same setting. */
+    private val clash = @androidx.compose.runtime.Composable {
+        RoutineListHost(WhileListUi(whiles = listOf(WhileRow(light, met = true), WhileRow(button, clash = "auto_light" to "Watch light"))))
+    }
+    @Test fun clashLightAndDark() = snapBoth("while_list_clash", content = clash)
+    @Test @Config(qualifiers = "+de") fun clashGerman() = snap("while_list_clash_de", false, content = clash)
+
     @Test fun face() = snapBoth("while_face", content = facePage)
     @Test @Config(qualifiers = "+nl") fun faceDutch() = snap("while_face_nl", false, content = facePage)
     @Test fun faceRowLightAndDark() = snapBoth("while_face_row", content = faceRow)

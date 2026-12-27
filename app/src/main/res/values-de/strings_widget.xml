@@ -9,4 +9,28 @@
     <string name="widget_heart_at">um %1$s</string>
     <!-- recovery_status_3 on two lines, where one cell is too narrow for it on one. -->
     <string name="widget_recovery_3_lines">Einge-\nschränkt</string>
+    <!-- App settings > Home screen widget: how to add it, what it shows, which watch. -->
+    <string name="homewidget_title">Widget auf dem Startbildschirm</string>
+    <string name="homewidget_row_sub">Werte deiner Uhr auf dem Startbildschirm des Telefons</string>
+    <string name="homewidget_add">Zum Startbildschirm hinzufügen</string>
+    <!-- The two sizes the launcher offers, in cells: wide × high. -->
+    <string name="homewidget_narrow">Schmal, 1 × 2</string>
+    <string name="homewidget_square">Quadratisch, 2 × 2</string>
+    <string name="homewidget_how">So fügst du es hinzu</string>
+    <string name="homewidget_step1">Halte eine freie Stelle auf dem Startbildschirm gedrückt.</string>
+    <string name="homewidget_step2">Tippe auf „Widgets“ und suche %1$s.</string>
+    <string name="homewidget_step3">Ziehe eine der beiden Größen auf den Startbildschirm.</string>
+    <string name="homewidget_step4">Halte das Widget gedrückt, um die Größe zu ändern.</string>
+    <string name="homewidget_shows">Was es zeigt</string>
+    <string name="homewidget_values">Akku der Uhr, Erholung und Schlaf der letzten Nacht, die letzte Herzfrequenz und die Schritte von heute.</string>
+    <string name="homewidget_low">Ein sehr niedriges Widget lässt die Herzfrequenz weg.</string>
+    <string name="homewidget_none">Gibt es keinen Wert von heute oder der letzten Nacht, steht dort --.</string>
+    <string name="homewidget_old">Eine graue Herzfrequenz ist mehr als eine halbe Stunde alt.</string>
+    <string name="homewidget_tap">Tippe auf das Widget, um „Heute“ zu öffnen.</string>
+    <string name="homewidget_stored">Es zeigt, was die App zuletzt gelesen hat, und liest die Uhr nie selbst.</string>
+    <string name="homewidget_watch">Welche Uhr</string>
+    <string name="homewidget_watch_open">Die in der App geöffnete Uhr</string>
+    <string name="homewidget_watch_note">Gilt für jedes platzierte Widget. Bei mehr als einer Uhr zeigt das Widget auch ihren Namen.</string>
+    <!-- Under the link to Watch widgets, the watch's own. -->
+    <string name="homewidget_link_watch">Die Widgets auf der Uhr selbst</string>
 </resources>

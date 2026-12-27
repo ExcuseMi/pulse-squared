@@ -97,9 +97,16 @@ enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge:
         return if (list) left / (if (heart) 4 else 3) else (left - (lines - 1) * gap) / lines - 2 * padY
     }
 
+    /** The room for the watch's name: between the sign and the battery, in the list on a line of its own, from the icons on. */
+    val nameRoom: Float get() = if (list) width - edge - LIST_END else width - 2 * besideTop - BESIDE_NAME
+
     companion object {
         /** The height of the sign and the battery, as in widget_body. */
         const val TOP = 16f
+        /** The same in the list with the watch's name under them. */
+        const val TOP_SMALL = 11f
+        /** What the sign and the battery take of the name's line, with the gaps, as in widget_body. */
+        const val BESIDE_NAME = 46f
         /** Right of a value in the list. */
         const val LIST_END = 4f
 
@@ -136,17 +143,30 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
 
     fun of(size: WidgetSize): RemoteViews = RemoteViews(context.packageName, R.layout.widget_body).apply {
         tint(R.id.widget_background) { it.surface }
+        val watch = content.name?.let { watchName(size, it) }
+        val nameLine = size.list && watch != null
         tint(R.id.widget_mark) { it.accent }
+        tint(R.id.widget_mark_small) { it.accent }
+        show(R.id.widget_mark, !nameLine)
+        // The narrowest has no room for a sign beside the battery.
+        show(R.id.widget_mark_small, nameLine && size != WidgetSize.NARROWEST)
+        show(R.id.widget_watch, watch != null && !nameLine)
+        show(R.id.widget_watch_line, nameLine)
+        watch?.let { text(if (nameLine) R.id.widget_watch_line else R.id.widget_watch, content.name.orEmpty(), it, REGULAR) { p -> p.muted } }
         show(R.id.widget_battery, content.battery != null)
         show(R.id.widget_battery_none, content.battery == null)
         ink(R.id.widget_battery_none) { it.fg }
+        setTextViewTextSize(R.id.widget_battery_none, TypedValue.COMPLEX_UNIT_PX, ((if (nameLine) NAME_LEAST_DP else NO_BATTERY_DP) * density).roundToInt().toFloat())
         glyph?.let { put(R.id.widget_battery, it) }
 
         // Each card keeps half the gap around itself, so that all are the same size.
         val half = if (size.list) 0f else size.gap / 2
-        pad(R.id.widget_content, size.edge - half, size.edge, if (size.list) WidgetSize.LIST_END else size.edge - half, size.edge - half)
+        pad(R.id.widget_content, size.edge - half, size.edge, if (size.list) WidgetSize.LIST_END else size.edge - half,
+            size.edge - half - if (nameLine) NAME_LINE_TAKES else 0f)
         val beside = size.besideTop - size.edge + half
-        pad(R.id.widget_top, beside, 0f, if (size.list) size.besideTop - WidgetSize.LIST_END else beside, size.underTop - half)
+        pad(R.id.widget_top, beside, 0f, if (size.list) size.besideTop - WidgetSize.LIST_END else beside, if (nameLine) 0f else size.underTop - half)
+        // The name's line comes off the rows. Only a recovery word on two lines stands that high; the numbers keep their size.
+        val rowHeight = size.roomHeight - if (nameLine) (WidgetSize.TOP_SMALL + watch.dp * lineHeight - WidgetSize.TOP - size.underTop - NAME_LINE_TAKES) / (if (size.heart) 4 else 3) else 0f
 
         val cells = listOfNotNull(
             Cell(R.drawable.ic_widget_recovery, R.drawable.ic_widget_recovery_edge, recovery, R.string.recovery_title, ring) { it.sleep },
@@ -167,7 +187,7 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
             show(id, id in places)
             places[id]?.let { line ->
                 val values = values(size, line, names)
-                line.forEach { cell -> addView(id, if (size.list) row(size, cell, values, names) else card(size, cell, values, names)) }
+                line.forEach { cell -> addView(id, if (size.list) row(size, cell, values, names, rowHeight) else card(size, cell, values, names)) }
             }
         }
         setContentDescription(R.id.widget_root, spoken())
@@ -197,14 +217,20 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
         cell.time?.let { text(R.id.widget_cell_time, it, fit(listOf(it), size.roomWidth - size.icon - TIME_GAP_DP, REGULAR, names?.dp ?: NAME_SP, NAME_MIN_DP), REGULAR) { p -> p.muted } }
     }
 
-    private fun row(size: WidgetSize, cell: Cell, values: Type, names: Type?) = RemoteViews(context.packageName, R.layout.widget_row).apply {
+    private fun row(size: WidgetSize, cell: Cell, values: Type, names: Type?, high: Float) = RemoteViews(context.packageName, R.layout.widget_row).apply {
         mark(size, cell, cell.icon)
         pad(R.id.widget_cell_inside, size.gap, 0f, 0f, 0f)
-        val twoLines = value(size, cell, values, size.roomHeight)
+        val twoLines = value(size, cell, values, high)
         // The heart rate never goes without its time: also where the names have no room.
         val under = under(cell, names != null).takeIf { !twoLines }
         show(R.id.widget_cell_name, under != null)
         under?.let { text(R.id.widget_cell_name, it, names ?: timeAlone(size, it), REGULAR) { p -> p.muted } }
+    }
+
+    /** The size of the watch's name: as large as its line allows, never too small to read; what does not fit then goes from its middle. */
+    private fun watchName(size: WidgetSize, name: String): Type {
+        val most = if (size.list) NAME_MIN_DP else minOf(NAME_SP * res.configuration.fontScale, WATCH_MOST_DP)
+        return fit(listOf(name), size.nameRoom, REGULAR, most, NAME_MIN_DP).let { Type(maxOf(it.dp, NAME_LEAST_DP), it.narrow) }
     }
 
     /** What stands under a value in the list: its name, or the time of a heart rate; null: nothing. */
@@ -308,8 +334,9 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     fun spoken(): String {
         val none = res.getString(R.string.recent_why_no_value_given)
         fun line(name: Int, value: String?) = "${res.getString(name)}: ${value ?: none}"
-        return listOf(
+        return listOfNotNull(
             res.getString(R.string.app_name),
+            content.name,
             res.getString(R.string.battery_watch_line, content.battery?.let { BatteryScale.text(res, it.percent, it.steps) } ?: none),
             line(R.string.recovery_title, content.recovery?.let { _ ->
                 listOfNotNull(recovery, content.ring?.let { res.getString(R.string.recovery_step, it + 1, RecoverySteps.COUNT) }).joinToString(", ")
@@ -375,5 +402,11 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
         /** The most of a card's or row's height for a name in a large font. */
         const val NAME_SHARE = 0.19f
         const val TIME_GAP_DP = 3f
+        /** The watch's name beside the sign: at most as high as it. */
+        const val WATCH_MOST_DP = 13f
+        /** What the name's line in the list takes of the edge at the bottom. */
+        const val NAME_LINE_TAKES = 2f
+        /** "--" in the battery's place, as in widget_body. */
+        const val NO_BATTERY_DP = 12f
     }
 }

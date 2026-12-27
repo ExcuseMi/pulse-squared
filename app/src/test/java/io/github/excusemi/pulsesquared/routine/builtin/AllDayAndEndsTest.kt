@@ -40,6 +40,17 @@ class AllDayAndEndsTest {
         assertEquals(listOf(true, false), feed.map { it.wholeDay })
     }
 
+    /** Only an event with a time of its own ends at a moment; an all-day event and a to-do do not. */
+    @Test fun anEventEndsAtItsEnd() {
+        val feed = BuiltinFeeds.calendarEnds(listOf(
+            CalEvent("u1", "c1", "Bins", "Paper", 0, 86_400_000, true, "", emptyList()),
+            CalEvent("u2", "c1", "Work", "Stand-up", 0, 900_000, false, "", emptyList()),
+            CalEvent("u3", "c1", "Work", "No length", 5, 5, false, "", emptyList()),
+        ), ZoneId.of("Europe/Brussels"))
+        assertEquals(listOf(900_000L to "Stand-up"), feed.map { it.at to it.values["title"] })
+        assertTrue("the calendars are read for it", B.CAL_END in B.CAL_STARTS)
+    }
+
     @Test fun startsThatEndAndTheirEnds() {
         val t = b.triggers().associateBy { it.key }
         assertEquals(B.LEFT, t.getValue(B.ARRIVED).endedBy)

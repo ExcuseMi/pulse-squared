@@ -48,6 +48,11 @@ class SearchIndexTest {
         for (p in SearchRegistry.pages) p.entries(c).let { e -> assertEquals(p.javaClass.simpleName, e.size, e.distinctBy { it.key + "@" + it.route }.size) }
     }
 
+    @Test fun whatTheAppChangesByItselfIsFoundByAutomatic() {
+        assertTrue(find("automatic watch face").any { it.key == "changing/face" })
+        assertTrue(find("automatisch wijzerplaat").any { it.key == "changing/face" })
+    }
+
     @Test fun theTestNotificationIsOnTheWatchTab() {
         val row = find("Send a test notification").first()
         assertEquals("device/test_notification", row.key)
@@ -77,6 +82,18 @@ class SearchIndexTest {
     }
     @Test @Config(qualifiers = "+nl") fun theWidgetsAreFoundInDutch() = widgetsBy("widgets", "horlogewidgets", "horlogefuncties", "functies")
     @Test @Config(qualifiers = "+de") fun theWidgetsAreFoundInGerman() = widgetsBy("widgets", "uhr-widgets", "uhrfunktionen", "funktionen")
+
+    /** The home screen widget is found by where it stands, in App settings; its watch choice only with a choice to make. */
+    private fun homeWidgetBy(vararg words: String) = words.forEach { q ->
+        assertTrue("$q: ${find(q).take(5).map { it.key }}", find(q).any { it.key == "settings/home_widget" })
+    }
+    @Test fun theHomeScreenWidgetIsFound() {
+        homeWidgetBy("home screen widget", "widget", "home screen")
+        assertFalse(index().any { it.key == "homewidget/watch" })
+        assertTrue(index(h5600.copy(count = 2)).any { it.key == "homewidget/watch" })
+    }
+    @Test @Config(qualifiers = "+nl") fun theHomeScreenWidgetIsFoundInDutch() = homeWidgetBy("widget", "startscherm")
+    @Test @Config(qualifiers = "+de") fun theHomeScreenWidgetIsFoundInGerman() = homeWidgetBy("widget", "startbildschirm")
 
     /** Where calendar links are added: Calendars in App settings and Manage calendars under Notifications come first. */
     @Test fun addingACalendarIsFound() {

@@ -51,6 +51,6 @@ class AppStepsClockTest {
         assertEquals(listOf(true, true, false, false), listOf(B.SEND, "plugin:home_assistant_mqtt/run", B.BUZZ, B.RING).map(AppSteps::sendsOn))
         val quiet = AppSteps.unheard(mapOf("to" to "x"))
         assertEquals("sent without a buzz about it", listOf(false, false), listOf(true, false).map { io.github.excusemi.pulsesquared.messages.MessageStep.tells(quiet, it) })
-        assertEquals("a new one is run (this one does not exist)", "action_gone", code(update = false))
+        assertEquals("a new one is run (this one does not exist)", "failed:action_gone", code(update = false))
     }
 }

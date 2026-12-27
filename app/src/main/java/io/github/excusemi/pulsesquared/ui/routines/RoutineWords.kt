@@ -44,7 +44,9 @@ class RoutineWords(private val c: Context, private val t: CatalogStrings = Catal
             // The Custom face is said with its item ("custom (heart rate)"), as everywhere a face is named.
             is Control.Choice if setting == FaceRoutine.ITEM ->
                 lower(t.face(io.github.excusemi.pulsesquared.watchface.FaceNames.CUSTOM, v) ?: t.option(s, v))
-            is Control.Choice -> lower(t.option(s, v))
+            // Languages keep their capitals ("English"); in another choice only the first letter goes ("right to left (Arabic)").
+            is Control.Choice -> if (setting == "classic_language") t.option(s, v)
+                else io.github.excusemi.pulsesquared.i18n.MidSentence.first(t.option(s, v), res.configuration.locales[0] ?: java.util.Locale.getDefault())
             is Control.Stepper, is Control.Slider, is Control.Number -> t.number(s, v)
             // A time as the phone shows it (12 or 24 hours).
             Control.Time -> io.github.excusemi.pulsesquared.i18n.ClockText.time(v.toString(), io.github.excusemi.pulsesquared.utils.AppClock.hour24(c),

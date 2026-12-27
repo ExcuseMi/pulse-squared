@@ -66,7 +66,7 @@ fun PhoneRowsCard(ui: PhoneRowsUi, apps: StartLinks, calls: StartLinks) {
 @Composable
 private fun phoneLine(routines: List<StartRoutine>, shown: @Composable () -> String): String = when {
     routines.any { it.works && it.shows } -> shown()
-    routines.any { it.on && !it.works } -> stringResource(R.string.rp_broken)
+    startProblems(routines).isNotEmpty() -> startProblems(routines).joinToString(". ")
     routines.isNotEmpty() && routines.none { it.on } -> stringResource(R.string.device_start_off)
     else -> stringResource(R.string.device_start_none)
 }

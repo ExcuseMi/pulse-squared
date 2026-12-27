@@ -230,7 +230,7 @@ object AppSteps {
     /** An app or plugin action, run as the routines of before ran it (the step's args as its fields). */
     private suspend fun action(c: Context, step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
         val actionKey = AppRoutineCatalog.appAction(step.call.key)?.let { io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(it) } ?: step.call.key
-        val ref = ProviderRegistry.app.action(actionKey) ?: return StepOutcome.failed("action_gone")
+        val ref = ProviderRegistry.app.action(actionKey) ?: return StepOutcome.failed(StepFail.code(StepFail.ACTION_GONE))
         val params = step.call.args.mapValues { (_, a) ->
             when (a) {
                 is Arg.Scalar -> a.v
@@ -241,13 +241,21 @@ object AppSteps {
         // The action fills the app's values itself ({near}, {distance}: the message asks for the location), and a web
         // body's {text} is the message: neither is removed here.
         val texts = params.mapValues { (k, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c), keep = keepOf(actionKey), keepAlways = keepAlwaysOf(actionKey, k)) }
-        val r = AppActions.run(c, if (ctx.update && actionKey == SEND_KEY) unheard(texts) else texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
+        val run: suspend () -> StepResult = {
+            AppActions.run(c, if (ctx.update && actionKey == SEND_KEY) unheard(texts) else texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
+        }
+        val r = if (forWatch(actionKey)) run() else RoutineHold.during(c) { run() }
         if (!r.ok) io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, "Routine ${ctx.routine.id} ${ctx.run}: step ${step.id} failed: ${r.text}")
-        return if (r.ok) StepOutcome.done("done") else StepOutcome.failed("failed")
+        return if (r.ok) StepOutcome.done(r.code) else StepOutcome.failed(StepFail.code(r.why))
     }
 
     private val SEND_KEY get() = io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(
         io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.SEND)
+
+    /** Whether the action [actionKey] only writes to the watch and waits for it: the phone is not held awake for it ([RoutineHold]). */
+    internal fun forWatch(actionKey: String): Boolean = with(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider) {
+        actionKey == key(SETTING) || actionKey == key(BUZZ)
+    }
 
     /** The placeholders the action [actionKey] fills itself: only Send a message ({near}, {distance}). */
     internal fun keepOf(actionKey: String): Set<String> = if (actionKey == SEND_KEY) RoutineText.APP_VALUES else emptySet()

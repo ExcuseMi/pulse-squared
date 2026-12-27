@@ -26,7 +26,10 @@
     <string name="when_only">Only when</string>
     <string name="when_add">Add a condition</string>
     <string name="when_remove">Remove</string>
-    <string name="when_row_needs">%1$s is off, so this is not checked yet</string>
+    <string name="when_off_dnd">The app does not follow Do Not Disturb yet</string>
+    <string name="when_off_driving">The app does not follow your driving yet</string>
+    <string name="when_off_sleep">The app does not follow your sleep yet</string>
+    <string name="when_off_places">The app does not follow your places yet</string>
 
     <string name="when_e_time">Between two times</string>
     <string name="when_e_days">On these days</string>
@@ -140,7 +143,7 @@
     <string name="when_s_area">While you are at %1$s</string>
     <string name="when_s_not_area">While you are not at %1$s</string>
     <string name="when_s_away">While you are away from your places</string>
-    <string name="when_s_not_away">While you are not away from your places</string>
+    <string name="when_s_not_away">While you are at one of your places</string>
     <string name="when_s_not_fact">When this does not hold: %1$s</string>
     <string name="when_f_rain">Rain within %1$s</string>
     <string name="when_f_cold">Colder than %1$s</string>

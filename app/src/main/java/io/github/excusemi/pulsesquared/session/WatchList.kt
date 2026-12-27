@@ -17,7 +17,21 @@ object WatchList {
 
     fun show() { _open.value = true }
 
+    /**
+     * How often the list was left for a watch's screens on purpose (a card, a visit, the widget): the screens under it
+     * then start anew, on Today. Back ([back]) returns to them as they were.
+     */
+    @Volatile var leftForAWatch = 0
+        private set
+
+    /** Back from the list. */
+    fun back() {
+        _open.value = false
+        pairing = false
+    }
+
     fun hide() {
+        if (_open.value) leftForAWatch++
         _open.value = false
         pairing = false
     }

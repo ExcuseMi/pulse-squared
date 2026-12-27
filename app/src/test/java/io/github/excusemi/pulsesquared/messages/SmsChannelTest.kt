@@ -6,7 +6,6 @@ import android.telephony.SmsManager
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,10 +41,34 @@ class SmsChannelTest {
         port.codes = { n -> List(n) { if (it == 1) SmsManager.RESULT_ERROR_NO_SERVICE else Activity.RESULT_OK } }
         assertEquals(SendResult.Failed(SendFailure.NO_NETWORK, "no mobile service"), ch.send(OutMessage(listOf("0470123456"), "", "a long text here")))
         port.codes = { n -> List(n) { null } }
-        assertEquals(SendFailure.SERVER, (ch.send(OutMessage(listOf("0470123456"), "", "Hi")) as SendResult.Failed).failure)
+        assertTrue("no answer: not known", ch.send(OutMessage(listOf("0470123456"), "", "Hi")) is SendResult.Unknown)
     }
 
-    /** On Android's SmsManager: the parts as one multipart send, a sent intent per part, and no answer in time is a failure. */
+    @Test fun everyPartAndEveryNumberCounts() = runBlocking {
+        val ok = Activity.RESULT_OK
+        val none = SmsManager.RESULT_ERROR_NO_SERVICE
+        assertEquals("a failure after a part without an answer is a failure", SendResult.Failed(SendFailure.NO_NETWORK, "no mobile service"), SmsChannel.result(listOf(null, none, ok), 3))
+        assertEquals(SendResult.Unknown("no answer from the phone in time, 2 of 3 parts sent"), SmsChannel.result(listOf(ok, null, ok), 3))
+        val answers = ArrayDeque(listOf<List<Int?>>(listOf(ok), listOf(null), listOf(none)))
+        val three = OutMessage(listOf("0470111111", "0470222222", "0470333333"), "", "Hi")
+        assertEquals(SendResult.Failed(SendFailure.NO_NETWORK, "1 of 3 numbers: no mobile service"), SmsChannel("SMS", FakePort(codes = { answers.removeFirst() })).send(three))
+        answers += listOf(listOf(ok), listOf(null), listOf(null))
+        assertEquals(SendResult.Unknown("2 of 3 numbers: no answer from the phone in time"), SmsChannel("SMS", FakePort(codes = { answers.removeFirst() })).send(three))
+    }
+
+    /** Three numbers without an answer: one wait, not three. */
+    @Test fun severalNumbersShareOneWait() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.SEND_SMS)
+        // Robolectric has no divideMessage.
+        val port = object : SmsPort by AndroidSmsPort(context, waitMs = 1_000) { override fun divide(text: String) = listOf(text) }
+        val started = System.nanoTime()
+        val r = SmsChannel("SMS", port).send(OutMessage(listOf("0470111111", "0470222222", "0470333333"), "", "Hi"))
+        assertTrue(r is SendResult.Unknown)
+        assertTrue(System.nanoTime() - started < 2_500_000_000L)
+    }
+
+    /** On Android's SmsManager: the parts as one multipart send, a sent intent per part, and no answer in time is not known. */
     @Test fun theAndroidPortSendsMultipartWithASentIntentPerPart() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val port = AndroidSmsPort(context, waitMs = 50)
@@ -60,6 +83,6 @@ class SmsChannelTest {
         assertEquals(parts, p.parts)
         assertEquals(3, p.sentIntents.size)
         assertEquals(listOf<Int?>(null, null, null), codes)
-        assertNull(SmsChannel.result(codes, 3).takeIf { it.ok })
+        assertEquals(SendResult.Unknown("no answer from the phone in time, 0 of 3 parts sent"), SmsChannel.result(codes, 3))
     }
 }

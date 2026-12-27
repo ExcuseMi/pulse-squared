@@ -39,11 +39,14 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
 - Home screen widget: the watch's battery as its bars, last night's recovery as the watch's ring and sleep, the latest
-  heart rate of today with its time (grey after half an hour) and today's steps, of the watch Today shows. In the widget
-  list one cell wide as a list or two cells wide as four cards; the names stand under the values where they fit, and a
-  very low one leaves out the heart rate. It shows what the app has stored and
-  never reads the watch or wakes the phone; a value that is not of today or of last night shows as "--". A tap opens
-  Today. On the home screen only, not on the lock screen.
+  heart rate of today with its time (grey after half an hour) and today's steps. In the widget list one cell wide as a
+  list or two cells wide as four cards; the names stand under the values where they fit, and a very low one leaves out
+  the heart rate. It shows what the app has stored and never reads the watch or wakes the phone; a value that is not of
+  today or of last night shows as "--". A tap opens Today of the watch it shows. On the home screen only, not on the
+  lock screen.
+- App settings > Home screen widget: how to add the widget (with buttons that place one, where the launcher takes them)
+  and what it shows. With more than one watch: whose values it shows, the watch open in the app or always the same one;
+  the widget then shows the watch's name too.
 
 ## Workouts
 <img src="gallery/main_workout.png" alt="A workout" width="260">
@@ -75,7 +78,9 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
   sensor and more; not your profile).
 - Each such routine has rules in order (the first that applies counts) and an Otherwise.
 - "When this happens, do that" routines with steps in order.
-- Activity page: what each routine did and why.
+- A routine's page says what it still needs, with one tap for it: a value to pick, the phone's place or sleep detection that is off, or
+  Android's permission for the camera, the location, notifications or Tasker. Nothing turns itself on.
+- Activity page: what each routine did and why, with the reason when a step failed or a condition held it back.
 
 **Conditions:** between two times, days, day off, holiday, night time, asleep or resting, after waking up, last night read,
 less sleep left than, driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
@@ -83,7 +88,7 @@ conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colde
 high).
 "Only when" and "Or when" groups.
 
-**Triggers:** at a time, a calendar event (a chosen time before it starts), Phone Finder on the watch, watch connected or
+**Triggers:** at a time, a calendar event (a chosen time before it starts, or when it ends), Phone Finder on the watch, watch connected or
 disconnected, arrived at or left home or an area, asleep or resting, woke up, sleep left before your alarm, wake-up alarm stopped, awake
 check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
 plugin triggers (the Weather plugin: rain starts soon).

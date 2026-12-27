@@ -213,7 +213,7 @@ in its repository): copy them when they change, do not edit them.
 |---|---|
 | id | `[a-z0-9_]`, no `__`; keep it when changing a plugin (a new id is a new plugin) |
 | name, version | raise `version` with every change |
-| spi | `${PluginApi.VERSION}` (the plugin interface; a plugin of an earlier 0.4 version keeps running, a newer or another minor is refused) |
+| spi | `${PluginApi.VERSION}` (the plugin interface; a plugin of an earlier 0.5 version keeps running, a newer or another minor is refused) |
 | main | the code file, default `${Manifest.DEFAULT_MAIN}` |
 | description, author | optional |
 | beta | `true`: still being tried out; the app shows a Beta mark by its name (lists, its page, its Today card) and one line on its page that its numbers may change (${Manifest.BETA_SINCE}); leave out when it is not |

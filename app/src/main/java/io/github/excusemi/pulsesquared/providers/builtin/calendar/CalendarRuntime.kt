@@ -74,7 +74,7 @@ object CalendarRuntime {
     /** A routine that is on has the calendar trigger or the "in an event" condition. */
     fun routinesUse(context: Context): Boolean = runCatching {
         RoutineStore.of(context).all.value.any { r ->
-            r.on && (r.trigger.key == BuiltinRoutines.CAL_EVENT || r.conditions.any { it.call.key == BuiltinRoutines.IN_EVENT })
+            r.on && (r.trigger.key in BuiltinRoutines.CAL_STARTS || r.conditions.any { it.call.key == BuiltinRoutines.IN_EVENT })
         }
     }.getOrDefault(false)
 

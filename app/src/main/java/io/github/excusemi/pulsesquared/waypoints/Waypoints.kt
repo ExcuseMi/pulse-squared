@@ -77,10 +77,10 @@ class WaypointSaver(
 ) {
     suspend fun save(): WaypointResult {
         val result = when {
-            !granted() -> WaypointResult.NotSaved("no location permission")
+            !granted() -> WaypointResult.NotSaved(io.github.excusemi.pulsesquared.log.StepReasons.NO_LOCATION)
             else -> {
                 val fix = withTimeoutOrNull(LOCATE_MS) { runCatching { locate() }.getOrNull() }
-                if (fix == null || !fix.lat.isFinite() || !fix.lon.isFinite()) WaypointResult.NotSaved("no position")
+                if (fix == null || !fix.lat.isFinite() || !fix.lon.isFinite()) WaypointResult.NotSaved(io.github.excusemi.pulsesquared.log.StepReasons.NO_POSITION)
                 else {
                     val name = withTimeoutOrNull(NAME_MS) { WaypointName.of(fix.lat, fix.lon, runCatching(places).getOrDefault(emptyList()), street) }.orEmpty()
                     val w = Waypoint(newId(), now(), fix.lat, fix.lon, fix.accuracyM, name)

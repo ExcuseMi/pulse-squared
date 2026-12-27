@@ -147,7 +147,7 @@ open class GShockApplication : Application() {
             runCatching { io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext) }.getOrDefault(emptyList())
                 .firstOrNull { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(applicationContext, it) }
         }
-        // The watch opened last opens again when the app starts with it away (OpenedWatch.openAtStart).
+        // The watch opened last opens again when the app starts (OpenedWatch.openAtStart).
         io.github.excusemi.pulsesquared.session.OpenedWatch.paired = {
             io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext)
         }

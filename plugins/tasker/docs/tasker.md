@@ -35,9 +35,9 @@ not at every read.
 | Read the watch values now | |
 | Fire a Pulse Squared trigger | trigger id (`washer_done`), its name in the app, fields (`name=value` per line, optional) |
 
-"Fire a Pulse Squared trigger" starts the app's own automations: in Pulse Squared, Watch tab, Automations, Add a
-trigger, pick it under Tasker (it shows once the action is saved or has run), then add an action on the watch. The
-fields fill `{name}` placeholders in the actions' texts ("{who} is done"); they may hold Tasker variables.
+"Fire a Pulse Squared trigger" starts a routine of the app: in Pulse Squared, Routines tab, New routine, pick it under
+Tasker (it shows once the action is saved or has run), then set what the routine does. The
+fields fill `{name}` placeholders in the routine's texts ("{who} is done"); they may hold Tasker variables.
 
 Text fields and values may hold Tasker variables. Every action sets `%gs_result` (`ok`, `queued` or `failed`) and
 `%gs_error` (empty, or the reason, for example `not_supported: step_goal is not on this watch`).

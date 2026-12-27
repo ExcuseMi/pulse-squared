@@ -12,6 +12,10 @@ import android.os.Build
 import android.telephony.SmsManager
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How SMS leave the phone; tests give a fake. */
@@ -38,18 +42,34 @@ class SmsChannel(override val label: String, private val port: SmsPort) : Messag
         if (!port.granted()) return SendResult.Failed(SendFailure.PERMISSION, "sending SMS is not allowed")
         if (message.text.isBlank()) return SendResult.Failed(SendFailure.SETUP, "no text")
         val parts = port.divide(message.text).ifEmpty { listOf(message.text) }
-        return HttpResults.all(message.to.map { to -> result(port.send(Phone.clean(to), parts), parts.size) })
+        // All go out at once, in order: one number without an answer holds up no other, and the wait is one wait.
+        return all(coroutineScope {
+            message.to.map { to -> async(start = CoroutineStart.UNDISPATCHED) { result(port.send(Phone.clean(to), parts), parts.size) } }.awaitAll()
+        })
     }
 
     companion object {
-        /** The parts' result codes as one result; the first part that failed says why. */
+        /** The numbers' results as one: a failure, else one not known, else sent; with how many it was when there are several. */
+        fun all(results: List<SendResult>): SendResult {
+            val r = HttpResults.all(results)
+            if (results.size < 2) return r
+            val detail = { n: Int, d: String -> "$n of ${results.size} numbers" + (if (d.isBlank()) "" else ": $d") }
+            return when (r) {
+                SendResult.Sent -> r
+                is SendResult.Unknown -> r.copy(detail = detail(results.count { it is SendResult.Unknown }, r.detail))
+                is SendResult.Failed -> r.copy(detail = detail(results.count { it is SendResult.Failed }, r.detail))
+            }
+        }
+
+        /** The parts' result codes as one result: the first part that failed says why; one without an answer (null) is not known. */
         fun result(codes: List<Int?>, parts: Int): SendResult {
-            val i = codes.indexOfFirst { it != Activity.RESULT_OK }
-            if (i < 0) return if (codes.size == parts) SendResult.Sent else SendResult.Failed(SendFailure.SERVER, "no result from the phone")
-            return when (val bad = codes[i]) {
-                null -> SendResult.Failed(SendFailure.SERVER, "no result from the phone in time")
-                SmsManager.RESULT_ERROR_RADIO_OFF -> SendResult.Failed(SendFailure.NO_NETWORK, "radio off")
+            val answered = codes.count { it != null }
+            return when (val bad = codes.firstOrNull { it != null && it != Activity.RESULT_OK }) {
+                null -> if (answered == parts) SendResult.Sent
+                    else SendResult.Unknown("no answer from the phone in time" + if (parts > 1) ", $answered of $parts parts sent" else "")
+                SmsManager.RESULT_ERROR_RADIO_OFF, SmsManager.RESULT_RADIO_NOT_AVAILABLE -> SendResult.Failed(SendFailure.NO_NETWORK, "radio off")
                 SmsManager.RESULT_ERROR_NO_SERVICE -> SendResult.Failed(SendFailure.NO_NETWORK, "no mobile service")
+                SmsManager.RESULT_NETWORK_ERROR -> SendResult.Failed(SendFailure.NO_NETWORK, "mobile network error")
                 SmsManager.RESULT_ERROR_LIMIT_EXCEEDED -> SendResult.Failed(SendFailure.SERVER, "too many SMS at once")
                 SmsManager.RESULT_ERROR_SHORT_CODE_NOT_ALLOWED, SmsManager.RESULT_ERROR_SHORT_CODE_NEVER_ALLOWED ->
                     SendResult.Failed(SendFailure.ADDRESS, "short number not allowed")

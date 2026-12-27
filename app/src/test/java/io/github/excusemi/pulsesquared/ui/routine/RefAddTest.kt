@@ -164,4 +164,11 @@ class RefAddTest {
         all.forEach { rule.onNodeWithTag(MESSAGES_KEPT_TAG + it).performScrollTo().performClick() }
         assertEquals(all, went)
     }
+
+    /** App settings counts Messages among the connections that are on: any way to send set up. */
+    @Test fun messagesAreOnWithAnyWayToSend() {
+        org.junit.Assert.assertFalse(MessagesUi().any)
+        org.junit.Assert.assertTrue(MessagesUi(sms = true).any)
+        org.junit.Assert.assertTrue(MessagesUi(ntfy = listOf("k" to "doorbell")).any)
+    }
 }

@@ -33,17 +33,32 @@ import io.github.excusemi.pulsesquared.ui.design.Space
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.ui.routine.RoutineRow
 
-/** A routine on one start: [does] its steps in words; [works] on and whole; [shows]: something of it ends on the watch. */
-data class StartRoutine(val id: String, val title: String, val does: String, val on: Boolean, val works: Boolean, val shows: Boolean = false) {
+/**
+ * A routine on one start: [does] its steps in words; [works] on and whole; [shows]: something of it ends on the watch;
+ * [unfinished]: a value or a step is still to be filled in; [name]: its own, else its start's.
+ */
+data class StartRoutine(val id: String, val title: String, val does: String, val on: Boolean, val works: Boolean, val shows: Boolean = false,
+    val unfinished: Boolean = false, val name: String = title) {
     companion object {
         /** The routines on the trigger [key] of the Routines page's [rows], the ones off last. Pure. */
         fun of(rows: List<RoutineRow>, key: String, catalog: RoutineCatalog): List<StartRoutine> = rows.filter { it.routine.trigger.key == key }.map { row ->
             val r = row.routine
             val steps = r.steps.mapNotNull { s -> catalog.step(s.call.key)?.on(key) }
             StartRoutine(r.id, row.title, r.steps.map { s -> catalog.step(s.call.key)?.on(key)?.name ?: row.title }.distinct().joinToString(", "),
-                r.on, r.on && !row.health.broken, steps.any { it.watch })
+                r.on, r.on && !row.health.broken, steps.any { it.watch }, row.health.unfinished,
+                r.name?.takeIf { it.isNotBlank() } ?: catalog.trigger(key)?.name ?: row.title)
         }.sortedBy { !it.on }
     }
+}
+
+/** Why routines of a start do nothing, by name: those not finished yet, on or off, and those on that do not work; empty: none. */
+@Composable
+fun startProblems(routines: List<StartRoutine>): List<String> {
+    val (unfinished, rest) = routines.partition { it.unfinished }
+    val broken = rest.filter { it.on && !it.works }
+    return listOfNotNull(
+        unfinished.takeIf { it.isNotEmpty() }?.let { l -> stringResource(R.string.device_start_unfinished, l.map { it.name }.distinct().joinToString(", ")) },
+        broken.takeIf { it.isNotEmpty() }?.let { l -> stringResource(R.string.device_start_broken, l.map { it.name }.distinct().joinToString(", ")) })
 }
 
 /** Where a start's row goes. */
@@ -67,7 +82,7 @@ class StartKind(val title: Int, val icon: ImageVector, val key: String, val tag:
 @Composable
 fun StartRow(kind: StartKind, routines: List<StartRoutine>, line: String, links: StartLinks, warn: Boolean = false) {
     var open by rememberSaveable(kind.key) { mutableStateOf(false) }
-    SwListRow(stringResource(kind.title), Modifier.testTag(kind.tag).searchTarget(kind.key), subtitle = line,
+    SwListRow(stringResource(kind.title), Modifier.testTag(kind.tag).searchTarget(kind.key), subtitle = line, subtitleLines = 3,
         icon = if (warn) Icons.Filled.ErrorOutline else kind.icon,
         iconTint = if (warn) Sw.colors.signal else MaterialTheme.colorScheme.primary,
         opens = true, onClick = { routines.singleOrNull()?.let { links.open(it.id) } ?: run { open = true } })
@@ -88,7 +103,7 @@ fun StartChoices(kind: StartKind, routines: List<StartRoutine>, links: StartLink
         Text(stringResource(kind.how), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (routines.isNotEmpty()) GroupCard(rows = routines.map { r ->
             @Composable {
-                SwListRow(r.title, Modifier.testTag("${kind.tag}:${r.id}"), subtitle = r.does.takeIf { it.isNotBlank() && it != r.title },
+                SwListRow(r.title, Modifier.testTag("${kind.tag}:${r.id}"), subtitle = if (r.unfinished) stringResource(R.string.rp_unfinished) else r.does.takeIf { it.isNotBlank() && it != r.title },
                     titleNote = if (r.on) null else stringResource(R.string.off), muted = !r.on, icon = kind.icon, opens = true, onClick = { links.open(r.id) })
             }
         })

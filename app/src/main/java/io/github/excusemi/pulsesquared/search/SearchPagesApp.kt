@@ -25,6 +25,7 @@ object AppSettingsSearch : SearchPage(Screens.Settings.route) {
                 words = listOf(c.s(R.string.language_automatic), c.s(R.string.clock_12h), c.s(R.string.clock_24h))),
             entry("settings/language", c.s(R.string.language), c.s(R.string.language_note), p, r,
                 words = listOf(c.s(R.string.language_automatic)) + io.github.excusemi.pulsesquared.i18n.AppLanguage.let { l -> l.tags(c.context).map { l.name(it) } }),
+            entry("settings/home_widget", c.s(R.string.homewidget_title), c.s(R.string.homewidget_row_sub), p, r, icon = SearchIcon.PAGE, words = HOME_WIDGET_WORDS),
             entry("settings/days_off", c.s(R.string.freedays_title), null, c.appSettings(c.s(R.string.freedays_section)), r, icon = SearchIcon.PAGE),
             entry("settings/profile", c.catalog.title(health), c.catalog.subtitle(health), you, r, icon = SearchIcon.PAGE).takeIf { c.watch.caps.health },
             entry("settings/places", c.s(R.string.rt_places), null, c.appSettings(c.s(R.string.rt_group_uses)), r, icon = SearchIcon.PAGE),
@@ -79,6 +80,21 @@ object AboutSearch : SearchPage(Screens.About.route) {
             entry("about/version", c.s(R.string.settings2_app_version), null, p + c.s(R.string.settings2_version), r),
             entry("about/library", c.s(R.string.settings2_library_version), null, p + c.s(R.string.settings2_version), r),
             entry("about/licences", c.s(R.string.settings2_licences), null, p, r),
+        )
+    }
+}
+
+/** What the home screen widget is looked for by, in the three languages. */
+private val HOME_WIDGET_WORDS = listOf("widget", "widgets", "home screen", "launcher", "startscherm", "beginscherm", "Startbildschirm", "Homescreen")
+
+object HomeWidgetSearch : SearchPage(Screens.HomeWidget.route) {
+    override fun entries(c: SearchContext): List<SearchEntry> {
+        val r = Screens.HomeWidget.route
+        val p = c.appSettings(c.s(R.string.homewidget_title))
+        return listOfNotNull(
+            entry("homewidget/add", c.s(R.string.homewidget_how), null, p, r, words = HOME_WIDGET_WORDS),
+            // Only with a choice to make.
+            entry("homewidget/watch", c.s(R.string.homewidget_watch), c.s(R.string.homewidget_watch_open), p, r, words = HOME_WIDGET_WORDS).takeIf { c.watch.count > 1 },
         )
     }
 }
@@ -155,10 +171,12 @@ object ChangingSearch : SearchPage(Screens.Routines.route) {
         val p = c.routines()
         val r = Screens.Routines.route
         val caps = c.watch.caps
+        // The app does it by itself: "automatic watch face".
+        val words = listOf("automatic", "automatically", "automatisch", "vanzelf", "von selbst")
         return listOfNotNull(
-            entry("changing/face", c.s(R.string.auto_face), null, p, r, Screens.Routines.route),
-            entry("changing/step", c.s(R.string.auto_step_reminder), null, p, r, Screens.Routines.route).takeIf { caps.health },
-            entry("changing/hourly", c.s(R.string.auto_hourly_signal), null, p, r, Screens.Routines.route),
+            entry("changing/face", c.s(R.string.auto_face), null, p, r, Screens.Routines.route, words = words),
+            entry("changing/step", c.s(R.string.auto_step_reminder), null, p, r, Screens.Routines.route, words = words).takeIf { caps.health },
+            entry("changing/hourly", c.s(R.string.auto_hourly_signal), null, p, r, Screens.Routines.route, words = words),
         )
     }
 }

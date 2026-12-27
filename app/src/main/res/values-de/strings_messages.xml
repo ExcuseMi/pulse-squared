@@ -7,18 +7,18 @@
  <string name="bind_f_to_about">E-Mail-Adressen, durch Kommas getrennt</string>
  <string name="bind_f_subject">Betreff</string>
  <string name="bind_f_location">Meinen Standort hinzufügen</string>
- <string name="bind_f_location_about">Ein Kartenlink, wenn die App den Standort verwenden darf</string>
+ <string name="bind_f_location_about">Fügt nach dem Text einen Kartenlink zum Standort des Telefons an</string>
  <string name="msg_channel_email">E-Mail: %1$s</string>
  <string name="msg_no_channel">Zuerst ein E-Mail-Konto hinzufügen</string>
  <string name="msg_no_channel_sub">Die Nachricht wird von dort mit einem eigenen App-Passwort gesendet</string>
  <string name="msg_test">Test senden</string>
- <string name="msg_test_sub">Sendet diese Nachricht jetzt; die Uhr vibriert nicht</string>
- <string name="msg_test_not_ready">Wähle zuerst aus, wie gesendet werden soll, und fülle „An“ aus</string>
+ <string name="msg_test_sub">Sendet jetzt an %1$s; die Uhr vibriert nicht</string>
  <string name="msg_test_busy">Senden</string>
  <plurals name="msg_sent">
  <item quantity="one">An %d Empfänger gesendet</item>
  <item quantity="other">An %d Empfänger gesendet</item>
  </plurals>
+ <string name="msg_sent_unknown">Nicht bekannt, ob es gesendet wurde: das Telefon gab keine Antwort</string>
  <string name="msg_fail_network">Nicht gesendet: keine Verbindung zum Server</string>
  <string name="msg_fail_auth">Nicht gesendet: Anmeldung oder Passwort wurde abgelehnt</string>
  <string name="msg_fail_address">Nicht gesendet: ein Empfänger wurde abgelehnt</string>
@@ -50,7 +50,7 @@
  <string name="msg_to_talk_about">Der letzte Teil des Unterhaltungslinks, nach /call/</string>
  <string name="msg_to_web">Adresse</string>
  <string name="msg_to_web_about">Eine https://-Adresse; die Nachricht wird als Anfrageinhalt gesendet.</string>
- <string name="msg_to_not_valid">Für diese Versandart nicht gültig</string>
+ <string name="msg_to_not_valid">Nicht gültig: %1$s</string>
  <string name="msg_f_title">Titel</string>
  <string name="bind_f_method">Methode</string>
  <string name="bind_f_body">Inhalt der Webanfrage</string>
@@ -74,9 +74,15 @@
  <string name="msg_find_chat_token">Telegram hat den Bot-Token abgelehnt</string>
  <string name="msg_find_chat_network">Keine Verbindung zu Telegram</string>
  <string name="msg_find_chat_pick">Welcher Chat?</string>
- <string name="msg_ph_title">Beim Senden ausgefüllt</string>
- <string name="msg_ph_near">In der Nähe von</string>
+ <string name="msg_ph_near">Wo ich bin</string>
  <string name="msg_ph_distance">Entfernung zu</string>
+ <string name="msg_ph_near_about">einer deiner Orte, sonst die Stadt</string>
+ <string name="msg_ph_far">Entfernung</string>
+ <string name="msg_ph_far_about">Luftlinie zu deinem Zuhause oder einem anderen deiner Orte</string>
+ <string name="msg_ph_left_out">Ist es beim Senden nicht bekannt, entfällt dieser Teil des Satzes.</string>
+ <string name="msg_ph_message">Die Nachricht</string>
+ <string name="msg_loc_none">Die App darf den Standort nicht verwenden: Die Nachricht wird ohne ihn gesendet</string>
+ <string name="msg_loc_open">Der Standort ist nur erlaubt, während die App geöffnet ist. Von der Uhr aus wird die Nachricht vielleicht ohne ihn gesendet, bis du „Immer zulassen“ wählst</string>
  <string name="msg_ph_home">Zuhause</string>
  <string name="msg_location_age">(Position von vor %1$d Min.)</string>
  <string name="msg_preview">Vorschau: %1$s</string>
@@ -110,7 +116,6 @@
  <string name="msg_talk_pick_network">Keine Verbindung zum Nextcloud-Server</string>
  <string name="msg_talk_pick_login">Der Server hat Benutzer oder App-Passwort abgelehnt</string>
  <string name="msg_talk_pick_not_talk">Dieser Server antwortet nicht als Nextcloud Talk</string>
- <string name="msg_talk_pick_setup">Richte zuerst Nextcloud Talk ein: Tippe, um Verbindungen > Nachrichten zu öffnen</string>
  <string name="msg_talk_type_code">Code eingeben</string>
  <string name="msg_talk_test">Verbindung testen</string>
  <string name="msg_talk_test_sub">Liest deine Unterhaltungen vom Server</string>

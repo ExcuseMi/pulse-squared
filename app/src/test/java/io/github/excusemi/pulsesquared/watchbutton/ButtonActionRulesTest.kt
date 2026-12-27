@@ -16,8 +16,8 @@ class ButtonActionRulesTest {
         assertNull(MediaKeyRule.whyNot(MediaKey.PLAY_PAUSE, MediaNow(playing = false, sessions = 0)))
         assertNull(MediaKeyRule.whyNot(MediaKey.NEXT, MediaNow(playing = true, sessions = null)))
         assertNull(MediaKeyRule.whyNot(MediaKey.PREVIOUS, MediaNow(playing = false, sessions = 1)))
-        assertEquals("no media playing", MediaKeyRule.whyNot(MediaKey.NEXT, MediaNow(playing = false, sessions = null)))
-        assertEquals("no media playing", MediaKeyRule.whyNot(MediaKey.PREVIOUS, MediaNow(playing = false, sessions = 0)))
+        assertEquals("nothing is playing", MediaKeyRule.whyNot(MediaKey.NEXT, MediaNow(playing = false, sessions = null)))
+        assertEquals("nothing is playing", MediaKeyRule.whyNot(MediaKey.PREVIOUS, MediaNow(playing = false, sessions = 0)))
     }
 
     @Test fun aPhotoPressOpensTheScreenThenShoots() {
@@ -28,7 +28,7 @@ class ButtonActionRulesTest {
 
     @Test fun theFlashlightSaysWhyItCannotSwitch() {
         assertNull(TorchRule.whyNot(true, TorchNow(on = true, available = true)))
-        assertEquals("no flashlight on this phone", TorchRule.whyNot(false, TorchNow(on = false, available = true)))
+        assertEquals("this phone has no flashlight", TorchRule.whyNot(false, TorchNow(on = false, available = true)))
         assertEquals("the camera is in use", TorchRule.whyNot(true, TorchNow(on = false, available = false)))
         assertEquals("the camera is in use", TorchRule.whyOf(CameraAccessException(CameraAccessException.CAMERA_IN_USE)))
     }

@@ -39,6 +39,7 @@ class SettingsStepPickTest {
             StepCall("s2", Call(message.key, mapOf("title" to Arg.Scalar("Hi"))))))
         val health = RoutineHealth.of(r, catalog, RefResolver.ANY)
         assertFalse(health.broken)
+        assertEquals("nothing picked is nothing kept", null, settingsArg(emptyMap()))
         assertTrue(health is Health.Degraded)
         assertEquals(listOf(ProblemKind.PARAM_MISSING), health.problems.map { it.kind })
     }

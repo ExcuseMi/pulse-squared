@@ -52,6 +52,8 @@ class RoutineRowLinks(
     val take: (SuggestionDef) -> Unit = {},
     /** A new While routine setting these watch settings. */
     val createWhile: (List<String>) -> Unit = {},
+    /** The routine that keeps a watch setting (its id): its page, to add a rule there. */
+    val openWhile: (String) -> Unit = {},
     /** Add plugin: where the plugins with more ideas (weather) are got; null: not offered. */
     val addPlugin: (() -> Unit)? = null,
 )
@@ -87,7 +89,19 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
     var closed by rememberSaveable { mutableStateOf(RoutineGroupsClosed.read(context)) }
     var newOpen by rememberSaveable { mutableStateOf(false) }
     var ideasOpen by rememberSaveable { mutableStateOf(false) }
+    var newWhile by rememberSaveable { mutableStateOf<String?>(null) }
     val say = env?.let { rememberSay(it) }
+    // A search result for an idea, or for a setting no routine keeps yet, opens the sheet where it is made.
+    val target by io.github.excusemi.pulsesquared.search.SearchFocus.target.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(target?.key, env != null) {
+        val key = target?.key?.takeIf { env != null && io.github.excusemi.pulsesquared.search.SearchFocus.now() != null } ?: return@LaunchedEffect
+        when (key) {
+            in SEARCH_IDEAS -> ideasOpen = true
+            in SEARCH_KEPT -> newWhile = SEARCH_KEPT[key]
+            else -> return@LaunchedEffect
+        }
+        io.github.excusemi.pulsesquared.search.SearchFocus.done(key)
+    }
     // Shown while a query still filters too: 3 rows left after a delete, the field (and a way to clear it) stays.
     if (showSearch(rows.size, query)) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(ROUTINES_SEARCH_TAG), singleLine = true, shape = androidx.compose.material3.MaterialTheme.shapes.medium,
         placeholder = { Text(stringResource(R.string.rp_search)) }, leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
@@ -109,7 +123,9 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
                 trailing = { Icon(Icons.Filled.Add, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary) })
         }
     })
-    RoutineListing.groups(rows, query).forEach { g ->
+    val groups = RoutineListing.groups(rows, query)
+    if (groups.isEmpty() && query.isNotBlank()) io.github.excusemi.pulsesquared.ui.design.SwCard { io.github.excusemi.pulsesquared.ui.design.EmptyLine(stringResource(R.string.sr_none, query.trim())) }
+    groups.forEach { g ->
         val open = query.isNotBlank() || g.group.id !in closed
         val name = say?.group(g.group) ?: g.group.id
         Column(Modifier.testTag(routineGroupTag(g.group.id))) {
@@ -128,6 +144,7 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
                         row.health.unfinished -> stringResource(R.string.rp_unfinished)
                         row.health.broken -> stringResource(R.string.rp_broken)
                         blocked -> stringResource(if (deaf) R.string.rp_calls_blocked else R.string.rp_access_row)
+                        row.health.leavesOut -> stringResource(R.string.rp_degraded_note)
                         r.on && row.next != null && say != null -> stringResource(R.string.rp_next, say.time(row.next, now))
                         else -> null
                     }
@@ -143,7 +160,9 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
         io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.rp_sent), Icons.Filled.Watch, links.sent, subtitle = stringResource(R.string.rp_sent_sub),
             modifier = Modifier.testTag(ROUTINES_SENT_TAG)),
     ) + more)
-    if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }) { newOpen = false }
+    if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }, { newOpen = false; links.openWhile(it) }) { newOpen = false }
+    // The setting looked for is ticked, so its group is open; one that a routine keeps already says which.
+    newWhile?.let { s -> if (env != null) KeptSettingsSheet(env, listOf(s).filter { id -> env.settings.any { it.setting.id == id } }, { newWhile = null; links.createWhile(it) }, { newWhile = null; links.openWhile(it) }) { newWhile = null } }
     if (ideasOpen && say != null) SuggestionsSheet(stringResource(R.string.rp_ideas_title), suggestions, taken, say, { ideasOpen = false; links.take(it) },
         plugins = links.addPlugin?.let { add -> { IdeasFromPlugins { ideasOpen = false; add() } } }) { ideasOpen = false }
 }
@@ -164,6 +183,18 @@ fun IdeasFromPlugins(onOpen: () -> Unit) {
     })
 }
 
+/** The watch settings a new routine keeps a certain way; one another routine keeps says so and leads to that routine. */
+@Composable
+private fun KeptSettingsSheet(env: RoutinePageEnv, picked: List<String>, onDone: (List<String>) -> Unit, onOpenWhile: (String) -> Unit, onDismiss: () -> Unit) =
+    io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, picked, env.kept.mapValues { it.value.second }, onDone = onDone, onDismiss = onDismiss, showFirst = picked.firstOrNull(),
+        onAddCase = { env.kept[it]?.let { (id, _) -> onOpenWhile(id) } })
+
+/** The search results that are ideas ([io.github.excusemi.pulsesquared.search.RoutinesSearch]): they open Ideas. */
+private val SEARCH_IDEAS = setOf("routines/calls", "routines/find_phone", "routines/phone_notifications")
+
+/** What a routine keeps a certain way ([io.github.excusemi.pulsesquared.search.ChangingSearch]): they open its choice of settings. */
+private val SEARCH_KEPT = mapOf("changing/face" to "watch_face", "changing/step" to "step_reminder", "changing/hourly" to "hourly_signal")
+
 /** The Routines page's closed groups (their ids), kept across visits and restarts. */
 object RoutineGroupsClosed {
     private const val PREFS = "routines_ui"
@@ -181,10 +212,10 @@ object RoutineGroupsClosed {
 /** "What starts the routine?": the triggers by group, searchable; above them the other kind, watch settings kept a certain way. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NewRoutineSheet(env: RoutinePageEnv, say: RoutineSay, onTrigger: (String) -> Unit, onWhile: (List<String>) -> Unit, onDismiss: () -> Unit) {
+fun NewRoutineSheet(env: RoutinePageEnv, say: RoutineSay, onTrigger: (String) -> Unit, onWhile: (List<String>) -> Unit, onOpenWhile: (String) -> Unit = {}, onDismiss: () -> Unit) {
     var settings by rememberSaveable { mutableStateOf(false) }
     if (settings) {
-        io.github.excusemi.pulsesquared.ui.routines.SettingsPickerSheet(env.settings, emptyList(), emptyMap(), onDone = onWhile, onDismiss = onDismiss)
+        KeptSettingsSheet(env, emptyList(), onWhile, onOpenWhile, onDismiss)
         return
     }
     val items = triggerItems(env, say)
@@ -234,8 +265,8 @@ fun triggerItems(env: RoutinePageEnv, say: RoutineSay): List<PickItem> = env.cat
     // How often it fires, where the sentence cannot say it (health signals: "Once a day at most"), on its own line.
     PickItem(t.key, t.name, say.text(R.string.rp_when).format(say.fill(Sentence.clause(t.sentence), t.params,
         io.github.excusemi.pulsesquared.routine.model.Params.defaults(t.key, t.params), UNSET)) + (t.about?.let { "\n$it" } ?: ""),
-        group = if (first) FIRST_GROUP else if (time) TIME_GROUP else t.group.id,
-        groupName = if (first) say.text(R.string.rp_g_first) else if (time) say.text(R.string.when_g_time) else say.group(t.group),
+        group = if (first) FIRST_GROUP else if (time) TIME_GROUP else t.from?.let { FROM_GROUP + it } ?: t.group.id,
+        groupName = if (first) say.text(R.string.rp_g_first) else if (time) say.text(R.string.when_g_time) else t.from ?: say.group(t.group),
         keywords = if (t.key == B.CALL) CALL_WORDS else "", icon = startIcon(t.key))
 }.sortedWith(compareBy({ startRank(it.group) }, { FIRST_STARTS.indexOf(it.id) }))
 
@@ -272,12 +303,15 @@ fun startRank(id: String): Int = when (id) {
 const val TIME_GROUP = "pick:time"
 const val FIRST_GROUP = "pick:first"
 const val YOU_GROUP = "pick:you"
+/** A plugin's own named starts, under the plugin's name. */
+const val FROM_GROUP = "from:"
 
 /** Where a picker group comes: Time and days, You and the phone, then the routines' groups in their order. */
 fun groupRank(id: String): Int = when (id) {
     TIME_GROUP -> -2
     YOU_GROUP -> -1
-    else -> io.github.excusemi.pulsesquared.routine.model.Group.of(id).ordinal
+    // After the app's own groups.
+    else -> if (id.startsWith(FROM_GROUP)) Int.MAX_VALUE else io.github.excusemi.pulsesquared.routine.model.Group.of(id).ordinal
 }
 
 /**

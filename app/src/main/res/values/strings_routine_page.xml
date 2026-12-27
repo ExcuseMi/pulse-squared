@@ -15,7 +15,7 @@
     <string name="rp_when">When %1$s</string>
     <string name="rp_next">Next: %1$s</string>
     <string name="rp_broken">Doesn\'t work</string>
-    <string name="rp_unfinished">Not finished: a value to pick</string>
+    <string name="rp_unfinished">Not finished: something is missing</string>
     <string name="rp_group_broken">%1$s, %2$d not working</string>
     <string name="rp_search">Search routines</string>
     <!-- Link next to a closed group's name: opens the group -->
@@ -72,7 +72,8 @@
     <string name="rp_delete_body">It stops and is gone.</string>
     <string name="rp_recent_none">Nothing yet</string>
     <string name="rp_pick">pick</string>
-    <string name="rp_source_off_sub">Until it is on, the routine goes ahead as if this holds</string>
+    <string name="rp_source_off_sub">Until it does, the routine goes ahead as if this holds</string>
+    <string name="rp_source_follow">Follow</string>
     <string name="rp_gone_ref">No longer found</string>
     <string name="rp_values">Insert a value</string>
     <string name="rp_unknown_value">Not a value of this moment: %1$s</string>
@@ -86,7 +87,7 @@
     <string name="rp_days_weekdays">on weekdays</string>
     <string name="rp_days_weekend">at the weekend</string>
     <string name="rp_days_on">on %1$s</string>
-    <string name="rp_days_n_every">any day of the week</string>
+    <string name="rp_days_n_every">any day</string>
     <string name="rp_days_n_weekdays">Monday to Friday</string>
     <string name="rp_days_n_weekend">the weekend</string>
     <string name="rp_or">%1$s or %2$s</string>
@@ -99,8 +100,8 @@
     <string name="rp_p_provider_missing">It needs a plugin that is not installed</string>
     <string name="rp_missing_call">%1$s: %2$s</string>
     <string name="rp_p_spec_gone">Its plugin no longer has this part</string>
-    <string name="rp_p_param_missing">Pick %1$s</string>
-    <string name="rp_p_param_bad">%1$s is not right: pick again</string>
+    <string name="rp_p_param_missing">Missing: %1$s</string>
+    <string name="rp_p_param_bad">Not right: %1$s</string>
     <string name="rp_p_step_shape">This step does not go with what starts the routine</string>
     <string name="rp_p_no_steps">It has no step yet</string>
     <string name="rp_change_trigger">Choose another start</string>
@@ -114,11 +115,12 @@
     <string name="rp_no_accounts">No email accounts yet.</string>
     <string name="rp_none_how">Tap \"%1$s\" first.</string>
     <string name="rp_none_yet">Nothing to pick yet.</string>
-    <string name="rp_fix_pick">Pick</string>
+    <string name="rp_fix_pick">Choose</string>
+    <string name="rp_fix_enter">Enter</string>
     <string name="rp_fix_turn_on">Turn on</string>
     <string name="rp_fix_plugins">Plugins</string>
     <string name="rp_broken_note">Doesn\'t work. Fix it here; once fixed it works again if it is on.</string>
-    <string name="rp_unfinished_note">To finish it, pick what is marked below.</string>
+    <string name="rp_unfinished_note">Not finished yet</string>
     <string name="rp_access_note">Android gives this app no notification access, so this routine gets no notifications.</string>
     <string name="rp_access_row">Blocked: notification access is off</string>
     <string name="rp_access_ask_title">Allow notification access</string>
@@ -135,7 +137,7 @@
 
     <string name="rp_r_fired">Ran</string>
     <string name="rp_r_held">Waiting until %1$s</string>
-    <string name="rp_r_skipped">Skipped: it was not true that %1$s</string>
+    <string name="rp_r_skipped">Skipped: %1$s</string>
     <string name="rp_r_expired">Expired while waiting</string>
     <string name="rp_r_missed">Missed: the phone could not run it in time</string>
     <string name="rp_r_broken">Did not work</string>
@@ -226,4 +228,24 @@
     <string name="rp_pick_weekdays">Weekdays</string>
     <string name="rp_pick_weekend">Weekend</string>
     <string name="rp_otherwise_wait_plugin">Do it later, once all are met (while it still applies)</string>
+    <string name="rp_r_skipped_plain">Skipped: a condition was not met</string>
+    <string name="rp_r_cut_off">The app was stopped while the routine ran</string>
+    <string name="rp_s_cut_off">Not known whether it was done</string>
+    <string name="rp_r_failed_why">A step failed: %1$s</string>
+    <string name="rp_s_failed_why">Failed: %1$s</string>
+    <string name="rp_start_off_sub">Until it does, this routine does not start</string>
+    <string name="rp_start_not_in_build">%1$s is not in this version, so this routine does not start</string>
+    <string name="rp_allow_camera">Allow the camera</string>
+    <string name="rp_allow_camera_sub">Without it this step takes no photo</string>
+    <string name="rp_allow_notifications">Allow notifications</string>
+    <string name="rp_allow_notifications_sub">Without it this step shows nothing</string>
+    <string name="rp_allow_tasker">Allow Tasker tasks</string>
+    <string name="rp_allow_tasker_sub">Without it this step does not run the task</string>
+    <string name="rp_allow_location">Allow the location</string>
+    <string name="rp_allow_location_sub">Without it this step saves no waypoint</string>
+    <string name="rp_allow_location_open">Now allowed only while the app is open. From the watch it may save none, until you choose Allow all the time</string>
+    <string name="rp_open_plugin">Open %1$s</string>
+    <string name="rp_none_yet_plugin">Nothing to pick yet. Set it up in %1$s first.</string>
+    <string name="rp_a_place">a place</string>
+    <string name="rp_no_places_tap">No places yet. Tap to add one.</string>
 </resources>

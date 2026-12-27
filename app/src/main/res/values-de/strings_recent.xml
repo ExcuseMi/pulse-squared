@@ -159,4 +159,27 @@
  <string name="recent_why_a_time">eine Uhrzeit als HH:MM</string>
  <string name="recent_why_one_of">einer von %1$s</string>
  <string name="recent_why_range">%1$s bis %2$s</string>
+ <string name="recent_why_no_camera">die App darf die Kamera nicht verwenden</string>
+ <string name="recent_why_photo_not_saved">das Foto wurde nicht gespeichert</string>
+ <string name="recent_why_no_location">die App darf den Standort nicht verwenden</string>
+ <string name="recent_why_no_position">die Position ist nicht bekannt</string>
+ <string name="recent_why_notifications_off">die App darf keine Benachrichtigungen anzeigen</string>
+ <string name="recent_why_no_flashlight">dieses Telefon hat keine Taschenlampe</string>
+ <string name="recent_why_camera_busy">die Kamera wird gerade verwendet</string>
+ <string name="recent_why_camera_off">die Kamera ist auf diesem Telefon ausgeschaltet</string>
+ <string name="recent_why_nothing_playing">es läuft nichts</string>
+ <string name="recent_why_no_network">kein Netz</string>
+ <string name="recent_why_sign_in">die Anmeldung wurde abgelehnt</string>
+ <string name="recent_why_recipient">der Empfänger wurde nicht akzeptiert</string>
+ <string name="recent_why_server">der Server oder Dienst meldete einen Fehler</string>
+ <string name="recent_why_sent_unknown">nicht bekannt, ob es gesendet wurde</string>
+ <string name="recent_why_send_setup">das Senden ist nicht vollständig eingerichtet</string>
+ <string name="recent_why_no_sms">die App darf keine SMS senden</string>
+ <string name="recent_why_nothing_to_send">nichts zu senden</string>
+ <string name="recent_why_plugin_not_connected">das Plugin hat keine Verbindung</string>
+ <string name="recent_why_kept">eine andere Routine legt dies immer fest</string>
+ <string name="recent_why_plugin_off">das Plugin ist aus</string>
+ <string name="recent_why_no_answer">keine Antwort in der Zeit</string>
+ <string name="recent_why_setting_not_there">diese Uhr hat die Einstellung nicht</string>
+ <string name="recent_why_not_filled_in">nicht alles ist ausgefüllt</string>
 </resources>

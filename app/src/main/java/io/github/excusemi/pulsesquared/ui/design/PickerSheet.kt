@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -133,6 +134,8 @@ fun PickerList(
     afterGroups: (@Composable (query: String) -> Unit)? = null,
     /** False: no search field (a list with nothing in it). */
     searchable: Boolean = true,
+    /** The item to show when the list opens (a search result): its group is open and it is scrolled to. */
+    showFirst: String? = null,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val shown = Picker.search(items, query)
@@ -155,12 +158,12 @@ fun PickerList(
             // A list that starts open has no fold at all: everything in sight, nothing to tap first.
             val closable = !startOpen && Picker.closable(query, list.size, heading.isNotEmpty(), groups.size)
             // A group with a picked item starts open: what is picked is in sight.
-            var open by rememberSaveable(id) { mutableStateOf(startOpen || list.any { it.selected }) }
+            var open by rememberSaveable(id) { mutableStateOf(startOpen || list.any { it.selected || it.id == showFirst }) }
             Column(Modifier.testTag(tags.group + id), verticalArrangement = Arrangement.spacedBy(Space.row)) {
                 if (heading.isNotEmpty()) SectionLabel(heading, Modifier.padding(top = 4.dp), action = if (!closable) null else {
                     { LabelAction(if (open) stringResource(R.string.hide) else stringResource(R.string.when_show_count, list.size), { open = !open }) }
                 })
-                if (!closable || open) GroupCard(rows = list.map { item -> { PickerRow(item, tags) { onPick(item) } } })
+                if (!closable || open) GroupCard(rows = list.map { item -> { PickerRow(item, tags, if (item.id == showFirst) Modifier.shownAtOpen() else Modifier) { onPick(item) } } })
             }
         }
         afterGroups?.invoke(query)
@@ -169,9 +172,23 @@ fun PickerList(
     }
 }
 
+/** Scrolled into sight once, when it is first laid out. */
 @Composable
-private fun PickerRow(item: PickItem, tags: PickerTags, onClick: () -> Unit) {
-    Column(Modifier.testTag(tags.pick + item.id)) {
+private fun Modifier.shownAtOpen(): Modifier {
+    val view = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var done by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (done) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        view.bringIntoView()
+        done = true
+    }
+    return bringIntoViewRequester(view)
+}
+
+@Composable
+private fun PickerRow(item: PickItem, tags: PickerTags, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.testTag(tags.pick + item.id)) {
         // A line that says the name again ("Awake": awake) is left out.
         SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 4, icon = item.icon, onClick = onClick, trailing = when {
             item.trailing != null -> item.trailing

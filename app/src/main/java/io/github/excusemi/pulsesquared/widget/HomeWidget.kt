@@ -26,6 +26,8 @@ import io.github.excusemi.pulsesquared.ui.today.TodayOpen
 import io.github.excusemi.pulsesquared.utils.AppClock
 import io.github.excusemi.pulsesquared.watch.CurrentWatch
 import io.github.excusemi.pulsesquared.watch.WatchIds
+import io.github.excusemi.pulsesquared.watch.WatchModelAndroid
+import io.github.excusemi.pulsesquared.watch.WatchNames
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +40,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
- * The home screen widget: the shown watch's battery, last night's recovery and sleep, the latest heart rate, today's
+ * The home screen widget: the battery of the shown watch ([HomeWidgetWatch]), last night's recovery and sleep, the latest heart rate, today's
  * steps, all from what the app has stored. It reads nothing from the watch and has no timer: the app calls [poke] when something it shows may
  * have changed, and it is drawn again only when the picture differs. Not placed: [poke] ends at asking Android for the
  * placed ones.
@@ -53,13 +55,14 @@ object HomeWidget {
     private data class Drawn(val content: WidgetContent, val look: WidgetLook, val language: String, val hour24: Boolean, val ids: Set<Int>)
     private var drawn: Drawn? = null
 
-    /** At the app's start: draws once, then follows the shown watch, the battery, the theme and the readiness switch. */
+    /** At the app's start: draws once, then follows the opened watch, the battery, a picked model (its name), the theme and the readiness switch. */
     fun install(context: Context) {
         val app = context.applicationContext
         listener?.cancel()
         listener = scope.launch {
             refresh(app)
-            merge(OpenedWatch.address.drop(1), WatchBattery.byWatch.drop(1), AppTheme.choice.drop(1), InsightsSettings.changes.drop(1)).collect { refresh(app) }
+            merge(OpenedWatch.address.drop(1), WatchBattery.byWatch.drop(1), AppTheme.choice.drop(1), InsightsSettings.changes.drop(1),
+                WatchModelAndroid.changes.drop(1)).collect { refresh(app) }
         }
     }
 
@@ -97,7 +100,10 @@ object HomeWidget {
     internal fun draw(app: Context, force: Boolean = false, now: LocalDateTime = LocalDateTime.now()): Boolean {
         val ids = placed(app)
         if (ids.isEmpty()) { drawn = null; return false }
-        val (content, oldAt) = read(app, watch(app), now)
+        val paired = WatchNames.paired(app)
+        val watch = HomeWidgetWatch.chosen(app, paired)?.id ?: opened(app)
+        val (values, oldAt) = read(app, watch, now)
+        val content = values.copy(name = paired.takeIf { it.size > 1 }?.firstOrNull { it.id == watch }?.name)
         nextDay(app, oldAt)
         val words = AppLanguage.wrap(app)
         val phoneDark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -121,7 +127,7 @@ object HomeWidget {
     }
 
     /** The watch Today shows: the opened one, else the one the app would open, else the last one connected. */
-    internal fun watch(app: Context): String =
+    private fun opened(app: Context): String =
         (OpenedWatch.address.value ?: runCatching { OpenedWatch.startPick(OpenedWatch.last(), OpenedWatch.paired(), OpenedWatch.supported) }.getOrNull())
             ?.let(WatchIds::of) ?: CurrentWatch.keyOrLast(app)
 
@@ -162,6 +168,16 @@ object HomeWidget {
             nextDay(app, null)
             AppLog.log(LogSource.App, "Home screen widget: none placed any more")
         }
+    }
+
+    /** Whether the launcher takes a widget the app offers it ([pin]). */
+    fun canPin(context: Context): Boolean = runCatching { manager(context)?.isRequestPinAppWidgetSupported == true }.getOrDefault(false)
+
+    /** Asks the launcher to place one: it shows its own question. [square]: the one two cells wide. */
+    fun pin(context: Context, square: Boolean) {
+        val provider = if (square) HomeWidgetSquareProvider::class.java else HomeWidgetProvider::class.java
+        val asked = runCatching { manager(context)?.requestPinAppWidget(ComponentName(context, provider), null, null) == true }
+        AppLog.log(LogSource.App, "Home screen widget: adding the ${if (square) "square" else "narrow"} one ${if (asked.getOrDefault(false)) "asked" else "refused by the launcher"}")
     }
 
     /** Its entries in the launcher's widget list: one widget, offered in two sizes. */

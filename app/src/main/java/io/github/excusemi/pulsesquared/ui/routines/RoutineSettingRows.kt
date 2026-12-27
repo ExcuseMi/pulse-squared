@@ -190,6 +190,8 @@ fun SettingsPickerContent(
     onToggle: (String) -> Unit,
     onDone: (() -> Unit)?,
     onOwned: (String) -> Unit = {},
+    /** The setting looked for ([PickerList]'s showFirst). */
+    showFirst: String? = null,
 ) {
     val t = catalogStrings()
     val items = choices.map { c ->
@@ -218,7 +220,7 @@ fun SettingsPickerContent(
     }, footer = onDone?.let { done -> {
         // A new routine: made with the settings ticked; the button stays in sight under the list.
         SwButton(stringResource(R.string.nr_next), done, Modifier.fillMaxWidth().testTag(SETTINGS_DONE_TAG), kind = ButtonKind.FILLED, enabled = picked.isNotEmpty())
-    } })
+    } }, showFirst = showFirst)
 }
 
 /**
@@ -231,6 +233,7 @@ fun SettingsPickerContent(
 fun SettingsPickerSheet(
     choices: List<SettingChoice>, initial: List<String>, owned: Map<String, String>,
     onDone: (List<String>) -> Unit, onDismiss: () -> Unit, onAddCase: ((String) -> Unit)? = null, live: Boolean = false,
+    showFirst: String? = null,
 ) {
     var picked by remember { mutableStateOf(initial.filter { it !in owned }) }
     var asking by remember { mutableStateOf<String?>(null) }
@@ -239,12 +242,13 @@ fun SettingsPickerSheet(
             val next = if (id in picked) picked - id else picked + id
             if (!live) picked = next
             else if (next.isNotEmpty()) { picked = next; onDone(next) }
-        }, if (live) null else ({ onDone(picked) }), { asking = it })
+        }, if (live) null else ({ onDone(picked) }), { asking = it }, showFirst)
     }
     asking?.let { id ->
         val name = owned[id].orEmpty()
-        SwDialog(null, { asking = null }, confirm = stringResource(R.string.wr_add_case_to, name), onConfirm = { asking = null; onAddCase?.invoke(id) },
-            dismiss = stringResource(R.string.cancel), confirmEnabled = onAddCase != null) {
+        // Without a way to that routine from here, only said.
+        SwDialog(null, { asking = null }, confirm = if (onAddCase == null) stringResource(R.string.ok) else stringResource(R.string.wr_add_case_to, name),
+            onConfirm = { asking = null; onAddCase?.invoke(id) }, dismiss = if (onAddCase == null) null else stringResource(R.string.cancel)) {
             Text(stringResource(R.string.wr_owned_body, name), style = MaterialTheme.typography.bodyMedium)
         }
     }

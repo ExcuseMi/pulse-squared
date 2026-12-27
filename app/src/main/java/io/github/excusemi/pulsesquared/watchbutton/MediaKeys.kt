@@ -30,7 +30,7 @@ object MediaKeyRule {
      */
     fun whyNot(key: MediaKey, now: MediaNow): String? = when {
         key == MediaKey.PLAY_PAUSE || now.playing -> null
-        now.sessions == null || now.sessions == 0 -> "no media playing"
+        now.sessions == null || now.sessions == 0 -> io.github.excusemi.pulsesquared.log.StepReasons.NOTHING_PLAYING
         else -> null
     }
 }

@@ -55,7 +55,7 @@ class PluginProviders(
         provider(id, p.name, p.notifies, conditions, runCatching { calendars(id) }.getOrDefault(emptyList()), Origin.KOTLIN_PLUGIN, p.state,
             p.actions.mapNotNull(::action).distinctBy { it.id }.take(io.github.excusemi.pulsesquared.plugin.api.ActionSpec.MAX), triggers,
             content(p.content.mapNotNull { c -> content(c.slots, c.name) }, implicit = id.value in implicit()),
-            routines = io.github.excusemi.pulsesquared.routine.model.RoutineDecls(triggers = triggers.map { t -> routineTrigger(id, t) }))
+            routines = io.github.excusemi.pulsesquared.routine.model.RoutineDecls(triggers = triggers.map { t -> routineTrigger(id, t, p.name) }))
     }
 
     private fun provider(
@@ -108,12 +108,14 @@ class PluginProviders(
             SourceFieldType.SWITCH -> FieldType.SWITCH
             SourceFieldType.CHOICE -> FieldType.CHOICE
             else -> FieldType.TEXT
-        }, f.default, f.description.ifBlank { null }, f.choices.map { it to it })
+        }, f.default, f.description.ifBlank { null }, f.choices.map { it to it }, required = f.required)
 
         /** A Kotlin plugin's trigger (old shape) as a routine trigger: an event, its fields as text values. */
-        fun routineTrigger(id: ProviderId, t: io.github.excusemi.pulsesquared.providers.core.TriggerSpec) = io.github.excusemi.pulsesquared.routine.model.TriggerDef(
+        fun routineTrigger(id: ProviderId, t: io.github.excusemi.pulsesquared.providers.core.TriggerSpec, from: String? = null) = io.github.excusemi.pulsesquared.routine.model.TriggerDef(
             t.key(id), t.name, t.name, io.github.excusemi.pulsesquared.routine.model.Group.MESSAGES, io.github.excusemi.pulsesquared.routine.model.Shape.EVENT,
             values = t.fields.map { io.github.excusemi.pulsesquared.routine.model.ValueSpec(it, it) },
+            // Home Assistant and Tasker name their fields only when they fire: any {name} may be filled.
+            openValues = t.fields.isEmpty(), from = from,
         )
 
         /** Declared content (slot kinds a plugin may fill) and, for a plugin that set the face before, the implicit face and item. */

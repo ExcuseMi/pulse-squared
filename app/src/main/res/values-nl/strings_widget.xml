@@ -9,4 +9,28 @@
     <string name="widget_heart_at">om %1$s</string>
     <!-- recovery_status_3 on two lines, where one cell is too narrow for it on one. -->
     <string name="widget_recovery_3_lines">Vermin-\nderd</string>
+    <!-- App settings > Home screen widget: how to add it, what it shows, which watch. -->
+    <string name="homewidget_title">Widget op je startscherm</string>
+    <string name="homewidget_row_sub">Waarden van je horloge op het startscherm van je telefoon</string>
+    <string name="homewidget_add">Zet op je startscherm</string>
+    <!-- The two sizes the launcher offers, in cells: wide × high. -->
+    <string name="homewidget_narrow">Smal, 1 × 2</string>
+    <string name="homewidget_square">Vierkant, 2 × 2</string>
+    <string name="homewidget_how">Zo voeg je hem toe</string>
+    <string name="homewidget_step1">Houd een lege plek op het startscherm ingedrukt.</string>
+    <string name="homewidget_step2">Tik op Widgets en zoek %1$s.</string>
+    <string name="homewidget_step3">Sleep een van de twee formaten naar het startscherm.</string>
+    <string name="homewidget_step4">Houd de widget ingedrukt om de grootte te wijzigen.</string>
+    <string name="homewidget_shows">Wat je ziet</string>
+    <string name="homewidget_values">De batterij van het horloge, herstel en slaap van vannacht, de laatste hartslag en de stappen van vandaag.</string>
+    <string name="homewidget_low">Een heel lage widget laat de hartslag weg.</string>
+    <string name="homewidget_none">Is er geen waarde van vandaag of vannacht, dan staat er --.</string>
+    <string name="homewidget_old">Een grijze hartslag is meer dan een half uur oud.</string>
+    <string name="homewidget_tap">Tik op de widget om Vandaag te openen.</string>
+    <string name="homewidget_stored">Je ziet wat de app het laatst heeft gelezen. De widget leest het horloge nooit zelf.</string>
+    <string name="homewidget_watch">Welk horloge</string>
+    <string name="homewidget_watch_open">Het horloge dat in de app open is</string>
+    <string name="homewidget_watch_note">Voor elke widget die je hebt geplaatst. Met meer dan één horloge staat ook de naam van het horloge erop.</string>
+    <!-- Under the link to Watch widgets, the watch's own. -->
+    <string name="homewidget_link_watch">De widgets op het horloge zelf</string>
 </resources>

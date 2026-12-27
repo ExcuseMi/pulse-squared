@@ -110,6 +110,8 @@ enum class RunEnd(val code: String) {
     BROKEN("broken"),
     /** It ran, and a step failed. */
     FAILED_STEP("failed_step"),
+    /** The app was stopped while its steps ran: not run again, what they did after that is not known. */
+    CUT_OFF("cut_off"),
     /** More than [RoutineEngine.PER_MINUTE] runs a minute. */
     RATE("rate"),
     /** A chain of reactions too deep. */

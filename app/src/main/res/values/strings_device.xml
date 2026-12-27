@@ -47,6 +47,7 @@
     <string name="device_repair_removed_text">A watch paired again gets a new address. As the same watch it keeps the removed watch\'s history.</string>
     <string name="device_same_watch">Same watch</string>
     <string name="device_new_watch">New watch</string>
+    <string name="device_already">This watch is already in the app: %1$s</string>
     <string name="device_repair_which_title">Which watch is this?</string>
     <string name="device_repair_which_text">A watch paired again gets a new address. Pick the watch it was to keep its history.</string>
     <string name="device_repair_removed">Removed %1$s</string>

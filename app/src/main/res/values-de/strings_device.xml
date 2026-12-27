@@ -47,6 +47,7 @@
  <string name="device_repair_removed_text">Eine erneut gekoppelte Uhr erhält eine neue Adresse. Als dieselbe Uhr behält sie den Verlauf der entfernten Uhr.</string>
  <string name="device_same_watch">Dieselbe Uhr</string>
  <string name="device_new_watch">Neue Uhr</string>
+ <string name="device_already">Diese Uhr ist schon in der App: %1$s</string>
  <string name="device_repair_which_title">Welche Uhr ist das?</string>
  <string name="device_repair_which_text">Eine erneut gekoppelte Uhr erhält eine neue Adresse. Wähle die Uhr aus, die es war, um ihren Verlauf zu behalten.</string>
  <string name="device_repair_removed">Entfernt %1$s</string>

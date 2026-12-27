@@ -48,7 +48,8 @@ data class Problem(val part: Part, val kind: ProblemKind, val param: String? = n
 }
 
 /**
- * Whether a routine works. [Degraded]: some references of a multi param are gone; it runs for the rest. [Waiting]: a
+ * Whether a routine works. [Degraded]: some references of a multi param are gone, or a step still needs a value while
+ * another step is whole ([RoutineHealth.missing]); it runs for the rest. [Waiting]: a
  * kind of its references is not ready yet ([RefResolver.ready], the calendars at app start); it runs as [Ok] and is
  * checked again once that kind is there.
  */
@@ -64,6 +65,9 @@ sealed interface Health {
 
     /** Never complete yet: only a required value not filled in, or no step yet (as an idea or a new routine starts). */
     val unfinished: Boolean get() = broken && problems.all { it.kind == ProblemKind.PARAM_MISSING || it.kind == ProblemKind.NO_STEPS }
+
+    /** It runs, but a step or a setting of it is left out: a value there is still to be filled in. */
+    val leavesOut: Boolean get() = this is Degraded && problems.any { it.kind == ProblemKind.PARAM_MISSING }
 }
 
 /** Finds the things references point at. The app has one per kind; tests give their own. */
@@ -97,10 +101,16 @@ object RoutineHealth {
     /** The kind of a [Problem.ref] that is a value a step's text names. */
     const val VALUE = "value"
 
+    /** Whether [call] leaves a required one of [specs] empty: such a step can do nothing and is left out of a run. */
+    fun missing(call: Call, specs: List<ParamSpec>): Boolean = specs.any { it.required && Params.empty(it.type, call.arg(it.id) ?: it.default) }
+
     fun of(r: Routine, catalog: RoutineCatalog, refs: RefResolver): Health {
         val broken = mutableListOf<Problem>()
         val degraded = mutableListOf<Problem>()
         var waiting = false
+        // A step with nothing filled in holds back no other: broken only when no step is left to run.
+        val leftOut = r.steps.filter { s -> catalog.step(s.call.key)?.let { missing(s.call, it.params) } == true }.map { it.id }
+        val runs = leftOut.size < r.steps.size
         fun presence(part: Part, key: String): Boolean = when (catalog.providerState(key)) {
             ProviderPresence.OFF -> { broken += Problem(part, ProblemKind.PROVIDER_OFF); false }
             ProviderPresence.MISSING -> { broken += Problem(part, ProblemKind.PROVIDER_MISSING); false }
@@ -109,8 +119,10 @@ object RoutineHealth {
         fun params(part: Part, specs: List<ParamSpec>, call: Call) {
             for (p in specs) {
                 val a = call.arg(p.id) ?: p.default
-                if (a == null || a.texts.all { it.isBlank() }) {
-                    if (p.required) broken += Problem(part, ProblemKind.PARAM_MISSING, p.id)
+                if (a == null || Params.empty(p.type, a)) {
+                    // The choice before it is what is missing.
+                    if (Params.waits(call, p, specs)) continue
+                    if (p.required) (if (part is Part.Step && runs) degraded else broken) += Problem(part, ProblemKind.PARAM_MISSING, p.id)
                     continue
                 }
                 if (!Params.valid(p.type, a)) { broken += Problem(part, ProblemKind.PARAM_BAD, p.id); continue }
@@ -144,9 +156,13 @@ object RoutineHealth {
             if (d.needs != null && trigger != null && trigger.shape != d.needs) broken += Problem(part, ProblemKind.STEP_SHAPE)
             params(part, d.params, s.call)
             // A text naming a value this trigger does not give: that part stays empty on the watch.
-            if (trigger != null) d.params.filter { (it.type as? ParamType.Text)?.placeholders == true }.forEach { p ->
+            if (trigger != null && !trigger.openValues) d.params.filter { (it.type as? ParamType.Text)?.placeholders == true }.forEach { p ->
                 val text = (s.call.arg(p.id) as? Arg.Scalar)?.v ?: return@forEach
-                io.github.excusemi.pulsesquared.routine.engine.RoutineText.unknown(text, trigger.values).forEach { v ->
+                io.github.excusemi.pulsesquared.routine.engine.RoutineText.unknown(text, trigger.values, app = s.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.SEND).filterNot { v ->
+                    // A web link's body: its {text} is the message, not a value of the start.
+                    s.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.SEND && p.id == io.github.excusemi.pulsesquared.messages.MessageStep.BODY &&
+                        v in io.github.excusemi.pulsesquared.routine.engine.RoutineText.BODY_KEEP
+                }.forEach { v ->
                     degraded += Problem(part, ProblemKind.VALUE_GONE, p.id, Ref(VALUE, v, v))
                 }
             }

@@ -30,14 +30,14 @@
  <string name="wr_pick_title">Welche Einstellungen festlegen?</string>
  <string name="wr_often">Oft gemeinsam festgelegt: %1$s</string>
  <string name="wr_owned">Festgelegt von %1$s</string>
- <string name="wr_add_case_to">Fall zu %1$s hinzufügen</string>
- <string name="wr_owned_body">%1$s legt dies bereits fest. Pro Einstellung ist nur eine Routine möglich: Füge stattdessen dort einen Fall hinzu.</string>
+ <string name="wr_add_case_to">Regel zu %1$s hinzufügen</string>
+ <string name="wr_owned_body">%1$s legt dies bereits fest. Pro Einstellung ist nur eine Routine möglich: Füge stattdessen dort eine Regel hinzu.</string>
  <string name="wr_while_join">%1$s (%2$s)</string>
  <string name="wr_otherwise_join">andernfalls %1$s</string>
  <string name="wr_otherwise_left">andernfalls unverändert lassen</string>
  <plurals name="wr_more_cases">
- <item quantity="one">1 weiterer Fall</item>
- <item quantity="other">%1$d weitere Fälle</item>
+ <item quantity="one">1 weitere Regel</item>
+ <item quantity="other">%1$d weitere Regeln</item>
  </plurals>
  <string name="wr_word_light">Licht</string>
  <string name="wr_on">ein</string>
@@ -65,4 +65,5 @@
  <string name="wr_rule_empty">Noch keine Bedingung: Diese Regel bewirkt noch nichts</string>
  <string name="wr_rule_remove_ask">Diese Regel entfernen?</string>
  <string name="wr_rule_remove_body">Die zugehörigen Bedingungen und Werte werden ebenfalls entfernt.</string>
+ <string name="wr_clash_row">Bleibt aus: %1$s regelt %2$s schon</string>
 </resources>

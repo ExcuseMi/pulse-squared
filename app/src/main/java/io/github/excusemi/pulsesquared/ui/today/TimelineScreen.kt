@@ -116,7 +116,7 @@ fun TimelineScreen(onBack: () -> Unit, onOpenNight: (String) -> Unit, onOpenWork
     val groups = timelineGroups(hi)
     val on = remember(chosen, groups) { chosen.intersect(groups.toSet()) }
     val own = timelineOwn(on, tick = 0)
-    val reads by H5600Session.storedCount.collectAsState()
+    val reads by H5600Session.shownCount.collectAsState()
     var count by rememberSaveable { mutableIntStateOf(TimelineModel.PAGE_DAYS) }
     val data = remember(hi.nights, hi.days, hi.hrRanges, wo.workouts, own) {
         TimelineData(hi.nights, wo.workouts, hi.days, heartDays = hi.hrRanges.keys, mornings = own.mornings, events = own.events)

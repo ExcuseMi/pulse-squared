@@ -52,11 +52,9 @@ class WatchSettingsTimeScreenshotTest : ScreenshotTest() {
     @androidx.compose.runtime.Composable private fun Gbx() =
         WatchSettingsContent(gbx, null, time = time, functions = {}, worldTime = "London, New York", hasWorldTime = true, almanac = AlmanacRow.PHONE_OR_TIDE, almanacUi = AlmanacUi(phone))
 
-    @Test fun dwLight() = snap("watch_settings_time_dw", false, before = toGroup) { Dw() }
-    @Test fun dwDark() = snap("watch_settings_time_dw", true, before = toGroup) { Dw() }
+    @Test fun dwLightAndDark() = snapBoth("watch_settings_time_dw", before = toGroup) { Dw() }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dwDutch() = snap("watch_settings_time_dw_nl_360", false, before = toGroup) { Dw() }
-    @Test fun gbxLight() = snap("watch_settings_time_gbx", false, before = toGroup) { Gbx() }
-    @Test fun gbxDark() = snap("watch_settings_time_gbx", true, before = toGroup) { Gbx() }
+    @Test fun gbxLightAndDark() = snapBoth("watch_settings_time_gbx", before = toGroup) { Gbx() }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun gbxDutch() = snap("watch_settings_time_gbx_nl_360", false, before = toGroup) { Gbx() }
 
     // The place for sunrise and sunset: what is used and when it reached the watch. Made-up places, a fixed time of today.

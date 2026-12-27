@@ -50,8 +50,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
+/** Open for the tests only (TestGShockApplication). */
 @HiltAndroidApp
-class GShockApplication : Application() {
+open class GShockApplication : Application() {
     private lateinit var eventHandler: MainEventHandler
 
     // Lazy: a process started before the first unlock after a restart (the wake-up alarm, direct boot) must not build
@@ -253,6 +254,11 @@ class GShockApplication : Application() {
         // Before anything asks which watch is connected: each watch's stable id, kept across a pairing again.
         WatchIds.identity =
             WatchIdentity(AppStores.LocalKeyValueStore(applicationContext))
+        // The confirmed blocks of each read are kept, under its watch's id, until it is in the history. A read nobody
+        // took goes from there into what the screens show ([RecoveredDay]), without an event: the next read still says how
+        // many steps are new since the last one.
+        runCatching { io.github.excusemi.pulsesquared.history.LifeLogKeep.install(this) { data, watch -> H5600Session.onStored?.invoke(data, watch) } }
+            .onFailure { Timber.w(it, "LifeLog blocks are not kept outside memory") }
         // An event without its watch named: the watch the running work is for (every background path runs as its
         // watch's work); else a person's tap on a screen, the watch the screens show while it is connected.
         Events.currentWatch = {
@@ -390,6 +396,8 @@ class GShockApplication : Application() {
         CoroutineScope(Dispatchers.IO).launch { runCatching { io.github.excusemi.pulsesquared.providers.core.FactUse.logGone(this@GShockApplication) } }
         actionRunner.setupActionSubscriptions()
         sessionEventBridge.setupEventBridge()
+        // The health reads the last process did not store, now that everything that follows a stored read is there.
+        runCatching { io.github.excusemi.pulsesquared.history.LifeLogKeep.shared?.start() }.onFailure { Timber.w(it, "Kept LifeLog reads not stored") }
         // The same start with or without a screen (a reboot, a killed app: the companion device service starts us).
         io.github.excusemi.pulsesquared.log.AppLog.log(
             LogSource.App,

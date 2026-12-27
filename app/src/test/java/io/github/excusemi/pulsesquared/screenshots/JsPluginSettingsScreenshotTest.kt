@@ -61,8 +61,7 @@ class JsPluginSettingsScreenshotTest : ScreenshotTest() {
     )
     private fun toPicker() { composeRule.onAllNodesWithTag("setting:main=link:l1")[0].performScrollTo() }
 
-    @Test fun calendarsLight() = snap("js_plugin_settings_calendars", dark = false, ::toPicker) { JsPluginPreview(calendarView, shared) }
-    @Test fun calendarsDark() = snap("js_plugin_settings_calendars", dark = true, ::toPicker) { JsPluginPreview(calendarView, shared) }
+    @Test fun calendars() = snapBoth("js_plugin_settings_calendars", ::toPicker) { JsPluginPreview(calendarView, shared) }
     @Test fun calendarsNoneSharedLight() = snap("js_plugin_settings_calendars_none", dark = false, { composeRule.onAllNodesWithTag("setting:main-empty")[0].performScrollTo() }) {
         JsPluginPreview(calendarView.copy(values = mapOf("only" to emptyList<String>(), "main" to "")))
     }
@@ -79,8 +78,7 @@ class JsPluginSettingsScreenshotTest : ScreenshotTest() {
 
     private fun scrolled() { composeRule.onAllNodesWithTag("setting:city")[0].performScrollTo() }
 
-    @Test fun light() = snap("js_plugin_settings", dark = false, ::scrolled) { JsPluginPreview(view) }
-    @Test fun dark() = snap("js_plugin_settings", dark = true, ::scrolled) { JsPluginPreview(view) }
+    @Test fun lightAndDark() = snapBoth("js_plugin_settings", ::scrolled) { JsPluginPreview(view) }
 
     @Test fun onlyTheBooleanIsASwitchAChoiceShowsItsValues() {
         composeRule.setContent { JsPluginPreview(view) }

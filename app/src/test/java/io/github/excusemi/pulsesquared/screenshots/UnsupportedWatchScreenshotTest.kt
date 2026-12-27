@@ -43,11 +43,9 @@ class UnsupportedWatchScreenshotTest : ScreenshotTest() {
     @Test fun refusedLight() = refusal("devices_pairing_refused", false)
     @Test fun refusedDark() = refusal("devices_pairing_refused", true)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun refusedNl360() = refusal("devices_pairing_refused_nl_360", false)
-    @Test fun optionsLight() = snap("devices_unsupported_options", false) { DeviceOptions(gmw, {}, {}, {}) }
-    @Test fun optionsDark() = snap("devices_unsupported_options", true) { DeviceOptions(gmw, {}, {}, {}) }
+    @Test fun optionsLightAndDark() = snapBoth("devices_unsupported_options") { DeviceOptions(gmw, {}, {}, {}) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun optionsNl360() = snap("devices_unsupported_options_nl_360", false) { DeviceOptions(gmw, {}, {}, {}) }
-    @Test fun aboutLight() = snap("about_watches", false) { WatchesGroup() }
-    @Test fun aboutDark() = snap("about_watches", true) { WatchesGroup() }
+    @Test fun about() = snapBoth("about_watches") { WatchesGroup() }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun aboutNl360() = snap("about_watches_nl_360", false) { WatchesGroup() }
 
     /** The unsupported card says so and opens its options, never its screens; the supported card opens. */

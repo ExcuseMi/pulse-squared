@@ -128,6 +128,12 @@ messages, new email, messages from a plugin; plugins can add their own.
 
 ## Messages and notifications
 - Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
+- A notification an app posts again under the same id (its next reminder, a chat's next message) alerts again as a new one
+  when its text or its time is new, and replaces the old one on the watch. It stays silent when the app asks for one
+  alert only and it had one, when nothing changed (also after a restart of the phone), for progress bars, types without
+  sound and vibration, your own reply in a chat, and when it comes too soon: within 8 seconds (only its time new: 30, for
+  all of that app; only numbers changed: 90), or, outside chats, after 3 more alerts in 10 minutes. A new message that
+  comes too soon still goes through the routine's Send a message and Home Assistant steps, at most 6 a minute.
 - Phone calls: a routine that starts on "Incoming call", from everyone or from chosen people (names, or words in the name
   or number). A ringing call buzzes once and leaves the watch when it is answered, declined or over. With Android's
   permission (asked on the routine's page) the app hears from the phone that it rings, and shows the contact's name, else

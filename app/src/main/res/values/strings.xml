@@ -223,7 +223,7 @@
     <string name="catalog_set_night_start_title">Night starts</string>
     <string name="catalog_set_night_start_subtitle">The watch starts looking for sleep</string>
     <string name="catalog_set_night_end_title">Night ends</string>
-    <string name="catalog_set_night_end_subtitle">The watch stops looking for sleep</string>
+    <string name="catalog_set_night_end_subtitle">A night can run on past this time</string>
     <string name="catalog_sec_health_steps_title">Steps</string>
     <string name="catalog_set_step_goal_title">Step goal</string>
     <string name="catalog_set_step_goal_subtitle">Steps a day</string>

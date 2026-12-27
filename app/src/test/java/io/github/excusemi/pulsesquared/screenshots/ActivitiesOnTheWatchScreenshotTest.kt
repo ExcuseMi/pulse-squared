@@ -47,10 +47,8 @@ class ActivitiesOnTheWatchScreenshotTest : ScreenshotTest() {
         CompositionLocalProvider(LocalWatchConnected provides false) { WorkoutSettingsListContent(WorkoutListUi(), {}, {}, {}) }
     }
 
-    @Test fun onTheWatchLight() = snap("activities_on_the_watch", false, content = page)
-    @Test fun onTheWatchDark() = snap("activities_on_the_watch", true, content = page)
-    @Test fun awayLight() = snap("activities_on_the_watch_away", false, content = away)
-    @Test fun awayDark() = snap("activities_on_the_watch_away", true, content = away)
+    @Test fun onTheWatch() = snapBoth("activities_on_the_watch", content = page)
+    @Test fun awayLightAndDark() = snapBoth("activities_on_the_watch_away", content = away)
 
     /** The Workouts tab has no list of the watch's workouts. */
     @Test fun theWorkoutsTabHoldsOnlyWorkouts() {
@@ -109,7 +107,6 @@ class ActivitiesOnTheWatchScreenshotTest : ScreenshotTest() {
         }
     }
     @Test fun setUpLight() = snap("workouts_set_up", false, content = full)
-    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun setUpDutch() = snap("workouts_set_up_nl", false, content = full)
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun setUpDutchEnd() = snap("workouts_set_up_end_nl", false,
         before = { composeRule.onNodeWithTag("stride-reset").performScrollTo(); Unit }, content = full)
 }

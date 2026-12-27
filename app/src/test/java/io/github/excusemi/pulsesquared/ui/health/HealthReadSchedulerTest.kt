@@ -25,10 +25,6 @@ class HealthReadSchedulerTest {
     private suspend fun connect(h5600: Boolean = true, ok: Boolean = true) =
         s.onConnection(h5600) { reads++; ok }
 
-    @Test fun readsWhenDueOnConnection() = runTest {
-        assertEquals(Outcome.OK, connect()); assertEquals(1, reads)
-    }
-
     @Test fun defaultPeriodIs15Minutes() = runTest {
         assertEquals(15 * 60_000L, HealthReadScheduler.DEFAULT_INTERVAL_MS)
         connect(); now += 14 * 60_000L

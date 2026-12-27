@@ -66,6 +66,7 @@
     <string name="recent_notification_weekend">%1$s: quiet for the weekend</string>
     <string name="recent_notification_skipped">Notification from %1$s skipped (%2$s)</string>
     <string name="recent_notification_waits">Notification from %1$s waits for the watch</string>
+    <string name="recent_notification_updated">Notification from %1$s updated on the watch without a buzz</string>
     <string name="recent_off">Off</string>
     <string name="recent_on">On</string>
     <string name="recent_read">Synced: %1$s</string>

@@ -93,7 +93,7 @@ class HistoryViewModel @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.IO) {
             // Read again when a sync brought more of it. Only the day asked for now is shown, never one tapped past.
-            combine(key, asked, io.github.excusemi.pulsesquared.ui.health.H5600Session.storedCount) { k, d, _ -> k to d }.collectLatest { (k, d) ->
+            combine(key, asked, io.github.excusemi.pulsesquared.ui.health.H5600Session.shownCount) { k, d, _ -> k to d }.collectLatest { (k, d) ->
                 if (d == null) return@collectLatest
                 val day = storedDay(k, d)
                 _ui.update { if (asked.value == d && key.value == k) it.copy(past = day) else it }

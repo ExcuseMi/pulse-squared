@@ -112,7 +112,7 @@ internal fun dayMoments(history: HistoryViewModel, hi: HistoryUi, workouts: List
     val today: LocalDate = clock.toLocalDate()
     val tick = timelineTick(clock)
     val own = timelineOwn(on, tick)
-    val reads by H5600Session.storedCount.collectAsState()
+    val reads by H5600Session.shownCount.collectAsState()
     // Of the stored rows only: a read that brings more of today is counted, or is a new row.
     val now by produceState(TimelineStored(), today, reads, hi.days, hi.recentHours) { value = history.timelineStored(today, today) }
     val stored = past?.timeline ?: now

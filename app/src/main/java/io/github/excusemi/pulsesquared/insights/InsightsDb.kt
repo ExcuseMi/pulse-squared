@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import io.github.excusemi.pulsesquared.history.NightRow
 import java.time.DayOfWeek
 import kotlinx.coroutines.flow.Flow
 
@@ -35,6 +36,13 @@ data class ReadinessRow(
         if (score == null) ReadinessResult.NotEnough(asleepMin, nights ?: 0, needed ?: Readiness.MIN_NIGHTS)
         else ReadinessResult.Score(score, asleepMin, usualMin ?: asleepMin, hrDelta, hrSource?.let { runCatching { HrSource.valueOf(it) }.getOrNull() },
             awakeMin, drag?.let { runCatching { Drag.valueOf(it) }.getOrNull() })
+
+    /**
+     * [result] of a row made from the watch's [night]; null when it was made from the phone's sleep, as versions up to
+     * 0.1.508 did without a night: another time asleep, and never a heart rate of the night.
+     */
+    fun resultFor(night: NightRow): ReadinessResult? =
+        result().takeIf { it !is ReadinessResult.Score || it.hrSource == HrSource.NIGHT || it.asleepMin == night.totalMin }
 
     companion object {
         /** The row of [r] for [date]; null for no night. */
@@ -88,6 +96,7 @@ interface InsightsDao {
     @Query("SELECT * FROM readiness WHERE date = :date") fun watchReadiness(date: String): Flow<ReadinessRow?>
     @Query("SELECT * FROM readiness ORDER BY date") fun allReadiness(): List<ReadinessRow>
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun putReadiness(row: ReadinessRow)
+    @Query("DELETE FROM readiness WHERE date = :date") fun deleteReadiness(date: String)
 
     @Query("SELECT * FROM week WHERE monday = :monday") fun week(monday: String): WeekRow?
     @Query("SELECT * FROM week WHERE monday = :monday") fun watchWeek(monday: String): Flow<WeekRow?>

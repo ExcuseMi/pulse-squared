@@ -104,7 +104,7 @@ class TodayModelTest {
         assertNull(TodayModel.problem("12:30:05 OK"))
         assertNull(TodayModel.problem(null))
         assertEquals(
-            "The watch did not send its data this time. It is read again at the next connection.",
+            "The watch did not send all its data this time. The rest comes with the next sync.",
             TodayModel.problem("12:30:05 OK", readFailed = true),
         )
     }

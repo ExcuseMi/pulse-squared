@@ -56,8 +56,7 @@ class H5600SmallSettingsScreenshotTest : ScreenshotTest() {
 
     private val about = @Composable { SwFrame { H5600FirmwareRow(H5600Version.Version(18, 9, 4)) } }
 
-    @Test fun alarmsTimerLight() = snap("h5600_alarms_timer", false, content = alarms)
-    @Test fun alarmsTimerDark() = snap("h5600_alarms_timer", true, content = alarms)
+    @Test fun alarmsTimer() = snapBoth("h5600_alarms_timer", content = alarms)
     @Test @Config(qualifiers = "+nl") fun alarmsTimerDutch() = snap("h5600_alarms_timer_nl", false, content = alarms)
     /** The Timer page with its quick start times, and the Watch tab's Timer row, at 360 dp in Dutch. */
     @Test @Config(qualifiers = "nl-w360dp-h800dp-420dpi") fun timerPageDutch360() = snap("fixtimer_timer_page_360", false) {
@@ -69,20 +68,16 @@ class H5600SmallSettingsScreenshotTest : ScreenshotTest() {
             io.github.excusemi.pulsesquared.ui.device.DeviceLinks(), timer = io.github.excusemi.pulsesquared.ui.device.TimerLink(600))
     }
 
-    @Test fun healthLight() = snap("h5600_health_running_breathing", false, before = { scrollToEnd() }, content = health)
-    @Test fun healthDark() = snap("h5600_health_running_breathing", true, before = { scrollToEnd() }, content = health)
+    @Test fun healthLightAndDark() = snapBoth("h5600_health_running_breathing", before = { scrollToEnd() }, content = health)
     @Test @Config(qualifiers = "+nl") fun healthDutch() = snap("h5600_health_running_breathing_nl", false, before = { scrollToEnd() }, content = health)
 
-    @Test fun watchAlmanacLight() = snap("h5600_watch_almanac", false, content = watch)
-    @Test fun watchAlmanacDark() = snap("h5600_watch_almanac", true, content = watch)
+    @Test fun watchAlmanac() = snapBoth("h5600_watch_almanac", content = watch)
     @Test @Config(qualifiers = "+nl") fun watchAlmanacDutch() = snap("h5600_watch_almanac_nl", false, content = watch)
 
-    @Test fun strideLight() = snap("h5600_workouts_stride", false, before = toStride, content = workouts)
-    @Test fun strideDark() = snap("h5600_workouts_stride", true, before = toStride, content = workouts)
+    @Test fun stride() = snapBoth("h5600_workouts_stride", before = toStride, content = workouts)
     @Test @Config(qualifiers = "+nl") fun strideDutch() = snap("h5600_workouts_stride_nl", false, before = toStride, content = workouts)
 
-    @Test fun aboutLight() = snap("h5600_about_firmware", false, content = about)
-    @Test fun aboutDark() = snap("h5600_about_firmware", true, content = about)
+    @Test fun aboutLightAndDark() = snapBoth("h5600_about_firmware", content = about)
     @Test @Config(qualifiers = "+nl") fun aboutDutch() = snap("h5600_about_firmware_nl", false, content = about)
 
     /** The last sections of Profile and goals: the running goal and the breathing exercise. */

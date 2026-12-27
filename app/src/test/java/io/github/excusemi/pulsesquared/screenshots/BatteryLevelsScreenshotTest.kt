@@ -74,16 +74,12 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
         composeRule.waitForIdle()
     }
 
-    @Test fun dischargeLight() = snap("battery_discharge", false) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
-    @Test fun dischargeDark() = snap("battery_discharge", true) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
+    @Test fun dischargeLightAndDark() = snapBoth("battery_discharge") { BatteryContent(discharge, zone = ZoneOffset.UTC) }
     @Test fun lightKeptLight() = snap("battery_kept_by_light", false) { BatteryContent(light, zone = ZoneOffset.UTC) }
-    @Test fun twoBarsLight() = snap("battery_two_bars", false) { BatteryContent(twoBars, zone = ZoneOffset.UTC) }
-    @Test fun twoBarsDark() = snap("battery_two_bars", true) { BatteryContent(twoBars, zone = ZoneOffset.UTC) }
+    @Test fun twoBarsLightAndDark() = snapBoth("battery_two_bars") { BatteryContent(twoBars, zone = ZoneOffset.UTC) }
     @Test fun oneBarLight() = snap("battery_one_bar", false) { BatteryContent(oneBar, zone = ZoneOffset.UTC) }
-    @Test fun chargedLight() = snap("battery_charged_week", false) { BatteryContent(charged, zone = ZoneOffset.UTC) }
-    @Test fun chargedDark() = snap("battery_charged_week", true) { BatteryContent(charged, zone = ZoneOffset.UTC) }
-    @Test fun ninetyDaysLight() = snap("battery_levels_90", false, before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC) }
-    @Test fun ninetyDaysDark() = snap("battery_levels_90", true, before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test fun chargedLightAndDark() = snapBoth("battery_charged_week") { BatteryContent(charged, zone = ZoneOffset.UTC) }
+    @Test fun ninetyDays() = snapBoth("battery_levels_90", before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC) }
     @Test fun yearLight() = snap("battery_levels_365", false, before = chip(365)) { BatteryContent(page, zone = ZoneOffset.UTC) }
     @Test @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun dischargeGermanLargeText() =
         snap("battery_discharge_de_360_font130", false) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
@@ -147,17 +143,12 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
         ), io.github.excusemi.pulsesquared.ui.devices.DevicesActions())
     }
 
-    @Test @Config(qualifiers = "+nl") fun watchCardDutch() = snap("battery_icon_watch_card_nl", false, content = watchCard())
-    @Test @Config(qualifiers = "+nl") fun watchCardDutchDark() = snap("battery_icon_watch_card_nl", true, content = watchCard())
-    @Test @Config(qualifiers = "+nl") fun watchesListDutch() = snap("battery_icon_watches_nl", false, content = watchesList())
-    @Test @Config(qualifiers = "+nl") fun watchesListDutchDark() = snap("battery_icon_watches_nl", true, content = watchesList())
+    @Test @Config(qualifiers = "+nl") fun watchCardDutch() = snapBoth("battery_icon_watch_card_nl", content = watchCard())
+    @Test @Config(qualifiers = "+nl") fun watchesListDutch() = snapBoth("battery_icon_watches_nl", content = watchesList())
 
-    @Test fun glyphsLight() = snap("battery_glyphs", false, content = glyphs())
-    @Test fun glyphsDark() = snap("battery_glyphs", true, content = glyphs())
-    @Test @Config(qualifiers = "+nl") fun pageDutchDark() = snap("battery_levels_page_nl", true) { BatteryContent(page, zone = ZoneOffset.UTC) }
-    @Test @Config(qualifiers = "+nl") fun chipDutchDark() = snap("battery_levels_chip_nl", true, content = chips())
+    @Test fun glyphsLightAndDark() = snapBoth("battery_glyphs", content = glyphs())
     @Test fun pageLight() = snap("battery_levels_page", false) { BatteryContent(page, zone = ZoneOffset.UTC) }
-    @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("battery_levels_page_nl", false) { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test @Config(qualifiers = "+nl") fun pageDutch() = snapBoth("battery_levels_page_nl") { BatteryContent(page, zone = ZoneOffset.UTC) }
     @Test fun chipLight() = snap("battery_levels_chip", false, content = chips())
-    @Test @Config(qualifiers = "+nl") fun chipDutch() = snap("battery_levels_chip_nl", false, content = chips())
+    @Test @Config(qualifiers = "+nl") fun chipDutch() = snapBoth("battery_levels_chip_nl", content = chips())
 }

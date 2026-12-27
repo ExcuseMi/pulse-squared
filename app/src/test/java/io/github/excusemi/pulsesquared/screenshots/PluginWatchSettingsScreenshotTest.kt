@@ -68,8 +68,7 @@ class PluginWatchSettingsScreenshotTest : ScreenshotTest() {
     private fun toSettings() { composeRule.onAllNodesWithTag("setting:prompt@$a")[0].performScrollTo() }
     private fun toSecond() { composeRule.onAllNodesWithTag("setting:prompt@$b")[0].performScrollTo() }
 
-    @Test fun oneWatchLight() = snap("plugin_watch_settings_one", dark = false, ::toSettings) { JsPluginPreview(view(one)) }
-    @Test fun oneWatchDark() = snap("plugin_watch_settings_one", dark = true, ::toSettings) { JsPluginPreview(view(one)) }
+    @Test fun oneWatch() = snapBoth("plugin_watch_settings_one", ::toSettings) { JsPluginPreview(view(one)) }
     @Test @Config(qualifiers = "+nl") fun oneWatchDutch() = snap("plugin_watch_settings_one_nl", dark = false, ::toSettings) { JsPluginPreview(view(one, dutch = true)) }
     @Test fun twoWatchesLight() = snap("plugin_watch_settings_two", dark = false, ::toSecond) { JsPluginPreview(view(two)) }
     @Test @Config(qualifiers = "+nl") fun twoWatchesDutch() = snap("plugin_watch_settings_two_nl", dark = false, ::toSecond) { JsPluginPreview(view(two, dutch = true)) }

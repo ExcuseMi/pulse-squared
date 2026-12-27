@@ -1,5 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.sleep
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -92,7 +94,7 @@ fun SleepWindowCard(ui: CategoryUi, auto: AutoWindowUi? = null, onAuto: (Boolean
         rows = (if (planned != null) rows.filter { it.id in SleepWindow.NIGHT }.ifEmpty { rows }
             .map { s -> @Composable { AutoTimeRow(s, SleepWindow.autoShown(ui.saver.shown[s.id], if (s.id in SleepWindow.STARTS) planned.start else planned.end)) } }
         else if (hasValues) rows.map { s -> @Composable { SettingRow(s, ui, onChange) } } else listOf<@Composable () -> Unit>({
-            InfoNote(stringResource(if (ui.load == Load.Reading) R.string.load_reading else R.string.load_connect_settings))
+            InfoNote(stringResource(if (ui.load == Load.Reading) R.string.load_reading else R.string.load_connect_settings), Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         })) + listOfNotNull(auto?.let { a -> @Composable { AutoWindowRow(a, onAuto) } }),
         reading = ui.loading && hasValues,
     )

@@ -10,7 +10,6 @@ class ConnectionNotificationScreenshotTest : ScreenshotTest() {
     private val off = LinkHolders.settingReason(false, listOf(CompanionPresence.Available), 35)
     private val fallback = LinkHolders.settingReason(false, listOf(CompanionPresence.Unavailable(CompanionPresence.Why.NOT_ASSOCIATED)), 35)
 
-    @Test fun offLight() = snap("connection_notification_off", false) { ConnectionNotificationContent(false, false, off, {}, {}) }
-    @Test fun offDark() = snap("connection_notification_off", true) { ConnectionNotificationContent(false, false, off, {}, {}) }
+    @Test fun offLightAndDark() = snapBoth("connection_notification_off") { ConnectionNotificationContent(false, false, off, {}, {}) }
     @Test fun fallbackLight() = snap("connection_notification_fallback", false) { ConnectionNotificationContent(false, true, fallback, {}, {}) }
 }

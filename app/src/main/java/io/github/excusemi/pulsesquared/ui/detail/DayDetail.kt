@@ -141,7 +141,7 @@ internal fun nightLines(n: NightRow, stages: Boolean = true): List<Pair<String, 
         n.wokeUp?.let { stringResource(R.string.today_woke_up) to clock(it) },
         n.totalMin?.let { stringResource(R.string.today_total) to stringResource(R.string.today_hours_minutes, it / 60, it % 60) },
     )
-    val stageLines = if (!stages) emptyList() else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeMin)
+    val stageLines = if (!stages) emptyList() else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeAllMin())
         .mapNotNull { (st, m) -> m?.let { stageName(st) to "$it min" } }
     val tail = listOfNotNull(
         n.hr?.let { stringResource(R.string.today_heart_rate) to "$it bpm" },

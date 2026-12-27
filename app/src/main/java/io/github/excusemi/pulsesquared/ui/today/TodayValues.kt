@@ -81,7 +81,7 @@ internal class TodaySource(
     val nowMs: Long,
     val battery: BatteryNow?,
     val alarm: TodayAlarm?,
-    val readiness: @Composable (String) -> ReadinessLoad,
+    val readiness: @Composable (NightRow) -> ReadinessLoad,
     val onOpenDetail: (Measure) -> Unit,
     val onOpenSleep: () -> Unit,
     val onOpenBattery: () -> Unit,
@@ -188,7 +188,7 @@ internal fun todayValue(place: String, s: TodaySource): SmallCard {
     val recovery = night?.let { RecoveryModel.of(it) }
     // The night's one verdict, as the Sleep page's recovery card has it.
     @Composable
-    fun verdict() = night?.let { VerdictModel.of(recovery, (s.readiness(it.date) as? ReadinessLoad.Done)?.result) }
+    fun verdict() = night?.let { VerdictModel.of(recovery, (s.readiness(it) as? ReadinessLoad.Done)?.result) }
     return when (id) {
         TodayCards.STEPS -> card(ui.steps?.let { TodayModel.steps(it, locale) }, "", Icons.AutoMirrored.Filled.DirectionsWalk, c.steps, { s.onOpenDetail(Measure.STEPS) },
             detail = stringResource(R.string.today_goal, TodayModel.steps(ui.goal, locale)), stale = ui.stale,
@@ -296,8 +296,11 @@ internal fun todayValue(place: String, s: TodaySource): SmallCard {
         }
         TodayCards.ALARM -> card(s.alarm?.let { alarmShort(it) ?: stringResource(R.string.today_chip_off) }, "", Icons.Filled.Alarm, MaterialTheme.colorScheme.primary, s.onOpenAlarms, word = true)
         TodayCards.READINESS -> {
-            val score = (s.readiness(TodayModel.nightDay(s.today, s.now).toString()) as? ReadinessLoad.Done)?.result as? ReadinessResult.Score
-            card(score?.score?.toString(), "/ 100", Icons.Filled.Bolt, c.sleep, s.onOpenSleep)
+            val score = night?.let { (s.readiness(it) as? ReadinessLoad.Done)?.result as? ReadinessResult.Score }
+            // Only the watch's night gives one: without it the card says so.
+            if (night == null) SmallCard(place, title, label, null, icon = Icons.Filled.Bolt, tint = c.sleep, onClick = s.onOpenSleep,
+                line = stringResource(if (TodayModel.lastNightState(ui.lastNight, s.today, s.now) == LastNightState.ON_WATCH) R.string.sleep_night_on_watch else R.string.insight_ready_no_night))
+            else card(score?.score?.toString(), "/ 100", Icons.Filled.Bolt, c.sleep, s.onOpenSleep)
         }
         else -> card(recovery?.breathing?.let { String.format(locale, "%.1f", it) }, "/min", Icons.Filled.Air, c.sleep, { s.onOpenDetail(Measure.NIGHT_BREATHING) },
             detail = recovery?.breathingUsual?.let { stringResource(R.string.recovery_usual, String.format(locale, "%.1f /min", it)) })

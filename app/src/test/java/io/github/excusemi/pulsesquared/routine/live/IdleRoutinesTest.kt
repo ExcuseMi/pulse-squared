@@ -22,6 +22,7 @@ import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.history.HistoryDb
 import io.github.excusemi.pulsesquared.history.HistoryStore
+import io.github.excusemi.pulsesquared.notifications.NotificationUpdates
 import io.github.excusemi.pulsesquared.notifications.WatchNotifications
 import io.github.excusemi.pulsesquared.plugin.jsruntime.CalEvent
 import io.github.excusemi.pulsesquared.plugin.jsruntime.CalendarInfo
@@ -42,6 +43,7 @@ import io.github.excusemi.pulsesquared.providers.core.FactUse
 import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
 import io.github.excusemi.pulsesquared.routine.engine.Fire
 import io.github.excusemi.pulsesquared.routine.engine.MemoryRoutineState
+import io.github.excusemi.pulsesquared.routine.engine.News
 import io.github.excusemi.pulsesquared.routine.engine.OccState
 import io.github.excusemi.pulsesquared.routine.engine.Occurrence
 import io.github.excusemi.pulsesquared.routine.engine.WatchMessageRecord
@@ -295,6 +297,25 @@ class IdleRoutinesTest {
         verify { WatchNotifications.removedOnPhone("n1") }
         assertTrue("ended", memory.occurrences().single().end != null)
         assertCostsNothing()
+    }
+
+    /** A chat's next message 8 to 10 s after the last: the guard against two routines (10 s) does not swallow it. */
+    @Test fun newsUnderTheSameKeyIsForwardedAgainAtOnce() {
+        RoutineStore.of(app).save(listOf(chats))
+        start()
+        fun post(news: News, again: Boolean) = runBlocking {
+            val n = org.avmedia.gshockapi.AppNotification(org.avmedia.gshockapi.NotificationType.MESSAGE, "20261201T090000", "Chat", "Anna", "Hi")
+            val who = io.github.excusemi.pulsesquared.notifications.Who.NONE
+            PhoneForward.post(app, "n1", n, who, io.github.excusemi.pulsesquared.notifications.DndWay.APP, 1L)
+            PhoneForward.fire("n1", "org.example.chat", "Chat", n, who, 1L, update = NotificationUpdates.Verdict(news, "test", again))
+        }
+        assertEquals(PhoneMirror.Way.SENT, post(News.FIRST, false))
+        assertEquals(PhoneMirror.Way.SENT, post(News.NEW, true))
+        assertEquals("both forwarded, not held as already forwarded", listOf("forwarded", "forwarded"), memory.runs().flatMap { it.steps }.map { it.code })
+        assertTrue("a new one, not an update", !PhoneMirror.silentUpdateOnly("n1"))
+        post(News.QUIET, true)
+        assertTrue(PhoneMirror.silentUpdateOnly("n1"))
+        PhoneMirror.removed("n1")
     }
 
     @Test fun aRestartWithNoneOnClosesWhatWasOpen() {

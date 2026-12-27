@@ -10,9 +10,12 @@ class NightCompareTest {
     private val today = LocalDate.of(2026, 11, 20)
 
     private fun night(date: String, deep: Int, light: Int, rem: Int, awake: Int, fell: String? = "23:30", score: Int? = 70) = NightRow(
-        date, score = score, fellAsleep = fell?.let { "${LocalDate.parse(date).minusDays(if (it < "12:00") 0 else 1)}T$it:00" },
-        wokeUp = fell?.let { "${date}T07:00:00" }, totalMin = deep + light + rem, deepMin = deep, lightMin = light, remMin = rem, awakeMin = awake,
+        date, score = score, fellAsleep = start(date, fell)?.toString(),
+        wokeUp = start(date, fell)?.plusMinutes((deep + light + rem + awake).toLong())?.toString(), totalMin = deep + light + rem, deepMin = deep, lightMin = light, remMin = rem, awakeMin = awake,
     )
+
+    private fun start(date: String, fell: String?) =
+        fell?.let { LocalDate.parse(date).minusDays(if (it < "12:00") 0 else 1).atTime(java.time.LocalTime.parse(it)) }
 
     private val a = night("2026-11-20", 20, 150, 50, 10, fell = "03:20")
     private val b = night("2026-11-19", 60, 200, 80, 20)

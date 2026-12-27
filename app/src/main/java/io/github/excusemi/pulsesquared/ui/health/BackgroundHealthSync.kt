@@ -189,7 +189,7 @@ class BackgroundHealthSync @Inject constructor(
     private fun nameOf(watch: String): String? = io.github.excusemi.pulsesquared.session.WatchLabel.of(watch)
 
     private suspend fun runIfDueOn(address: String, key: String, name: String?, now: Boolean): HealthReadScheduler.Outcome {
-        val before = H5600Session.dataOf(key)
+        val before = H5600Session.lastReadOf(key)
         var request: Event? = null
         var startedAt: Long? = null
         val previousOk = storeOf(key).lastSuccessMs

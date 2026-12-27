@@ -49,7 +49,7 @@ object HypnogramModel {
         val first = SleepTimeline.night(n).firstOrNull()
         val start = first?.start
         if (segs.isEmpty() || start == null) return null
-        val stored = mapOf("awake" to n.awakeMin, "rem" to n.remMin, "light" to n.lightMin, "deep" to n.deepMin)
+        val stored = mapOf("awake" to n.awakeAllMin(), "rem" to n.remMin, "light" to n.lightMin, "deep" to n.deepMin)
         val minutes = ORDER.associateWith { s -> stored[s] ?: segs.filter { it.stage == s }.sumOf { it.endMin - it.startMin } }
         val all = minutes.values.sum().coerceAtLeast(1)
         val drawn = smooth(segs)

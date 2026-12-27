@@ -37,7 +37,7 @@
     <string name="breathing_zone_good">Good zone</string>
     <string name="today_bg_busy">Watch busy (workout running?). Trying again.</string>
     <string name="today_bg_failed">Last background sync failed at %1$s. Trying again.</string>
-    <string name="today_read_failed">The watch did not send its data this time. It is read again at the next connection.</string>
+    <string name="today_read_failed">The watch did not send all its data this time. The rest comes with the next sync.</string>
     <string name="workout_ascent">Ascent</string>
     <string name="workout_avg_bpm">avg %1$d bpm</string>
     <string name="workout_avg_hr">Average heart rate</string>

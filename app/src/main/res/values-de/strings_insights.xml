@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Morning readiness and the week's insights (insights/InsightText.kt names these keys with their English). -->
 <resources>
- <string name="insight_ready_label">Bereitschaft</string>
+ <string name="insight_ready_no_night">Keine Nacht von der Uhr</string>
  <string name="insight_ready_title">Bereitschaft %1$d</string>
  <string name="insight_ready_slept">%1$s geschlafen</string>
  <string name="insight_ready_slept_usual">%1$s geschlafen (üblich: %2$s)</string>
- <string name="insight_ready_slept_phone">%1$s laut Telefon geschlafen</string>
- <string name="insight_ready_slept_phone_usual">%1$s laut Telefon geschlafen (üblich: %2$s)</string>
  <string name="insight_ready_hr_none">noch kein Ruhepuls-Ausgangswert</string>
  <string name="insight_ready_hr_up">Ruhepuls %1$d über dem üblichen Wert</string>
  <string name="insight_ready_hr_down">Ruhepuls %1$d unter dem üblichen Wert</string>

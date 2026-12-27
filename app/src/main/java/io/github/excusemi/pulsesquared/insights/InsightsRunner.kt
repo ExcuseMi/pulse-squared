@@ -14,14 +14,17 @@ import io.github.excusemi.pulsesquared.wakeup.WakeState
 import io.github.excusemi.pulsesquared.wakeup.WakeUpStore
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The two switches (both off until turned on). */
 class InsightsSettings(context: Context) {
@@ -40,13 +43,8 @@ class InsightsSettings(context: Context) {
         get() = prefs.getString(KEY_PATTERN, null) ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL
         set(v) { prefs.edit().putString(KEY_PATTERN, v).apply() }
 
-    /**
-     * The morning whose kept readiness took the phone's sleep ([PhoneNight], the watch kept no night): the readiness row
-     * has no place for it, so its text says "by the phone" from this.
-     */
-    var phoneSleepDate: String?
-        get() = prefs.getString(KEY_PHONE_SLEEP, null)
-        set(v) { prefs.edit().apply { if (v == null) remove(KEY_PHONE_SLEEP) else putString(KEY_PHONE_SLEEP, v) }.apply() }
+    /** The morning whose readiness an earlier version made from the phone's sleep, once; null: none left. */
+    fun takePhoneMorning(): String? = prefs.getString(KEY_PHONE_SLEEP, null)?.also { prefs.edit().remove(KEY_PHONE_SLEEP).apply() }
 
     /** How the watch alerts for the week's insights; never set: as readiness. */
     var weeklyPattern: String
@@ -80,9 +78,9 @@ object InsightGate {
     const val WEEK_ALONE_HOUR = 12
 
     const val NO_NIGHT = "the night of this morning is not read yet"
-    const val NO_NIGHT_LATE = "no night of this morning was read (the watch kept none, or no read brought it), " +
-        "and the phone saw no sleep of ${PhoneNight.MIN_MIN / 60} h or more end this morning"
+    const val NO_NIGHT_LATE = "no night of this morning from the watch (it kept none, or no read brought it)"
     val WAITS_FOR_READINESS = "waits for this morning's readiness (until $WEEK_ALONE_HOUR:00)"
+    const val NO_ANSWER = "the watch gave no answer yet; it is not sent again while that lasts"
     const val WEEK_NOT_ENOUGH = "too little history to compare the week with the one before"
     const val WEEK_SAME = "nothing stood out, much like the week before"
 
@@ -116,23 +114,14 @@ object InsightGate {
     fun notEnough(r: ReadinessResult.NotEnough): String =
         "too few earlier nights to know what is usual: ${r.nights} of the ${r.needed} needed in the ${Readiness.WINDOW_DAYS} days before"
 
-    /** Why readiness waits while the watch's night has not come but the phone's [p] will stand in for it. */
-    fun phoneWait(p: PhoneNight): String =
-        "the watch has no night of this morning; the phone's sleep ${hhmm(p.from)} to ${hhmm(p.until)} stands in from ${hhmm(p.usableAt)} " +
-            "if the watch's does not come by then"
-
     /**
      * Readiness now, from its [result] and what [hold]s it ([hold]): null to send it, else why not. A readiness sent
-     * already is not asked about. [phoneLater]: the phone's night that stands in for a missing watch night once it is
-     * usable ([PhoneNight.usableAt]), not yet now.
+     * already is not asked about.
      */
-    fun readiness(now: LocalDateTime, cutoff: LocalDateTime, result: ReadinessResult, hold: String?, phoneLater: PhoneNight? = null): InsightOutcome? = when {
+    fun readiness(now: LocalDateTime, cutoff: LocalDateTime, result: ReadinessResult, hold: String?): InsightOutcome? = when {
         result is ReadinessResult.NotEnough -> InsightOutcome.Final(notEnough(result))
-        !now.isBefore(cutoff) -> InsightOutcome.Late(hhmm(cutoff), if (result !is ReadinessResult.NoNight) null else phoneLater?.let {
-            "no night of this morning was read (the watch kept none, or no read brought it), and the phone's sleep ${hhmm(it.from)} to " +
-                "${hhmm(it.until)} came too late to stand in (from ${hhmm(it.usableAt)})"
-        } ?: NO_NIGHT_LATE)
-        result is ReadinessResult.NoNight -> InsightOutcome.Wait(phoneLater?.let(::phoneWait) ?: NO_NIGHT)
+        !now.isBefore(cutoff) -> InsightOutcome.Late(hhmm(cutoff), NO_NIGHT_LATE.takeIf { result is ReadinessResult.NoNight })
+        result is ReadinessResult.NoNight -> InsightOutcome.Wait(NO_NIGHT)
         hold != null -> InsightOutcome.Wait(hold)
         else -> null
     }
@@ -192,29 +181,80 @@ object InsightGate {
 /**
  * Works out readiness and the week's insights and sends them to the watch: after each read of the watch (the morning's
  * night may be in) and when the wake-up alarm is done. Each is sent once; each morning the App log says what happened
- * ([InsightLog]): sent, or why not.
+ * ([InsightLog]): sent, or why not. One run at a time ([OneAtATime]); the texts go out beside the runs ([Sending]), so
+ * a watch that does not answer holds up neither the other text nor the next run.
  */
 object InsightsRunner {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mutex = Mutex()
+    /** Threads of its own: work that hangs takes none from the rest of the app. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(8))
 
-    fun trigger(context: Context, done: () -> Unit = {}) {
+    /** A run's own work, without the sending, takes seconds: after this it is stuck. */
+    @Volatile internal var stuckMs = 2 * 60_000L
+    /** This long a run waits for the watch to take a text. */
+    @Volatile internal var answerMs = 30_000L
+    /** A text without an answer after this may go again: past what the watch link itself gives a notification (10 min and a few). */
+    @Volatile internal var giveUpMs = 15 * 60_000L
+
+    private val turns = OneAtATime({ stuckMs }) {
+        AppLog.log(LogSource.App, "Insights: a run hung for ${stuckMs / 60_000} min and is given up; the next one goes on")
+    }
+
+    /** One text on its way to the watch. */
+    private class Sending(val what: String) {
+        val since = System.nanoTime()
+        lateinit var job: Job
+        /** No run waits for it any more: once taken it starts one, for what waited for it. */
+        @Volatile var left = false
+    }
+
+    /** The texts on their way, by what they are ([READINESS], [WEEK]). */
+    private val sending = java.util.concurrent.ConcurrentHashMap<String, Sending>()
+    private const val READINESS = "readiness"
+    private const val WEEK = "week insights"
+
+    fun trigger(context: Context) {
         val app = context.applicationContext
-        scope.launch {
-            try { runCatching { run(app) }.onFailure { AppLog.failure(LogSource.App, "Insights: failed", it) } } finally { done() }
+        scope.launch { runCatching { run(app) }.onFailure { AppLog.failure(LogSource.App, "Insights: failed", it) } }
+    }
+
+    suspend fun run(app: Context, now: LocalDateTime = LocalDateTime.now()) {
+        val tried = mutableSetOf<String>()
+        while (true) {
+            val s = turns.run { mine -> next(app, now, tried, mine) } ?: return
+            tried += s.what
+            if (withTimeoutOrNull(answerMs) { s.job.join(); true } == null) {
+                s.left = true
+                if (s.what == READINESS) log(readinessLog(app), now.toLocalDate().toString(), InsightOutcome.Wait(InsightGate.NO_ANSWER))
+                else log(weekLog(app), weekStart(now).toString(), InsightOutcome.Wait(InsightGate.NO_ANSWER))
+            }
         }
     }
 
-    suspend fun run(app: Context, now: LocalDateTime = LocalDateTime.now()) = mutex.withLock {
+    private fun kv(app: Context) = io.github.excusemi.pulsesquared.providers.builtin.ntfy.PrefsKeyValueStore(app, InsightsSettings.FILE)
+    private fun readinessLog(app: Context) = InsightLog(kv(app), InsightLog.READINESS_KEY, "Readiness")
+    private fun weekLog(app: Context) = InsightLog(kv(app), InsightLog.WEEK_KEY, "Week insights")
+    private fun weekStart(now: LocalDateTime) = InsightGate.weekStartOf(now.toLocalDate(), io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay)
+
+    /** The line of [outcome], if it was not said yet: a run and a text that arrives may both have one. */
+    private fun log(log: InsightLog, date: String, outcome: InsightOutcome) {
+        synchronized(sending) { log.line(date, outcome) }?.let { AppLog.log(LogSource.App, it) }
+    }
+
+    /**
+     * Everything that is due now except what this run [tried]: worked out, kept and logged, up to the first text to
+     * send, which it starts and returns; null when there is none. A run given up (not [mine]) keeps and sends nothing more.
+     */
+    private fun next(app: Context, now: LocalDateTime, tried: Set<String>, mine: () -> Boolean): Sending? {
         val settings = InsightsSettings(app)
-        if (!settings.readiness && !settings.weekly) return@withLock
-        val kv = io.github.excusemi.pulsesquared.providers.builtin.ntfy.PrefsKeyValueStore(app, InsightsSettings.FILE)
-        val readinessLog = InsightLog(kv, InsightLog.READINESS_KEY, "Readiness")
-        val weekLog = InsightLog(kv, InsightLog.WEEK_KEY, "Week insights")
+        val dao = InsightsDb.get(app).dao()
+        settings.takePhoneMorning()?.let(dao::deleteReadiness)
+        if (!settings.readiness && !settings.weekly) return null
+        val readinessLog = readinessLog(app)
+        val weekLog = weekLog(app)
         val today = now.toLocalDate()
-        val monday = InsightGate.weekStartOf(today, io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay)
+        val monday = weekStart(now)
         // A day before left without its last line (no run after its cut-off) gets it now.
-        listOfNotNull(readinessLog.closeBefore(today.toString()), weekLog.closeBefore(today.toString())).forEach { AppLog.log(LogSource.App, it) }
+        synchronized(sending) { listOfNotNull(readinessLog.closeBefore(today.toString()), weekLog.closeBefore(today.toString())) }.forEach { AppLog.log(LogSource.App, it) }
 
         val zone = java.time.ZoneId.systemDefault()
         val wake = WakeUpStore(app).wake()
@@ -227,7 +267,6 @@ object InsightsRunner {
         val hold = InsightGate.hold(now, wake.state.takeIf { it !is WakeState.Idle }?.let { it::class.simpleName },
             wake.state.alarm?.atZone(zone)?.toLocalDateTime(), next,
             up = runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.upNow(app, now.atZone(zone).toInstant()) }.getOrDefault(false))
-        val dao = InsightsDb.get(app).dao()
         val history = HistoryDb.get(app).dao()
         // Only what they look at, not every night and workout ever stored. The days whole: whether a day's resting heart
         // rate holds depends on the days kept before it, however far back ([io.github.excusemi.pulsesquared.history.RestHr]).
@@ -236,87 +275,94 @@ object InsightsRunner {
         val days = history.allDays()
         val workouts = { history.workoutsFrom(from.atStartOfDay(zone).toInstant().toEpochMilli()) }
         val text = InsightText(ResWords(app), app.resources.configuration.locales[0])
-        val watchNight = Readiness.mainNights(nights)[today]
-        // The watch kept no night (it sometimes keeps none): the phone's sleep stands in, after time for the watch's.
-        val phone = if (watchNight != null) null else runCatching {
-            PhoneNight.of(PhoneNight.marks(io.github.excusemi.pulsesquared.events.Events.events.value), today, zone)
-        }.getOrNull()
-        val phoneNow = phone?.takeIf { !now.isBefore(it.usableAt) }
-        val wokeUp = watchNight?.wokeUp?.let(Readiness::time) ?: phone?.until
-        val cutoff = InsightGate.cutoff(today, wokeUp)
+        val cutoff = InsightGate.cutoff(today, Readiness.mainNights(nights)[today]?.wokeUp?.let(Readiness::time))
 
+        // Whether a text is on its way is asked before its row is read: it leaves only once its row says sent.
+        val readinessFree = READINESS !in tried && free(READINESS)
         var readiness = dao.readiness(today.toString())
-        if (settings.readiness && readiness?.sentAtMs == null) {
-            val result = Readiness.compute(nights, days, today, phoneNow)
+        if (settings.readiness && readiness?.sentAtMs == null && readinessFree) {
+            val result = Readiness.compute(nights, days, today)
+            if (!mine()) return null
             ReadinessRow.of(today.toString(), result)?.let { row ->
-                val fromPhone = (result as? ReadinessResult.Score)?.phoneSleep == true
-                if (fromPhone) settings.phoneSleepDate = today.toString()
-                else if (settings.phoneSleepDate == today.toString()) settings.phoneSleepDate = null
                 if (row != readiness) {
                     dao.putReadiness(row)
                     io.github.excusemi.pulsesquared.widget.HomeWidget.poke(app)
                 }
                 readiness = row
             }
-            val outcome = InsightGate.readiness(now, cutoff, result, hold, phone.takeIf { phoneNow == null }) ?: (result as ReadinessResult.Score).let { score ->
-                when (val sent = send(app, text.readinessWatch(score), settings.pattern)) {
-                    null -> {
-                        readiness = readiness!!.copy(sentAtMs = System.currentTimeMillis()).also { dao.putReadiness(it) }
-                        val from = phoneNow?.takeIf { score.phoneSleep }
-                            ?.let { "; the watch kept no night, asleep from the phone's sleep ${InsightGate.hhmm(it.from)} to ${InsightGate.hhmm(it.until)}" }.orEmpty()
-                        InsightOutcome.Sent("score ${score.score}, pattern ${patternLog(settings.pattern)}: ${InsightText().readinessWhy(score)}$from")
-                    }
-                    else -> InsightOutcome.Wait(sent)
+            when (val outcome = InsightGate.readiness(now, cutoff, result, hold)) {
+                null -> {
+                    val score = result as ReadinessResult.Score
+                    val row = readiness!!
+                    return start(app, READINESS, text.readinessWatch(score), settings.pattern, readinessLog, today,
+                        "score ${score.score}, pattern ${patternLog(settings.pattern)}: ${InsightText().readinessWhy(score)}") { dao.putReadiness(row.copy(sentAtMs = it)) }
                 }
+                else -> log(readinessLog, today.toString(), outcome)
             }
-            readinessLog.line(today.toString(), outcome)?.let { AppLog.log(LogSource.App, it) }
-            // Waiting for the phone's sleep to stand in: a run when it may, whatever reads come by then.
-            val later = phone?.takeIf { phoneNow == null }
-            if (later != null && outcome is InsightOutcome.Wait && outcome.reason == InsightGate.phoneWait(later)) InsightsAlarm.at(app, later.usableAt, zone)
         }
 
+        if (!settings.weekly || WEEK in tried || !free(WEEK)) return null
         var week = dao.week(monday.toString())
         // A kept week is worked out again from the history as it is now (a day's value left out later, as a resting heart
         // rate far from the days around it, drops out of it); a sent week stays sent and is not sent again.
-        if (settings.weekly && week != null) {
+        if (week != null) {
             val again = WeeklyInsights.refreshed(week, WeeklyInsights.compute(nights, days, workouts(), monday))
+            if (!mine()) return null
             if (again != week) {
                 dao.putWeek(again)
                 AppLog.log(LogSource.App, "Week insights: worked out again from the stored history: ${WeekCodec.decode(again.items).joinToString(" ") { InsightText().week(it) }.ifEmpty { "much like the week before" }}")
                 week = again
             }
         }
-        if (settings.weekly && today == monday && week?.sentAtMs == null) {
-            val outcome = InsightGate.week(now, cutoff, settings.readiness, readiness, hold) ?: weekNow(app, dao, text, monday, week, nights, days, workouts())
-            weekLog.line(monday.toString(), outcome)?.let { AppLog.log(LogSource.App, it) }
-        }
+        if (today != monday || week?.sentAtMs != null) return null
+        InsightGate.week(now, cutoff, settings.readiness, readiness, hold)?.let { log(weekLog, monday.toString(), it); return null }
+        val r = WeeklyInsights.compute(nights, days, workouts(), monday)
+        if (!mine()) return null
+        val row = (r as? WeekResult.Changes)?.let { WeekRow(monday.toString(), WeekCodec.encode(it.items)) }
+        if (row != null && row != week) dao.putWeek(row)
+        val t = (r as? WeekResult.Changes)?.let { text.weekWatch(it.items) }
+        InsightGate.weekResult(r, t)?.let { log(weekLog, monday.toString(), it); return null }
+        return start(app, WEEK, t!!, settings.weeklyPattern, weekLog, monday,
+            "pattern ${patternLog(settings.weeklyPattern)}: ${(r as WeekResult.Changes).items.joinToString(" ") { InsightText().week(it) }}") { dao.putWeek(row!!.copy(sentAtMs = it)) }
     }
 
-    /** The week's insights of [monday] worked out, kept and sent: what happened. */
-    private suspend fun weekNow(
-        app: Context, dao: InsightsDao, text: InsightText, monday: LocalDate, week: WeekRow?,
-        nights: List<io.github.excusemi.pulsesquared.history.NightRow>, days: List<io.github.excusemi.pulsesquared.history.DayRow>,
-        workouts: List<io.github.excusemi.pulsesquared.history.WorkoutRow>,
-    ): InsightOutcome {
-        val r = WeeklyInsights.compute(nights, days, workouts, monday)
-        val t = (r as? WeekResult.Changes)?.let { text.weekWatch(it.items) }
-        var row = (r as? WeekResult.Changes)?.let { WeekRow(monday.toString(), WeekCodec.encode(it.items)) }
-        val pattern = InsightsSettings(app).weeklyPattern
-        val outcome = InsightGate.weekResult(r, t) ?: when (val sent = send(app, t!!, pattern)) {
-            null -> {
-                row = row!!.copy(sentAtMs = System.currentTimeMillis())
-                InsightOutcome.Sent("pattern ${patternLog(pattern)}: ${(r as WeekResult.Changes).items.joinToString(" ") { InsightText().week(it) }}")
+    /** Whether [what] is not on its way to the watch. One without an answer for [giveUpMs] is given up: it may go again. */
+    private fun free(what: String): Boolean {
+        val s = sending[what] ?: return true
+        if (System.nanoTime() - s.since < giveUpMs * 1_000_000) return false
+        s.job.cancel()
+        if (sending.remove(what, s)) AppLog.log(LogSource.App, "Insights: no answer from the watch for the $what in ${giveUpMs / 60_000} min; given up, it may go again")
+        return true
+    }
+
+    /** Sends [t] beside the runs. Once a watch took it: first [keep] with the time, then the log line, and only then it is no longer on its way. */
+    private fun start(app: Context, what: String, t: WatchText, pattern: String, log: InsightLog, date: LocalDate, detail: String, keep: (Long) -> Unit): Sending {
+        val s = Sending(what)
+        s.job = scope.launch(start = CoroutineStart.LAZY) {
+            var taken = false
+            try {
+                val why = send(app, t, pattern)
+                taken = why == null
+                if (taken) keep(System.currentTimeMillis())
+                if (taken || isActive) log(log, date.toString(), if (taken) InsightOutcome.Sent(detail) else InsightOutcome.Wait(why!!))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.failure(LogSource.App, "Insights: failed", e)
+            } finally {
+                sending.remove(what, s)
             }
-            else -> InsightOutcome.Wait(sent)
+            if (taken && s.left) trigger(app)
         }
-        row?.let { if (it != week) dao.putWeek(it) }
-        return outcome
+        sending[what] = s
+        s.job.start()
+        return s
     }
 
     private fun patternLog(pattern: String) = io.github.excusemi.pulsesquared.notifications.BuzzPattern.logId(pattern)
 
     /** Takes the texts in place of the watches (null: taken); a test sets it. */
-    @Volatile internal var sendForTest: ((WatchText) -> String?)? = null
+    @Volatile internal var sendForTest: (suspend (WatchText) -> String?)? = null
 
     /** Null when the text reached the watch by [pattern], else why not (for the log line). */
     private suspend fun send(app: Context, t: WatchText, pattern: String): String? {

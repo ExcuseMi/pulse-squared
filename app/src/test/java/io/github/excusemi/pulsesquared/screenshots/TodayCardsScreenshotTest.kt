@@ -80,7 +80,7 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
         TodayContent(ui, today = today, now = now, alarm = alarm, layout = layout, onLayout = {}, editing = editing, hrMeasurement = hr, battery = battery, cannotGive = cannotGive,
             readinessOn = true, readiness = { ReadinessLoad.Done(null) },
             pluginCards = plugins, week = { listOf(io.github.excusemi.pulsesquared.insights.WeekInsight.Steps(1_240, 8_000)) },
-            weekInsight = { io.github.excusemi.pulsesquared.ui.today.InsightCardsContent(null, listOf(io.github.excusemi.pulsesquared.insights.WeekInsight.Steps(1_240, 8_000))) },
+            weekInsight = { io.github.excusemi.pulsesquared.ui.today.WeekCard(listOf(io.github.excusemi.pulsesquared.insights.WeekInsight.Steps(1_240, 8_000))) },
             tide = { io.github.excusemi.pulsesquared.ui.tide.TideTodayContent(extremes, zone.rules.getOffset(instant).totalSeconds, "Exampleport") }, tideNext = { io.github.excusemi.pulsesquared.ui.tide.tideNextOf(extremes, zone.rules.getOffset(instant).totalSeconds, instant.epochSecond) })
 
     private val plugins = listOf(
@@ -94,16 +94,12 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
     private val twice = TodayLayout(listOf(listOf("sleep_score", "night#2", "heart#2"), listOf("steps"), listOf("heart"), listOf("night"), listOf("recovery")) +
         TodayCards.ALL.filter { it !in setOf("sleep_score", "steps", "heart", "night", "recovery") }.map { listOf(it) }, TodayCards.ALL.toSet() - setOf("sleep_score", "steps", "heart", "night", "recovery"))
 
-    @Test @Config(qualifiers = "w412dp-h1700dp-420dpi") fun allSmallLight() = snap("small_all", false) { content(layout = everyCard(3)) }
-    @Test @Config(qualifiers = "w412dp-h1700dp-420dpi") fun allSmallDark() = snap("small_all", true) { content(layout = everyCard(3)) }
+    @Test @Config(qualifiers = "w412dp-h1700dp-420dpi") fun allSmall() = snapBoth("small_all") { content(layout = everyCard(3)) }
     @Test @Config(qualifiers = "de-w360dp-h1900dp-420dpi") fun allSmallGerman() = snap("small_all_de_360", false) { content(layout = everyCard(3)) }
-    @Test @Config(qualifiers = "w412dp-h2300dp-420dpi") fun allHalfLight() = snap("half_all", false) { content(layout = everyCard(2)) }
-    @Test @Config(qualifiers = "w412dp-h2300dp-420dpi") fun allHalfDark() = snap("half_all", true) { content(layout = everyCard(2)) }
+    @Test @Config(qualifiers = "w412dp-h2300dp-420dpi") fun allHalf() = snapBoth("half_all") { content(layout = everyCard(2)) }
     @Test @Config(qualifiers = "de-w360dp-h2500dp-420dpi") fun allHalfGerman() = snap("half_all_de_360", false) { content(layout = everyCard(2)) }
-    @Test @Config(qualifiers = "w412dp-h1800dp-420dpi") fun twiceLight() = snap("twice", false) { content(layout = twice) }
-    @Test @Config(qualifiers = "w412dp-h1800dp-420dpi") fun twiceDark() = snap("twice", true) { content(layout = twice) }
-    @Test @Config(qualifiers = "w412dp-h2400dp-420dpi") fun editPageLight() = snap("edit", false) { content(editing = true) }
-    @Test @Config(qualifiers = "w412dp-h2400dp-420dpi") fun editPageDark() = snap("edit", true) { content(editing = true) }
+    @Test @Config(qualifiers = "w412dp-h1800dp-420dpi") fun twiceLightAndDark() = snapBoth("twice") { content(layout = twice) }
+    @Test @Config(qualifiers = "w412dp-h2400dp-420dpi") fun editPage() = snapBoth("edit") { content(editing = true) }
     @Test @Config(qualifiers = "de-w360dp-h2600dp-420dpi") fun editPageGerman() = snap("edit_de_360", false) { content(editing = true) }
     @Test @Config(qualifiers = "nl-w360dp-h3400dp-420dpi", fontScale = 1.5f) fun editPageLarge() = snap("edit_nl_large", true) { content(editing = true) }
     @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun editPencil() = snap("edit_way_in", false) { hinted() }
@@ -120,6 +116,20 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "de-w360dp-h640dp-420dpi") fun heartNotMeasuredGerman() = snap("small_heart_not_measured_de_360", false) { content(morning, heartRows, hr = "activities") }
     @Test @Config(qualifiers = "w412dp-h640dp-420dpi") fun heartOff() = snap("small_heart_not_measured_off", false) { content(none, heartRows, hr = "off") }
     @Test @Config(qualifiers = "w412dp-h640dp-420dpi") fun heartAlwaysWithAGap() = snap("small_heart_not_measured_always", false) { content(morning, heartRows, hr = "always") }
+
+    /** An old readiness from the phone's sleep is still stored: without the watch's night the card says why there is none, small, half and whole. */
+    @Composable
+    private fun noNight() {
+        val rows = listOf(listOf("readiness", "steps", "night"), listOf("readiness#2", "steps#2"), listOf("readiness#3"))
+        TodayContent(ui.copy(lastNight = nights[1]), today = today, now = now, layout = TodayLayout(rows, every.toSet() - setOf("readiness", "steps", "night")), onLayout = {}, readinessOn = true,
+            readiness = { ReadinessLoad.Done(io.github.excusemi.pulsesquared.insights.ReadinessResult.Score(100, 520, 450)) })
+    }
+    @Test @Config(qualifiers = "w412dp-h800dp-420dpi") fun readinessNoNight() = snapBoth("readiness_no_night", before = {
+        for (id in listOf("readiness", "readiness#2"))
+            assertEquals(id, 1, composeRule.onAllNodes(hasText("No night from the watch") and hasAnyAncestor(hasTestTag("small-card:$id")), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }) { noNight() }
+    @Test @Config(qualifiers = "de-w360dp-h800dp-420dpi") fun readinessNoNightGerman() = snap("readiness_no_night_de_360", false) { noNight() }
+    @Test @Config(qualifiers = "nl-w360dp-h800dp-420dpi") fun readinessNoNightDutch() = snap("readiness_no_night_nl_360", true) { noNight() }
 
     /** Every small and half card with a time on it writes it as the clock setting says. */
     @Test @Config(qualifiers = "w412dp-h2300dp-420dpi") fun theTimesOnSmallCardsFollowTheClockSetting() {
@@ -177,8 +187,7 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
 
     @Test @Config(qualifiers = "de-w360dp-h3400dp-420dpi", fontScale = 1.5f) fun editPageGermanLarge() = snap("edit_de_large", false) { content(editing = true) }
     /** The top of the page at its real size: the steps card and one row. */
-    @Test @Config(qualifiers = "w412dp-h470dp-420dpi") fun editRowLight() = snap("edit_row", false) { content(editing = true) }
-    @Test @Config(qualifiers = "w412dp-h470dp-420dpi") fun editRowDark() = snap("edit_row", true) { content(editing = true) }
+    @Test @Config(qualifiers = "w412dp-h470dp-420dpi") fun editRow() = snapBoth("edit_row") { content(editing = true) }
     /** Small, half and roomy cards, a plugin's too, with the x in the place of each one's icon. */
     @Test @Config(qualifiers = "de-w360dp-h2900dp-420dpi") fun editSmallGerman() = snap("edit_small_de_360", false) { content(layout = everyCard(3), editing = true) }
     @Test @Config(qualifiers = "w412dp-h3400dp-420dpi") fun editHalf() = snap("edit_half", true) { content(layout = everyCard(2), editing = true) }
@@ -234,8 +243,7 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
     /** Every card that can be small, [n] in a row. */
     private fun inRowsOf(n: Int) = TodayLayout(able.chunked(n) + TodayCards.FULL_ONLY.map { listOf(it) }, TodayCards.FULL_ONLY)
 
-    @Test fun pageLight() = snap("today_cards_page", false) { content() }
-    @Test fun pageDark() = snap("today_cards_page", true) { content() }
+    @Test fun pageLightAndDark() = snapBoth("today_cards_page") { content() }
     @Test @Config(qualifiers = "de-w360dp-h2600dp-420dpi", fontScale = 1.3f) fun pageGermanLarge() = snap("today_cards_page_de_large", false) { content() }
     @Test @Config(qualifiers = "nl-w360dp-h2000dp-420dpi") fun pageDutchNarrow() = snap("today_cards_page_nl_360", true) { content() }
     @Test @Config(qualifiers = "w412dp-h5200dp-420dpi") fun bigLight() = snap("today_cards_big", false) { content(layout = inRowsOf(1)) }
@@ -260,10 +268,8 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
         }
         composeRule.waitForIdle()
     }
-    @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun dragBetweenLight() = snap("today_drag_between", false, before = carry("cardio", 200.dp, "distance", 1.05f)) { content() }
-    @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun dragBetweenDark() = snap("today_drag_between", true, before = carry("cardio", 200.dp, "distance", 1.05f)) { content() }
-    @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun dragBesideLight() = snap("today_drag_beside", false, before = carry("heart", 330.dp, "night", 0.5f)) { content(layout = sizes) }
-    @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun dragBesideDark() = snap("today_drag_beside", true, before = carry("heart", 330.dp, "night", 0.5f)) { content(layout = sizes) }
+    @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun dragBetween() = snapBoth("today_drag_between", before = carry("cardio", 200.dp, "distance", 1.05f)) { content() }
+    @Test @Config(qualifiers = "w412dp-h915dp-420dpi") fun dragBeside() = snapBoth("today_drag_beside", before = carry("heart", 330.dp, "night", 0.5f)) { content(layout = sizes) }
     /** A large font: the row's cards lie under each other, and so does the free place. */
     @Test @Config(qualifiers = "w320dp-h915dp-420dpi", fontScale = 2f) fun dragStackedLarge() = snap("today_drag_stacked", false, before = carry("oxygen", 200.dp, "resting", 0.3f)) {
         content(alarm = null, layout = TodayLayout(listOf(listOf("oxygen"), listOf("distance", "resting")) + TodayCards.ALL.filter { it !in setOf("oxygen", "distance", "resting") }.map { listOf(it) },
@@ -273,8 +279,7 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
 
     /** Heart rate in activities only: a workout and the night, the rest of the day empty with its reason. */
     private val sparse = ui.copy(slots = slots.filter { it.time.hour < 7 || (it.time.hour == 17 && it.time.minute > 20) })
-    @Test fun sparseLight() = snap("today_cards_sparse", false) { content(sparse, hr = "activities") }
-    @Test fun sparseDark() = snap("today_cards_sparse", true) { content(sparse, hr = "activities") }
+    @Test fun sparseLightAndDark() = snapBoth("today_cards_sparse") { content(sparse, hr = "activities") }
     @Test fun noHeartRate() = snap("today_cards_no_heart", false) { content(ui.copy(slots = emptyList(), hrNow = null, hrNowAtMs = null, hrRest = null, hrMin = null, hrMax = null, dayline = null), hr = "activities") }
 
     /** Nothing but steps: a quiet dash on the cards, never 0. */
@@ -293,14 +298,12 @@ class TodayCardsScreenshotTest : ScreenshotTest() {
         val dates = TimelineModel.dates(d, all, instant, zone).take(5)
         TimelineModel.days(dates, TimelineModel.moments(d, dates, all, instant, zone))
     }
-    @Test fun timelineLight() = snap("today_timeline", false) { TimelineContent(page, today, more = true) }
-    @Test fun timelineDark() = snap("today_timeline", true) { TimelineContent(page, today, more = true) }
+    @Test fun timeline() = snapBoth("today_timeline") { TimelineContent(page, today, more = true) }
     @Test @Config(qualifiers = "de-w360dp-h2600dp-420dpi", fontScale = 1.3f) fun timelineGermanLarge() = snap("today_timeline_de_large", false) { TimelineContent(page, today, more = true) }
     @Test @Config(qualifiers = "w412dp-h480dp-420dpi") fun timelineEmpty() = snap("today_timeline_empty", false) { TimelineContent(emptyList(), today) }
 
 
-    @Test @Config(qualifiers = "w412dp-h1400dp-420dpi") fun recoveryLight() = snap("today_recovery_ring", false) { SleepContent(nights, today) }
-    @Test @Config(qualifiers = "w412dp-h1400dp-420dpi") fun recoveryDark() = snap("today_recovery_ring", true) { SleepContent(nights, today) }
+    @Test @Config(qualifiers = "w412dp-h1400dp-420dpi") fun recovery() = snapBoth("today_recovery_ring") { SleepContent(nights, today) }
 
     /** The ring of every verdict, with its word whole, large and as a small mark. */
     @androidx.compose.runtime.Composable

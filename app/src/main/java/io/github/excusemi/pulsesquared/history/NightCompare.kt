@@ -103,7 +103,7 @@ object NightCompareModel {
         "deep" -> n.deepMin
         "light" -> n.lightMin
         "rem" -> n.remMin
-        "awake" -> n.awakeMin
+        "awake" -> n.awakeAllMin()
         else -> null
     }
 

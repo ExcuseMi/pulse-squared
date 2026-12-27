@@ -66,6 +66,7 @@
  <string name="recent_notification_weekend">%1$s: ruhig am Wochenende</string>
  <string name="recent_notification_skipped">Benachrichtigung von %1$s übersprungen (%2$s)</string>
  <string name="recent_notification_waits">Benachrichtigung von %1$s wartet auf die Uhr</string>
+ <string name="recent_notification_updated">Benachrichtigung von %1$s auf der Uhr aktualisiert, ohne Vibration</string>
  <string name="recent_off">Aus</string>
  <string name="recent_on">Ein</string>
  <string name="recent_read">Synchronisiert: %1$s</string>

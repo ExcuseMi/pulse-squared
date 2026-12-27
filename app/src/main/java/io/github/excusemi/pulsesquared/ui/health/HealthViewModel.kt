@@ -144,12 +144,15 @@ class HealthViewModel @Inject constructor(
     private var stepFetchJob: Job? = null
     private var stepFetchPending = false
 
+    /** When a read from this screen started that then failed. */
+    @Volatile private var readFailedAtMs = 0L
+
     init {
         showStoredHistory()
         showBackgroundLine()
         setupEventSubscription()
-        // A transfer stored by the background read (or the refresh button) shows here without a read of its own.
-        viewModelScope.launch { H5600Session.storedCount.collect { showSessionData() } }
+        // A transfer stored by the background read (or the refresh button), or recovered from a dropped one, shows here without a read of its own.
+        viewModelScope.launch { H5600Session.shownCount.collect { showSessionData() } }
 
     }
 
@@ -289,7 +292,12 @@ class HealthViewModel @Inject constructor(
     private fun showSessionData() {
         showBackgroundLine()
         val data = H5600Session.data ?: return
-        _state.update { it.copy(stepCounterData = data, lifeLogLoading = false).withStepMetrics(data).withWatchGoal(data) }
+        // A read after the failed one brought the data: its line goes. A recovered part of the failed one does not end it.
+        val readSince = (H5600Session.storedAtOf(H5600Session.watch()) ?: 0L) > readFailedAtMs
+        _state.update {
+            it.copy(stepCounterData = data, lifeLogLoading = it.lifeLogLoading && !readSince, readFailed = it.readFailed && !readSince)
+                .withStepMetrics(data).withWatchGoal(data)
+        }
     }
 
     private fun requestStepRefresh(force: Boolean = false) {
@@ -308,7 +316,7 @@ class HealthViewModel @Inject constructor(
                 io.github.excusemi.pulsesquared.ui.design.Work.start(label)
                 try { runCatching {
                     val timeout = if (readsLifeLog()) LIFELOG_FETCH_TIMEOUT else STEP_FETCH_TIMEOUT
-                    if (needsWatch) _state.update { it.copy(lifeLogLoading = true, readFailed = false) }
+                    if (needsWatch) { readFailedAtMs = System.currentTimeMillis(); _state.update { it.copy(lifeLogLoading = true, readFailed = false) } }
                     // A read of the watch waits for its setup of the link (the LifeLog's own wait in the library stays);
                     // given up: what is shown stays, and the read runs once the watch is ready and a page shows.
                     if (readsWatch(force) && !reads.ready { requestStepRefresh(force) }) {

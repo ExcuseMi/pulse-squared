@@ -107,9 +107,10 @@ class WriteLedger(private val storage: PluginStorage, private val now: () -> Lon
         val after = storage.keys() + out.filterValues { it != null }.keys - out.filterValues { it == null }.keys
         if (after.size <= KEEP_KEYS) return
         val recent = LocalDate.ofEpochDay(now() / DAY_MS - RECENT_DAYS)
-        after.mapNotNull { k -> dayOf(k)?.second?.takeIf { it < recent }?.let { k to it } }
-            .sortedWith(compareBy({ DAILY.matches(it.first) || entryAt(it.first)?.prefix == HcRecords.OLD_ID_PREFIX }, { it.second }))
-            .take(after.size - KEEP_KEYS).forEach { (k, _) -> out[k] = null }
+        // Each entry is read once here, not at every comparison of the sort.
+        after.mapNotNull { k -> dayOf(k)?.second?.takeIf { it < recent }?.let { Triple(k, DAILY.matches(k) || entryAt(k)?.prefix == HcRecords.OLD_ID_PREFIX, it) } }
+            .sortedWith(compareBy({ it.second }, { it.third }))
+            .take(after.size - KEEP_KEYS).forEach { (k) -> out[k] = null }
     }
 
     /**

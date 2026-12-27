@@ -36,8 +36,7 @@ class DevicesUpdateScreenshotTest : ScreenshotTest() {
 
     @Test @Config(qualifiers = "nl-w412dp-h915dp-420dpi") fun unsupportedReadyNlLight() =
         snap("devices_update_ready_nl", false) { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
-    @Test fun unsupportedReadyLight() = snap("devices_update_ready", false) { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
-    @Test fun unsupportedReadyDark() = snap("devices_update_ready", true) { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
+    @Test fun unsupportedReady() = snapBoth("devices_update_ready") { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun upToDateNl360() =
         snap("devices_update_checked_nl_360", false) { DevicesContent(ui(upToDate, checked = true), DevicesActions(openAbout = {})) }
 

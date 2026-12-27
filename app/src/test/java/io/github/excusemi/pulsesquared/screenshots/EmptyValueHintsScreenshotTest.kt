@@ -20,8 +20,6 @@ class EmptyValueHintsScreenshotTest : ScreenshotTest() {
     private val todayUi = TodayUi(steps = 3120, distanceKm = 2.3f, kcal = 140, activeMin = 22, battery = 83)
     private val night = NightRow(today.toString(), score = 71, fellAsleep = "2026-11-23T23:20", wokeUp = "2026-11-24T06:55", totalMin = 455, deepMin = 90, lightMin = 240, remMin = 80, awakeMin = 15)
 
-    @Test fun todayLight() = snap("hints_today", false) { TodayContent(todayUi, today = today, hints = hints) }
-    @Test fun todayDark() = snap("hints_today", true) { TodayContent(todayUi, today = today, hints = hints) }
-    @Test fun sleepLight() = snap("hints_sleep", false) { SleepContent(listOf(night), today, hints = hintsOn) }
-    @Test fun sleepDark() = snap("hints_sleep", true) { SleepContent(listOf(night), today, hints = hintsOn) }
+    @Test fun todayLightAndDark() = snapBoth("hints_today") { TodayContent(todayUi, today = today, hints = hints) }
+    @Test fun sleep() = snapBoth("hints_sleep") { SleepContent(listOf(night), today, hints = hintsOn) }
 }

@@ -11,6 +11,8 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy
+import io.github.excusemi.pulsesquared.notifications.NotificationUpdates
+import io.github.excusemi.pulsesquared.notifications.PostFacts
 import io.github.excusemi.pulsesquared.notifications.PostedNotification
 import io.github.excusemi.pulsesquared.notifications.CallAlerts
 import io.github.excusemi.pulsesquared.notifications.CallState
@@ -18,6 +20,8 @@ import io.github.excusemi.pulsesquared.notifications.PhoneCallRules
 import io.github.excusemi.pulsesquared.notifications.PhoneStateCalls
 import io.github.excusemi.pulsesquared.di.appEntry
 import io.github.excusemi.pulsesquared.routine.live.PhoneForward
+import io.github.excusemi.pulsesquared.routine.live.PhoneRoutines
+import io.github.excusemi.pulsesquared.routine.store.RoutineStore
 import io.github.excusemi.pulsesquared.session.SessionManager
 import io.github.excusemi.pulsesquared.session.WatchLabel
 import io.github.excusemi.pulsesquared.watch.AppStores
@@ -69,6 +73,9 @@ class NotificationMonitorService : NotificationListenerService() {
         isBound = true
         running = this
         Timber.i("Notification listener service connected")
+        // What is on the phone now, to tell an update from news at its next post.
+        runCatching { activeNotifications?.filter { callStateOf(it) == CallState.NONE && startsRoutine(appOf(it)) } }.getOrNull()
+            ?.let { l -> updates.connected(l.associate { it.key to factsOf(it) }) }
         // A call that ended (or was answered) while the listener was not bound: its end was missed. Off the watch now, and
         // its key must ring again later.
         runCatching { activeNotifications?.filter { callStateOf(it) != io.github.excusemi.pulsesquared.notifications.CallState.NOT_RINGING }?.map { it.key }?.toSet() }.getOrNull()
@@ -156,6 +163,9 @@ class NotificationMonitorService : NotificationListenerService() {
                 val dnd = io.github.excusemi.pulsesquared.notifications.DndWay.phone(sbn.notification.category == Notification.CATEGORY_CALL, letThrough(sbn))
                 // A call titled with its number only: its name in the contacts is asked off the main thread, in the routines' line.
                 val byNumber = call == CallState.RINGING && io.github.excusemi.pulsesquared.notifications.CallerName.isNumber(n.title)
+                // Posted again under the same id: news, or only an update. A call has its own rule; without a routine it is not asked.
+                val update = if (call == CallState.NONE && startsRoutine(pkg)) updates.posted(sbn.key, factsOf(sbn), pkg, taken = PhoneRoutines.taken(
+                    RoutineStore.of(applicationContext).all.value, PhoneRoutines.fire(sbn.key, sbn.postTime, pkg, appName, n.title, n.text, who, channel = sbn.notification.channelId))) else null
                 if (!byNumber) PhoneForward.post(this, sbn.key, n, who, dnd, sbn.postTime)
                 // In order with its removal (and the next post of its key): one queue for both.
                 io.github.excusemi.pulsesquared.routine.live.LiveRoutines.submit(this, "notification posted") {
@@ -165,7 +175,7 @@ class NotificationMonitorService : NotificationListenerService() {
                     val from = if (incoming) who.copy(sender = name, text = listOf(name, n.title).distinct().joinToString("\n"))
                         else if (name == n.title) who else who.copy(sender = name, text = "$name\n${who.text}")
                     if (byNumber) PhoneForward.post(this, sbn.key, called, from, dnd, sbn.postTime)
-                    if (PhoneForward.fire(sbn.key, pkg, appName, called, from, sbn.postTime, sbn.notification.channelId, call = incoming) == null) leftOut(sbn, posted, emptyList())
+                    if (PhoneForward.fire(sbn.key, pkg, appName, called, from, sbn.postTime, sbn.notification.channelId, call = incoming, update = update) == null) leftOut(sbn, posted, emptyList())
                     // It ended while its name was looked up: nothing of it stays.
                     if (byNumber && CallAlerts.shared.isOver(sbn.key)) io.github.excusemi.pulsesquared.routine.live.PhoneMirror.removed(sbn.key)
                 }
@@ -208,9 +218,25 @@ class NotificationMonitorService : NotificationListenerService() {
         }
     }
 
+    /** Whether a routine that is on starts on notifications of [pkg]. */
+    private fun startsRoutine(pkg: String): Boolean = RoutineStore.of(applicationContext).all.value.any { it.on && PhoneRoutines.startsOn(it, pkg) }
+
+    private fun factsOf(sbn: StatusBarNotification): PostFacts {
+        fun text(key: String) = sbn.notification.extras?.getCharSequence(key)?.toString().orEmpty()
+        return PostFacts.of(sbn.notification, text(Notification.EXTRA_TITLE), text(Notification.EXTRA_TEXT) + "\n" + text(Notification.EXTRA_SUB_TEXT), sbn.postTime, soundless(sbn))
+    }
+
+    /** Whether [sbn]'s type (channel) has no sound and no vibration on the phone; false when Android does not say. */
+    private fun soundless(sbn: StatusBarNotification): Boolean = try {
+        Ranking().let { r -> currentRanking.getRanking(sbn.key, r) && r.channel?.let { it.sound == null && !it.shouldVibrate() } == true }
+    } catch (t: Throwable) {
+        false
+    }
+
     /** Gone from the phone (read, dismissed, cancelled): off the watch's list too, as the watch's own app does. */
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         PhoneStateCalls.noLonger(sbn.key)
+        updates.removed(sbn.key)
         PhoneForward.gone(this, sbn.key, call = io.github.excusemi.pulsesquared.notifications.CallAlerts.shared.removed(sbn.key))
     }
 
@@ -364,6 +390,9 @@ class NotificationMonitorService : NotificationListenerService() {
         }
 
         private var isBound = false
+
+        /** Kept over a new bind of the listener. */
+        private val updates = NotificationUpdates()
         @Volatile private var running: NotificationMonitorService? = null
 
         /**

@@ -328,6 +328,23 @@ class WatchNotificationsTest {
         assertTrue(sent.isEmpty())
     }
 
+    /** A short drop: the watch may still have its list, so an update after it deletes the older one by its kept id. */
+    @Test
+    fun anUpdateAfterADropDeletesTheOlderOneToo(): Unit = runBlocking {
+        val w = watch()
+        w.send(n("1 message", key = "k"))
+        val first = sent.single().id
+        w.linkEnded()
+        w.send(n("2 messages", key = "k"))
+        assertEquals(listOf(first), deleted)
+        assertNotEquals(first, sent.last().id)
+        // While the watch is away nothing is asked of it.
+        w.linkEnded()
+        connected = false
+        w.send(n("3 messages", key = "k"))
+        assertEquals(1, deleted.size)
+    }
+
     @Test
     fun theSameNotificationPostedAgainReplacesItsOlderSelf(): Unit = runBlocking {
         val w = watch()

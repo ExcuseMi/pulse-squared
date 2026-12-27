@@ -12,6 +12,7 @@ import io.github.excusemi.pulsesquared.plugins.holdUndecided
 import io.github.excusemi.pulsesquared.session.ConnectionCause
 import io.github.excusemi.pulsesquared.session.KeepConnected
 import io.github.excusemi.pulsesquared.session.SessionManager
+import io.github.excusemi.pulsesquared.testutil.quietSettingsAccess
 import io.github.excusemi.pulsesquared.ui.devices.DevicesViewModel
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import io.github.excusemi.pulsesquared.watch.AppStores
@@ -89,7 +90,7 @@ class RestoredPairingCutShortTest {
 
     /** A new process: the watch may connect before any page is open. */
     private fun startWithoutPage(): PluginHub {
-        val hub = PluginHub(context, repository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), SessionManager(repository))
+        val hub = PluginHub(context, repository, mockk(relaxed = true), mockk(relaxed = true), quietSettingsAccess(), SessionManager(repository))
         hub.holdUndecided()
         runBlocking { CompanionDeviceCoordinator(context, repository).init() }
         hub.onSessionReady(new, gbx, ConnectionCause.WATCH)

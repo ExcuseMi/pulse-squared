@@ -68,7 +68,11 @@ class HomeWidgetTest {
     private fun alarm() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
         .singleOrNull { shadowOf(it.operation).savedIntent.action == HomeWidgetProvider.DAY_OVER }
 
-    @Before fun start() { OpenedWatch.open(a) }
+    /** The app itself also draws on a change, at the real time: it would draw over the test's noon. */
+    @Before fun start() {
+        runBlocking { HomeWidget.stopFollowing() }
+        OpenedWatch.open(a)
+    }
     @After fun end() { OpenedWatch.close(); AppTheme.set(app, AppTheme.Choice.AUTO) }
 
     @Test fun notPlacedDoesNothing() {
@@ -88,8 +92,7 @@ class HomeWidgetTest {
         assertTrue(draw())
         assertEquals("6,421", shown(id, Shown.STEPS))
         AppTheme.set(app, AppTheme.Choice.DARK)
-        // The app follows the setting by itself too: drawn by now, or here.
-        draw()
+        assertTrue(draw())
         assertFalse(draw())
     }
 

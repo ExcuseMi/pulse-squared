@@ -36,10 +36,8 @@ class LastSeenScreenshotTest : ScreenshotTest() {
 
     @Composable private fun Page(p: LastSeenPoint) = DevicesContent(ui(p), DevicesActions())
 
-    @Test fun placeLight() = snap("devices_last_seen", false) { Page(place) }
-    @Test fun placeDark() = snap("devices_last_seen", true) { Page(place) }
-    @Test fun timeOnlyLight() = snap("devices_last_seen_time_only", false) { Page(timeOnly) }
-    @Test fun timeOnlyDark() = snap("devices_last_seen_time_only", true) { Page(timeOnly) }
+    @Test fun placeLightAndDark() = snapBoth("devices_last_seen") { Page(place) }
+    @Test fun timeOnlyLightAndDark() = snapBoth("devices_last_seen_time_only") { Page(timeOnly) }
 
     @Test fun theConnectedWatchHasNoLastSeenAndTheOtherOneHas() {
         composeRule.setContent { Page(place) }

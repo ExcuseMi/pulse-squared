@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.catalog.Hint
 import io.github.excusemi.pulsesquared.hrsensor.HrSensor
 import io.github.excusemi.pulsesquared.i18n.LibraryNames
@@ -71,7 +72,7 @@ import io.github.excusemi.pulsesquared.i18n.DateText
  * earlier day ([past]): the night that ended that morning.
  */
 @Composable
-internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readiness: @Composable (String) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad, onOpenSleep: () -> Unit, past: Boolean = false) {
+internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readiness: @Composable (NightRow) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad, onOpenSleep: () -> Unit, past: Boolean = false) {
     val title = stringResource(if (past) R.string.sleep_title else R.string.today_last_night)
     val none = stringResource(if (past) R.string.today_nothing_read_for_day else R.string.today_no_night_yet)
     val state = TodayModel.lastNightState(ui.lastNight, today, now)
@@ -86,7 +87,7 @@ internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readin
     // The night's one verdict (the watch's recovery or the app's readiness), as the Sleep page's recovery card has it.
     // While the readiness is read and the watch gave no status: "Reading last night..." in its place, the line's height kept.
     val verdict = ui.lastNight?.let { n ->
-        val load = readiness(n.date)
+        val load = readiness(n)
         val ready = (load as? io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad.Done)?.result
         io.github.excusemi.pulsesquared.ui.sleep.VerdictModel.of(io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.of(n), ready)
             ?.let { v -> io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.status(v.status)?.let { stringResource(it) } }

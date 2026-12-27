@@ -19,8 +19,7 @@ class IntervalTimerPageScreenshotTest : ScreenshotTest() {
         timerNames = mapOf(1 to "SQUATS", 2 to "REST", 3 to "", 4 to "WORKOUT_4", 5 to "WORKOUT_5"),
     )
 
-    @Test fun pageLight() = snap("interval_timer_page", false) { IntervalTimerPage(ui, 1, {}, { _, _ -> }, {}) }
-    @Test fun pageDark() = snap("interval_timer_page", true) { IntervalTimerPage(ui, 1, {}, { _, _ -> }, {}) }
+    @Test fun page() = snapBoth("interval_timer_page") { IntervalTimerPage(ui, 1, {}, { _, _ -> }, {}) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun pageDutch() = snap("interval_timer_page_nl_360", false) { IntervalTimerPage(ui, 1, {}, { _, _ -> }, {}) }
     @Test fun listLight() = snap("interval_timer_names", false, before = {
         composeRule.onNodeWithTag("timer:5").performScrollTo(); Unit

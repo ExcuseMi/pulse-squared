@@ -215,7 +215,7 @@
     <string name="catalog_set_night_start_title">Nacht begint</string>
     <string name="catalog_set_night_start_subtitle">Het horloge begint slaap te zoeken</string>
     <string name="catalog_set_night_end_title">Nacht eindigt</string>
-    <string name="catalog_set_night_end_subtitle">Het horloge stopt met slaap zoeken</string>
+    <string name="catalog_set_night_end_subtitle">Een nacht kan na deze tijd doorlopen</string>
     <string name="catalog_sec_health_steps_title">Stappen</string>
     <string name="catalog_set_step_goal_title">Stapdoel</string>
     <string name="catalog_set_step_goal_subtitle">Stappen per dag</string>

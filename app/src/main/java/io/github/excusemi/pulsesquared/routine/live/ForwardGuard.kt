@@ -25,7 +25,7 @@ class ForwardGuard {
         return fresh
     }
 
-    /** The phone call [key] ended: the next call under the same key is a new one, however soon it comes. */
+    /** The phone call [key] ended, or the notification [key] has news: the next post under the same key is a new one, however soon it comes. */
     @Synchronized
     fun forget(key: String) { sent.keys.removeIf { it.substringBeforeLast('|') == key } }
 

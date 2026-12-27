@@ -99,15 +99,13 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     private val holidayAlarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(today.plusDays(4).atTime(8, 0).atZone(ZoneOffset.UTC),
         io.github.excusemi.pulsesquared.notifications.Holiday(today.minusDays(2), today.plusDays(3)), today)
     private val face = io.github.excusemi.pulsesquared.ui.today.TodayFace("custom", "steps")
-    @Test fun todayLight() = snap("main_today", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
-    @Test fun todayDark() = snap("main_today", true) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
+    @Test fun todayLightAndDark() = snapBoth("main_today") { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
     // A narrow phone at a large font: the chips keep only their icons rather than push the title onto two lines.
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayChipsNarrow() = snap("main_today_chips_narrow", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = alarm, face = face) }
     @Test fun todayMoreLight() = snap("main_today_more", false, before = toMore) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayHolidayDutch() = snap("main_today_holiday_nl", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = holidayAlarm) }
     @Test fun todayNoAlarmLight() = snap("main_today_no_alarm", false) { TodayContent(todayUi, today = today, now = DemoMonth.NOW, alarm = io.github.excusemi.pulsesquared.ui.today.TodayAlarm(null, today = today)) }
-    @Test fun todayTrendsLight() = snap("main_today_trends", false, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
-    @Test fun todayTrendsDark() = snap("main_today_trends", true, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
+    @Test fun todayTrends() = snapBoth("main_today_trends", before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayTrendsDutchNarrow() = snap("main_today_trends_nl_360", true, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun todayTrendsLarge() = snap("main_today_trends_large", false, before = toCompare) { TodayContent(todayUi, today = today, now = DemoMonth.NOW) }
     // The cards' four states: fresh; fresh and read again (only a thin line, values in the normal ink); stale and read
@@ -115,12 +113,9 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     private val todayReadingUi = todayUi.copy(refreshing = true, readingLifeLog = true)
     private val todayStaleReadingUi = todayReadingUi.copy(stale = true)
     private val todayStaleUi = todayUi.copy(stale = true, backgroundLine = "10:17:05 FAILED")
-    @Test fun todayReadingLight() = snap("main_today_reading", false) { TodayContent(todayReadingUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayReadingDark() = snap("main_today_reading", true) { TodayContent(todayReadingUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayStaleReadingLight() = snap("main_today_stale_reading", false) { TodayContent(todayStaleReadingUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayStaleReadingDark() = snap("main_today_stale_reading", true) { TodayContent(todayStaleReadingUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayStaleLight() = snap("main_today_stale", false) { TodayContent(todayStaleUi, today = today, alarm = alarm, face = face) }
-    @Test fun todayStaleDark() = snap("main_today_stale", true) { TodayContent(todayStaleUi, today = today, alarm = alarm, face = face) }
+    @Test fun todayReading() = snapBoth("main_today_reading") { TodayContent(todayReadingUi, today = today, alarm = alarm, face = face) }
+    @Test fun todayStaleReading() = snapBoth("main_today_stale_reading") { TodayContent(todayStaleReadingUi, today = today, alarm = alarm, face = face) }
+    @Test fun todayStale() = snapBoth("main_today_stale") { TodayContent(todayStaleUi, today = today, alarm = alarm, face = face) }
 
     @Test @Config(qualifiers = "+nl") fun todayStaleReadingDutch() = snap("main_today_stale_reading_nl", false) { TodayContent(todayStaleReadingUi, today = today, alarm = alarm, face = face) }
     @Test @Config(qualifiers = "+nl") fun todayReadingDutch() = snap("main_today_reading_nl", false) { TodayContent(todayReadingUi, today = today, alarm = alarm, face = face) }
@@ -149,16 +144,11 @@ class MainScreensScreenshotTest : ScreenshotTest() {
         // The Steps card, the Heart rate card and the hero's three stat tiles (distance, energy, active).
         org.junit.Assert.assertEquals(5, composeRule.onAllNodesWithTag("stale", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
-    @Test fun todayEmptyLight() = snap("main_today_empty", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED", refreshing = true), today = today) }
-    @Test fun todayEmptyDark() = snap("main_today_empty", true) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED", refreshing = true), today = today) }
-    @Test fun activitiesLight() = snap("main_activities", false) { ActivitiesContent(wo, WorkoutEvents()) }
-    @Test fun activitiesDark() = snap("main_activities", true) { ActivitiesContent(wo, WorkoutEvents()) }
-    @Test fun workoutLight() = snap("main_workout", false) { ActivitiesContent(wo.copy(selected = WorkoutDetail(workouts[0].workout, workouts[0].laps, workouts[0].samples)), WorkoutEvents()) }
-    @Test fun workoutDark() = snap("main_workout", true) { ActivitiesContent(wo.copy(selected = WorkoutDetail(workouts[0].workout, workouts[0].laps, workouts[0].samples)), WorkoutEvents()) }
-    @Test fun sleepLight() = snap("main_sleep", false) { SleepContent(nights, today) }
-    @Test fun sleepDark() = snap("main_sleep", true) { SleepContent(nights, today) }
-    @Test fun deviceLight() = snap("main_device", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
-    @Test fun deviceDark() = snap("main_device", true) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
+    @Test fun todayEmpty() = snapBoth("main_today_empty") { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED", refreshing = true), today = today) }
+    @Test fun activities() = snapBoth("main_activities") { ActivitiesContent(wo, WorkoutEvents()) }
+    @Test fun workout() = snapBoth("main_workout") { ActivitiesContent(wo.copy(selected = WorkoutDetail(workouts[0].workout, workouts[0].laps, workouts[0].samples)), WorkoutEvents()) }
+    @Test fun sleep() = snapBoth("main_sleep") { SleepContent(nights, today) }
+    @Test fun device() = snapBoth("main_device") { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
     @Test @Config(qualifiers = "+nl") fun deviceDutch() = snap("main_device_nl", false) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
     // The background-read banner in full at phone width (it was cut to one line: "Laatste lezing ... wordt o...").
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun todayBannerDutch() = snap("main_today_banner_nl", false) { TodayContent(TodayUi(backgroundLine = "10:17:05 FAILED"), today = today) }
@@ -170,12 +160,8 @@ class MainScreensScreenshotTest : ScreenshotTest() {
     private val openAbout = { Unit } // About this watch is always shown
     private val toAbout = { openAbout(); composeRule.onNodeWithText(text(io.github.excusemi.pulsesquared.R.string.device_open_manual)).performScrollTo(); Unit }
     private val toAboutKnown = { openAbout(); composeRule.onNodeWithText(text(io.github.excusemi.pulsesquared.R.string.device_manual_module, "3586")).performScrollTo(); Unit }
-    @Test fun deviceAboutLight() = snap("main_device_about", false, before = toAboutKnown) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
-    @Test fun deviceAboutDark() = snap("main_device_about", true, before = toAboutKnown) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
-    @Test fun deviceAboutUnknownLight() = snap("main_device_about_unknown", false, before = toAbout) { DeviceContent(DeviceUi("CASIO OCW-S7000", 83, true), DeviceLinks()) }
-    @Test fun deviceAboutUnknownDark() = snap("main_device_about_unknown", true, before = toAbout) { DeviceContent(DeviceUi("CASIO OCW-S7000", 83, true), DeviceLinks()) }
-    @Test fun recentLight() = snap("main_recent", false) { io.github.excusemi.pulsesquared.ui.activity.ActivityContent(io.github.excusemi.pulsesquared.ui.activity.ActivityFeed.build(recent)) }
-    @Test fun recentDark() = snap("main_recent", true) { io.github.excusemi.pulsesquared.ui.activity.ActivityContent(io.github.excusemi.pulsesquared.ui.activity.ActivityFeed.build(recent)) }
-    @Test fun barLight() = snap("main_bottom_bar", false) { MainBottomBar(mainTabs(), Screens.Today.route) {} }
-    @Test fun barDark() = snap("main_bottom_bar", true) { MainBottomBar(mainTabs(), Screens.Today.route) {} }
+    @Test fun deviceAbout() = snapBoth("main_device_about", before = toAboutKnown) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, true), DeviceLinks(), latest = recent.take(3)) }
+    @Test fun deviceAboutUnknown() = snapBoth("main_device_about_unknown", before = toAbout) { DeviceContent(DeviceUi("CASIO OCW-S7000", 83, true), DeviceLinks()) }
+    @Test fun recentLightAndDark() = snapBoth("main_recent") { io.github.excusemi.pulsesquared.ui.activity.ActivityContent(io.github.excusemi.pulsesquared.ui.activity.ActivityFeed.build(recent)) }
+    @Test fun bar() = snapBoth("main_bottom_bar") { MainBottomBar(mainTabs(), Screens.Today.route) {} }
 }

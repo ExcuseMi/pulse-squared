@@ -82,4 +82,12 @@ class RoutineStateDbTest {
         db.prune(t0 + 60_000)
         assertEquals(OccState.FIRED, db.occurrence(fired.id)?.state)
     }
+
+    /** What tells a notification that came back after a restart from a new one is in the database. */
+    @Test fun whatAFiredNotificationToldIsKept() {
+        val fired = o.copy(state = OccState.FIRED, values = mapOf("title" to "Pills", "text" to "Take one"), changedAt = t0 + 5)
+        db.put(fired)
+        val back = db.occurrences("r1").single()
+        assertEquals(fired.values to t0 + 5, back.values to back.changedAt)
+    }
 }

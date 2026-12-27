@@ -37,7 +37,7 @@
     <string name="breathing_zone_good">Goede zone</string>
     <string name="today_bg_busy">Horloge bezig (training bezig?). Nieuwe poging volgt.</string>
     <string name="today_bg_failed">Laatste synchronisatie op de achtergrond mislukt om %1$s. Nieuwe poging volgt.</string>
-    <string name="today_read_failed">Het horloge stuurde zijn gegevens deze keer niet. Ze worden bij de volgende verbinding opnieuw gelezen.</string>
+    <string name="today_read_failed">Het horloge stuurde deze keer niet al zijn gegevens. De rest komt bij de volgende synchronisatie.</string>
     <string name="workout_ascent">Stijging</string>
     <string name="workout_avg_bpm">gem. %1$d bpm</string>
     <string name="workout_avg_hr">Gemiddelde hartslag</string>

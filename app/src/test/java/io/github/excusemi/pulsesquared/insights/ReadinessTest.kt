@@ -5,6 +5,7 @@ import io.github.excusemi.pulsesquared.insights.InsightTestData.MONDAY
 import io.github.excusemi.pulsesquared.insights.InsightTestData.before
 import io.github.excusemi.pulsesquared.insights.InsightTestData.day
 import io.github.excusemi.pulsesquared.insights.InsightTestData.night
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -86,6 +87,15 @@ class ReadinessTest {
         assertEquals(today, Readiness.morningOf(n))
     }
 
+    /** The score goes by the watch's own number (wakes of 2 minutes or more), the text says all the time awake. */
+    @Test fun shortWakesAreSaidButDoNotLowerTheScore() {
+        val n = night(today, awake = 60)
+        val more = n.copy(wokeUp = LocalDateTime.parse(n.wokeUp).plusMinutes(12).toString())
+        val r = score(before(today) + more)
+        assertEquals(score(before(today) + n).score, r.score)
+        assertEquals("Slept 7 h 30, resting HR normal, awake 72 min.", InsightText().readinessWhy(r))
+    }
+
     @Test fun muchTimeAwakeIsTheWhy() {
         val r = score(before(today) + night(today, awake = 60))
         assertEquals(25, Readiness.awakePart(60))
@@ -142,23 +152,5 @@ class ReadinessTest {
     @Test fun theScoreStaysWithin0And100() {
         val r = score(before(today) + night(today, total = 100, deep = 0, rem = 0, awake = 120, score = 0, hr = 90), listOf(day(today.minusDays(1), cardioRatio = 3f)))
         assertEquals(0, r.score)
-    }
-
-    @Test fun withoutTheWatchsNightThePhonesSleepStandsInAndTheTextSaysSo() {
-        // The watch kept no night this morning; the phone saw 04:20 to 10:50 (6 h 30).
-        val phone = PhoneNight(today.atTime(4, 20), today.atTime(10, 50), today.atTime(10, 52))
-        val days = (1..14).map { day(today.minusDays(it.toLong()), hrRest = 55) } + day(today, hrRest = 56)
-        val r = Readiness.compute(before(today), days, today, phone) as ReadinessResult.Score
-        assertTrue(r.phoneSleep)
-        assertEquals(390, r.asleepMin)
-        assertEquals(HrSource.DAY, r.hrSource)
-        // Time asleep and the day's resting heart rate only: (35 x 73 + 25 x 100) / 60 = 84
-        assertEquals(84, r.score)
-        assertEquals("Slept 6 h 30 by the phone (usual 7 h 30), resting HR normal.", InsightText().readinessWhy(r))
-        // The watch's night, when there is one, wins over the phone's.
-        val w = Readiness.compute(before(today) + night(today), days, today, phone) as ReadinessResult.Score
-        assertEquals(false, w.phoneSleep)
-        assertEquals(450, w.asleepMin)
-        assertEquals(ReadinessResult.NoNight, Readiness.compute(before(today), days, today, null))
     }
 }

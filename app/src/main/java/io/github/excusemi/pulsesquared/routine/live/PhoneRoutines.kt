@@ -5,6 +5,7 @@ import io.github.excusemi.pulsesquared.notifications.AppFilterPolicy
 import io.github.excusemi.pulsesquared.notifications.Who
 import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
 import io.github.excusemi.pulsesquared.routine.engine.Fire
+import io.github.excusemi.pulsesquared.routine.engine.News
 import io.github.excusemi.pulsesquared.routine.model.Arg
 import io.github.excusemi.pulsesquared.routine.model.Call
 import io.github.excusemi.pulsesquared.routine.model.Params
@@ -21,7 +22,8 @@ object PhoneRoutines {
     const val FILTER = "filter"
 
     /** A posted notification as a fire: its key the status bar key, tagged with its app; who and what in its values (phone only). */
-    fun fire(sbnKey: String, at: Long, pkg: String, appName: String, title: String, text: String, who: Who, causedBy: String? = null, channel: String? = null): Fire = Fire(
+    fun fire(sbnKey: String, at: Long, pkg: String, appName: String, title: String, text: String, who: Who, causedBy: String? = null, channel: String? = null,
+        news: News? = null, time: Long = 0): Fire = Fire(
         key = sbnKey, at = at, attrs = mapOf(B.APPS to listOf(pkg)),
         values = buildMap {
             put("app", appName); put("title", title); put("text", text); put(PKG, pkg)
@@ -32,7 +34,7 @@ object PhoneRoutines {
             put(WORDS, who.text)
             channel?.let { put(CHANNEL, it) }
         },
-        causedBy = causedBy,
+        causedBy = causedBy, news = news, time = time,
     )
 
     /** Whether [r]'s chip of the notification's app lets it through its people, groups and words. */
@@ -43,6 +45,9 @@ object PhoneRoutines {
         if (values[CHANNEL]?.let { it in filter.off } == true) return false
         return AppFilterPolicy.skipReason(filter, whoOf(values)) == null
     }
+
+    /** Whether a routine that is on starts on the notification [f] (its app, people, words and type; not its conditions). */
+    fun taken(routines: List<Routine>, f: Fire): Boolean = pkg(f.values)?.let { p -> routines.any { it.on && startsOn(it, p) && accepts(it, f.attrs, f.values) } } == true
 
     private fun whoOf(values: Map<String, String>) =
         Who(values[SENDER], values[GROUP] == "1", values[CONVERSATION], values[WORDS].orEmpty(), values[NAMED] == "1")

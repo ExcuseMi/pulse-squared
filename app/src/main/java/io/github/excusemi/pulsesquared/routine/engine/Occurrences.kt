@@ -17,6 +17,22 @@ data class Moment(
     val wholeDay: Boolean = false,
 )
 
+/** What a MIRROR's post under a [Fire.key] is next to the one before. */
+enum class News {
+    /** No post before it is known: new, unless it is what a kept occurrence already told (the phone started again). */
+    FIRST,
+    /** As a new one: the routine starts again. */
+    NEW,
+    /** A new message or other words, but too soon after the last: no alert, and what the routine sends on still goes. */
+    SOON,
+    /** Its text changed, and it asks for no second alert: silent where it alerted, news where it did not yet. */
+    CHANGED,
+    /** Its text changed, and it asks for no alert at all. */
+    QUIET,
+    /** Nothing to tell. */
+    SAME,
+}
+
 /** Something that happens now (EVENT), or begins or changes (MIRROR, the same [key] again is an update). */
 data class Fire(
     val key: String,
@@ -29,6 +45,10 @@ data class Fire(
     val watch: String? = null,
     /** The event that caused it, for chains of reactions. */
     val causedBy: String? = null,
+    /** A MIRROR's: whether it is news when [key] fired before; null: not known, then an update alerts nothing. */
+    val news: News? = null,
+    /** A MIRROR's own time (epoch ms), 0: none. */
+    val time: Long = 0,
 )
 
 enum class OccState { PENDING, WAITING, FIRED, SKIPPED, MISSED, EXPIRED, CANCELLED;

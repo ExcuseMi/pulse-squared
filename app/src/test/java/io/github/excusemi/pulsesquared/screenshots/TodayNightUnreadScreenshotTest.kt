@@ -39,7 +39,7 @@ class TodayNightUnreadScreenshotTest : ScreenshotTest() {
     private fun unread(name: String) {
         card(name, night(friday.minusDays(1)))
         assertEquals("headline is last night", true, nightCardHas(str(R.string.today_last_night)))
-        assertEquals("says it is still on the watch", true, nightCardHas(str(R.string.sleep_night_on_watch)))
+        assertEquals("says there is no night yet", true, nightCardHas(str(R.string.sleep_night_on_watch)))
         assertEquals("says what to do, in full", true, nightCardHas(str(R.string.sleep_night_open_on_watch)))
         assertEquals("the older night's length is not shown", false, nightCardHas("59"))
     }
@@ -47,10 +47,20 @@ class TodayNightUnreadScreenshotTest : ScreenshotTest() {
     @Test fun unreadEnglish() = unread("today_night_unread_en_360")
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun unreadDutch() = unread("today_night_unread_nl_360")
     /** The Sleep page in the same state: last night on the watch above the older nights. */
-    private fun sleepPage(name: String) = snap(name, false) {
+    private fun sleepPage(name: String) = snapBoth(name) {
         io.github.excusemi.pulsesquared.ui.sleep.SleepContent((1..5L).map { night(friday.minusDays(it)) }, today = friday, now = morning)
     }
 
+    /** The same in the afternoon: no night came. */
+    private fun sleepNone(name: String) = snapBoth(name) {
+        io.github.excusemi.pulsesquared.ui.sleep.SleepContent((1..5L).map { night(friday.minusDays(it)) }, today = friday, now = friday.atTime(15, 0))
+    }
+
+    @Test fun sleepNoneEnglish() = sleepNone("sleep_night_none_en_360")
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun sleepNoneDutch() = sleepNone("sleep_night_none_nl_360")
+    @Test @Config(qualifiers = "de-w360dp-h740dp-420dpi") fun sleepNoneGerman() = sleepNone("sleep_night_none_de_360")
+
+    @Test @Config(qualifiers = "de-w360dp-h740dp-420dpi") fun sleepUnreadGerman() = sleepPage("sleep_night_unread_de_360")
     @Test fun sleepUnreadEnglish() = sleepPage("sleep_night_unread_en_360")
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun sleepUnreadDutch() = sleepPage("sleep_night_unread_nl_360")
     @Test fun readEnglish() = card("today_night_read_en_360", night(friday))

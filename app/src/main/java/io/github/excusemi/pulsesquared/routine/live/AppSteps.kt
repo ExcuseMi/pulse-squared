@@ -39,8 +39,18 @@ object AppSteps {
     suspend fun run(c: Context, step: StepCall, def: StepDef, ctx: StepContext, state: RoutineState): StepOutcome = when (step.call.key) {
         B.MESSAGE -> message(c, step, ctx, state)
         B.FORWARD -> forward(c, step, ctx, state)
-        else -> action(c, step, def, ctx)
+        // An update without an alert: only its entry on the watch follows it, and with something new to tell what sends it
+        // on. The rest (a buzz, the phone rings) ran for the notification already.
+        else -> if (ctx.update && ctx.trigger.key == B.NOTIFICATION && !(ctx.sendOn && sendsOn(step.call.key))) StepOutcome.done("not_again")
+            else action(c, step, def, ctx)
     }
+
+    /** Whether the step [key] tells it elsewhere: Send a message (web calls too) and Home Assistant's actions. */
+    internal fun sendsOn(key: String): Boolean = key == B.SEND || key.startsWith(AppRoutineCatalog.HOME_ASSISTANT + "/")
+
+    /** [params] of a step of a silent update: Send a message does not buzz the watch about it either. */
+    internal fun unheard(params: Map<String, String>): Map<String, String> = params +
+        listOf(io.github.excusemi.pulsesquared.messages.MessageStep.SENT_PATTERN, io.github.excusemi.pulsesquared.messages.MessageStep.FAILED_PATTERN).associateWith { BuzzPattern.NONE }
 
     /** When a message of [ctx] is over: the occurrence's end, else its moment, else its deadline, else 12 h from now. */
     fun until(ctx: StepContext, now: Long): Long {
@@ -86,7 +96,8 @@ object AppSteps {
                 else -> WatchMessageRecord.FAILED
             }
             val watchId = WatchNotifications.forWatch(address)?.let { kept(it, key) } ?: 0
-            state.addMessage(record.copy(outcome = outcome, id = watchId))
+            // A silent update is the same entry, as with a forwarded notification ([forward]).
+            if (!(ctx.update && ctx.trigger.key == B.NOTIFICATION)) state.addMessage(record.copy(outcome = outcome, id = watchId))
             if (sent) { id = watchId; if (asked != BuzzPattern.LIST) alerted = true }
             codes += outcome
         }
@@ -162,6 +173,9 @@ object AppSteps {
     /** The phone call [key] ended ([ForwardGuard.forget]). */
     fun callEnded(key: String) = forwarded.forget(key)
 
+    /** The notification [key] was posted again with news: it goes out as a new one. */
+    fun newAgain(key: String) = forwarded.forget(key)
+
     private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
         val key = ctx.occurrence.source
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
@@ -174,7 +188,7 @@ object AppSteps {
         val fresh = forwarded.take(key, targets, pattern.count, now, ctx.update)
         if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
         val way = PhoneMirror.Way.of(posted.n, all.to.size)
-        PhoneMirror.forwarded(key, way)
+        PhoneMirror.forwarded(key, way, ctx.update)
         val routed = if (all.to.isEmpty()) all else all.copy(to = all.to.filter { it in fresh }, patterns = all.patterns.filterKeys { k -> fresh.any { it.uppercase() == k } })
         org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
         // An earlier post of it that still waited: the watch gets it with this one.
@@ -227,7 +241,7 @@ object AppSteps {
         // The action fills the app's values itself ({near}, {distance}: the message asks for the location), and a web
         // body's {text} is the message: neither is removed here.
         val texts = params.mapValues { (k, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c), keep = keepOf(actionKey), keepAlways = keepAlwaysOf(actionKey, k)) }
-        val r = AppActions.run(c, texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
+        val r = AppActions.run(c, if (ctx.update && actionKey == SEND_KEY) unheard(texts) else texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
         if (!r.ok) io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, "Routine ${ctx.routine.id} ${ctx.run}: step ${step.id} failed: ${r.text}")
         return if (r.ok) StepOutcome.done("done") else StepOutcome.failed("failed")
     }

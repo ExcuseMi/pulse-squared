@@ -35,8 +35,7 @@ class WatchDrawingScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun sheetLight() = snap("watch_drawing_sheet", false) { Sheet() }
-    @Test fun sheetDark() = snap("watch_drawing_sheet", true) { Sheet() }
+    @Test fun sheet() = snapBoth("watch_drawing_sheet") { Sheet() }
 
     /** The variants of the built-in definitions. */
     private val variants by lazy {
@@ -96,9 +95,7 @@ class WatchDrawingScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun closeUpLight() = snap("watch_drawing_lcd_3586", false) { CloseUp() }
-    @Test fun closeUpDark() = snap("watch_drawing_lcd_3586", true) { CloseUp() }
+    @Test fun closeUp() = snapBoth("watch_drawing_lcd_3586") { CloseUp() }
 
-    @Test fun allModelsLight() = snap("watch_drawing_all_models", false) { AllModels() }
-    @Test fun allModelsDark() = snap("watch_drawing_all_models", true) { AllModels() }
+    @Test fun allModels() = snapBoth("watch_drawing_all_models") { AllModels() }
 }

@@ -121,8 +121,8 @@ fun SleepContent(
     sentToHealthConnect: suspend (NightRow) -> Boolean = { false },
     /** The night window settings card ([SleepWindowCard]), at the bottom. */
     sleepWindow: @Composable () -> Unit = {},
-    /** The app's readiness of a morning ([readinessOf]); merged into the recovery card. */
-    readiness: @Composable (String) -> ReadinessLoad = { ReadinessLoad.Done(null) },
+    /** The app's readiness of a night's morning ([readinessOf]); merged into the recovery card. */
+    readiness: @Composable (NightRow) -> ReadinessLoad = { ReadinessLoad.Done(null) },
     /** The nights' history ([io.github.excusemi.pulsesquared.ui.detail.Measure.SLEEP]), from the Nights card. */
     onOpenDetail: ((io.github.excusemi.pulsesquared.ui.detail.Measure) -> Unit)? = null,
     /** In the evening: sleep left if going to bed now, at the top; null outside the window. */
@@ -172,6 +172,8 @@ fun SleepContent(
                 SectionLabel(stringResource(R.string.sleep_last_night), dot = Sw.colors.sleep)
                 LastNightNotIn(onWatch = true)
             } else EmptyLine(stringResource(R.string.sleep_no_night_since, since.format(DateText.pattern(androidx.compose.ui.platform.LocalConfiguration.current.locales[0], DateText.WEEKDAY_DAY_MONTH))))
+            // What a night takes and when it can come: general, not why this one is not here.
+            Text(stringResource(R.string.sleep_no_night_help), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("sleep-no-night-help"))
             Text(stringResource(R.string.sleep_older_nights_below), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // An older night (and its recovery and advice) only shows at the top when picked in the history below:
@@ -183,7 +185,7 @@ fun SleepContent(
                 picked = if (picked) Picked(backToLast = since == null) { opened = null } else null, sent = sentToHealthConnect,
                 vsUsual = if (isLast) remember(nights, shown) { io.github.excusemi.pulsesquared.history.SleepVsUsual.of(nights, shown) } else null,
                 outOfBed = outOfBedOn(outOfBed, shown.date))
-            RecoveryCard(shown, isLast = shown == sorted.first() && runCatching { java.time.LocalDate.parse(shown.date) }.getOrNull() == today, readiness = readiness(shown.date))
+            RecoveryCard(shown, isLast = shown == sorted.first() && runCatching { java.time.LocalDate.parse(shown.date) }.getOrNull() == today, readiness = readiness(shown))
         }
         SectionLabel(stringResource(R.string.sleep_history), action = { Row { HistoryRange.entries.forEach { r -> LabelAction(r.text(), { range = r }, r == range) } } })
         // One card of the nights: a bar per night, its time asleep and score; a tap shows that night at the top.
@@ -260,7 +262,7 @@ private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow
         val slots by androidx.compose.runtime.produceState(emptyList<HrSlotRow>(), n) { value = heartRate(n) }
         val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots, hypno.startAt) } }
         if (hypno != null) SleepHypnogram(hypno, hr, averageBpm = n.hr)
-        else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeMin).forEach { (st, m) ->
+        else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeAllMin()).forEach { (st, m) ->
             m?.let { StatRow(stageName(st), "$it min", stageColor(st)) }
         }
         // The watch's one value for the night of each: an average. The heart rate's sits in the chart's label when the chart draws the line.

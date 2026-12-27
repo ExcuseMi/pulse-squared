@@ -50,8 +50,7 @@ class ComponentsScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun kitLight() = snap("components", false, content = kit)
-    @Test fun kitDark() = snap("components", true, content = kit)
+    @Test fun kitLightAndDark() = snapBoth("components", content = kit)
 
     @Test
     fun aDisabledRowShowsItsReasonInsteadOfItsSubtitle() {

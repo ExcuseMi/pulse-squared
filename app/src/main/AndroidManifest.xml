@@ -180,10 +180,6 @@
         <receiver
             android:name=".services.EveningCheckReceiver"
             android:exported="false" />
-        <!-- Readiness from the phone's sleep when the watch kept no night: one run when it may stand in. -->
-        <receiver
-            android:name=".insights.InsightsAlarmReceiver"
-            android:exported="false" />
 
         <!-- The home screen widget. Twice in the widget list, one and two cells wide. Launchers keep these class names with each placed one. Not exported: Android itself still reaches it. -->
         <receiver

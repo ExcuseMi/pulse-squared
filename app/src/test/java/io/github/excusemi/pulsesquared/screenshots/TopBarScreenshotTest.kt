@@ -39,11 +39,8 @@ class TopBarScreenshotTest : ScreenshotTest() {
     @Composable private fun Tab(status: WatchStatus, content: @Composable () -> Unit) =
         CompositionLocalProvider(LocalTopStatus provides { WatchChip(status, onClick = {}) }, content = content)
 
-    @Test fun todayLight() = snap("topbar_today", false) { Tab(WatchStatus.CONNECTED) { TodayContent(todayUi, today = today, actions = actions) } }
-    @Test fun todayDark() = snap("topbar_today", true) { Tab(WatchStatus.CONNECTED) { TodayContent(todayUi, today = today, actions = actions) } }
-    @Test fun sleepLight() = snap("topbar_sleep", false) { Tab(WatchStatus.WAITING) { SleepContent(nights, today, actions) } }
-    @Test fun sleepDark() = snap("topbar_sleep", true) { Tab(WatchStatus.WAITING) { SleepContent(nights, today, actions) } }
-    @Test fun deviceLight() = snap("topbar_device", false) { Tab(WatchStatus.NOT_CONNECTED) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, false), DeviceLinks(), actions = actions) } }
-    @Test fun deviceDark() = snap("topbar_device", true) { Tab(WatchStatus.NOT_CONNECTED) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, false), DeviceLinks(), actions = actions) } }
+    @Test fun todayLightAndDark() = snapBoth("topbar_today") { Tab(WatchStatus.CONNECTED) { TodayContent(todayUi, today = today, actions = actions) } }
+    @Test fun sleep() = snapBoth("topbar_sleep") { Tab(WatchStatus.WAITING) { SleepContent(nights, today, actions) } }
+    @Test fun device() = snapBoth("topbar_device") { Tab(WatchStatus.NOT_CONNECTED) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, false), DeviceLinks(), actions = actions) } }
     @Test @Config(qualifiers = "+nl") fun deviceDutch() = snap("topbar_device_nl", false) { Tab(WatchStatus.NOT_CONNECTED) { DeviceContent(DeviceUi("CASIO GBX-H5600", 83, false), DeviceLinks(), actions = actions) } }
 }

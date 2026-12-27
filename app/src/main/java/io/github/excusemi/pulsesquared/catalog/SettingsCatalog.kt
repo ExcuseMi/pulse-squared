@@ -149,7 +149,7 @@ object SettingsCatalog {
                 coded("bedtime", "Usual bedtime", "When you usually go to sleep", Control.Time, onPage = false),
                 coded("wake_time", "Usual wake-up", "When you usually get up", Control.Time, onPage = false),
                 coded("night_start", "Night starts", "The watch starts looking for sleep", Control.Time, onPage = false),
-                coded("night_end", "Night ends", "The watch stops looking for sleep", Control.Time, onPage = false),
+                coded("night_end", "Night ends", "A night can run on past this time", Control.Time, onPage = false),
             )),
             Section("steps", "Steps", listOf(
                 coded("step_goal", "Step goal", "Steps a day", Control.Stepper(StepGoalCodec.MIN_STEPS..StepGoalCodec.MAX_STEPS, 500), "steps"),

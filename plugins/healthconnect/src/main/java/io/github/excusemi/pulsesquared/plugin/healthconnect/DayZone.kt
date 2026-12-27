@@ -40,7 +40,10 @@ class LocalClock(var zone: ZoneId, private val known: (LocalDate) -> DayZone? = 
 
     /** One not seen: as the next day that was began, else as now. */
     fun day(d: LocalDate): DayZone = seen(d) ?: (1L..31L).firstNotNullOfOrNull { seen(d.plusDays(it)) }?.let { DayZone(it.first) } ?: DayZone(zone)
-    private fun seen(d: LocalDate) = days[d] ?: known(d)
+    private fun seen(d: LocalDate) = days[d] ?: if (d in kept) kept[d] else known(d).also { kept[d] = it }
+
+    /** What [known] said of a day, also that it knew none: read once, not for each sample. Only until the next [see]. */
+    private val kept = HashMap<LocalDate, DayZone?>()
     fun zoneAt(t: LocalDateTime): ZoneId = day(t.toLocalDate()).at(t.toLocalTime())
     fun instant(t: LocalDateTime): Instant = t.atZone(zoneAt(t)).toInstant()
     fun offset(t: LocalDateTime): ZoneOffset = zoneAt(t).rules.getOffset(instant(t))
@@ -50,6 +53,7 @@ class LocalClock(var zone: ZoneId, private val known: (LocalDate) -> DayZone? = 
 
     /** The phone is in [phone] at [now], and the app has [times] (in order): each day gets the zone it was seen in. */
     fun see(now: Instant, phone: ZoneId, times: List<LocalDateTime>) {
+        kept.clear()
         windows.lastOrNull()?.let { w -> windows[windows.lastIndex] = w.copy(seen = maxOf(w.seen, minOf(w.until, LocalDateTime.ofInstant(now, zone)))) }
         if (phone != zone) travel(now, phone, times)
         for (t in times) {

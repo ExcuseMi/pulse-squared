@@ -34,8 +34,7 @@ class SubjectRoutinesScreenshotTest : ScreenshotTest() {
     private val hrPage = @Composable {
         WhileRoutineContent(WhileRoutineUi(hr, "w1", now = Pick(hr.cases.otherwise, -1), choices = choices, tellsWorn = false))
     }
-    @Test fun hrLight() = snap("subject_hr", false, content = hrPage)
-    @Test fun hrDark() = snap("subject_hr", true, content = hrPage)
+    @Test fun hrLightAndDark() = snapBoth("subject_hr", content = hrPage)
     @Test @Config(qualifiers = "+nl") fun hrDutch() = snap("subject_hr_nl", false, content = hrPage)
 
 

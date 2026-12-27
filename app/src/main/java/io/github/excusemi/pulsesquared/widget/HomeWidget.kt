@@ -63,6 +63,15 @@ object HomeWidget {
         }
     }
 
+    /** For a test that draws at its own time: the app's following, at the phone's time, has ended when this returns. */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun stopFollowing() {
+        val job = listener ?: return
+        listener = null
+        job.cancel()
+        job.join()
+    }
+
     /** Something the widget shows may have changed. */
     fun poke(context: Context) {
         val app = context.applicationContext
@@ -125,7 +134,7 @@ object HomeWidget {
         // Only these two can be last night.
         val nights = setOf(nightDay, today).mapNotNull { dao.night(it.toString()) }
         val readiness = WidgetModel.lastNight(nights, now)?.takeIf { InsightsSettings(app).readiness }
-            ?.let { InsightsDb.get(app).dao().readiness(it.date)?.result() }
+            ?.let { InsightsDb.get(app).dao().readiness(it.date)?.resultFor(it) }
         val content = WidgetModel.of(WatchBattery.nowOf(app, watch), nights, readiness, dao.day(today.toString()), now,
             dao.hrSlotsOf(today.toString()), LastReadStore.recordedAt(app, watch))
         return content to WidgetModel.oldAt(content, nights, now)

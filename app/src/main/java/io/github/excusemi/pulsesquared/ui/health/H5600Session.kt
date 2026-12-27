@@ -58,6 +58,31 @@ internal object H5600Session {
     /** Counts up with every stored transfer: the screens show a background read without reading themselves. */
     val storedCount: kotlinx.coroutines.flow.StateFlow<Long> = _stored
 
+    private val _shown = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /**
+     * [storedCount] and what was recovered of a dropped read ([recovered]): for the screens. What acts on a read (routines,
+     * the wake-up, the watch face) follows [storedCount]: a recovered read may be hours old.
+     */
+    val shownCount: kotlinx.coroutines.flow.StateFlow<Long> = _shown
+
+    /** Each watch's last transfer as its read gave it, without what was recovered since. */
+    private val given = java.util.concurrent.ConcurrentHashMap<String, StepCounterData>()
+
+    /** The last read of the watch [key] that was told of: what the next one brings is counted from it. */
+    fun lastReadOf(key: String): StepCounterData? = given[key]
+
+    /**
+     * A dropped read of the watch [key] was recovered into the history: [change] lays it over what is held. No read of its
+     * own: no event, and [storedAtOf] stays, so the next read is due as before.
+     */
+    fun recovered(key: String, change: (StepCounterData?) -> StepCounterData) {
+        stored.compute(key) { _, old ->
+            io.github.excusemi.pulsesquared.watch.StoredValue(change(old?.value), key, old?.atMs ?: 0L, confirmed = true)
+        }
+        _shown.value = _shown.value + 1
+    }
+
     /** The last transfer of the connected watch; null for none or when another watch is connected now. */
     var data: StepCounterData?
         get() = watch().let { w -> io.github.excusemi.pulsesquared.watch.StoredValue.valueFor(stored[w], w) }
@@ -73,6 +98,7 @@ internal object H5600Session {
     private fun put(value: StepCounterData?, w: String, fresh: StepCounterData? = value) {
         val now = System.currentTimeMillis()
         if (value == null) stored.remove(w) else stored[w] = io.github.excusemi.pulsesquared.watch.StoredValue(value, w, now, confirmed = true)
+        if (value == null) given.remove(w) else given[w] = value
         storedAtMs = if (value != null) now else 0L
         // The history write starts before the count moves: a reader of the count that waits for
         // [io.github.excusemi.pulsesquared.history.HistoryStore.settled] gets this read's hours, not the read's before.
@@ -80,6 +106,7 @@ internal object H5600Session {
             if (value != null) onStored?.invoke(fresh ?: value, w)
         } finally {
             _stored.value = _stored.value + 1
+            _shown.value = _shown.value + 1
         }
         if (value != null) onDownloaded?.invoke(w)
     }
@@ -108,9 +135,13 @@ internal object H5600Session {
 
     /**
      * Stores a new transfer of the watch with key [watch] (taken when its read started, never at its end) merged with
-     * that watch's stored day, so the screen and Home Assistant get one full day.
+     * that watch's stored day, so the screen and Home Assistant get one full day. Goes on when its caller stops waiting:
+     * the watch does not send the transfer again.
      */
-    suspend fun store(fresh: StepCounterData, watch: String): StepCounterData {
+    suspend fun store(fresh: StepCounterData, watch: String): StepCounterData =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { storeAll(fresh, watch) }
+
+    private suspend fun storeAll(fresh: StepCounterData, watch: String): StepCounterData {
         // On the read's link, before it is stored: the watch's profile when due (its resting heart rate source).
         try { beforeStore?.invoke(watch) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) {}
         val merged = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

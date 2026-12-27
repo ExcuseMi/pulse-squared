@@ -80,23 +80,19 @@ class TimelineScreenshotTest : ScreenshotTest() {
 
     @After fun back() = all.forEach { TimelineFilter.set(context, it, it.byDefault) }
 
-    @Test fun fullLight() = snap("timeline_full", false) { page() }
-    @Test fun fullDark() = snap("timeline_full", true) { page() }
+    @Test fun full() = snapBoth("timeline_full") { page() }
     @Test @Config(qualifiers = "de-w360dp-h1900dp-420dpi") fun fullGermanNarrow() = snap("timeline_full_de_360", false) { page() }
     @Test @Config(qualifiers = "nl-w360dp-h2800dp-420dpi", fontScale = 1.5f) fun fullDutchLarge() = snap("timeline_full_nl_large", true) { page() }
     @Test @Config(qualifiers = "de-w360dp-h2800dp-420dpi", fontScale = 1.5f) fun fullGermanLarge() = snap("timeline_full_de_large", false) { page() }
     private val chosen = setOf(TimelineGroup.HEART, TimelineGroup.ALARM, TimelineGroup.PLACES)
-    @Test @Config(qualifiers = "w412dp-h900dp-420dpi") fun filteredLight() = snap("timeline_filtered", false) { page(chosen) }
-    @Test @Config(qualifiers = "w412dp-h900dp-420dpi") fun filteredDark() = snap("timeline_filtered", true) { page(chosen) }
+    @Test @Config(qualifiers = "w412dp-h900dp-420dpi") fun filtered() = snapBoth("timeline_filtered") { page(chosen) }
     @Test @Config(qualifiers = "w412dp-h700dp-420dpi") fun nothingOfTheChoice() = snap("timeline_none_chosen", false) { TimelineContent(emptyList(), today, groups = all, on = setOf(TimelineGroup.PLACES)) }
-    @Test @Config(qualifiers = "w412dp-h700dp-420dpi") fun allOffDark() = snap("timeline_all_off", true) { page(emptySet(), all - TimelineGroup.PLACES) }
-    @Test @Config(qualifiers = "w412dp-h700dp-420dpi") fun allOff() = snap("timeline_all_off", false) { page(emptySet(), all - TimelineGroup.PLACES) }
+    @Test @Config(qualifiers = "w412dp-h700dp-420dpi") fun allOff() = snapBoth("timeline_all_off") { page(emptySet(), all - TimelineGroup.PLACES) }
 
     @Composable
     private fun card(day: LocalDate, on: Set<TimelineGroup>, past: Boolean = false) = androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) { TimelineCard(moments(day, on), false, {}, {}, {}, past) }
     @Test @Config(qualifiers = "w412dp-h480dp-420dpi") fun cardFullLight() = snap("timeline_card_full", false) { card(today, all.toSet()) }
-    @Test @Config(qualifiers = "w412dp-h480dp-420dpi") fun cardOrdinaryLight() = snap("timeline_card_ordinary", false) { card(yesterday, standard, past = true) }
-    @Test @Config(qualifiers = "w412dp-h480dp-420dpi") fun cardOrdinaryDark() = snap("timeline_card_ordinary", true) { card(yesterday, standard, past = true) }
+    @Test @Config(qualifiers = "w412dp-h480dp-420dpi") fun cardOrdinary() = snapBoth("timeline_card_ordinary") { card(yesterday, standard, past = true) }
     @Test @Config(qualifiers = "de-w360dp-h480dp-420dpi") fun cardOrdinaryGerman() = snap("timeline_card_ordinary_de_360", false) { card(yesterday, standard, past = true) }
 
     /** The card in all three sizes, with only the chosen group's newest moment. */

@@ -32,11 +32,9 @@ class WatchModesScreenshotTest : ScreenshotTest() {
     private val hidden = read.copy(onWatch = listOf(0x01, 0x09, 0x02, 0x0A, 0x08, 0x0F, 0x0E, 0x10, 0x11, 0x07, 0x03, 0x05, 0x06))
     private val notRead = WatchModesUi(connected = false, nowMs = nowMs)
 
-    @Test fun readLight() = snap("watchmodes_read", false) { WatchModesPage(read) }
-    @Test fun readDark() = snap("watchmodes_read", true) { WatchModesPage(read) }
+    @Test fun readLightAndDark() = snapBoth("watchmodes_read") { WatchModesPage(read) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun readDutch() = snap("watchmodes_read_nl_360", false) { WatchModesPage(read) }
-    @Test fun hiddenLight() = snap("watchmodes_hidden", false) { WatchModesPage(hidden) }
-    @Test fun hiddenDark() = snap("watchmodes_hidden", true) { WatchModesPage(hidden) }
+    @Test fun hiddenLightAndDark() = snapBoth("watchmodes_hidden") { WatchModesPage(hidden) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun hiddenDutch() = snap("watchmodes_hidden_nl_360", false) { WatchModesPage(hidden) }
     @Test fun notReadLight() = snap("watchmodes_not_read", false) { WatchModesPage(notRead) }
 

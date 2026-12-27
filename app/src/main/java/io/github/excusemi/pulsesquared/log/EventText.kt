@@ -70,6 +70,8 @@ object EventText {
     const val SKIPPED = "skipped"
     /** No watch connected: the next link sends it while it is still on the phone. */
     const val WAITS = "waits"
+    /** Its entry on the watch was updated, without a buzz. */
+    const val UPDATED = "updated"
 
     /** A setting's event: how its value came about ([Change]); a row only for [Change.WATCH] (or none given). */
     const val CHANGE = "change"
@@ -102,6 +104,7 @@ object EventText {
             EventKind.PHONE_NOTIFICATION_RECEIVED -> when (f[ROUTED]?.value) {
                 SENT -> w.t("recent_notification_sent", "Notification from %1\$s sent to the watch", text(f[APP]))
                 WAITS -> w.t("recent_notification_waits", "Notification from %1\$s waits for the watch", text(f[APP]))
+                UPDATED -> w.t("recent_notification_updated", "Notification from %1\$s updated on the watch without a buzz", text(f[APP]))
                 SKIPPED -> if (text(f[SKIP_REASON]) == io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.QUIET_WEEKEND) {
                     w.t("recent_notification_weekend", "%1\$s: quiet for the weekend", text(f[APP]))
                 } else if (text(f[SKIP_REASON]) == io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.QUIET_HOLIDAY) {

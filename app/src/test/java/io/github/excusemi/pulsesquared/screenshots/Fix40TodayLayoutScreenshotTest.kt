@@ -49,8 +49,7 @@ class Fix40TodayLayoutScreenshotTest : ScreenshotTest() {
     private val toPair = { composeRule.onNodeWithTag("today-card:workout").performScrollTo(); Unit }
 
     @Test fun todayEnglish() = snap("fix40_today_en_360", false, before = toEdit) { content() }
-    @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun todayDutch() = snap("fix40_today_nl_360", false, before = toEdit) { content() }
-    @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun todayDutchDark() = snap("fix40_today_nl_360", true, before = toEdit) { content() }
+    @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun todayDutch() = snapBoth("fix40_today_nl_360", before = toEdit) { content() }
     @Test fun editEnglish() = snap("fix40_edit_en_360", false) { content(editing = true) }
     @Test @Config(qualifiers = "nl-w360dp-h1100dp-420dpi") fun editDutch() = snap("fix40_edit_nl_360", false) { content(editing = true) }
     @Test fun pairEnglish() = snap("fix40_pair_en_360", false, before = toPair) { content(paired) }

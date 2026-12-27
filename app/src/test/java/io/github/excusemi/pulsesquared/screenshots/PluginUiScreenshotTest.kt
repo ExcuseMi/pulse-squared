@@ -96,12 +96,9 @@ class PluginUiScreenshotTest : ScreenshotTest() {
     private val added = io.github.excusemi.pulsesquared.ui.today.TestLayouts.BIG.let { it.copy(rows = it.rows + listOf(listOf(io.github.excusemi.pulsesquared.ui.today.TodayCards.plugin("jsruntime", "stress", "stress")))) }
     private val toTheCard = { composeRule.onNodeWithTag("today-plugin:stress").performScrollTo(); Unit }
 
-    @Test fun stressLight() = snap("plugin_ui_stress", dark = false) { JsPluginPreview(stress) }
-    @Test fun stressDark() = snap("plugin_ui_stress", dark = true) { JsPluginPreview(stress) }
-    @Test fun gameLight() = snap("plugin_ui_game", dark = false) { JsPluginPreview(game) }
-    @Test fun gameDark() = snap("plugin_ui_game", dark = true) { JsPluginPreview(game) }
-    @Test fun todayLight() = snap("plugin_ui_today", dark = false, before = toTheCard) { TodayContent(todayUi, today = day, pluginCards = cards, layout = added) }
-    @Test fun todayDark() = snap("plugin_ui_today", dark = true, before = toTheCard) { TodayContent(todayUi, today = day, pluginCards = cards, layout = added) }
+    @Test fun stressLightAndDark() = snapBoth("plugin_ui_stress") { JsPluginPreview(stress) }
+    @Test fun gameLightAndDark() = snapBoth("plugin_ui_game") { JsPluginPreview(game) }
+    @Test fun today() = snapBoth("plugin_ui_today", before = toTheCard) { TodayContent(todayUi, today = day, pluginCards = cards, layout = added) }
 
     /** The card on Today shows the first three blocks (no note, the fourth) and a tap opens the plugin's page. */
     @Test fun theTodayCardOpensThePluginsPage() {

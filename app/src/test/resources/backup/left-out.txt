@@ -80,6 +80,7 @@ files/Download/* derived: workout files are made again from the history
 external/* derived: workout files are made again from the history
 no_backup/install.marker phone only: marks this install
 no_backup/health_connect.* phone only: marks that this phone wrote the list of its own Health Connect records; without it a restored list is not trusted
+no_backup/lifelog/* phone only: a read under way on this phone; it is in the history within seconds
 no_backup/androidx.work.workdb derived: the app schedules its work again
 cache/health-log-share/* cache: files made for a share sheet
 cache/osmdroid/* cache: map tiles are fetched again

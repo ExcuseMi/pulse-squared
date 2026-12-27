@@ -30,8 +30,6 @@ class AutomaticGroupScreenshotTest : ScreenshotTest() {
     private val toGroup = { composeRule.onNodeWithTag("${io.github.excusemi.pulsesquared.ui.device.AUTOMATIC_ROW_TAG}-hourly_signal").performScrollTo(); Unit }
 
     // The rows are under the routines on the Routines tab now.
-    @Test fun light() = snap("device_automatic", false, before = toGroup) { io.github.excusemi.pulsesquared.ui.routines.RoutinesContent(io.github.excusemi.pulsesquared.ui.routines.RoutinesUi(changing = rows)) }
-    @Test fun dark() = snap("device_automatic", true, before = toGroup) { io.github.excusemi.pulsesquared.ui.routines.RoutinesContent(io.github.excusemi.pulsesquared.ui.routines.RoutinesUi(changing = rows)) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dutch() = snap("device_automatic_nl", false, before = toGroup) { io.github.excusemi.pulsesquared.ui.routines.RoutinesContent(io.github.excusemi.pulsesquared.ui.routines.RoutinesUi(changing = rows)) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dutchDark() = snap("device_automatic_nl", true, before = toGroup) { io.github.excusemi.pulsesquared.ui.routines.RoutinesContent(io.github.excusemi.pulsesquared.ui.routines.RoutinesUi(changing = rows)) }
+    @Test fun lightAndDark() = snapBoth("device_automatic", before = toGroup) { io.github.excusemi.pulsesquared.ui.routines.RoutinesContent(io.github.excusemi.pulsesquared.ui.routines.RoutinesUi(changing = rows)) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dutch() = snapBoth("device_automatic_nl", before = toGroup) { io.github.excusemi.pulsesquared.ui.routines.RoutinesContent(io.github.excusemi.pulsesquared.ui.routines.RoutinesUi(changing = rows)) }
 }

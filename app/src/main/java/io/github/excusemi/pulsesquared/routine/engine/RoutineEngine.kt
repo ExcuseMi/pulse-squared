@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * What a step is given. [silent]: an earlier routine of the same wake already alerted, this one goes in quietly.
  * [update]: the occurrence changed (a phone notification updated): the step replaces what it did, without an alert.
+ * [sendOn]: an update with something new to tell, so what sends it on elsewhere runs again.
  */
 data class StepContext(
     val routine: Routine,
@@ -32,6 +33,7 @@ data class StepContext(
     val values: Map<String, String>,
     val silent: Boolean = false,
     val update: Boolean = false,
+    val sendOn: Boolean = false,
     val causedBy: String? = null,
 )
 
@@ -203,9 +205,11 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
                 val before = state.occurrences(r.id).filter { it.source == f.key && it.watch == watch && it.end == null && it.state != OccState.CANCELLED }
                     .maxByOrNull { it.instant }
                 if (before != null) {
+                    val news = if (f.news != News.FIRST) f.news else if (told(before, f)) News.SAME else News.NEW
                     when (before.state) {
-                        OccState.FIRED -> {
-                            if (hold) state.put(before.copy(values = f.values)) else update(r, def, before.copy(values = f.values), f)
+                        OccState.FIRED -> if (news != News.NEW) {
+                            val o = before.copy(values = f.values, changedAt = now)
+                            if (hold) state.put(o) else update(r, def, o, f, sendOn = news == News.SOON && take(r.id, now))
                             continue
                         }
                         OccState.PENDING, OccState.WAITING -> {
@@ -215,10 +219,16 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
                             continue
                         }
                         // Skipped or expired: a new post of the same notification (a chat's next message) is judged
-                        // again, as a new occurrence once the conditions hold; while they still do not, it is dropped
-                        // without a record (a progress notification's updates add no rows).
-                        else -> if (heldBy(r, watch, waiting = false) != null) continue
+                        // again once the conditions hold; while they still do not, or when nothing of it changed, it
+                        // is dropped without a record (a progress notification's updates add no rows).
+                        else -> if (news == News.SAME || heldBy(r, watch, waiting = false) != null) continue
                     }
+                    // News under the same key: judged and run as a new one. The same occurrence, so what a step put on
+                    // the watch for it is replaced. One that asks for no alert goes in silently.
+                    val again = before.copy(state = OccState.PENDING, values = f.values, fireAt = f.at, deadline = f.until, run = null, causedBy = f.causedBy, changedAt = now)
+                    state.put(again)
+                    if (!hold) process(again, def, if (news == News.QUIET) Batch().apply { alerted = true } else batch, f.causedBy)
+                    continue
                 }
             }
             val deadline = f.until ?: if (def.shape == Shape.MIRROR) null else f.at + EVENT_WAIT_MS
@@ -395,10 +405,18 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         if (c.not) h else !h
     }
 
-    private suspend fun update(r: Routine, def: TriggerDef, o: Occurrence, f: Fire) {
+    /**
+     * The first post known of [f]'s key is what [before] told already: the same title and text, its time not after [before]'s
+     * last change. So after a restart of the phone the notifications that come back alert nothing.
+     */
+    private fun told(before: Occurrence, f: Fire): Boolean =
+        listOf("title", "text").all { before.values[it] == f.values[it] } && f.time <= before.changedAt
+
+    /** [sendOn]: at most [PER_MINUTE] of a routine a minute, as its events. */
+    private suspend fun update(r: Routine, def: TriggerDef, o: Occurrence, f: Fire, sendOn: Boolean) {
         state.put(o)
-        val ctx = StepContext(r, o.run ?: RoutineIds.run(), o, def, o.watch, o.values, silent = true, update = true, causedBy = f.causedBy)
-        runSteps(r, def, o, ctx.run, ctx, Batch().apply { alerted = true }, log = false)
+        val ctx = StepContext(r, o.run ?: RoutineIds.run(), o, def, o.watch, o.values, silent = true, update = true, sendOn = sendOn, causedBy = f.causedBy)
+        runSteps(r, def, o, ctx.run, ctx, Batch().apply { alerted = true }, log = sendOn)
     }
 
     private suspend fun runSteps(r: Routine, def: TriggerDef, o: Occurrence, runId: String, ctx0: StepContext, batch: Batch, log: Boolean = true): List<StepRecord> {

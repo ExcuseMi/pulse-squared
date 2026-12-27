@@ -37,7 +37,7 @@
  <string name="breathing_zone_good">Guter Bereich</string>
  <string name="today_bg_busy">Uhr beschäftigt (läuft gerade ein Workout?). Erneuter Versuch.</string>
  <string name="today_bg_failed">Letzte Hintergrundsynchronisierung um %1$s fehlgeschlagen. Erneuter Versuch.</string>
- <string name="today_read_failed">Die Uhr hat ihre Daten diesmal nicht gesendet. Sie werden bei der nächsten Verbindung erneut ausgelesen.</string>
+ <string name="today_read_failed">Die Uhr hat diesmal nicht alle Daten gesendet. Der Rest kommt bei der nächsten Synchronisierung.</string>
  <string name="workout_ascent">Höhengewinn</string>
  <string name="workout_avg_bpm">Ø %1$d bpm</string>
  <string name="workout_avg_hr">Durchschnittliche Herzfrequenz</string>

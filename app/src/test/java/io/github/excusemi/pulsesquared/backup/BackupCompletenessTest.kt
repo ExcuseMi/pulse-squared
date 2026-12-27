@@ -234,6 +234,7 @@ class BackupCompletenessTest {
         PhonePlaces.of(app).restore(listOf(Place(PhonePlaces.HOME_ID, "Home", 51.05, 3.72, 150), work))
         file(app.noBackupFilesDir, "install.marker", "1")
         file(app.noBackupFilesDir, "health_connect.watch1", "seal")
+        file(app.noBackupFilesDir, "lifelog/1@AA%3ABB%3ACC%3ADD%3AEE%3A01.early", "blocks")
         file(app.noBackupFilesDir, "androidx.work.workdb", "sqlite")
         file(app.filesDir, "plugin_storage/hello.json", """{"count":"3"}""")
         file(app.filesDir, "plugin_storage/hello@$watch.json", """{"count":"4"}""")

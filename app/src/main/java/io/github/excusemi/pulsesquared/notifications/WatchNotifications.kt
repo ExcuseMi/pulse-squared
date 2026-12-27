@@ -121,7 +121,10 @@ class WatchNotifications(
         inFlight.add(key)
         var out: NotificationSender.Outcome? = null
         try {
-            list.load().firstOrNull { it.key == key && it.watchId != 0 }?.let { old -> if (connected()) runCatching { deleteRaw(old.watchId) } }
+            // By its kept id, also when it went out on an earlier link: the watch may have kept its list over the drop, and
+            // a delete that finds nothing changes nothing.
+            list.load().firstOrNull { it.key == key }?.let { old -> old.watchId.takeIf { it != 0 } ?: old.id }?.takeIf { it != 0 }
+                ?.let { id -> if (connected()) runCatching { deleteRaw(id) } }
             val outcome = sendRaw(withId).also { out = it }
             if (outcome == NotificationSender.Outcome.SENT) {
                 list.setLastUpdate(now())

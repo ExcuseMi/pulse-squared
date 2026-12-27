@@ -15,8 +15,6 @@ class RemoteWakeTest {
     private var now = 1_000_000L
     private val gate = WakeGate(10_000L) { now }
 
-    @Test fun firstWakePollsNow() = assertEquals(0L, gate.onWake())
-
     @Test fun wakeInsideTheGapIsPutOffToItsEndAndCoalesced() {
         assertEquals(0L, gate.onWake())
         now += 3_000

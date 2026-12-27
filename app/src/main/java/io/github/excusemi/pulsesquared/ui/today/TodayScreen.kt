@@ -218,7 +218,7 @@ fun TodayScreen(
         week = { weekInsightsOf(it) },
         hint = hint,
         onEdited = { if (hint) { hint = false; LocalDataStorage.put(context, EDIT_HINT_DONE, "true") } },
-        weekInsight = { day -> InsightCards(day, readiness = false, past = day < today) },
+        weekInsight = { day -> weekInsightsOf(day)?.let { WeekCard(it, past = day < today) } },
         alarm = todayAlarm(),
         onOpenAlarms = onOpenAlarms,
         // The watch face is a routine: its state and pin live on the watch face page, not on Today.
@@ -298,7 +298,7 @@ fun TodayContent(
     /** The first run's three steps ([FirstRunCard]), at the top until done or skipped. */
     firstRun: (@Composable () -> Unit)? = null,
     /** The app's readiness of a morning: merged with the watch's recovery into the last night tile's verdict. */
-    readiness: @Composable (String) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad = { io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad.Done(null) },
+    readiness: @Composable (io.github.excusemi.pulsesquared.history.NightRow) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad = { io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad.Done(null) },
     /** The week's insight as of a day, under More at the bottom. */
     weekInsight: @Composable (LocalDate) -> Unit = {},
     /** The next alarm, a chip beside the title; null: no chip. */
@@ -633,7 +633,7 @@ private fun BigCard(
         TodayCards.NIGHT -> NightTile(ui, today, s.now, s.readiness, s.onOpenSleep, s.past)
         TodayCards.RECOVERY -> {
             val night = s.night
-            val load = night?.let { s.readiness(it.date) }
+            val load = night?.let { s.readiness(it) }
             val v = night?.let { io.github.excusemi.pulsesquared.ui.sleep.VerdictModel.of(io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.of(it), (load as? io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad.Done)?.result) }
             if (night != null && v != null) io.github.excusemi.pulsesquared.ui.sleep.RecoveryCard(night, isLast = true, readiness = load!!, onOpen = s.onOpenSleep) else roomy()
         }

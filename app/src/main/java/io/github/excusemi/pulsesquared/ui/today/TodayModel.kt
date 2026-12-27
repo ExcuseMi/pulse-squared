@@ -215,7 +215,7 @@ object TodayModel {
      * last read from this screen brought nothing (the data shown stays).
      */
     fun problem(backgroundLine: String?, w: Words = Words.English, hour24: Boolean = true, readFailed: Boolean = false): String? {
-        if (readFailed) return w.t("today_read_failed", "The watch did not send its data this time. It is read again at the next connection.")
+        if (readFailed) return w.t("today_read_failed", "The watch did not send all its data this time. The rest comes with the next sync.")
         val line = backgroundLine ?: return null
         val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(line.substringBefore(' ').take(5), hour24)
         return when {

@@ -30,10 +30,7 @@ class ModelPickerScreenshotTest : ScreenshotTest() {
         IdentityRows(IdentityUi("GBX-H5600", null, canPick = true), {}) { WatchDrawing(size = 40.dp) }
     }
 
-    @Test fun gbxLight() = snap("model_picker_gbx", false) { ModelPicker(choice("GBX-H5600", "GBX-H5600KI-5"), {}, {}) }
-    @Test fun gbxDark() = snap("model_picker_gbx", true) { ModelPicker(choice("GBX-H5600", "GBX-H5600KI-5"), {}, {}) }
-    @Test fun dwLight() = snap("model_picker_dw", false) { ModelPicker(choice("DW-H5600", null), {}, {}) }
-    @Test fun dwDark() = snap("model_picker_dw", true) { ModelPicker(choice("DW-H5600", null), {}, {}) }
-    @Test fun rowsLight() = snap("model_rows", false) { Rows() }
-    @Test fun rowsDark() = snap("model_rows", true) { Rows() }
+    @Test fun gbx() = snapBoth("model_picker_gbx") { ModelPicker(choice("GBX-H5600", "GBX-H5600KI-5"), {}, {}) }
+    @Test fun dw() = snapBoth("model_picker_dw") { ModelPicker(choice("DW-H5600", null), {}, {}) }
+    @Test fun rows() = snapBoth("model_rows") { Rows() }
 }

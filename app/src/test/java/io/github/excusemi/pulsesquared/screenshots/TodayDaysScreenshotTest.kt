@@ -44,8 +44,7 @@ class TodayDaysScreenshotTest : ScreenshotTest() {
     private fun inRowsOf(n: Int) = TodayLayout(able.chunked(n) + (TodayCards.FULL_ONLY + TodayCards.NOW_ONLY).map { listOf(it) }, TodayCards.FULL_ONLY)
     private val todayUi = TodayUi(steps = 4_812, goal = 6_500, distanceKm = 3.4f, kcal = 1_620, activeMin = 38, days = days, nights = DemoMonth.nights, lastNight = DemoMonth.nights.first())
 
-    @Test fun yesterdayLight() = snap("days_yesterday", false) { page(yesterday, past(yesterday)) }
-    @Test fun yesterdayDark() = snap("days_yesterday", true) { page(yesterday, past(yesterday)) }
+    @Test fun yesterdayLightAndDark() = snapBoth("days_yesterday") { page(yesterday, past(yesterday)) }
     @Test @Config(qualifiers = "de-w360dp-h2600dp-420dpi") fun germanNarrow() = snap("days_thursday_de_360", false) { page(thursday, past(thursday)) }
     @Test @Config(qualifiers = "nl-w360dp-h3400dp-420dpi", fontScale = 1.5f) fun dutchLarge() = snap("days_thursday_nl_large", true) { page(thursday, past(thursday)) }
     @Test @Config(qualifiers = "w412dp-h5600dp-420dpi") fun allBig() = snap("days_all_big", false) { page(yesterday, past(yesterday), TestLayouts.BIG.copy(hidden = emptySet())) }

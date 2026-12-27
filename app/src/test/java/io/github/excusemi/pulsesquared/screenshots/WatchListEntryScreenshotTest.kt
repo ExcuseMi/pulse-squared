@@ -17,11 +17,9 @@ class WatchListEntryScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun lostLight() = snap("time_title_lost", false, allowCut = setOf(LONG)) { Top(LinkState.LOST) }
-    @Test fun lostDark() = snap("time_title_lost", true, allowCut = setOf(LONG)) { Top(LinkState.LOST) }
+    @Test fun lost() = snapBoth("time_title_lost", allowCut = setOf(LONG)) { Top(LinkState.LOST) }
     /** Reconnecting: no bar, the header's work indicator says "Reconnecting to the watch…". */
-    @Test fun reconnectingLight() = snap("time_title_reconnecting", false, allowCut = setOf(LONG)) { Top(LinkState.RECONNECTING) }
-    @Test fun reconnectingDark() = snap("time_title_reconnecting", true, allowCut = setOf(LONG)) { Top(LinkState.RECONNECTING) }
+    @Test fun reconnecting() = snapBoth("time_title_reconnecting", allowCut = setOf(LONG)) { Top(LinkState.RECONNECTING) }
     @Test fun linkUpLight() = snap("time_title_link_up", false, allowCut = setOf(LONG)) { Top(LinkState.UP) }
 
     private companion object {

@@ -81,8 +81,7 @@ class DeviceActionRowsTest : ScreenshotTest() {
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.time_detail_last, "+35")).assertExists()
     }
 
-    @Test fun timeLight() = snap("device_time", false) { TimePage() }
-    @Test fun timeDark() = snap("device_time", true) { TimePage() }
+    @Test fun time() = snapBoth("device_time") { TimePage() }
     /** The phone's clock was chosen: the clock and the source say so. */
     @Test fun timePhoneLight() = snap("device_time_phone", false) {
         io.github.excusemi.pulsesquared.ui.device.TimeContent(phoneChosen, lastSet.copy(source = io.github.excusemi.pulsesquared.time.TimeSource.PHONE), nowMs = { phoneNow })

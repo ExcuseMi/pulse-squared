@@ -52,8 +52,8 @@ class WorkCalendarTest {
         return Triple(rt, host, hub)
     }
 
-    private fun logs(rt: JsRuntimePlugin, until: (List<String>) -> Boolean): List<String> {
-        val end = System.currentTimeMillis() + 3_000
+    private fun logs(rt: JsRuntimePlugin, forMs: Long = 3_000, until: (List<String>) -> Boolean): List<String> {
+        val end = System.currentTimeMillis() + forMs
         while (true) {
             val all = rt.views["cal"]?.runs.orEmpty().reversed().flatMap { it.lines }.filter { it.startsWith("log: ") }.map { it.removePrefix("log: ") }
             if (until(all) || System.currentTimeMillis() > end) return all
@@ -87,11 +87,11 @@ class WorkCalendarTest {
         rt.deliverCalendarDue()
         assertEquals(listOf("Title a work=false"), logs(rt) { it.isNotEmpty() })
         Thread.sleep(150)
-        assertEquals("the work one was held back", 1, logs(rt) { false }.size)
+        assertEquals("the work one was held back", 1, logs(rt, NOTHING_MORE_MS) { false }.size)
         // Asked again: the held one is not delivered late either.
         rt.deliverCalendarDue()
         Thread.sleep(150)
-        assertEquals(1, logs(rt) { false }.size)
+        assertEquals(1, logs(rt, NOTHING_MORE_MS) { false }.size)
     }
 
     @Test fun aWorkCalendarGivesItsReminderOnAWeekday() = runBlocking {
@@ -116,7 +116,7 @@ class WorkCalendarTest {
         rt.activate(host)
         rt.deliverCalendarDue()
         Thread.sleep(150)
-        assertTrue(logs(rt) { false }.isEmpty())
+        assertTrue(logs(rt, NOTHING_MORE_MS) { false }.isEmpty())
     }
 
     @Test fun contextHasThePhoneHolidayWithThePhoneStateRead() {

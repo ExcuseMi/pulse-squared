@@ -12,8 +12,6 @@ class SyncsTodayScreenshotTest : ScreenshotTest() {
     private val allOk = device(SyncDay("2026-11-27", ok = 4, failed = 0))
     private val someFailed = device(SyncDay("2026-11-27", ok = 3, failed = 1))
 
-    @Test fun allOkLight() = snap("syncs_today_ok", false) { DeviceContent(allOk, DeviceLinks()) }
-    @Test fun allOkDark() = snap("syncs_today_ok", true) { DeviceContent(allOk, DeviceLinks()) }
-    @Test fun someFailedLight() = snap("syncs_today_failed", false) { DeviceContent(someFailed, DeviceLinks()) }
-    @Test fun someFailedDark() = snap("syncs_today_failed", true) { DeviceContent(someFailed, DeviceLinks()) }
+    @Test fun allOkLightAndDark() = snapBoth("syncs_today_ok") { DeviceContent(allOk, DeviceLinks()) }
+    @Test fun someFailedLightAndDark() = snapBoth("syncs_today_failed") { DeviceContent(someFailed, DeviceLinks()) }
 }

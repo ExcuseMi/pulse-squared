@@ -78,8 +78,7 @@ class StatsScreenshotTest : ScreenshotTest() {
         ZoneBar(WorkoutStats.heartRanges(samples, null)!!)
     }
 
-    @Test fun todayLight() = snap("stats_today", false) { TodayCards(days, hours) }
-    @Test fun todayDark() = snap("stats_today", true) { TodayCards(days, hours) }
+    @Test fun todayLightAndDark() = snapBoth("stats_today") { TodayCards(days, hours) }
     @Test fun todayMonthLight() = snap("stats_today_month", false) { TodayCards(days, hours, 30) }
     @Test @Config(qualifiers = "+nl") fun todayDutch() = snap("stats_today_nl", false) { TodayCards(days, hours) }
     // Three days of history: every trend says what it needs, the hours too; the goal card has its first numbers.
@@ -91,20 +90,15 @@ class StatsScreenshotTest : ScreenshotTest() {
         SwCard { CardioLoadRow(listOf(DayRow(today.toString(), cardioRatio = 9.99f, cardioFeedback = 4, cardioStrain = 410, cardioTolerance = 120)), today) }
         SwCard { CardioLoadRow(listOf(DayRow(today.minusDays(1).toString(), cardioRatio = 1.26f, cardioFeedback = 3, cardioStrain = 320, cardioTolerance = 290)), today) }
     }
-    @Test fun cardioLight() = snap("stats_cardio", false) { Cardio() }
-    @Test fun cardioDark() = snap("stats_cardio", true) { Cardio() }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun cardioDutchNarrow() = snap("stats_cardio_nl_360", false) { Cardio() }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun cardioDutchNarrowDark() = snap("stats_cardio_nl_360", true) { Cardio() }
-    @Test fun sleepLight() = snap("stats_sleep", false) { Sleep(nights) }
-    @Test fun sleepDark() = snap("stats_sleep", true) { Sleep(nights) }
+    @Test fun cardio() = snapBoth("stats_cardio") { Cardio() }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun cardioDutchNarrow() = snapBoth("stats_cardio_nl_360") { Cardio() }
+    @Test fun sleep() = snapBoth("stats_sleep") { Sleep(nights) }
     @Test @Config(qualifiers = "+nl") fun sleepDutch() = snap("stats_sleep_nl", false) { Sleep(nights) }
     @Test fun sleepLittleLight() = snap("stats_sleep_little", false) { Sleep(nights.take(3)) }
     private val demoWorkouts = DemoMonth.workouts.map { it.workout }
-    @Test fun workoutsLight() = snap("stats_workouts", false) { Workouts(demoWorkouts, DemoMonth.NOW_MS) }
-    @Test fun workoutsDark() = snap("stats_workouts", true) { Workouts(demoWorkouts, DemoMonth.NOW_MS) }
+    @Test fun workoutsLightAndDark() = snapBoth("stats_workouts") { Workouts(demoWorkouts, DemoMonth.NOW_MS) }
     @Test @Config(qualifiers = "+nl") fun workoutsDutch() = snap("stats_workouts_nl", false) { Workouts(workouts) }
     @Test fun workoutsOneLight() = snap("stats_workouts_one", false) { Workouts(workouts.take(1)) }
-    @Test fun zonesLight() = snap("stats_zones", false) { Zones() }
-    @Test fun zonesDark() = snap("stats_zones", true) { Zones() }
+    @Test fun zones() = snapBoth("stats_zones") { Zones() }
     @Test @Config(qualifiers = "+nl") fun zonesDutch() = snap("stats_zones_nl", false) { Zones() }
 }

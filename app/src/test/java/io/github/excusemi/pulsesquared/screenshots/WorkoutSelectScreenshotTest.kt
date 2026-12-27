@@ -50,8 +50,7 @@ class WorkoutSelectScreenshotTest : ScreenshotTest() {
     private fun ui(selection: Set<String>?) = WorkoutsUi(workouts = workouts, zone = ZoneOffset.UTC, nowMs = start, selection = selection, saved = saved,
         page = io.github.excusemi.pulsesquared.ui.health.history.WorkoutsPage.ALL)
 
-    @Test fun selectingLight() = snap("workouts_selecting", false) { ActivitiesContent(ui(three), WorkoutEvents()) }
-    @Test fun selectingDark() = snap("workouts_selecting", true) { ActivitiesContent(ui(three), WorkoutEvents()) }
+    @Test fun selecting() = snapBoth("workouts_selecting") { ActivitiesContent(ui(three), WorkoutEvents()) }
     @Test @Config(qualifiers = "+nl") fun selectingDutch() = snap("workouts_selecting_nl", false) { ActivitiesContent(ui(three), WorkoutEvents()) }
 
     @Test fun listWithMarksLight() = snap("workouts_saved_marks", false) { ActivitiesContent(ui(null), WorkoutEvents()) }
@@ -121,8 +120,7 @@ class WorkoutSelectScreenshotTest : ScreenshotTest() {
     private val tab get() = WorkoutsUi(workouts = listOf(runBatch.workout) + workouts.drop(1), zone = ZoneOffset.UTC, nowMs = start, saved = saved,
         last = io.github.excusemi.pulsesquared.ui.health.history.WorkoutDetail(runBatch.workout, runBatch.laps, runBatch.samples))
 
-    @Test fun tabLight() = snap("workouts_tab", false) { ActivitiesContent(tab, WorkoutEvents(), onSettings = {}) }
-    @Test fun tabDark() = snap("workouts_tab", true) { ActivitiesContent(tab, WorkoutEvents(), onSettings = {}) }
+    @Test fun tabLightAndDark() = snapBoth("workouts_tab") { ActivitiesContent(tab, WorkoutEvents(), onSettings = {}) }
     @Test @Config(qualifiers = "+nl") fun tabDutch() = snap("workouts_tab_nl", false) { ActivitiesContent(tab, WorkoutEvents(), onSettings = {}) }
     /** The tab's end (Earlier, All workouts, Set up workouts): scrolled, so the last workout's card is under the title. */
     @Test @Config(qualifiers = "+nl") fun tabEndDutch() = snap("workouts_tab_end_nl", false, before = {

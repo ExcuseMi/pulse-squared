@@ -106,13 +106,10 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
         RoutineListHost(WhileListUi(whiles = listOf(WhileRow(light, met = true, now = Pick(light.cases.rules[0].value, 0, listOf(Condition.Dark()))))))
     }
 
-    @Test fun faceLight() = snap("while_face", false, content = facePage)
-    @Test fun faceDark() = snap("while_face", true, content = facePage)
+    @Test fun face() = snapBoth("while_face", content = facePage)
     @Test @Config(qualifiers = "+nl") fun faceDutch() = snap("while_face_nl", false, content = facePage)
-    @Test fun faceRowLight() = snap("while_face_row", false, content = faceRow)
-    @Test fun faceRowDark() = snap("while_face_row", true, content = faceRow)
-    @Test fun changingLight() = snap("while_changing", false, content = changing)
-    @Test fun changingDark() = snap("while_changing", true, content = changing)
+    @Test fun faceRowLightAndDark() = snapBoth("while_face_row", content = faceRow)
+    @Test fun changingLightAndDark() = snapBoth("while_changing", content = changing)
     // Routines the app named in English show in Dutch: Horlogelicht, Uursignaal, Horlogegeluid.
     private val changingStored = @androidx.compose.runtime.Composable {
         val sound = WhileRoutine("sound", "Watch sound", listOf("hourly_signal"), ValueRules(emptyList(), mapOf("hourly_signal" to "on")), on = true)
@@ -121,8 +118,7 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun changingDutch() = snap("while_changing_nl", false, before = {
         composeRule.onNodeWithText("Horlogelicht").assertExists(); composeRule.onNodeWithText("Horlogegeluid").assertExists(); composeRule.onNodeWithText("Watch light").assertDoesNotExist(); Unit
     }, content = changingStored)
-    @Test fun routineLight() = snap("while_routine", false, content = routinePage)
-    @Test fun routineDark() = snap("while_routine", true, content = routinePage)
+    @Test fun routine() = snapBoth("while_routine", content = routinePage)
     @Test @Config(qualifiers = "+nl") fun routineDutch() = snap("while_routine_nl", false, content = routinePage)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun routineDutchNarrow() = snap("while_routine_nl_360", false, content = routinePage)
     @Test fun routineMoreLight() = snap("while_routine_more", false, content = morePage)
@@ -145,19 +141,15 @@ class WhileRoutineScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun caseTitlesDutchNarrow() = snap("while_case_titles_nl_360", false, content = titlesPage)
     @Test fun caseTitlesLight() = snap("while_case_titles", false, content = titlesPage)
     @Test @Config(qualifiers = "+nl") fun pickerDutch() = snap("while_picker_nl", false, content = picker)
-    @Test fun pickerLight() = snap("while_picker", false, content = picker)
-    @Test fun pickerDark() = snap("while_picker", true, content = picker)
+    @Test fun pickerLightAndDark() = snapBoth("while_picker", content = picker)
     /** A routine that exists: each tick is kept at once, no button. */
     @Test fun pickerLiveLight() = snap("while_picker_live", false) {
         SettingsPickerContent(choices, listOf("auto_light", "light_duration"), mapOf("length_unit" to "Units"), {}, null)
     }
-    @Test fun listLight() = snap("while_list", false, content = list)
-    @Test fun listDark() = snap("while_list", true, content = list)
+    @Test fun listLightAndDark() = snapBoth("while_list", content = list)
     @Test @Config(qualifiers = "+nl") fun listDutch() = snap("while_list_nl", false, content = list)
-    @Test fun settingsLight() = snap("while_light_settings", false, content = settings)
-    @Test fun settingsDark() = snap("while_light_settings", true, content = settings)
-    @Test fun noRoutineLight() = snap("while_light_none", false, content = noRoutine)
-    @Test fun noRoutineDark() = snap("while_light_none", true, content = noRoutine)
+    @Test fun settingsLightAndDark() = snapBoth("while_light_settings", content = settings)
+    @Test fun noRoutineLightAndDark() = snapBoth("while_light_none", content = noRoutine)
     @Test @Config(qualifiers = "+nl") fun settingsDutch() = snap("while_light_settings_nl", false, content = settings)
 
     @Test fun thePageSaysTheCasesAndOtherwise() {

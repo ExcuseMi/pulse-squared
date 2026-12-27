@@ -43,8 +43,8 @@ object PhoneMirror {
     }
 
     private val posted = ConcurrentHashMap<String, Posted>()
-    /** [way] and the post it is of ([Posted.at]). */
-    private data class Taken(val way: Way, val at: Long?)
+    /** [way] and the post it is of ([Posted.at]); [silentUpdate]: only the entry on the watch was updated, without an alert. */
+    private data class Taken(val way: Way, val at: Long?, val silentUpdate: Boolean)
 
     private val taken = ConcurrentHashMap<String, Taken>()
 
@@ -61,11 +61,13 @@ object PhoneMirror {
      * A routine forwarded [key]; of two routines (one for a watch that is away) the one that got further counts. A new
      * post of the same key (a chat's next message) starts over: the last one's way says nothing of it.
      */
-    fun forwarded(key: String, way: Way) {
-        taken.merge(key, Taken(way, posted[key]?.at)) { a, b -> if (a.at == b.at) Taken(maxOf(a.way, b.way), b.at) else b }
+    fun forwarded(key: String, way: Way, silentUpdate: Boolean = false) {
+        taken.merge(key, Taken(way, posted[key]?.at, silentUpdate)) { a, b -> if (a.at == b.at) Taken(maxOf(a.way, b.way), b.at, a.silentUpdate && b.silentUpdate) else b }
     }
     /** How far [key] got; null: no routine took it. */
     fun wayOf(key: String): Way? = taken[key]?.way
+    /** Every routine that took [key]'s last post only updated its entry on the watch, without an alert. */
+    fun silentUpdateOnly(key: String): Boolean = taken[key]?.silentUpdate == true
 
     private const val MAX = 200
 }

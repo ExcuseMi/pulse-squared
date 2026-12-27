@@ -67,25 +67,20 @@ class SettingsLayoutScreenshotTest : ScreenshotTest() {
     }
     private fun to(tag: String): () -> Unit = { composeRule.onNodeWithTag(tag).performScrollTo(); Unit }
 
-    @Test fun tabLight() = snap("layout_watch_tab", false, content = tab)
-    @Test fun tabDark() = snap("layout_watch_tab", true, content = tab)
+    @Test fun tabLightAndDark() = snapBoth("layout_watch_tab", content = tab)
     @Test @Config(qualifiers = LARGE_DE, fontScale = 1.5f) fun tabGerman() = snap("layout_watch_tab_de_font150", false, allowCut = LONG_DE, before = to(WATCH_SETTINGS_ROW_TAG), content = tab)
 
-    @Test fun settingsLight() = snap("layout_watch_settings", false, content = settings)
-    @Test fun settingsDark() = snap("layout_watch_settings", true, content = settings)
-    @Test fun settingsEndLight() = snap("layout_watch_settings_end", false, before = to(FUNCTIONS_ROW_TAG), content = settings)
-    @Test fun settingsEndDark() = snap("layout_watch_settings_end", true, before = to(FUNCTIONS_ROW_TAG), content = settings)
+    @Test fun settingsLightAndDark() = snapBoth("layout_watch_settings", content = settings)
+    @Test fun settingsEnd() = snapBoth("layout_watch_settings_end", before = to(FUNCTIONS_ROW_TAG), content = settings)
     @Test @Config(qualifiers = LARGE_DE, fontScale = 1.5f) fun settingsGerman() =
         snap("layout_watch_settings_de_font150", false, allowCut = LONG_DE, before = { to("setting:" + settingTitle("wrist_side"))() }, content = settings)
     @Test @Config(qualifiers = LARGE_DE, fontScale = 1.5f) fun settingsEndGerman() =
         snap("layout_watch_settings_end_de_font150", false, allowCut = LONG_DE, before = to(FUNCTIONS_ROW_TAG), content = settings)
 
-    @Test fun profileLight() = snap("layout_profile", false, before = to(HR_SENSOR_LINK_TAG), content = profile)
-    @Test fun profileDark() = snap("layout_profile", true, before = to(HR_SENSOR_LINK_TAG), content = profile)
+    @Test fun profileLightAndDark() = snapBoth("layout_profile", before = to(HR_SENSOR_LINK_TAG), content = profile)
     @Test @Config(qualifiers = LARGE_DE, fontScale = 1.5f) fun profileGerman() = snap("layout_profile_de_font150", false, allowCut = LONG_DE, before = to(HR_SENSOR_LINK_TAG), content = profile)
 
-    @Test fun routinesLight() = snap("layout_routines_holiday", false, content = routines())
-    @Test fun routinesDark() = snap("layout_routines_holiday", true, content = routines())
+    @Test fun routinesLightAndDark() = snapBoth("layout_routines_holiday", content = routines())
     @Test @Config(qualifiers = LARGE_DE, fontScale = 1.5f) fun routinesGerman() = snap("layout_routines_holiday_de_font150", false, content = routines())
 
     @Test fun theHolidayLineOpensWeekendsAndHolidays() {

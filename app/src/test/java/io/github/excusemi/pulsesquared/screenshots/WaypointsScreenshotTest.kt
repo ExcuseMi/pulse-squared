@@ -46,15 +46,11 @@ class WaypointsScreenshotTest : ScreenshotTest() {
     private val empty = page(PhoneEventsUi(waypointsShown = true, zone = ZoneOffset.UTC))
     private fun toList() { composeRule.onNodeWithTag(WAYPOINTS_TAG).performScrollTo() }
 
-    @Test fun withItemsLight() = snap("places_waypoints", false, content = withItems)
-    @Test fun withItemsListLight() = snap("places_waypoints_list", false, before = ::toList, content = withItems)
+    @Test fun withItemsLight() = snap("places_waypoints", false, before = ::toList, content = withItems)
     @Test fun emptyLight() = snap("places_waypoints_empty", false, content = empty)
-    @Test @Config(qualifiers = "+nl") fun withItemsDutch() = snap("places_waypoints_nl", false, content = withItems)
-    @Test @Config(qualifiers = "+nl") fun withItemsListDutch() = snap("places_waypoints_list_nl", false, before = ::toList, content = withItems)
-    @Test @Config(qualifiers = "+nl") fun withItemsDutchDark() = snap("places_waypoints_nl", true, content = withItems)
+    @Test @Config(qualifiers = "+nl") fun withItemsDutch() = snapBoth("places_waypoints_nl", before = ::toList, content = withItems)
     @Test fun farLight() = snap("places_far", false, content = far)
-    @Test @Config(qualifiers = "+nl") fun farDutch() = snap("places_far_nl", false, content = far)
-    @Test @Config(qualifiers = "+nl") fun farDutchDark() = snap("places_far_nl", true, content = far)
+    @Test @Config(qualifiers = "+nl") fun farDutch() = snapBoth("places_far_nl", content = far)
     @Test @Config(qualifiers = "+nl") fun emptyDutch() = snap("places_waypoints_empty_nl", false, content = empty)
 
     private val tab = @Composable { DeviceContent(DeviceUi("GBX-H5600", 80), DeviceLinks(), waypoints = 3) }

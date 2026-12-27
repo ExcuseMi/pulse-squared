@@ -14,7 +14,6 @@ class PluginWatchesScreenshotTest : ScreenshotTest() {
 
     @androidx.compose.runtime.Composable private fun Page() = PluginWatchSwitchesContent(rows) { _, _ -> }
 
-    @Test fun switchesLight() = snap("plugin_watches", false) { Page() }
-    @Test fun switchesDark() = snap("plugin_watches", true) { Page() }
+    @Test fun switches() = snapBoth("plugin_watches") { Page() }
     @Test @Config(qualifiers = "+nl") fun switchesDutch() = snap("plugin_watches_nl", false) { Page() }
 }

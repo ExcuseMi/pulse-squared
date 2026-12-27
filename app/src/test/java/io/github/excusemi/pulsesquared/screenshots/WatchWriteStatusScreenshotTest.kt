@@ -21,7 +21,6 @@ class WatchWriteStatusScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun light() = snap("watch_write_status", false, content = lines)
-    @Test fun dark() = snap("watch_write_status", true, content = lines)
+    @Test fun lightAndDark() = snapBoth("watch_write_status", content = lines)
     @Test @Config(qualifiers = "+nl") fun dutch() = snap("watch_write_status_nl", false, content = lines)
 }

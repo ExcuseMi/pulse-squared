@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.insights.InsightsDb
 import io.github.excusemi.pulsesquared.insights.InsightsSettings
 import io.github.excusemi.pulsesquared.insights.ReadinessResult
@@ -18,18 +19,18 @@ sealed interface ReadinessLoad {
     data class Done(val result: ReadinessResult?) : ReadinessLoad
 }
 
-/** The readiness of the morning [date] from the insights store, while its switch is on. */
+/** The readiness of the morning after the watch's [night] from the insights store, while its switch is on. Without a night there is none. */
 @Composable
-fun readinessOf(date: String): ReadinessLoad {
+fun readinessOf(night: NightRow): ReadinessLoad {
     val context = LocalContext.current
     val changes by InsightsSettings.changes.collectAsState()
     val on = remember(changes) { runCatching { InsightsSettings(context).readiness }.getOrDefault(false) }
     if (!on) return ReadinessLoad.Done(null)
-    val flow = remember(date) {
-        runCatching { InsightsDb.get(context).dao().watchReadiness(date).map<_, ReadinessLoad> { ReadinessLoad.Done(it?.result()) } }.getOrNull()
+    val flow = remember(night) {
+        runCatching { InsightsDb.get(context).dao().watchReadiness(night.date).map<_, ReadinessLoad> { ReadinessLoad.Done(it?.resultFor(night)) } }.getOrNull()
     } ?: return ReadinessLoad.Done(null)
-    // Another date starts as being read, never with the readiness of the one before.
-    val v by androidx.compose.runtime.key(date) { flow.collectAsState(ReadinessLoad.Loading) }
+    // Another night starts as being read, never with the readiness of the one before.
+    val v by androidx.compose.runtime.key(night) { flow.collectAsState(ReadinessLoad.Loading) }
     return v
 }
 

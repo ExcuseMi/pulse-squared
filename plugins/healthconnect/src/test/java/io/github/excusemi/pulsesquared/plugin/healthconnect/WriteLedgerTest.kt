@@ -88,4 +88,32 @@ class WriteLedgerTest {
         assertFalse(ledger.has(oxygen.key))
         assertTrue(ledger.has(steps.key))
     }
+
+    /**
+     * A full ledger: the oldest entries leave first, but those only the entry knows (a daily heart rate record, a record
+     * under the old id prefix) after all others, else their records stay in Health Connect beside new ones. Never the last days.
+     */
+    @Test fun aFullLedgerLetsGoOfTheOldestAndLastOfWhatOnlyItKnows() {
+        val storage = MemoryStorage()
+        val first = LocalDate.parse("2020-01-01")
+        fun night(n: Int) = WriteLedger.storageKey("sleep/${first.plusDays(n.toLong())}")
+        val daily = WriteLedger.storageKey("hr/$first")
+        val under = "5:fp:${HcRecords.ID_PREFIX}"
+        // The two oldest nights are from before the rename: no prefix in the entry.
+        storage.putAll((0 until WriteLedger.KEEP_KEYS - 1).associate { night(it) to if (it < 2) "5:fp" else under } + (daily to "5:fp:${HcRecords.ID_PREFIX}"))
+        val now = first.plusDays(5_000).atTime(12, 0).toInstant(java.time.ZoneOffset.UTC)
+        val ledger = WriteLedger(storage) { now.toEpochMilli() }
+        val before = storage.keys()
+        fun oxygen(n: Int) = PlannedOxygen("spo2/${first.plusDays(5_000)}T0$n:00", now, 95.0)
+        ledger.commit(ledger.pending((1..3).map(::oxygen)))
+        assertEquals(setOf(night(2), night(3), night(4)), before - storage.keys())
+
+        // Nothing else is left: now they go too, oldest first, and not what was written in the last days.
+        storage.putAll((5 until WriteLedger.KEEP_KEYS - 1).associate { night(it) to null })
+        val recent = (0 until WriteLedger.KEEP_KEYS - 6).associate { WriteLedger.storageKey("steps/${first.plusDays(4_990L + it % 10)}T09:$it") to under }
+        storage.putAll(recent)
+        ledger.commit(ledger.pending((4..5).map(::oxygen)))
+        assertEquals("the oldest day's", setOf(night(1)), storage.keys().filter { it == night(0) || it == night(1) || it == daily }.toSet())
+        assertTrue(storage.keys().containsAll(recent.keys))
+    }
 }

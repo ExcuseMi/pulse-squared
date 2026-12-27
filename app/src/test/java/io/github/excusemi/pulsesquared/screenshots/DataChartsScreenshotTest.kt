@@ -115,8 +115,7 @@ class DataChartsScreenshotTest : ScreenshotTest() {
     @Test fun todayAfterEn() = snap("data_today_after", false, content = todayAfter)
     @Test fun sleepBeforeEn() = snap("data_sleep_before", false, content = sleepBefore)
     @Test fun sleepAfterEn() = snap("data_sleep_after", false, content = sleepAfter)
-    @Test fun cardsEn() = snap("data_cards", false, content = cards)
-    @Test fun cardsDark() = snap("data_cards", true, content = cards)
+    @Test fun cardsEn() = snapBoth("data_cards", content = cards)
     @Test fun energyDetailEn() = snap("data_detail_energy", false, content = detail(Measure.ENERGY))
     @Test fun chargeDetailEn() = snap("data_detail_charge", false, content = detail(Measure.NIGHT_CHARGE))
 

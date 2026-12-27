@@ -221,7 +221,7 @@
  <string name="catalog_set_night_start_title">Nachtbeginn</string>
  <string name="catalog_set_night_start_subtitle">Die Uhr beginnt, nach Schlaf zu suchen</string>
  <string name="catalog_set_night_end_title">Nachtende</string>
- <string name="catalog_set_night_end_subtitle">Die Uhr hört auf, nach Schlaf zu suchen</string>
+ <string name="catalog_set_night_end_subtitle">Eine Nacht kann über diese Zeit hinausgehen</string>
  <string name="catalog_sec_health_steps_title">Schritte</string>
  <string name="catalog_set_step_goal_title">Schrittziel</string>
  <string name="catalog_set_step_goal_subtitle">Schritte pro Tag</string>

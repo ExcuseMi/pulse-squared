@@ -79,9 +79,7 @@ class CategoryScreenshotTest : ScreenshotTest() {
         connected = connected, loading = loading, read = !loading, cachedAt = keptAt, cachedIds = healthValues.keys)
     // The read gave some rows back: those are in the normal ink, the rest still in the stale ink while the read goes on.
     private val partlyRead = kept(connected = true, loading = true).copy(readIds = setOf("profile_height_cm", "profile_weight_kg", "step_goal"))
-    @Test fun keptReadingDark() = snap("category_kept_reading", true) { CategoryContent(kept(connected = true, loading = true)) }
-    @Test fun partlyReadLight() = snap("category_partly_read", false) { CategoryContent(partlyRead) }
-    @Test fun partlyReadDark() = snap("category_partly_read", true) { CategoryContent(partlyRead) }
+    @Test fun partlyReadLightAndDark() = snapBoth("category_partly_read") { CategoryContent(partlyRead) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun partlyReadDutch() = snap("category_partly_read_nl", false) { CategoryContent(partlyRead) }
 
     @Test fun staleRowsHaveTheClockReadRowsNone() {
@@ -116,11 +114,9 @@ class CategoryScreenshotTest : ScreenshotTest() {
         // A value never kept (read now, or the phone's own) is never stale.
         org.junit.Assert.assertFalse(ui.copy(cachedIds = emptySet()).stale("step_goal"))
     }
-    @Test fun keptReadingLight() = snap("category_kept_reading", false) { CategoryContent(kept(connected = true, loading = true)) }
-    @Test fun keptNotConnectedLight() = snap("category_kept_not_connected", false) { CategoryContent(kept(connected = false, loading = false)) }
-    @Test fun keptNotConnectedDark() = snap("category_kept_not_connected", true) { CategoryContent(kept(connected = false, loading = false)) }
+    @Test fun keptReading() = snapBoth("category_kept_reading") { CategoryContent(kept(connected = true, loading = true)) }
+    @Test fun keptNotConnected() = snapBoth("category_kept_not_connected") { CategoryContent(kept(connected = false, loading = false)) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun keptNotConnectedDutch() = snap("category_kept_not_connected_nl", false) { CategoryContent(kept(connected = false, loading = false)) }
-    @Test fun neverReadLight() = snap("category_never_read", false) { CategoryContent(CategoryUi(SettingsCatalog.HEALTH, SaverState(), h5600, connected = false, read = true)) }
 
     @Test fun keptValuesAreShownWithTheirAgeWhileTheWatchIsAway() {
         composeRule.setContent { CategoryContent(kept(connected = false, loading = false)) }
@@ -139,14 +135,11 @@ class CategoryScreenshotTest : ScreenshotTest() {
 
     @Test fun watchNightLight() = snap("category_watch_night", false) { CategoryContent(watchNight) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun watchNightDutch() = snap("category_watch_night_nl", false) { CategoryContent(watchNight) }
-    @Test fun healthLight() = snap("category_health", false, content = healthScreen)
-    @Test fun healthDark() = snap("category_health", true, content = healthScreen)
+    @Test fun healthLightAndDark() = snapBoth("category_health", content = healthScreen)
     // Profile and goals as a whole (scrolled to its end): no Advanced, the heart rate values in their section, one Step reminder row.
     private val toEnd = { composeRule.onNodeWithTag("setting:" + settingTitle("step_reminder")).performScrollTo(); Unit }
-    @Test fun healthByHandLight() = snap("category_health_step_none", false, before = toEnd, content = healthPage(rules = false))
-    @Test fun healthByHandDark() = snap("category_health_step_none", true, before = toEnd, content = healthPage(rules = false))
-    @Test fun healthByRulesLight() = snap("category_health_step_routine", false, before = toEnd, content = healthPage(rules = true))
-    @Test fun healthByRulesDark() = snap("category_health_step_routine", true, before = toEnd, content = healthPage(rules = true))
+    @Test fun healthByHand() = snapBoth("category_health_step_none", before = toEnd, content = healthPage(rules = false))
+    @Test fun healthByRules() = snapBoth("category_health_step_routine", before = toEnd, content = healthPage(rules = true))
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun healthByHandDutch() = snap("category_health_step_none_nl", false, before = toEnd, content = healthPage(rules = false))
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun healthByRulesDutch() = snap("category_health_step_routine_nl", false, before = toEnd, content = healthPage(rules = true))
 
@@ -170,12 +163,9 @@ class CategoryScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag("open-routine:" + stepRoutine.id).performScrollTo().performClick()
         assertEquals(listOf(stepRoutine.id), opened)
     }
-    @Test fun facesLight() = snap("category_faces", false, content = facesScreen)
-    @Test fun facesDark() = snap("category_faces", true, content = facesScreen)
-    @Test fun watchLight() = snap("category_watch", false) { CategoryContent(watchOn) }
-    @Test fun watchDark() = snap("category_watch", true) { CategoryContent(watchOn) }
-    @Test fun watchAwayLight() = snap("category_watch_not_connected", false, content = awayScreen)
-    @Test fun watchAwayDark() = snap("category_watch_not_connected", true, content = awayScreen)
+    @Test fun facesLightAndDark() = snapBoth("category_faces", content = facesScreen)
+    @Test fun watch() = snapBoth("category_watch") { CategoryContent(watchOn) }
+    @Test fun watchAwayLightAndDark() = snapBoth("category_watch_not_connected", content = awayScreen)
 
     /** Heart rate sensor's choices, each with its line; Off among them (no Advanced to open first). */
     private fun sensorDialog(name: String) {

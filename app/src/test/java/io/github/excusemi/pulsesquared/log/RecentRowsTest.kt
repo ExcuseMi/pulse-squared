@@ -48,7 +48,8 @@ class RecentRowsTest {
     @Test fun aPhoneNotificationWithNoWatchConnectedIsNotSaidAsSent() {
         PhoneNotificationPolicy.decisionEvent("Signal", null, waits = true)
         PhoneNotificationPolicy.decisionEvent("Phone", PhoneNotificationPolicy.NO_WATCH)
-        assertEquals(listOf("Notification from Phone skipped (no watch connected)", "Notification from Signal waits for the watch"), texts())
+        PhoneNotificationPolicy.decisionEvent("Pills", null, updated = true)
+        assertEquals(listOf("Notification from Pills updated on the watch without a buzz", "Notification from Phone skipped (no watch connected)", "Notification from Signal waits for the watch"), texts())
     }
 
     @Test fun theRowTextIsRenderedNotStored() {

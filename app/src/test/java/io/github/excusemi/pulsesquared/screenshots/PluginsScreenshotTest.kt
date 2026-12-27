@@ -81,20 +81,13 @@ class PluginsScreenshotTest : ScreenshotTest() {
         composeRule.onAllNodes(isToggleable()).assertCountEquals(0)
     }, content = routesPage)
 
-    @Test fun pluginsLight() = snap("settings_plugins", false, content = list)
-    @Test fun pluginsDark() = snap("settings_plugins", true, content = list)
-    @Test fun detailsLight() = snap("plugin_details", false, content = details(on = true))
-    @Test fun detailsDark() = snap("plugin_details", true, content = details(on = true))
-    @Test fun detailsOpenLight() = snap("plugin_details_open", false, before = ::openDetails, content = details(on = true))
-    @Test fun detailsOpenDark() = snap("plugin_details_open", true, before = ::openDetails, content = details(on = true))
-    @Test fun detailsOffLight() = snap("plugin_details_off", false, content = details(on = false))
-    @Test fun detailsOffDark() = snap("plugin_details_off", true, content = details(on = false))
-    @Test fun detailsNeedsAppLight() = snap("plugin_details_needs_app", false, content = details(on = false, unmet = missing))
-    @Test fun detailsNeedsAppDark() = snap("plugin_details_needs_app", true, content = details(on = false, unmet = missing))
-    @Test fun detailsNotSavedLight() = snap("plugin_details_not_saved", false, content = details(on = false, save = SaveState.Failed("It did not start")))
-    @Test fun detailsNotSavedDark() = snap("plugin_details_not_saved", true, content = details(on = false, save = SaveState.Failed("It did not start")))
-    @Test fun connectionsLight() = snap("settings_connections", false, content = connections)
-    @Test fun connectionsDark() = snap("settings_connections", true, content = connections)
+    @Test fun plugins() = snapBoth("settings_plugins", content = list)
+    @Test fun detailsLightAndDark() = snapBoth("plugin_details", content = details(on = true))
+    @Test fun detailsOpen() = snapBoth("plugin_details_open", before = ::openDetails, content = details(on = true))
+    @Test fun detailsOff() = snapBoth("plugin_details_off", content = details(on = false))
+    @Test fun detailsNeedsApp() = snapBoth("plugin_details_needs_app", content = details(on = false, unmet = missing))
+    @Test fun detailsNotSaved() = snapBoth("plugin_details_not_saved", content = details(on = false, save = SaveState.Failed("It did not start")))
+    @Test fun connectionsLightAndDark() = snapBoth("settings_connections", content = connections)
 
     // Guard: the list is rows only; the switch lives on the plugin's page.
     @Test fun theListHasNoSwitchAndNoButtonPerRow() {

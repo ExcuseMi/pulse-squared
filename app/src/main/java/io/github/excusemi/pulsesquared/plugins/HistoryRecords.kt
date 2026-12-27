@@ -103,7 +103,7 @@ object HistoryRecords {
 
     fun night(row: NightRow): NightRecord? = SleepTimeline.anchored(row).let { r -> runCatching { LocalDate.parse(r.date) }.getOrNull()?.let { d ->
         NightRecord(
-            d, r.score, time(r.fellAsleep), time(r.wokeUp), r.totalMin, r.deepMin, r.lightMin, r.remMin, r.awakeMin, r.hr, r.breathing,
+            d, r.score, time(r.fellAsleep), time(r.wokeUp), r.totalMin, r.deepMin, r.lightMin, r.remMin, r.awakeAllMin(), r.hr, r.breathing,
             stages = r.stages.orEmpty().lines().mapNotNull { line ->
                 val t = time(line.substringBefore(',', ""))
                 val s = line.substringAfter(',', "").trim()

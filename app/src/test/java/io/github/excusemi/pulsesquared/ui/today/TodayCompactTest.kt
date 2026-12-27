@@ -187,8 +187,8 @@ class TodayCompactTest {
         rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, layout = TestLayouts.BIG, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 7, 45)) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
-        rule.onNodeWithText("Still on the watch").assertExists()
-        rule.onNodeWithText("Open Nightly Recharge on the watch to send it.").assertExists()
+        rule.onNodeWithText("No night yet").assertExists()
+        rule.onNodeWithText("Open Nightly Recharge on the watch: if it has the night, it sends it.").assertExists()
         rule.onNodeWithText("Not received from the watch").assertDoesNotExist()
     }
 

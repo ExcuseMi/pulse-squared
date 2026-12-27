@@ -8,11 +8,12 @@ import io.github.excusemi.pulsesquared.events.EventField
 import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
 import io.github.excusemi.pulsesquared.history.HistoryMapper
+import io.github.excusemi.pulsesquared.history.ReadScope
+import io.github.excusemi.pulsesquared.history.RecoveredReads
 import io.github.excusemi.pulsesquared.history.WorkoutStore
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.log.RecentStepsMark
-import io.github.excusemi.pulsesquared.plugin.api.DataKind
 import io.github.excusemi.pulsesquared.plugin.api.Delivery
 import io.github.excusemi.pulsesquared.plugin.api.FailReason
 import io.github.excusemi.pulsesquared.plugin.api.HistoryRange
@@ -34,25 +35,22 @@ internal suspend fun PluginHub.onHealthRead(of: String) {
     // The plugins read the stored history: wait until this read is in it, else its new hours come one read late.
     io.github.excusemi.pulsesquared.history.HistoryStore.settled()
     runCatching {
-        val batch = HistoryMapper.map(data)
-        val dates = (batch.days.map { it.date } + batch.hours.map { it.date } + batch.nights.map { it.date } + batch.hrSlots.map { it.date } + batch.spo2.map { it.date })
-            .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
-        val kinds = buildSet<DataKind<*>> {
-            if (batch.days.isNotEmpty()) add(DataKind.Days)
-            if (batch.hours.isNotEmpty()) add(DataKind.Hours)
-            if (batch.hrSlots.isNotEmpty()) add(DataKind.HeartRate)
-            if (batch.nights.isNotEmpty()) add(DataKind.Nights)
-            if (batch.spo2.isNotEmpty()) add(DataKind.Oxygen)
-        }
-        val range = HistoryRange.days(dates.minOrNull() ?: LocalDate.now(), dates.maxOrNull() ?: LocalDate.now())
-        runtime.dispatch(WatchEvent.HealthRead(WatchId(key), range, kinds))
+        val event = healthReadEvent(key, data)
+        runtime.dispatch(event)
         run {
             // Which watch's data went to Health Connect (it de-duplicates per app, not per watch).
             val hc = PluginWatches.on(context, io.github.excusemi.pulsesquared.ui.healthconnect.HealthConnectFeature.ID, key)
-            AppLog.log(LogSource.App, "Health read of $key (${kinds.joinToString { it.javaClass.simpleName }} $range): ${if (hc) "to" else "not to"} Health Connect")
+            AppLog.log(LogSource.App, "Health read of $key (${event.kinds.joinToString { it.javaClass.simpleName }} ${event.range}): ${if (hc) "to" else "not to"} Health Connect")
         }
     }.onFailure { AppLog.failure(LogSource.App, "Plugins: the health read event failed", it) }
     readValues(ValueCause.HEALTH_READ, liveAddressOf(key))
+}
+
+/** The event of the read [data] of the watch [key], with what was recovered from dropped reads since the last one ([RecoveredReads]). */
+internal fun PluginHub.healthReadEvent(key: String, data: org.avmedia.gshockapi.model.StepCounterData?): WatchEvent.HealthRead {
+    val read = ReadScope.of(HistoryMapper.map(data)) ?: ReadScope(LocalDate.now(), LocalDate.now(), emptySet())
+    val all = RecoveredReads.widen(context, key, read)
+    return WatchEvent.HealthRead(WatchId(key), HistoryRange.days(all.first, all.last), all.kinds)
 }
 
 /**

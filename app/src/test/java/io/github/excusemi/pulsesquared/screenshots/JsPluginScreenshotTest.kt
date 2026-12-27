@@ -153,17 +153,14 @@ class JsPluginScreenshotTest : ScreenshotTest() {
     private val several = inUse.copy(changes = listOf(arrive, leave))
 
     private val list = @Composable { PluginsContent(builtIn, users = users, own = own) }
-    @Test fun pluginsLight() = snap("js_plugins_list", dark = false) { list() }
-    @Test fun pluginsDark() = snap("js_plugins_list", dark = true) { list() }
+    @Test fun plugins() = snapBoth("js_plugins_list") { list() }
     @Test fun pluginsNoneYetLight() = snap("js_plugins_list_none_yet", dark = false) { PluginsContent(builtIn, own = listOf(OwnRow("jsruntime"))) }
     @Test fun pluginsStoppedLight() = snap("js_plugins_list_stopped", dark = false) { PluginsContent(builtIn, own = listOf(OwnRow("jsruntime", stopped = "Off: turned off after 5 failures in a row"))) }
-    @Test fun pageLight() = snap("js_plugin_page", dark = false) { JsPluginPreview(view) }
-    @Test fun pageDark() = snap("js_plugin_page", dark = true) { JsPluginPreview(view) }
+    @Test fun page() = snapBoth("js_plugin_page") { JsPluginPreview(view) }
 
     @Test fun pageMessagesLight() = snap("js_plugin_page_messages", dark = false) { JsPluginPreview(messagesView) }
 
-    @Test fun addLight() = snap("js_plugins_add", dark = false) { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = catalog) }
-    @Test fun addDark() = snap("js_plugins_add", dark = true) { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = catalog) }
+    @Test fun addLightAndDark() = snapBoth("js_plugins_add") { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = catalog) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun addDutchLight() = snap("js_plugins_add_nl", dark = false) { RuntimePagePreview(fresh, RuntimePage.ADD, catalog = catalog) }
     @Test fun addOfficialOffLight() = snap("js_plugins_add_official_off", dark = false) { RuntimePagePreview(fresh.copy(officialOn = false), RuntimePage.ADD, catalog = catalog.copy(on = false)) }
 
@@ -178,8 +175,7 @@ class JsPluginScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag("official-none").assertExists()
     }
     @Test fun addInUseLight() = snap("js_plugins_add_in_use", dark = false) { RuntimePagePreview(inUse, RuntimePage.ADD, catalog = catalog) }
-    @Test fun sourcesLight() = snap("js_plugins_sources", dark = false) { RuntimePagePreview(inUse, RuntimePage.SOURCES) }
-    @Test fun sourcesDark() = snap("js_plugins_sources", dark = true) { RuntimePagePreview(inUse, RuntimePage.SOURCES) }
+    @Test fun sources() = snapBoth("js_plugins_sources") { RuntimePagePreview(inUse, RuntimePage.SOURCES) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun sourcesDutchLight() = snap("js_plugins_sources_nl", dark = false) { RuntimePagePreview(inUse, RuntimePage.SOURCES) }
     @Test fun sourcesFreshLight() = snap("js_plugins_sources_fresh", dark = false) { RuntimePagePreview(fresh, RuntimePage.SOURCES) }
 
@@ -201,16 +197,14 @@ class JsPluginScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag("github-repo").performScrollTo().assertExists()
         listOf("Tokens, channels and MQTT", "Use a folder", "Read it now", "MQTT broker", "Open a zip").forEach { composeRule.onAllNodesWithText(it).assertCountEquals(0) }
     }
-    @Test fun calendarsLight() = snap("js_plugins_calendars", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars) }
-    @Test fun calendarsDark() = snap("js_plugins_calendars", dark = true) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars) }
+    @Test fun calendarsLightAndDark() = snapBoth("js_plugins_calendars") { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars) }
     // Calendars from plugins (data role): one running, one whose plugin is off.
     private val withPlugins = calendars.copy(plugins = listOf(
         io.github.excusemi.pulsesquared.plugin.jsruntime.PluginCalendarRow("js:rota.shifts", "Shifts", "Rota", 42, todayAt),
         io.github.excusemi.pulsesquared.plugin.jsruntime.PluginCalendarRow("plugin:home_assistant_mqtt.bins", "Bin days", "Home Assistant", 1, yesterdayAt, on = false),
     ))
     private val toPlugins = { composeRule.onNodeWithTag("cal-plugin:js:rota.shifts").performScrollTo(); Unit }
-    @Test fun calendarsPluginsLight() = snap("js_plugins_calendars_plugins", dark = false, before = toPlugins) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = withPlugins) }
-    @Test fun calendarsPluginsDark() = snap("js_plugins_calendars_plugins", dark = true, before = toPlugins) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = withPlugins) }
+    @Test fun calendarsPlugins() = snapBoth("js_plugins_calendars_plugins", before = toPlugins) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = withPlugins) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun calendarsPluginsDutchLight() = snap("js_plugins_calendars_plugins_nl", dark = false, before = toPlugins) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = withPlugins) }
     @Test fun calendarsWithoutPluginsHaveNoPluginGroup() {
         composeRule.setContent { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars) }
@@ -257,11 +251,9 @@ class JsPluginScreenshotTest : ScreenshotTest() {
     @Test fun calendarsWithoutPermissionLight() = snap("js_plugins_calendars_allow", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = CalendarView()) }
     @Test fun calendarsExactAlarmLight() = snap("js_plugins_calendars_exact", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars.copy(exactAlarmsMissing = true)) }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun calendarsExactAlarmDutchLight() = snap("js_plugins_calendars_exact_nl", dark = false) { RuntimePagePreview(fresh, RuntimePage.CALENDARS, calendars = calendars.copy(exactAlarmsMissing = true)) }
-    @Test fun approvalsLight() = snap("js_plugins_approvals", dark = false) { RuntimePagePreview(inUse, RuntimePage.APPROVALS) }
-    @Test fun approvalsDark() = snap("js_plugins_approvals", dark = true) { RuntimePagePreview(inUse, RuntimePage.APPROVALS) }
+    @Test fun approvals() = snapBoth("js_plugins_approvals") { RuntimePagePreview(inUse, RuntimePage.APPROVALS) }
     @Test fun approvalsSeveralLight() = snap("js_plugins_approvals_several", dark = false) { RuntimePagePreview(several, RuntimePage.APPROVALS) }
-    @Test fun approveAllLight() = snap("js_plugins_approve_all", dark = false) { RuntimePagePreview(several, RuntimePage.APPROVALS, approveAll = true) }
-    @Test fun approveAllDark() = snap("js_plugins_approve_all", dark = true) { RuntimePagePreview(several, RuntimePage.APPROVALS, approveAll = true) }
+    @Test fun approveAll() = snapBoth("js_plugins_approve_all") { RuntimePagePreview(several, RuntimePage.APPROVALS, approveAll = true) }
 
     /** Several plugins wait: "Approve all" lists every plugin with its new permissions, and one tap approves them all, in order. */
     @Test fun approveAllListsEveryPluginAndApprovesThemInOneTap() {

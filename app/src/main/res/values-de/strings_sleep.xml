@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <string name="sleep_title">Schlaf</string>
- <string name="sleep_no_night_yet">Noch keine Nacht. Trage die Uhr im Bett; die Nacht erscheint nach der nächsten Synchronisierung.</string>
+ <string name="sleep_no_night_yet">Noch keine Nacht. Trage die Uhr im Bett. Eine Nacht braucht etwa 4 Stunden vom Einschlafen bis zum Aufwachen und kann 1 bis 2 Stunden nach dem Aufstehen ankommen.</string>
+ <string name="sleep_no_night_help">Eine Nacht braucht etwa 4 Stunden vom Einschlafen bis zum Aufwachen und kann 1 bis 2 Stunden nach dem Aufstehen ankommen.</string>
  <string name="sleep_history">Verlauf</string>
  <string name="sleep_hours_asleep">Schlafstunden</string>
  <string name="sleep_unit_hours">h</string>
@@ -14,8 +15,8 @@
  <string name="sleep_picked_night">%1$s, aus dem Verlauf ausgewählt</string>
  <string name="sleep_back_to_last">Zur letzten Nacht zurück</string>
  <string name="sleep_last_night">Letzte Nacht</string>
- <string name="sleep_night_on_watch">Noch auf der Uhr</string>
- <string name="sleep_night_open_on_watch">Öffne Nightly Recharge auf der Uhr, um die Nacht zu senden.</string>
+ <string name="sleep_night_on_watch">Noch keine Nacht</string>
+ <string name="sleep_night_open_on_watch">Öffne Nightly Recharge auf der Uhr: Wenn sie die Nacht hat, sendet sie sie.</string>
  <string name="sleep_night_not_received">Von der Uhr nicht empfangen</string>
  <string name="sleep_heart_rate">Herzfrequenz</string>
  <string name="sleep_heart_average">Ø Herzfrequenz</string>
@@ -47,7 +48,7 @@
  <string name="sleep_nights_col_score">Score</string>
  <string name="sleep_window_title">Schlafaufzeichnungszeit</string>
  <string name="sleep_window_work">Schlafzeit</string>
- <string name="sleep_window_note">Die Uhr zeichnet Schlaf nur in diesen Stunden auf. Schlaf außerhalb davon, z. B. ein Nickerchen, wird nicht aufgezeichnet.</string>
+ <string name="sleep_window_note">Die Uhr beginnt mit der Aufzeichnung am Anfang dieses Zeitraums. Eine Nacht kann über das Ende hinausgehen.</string>
  <string name="sleep_auto_window">Zeitraum automatisch festlegen</string>
  <string name="sleep_auto_window_sub">Richtet sich nach deinen Nächten, freien Tagen und Alarmen</string>
  <plurals name="sleep_auto_window_status">

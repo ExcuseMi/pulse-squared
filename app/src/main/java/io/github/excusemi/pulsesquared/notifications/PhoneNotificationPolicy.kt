@@ -123,16 +123,18 @@ object PhoneNotificationPolicy {
     }
 
     /**
-     * A decision as the phone's event: which app (never the text), sent, waiting for a watch ([waits]) or skipped and why.
+     * A decision as the phone's event: which app (never the text), sent, waiting for a watch ([waits]), its entry on the watch
+     * updated without a buzz ([updated]) or skipped and why.
      * [watch]: the watch's key, if one.
      */
-    fun decisionEvent(appName: String, skipped: String?, watch: String? = null, waits: Boolean = false) {
+    fun decisionEvent(appName: String, skipped: String?, watch: String? = null, waits: Boolean = false, updated: Boolean = false) {
         val f = LinkedHashMap<String, io.github.excusemi.pulsesquared.events.EventField>()
         f[io.github.excusemi.pulsesquared.log.EventText.APP] = io.github.excusemi.pulsesquared.events.EventField(appName)
         f[io.github.excusemi.pulsesquared.log.EventText.ROUTED] = io.github.excusemi.pulsesquared.events.EventField(
             when {
                 skipped != null -> io.github.excusemi.pulsesquared.log.EventText.SKIPPED
                 waits -> io.github.excusemi.pulsesquared.log.EventText.WAITS
+                updated -> io.github.excusemi.pulsesquared.log.EventText.UPDATED
                 else -> io.github.excusemi.pulsesquared.log.EventText.SENT
             },
         )

@@ -13,6 +13,7 @@
  <string name="autoface_reason_morning_over">eine Stunde nach dem Aufwachen</string>
  <string name="autoface_reason_no_steps">bis %1$s keine Schritte</string>
  <string name="autoface_reason_evening">abends</string>
+ <string name="autoface_reason_time_over">die Zeit ist vorbei</string>
  <string name="autoface_reason_hr_high">Herzfrequenz %1$d</string>
  <string name="autoface_reason_hr_back">Herzfrequenz wieder bei %1$d</string>
  <string name="autoface_reason_hr_old">kein aktueller Herzfrequenzmesswert</string>

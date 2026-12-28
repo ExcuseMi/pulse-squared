@@ -13,6 +13,7 @@
     <string name="autoface_reason_morning_over">een uur na het wakker worden</string>
     <string name="autoface_reason_no_steps">geen stappen om %1$s</string>
     <string name="autoface_reason_evening">avond</string>
+    <string name="autoface_reason_time_over">de tijd is voorbij</string>
     <string name="autoface_reason_hr_high">hartslag %1$d</string>
     <string name="autoface_reason_hr_back">hartslag terug op %1$d</string>
     <string name="autoface_reason_hr_old">geen recente hartslagmeting</string>

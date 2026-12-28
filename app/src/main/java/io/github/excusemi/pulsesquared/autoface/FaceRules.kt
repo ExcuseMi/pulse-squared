@@ -285,7 +285,7 @@ object FaceRulesPlan {
             return FaceDecision(s1, pick = pick, skipped = "${FaceRules.encode(value).replace('|', ' ').trim()} skipped: not worn (${FaceFacts.notWornWhy(s1, now)})")
         }
         val next = s1.copy(winner = enc, winnerRule = pick.index)
-        val reason = if (input is AutoFaceInput.Refresh) Reason.PIN_ENDED else reasonOf(rules, pick, st.winnerRule, s1, zone, now, snap)
+        val reason = if (input is AutoFaceInput.Refresh) Reason.PIN_ENDED else reasonOf(rules, pick, st.winnerRule, s1, now, snap)
         return FaceDecision(next, if (value == FaceRules.KEEP) null else value, pick, reason)
     }
 
@@ -294,7 +294,7 @@ object FaceRulesPlan {
      * conditions that no longer hold in [snap] (a case "asleep and dark" that ends at sunrise is no waking up), all of
      * them when [snap] is not given or none of them is seen to fail.
      */
-    fun reasonOf(rules: ValueRules<Face>, pick: Pick<Face>, before: Int, st: AutoFaceState, zone: ZoneId, now: Long, snap: ConditionsSnapshot? = null): Reason? {
+    fun reasonOf(rules: ValueRules<Face>, pick: Pick<Face>, before: Int, st: AutoFaceState, now: Long, snap: ConditionsSnapshot? = null): Reason? {
         if (!pick.otherwise) {
             val held = pick.held
             return when {
@@ -316,7 +316,6 @@ object FaceRulesPlan {
         if (pick.passed.any { it.index == before && it.why == Passed.Why.UNUSABLE }) return Reason.HR_NOT_MEASURED
         val was = rules.rules.getOrNull(before)?.rule?.all.orEmpty()
             .let { all -> snap?.let { sn -> all.filter { it.met(sn) != true }.ifEmpty { null } } ?: all }
-        val minute = Instant.ofEpochMilli(now).atZone(zone).let { it.hour * 60 + it.minute }
         return when {
             was.any { it is Condition.Driving } -> Reason.DRIVE_OVER
             was.any { it is Condition.NearTidePort } -> Reason.TIDE_OUT
@@ -325,7 +324,9 @@ object FaceRulesPlan {
             was.any { it is Condition.HeartRateHigh && st.hrHighAt != 0L && it.lapsed(st.hrHighAt, now) && (st.hr ?: Long.MAX_VALUE) >= it.back } -> Reason.HR_OLD
             was.any { it is Condition.HeartRateHigh } -> Reason.HR_BACK
             was.any { it is Condition.AfterWaking && it.mode == Mode.ONLY_WHEN } -> Reason.MORNING_OVER
-            was.any { it is Condition.Asleep } -> if (st.wokeUpAt == 0L && minute >= FaceRules.LATE_MIN) Reason.NO_STEPS else Reason.AWAKE
+            // The end of asleep, whatever the hour: a nap keeps no waking up ([AutoFaceState.wokeUpAt] is the morning's).
+            was.any { it is Condition.Asleep } -> if (st.asleep && was.none { it is Condition.Asleep && it.mode == Mode.ONLY_WHEN }) Reason.ASLEEP else Reason.AWAKE
+            was.any { it is Condition.TimeWindow && (snap == null || it.met(snap) != true) } -> Reason.TIME_OVER
             else -> null
         }
     }

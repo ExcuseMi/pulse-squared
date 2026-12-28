@@ -631,6 +631,7 @@ object AutoFaceRunner {
         Reason.TIDE_IN -> R.string.autoface_reason_tide_in
         Reason.TIDE_OUT -> R.string.autoface_reason_tide_out
         Reason.PIN_ENDED -> R.string.autoface_reason_pin_ended
+        Reason.TIME_OVER -> R.string.autoface_reason_time_over
         null -> R.string.autoface_title
     })
 

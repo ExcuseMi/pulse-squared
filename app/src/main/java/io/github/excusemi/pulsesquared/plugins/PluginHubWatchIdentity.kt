@@ -81,9 +81,9 @@ internal fun PluginHub.carryAddressValues(oldAddress: String?, newAddress: Strin
 
 /**
  * The answer to "Same watch as X?" after pairing [newAddress]: [oldAddress] when it is that watch (it takes its id),
- * null for a watch of its own. Then the plugins hear of it.
+ * null for a watch of its own. Then the plugins hear of it. [done]: its history and values are the watch's now.
  */
-internal fun PluginHub.applySameWatchAnswer(newAddress: String, oldAddress: String?) {
+internal fun PluginHub.applySameWatchAnswer(newAddress: String, oldAddress: String?, done: () -> Unit = {}) {
     val s = if (oldAddress == null) { identity.ownWatch(newAddress); null } else identity.sameWatch(newAddress, oldAddress)
     // Before the old card goes (its removal deletes what is kept under its address).
     if (s?.mergeFrom != null) carryAddressValues(oldAddress, newAddress, s.id)
@@ -93,6 +93,7 @@ internal fun PluginHub.applySameWatchAnswer(newAddress: String, oldAddress: Stri
             joined(WatchId(s.mergeFrom), WatchId(s.id))
             AppLog.log(LogSource.App, "Plugins: the watch paired again keeps its id")
         }
+        done()
         heldReady.remove(newAddress.uppercase())?.let { r -> onSessionReady(newAddress, r.name, r.cause) }
     }
 }

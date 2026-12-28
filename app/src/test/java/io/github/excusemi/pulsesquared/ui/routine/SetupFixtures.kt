@@ -26,7 +26,7 @@ import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
 import io.github.excusemi.pulsesquared.routine.model.StepCall
 
 /** A phone where nothing is set up yet, but for [things] (made up): the app's own declarations with the real step "Send a message". */
-class SetupFixtures(private val c: Context, private val things: List<Ref> = emptyList()) {
+class SetupFixtures(private val c: Context, private val things: List<Ref> = emptyList(), webLink: Boolean = false) {
     /** The ways to send as the app has them with no account, permission or connection. */
     val ways: List<MessageChannel> = listOf(
         EmailChannel.NoAccount(c.getString(R.string.msg_way_email)),
@@ -37,7 +37,7 @@ class SetupFixtures(private val c: Context, private val things: List<Ref> = empt
             override suspend fun send(number: String, parts: List<String>): List<Int?> = emptyList()
         }),
         web(ChannelKind.TELEGRAM, R.string.msg_way_telegram), web(ChannelKind.NCTALK, R.string.msg_way_talk),
-    )
+    ) + if (webLink) listOf(web(ChannelKind.WEB, R.string.msg_way_web)) else emptyList()
 
     private fun web(kind: ChannelKind, name: Int) = HttpChannel(kind.id, c.getString(name), kind.id, kind, { false }, ChannelSetup.Messages,
         { HttpTransport { _: HttpRequest -> HttpReply(0, "") } }, { _, _ -> null })

@@ -22,7 +22,7 @@ import io.github.excusemi.pulsesquared.routine.model.ValueSpec
  * The fields of "Send a message" by its way of sending: a web link's method and body only for a web link, the subject
  * only where it is sent, and "To" with that way's name and help (a topic, a number). Another step, or a way not known
  * (a plugin's), keeps every field; with none picked yet the fields that depend on it stay away, "To" without help. The one source of a field's words: its row
- * ([shown]), its window and its problem ([spec]) all ask here. Pure but for [words].
+ * ([shown]) and its problem ([spec]) all ask here. Pure but for [words].
  */
 object SendRows {
     /**
@@ -43,8 +43,8 @@ object SendRows {
         ).mapValues { (_, w) -> res.getString(w.first) to res.getString(w.second) },
         title = res.getString(R.string.msg_f_title),
         places = listOf(
-            ValueSpec(MessagePlaceholders.NEAR, res.getString(R.string.msg_ph_near), about = res.getString(R.string.msg_ph_near_about)),
-            ValueSpec(MessagePlaceholders.DISTANCE, res.getString(R.string.msg_ph_far), about = res.getString(R.string.msg_ph_far_about)),
+            ValueSpec(MessagePlaceholders.NEAR, res.getString(R.string.msg_ph_near)),
+            ValueSpec(MessagePlaceholders.DISTANCE, res.getString(R.string.msg_ph_far)),
         ),
         message = ValueSpec("text", res.getString(R.string.msg_ph_message)),
     )
@@ -126,16 +126,54 @@ object SendRows {
         return RoutineEdit.set(next, path.copy(param = MessageStep.TO_NAME), name?.takeIf { it.isNotBlank() }?.let { Arg.Scalar(it) })
     }
 
+    /**
+     * Whether what is typed at [at] of [r] is not to be stored yet: a run in that moment would send to half a number or
+     * address ("047" passes for a number), or find the step without what it needs. An emptied field and a recipient wait
+     * until the field is left; a complete recipient also only until the keyboard or the app goes ([Typed.RESTED]).
+     */
+    fun waits(r: Routine, at: ArgPath, now: Typed, catalog: RoutineCatalog): Boolean {
+        val text = Params.text(RoutineEdit.get(r, at)).orEmpty()
+        if (now == Typed.LEFT) return false
+        if (text.isBlank()) return true
+        if (at.param != MessageStep.TO) return false
+        if (now == Typed.PAUSED) return true
+        val call = RoutineEdit.call(r, at.part) ?: return false
+        val kind = kind(channel(call, listOfNotNull(RoutineEdit.spec(r, at.copy(param = MessageStep.CHANNEL), catalog)))) ?: return false
+        val trigger = catalog.trigger(r.trigger.key)
+        return kind.recipients(text).isEmpty() || wrong(kind, text, trigger?.values.orEmpty(), trigger?.openValues == true).isNotEmpty()
+    }
+
+    /** [r] with the arg at [at] as [before] has it, a recipient with its name. */
+    fun back(r: Routine, before: Routine, at: ArgPath): Routine = listOfNotNull(at, at.copy(param = MessageStep.TO_NAME).takeIf { at.param == MessageStep.TO })
+        .fold(r) { o, p -> RoutineEdit.set(o, p, RoutineEdit.get(before, p)) }
+
     /** The app's own values (where I am, the distance) in what [call] sends; [trigger]'s own of that name are not the app's. */
     fun places(call: Call, shown: List<ParamSpec>, trigger: List<ValueSpec>): Set<String> = if (call.key != BuiltinRoutines.SEND) emptySet()
         else shown.filter { it.id in TEXTS }.flatMap { MessagePlaceholders.tokens(Params.text(Params.of(call, it))) }
             .filterTo(LinkedHashSet()) { it in MessagePlaceholders.NAMES && trigger.none { t -> t.id == it } }
 
+    /** The fields the person types in, directly in the step. */
+    val TYPED = setOf(MessageStep.TO, MessageStep.SUBJECT, MessageStep.TEXT, MessageStep.BODY)
+
     /**
-     * The step's fields for "Send a test", null while it is not complete: a way there is, only recipients it can send to,
-     * and a text where one is needed. A value only a real start gives is shown by its name ("[Title]").
+     * The step's fields as they go into the message on the page, for its preview and "Send a test". A value only a real
+     * start gives is by its name ("[Title]"; with [open] values any {name} is one); [title]: the routine's, an email's
+     * subject when it has none.
      */
-    fun test(call: Call, shown: List<ParamSpec>, trigger: List<ValueSpec>): Map<String, String>? {
+    fun fields(call: Call, shown: List<ParamSpec>, trigger: List<ValueSpec>, open: Boolean = false, title: String = ""): Map<String, String> {
+        val args = shown.mapNotNull { p -> p.default?.let { p.id to it } }.toMap() + call.args
+        val out = args.mapValues { (k, a) ->
+            val v = when (a) { is Arg.Scalar -> a.v; is Arg.Ids -> a.v.joinToString(","); is Arg.Refs -> a.v.joinToString(",") { it.id } }
+            if (k !in TYPED) return@mapValues v
+            val keep = if (k == MessageStep.BODY) RoutineText.BODY_KEEP else emptySet()
+            val named = trigger.filterNot { it.id in keep }.fold(v) { t, s -> t.replace("{${s.id}}", "[${s.label}]") }
+            if (open) RoutineText.unknown(named, emptyList()).filterNot { it in keep || (k == MessageStep.TO && it in RoutineText.BODY_KEEP) }.fold(named) { t, n -> t.replace("{$n}", "[$n]") } else named
+        }
+        return if (kind(channel(call, shown)) == ChannelKind.EMAIL && out[MessageStep.SUBJECT].isNullOrBlank()) out + (MessageStep.SUBJECT to title) else out
+    }
+
+    /** [fields] for "Send a test", null while the step is not complete: a way there is, only recipients it can send to, and a text where one is needed. */
+    fun test(call: Call, shown: List<ParamSpec>, trigger: List<ValueSpec>, open: Boolean = false, title: String = ""): Map<String, String>? {
         val id = channel(call, shown) ?: return null
         val kind = kind(id) ?: return null
         if ((shown.first { it.id == MessageStep.CHANNEL }.type as? ParamType.Enum)?.options?.none { it.id == id } != false) return null
@@ -143,10 +181,6 @@ object SendRows {
         val to = kind.recipients(text(MessageStep.TO))
         if (to.isEmpty() || to.any { !kind.valid(it) || ValueTokens.tokens(it, trigger).isNotEmpty() }) return null
         if (kind.needsText && text(MessageStep.TEXT).isBlank() && text(MessageStep.LOCATION) != "true") return null
-        val args = shown.mapNotNull { p -> p.default?.let { p.id to it } }.toMap() + call.args
-        return args.mapValues { (k, a) ->
-            val v = when (a) { is Arg.Scalar -> a.v; is Arg.Ids -> a.v.joinToString(","); is Arg.Refs -> a.v.joinToString(",") { it.id } }
-            if (k !in TEXTS) v else trigger.filterNot { k == MessageStep.BODY && it.id in RoutineText.BODY_KEEP }.fold(v) { t, s -> t.replace("{${s.id}}", "[${s.label}]") }
-        }
+        return fields(call, shown, trigger, open, title)
     }
 }

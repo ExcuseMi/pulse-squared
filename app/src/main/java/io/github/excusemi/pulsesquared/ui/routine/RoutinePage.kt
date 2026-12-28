@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,11 +20,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Icon
@@ -132,12 +132,17 @@ fun rememberSay(env: RoutinePageEnv): RoutineSay {
  * its name, watch and Delete, and its last runs. Every change is kept at once ([onChange]).
  */
 @Composable
-fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePageLinks = RoutinePageLinks(), onChange: (Routine) -> Unit = {}, onDelete: () -> Unit = {}) {
+fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePageLinks = RoutinePageLinks(), onChange: (Routine) -> Unit = {},
+    /** A change by typing in the field at a path of the page. */
+    onType: (Routine, ArgPath) -> Unit = { r, _ -> onChange(r) },
+    /** A field typed in was left; the keyboard went while the cursor is still in one. */
+    onLeft: () -> Unit = {}, onRest: () -> Unit = {}, onDelete: () -> Unit = {}) {
     val r = ui.routine
     val say = rememberSay(env)
     val trigger = env.catalog.trigger(r.trigger.key)
     var picking by remember { mutableStateOf<ArgPath?>(null) }
-    /** A recipient picked by name is typed as its code instead; the Telegram chat is looked for. */
+    /** The field of the page to type in now (a problem's fix, a suggestion's ask); whether one is being typed in. */
+    var typeIn by remember { mutableStateOf<ArgPath?>(null) }
     var typing by remember { mutableStateOf(false) }
     var findingChat by remember { mutableStateOf<ArgPath?>(null) }
     var filtering by remember { mutableStateOf<Pair<ArgPath, String>?>(null) }
@@ -150,10 +155,24 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     var otherwiseOpen by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var asked by rememberSaveable { mutableStateOf(listOf<String>()) }
-    val problems = ui.health.problems
+    // Typing takes a problem away: the card above stays until the keyboard goes, else the field jumps under the finger.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val ime = androidx.compose.foundation.layout.WindowInsets.ime
+    val keyboard by remember(ime, density) { androidx.compose.runtime.derivedStateOf { ime.getBottom(density) > 0 } }
+    LaunchedEffect(keyboard) { if (!keyboard && typing) onRest() }
+    // Turning the phone takes the field away too, and it comes back: not left.
+    val activity = androidx.activity.compose.LocalActivity.current
+    val held = remember { arrayOf(ui.health) }
+    if (!(typing && keyboard)) held[0] = ui.health
+    val health = held[0]
+    val problems = health.problems
     // A suggestion's asks: each empty one's picker opens in turn, once.
     LaunchedEffect(r, picking) {
-        if (picking == null) RoutineEdit.openAsks(r, ui.asks, env.catalog).firstOrNull { it.code !in asked }?.let { asked = asked + it.code; picking = it }
+        if (picking == null) RoutineEdit.openAsks(r, ui.asks, env.catalog).firstOrNull { it.code !in asked }?.let {
+            // The fields on the page are one ask: the first gets the cursor, the rest are right there.
+            asked = asked + it.code + if (typedHere(r, it, env)) ui.asks.filter { a -> ArgPath.of(a)?.let { p -> typedHere(r, p, env) } == true } else emptyList()
+            picking = it
+        }
     }
     val title = r.name?.takeIf { it.isNotBlank() } ?: trigger?.name ?: stringResource(R.string.rp_title)
     // A routine on phone notifications without Android's notification access never runs: said on top, with the fix,
@@ -170,7 +189,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     if (askCalls) SwDialog(stringResource(R.string.rp_calls_ask_title), onDismiss = { askCalls = false },
         confirm = stringResource(R.string.perm_allow), onConfirm = { askCalls = false; links.askCalls() },
         dismiss = stringResource(R.string.rp_access_not_now)) { Text(stringResource(R.string.rp_calls_ask_text)) }
-    SwScreen(title, onBack = links.back, modifier = Modifier.testTag(ROUTINE_PAGE_TAG)) {
+    KeyboardMovesOnlyThePage()
+    SwScreen(title, onBack = links.back, modifier = Modifier.testTag(ROUTINE_PAGE_TAG).imePadding()) {
         if (accessMissing) {
             InfoNote(stringResource(R.string.rp_access_note), signal = true)
             GroupCard(Modifier.testTag(ROUTINE_ACCESS_TAG), rows = listOf {
@@ -184,8 +204,8 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         })
         if (problems.isNotEmpty()) {
             // A routine not finished yet (an idea's value to pick) is not called broken; one missing thing says it all itself.
-            if (!ui.health.unfinished || problems.distinct().size > 1) InfoNote(stringResource(when { ui.health.unfinished -> R.string.rp_unfinished_note; ui.health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
-                signal = !ui.health.unfinished)
+            if (!health.unfinished || problems.distinct().size > 1) InfoNote(stringResource(when { health.unfinished -> R.string.rp_unfinished_note; health.broken -> R.string.rp_broken_note; else -> R.string.rp_degraded_note }),
+                signal = !health.unfinished)
             GroupCard(Modifier.testTag(ROUTINE_PROBLEMS_TAG), rows = problems.distinct().map { p ->
                 @Composable {
                     SwListRow(say.problem(r, p, env.catalog, env.providerName), trailing = fixButton(p, r, env, say, { picking = it }, links, { addStep = true }, onChange))
@@ -272,7 +292,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         })
 
         SectionLabel(stringResource(R.string.rp_section_then))
-        r.steps.forEach { s ->
+        r.steps.forEach { s -> androidx.compose.runtime.key(s.id) {
             val d = env.catalog.step(s.call.key)?.on(r.trigger.key)
             val part = Part.Step(s.id)
             GroupCard(Modifier.testTag("routine-step:" + s.id), rows = buildList {
@@ -293,35 +313,9 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                 // A message step shows only the fields its way of sending uses, "To" in that way's words.
                 val shown = d?.params?.let { SendRows.shown(s.call, it, say.send) }.orEmpty()
                 val values = trigger?.values.orEmpty()
-                val places = SendRows.places(s.call, shown, values)
-                shown.forEach { p ->
-                    val path = ArgPath(part, p.id)
-                    if (s.call.key == B.SEND && p.id == M.TO) addAll(toRows(p, s.call, path, problems, say, env, values, trigger?.openValues == true,
-                        onPick = { picking = it }, onType = { typing = true; picking = it }, onFindChat = { findingChat = it }) { onChange(SendRows.set(r, path, it)) })
-                    else if (s.call.key == B.SEND && p.id == M.LOCATION) add @Composable {
-                        LocationRow(RowText(p.label, p.help), Params.switch(Params.of(s.call, p)), env.location, links.askAccess) { onChange(RoutineEdit.set(r, path, Arg.Scalar(it.toString()))) }
-                    }
-                    else add @Composable { ParamRow(p, s.call, path, problems, say, { picking = it }, SendRows.values(s.call, p.id, values, say.send)) { at, a -> onChange(RoutineEdit.set(r, at, a)) } }
-                    // The way picked is not set up yet: what it needs, a tap opens where that is done.
-                    if (s.call.key == B.SEND && p.id == M.CHANNEL)
-                        SendRows.channel(s.call, shown)?.let(env.waysToSetUp::get)?.let { way -> add @Composable {
-                            WaySetupRow(way) { RefReturn.start(r.id, path.code, RefAdd.EMAIL.kind, env.all(RefAdd.EMAIL.kind).map { it.id }.toSet()) }
-                        } }
-                    if (s.call.key == B.SEND && p.id == M.TEXT) {
-                        if (io.github.excusemi.pulsesquared.messages.MessagePlaceholders.DISTANCE in places) add @Composable {
-                            ZoneRow(remember(env) { env.all(io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) }, Params.ids(s.call.arg(M.ZONE)).firstOrNull(),
-                                onAdd = { links.addNew(RefAdd.PLACE) }) { onChange(RoutineEdit.set(r, path.copy(param = M.ZONE), Arg.Scalar(it))) }
-                        }
-                        // With the switch on it is said there.
-                        if (places.isNotEmpty() && env.location != LocationAccess.ALWAYS && !Params.switch(s.call.arg(M.LOCATION)))
-                            add @Composable { LocationNoteRow(env.location, links.askAccess) }
-                    }
-                }
-                // Last, once it can be sent: a real send, now.
-                if (SendRows.channel(s.call, shown) !in env.waysToSetUp) SendRows.test(s.call, shown, values)?.let { fields -> add @Composable {
-                    val kind = SendRows.kind(fields[M.CHANNEL])
-                    TestRow(r.id + "/" + s.id, fields, SendRows.named(kind, fields[M.TO], fields[M.TO_NAME]) ?: kind?.recipients(fields[M.TO]).orEmpty().joinToString(", "))
-                } }
+                if (s.call.key == B.SEND) addAll(sendStepRows(SendStepUi(r, s, shown, values, trigger?.openValues == true, title, problems, env, say, links), typeIn, { typeIn = null }, { typing = it; if (!it && activity?.isChangingConfigurations != true) onLeft() },
+                    onPick = { picking = it }, onFindChat = { findingChat = it }, onChange = onChange, onType = onType))
+                else shown.forEach { p -> add @Composable { ParamRow(p, s.call, ArgPath(part, p.id), problems, say, { picking = it }, values) { at, a -> onChange(RoutineEdit.set(r, at, a)) } } }
                 // A settings step: each setting's value, as the While routines set them.
                 d?.params?.firstOrNull { it.type == ParamType.WatchSettings }?.let { p ->
                     val values = settingsOf(Params.of(s.call, p))
@@ -335,7 +329,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     }
                 }
             })
-        }
+        } }
         GroupCard(rows = listOf {
             SwListRow(stringResource(R.string.rp_add_step), Modifier.testTag(ROUTINE_ADD_STEP_TAG), icon = Icons.Filled.Add, onClick = { addStep = true })
         })
@@ -368,13 +362,13 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     picking?.let { path ->
         val spec = SendRows.spec(r, path, env.catalog, say.send)
         val call = RoutineEdit.call(r, path.part)
-        val to = sendTo(r, path, env)
-        val done = { picking = null; typing = false }
+        val done = { picking = null }
         if (spec == null || call == null) done()
-        // A conversation by its name, unless its code is typed.
-        else if (listsRooms(r, path, env) && !typing) RoomDialog({ id, name -> done(); onChange(SendRows.set(r, path, Arg.Scalar(id), name)) }, done)
-        else ParamPicker(spec, RoutineEdit.get(r, path), call.key, env, SendRows.values(call, path.param, trigger?.values.orEmpty(), say.send),
-            { a -> done(); onChange(SendRows.set(r, path, a)) }, done, to = to, openValues = trigger?.openValues == true,
+        // A field on the page: the cursor goes there.
+        else if (typedHere(r, path, env)) LaunchedEffect(path) { typeIn = path; picking = null }
+        else if (listsRooms(r, path, env)) RoomDialog({ id, name -> done(); onChange(SendRows.set(r, path, Arg.Scalar(id), name)) }, done)
+        else ParamPicker(spec, RoutineEdit.get(r, path), call.key, env, trigger?.values.orEmpty(),
+            { a -> done(); onChange(SendRows.set(r, path, a)) }, done, openValues = trigger?.openValues == true,
             onAddNew = { add, picked ->
                 done()
                 // What was ticked before a new one is made stays picked.
@@ -493,6 +487,10 @@ private fun channelOf(r: Routine, path: ArgPath, env: RoutinePageEnv): String? =
 /** Whether the arg at [path] is a Talk conversation that can be picked by its name: Talk is set up. */
 private fun listsRooms(r: Routine, path: ArgPath, env: RoutinePageEnv): Boolean =
     sendTo(r, path, env) == io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK && channelOf(r, path, env) !in env.waysToSetUp
+
+/** Whether the arg at [path] is typed in a field on the page itself (a message's); a Talk conversation is picked by its name. */
+private fun typedHere(r: Routine, path: ArgPath, env: RoutinePageEnv): Boolean =
+    RoutineEdit.call(r, path.part)?.key == B.SEND && path.param in SendRows.TYPED && !listsRooms(r, path, env)
 
 /** A problem's fix: pick again, turn its plugin on, find plugins, remove the part, add a step. */
 private fun fixButton(p: Problem, r: Routine, env: RoutinePageEnv, say: RoutineSay, pick: (ArgPath) -> Unit, links: RoutinePageLinks, addStep: () -> Unit, onChange: (Routine) -> Unit): (@Composable () -> Unit)? {
@@ -740,16 +738,12 @@ const val ROUTINE_TRIGGER_ABOUT_TAG = "routine-trigger-about"
 
 /** One param as a row: its label, its value under it and its help (a switch at its end); a tap opens its picker. */
 @Composable
-private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
-    values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec> = emptyList(),
-    /** The value by a name of its own (a conversation for its code); [wrong]: what of it cannot be used. */
-    name: String? = null, wrong: List<String> = emptyList(), onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit) {
+internal fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, onPick: (ArgPath) -> Unit,
+    values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec> = emptyList(), onSet: (ArgPath, io.github.excusemi.pulsesquared.routine.model.Arg?) -> Unit) {
     val a = Params.of(call, p)
-    val bad = wrong.isNotEmpty() || problems.any { it.part == path.part && it.param == p.id }
-    val under: (@Composable () -> Unit)? = if (p.help.isNullOrBlank() && wrong.isEmpty()) null else ({
-        if (wrong.isNotEmpty()) HelpLine(stringResource(R.string.msg_to_not_valid, wrong.joinToString(", ")), MaterialTheme.colorScheme.onSurface)
-        else HelpLine(p.help.orEmpty())
-    })
+    val bad = problems.any { it.part == path.part && it.param == p.id }
+    // What the field takes ("Words, separated by commas"), under its value.
+    val under: (@Composable () -> Unit)? = p.help?.takeIf { it.isNotBlank() }?.let { h -> { HelpLine(h) } }
     if (p.type == ParamType.Switch) {
         SettingSwitchRow(RowText(p.label, p.help), Params.switch(a)) { onSet(path, io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(it.toString())) }
         return
@@ -769,43 +763,14 @@ private fun ParamRow(p: ParamSpec, call: Call, path: ArgPath, problems: List<Pro
         }
         return
     }
-    SwListRow(p.label, Modifier.testTag(routineChipTag(path)), subtitle = name ?: say.arg(p, a) ?: stringResource(R.string.not_set), subtitleLines = 3,
+    SwListRow(p.label, Modifier.testTag(routineChipTag(path)), subtitle = say.arg(p, a) ?: stringResource(R.string.not_set), subtitleLines = 3,
         icon = if (bad) Icons.Filled.ErrorOutline else null, iconTint = Sw.colors.signal, onClick = { onPick(path) },
-        // What the field takes ("Email addresses, separated by commas"), under its value.
         below = under)
-}
-
-/**
- * A message's "To" in its way's words, what of it that way cannot send to named, then the way's own help: a contact's
- * number for an SMS, the chat for Telegram; a Talk conversation is picked by name, its code typed on a row of its own.
- */
-private fun toRows(p: ParamSpec, call: Call, path: ArgPath, problems: List<Problem>, say: RoutineSay, env: RoutinePageEnv, values: List<io.github.excusemi.pulsesquared.routine.model.ValueSpec>,
-    open: Boolean, onPick: (ArgPath) -> Unit, onType: (ArgPath) -> Unit, onFindChat: (ArgPath) -> Unit, onSet: (Arg) -> Unit): List<@Composable () -> Unit> = buildList {
-    val channel = Params.ids(call.arg(M.CHANNEL)).firstOrNull() ?: env.catalog.step(call.key)?.param(M.CHANNEL)?.default?.let { Params.ids(it).firstOrNull() }
-    val kind = SendRows.kind(channel)
-    val ready = channel !in env.waysToSetUp
-    val text = Params.text(call.arg(p.id))
-    val rooms = ready && kind == io.github.excusemi.pulsesquared.messages.ChannelKind.NCTALK
-    add @Composable {
-        ParamRow(if (rooms) p.copy(help = stringResource(R.string.msg_talk_pick_sub)) else p, call, path, problems, say, onPick, values,
-            name = SendRows.named(kind, text, Params.text(call.arg(M.TO_NAME))), wrong = SendRows.wrong(kind, text, values, open)) { _, _ -> }
-    }
-    when {
-        kind == io.github.excusemi.pulsesquared.messages.ChannelKind.SMS -> add @Composable { ContactRow { onSet(Arg.Scalar(SendRows.addNumber(text, it))) } }
-        !ready -> Unit
-        kind == io.github.excusemi.pulsesquared.messages.ChannelKind.TELEGRAM -> add @Composable {
-            SwListRow(stringResource(R.string.msg_find_chat), Modifier.testTag(SEND_FIND_CHAT_TAG), subtitle = stringResource(R.string.msg_find_chat_sub),
-                icon = Icons.Filled.Search, onClick = { onFindChat(path) })
-        }
-        rooms -> add @Composable {
-            SwListRow(stringResource(R.string.msg_talk_type_code), Modifier.testTag(SEND_CODE_TAG), subtitle = p.help, icon = Icons.Filled.Edit, onClick = { onType(path) })
-        }
-    }
 }
 
 /** What the way to send picked still needs: a tap opens where it is set up ([onEmail] first for an email account); SMS asks for its permission here. */
 @Composable
-private fun WaySetupRow(way: WayToSetUp, onEmail: () -> Unit) {
+internal fun WaySetupRow(way: WayToSetUp, onEmail: () -> Unit) {
     val open = io.github.excusemi.pulsesquared.messages.LocalOpenSetup.current
     val sms = way.kind == io.github.excusemi.pulsesquared.messages.ChannelKind.SMS
     var explain by remember { mutableStateOf(false) }
@@ -835,3 +800,44 @@ private fun HelpLine(text: String, color: androidx.compose.ui.graphics.Color = M
 
 /** A field's help line on the routine page. */
 const val ROUTINE_HELP_TAG = "routine-param-help"
+
+/**
+ * While this page shows, the keyboard only takes room from the page (its insets), which scrolls the field into view.
+ * Android itself also moved the whole window up for a field that was under the keyboard when it was tapped: the title
+ * went off the screen and an empty band as high stood above the keyboard. Before Android 11 the insets need the resize.
+ */
+@Composable
+internal fun KeyboardMovesOnlyThePage() {
+    val window = androidx.activity.compose.LocalActivity.current?.window?.takeIf { android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R } ?: return
+    androidx.compose.runtime.DisposableEffect(window) {
+        KeyboardStill.hold(window)
+        onDispose { KeyboardStill.release(window) }
+    }
+}
+
+/**
+ * The windows Android does not move for the keyboard now, each with how many pages ask for it (two while one slides over
+ * another) and what it did before the first: the last to go puts that back. Never "unspecified": Android then keeps the
+ * mode it has (ViewRootImpl.setLayoutParams), so the window would stay still on every page. On the main thread.
+ */
+internal object KeyboardStill {
+    private const val ADJUST = android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+    private class Hold(val before: Int, var pages: Int = 0)
+    private val holds = java.util.WeakHashMap<android.view.Window, Hold>()
+
+    fun hold(w: android.view.Window) {
+        holds.getOrPut(w) { Hold((w.attributes.softInputMode and ADJUST).takeIf { it != 0 } ?: android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN) }.pages++
+        adjust(w, android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+    }
+
+    fun release(w: android.view.Window) {
+        val h = holds[w] ?: return
+        if (--h.pages > 0) return
+        holds.remove(w)
+        adjust(w, h.before)
+    }
+
+    private fun adjust(w: android.view.Window, mode: Int) {
+        w.attributes = w.attributes.apply { softInputMode = (softInputMode and ADJUST.inv()) or mode }
+    }
+}

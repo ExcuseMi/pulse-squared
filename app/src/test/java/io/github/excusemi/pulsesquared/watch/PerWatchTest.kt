@@ -31,6 +31,22 @@ class PerWatchTest {
         assertEquals(setOf("old/hr_sensor", "old/hr_sensor_night_read", "lastTimeZone_old", "lastTimeSync_old", "other/hr_sensor"), global.keys())
     }
 
+    /** "SyncsToday_<id>" and the like stayed under the new address's own id: a removed watch without data later on. */
+    @Test fun aWatchPairedAgainLeavesNoFeatureValueUnderItsNewAddress() {
+        val from = WatchKeys.of("CC:00:00:00:00:03"); val to = WatchKeys.of("AA:00:00:00:00:01")
+        val m = LinkedHashMap<String, String>()
+        val kv = object : KeyValueStore {
+            override fun get(key: String) = m[key]
+            override fun put(key: String, value: String) { m[key] = value }
+            override fun delete(key: String) { m.remove(key) }
+            override fun keys(): Set<String> = m.keys.toSet()
+        }
+        m["SyncsToday_$from"] = "new"; m["SyncsToday_$to"] = "kept"; m["links.$from"] = "[1]"
+        m["plugin.x.topics.$from"] = "the plugin's"
+        PerWatch.mergeInto(kv, from, to)
+        assertEquals(mapOf("SyncsToday_$to" to "kept", "links.$to" to "[1]", "plugin.x.topics.$from" to "the plugin's"), m.toMap())
+    }
+
     @Before fun setUp() {
         PerWatch.resetForTest()
     }

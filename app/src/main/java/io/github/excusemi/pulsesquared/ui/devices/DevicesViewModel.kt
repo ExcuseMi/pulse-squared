@@ -517,8 +517,9 @@ constructor(
                 }
                 return@launch
             }
-            pluginHub.sameWatchAnswered(newAddress, oldAddress)
-            if (!old.removed) disassociate(context, oldAddress) else if (_restored.value.isNotEmpty()) loadPairedDevices()
+            // Once its history joined, the cards show it and a removed watch it was is no longer listed.
+            pluginHub.sameWatchAnswered(newAddress, oldAddress) { loadPairedDevices() }
+            if (!old.removed) disassociate(context, oldAddress)
             // Its other old addresses a restore brought are the same watch: their cards go too.
             val kv = AppStores.LocalKeyValueStore(appContext)
             val id = WatchIds.of(newAddress)
@@ -684,8 +685,11 @@ constructor(
     fun deleteData(id: String) {
         viewModelScope.launch {
             _deleting.value += id
-            try { pluginHub.forgetWatch(id, associated()) } finally { _deleting.value -= id }
-            loadRemoved()
+            val deleted = try { pluginHub.forgetWatch(id, associated()) } finally { _deleting.value -= id }
+            if (deleted) return@launch loadRemoved()
+            // It was paired meanwhile: nothing deleted, said, and the page shows the watch as it is now.
+            android.widget.Toast.makeText(appContext, R.string.device_delete_paired, android.widget.Toast.LENGTH_LONG).show()
+            loadPairedDevices()
         }
     }
 

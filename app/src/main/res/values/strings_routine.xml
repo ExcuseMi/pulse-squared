@@ -48,6 +48,7 @@
     <string name="rt_t_awake_missed_s">you miss the awake check</string>
     <string name="rt_t_sleep_left">Sleep left</string>
     <string name="rt_t_sleep_left_s">there is less than {minutes} of sleep left before your alarm</string>
+    <string name="rt_t_sleep_left_about">Until your wake-up alarm, else your usual wake time. Without either it does not start.</string>
     <string name="rt_p_sleep_left_help">Until your alarm (or your usual wake time when no alarm is on).</string>
     <string name="rt_t_notification">Notification from apps</string>
     <string name="rt_t_notification_s">{apps} gives a notification</string>

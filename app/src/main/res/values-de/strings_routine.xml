@@ -48,6 +48,7 @@
  <string name="rt_t_awake_missed_s">du den Wach-Check verpasst</string>
  <string name="rt_t_sleep_left">Verbleibender Schlaf</string>
  <string name="rt_t_sleep_left_s">vor deinem Alarm weniger als {minutes} Schlaf übrig sind</string>
+ <string name="rt_t_sleep_left_about">Bis zu deinem Weckalarm, sonst deiner üblichen Aufwachzeit. Ohne beides startet dies nicht.</string>
  <string name="rt_p_sleep_left_help">Bis zu deinem Alarm (oder deiner üblichen Aufwachzeit, wenn kein Alarm eingeschaltet ist).</string>
  <string name="rt_t_notification">Benachrichtigung von Apps</string>
  <string name="rt_t_notification_s">{apps} eine Benachrichtigung sendet</string>

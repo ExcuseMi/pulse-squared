@@ -140,6 +140,9 @@ fun RoutinePageScreen(id: String, onBack: () -> Unit, links: RoutinePageLinks, v
     var resumed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(id) { vm.open(id) }
     androidx.lifecycle.compose.LifecycleResumeEffect(id) { if (resumed) vm.open(id) else resumed = true; onPauseOrDispose { } }
+    val activity = androidx.activity.compose.LocalActivity.current
+    // Typed a moment ago and the app is left: Android may end it any time from here.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) vm.rest() }
     val ui by vm.ui.collectAsState()
     val gone by vm.gone.collectAsState()
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -151,6 +154,6 @@ fun RoutinePageScreen(id: String, onBack: () -> Unit, links: RoutinePageLinks, v
     }
     val whenLinks = io.github.excusemi.pulsesquared.conditions.LocalWhenLinks
     androidx.compose.runtime.CompositionLocalProvider(whenLinks provides whenLinks.current.copy(turnOn = turnOn)) {
-        RoutinePageContent(u, env, links, vm::change) { vm.delete(onBack) }
+        RoutinePageContent(u, env, links, vm::change, vm::type, vm::left, vm::rest) { vm.delete(onBack) }
     }
 }

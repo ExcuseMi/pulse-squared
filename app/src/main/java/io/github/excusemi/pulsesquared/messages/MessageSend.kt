@@ -81,6 +81,65 @@ object MessageLocation {
     }
 }
 
+/**
+ * What a "Send a message" step sends, made of its fields and what the phone knows of its place. The one maker: a send
+ * ([MessageSend]) and the preview on the routine's page both use it, so they cannot differ. Pure.
+ */
+object MessageText {
+    /**
+     * [left]: the placeholders not known, whose part of the sentence is out; [filled]: the same for the log; [nothing]:
+     * a text is needed and there is none left to send.
+     */
+    data class Made(val subject: String, val text: String, val options: Map<String, String>, val left: Set<String>, val filled: String?, val nothing: Boolean)
+
+    /** A web body's "{text}" is the message, filled by the web link, not a placeholder. */
+    private val KEEP_BODY = setOf(WebSend.TEXT.removeSurrounding("{", "}"))
+
+    /** A subject or body this way of sending does not use (hidden on the step) asks for no location. */
+    private fun subject(params: Map<String, String>, kind: ChannelKind) = if (kind.subject) params[MessageStep.SUBJECT].orEmpty().trim() else ""
+    private fun body(params: Map<String, String>, kind: ChannelKind) = if (kind == ChannelKind.WEB) params[MessageStep.BODY].orEmpty() else ""
+
+    /** Whether the texts say where the phone is or how far. */
+    fun asksPlace(params: Map<String, String>, kind: ChannelKind): Boolean =
+        listOf(params[MessageStep.TEXT].orEmpty(), subject(params, kind), body(params, kind)).any { t -> MessagePlaceholders.NAMES.any { MessagePlaceholders.token(it) in t } }
+
+    /** Whether the map link goes with it. */
+    fun asksLink(params: Map<String, String>): Boolean = params[MessageStep.LOCATION].toBoolean()
+
+    /** [why]: an email's subject when it has none; [values]: the placeholders' (null: no location); [link]: the map link (null: none). */
+    fun make(params: Map<String, String>, kind: ChannelKind, why: String, values: Map<String, String>?, link: String?): Made {
+        var text = params[MessageStep.TEXT].orEmpty().trim()
+        var subject = subject(params, kind)
+        var body = body(params, kind)
+        val hadPlaceholders = MessagePlaceholders.uses(text)
+        val used = MessagePlaceholders.tokens(text) + MessagePlaceholders.tokens(subject) + MessagePlaceholders.tokens(body, KEEP_BODY)
+        val left = used.filterTo(LinkedHashSet()) { values?.get(it).isNullOrEmpty() }
+        val v = values ?: emptyMap()
+        text = MessagePlaceholders.fill(text, v)
+        subject = MessagePlaceholders.fill(subject, v)
+        body = MessagePlaceholders.fill(body, v, KEEP_BODY)
+        if (link != null) text = if (text.isEmpty()) link else "$text\n\n$link"
+        if (kind == ChannelKind.EMAIL) subject = subject.ifEmpty { why }
+        return Made(subject, text,
+            options = if (kind == ChannelKind.WEB) mapOf(MessageStep.METHOD to (params[MessageStep.METHOD] ?: WebSend.POST), MessageStep.BODY to body) else emptyMap(),
+            left = left,
+            filled = when {
+                used.isEmpty() -> null
+                values == null -> "placeholders left out (no location)"
+                left.isEmpty() -> "placeholders filled"
+                else -> "placeholders filled, ${left.joinToString("/")} left out (not known)"
+            },
+            // Every clause held a placeholder not known now: an empty message is no message. Only the location was
+            // asked for and there is none: nothing left either, where a text is needed.
+            nothing = text.isBlank() && (hadPlaceholders || (asksLink(params) && link == null && kind.needsText)))
+    }
+
+    /** [made] as the receiver at [to] gets it: its subject or title (empty: none) and its text; for a web link what is posted, or the address asked for. */
+    fun received(made: Made, kind: ChannelKind, to: String): Pair<String, String> =
+        if (kind != ChannelKind.WEB) made.subject to made.text
+        else WebSend.request(to, made.options[MessageStep.METHOD] ?: WebSend.POST, made.options[MessageStep.BODY], made.text).let { "" to (it.body ?: it.url) }
+}
+
 /** How one send went: the result, how many recipients, and the buzz on the watch (null: none asked, false: not written). */
 data class SendOutcome(val result: SendResult, val recipients: Int, val buzzed: Boolean? = null)
 
@@ -99,8 +158,8 @@ class MessageSend(
     /** The placeholders' values ({near}, {distance} to the step's place id, null: Home; an unknown one empty); null without a location. Asked only when the text has one. */
     private val placeholders: suspend (String?) -> Map<String, String>? = { null },
 ) {
-    /** [why]: the routine's trigger ("Phone Finder") or "test"; [feedback]: buzz the watch after it. */
-    suspend fun run(params: Map<String, String>, why: String, feedback: Boolean = true): SendOutcome {
+    /** [why]: the routine's trigger ("Phone Finder") or "test"; [feedback]: buzz the watch after it; [title]: an email's subject when it has none. */
+    suspend fun run(params: Map<String, String>, why: String, feedback: Boolean = true, title: String = why): SendOutcome {
         val ch = channel(params[MessageStep.CHANNEL])
         val kind = ch?.kind ?: ChannelKind.EMAIL
         val to = kind.recipients(params[MessageStep.TO])
@@ -114,39 +173,13 @@ class MessageSend(
             to.any { !kind.valid(it) } -> SendResult.Failed(SendFailure.ADDRESS,
                 "${to.count { !kind.valid(it) }} " + if (kind == ChannelKind.EMAIL) "not an address" else "not valid")
             else -> {
-                var text = params[MessageStep.TEXT].orEmpty().trim()
-                // A subject or body this way of sending does not use (hidden on the step) asks for no location.
-                var subject = if (kind.subject) params[MessageStep.SUBJECT].orEmpty().trim() else ""
-                var body = if (kind == ChannelKind.WEB) params[MessageStep.BODY].orEmpty() else ""
-                val textHadPlaceholders = MessagePlaceholders.uses(text)
-                // A web body's "{text}" is the message, filled by the web link, not a placeholder.
-                val keepBody = setOf(WebSend.TEXT.removeSurrounding("{", "}"))
-                if (MessagePlaceholders.uses(text) || MessagePlaceholders.uses(subject) || MessagePlaceholders.uses(body, keepBody)) {
-                    val known = MessagePlaceholders.NAMES.any { n -> listOf(text, subject, body).any { MessagePlaceholders.token(n) in it } }
-                    val values = if (!known) emptyMap() else try { placeholders(params[MessageStep.ZONE]) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
-                    val used = (MessagePlaceholders.tokens(text) + MessagePlaceholders.tokens(subject) + MessagePlaceholders.tokens(body, keepBody))
-                    val unknown = used.filter { values?.get(it).isNullOrEmpty() }
-                    filled = when {
-                        values == null -> "placeholders left out (no location)"
-                        unknown.isEmpty() -> "placeholders filled"
-                        else -> "placeholders filled, ${unknown.joinToString("/")} left out (not known)"
-                    }
-                    val v = values ?: emptyMap()
-                    text = MessagePlaceholders.fill(text, v)
-                    subject = MessagePlaceholders.fill(subject, v)
-                    body = MessagePlaceholders.fill(body, v, keepBody)
-                }
-                if (params[MessageStep.LOCATION].toBoolean()) {
-                    val link = try { location() } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
-                    place = if (link == null) "not available" else "added"
-                    if (link != null) text = if (text.isEmpty()) link else "$text\n\n$link"
-                }
-                if (kind == ChannelKind.EMAIL) subject = subject.ifEmpty { why }
-                val options = if (kind == ChannelKind.WEB) mapOf(MessageStep.METHOD to (params[MessageStep.METHOD] ?: WebSend.POST), MessageStep.BODY to body) else emptyMap()
-                // Every clause held a placeholder not known now: an empty message is no message.
-                // Only the location was asked for and there is none: nothing left either, where a text is needed.
-                if (text.isBlank() && (textHadPlaceholders || (place == "not available" && kind.needsText))) SendResult.Failed(SendFailure.NO_TEXT, "every part of the message needs what is not known")
-                else try { ch.send(OutMessage(to, subject, text, options)) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                val values = if (!MessageText.asksPlace(params, kind)) emptyMap() else try { placeholders(params[MessageStep.ZONE]) } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+                val link = if (!MessageText.asksLink(params)) null else try { location() } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+                val made = MessageText.make(params, kind, title, values, link)
+                filled = made.filled
+                if (MessageText.asksLink(params)) place = if (link == null) "not available" else "added"
+                if (made.nothing) SendResult.Failed(SendFailure.NO_TEXT, "every part of the message needs what is not known")
+                else try { ch.send(OutMessage(to, made.subject, made.text, made.options)) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                     SendResult.Failed(SendFailure.SERVER, e.javaClass.simpleName)
                 }
             }

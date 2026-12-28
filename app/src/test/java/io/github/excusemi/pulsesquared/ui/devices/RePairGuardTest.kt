@@ -93,6 +93,7 @@ class RePairGuardTest {
         val guard = join.indexOf("RePairGuard.await")
         assertTrue("join waits for the bond", guard >= 0)
         assertTrue("before the answer is applied", guard < join.indexOf("pluginHub.sameWatchAnswered"))
+        assertTrue("the cards are read again once the history joined, whatever the old watch was", "sameWatchAnswered(newAddress, oldAddress) { loadPairedDevices() }" in join)
         assertTrue("before the old watch goes", guard < join.indexOf("disassociate(context, oldAddress)"))
         assertTrue("a refusal is logged", "not joined to" in join)
         assertTrue("a refused Replace is told to the person", "R.string.device_replace_failed" in join && "if (byPerson)" in join)

@@ -152,7 +152,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
 - Health alerts: resting heart rate higher than usual, no movement, step goal reached, watch battery at 1 bar or lower (once per discharge).
 - Weather (the official Weather plugin): rain ahead, pollen and air quality.
-- Send a message from a routine, also with PHONE FINDER on the watch: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link.
+- Send a message from a routine, also with PHONE FINDER on the watch: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link. All typed on the routine's page, with a live preview of what is sent and a test send.
 - Placeholders in messages: `{near}` and `{distance}` (to Home or an area picked in the step).
 
 ## Places and phone

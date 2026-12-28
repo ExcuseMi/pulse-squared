@@ -58,10 +58,14 @@ fun SwButton(
     color: Color? = null,
     /** The work the button started runs: a small turning ring in it, and no second tap until it ends. */
     busy: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     val label = @Composable {
         if (busy) {
             CircularProgressIndicator(Modifier.size(14.dp).testTag("button-busy"), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -75,14 +79,14 @@ fun SwButton(
             border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
         ) { label() }
         ButtonKind.TEXT -> TextButton(onClick, modifier, enabled, shape = MaterialTheme.shapes.small,
-            contentPadding = ButtonDefaults.TextButtonContentPadding) { label() }
+            contentPadding = if (icon != null) ButtonDefaults.TextButtonWithIconContentPadding else ButtonDefaults.TextButtonContentPadding) { label() }
     }
 }
 
 /** A text button (dialogs, small row actions). [color] for a destructive one. */
 @Composable
-fun SwTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color? = null, busy: Boolean = false) =
-    SwButton(text, onClick, modifier, ButtonKind.TEXT, enabled, color, busy)
+fun SwTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color? = null, busy: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null) = SwButton(text, onClick, modifier, ButtonKind.TEXT, enabled, color, busy, icon)
 
 /**
  * A dialog: title, [body], a confirm text button and an optional dismiss one. [destructive] colours the confirm

@@ -20,4 +20,11 @@ object WatchKeys {
 
     /** True for a store key that belongs to [watch]. */
     fun belongsTo(storeKey: String, watch: String): Boolean = watch.isNotBlank() && storeKey.endsWith("@$watch")
+
+    /** True for a feature's store key that ends with [watch] ("lastTimeSync_<watch>", "links.<watch>"); a plugin's own key is not one. */
+    fun trailedBy(storeKey: String, watch: String): Boolean = watch.isNotBlank() && !pluginGlobal(storeKey) &&
+        storeKey.length > watch.length && storeKey.endsWith(watch) && storeKey[storeKey.length - watch.length - 1] in "_./"
+
+    /** A key of a plugin's store for all watches (or Home Assistant's): the plugin's own, whatever id it holds. */
+    fun pluginGlobal(storeKey: String): Boolean = storeKey.startsWith("plugin.") || storeKey.startsWith("ha.")
 }

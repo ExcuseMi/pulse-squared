@@ -143,7 +143,7 @@ data class AutoFaceState(
 }
 
 /** Why the face changes, for the Recent line. [bpm] for the heart rate reasons. */
-enum class Reason { NIGHT, ASLEEP, AWAKE, LAST_NIGHT, MORNING_OVER, NO_STEPS, EVENING, HR_HIGH, HR_BACK, HR_OLD, HR_NOT_MEASURED, HR_MEASURED, STEP_GOAL, DRIVING, DRIVE_OVER, TIDE_IN, TIDE_OUT, PIN_ENDED, AREA_IN, AREA_OUT }
+enum class Reason { NIGHT, ASLEEP, AWAKE, LAST_NIGHT, MORNING_OVER, NO_STEPS, EVENING, HR_HIGH, HR_BACK, HR_OLD, HR_NOT_MEASURED, HR_MEASURED, STEP_GOAL, DRIVING, DRIVE_OVER, TIDE_IN, TIDE_OUT, PIN_ENDED, AREA_IN, AREA_OUT, TIME_OVER }
 
 /** Something that happened. Times are epoch ms. */
 sealed interface AutoFaceInput {

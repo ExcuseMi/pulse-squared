@@ -66,28 +66,23 @@
     <string name="msg_setup_messages">Stel eerst %1$s in</string>
     <string name="msg_setup_messages_sub">Op de pagina Berichten, met je eigen account</string>
     <string name="msg_pick_contact">Contact kiezen</string>
-    <string name="msg_pick_contact_sub">Voegt het nummer van het contact toe</string>
     <string name="msg_find_chat">Mijn chat zoeken</string>
-    <string name="msg_find_chat_sub">Stuur eerst een bericht naar je bot in Telegram</string>
     <string name="msg_find_chat_none">Nog geen chats: stuur je bot een bericht in Telegram en probeer opnieuw</string>
     <string name="msg_find_chat_token">Telegram weigerde de bottoken</string>
     <string name="msg_find_chat_network">Geen verbinding met Telegram</string>
     <string name="msg_find_chat_pick">Welke chat?</string>
     <string name="msg_ph_near">Waar ik ben</string>
     <string name="msg_ph_distance">Afstand tot</string>
-    <string name="msg_ph_near_about">een van je plaatsen, anders de woonplaats</string>
     <string name="msg_ph_far">Afstand</string>
-    <string name="msg_ph_far_about">hemelsbreed, tot Thuis of een andere plaats van je</string>
-    <string name="msg_ph_left_out">Is het bij het versturen niet bekend, dan valt dat deel van de zin weg.</string>
     <string name="msg_ph_message">Het bericht</string>
-    <string name="msg_loc_none">De app mag de locatie niet gebruiken: het bericht gaat zonder</string>
+    <string name="msg_loc_none">De app mag de locatie niet gebruiken</string>
     <string name="msg_loc_open">Locatie mag alleen als de app open is. Vanaf het horloge kan het bericht zonder gaan, tot je Altijd toestaan kiest</string>
     <string name="msg_ph_home">thuis</string>
     <string name="msg_location_age">(positie van %1$d min geleden)</string>
-    <string name="msg_preview">Voorbeeld: %1$s</string>
-    <string name="msg_preview_note">Met waar de telefoon nu is. Een deel tussen haken is nu niet bekend; als het bij het versturen ook niet bekend is, valt het weg</string>
-    <string name="msg_preview_mark_near">[buurt]</string>
-    <string name="msg_preview_mark_distance">[afstand]</string>
+    <string name="msg_preview">Voorbeeld</string>
+    <string name="msg_preview_link">Kaartlink</string>
+    <string name="msg_preview_left">Nu niet bekend, dus weggelaten: %1$s</string>
+    <string name="msg_talk_pick">Gesprek kiezen</string>
     <!-- Routines > Connections > Messages. -->
     <string name="msg_page">Berichten</string>
     <string name="msg_set">Ingesteld</string>
@@ -109,13 +104,11 @@
     <string name="msg_page_row_none">E-mail, ntfy, sms, Telegram, Nextcloud Talk: nog niets ingesteld</string>
     <string name="msg_page_row_set">Ingesteld: %1$s</string>
     <!-- The ready-made idea On my way home. -->
-    <string name="msg_talk_pick_sub">Tik om een van je gesprekken te kiezen</string>
     <string name="msg_talk_pick_title">Welk gesprek?</string>
     <string name="msg_talk_pick_none">Nog geen gesprekken: begin er een in Nextcloud Talk en probeer opnieuw</string>
     <string name="msg_talk_pick_network">Geen verbinding met de Nextcloud-server</string>
     <string name="msg_talk_pick_login">De server weigerde de gebruiker of het app-wachtwoord</string>
     <string name="msg_talk_pick_not_talk">Deze server antwoordt niet als Nextcloud Talk</string>
-    <string name="msg_talk_type_code">Code typen</string>
     <string name="msg_talk_test">Verbinding testen</string>
     <string name="msg_talk_test_sub">Leest je gesprekken van de server</string>
     <string name="msg_talk_test_not_ready">Vul eerst de server, gebruiker en het app-wachtwoord in</string>

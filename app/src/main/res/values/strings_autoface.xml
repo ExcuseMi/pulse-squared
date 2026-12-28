@@ -13,6 +13,7 @@
     <string name="autoface_reason_morning_over">an hour after waking</string>
     <string name="autoface_reason_no_steps">no steps by %1$s</string>
     <string name="autoface_reason_evening">evening</string>
+    <string name="autoface_reason_time_over">its time is over</string>
     <string name="autoface_reason_hr_high">heart rate %1$d</string>
     <string name="autoface_reason_hr_back">heart rate back to %1$d</string>
     <string name="autoface_reason_hr_old">no recent heart rate reading</string>

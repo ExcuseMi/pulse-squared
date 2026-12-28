@@ -47,6 +47,7 @@
     <string name="rt_t_awake_missed_s">je de wakker-check mist</string>
     <string name="rt_t_sleep_left">Slaap over</string>
     <string name="rt_t_sleep_left_s">er minder dan {minutes} slaap over is tot je wekker</string>
+    <string name="rt_t_sleep_left_about">Tot je wekker, anders je gewone wektijd. Zonder een van beide begint dit niet.</string>
     <string name="rt_p_sleep_left_help">Tot je wekker (of je gewone wektijd als er geen wekker aan staat).</string>
     <string name="rt_t_notification">Melding van apps</string>
     <string name="rt_t_notification_s">{apps} een melding geeft</string>

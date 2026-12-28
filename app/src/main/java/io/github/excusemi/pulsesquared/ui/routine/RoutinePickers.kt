@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -135,11 +136,11 @@ object RefReturn {
  * text (with the trigger's [values] to insert), references (gone ones listed so they can be taken out), alert
  * patterns, watch settings. [owner]: the key of the trigger, condition or step (a dynamic option's kind). [onDone]
  * gets the new arg (null: none). [onAddNew]: a new one of a reference kind is to be made ([RefAdd]), with what is
- * picked so far. [openValues]: the start's values are known only when it fires, so no {name} is called wrong. [to]: the way of sending a text is the "To" of, for its keyboard and its check.
+ * picked so far. [openValues]: the start's values are known only when it fires, so no {name} is called wrong.
  */
 @Composable
 fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, values: List<ValueSpec>, onDone: (Arg?) -> Unit, onDismiss: () -> Unit,
-    onAddNew: ((RefAdd, Arg.Refs) -> Unit)? = null, to: io.github.excusemi.pulsesquared.messages.ChannelKind? = null,
+    onAddNew: ((RefAdd, Arg.Refs) -> Unit)? = null,
     onOpenProvider: ((String) -> Unit)? = null, openValues: Boolean = false) {
     // Where a plugin makes its choices, for a list of it that is still empty.
     val provider = owner.substringBeforeLast('/')
@@ -182,8 +183,7 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
             TimeDialog(m / 60, m % 60, { h, min -> onDone(Arg.Scalar("%02d:%02d".format(java.util.Locale.ROOT, h, min))) }, onDismiss, title = spec.label)
         }
         is ParamType.Text -> TextValueDialog(spec.label, Params.text(current).orEmpty(), t, if (t.placeholders) values else emptyList(),
-            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss, help = spec.help,
-            keyboard = to?.keyboard ?: androidx.compose.ui.text.input.KeyboardType.Text, wrong = { SendRows.wrong(to, it, values, openValues) }, openValues = openValues)
+            { onDone(it.takeIf { s -> s.isNotEmpty() }?.let { s -> Arg.Scalar(s) }) }, onDismiss, help = spec.help, openValues = openValues)
         ParamType.Switch -> androidx.compose.runtime.LaunchedEffect(Unit) { onDone(Arg.Scalar((!Params.switch(current)).toString())) }
         is ParamType.Refs -> RefsSheet(spec.label, t.kind, (current as? Arg.Refs)?.v.orEmpty(), env.all(t.kind), t.multi, { onDone(Arg.Refs(it).takeIf { _ -> it.isNotEmpty() }) }, onDismiss,
             onAdd = onAddNew?.let { go -> RefAdd.of(t.kind)?.let { a -> { refs -> go(a, Arg.Refs(refs)) } } }, allowNone = !spec.required, setUp = setUp)
@@ -332,50 +332,49 @@ object NumberRange {
 
 /**
  * A text, with the moment's values as chips that put `{value}` where the cursor is; a value it does not know is said.
- * [help]: the param's own line under the field ("Words, separated by commas"); [wrong]: the parts of the text that cannot
- * be used, named in its place.
+ * [help]: the param's own line under the field ("Words, separated by commas").
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit, help: String? = null,
-    keyboard: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text, wrong: (String) -> List<String> = { emptyList() }, openValues: Boolean = false) {
+fun TextValueDialog(title: String, initial: String, type: ParamType.Text, values: List<ValueSpec>, onDone: (String) -> Unit, onDismiss: () -> Unit, help: String? = null, openValues: Boolean = false) {
     var v by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
-    val unknown = unknownNames(v.text, values, openValues)
-    val bad = wrong(v.text)
     SwDialog(title, onDismiss, confirm = stringResource(R.string.ok), onConfirm = { onDone(v.text) }, dismiss = stringResource(R.string.cancel)) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val tokenStyle = ValueTokens.style()
-            OutlinedTextField(v, { n ->
-                // A deletion that touches a value takes the whole value.
-                val (text, at) = ValueTokens.edit(v.text, n.text, n.selection.end, values)
-                v = if (text == n.text) n.copy(text = n.text.take(type.max)) else TextFieldValue(text.take(type.max), TextRange(at.coerceAtMost(type.max)))
-            }, Modifier.fillMaxWidth().testTag("routine-text-field"),
-                visualTransformation = if (values.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None else ValueTokens.Transformation(values, tokenStyle),
-                singleLine = type.lines <= 1, minLines = type.lines.coerceAtLeast(1), maxLines = 6,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboard),
-                supportingText = unknown.takeIf { it.isNotEmpty() }?.let { u -> { Text(stringResource(R.string.rp_unknown_value, u.joinToString(", ") { "{$it}" })) } }
-                    ?: bad.takeIf { it.isNotEmpty() }?.let { b -> { Text(stringResource(R.string.msg_to_not_valid, b.joinToString(", "))) } }
-                    ?: help?.takeIf { it.isNotBlank() }?.let { h -> { Text(h) } },
-                isError = unknown.isNotEmpty() || bad.isNotEmpty())
-            if (values.isNotEmpty()) {
-                Text(stringResource(R.string.rp_values), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    values.forEach { value ->
-                        androidx.compose.foundation.layout.Box(Modifier.testTag("routine-value:" + value.id)) { SwChip(value.label, false) {
-                            val ins = "{${value.id}}"
-                            val s = v.selection.min
-                            val e = v.selection.max
-                            // A value that does not fit whole is not put in (cut, it left half a "{token").
-                            ValueTokens.insert(v.text, s, e, ins, type.max)?.let { text -> v = TextFieldValue(text, TextRange(s + ins.length)) }
-                        } }
-                    }
-                }
-                // What the app fills in when it sends: what each holds, and what happens without it.
-                values.filter { it.about != null }.takeIf { it.isNotEmpty() }?.let { own ->
-                    own.forEach { Text("${it.label}: ${it.about}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Text(stringResource(R.string.msg_ph_left_out), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            ValueField(v, { v = it }, type, values, Modifier.testTag("routine-text-field"), help = help, openValues = openValues,
+                singleLine = type.lines <= 1, maxLines = if (type.lines <= 1) 1 else 6)
+            ValueChips(values) { value -> ValueTokens.insert(v, value, type.max)?.let { v = it } }
+        }
+    }
+}
+
+/**
+ * A text field that shows its values by name; a value it does not know is said under it, else what is [wrong], else [help].
+ * [problem]: marked as one to fill in.
+ */
+@Composable
+fun ValueField(v: TextFieldValue, onV: (TextFieldValue) -> Unit, type: ParamType.Text, values: List<ValueSpec>, modifier: Modifier = Modifier, label: String? = null, help: String? = null,
+    keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default, wrong: List<String> = emptyList(), openValues: Boolean = false, problem: Boolean = false,
+    singleLine: Boolean = false, maxLines: Int = Int.MAX_VALUE) {
+    val unknown = unknownNames(v.text, values, openValues)
+    val tokenStyle = ValueTokens.style()
+    OutlinedTextField(v, { onV(ValueTokens.typed(v, it, values, type.max)) }, modifier.fillMaxWidth(), label = label?.let { { Text(it) } },
+        visualTransformation = if (values.isEmpty()) androidx.compose.ui.text.input.VisualTransformation.None else ValueTokens.Transformation(values, tokenStyle),
+        singleLine = singleLine, minLines = type.lines.coerceAtLeast(1), maxLines = maxLines, keyboardOptions = keyboard,
+        trailingIcon = if (!problem) null else ({ androidx.compose.material3.Icon(Icons.Filled.ErrorOutline, contentDescription = stringResource(R.string.rp_mark_problem), tint = io.github.excusemi.pulsesquared.theme.Sw.colors.signal) }),
+        supportingText = unknown.takeIf { it.isNotEmpty() }?.let { u -> { Text(stringResource(R.string.rp_unknown_value, u.joinToString(", ") { "{$it}" })) } }
+            ?: wrong.takeIf { it.isNotEmpty() }?.let { b -> { Text(stringResource(R.string.msg_to_not_valid, b.joinToString(", "))) } }
+            ?: help?.takeIf { it.isNotBlank() }?.let { h -> { Text(h) } },
+        isError = unknown.isNotEmpty() || wrong.isNotEmpty())
+}
+
+/** The [values] a text takes, each a chip by its name; nothing without any. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ValueChips(values: List<ValueSpec>, modifier: Modifier = Modifier, onInsert: (ValueSpec) -> Unit) {
+    if (values.isEmpty()) return
+    Column(modifier) {
+        Text(stringResource(R.string.rp_values), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            values.forEach { value -> androidx.compose.foundation.layout.Box(Modifier.testTag("routine-value:" + value.id)) { SwChip(value.label, false) { onInsert(value) } } }
         }
     }
 }

@@ -92,8 +92,8 @@ data class ParamSpec(
     val after: String? = null,
 )
 
-/** A value a fire carries, a `{id}` placeholder in a step's texts. [about]: what it holds, where its name does not say it. */
-data class ValueSpec(val id: String, val label: String, val type: ValueType = ValueType.TEXT, val about: String? = null)
+/** A value a fire carries, a `{id}` placeholder in a step's texts. */
+data class ValueSpec(val id: String, val label: String, val type: ValueType = ValueType.TEXT)
 
 /** How a value is formatted in a text: TIME epoch ms as a clock time, DURATION minutes, DISTANCE metres. */
 enum class ValueType { TEXT, TIME, DURATION, DISTANCE, NUMBER }

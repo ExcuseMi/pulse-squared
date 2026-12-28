@@ -100,7 +100,9 @@ object PerWatch {
 
     /**
      * A watch paired again took its earlier id: the feature values written meanwhile under [from] ("<from>/<key>") join
-     * [to], a value [to] has already stays; the time sync's values ([SUFFIXED]) of [from] are newer and replace [to]'s.
+     * [to], and so do those kept under a name that ends with the id ("SyncsToday_<from>"): left behind they showed as a
+     * removed watch without data. A value [to] has already stays; the time sync's values ([SUFFIXED]) of [from] are
+     * newer and replace [to]'s.
      * Returns how many values moved.
      */
     fun mergeInto(global: KeyValueStore, from: String, to: String): Int {
@@ -116,6 +118,11 @@ object PerWatch {
             val key = prefix + from
             if (key !in keys) continue
             global.get(key)?.let { global.put(prefix + to, it); n++ }
+            global.delete(key)
+        }
+        for (key in keys.filter { k -> WatchKeys.trailedBy(k, from) && SUFFIXED.none { k == it + from } }) {
+            val target = key.removeSuffix(from) + to
+            if (target !in keys) global.get(key)?.let { global.put(target, it); n++ }
             global.delete(key)
         }
         return n

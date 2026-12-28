@@ -437,7 +437,7 @@ class PluginHub @Inject constructor(
 
     fun keptAlias(id: String): String? = keptAliasOf(id)
 
-    fun sameWatchAnswered(newAddress: String, oldAddress: String?) = applySameWatchAnswer(newAddress, oldAddress)
+    fun sameWatchAnswered(newAddress: String, oldAddress: String?, done: () -> Unit = {}) = applySameWatchAnswer(newAddress, oldAddress, done)
 
     fun onSessionClosed(watchKey: String) {
         if (watchKey.isBlank()) return

@@ -75,7 +75,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_alarm) to w(R.string.rt_m_stopped)),
         TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_awake) to w(R.string.rt_m_confirmed)),
         TriggerDef(AWAKE_MISSED, w(R.string.rt_t_awake_missed), w(R.string.rt_t_awake_missed_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_awake) to w(R.string.rt_m_missed)),
-        TriggerDef(SLEEP_LEFT, w(R.string.rt_t_sleep_left), w(R.string.rt_t_sleep_left_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_sleep_left) to "{sleep_left}",
+        TriggerDef(SLEEP_LEFT, w(R.string.rt_t_sleep_left), w(R.string.rt_t_sleep_left_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_sleep_left) to "{sleep_left}", about = w(R.string.rt_t_sleep_left_about),
             params = listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(io.github.excusemi.pulsesquared.sleepleft.SleepLeftTrigger.PICKS, 60, 720), default = Arg.Scalar("420"))
                 .copy(help = w(R.string.rt_p_sleep_left_help))),
             values = listOf(v("sleep_left", R.string.rt_t_sleep_left), v("wake", R.string.rt_v_wake))),

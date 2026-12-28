@@ -310,7 +310,9 @@
             android:exported="true"
             android:resizeableActivity="true"
             android:rotationAnimation="seamless"
-            android:theme="@style/Theme.App.Starting">
+            android:theme="@style/Theme.App.Starting"
+            android:windowSoftInputMode="adjustPan">
+            <!-- adjustPan is what Android picks by itself here; said, as the routine page puts it back (KeyboardStill). -->
             <!-- The launcher entry: home screen icons point at this class name. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -27,8 +27,7 @@ object LastReadStore {
         }
     }
 
-    fun load(context: Context): StoredHealth.LastRead? = runCatching {
-        val watch = CurrentWatch.keyOrLast(context)
+    fun load(context: Context, watch: String = CurrentWatch.keyOrLast(context)): StoredHealth.LastRead? = runCatching {
         val store = AppStores.watchStore(context)
         StoredHealth.LastRead(
             at = store.get(watch, W_AT)?.value?.let { LocalDateTime.parse(it) },

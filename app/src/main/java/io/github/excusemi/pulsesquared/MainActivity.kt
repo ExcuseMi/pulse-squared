@@ -87,9 +87,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setupGlobalExceptionHandler()
         enableEdgeToEdge()
-        io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(intent)
-        io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(intent)
-        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(this, intent)
+        val tapped = io.github.excusemi.pulsesquared.ui.today.TodayOpen.unused(intent, savedInstanceState)
+        io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.onIntent(tapped)
+        io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.onIntent(tapped)
+        io.github.excusemi.pulsesquared.ui.today.TodayOpen.onCreate(this, intent, savedInstanceState)
         // Once per intent: not again when the activity is made anew over the same one.
         if (savedInstanceState == null) takeImport(intent)
         // The watch opened last shows, not the watch list. Also in a new process with the state of an activity Android

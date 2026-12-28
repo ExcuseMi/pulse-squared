@@ -5,6 +5,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.excusemi.pulsesquared.log.WorkTime
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -39,6 +40,29 @@ class StoreCorruptionTest {
         }
         val src = File("src/main/java/io/github/excusemi/pulsesquared/utils/LocalDataStorage.kt").readText()
         assertTrue("the settings store has a corruption handler", "corruptionHandler = ReplaceFileCorruptionHandler" in src)
+    }
+
+    /** Reading and writing the settings file counts as "settings file" too, not only the changes: the store does them in a scope of its own. */
+    @Test fun theWorkOnTheFileIsCounted() = runBlocking {
+        val file = File.createTempFile("settings", ".preferences_pb").apply { delete() }
+        val spent = ThreadLocal.withInitial { 0L }
+        val clock = WorkTime.clock
+        try {
+            WorkTime.clock = { spent.get() }
+            WorkTime.resetForTest()
+            // The store asks for its file where it reads and writes.
+            val store = PreferenceDataStoreFactory.create(scope = LocalDataStorage.fileScope) { file.also { spent.set(spent.get() + 70_000_000) } }
+            store.edit { it[stringPreferencesKey("k")] = "v" }
+            assertEquals("v", store.data.first()[stringPreferencesKey("k")])
+            assertEquals(70L, WorkTime.all()["settings file"])
+        } finally {
+            WorkTime.clock = clock
+            WorkTime.resetForTest()
+            file.delete()
+        }
+        val delegate = LocalDataStorage::class.java.declaredFields.first { it.name.startsWith("dataStore") }.apply { isAccessible = true }.get(LocalDataStorage)
+        assertTrue("the settings store works in it", delegate.javaClass.declaredFields.filter { it.type == CoroutineScope::class.java }
+            .any { it.isAccessible = true; it.get(delegate) === LocalDataStorage.fileScope })
     }
 
     @Test fun screenWritesRunOffTheMainThreadInOrder() {

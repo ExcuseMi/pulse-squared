@@ -156,8 +156,11 @@ class SettingQueue(
 
     private fun set(watch: String, all: Map<String, Waiting>) {
         _waiting.update { it + (watch to all) }
-        runCatching { store.save(watch, all) }
+        runCatching { store.save(watch, all) }.onSuccess { unsaved -= watch }.onFailure { unsaved += watch }
     }
+
+    /** Watches whose waiting changes could not be stored: the next [keep] stores them, also with nothing changed. */
+    private val unsaved: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /**
      * The person changed [setting] to [value] ([was]: the watch's value as known). Written now when the watch is there;
@@ -292,7 +295,10 @@ class SettingQueue(
         keptAt["$watch/$id"] = SettingWrites.clock()
         val all = of(watch)
         // The last value wins (and whose it is); what the watch had stays the one from before the first waiting change.
-        set(watch, all + (id to Waiting(value, all[id]?.was ?: was, auto, atNight && !auto)))
+        val item = Waiting(value, all[id]?.was ?: was, auto, atNight && !auto)
+        // Kept so already (a routine's check asks again for a value held until the night is read, many times an hour):
+        // only its time above is new, and that one is in memory only. The store would write its whole file.
+        if (all[id] != item || watch in unsaved) set(watch, all + (id to item))
     }
 
     /** The person's change of [id] for [w] made now, in the quiet night ([night] refuses an automatic one now). */

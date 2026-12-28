@@ -149,6 +149,11 @@ fun SleepContent(
     val asked by io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.collectAsState()
     androidx.compose.runtime.LaunchedEffect(asked, nights) {
         val date = asked ?: return@LaunchedEffect
+        if (date == io.github.excusemi.pulsesquared.ui.today.TimelineOpen.NEWEST) {
+            io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = null
+            open(null)
+            return@LaunchedEffect
+        }
         if (nights.none { it.date == date }) return@LaunchedEffect
         io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = null
         open(date)

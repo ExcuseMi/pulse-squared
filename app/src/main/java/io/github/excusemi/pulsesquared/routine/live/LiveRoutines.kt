@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  * [publish], [fire] and [end].
  */
 object LiveRoutines {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + io.github.excusemi.pulsesquared.log.WorkTime("routines"))
     @Volatile private var app: Context? = null
     @Volatile private var engineRef: RoutineEngine? = null
     /** The catalog and the registry's list it was built from, as one. */

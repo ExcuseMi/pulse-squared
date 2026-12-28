@@ -42,7 +42,7 @@ class MessageTextTest {
         private val TWO_WORDS = Regex("""[A-Za-z]{2,} +[A-Za-z]{2,}""")
         /** A [io.github.excusemi.pulsesquared.log.Words] lookup: a key with its English fallback, worded per language. */
         private val WORDS_LOOKUP = Regex("""\bt\(\s*"[a-z0-9_.]+"\s*,\s*"(?:[^"\\\n]|\\.)*"""")
-        private val LOGS = listOf("Timber.", "AppLog.", "Log.", "log(", "logger(", "ConnectionKeepAlive.log", "testTag(", "@Suppress")
+        private val LOGS = listOf("Timber.", "AppLog.", "Log.", "log(", "logger(", "ConnectionKeepAlive.log", "WorkTime(", "testTag(", "@Suppress")
 
         /**
          * A view model anywhere, a file under `ui/` that is no Compose screen (those are HardCodedTextTest's), and a

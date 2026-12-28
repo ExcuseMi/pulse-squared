@@ -23,7 +23,10 @@ import java.util.concurrent.atomic.AtomicInteger
 object LocalDataStorage {
 
     internal const val STORAGE_NAME = "CASIO_GOOGLE_SYNC_STORAGE"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("settings file"))
+
+    /** Where the store reads and writes its file, as its own scope is but counted too: [scope] has only the changes themselves. */
+    internal val fileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("settings file"))
 
     // Use a DataStore delegate in context
     private val Context.dataStore by preferencesDataStore(
@@ -31,6 +34,7 @@ object LocalDataStorage {
         // A damaged file (a crash in the middle of a write, a full disk) starts empty instead of failing every read and
         // write; logged so it is seen.
         corruptionHandler = ReplaceFileCorruptionHandler { e -> corrupted(e) },
+        scope = fileScope,
     )
 
     /**

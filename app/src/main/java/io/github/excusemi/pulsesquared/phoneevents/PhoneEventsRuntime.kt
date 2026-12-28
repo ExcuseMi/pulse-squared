@@ -40,7 +40,7 @@ object PhoneEventsRuntime {
     internal const val ACTION_SLEEP = "io.github.excusemi.pulsesquared.PHONE_SLEEP"
     private const val ACTION_DRIVE_STOP = "io.github.excusemi.pulsesquared.PHONE_DRIVE_STOP"
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + io.github.excusemi.pulsesquared.log.WorkTime("phone events"))
     /** The app, once [apply] ran: the places the driving detector's hold looks up. */
     @Volatile private var app: Context? = null
     val driving = DrivingDetector(

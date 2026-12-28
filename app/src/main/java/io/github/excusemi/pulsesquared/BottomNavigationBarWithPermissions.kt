@@ -497,8 +497,10 @@ private fun MainPageBody(
         )
         Screens.HomeWidget -> io.github.excusemi.pulsesquared.ui.settings.HomeWidgetScreen(
             onBack = back,
+            onOpen = { open(Screens.HomeWidgetChoice.route(it)) },
             onWatchWidgets = { nav.openIn(Screens.Device.route, Screens.WatchModes.route) }.takeIf { io.github.excusemi.pulsesquared.watchmodes.WatchModes.offered(watchName) },
         )
+        Screens.HomeWidgetChoice -> io.github.excusemi.pulsesquared.ui.settings.HomeWidgetChoiceScreen(p.entry.arguments?.getInt("id") ?: 0, onBack = back)
         Screens.PhoneEvents -> PhoneEventsScreen(onBack = back)
         Screens.Integrations -> PluginsScreen(
             onBack = back, onOpenPlugin = { open(Screens.Plugin.route(it)) }, onOpenUserPlugin = { host, id -> open(Screens.UserPlugin.route(host, id)) },

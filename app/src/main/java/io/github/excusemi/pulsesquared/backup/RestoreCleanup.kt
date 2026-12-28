@@ -86,6 +86,8 @@ object RestoreCleanup {
             val drop = toDrop(kv, keepSecrets = direct)
             kv.putAll(drop.associateWith { null })
             for (name in if (direct) setOf(REMOTE_HELP_SECRETS) else SECRET_FILES + REMOTE_HELP_SECRETS) clear(context, name)
+            // Its home screen widgets have other ids here: the launcher says which.
+            io.github.excusemi.pulsesquared.widget.HomeWidgetValues.aside(kv)
             // The watches came with it, linked on the other phone only: the first pairing of the model joins them.
             io.github.excusemi.pulsesquared.watch.RestoredWatches.mark(kv,
                 kv.get("DeviceAddresses").orEmpty().split(',').map { it.trim() }.filter { it.isNotBlank() }, System.currentTimeMillis())

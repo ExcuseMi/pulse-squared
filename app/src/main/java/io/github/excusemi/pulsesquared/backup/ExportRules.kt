@@ -24,7 +24,9 @@ object ExportRules {
         // Which watches came with a restore and are not linked here yet: this phone's own.
         io.github.excusemi.pulsesquared.watch.RestoredWatches.PREFIX,
         // Which file holds a watch's history: this install's choice (a file name, no secret); the history itself travels.
-        HISTORY_FILE)
+        HISTORY_FILE,
+        // What each placed home screen widget shows, by this phone's ids of them.
+        io.github.excusemi.pulsesquared.widget.HomeWidgetValues.PREFIX, io.github.excusemi.pulsesquared.widget.HomeWidgetValues.ASIDE)
 
     /** The store key that names a watch's history file ([io.github.excusemi.pulsesquared.history.HistoryDb.fileFor]). */
     const val HISTORY_FILE = "history.db@"

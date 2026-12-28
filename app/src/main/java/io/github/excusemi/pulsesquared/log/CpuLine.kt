@@ -35,11 +35,12 @@ object CpuLine {
 
     /**
      * The counters at one moment: the clock with the phone's sleep in it, the process's time with its ended threads'.
-     * [settings]: the settings writes by what they are about ([io.github.excusemi.pulsesquared.utils.SettingLabels]).
+     * [settings]: the settings writes by what they are about ([io.github.excusemi.pulsesquared.utils.SettingLabels]);
+     * [parts]: the time of the parts of the app that are counted ([WorkTime]), the same time as the threads' once more.
      */
     data class Sample(
         val atMs: Long, val processMs: Long, val tasks: List<Task>, val historyWrites: Int = 0, val settingWrites: Int = 0,
-        val settings: Map<String, Int> = emptyMap(),
+        val settings: Map<String, Int> = emptyMap(), val parts: Map<String, Long> = emptyMap(),
     )
 
     /**
@@ -94,12 +95,14 @@ object CpuLine {
             .joinToString(", ") { "${it.key} ${seconds(it.value)}" }
         val written = now.settings.mapValues { it.value - (before.settings[it.key] ?: 0) }.filter { it.value > 0 }.entries
             .sortedWith(compareBy({ -it.value }, { it.key })).take(TOP_SETTINGS).joinToString(", ") { "${it.key} ${it.value}" }
+        val work = now.parts.mapValues { it.value - (before.parts[it.key] ?: 0L) }.filter { it.value >= SHOWN_MS }.entries
+            .sortedWith(compareBy({ -it.value }, { it.key })).joinToString(", ") { "${it.key} ${seconds(it.value)}" }
         val parts = named.map { "${it.key} ${seconds(it.value)}" } +
             listOfNotNull(rest.takeIf { it >= SHOWN_MS }?.let { "$OTHER ${seconds(it)}" }, ended.takeIf { it >= SHOWN_MS }?.let { "ended threads ${seconds(it)}" + if (kinds.isEmpty()) "" else " ($kinds)" })
         return "Processor time: ${seconds(total)} in the last ${(now.atMs - before.atMs) / 60_000} min" +
             (if (parts.isEmpty()) "" else parts.joinToString(", ", prefix = " (", postfix = ")")) +
             "; event history written ${now.historyWrites - before.historyWrites} times, settings ${now.settingWrites - before.settingWrites} times" +
-            if (written.isEmpty()) "" else " ($written)"
+            (if (written.isEmpty()) "" else " ($written)") + if (work.isEmpty()) "" else "; coroutine work by part: $work"
     }
 
     private const val TOP_ENDED = 3
@@ -158,7 +161,7 @@ object CpuLine {
     }
 
     private fun sample(now: Long) =
-        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.edits.get(), HashMap(LocalDataStorage.editsOf))
+        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.edits.get(), HashMap(LocalDataStorage.editsOf), WorkTime.all())
 
     private fun tasks(): List<Task> {
         val tickMs = 1000 / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK).coerceIn(1, 1000)

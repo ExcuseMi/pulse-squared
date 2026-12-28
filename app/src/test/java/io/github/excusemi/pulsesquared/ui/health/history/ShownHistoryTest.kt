@@ -81,6 +81,48 @@ class ShownHistoryTest {
         }
     }
 
+    /** Today stays on screen while another watch is opened (the picker, a tap on the home screen widget): each value of the read is that watch's, connected or away. */
+    @Test fun todaysReadFollowsTheOpenedWatch() {
+        fun read(steps: Int, goal: Int, kcal: Int, bpm: Int) = StepCounterData.unavailable().copy(timestamp = java.time.LocalDateTime.now(), currentDaySteps = steps,
+            h5600 = org.avmedia.gshockapi.model.H5600HealthData(energyKcal = kcal, stepGoal = goal, heartRate = org.avmedia.gshockapi.model.HeartRateSummary(120, bpm, bpm)))
+        val c = "5E:00:00:00:12:03"
+        LocalDataStorage.put(app, "LastDeviceAddress", a)
+        LocalDataStorage.put(app, "LastDeviceName", "CASIO GBX-H5600")
+        off { HistoryDb.forWatch(app, WatchIds.of(c)).dao().putDay(DayRow(java.time.LocalDate.now().toString(), steps = 700, kcal = 20, hrMin = 58)) }
+        val connected = H5600Session.watch
+        var away = false
+        H5600Session.watch = { if (away) "" else OpenedWatch.address.value?.let(WatchIds::of).orEmpty() }
+        runBlocking {
+            H5600Session.store(read(3331, 6000, 210, 51), WatchIds.of(b))
+            H5600Session.store(read(3293, 9000, 240, 54), WatchIds.of(a))
+        }
+        OpenedWatch.open(b)
+        val repository = io.mockk.mockk<io.github.excusemi.pulsesquared.data.repository.GShockRepository>(relaxed = true)
+        val vm = io.github.excusemi.pulsesquared.ui.health.HealthViewModel(repository, io.mockk.mockk(relaxed = true), io.mockk.mockk(relaxed = true),
+            io.github.excusemi.pulsesquared.session.SessionManager(repository), app)
+        fun shows(what: String, steps: Int, goal: Int?, kcal: Int, low: Int) = until(what) {
+            val s = vm.state.value
+            s.stepCounterData.currentDaySteps == steps && s.stepCounterData.h5600?.energyKcal == kcal && s.stepCounterData.h5600?.heartRate?.minBpm == low &&
+                (goal == null || s.stepGoal == goal) && s.distanceKm in steps * 0.0007f..steps * 0.0008f
+        }
+        try {
+            shows("B's", 3331, 6000, 210, 51)
+            OpenedWatch.open(a, byPerson = true)
+            shows("A's", 3293, 9000, 240, 54)
+            away = true
+            OpenedWatch.open(b)
+            shows("B's while it is away", 3331, 6000, 210, 51)
+            OpenedWatch.open(c)
+            shows("a watch not read since the start: its stored day", 700, null, 20, 58)
+            OpenedWatch.open("5E:00:00:00:12:04")
+            until("one with nothing stored: nothing of another") { vm.state.value.stepCounterData.currentDaySteps == null && vm.state.value.distanceKm == 0f }
+        } finally {
+            vm.viewModelScope.cancel()
+            H5600Session.watch = connected
+            LocalDataStorage.delete(app, "LastDeviceName")
+        }
+    }
+
     /** Quick taps on Today's arrow end on the last day asked for, whole; the watch is never asked, and another watch starts at today. */
     @Test fun theDayTodayShowsFollowsTheLastTap() {
         val today = java.time.LocalDate.of(2026, 12, 8)

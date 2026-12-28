@@ -150,24 +150,26 @@ fun TodayScreen(
     } else TodayModel.of(hs, ts.batteryLevel.takeIf { !ts.fromStore || it > 0 }, hi.nights, wo.workouts.firstOrNull(), hi.days, hours = hi.recentHours,
         storageRead = hi.loaded && wo.loaded, connected = LocalWatchConnected.current, storedSpo2 = hi.recentSpo2).copy(hrRanges = hi.hrRanges, nights = hi.nights)
     val context = LocalContext.current
-    val hints = remember(hs) {
+    // Another watch opened while Today shows (the picker, the widget): what is read of its settings too, not only its values.
+    val opened by io.github.excusemi.pulsesquared.session.OpenedWatch.address.collectAsState()
+    val hints = remember(hs, opened) {
         runCatching {
             val hub = context.appEntry().pluginHub()
             MeasurementHintSource.forCurrentWatch(context, hub)
         }.getOrElse { { _: String -> null } }
     }
     // What this watch cannot measure at all, so no small card offers it.
-    val cannotGive = remember(hs) { runCatching { MeasurementHintSource.notOnCurrentWatch(context, context.appEntry().pluginHub()) }.getOrDefault(emptySet()) }
+    val cannotGive = remember(hs, opened) { runCatching { MeasurementHintSource.notOnCurrentWatch(context, context.appEntry().pluginHub()) }.getOrDefault(emptySet()) }
     val insightChanges by io.github.excusemi.pulsesquared.insights.InsightsSettings.changes.collectAsState()
     val readinessOn = remember(insightChanges) { runCatching { io.github.excusemi.pulsesquared.insights.InsightsSettings(context).readiness }.getOrDefault(false) }
-    val hrMeasurement = remember(hs) {
+    val hrMeasurement = remember(hs, opened) {
         runCatching {
             val hub = context.appEntry().pluginHub()
             MeasurementHintSource.settingsOfCurrentWatch(hub)["hr_measurement"] as? String
         }.getOrNull()
     }
     // Who made the last change of it, from the kept events (none older than the store keeps).
-    val hrBy = remember(hs, hrMeasurement) {
+    val hrBy = remember(hs, opened, hrMeasurement) {
         runCatching {
             val hub = context.appEntry().pluginHub()
             SettingChangedBy.of(Events.events.value, io.github.excusemi.pulsesquared.session.ScreenWatch.key(), "hr_measurement", hrMeasurement, hub::isOn)
@@ -210,7 +212,7 @@ fun TodayScreen(
         onOpenSleep = onOpenSleep,
         onOpenActivities = onOpenActivities,
         actions = actions,
-        battery = remember(battery) { battery?.takeIf { it.watch == CurrentWatch.keyOrLast(context) } },
+        battery = remember(battery, opened) { battery?.takeIf { it.watch == CurrentWatch.keyOrLast(context) } },
         onOpenDevice = onOpenDevice,
         onConnect = onConnect,
         firstRun = { FirstRunCard(onOpenProfile = { onOpenCategory(SettingsCatalog.HEALTH.id) }, onOpenApps = onOpenPhoneNotifications, connected = ui.connected) },

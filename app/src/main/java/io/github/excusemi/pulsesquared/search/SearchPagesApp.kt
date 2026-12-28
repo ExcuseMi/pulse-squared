@@ -92,6 +92,7 @@ object HomeWidgetSearch : SearchPage(Screens.HomeWidget.route) {
         val r = Screens.HomeWidget.route
         val p = c.appSettings(c.s(R.string.homewidget_title))
         return listOfNotNull(
+            entry("homewidget/values", c.s(R.string.homewidget_shows), io.github.excusemi.pulsesquared.widget.WidgetValue.entries.joinToString(", ") { c.s(it.title) }, p, r, words = HOME_WIDGET_WORDS),
             entry("homewidget/add", c.s(R.string.homewidget_how), null, p, r, words = HOME_WIDGET_WORDS),
             // Only with a choice to make.
             entry("homewidget/watch", c.s(R.string.homewidget_watch), c.s(R.string.homewidget_watch_open), p, r, words = HOME_WIDGET_WORDS).takeIf { c.watch.count > 1 },

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Your watch\'s battery, last night\'s recovery and sleep, the latest heart rate and today\'s steps</string>
+    <string name="widget_description">Your watch\'s battery and up to four values you choose, such as recovery, sleep, heart rate, steps or strain</string>
     <!-- Hours asleep on the home screen widget, as short as it reads: one cell is about 57 dp wide. -->
     <string name="widget_hours_minutes">%1$d h %2$s</string>
     <!-- Read aloud: the heart rate and its clock time. -->
@@ -22,15 +22,50 @@
     <string name="homewidget_step3">Drag one of the two sizes to the home screen.</string>
     <string name="homewidget_step4">Hold the widget to resize it.</string>
     <string name="homewidget_shows">What it shows</string>
-    <string name="homewidget_values">The watch\'s battery, last night\'s recovery and sleep, the latest heart rate and today\'s steps.</string>
-    <string name="homewidget_low">A very low widget leaves out the heart rate.</string>
-    <string name="homewidget_none">No value of today or last night shows as --.</string>
+    <string name="homewidget_values">On top is the watch\'s battery, as the bars the watch shows.</string>
+    <string name="homewidget_low">A very low or very narrow widget leaves out one value: %1$s.</string>
+    <string name="homewidget_none">When there is no value, it shows --.</string>
     <string name="homewidget_old">A grey heart rate is more than half an hour old.</string>
-    <string name="homewidget_tap">Tap the widget to open Today.</string>
+    <string name="homewidget_tap">Tap a value to open its page, the rest of the widget to open Today.</string>
     <string name="homewidget_stored">It shows what the app last read. It never reads the watch itself.</string>
     <string name="homewidget_watch">Which watch</string>
     <string name="homewidget_watch_open">The one open in the app</string>
     <string name="homewidget_watch_note">For every widget you placed. With more than one watch, the widget also shows the watch\'s name.</string>
     <!-- Under the link to Watch widgets, the watch's own. -->
     <string name="homewidget_link_watch">The widgets on the watch itself</string>
+    <!-- today_small_readiness on two lines, where one cell is too narrow for it on one. -->
+    <string name="widget_readiness_lines">Readi-\nness</string>
+    <!-- Read aloud: the sleep score or the readiness. -->
+    <string name="widget_of_100_spoken">%1$d of 100</string>
+    <!-- Read aloud: a strain and the earlier day it is of, "Sunday 8 March". -->
+    <string name="widget_strain_spoken">%1$d, of %2$s</string>
+    <string name="homewidget_old_strain">A grey strain is of an earlier day, shown with it.</string>
+    <string name="homewidget_notes">Good to know</string>
+    <!-- What it shows: the four places of the widget, by number, and the sheet of what one can show. -->
+    <string name="homewidget_spot">Spot %1$d</string>
+    <string name="homewidget_spots_note">From top to bottom.</string>
+    <string name="homewidget_spots_hint">A value from another spot swaps places with this one.</string>
+    <string name="homewidget_nothing">Nothing</string>
+    <string name="homewidget_nothing_line">The other values get the room</string>
+    <string name="homewidget_line_recovery">Last night\'s, as the watch\'s ring and word</string>
+    <string name="homewidget_line_sleep">How long you slept last night</string>
+    <string name="homewidget_line_score">The watch\'s score for last night, up to 100</string>
+    <string name="homewidget_line_heart">The latest of today, with its time</string>
+    <string name="homewidget_line_steps">Today\'s steps so far</string>
+    <string name="homewidget_line_strain">The watch\'s load of the last 7 days. It counts only workouts recorded with heart rate.</string>
+    <string name="homewidget_line_readiness">The app\'s own score for this morning, up to 100</string>
+    <string name="homewidget_readiness_off">Readiness shows -- while Morning readiness is off. Turn it on in the Watch tab.</string>
+    <string name="homewidget_reset">Back to the standard choice</string>
+    <!-- The placed widgets, by their form; the number where two are alike. -->
+    <string name="homewidget_placed">On your home screen</string>
+    <string name="homewidget_placed_note">Tap a widget to choose what it shows.</string>
+    <string name="homewidget_form_narrow">Narrow widget</string>
+    <string name="homewidget_form_square">Square widget</string>
+    <string name="homewidget_form_wide">Wide widget</string>
+    <string name="homewidget_form_number">%1$s %2$d</string>
+    <string name="homewidget_spots_note_cards">From left to right, then the next row.</string>
+    <string name="homewidget_line_hrv">Last night\'s heart rate variability, in milliseconds</string>
+    <string name="homewidget_line_resting">Today\'s, as the watch measured it</string>
+    <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
+    <string name="homewidget_placed_note_hold">Tap a widget to choose what it shows, or hold it on the home screen and open its settings.</string>
 </resources>

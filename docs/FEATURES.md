@@ -38,15 +38,22 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 - Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
-- Home screen widget: the watch's battery as its bars, last night's recovery as the watch's ring and sleep, the latest
-  heart rate of today with its time (grey after half an hour) and today's steps. In the widget list one cell wide as a
-  list or two cells wide as four cards; the names stand under the values where they fit, and a very low one leaves out
-  the heart rate. It shows what the app has stored and never reads the watch or wakes the phone; a value that is not of
-  today or of last night shows as "--". A tap opens Today of the watch it shows. On the home screen only, not on the
-  lock screen.
-- App settings > Home screen widget: how to add the widget (with buttons that place one, where the launcher takes them)
-  and what it shows. With more than one watch: whose values it shows, the watch open in the app or always the same one;
-  the widget then shows the watch's name too.
+- Home screen widget: the watch's battery as its bars and up to four values you choose for each placed widget.
+  Standard: last night's recovery as the watch's ring and word, last night's sleep, the latest heart rate of today
+  with its time (grey after half an hour) and today's steps. Also to choose: the watch's sleep score, last night's
+  heart rate variability, today's resting heart rate, the watch's strain (the cardio load's, only from workouts
+  recorded with heart rate; the newest of the last 7 days, grey with its weekday when it is not today's) and the app's
+  morning readiness (while that is on). In the widget list one cell wide as a list or two cells wide as cards; the
+  names stand under the values where they fit. Fewer than four values get more room: three are one wide card above
+  two. A very low or very narrow widget shows three values: the standard one leaves out the heart rate, any other
+  choice of four the last. It shows what the app has stored and never reads the watch or wakes the phone; without a
+  value it shows "--". A tap on a value opens its page (for a night value the Sleep tab); the rest of the widget opens
+  Today, both of the watch it shows. On the home screen only, not on the lock screen.
+- App settings > Home screen widget: the placed widgets, each with a page for what its four spots show, a value or
+  nothing, with an example in its own form and a way back to the standard choice. From Android 12 on, holding the widget
+  offers that page too. Also how to add the widget (with buttons that place one, where the launcher takes them). With more
+  than one watch: whose values all widgets show, the watch open in the app or always the same one; the widgets then show
+  the watch's name too. What each widget shows is not in the backup; importing one leaves the placed widgets as they are.
 
 ## Workouts
 <img src="gallery/main_workout.png" alt="A workout" width="260">

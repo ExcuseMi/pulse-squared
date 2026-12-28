@@ -8,6 +8,7 @@ import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.insights.ReadinessResult
 import io.github.excusemi.pulsesquared.theme.AppTheme
 import io.github.excusemi.pulsesquared.theme.SwTokens
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -103,6 +104,83 @@ class WidgetModelTest {
         val empty = of(now = four)
         assertEquals(WidgetContent(after.battery), empty)
         assertNull(WidgetModel.oldAt(empty, nights, four))
+    }
+
+    private val seven = WidgetValue.entries.toList()
+    private val scored = night.copy(score = 82, hrv = 48)
+    private fun load(date: String, strain: Int, tolerance: Int = 30) = DayRow(date, hrRest = 54, cardioRatio = 1.1f, cardioStrain = strain, cardioTolerance = tolerance, cardioFeedback = 2)
+    private fun chosen(vararg shown: WidgetValue, now: LocalDateTime = noon, nights: List<NightRow> = listOf(scored), days: List<DayRow> = listOf(load("2026-03-10", 42)),
+        readiness: ReadinessResult? = ReadinessResult.Score(74, 452, 460)) =
+        WidgetModel.of(battery, nights, readiness, day, now, listOf(hr(11 * 60 + 40, 64)), null, shown.toList(), days)
+
+    @Test fun theOtherValues() {
+        val c = chosen(*seven.toTypedArray())
+        assertEquals(listOf(82, WidgetStrain(42), 74, 48, 54), listOf(c.score, c.strain, c.readiness, c.hrv, c.resting))
+        assertEquals("as the standard ones", listOf(11, 5, 452, 6420, 64), listOf(c.ring, c.recovery, c.sleepMin, c.steps, c.heart?.bpm))
+        val none = chosen(*seven.toTypedArray(), nights = emptyList(), days = emptyList(), readiness = null)
+        assertEquals(listOf(null, null, null, null, null), listOf(none.score, none.strain, none.readiness, none.hrv, none.resting))
+        assertNull("too few nights to know", chosen(WidgetValue.READINESS, readiness = ReadinessResult.NotEnough(452, 2, 5)).readiness)
+        val older = chosen(WidgetValue.SCORE, WidgetValue.READINESS, WidgetValue.HRV, nights = listOf(scored.copy(date = "2026-03-09")))
+        assertEquals("not last night's", listOf(null, null, null), listOf(older.score, older.readiness, older.hrv))
+    }
+
+    /** The newest load of the last seven days, as Today shows it; no load at all is no value, never 0. */
+    @Test fun theStrain() {
+        val today = noon.toLocalDate()
+        assertEquals(WidgetStrain(42), WidgetModel.strain(listOf(load("2026-03-08", 30), load("2026-03-10", 42)), today))
+        assertEquals(WidgetStrain(30, LocalDate.of(2026, 3, 8)), WidgetModel.strain(listOf(load("2026-03-08", 30), DayRow("2026-03-10", steps = 5)), today))
+        assertEquals(WidgetStrain(30, LocalDate.of(2026, 3, 4)), WidgetModel.strain(listOf(load("2026-03-04", 30)), today))
+        assertNull("a week old", WidgetModel.strain(listOf(load("2026-03-03", 30)), today))
+        assertNull("no load", WidgetModel.strain(listOf(load("2026-03-10", 0, 0)), today))
+        assertNull("no load now, whatever there was", WidgetModel.strain(listOf(load("2026-03-08", 30), load("2026-03-10", 0, 0)), today))
+        assertEquals("rested", WidgetStrain(0), WidgetModel.strain(listOf(load("2026-03-10", 0)), today))
+        assertNull(WidgetModel.strain(listOf(load("2026-03-10", 1000)), today))
+        assertNull(WidgetModel.strain(emptyList(), today))
+    }
+
+    /** A value that is not chosen is not there: it draws nothing again and sets no clock. */
+    @Test fun whatIsNotChosenNeedsNothing() {
+        for (v in seven) {
+            val c = chosen(v)
+            val there = listOf(c.recovery, c.sleepMin, c.score, c.hrv, c.readiness, c.heart, c.resting, c.steps, c.strain)
+            assertEquals("$v: one widget's part of all", c, chosen(*seven.toTypedArray()).only(listOf(v)))
+            assertEquals("$v", listOf(v), seven.filterIndexed { i, _ -> there[i] != null })
+            assertEquals("$v", v == WidgetValue.RECOVERY, c.ring != null)
+        }
+        fun old(vararg v: WidgetValue, now: LocalDateTime = noon, days: List<DayRow> = listOf(load("2026-03-10", 42))) = WidgetModel.oldAt(chosen(*v, now = now, days = days), listOf(scored), now)
+        val midnight = LocalDateTime.of(2026, 3, 11, 0, 0)
+        for (v in listOf(WidgetValue.RECOVERY, WidgetValue.SLEEP, WidgetValue.SCORE, WidgetValue.READINESS, WidgetValue.HRV)) assertEquals("$v", midnight.withHour(4), old(v))
+        assertEquals("the heart rate goes grey", at(12, 12), old(WidgetValue.HEART, WidgetValue.SCORE))
+        assertEquals(midnight, old(WidgetValue.STEPS, WidgetValue.SCORE))
+        assertEquals(midnight, old(WidgetValue.STRAIN, WidgetValue.SCORE))
+        assertEquals(midnight, old(WidgetValue.RESTING, WidgetValue.SCORE))
+        val earlier = listOf(load("2026-03-08", 30))
+        assertEquals("an earlier day's changes only when it goes", LocalDateTime.of(2026, 3, 15, 0, 0), old(WidgetValue.STRAIN, days = earlier))
+        assertNull(old(WidgetValue.STRAIN, days = emptyList()))
+    }
+
+    /** Today's, by Today's rule: not yesterday's, and none that lies far below the days before it. */
+    @Test fun theRestingHeartRate() {
+        fun resting(vararg rest: Pair<String, Int?>) = chosen(WidgetValue.RESTING, days = rest.map { DayRow(it.first, hrRest = it.second) }).resting
+        assertEquals(54, resting("2026-03-09" to 55, "2026-03-10" to 54))
+        assertNull(resting("2026-03-09" to 55))
+        assertNull(resting("2026-03-10" to null))
+        val before = (4..9).map { "2026-03-0$it" to 60 as Int? }.toTypedArray()
+        assertNull("a typed-in number", resting(*before, "2026-03-10" to 40))
+        assertEquals(58, resting(*before, "2026-03-10" to 58))
+    }
+
+    /** At the moments given the strain changes, not before. */
+    @Test fun theStrainAtItsMoments() {
+        val days = listOf(load("2026-03-10", 42))
+        fun at(now: LocalDateTime) = chosen(WidgetValue.STRAIN, now = now, days = days)
+        val first = WidgetModel.oldAt(at(noon), emptyList(), noon)!!
+        assertEquals(WidgetStrain(42), at(first.minusMinutes(1)).strain)
+        assertEquals(WidgetStrain(42, LocalDate.of(2026, 3, 10)), at(first).strain)
+        val gone = WidgetModel.oldAt(at(first), emptyList(), first)!!
+        assertEquals(at(first), at(gone.minusMinutes(1)))
+        assertNull(at(gone).strain)
+        assertNull(WidgetModel.oldAt(at(gone), emptyList(), gone))
     }
 
     @Test fun theThemeSettingPicksThePalette() {

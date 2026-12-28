@@ -100,4 +100,11 @@ class CpuLineTest {
         assertEquals("Processor time: 30.0 s in the last 60 min (coroutines 2.0 s, ended threads 28.0 s (coroutines 10.0 s, network 3.0 s))" +
             "; event history written 0 times, settings 9 times (facts 5, watch face 4)", CpuLine.line(before, now, 1, seen))
     }
+
+    @Test fun thePartsOfTheAppComeLast() {
+        val before = Sample(0, 0, emptyList(), parts = mapOf("plugins" to 4_000, "insights" to 1_000))
+        val now = Sample(60 * min, 0, emptyList(), parts = mapOf("plugins" to 5_500, "insights" to 1_050, "health reads" to 7_000))
+        assertEquals("Processor time: 0.0 s in the last 60 min; event history written 0 times, settings 0 times" +
+            "; coroutine work by part: health reads 7.0 s, plugins 1.5 s", CpuLine.line(before, now, 1))
+    }
 }

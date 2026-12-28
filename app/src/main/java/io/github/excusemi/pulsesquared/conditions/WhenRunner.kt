@@ -63,7 +63,7 @@ object WhenRunner {
 
     @Volatile private var app: Context? = null
     private val lock = Mutex()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("setting rules"))
     private var timer: Job? = null
     private val actor = Actor.app(ACTOR)
 

@@ -26,9 +26,12 @@ import org.junit.Test
 class RoutineNightHoldTest {
     private class Mem : KeyValueStore {
         val m = HashMap<String, String>()
+        /** How often something was stored or removed. */
+        var writes = 0
+        var full = false
         override fun get(key: String) = m[key]
-        override fun put(key: String, value: String) { m[key] = value }
-        override fun delete(key: String) { m.remove(key) }
+        override fun put(key: String, value: String) { writes++; if (full) error("no space"); m[key] = value }
+        override fun delete(key: String) { writes++; m.remove(key) }
         override fun keys(): Set<String> = m.keys.toSet()
     }
 
@@ -47,12 +50,14 @@ class RoutineNightHoldTest {
     @After fun tearDown() {
         NightGuard.reset()
         NightRefusals.clear()
+        SettingWrites.clock = System::nanoTime
+        SettingWrites.clearWritten()
     }
 
     private fun at(h: Int, m: Int = 0) { NightGuard.clock = { LocalTime.of(h, m) } }
 
-    private fun kotlinx.coroutines.test.TestScope.queue(connected: () -> Boolean = { true }) = SettingQueue(
-        WaitingStore(WatchStore(Mem())), read = { emptyMap() }, write = { s, v -> written += s.id to v; WriteOutcome.Done },
+    private fun kotlinx.coroutines.test.TestScope.queue(kv: Mem = Mem(), connected: () -> Boolean = { true }) = SettingQueue(
+        WaitingStore(WatchStore(kv)), read = { emptyMap() }, write = { s, v -> written += s.id to v; WriteOutcome.Done },
         watch = { watch }, connected = connected, busy = { false }, scope = backgroundScope, log = { logs += it }, refused = { },
     )
 
@@ -80,6 +85,69 @@ class RoutineNightHoldTest {
         q.send()
         assertEquals(listOf("auto_light" to false), written)
         assertTrue(logs.toString(), logs.any { it.startsWith("Settings: auto_light written after the night read") })
+    }
+
+    /** Every check of a routine asks again for what is held: the same value is stored once, not at each check. */
+    @Test fun aHeldValueAskedForAgainIsStoredOnce() = runTest {
+        val kv = Mem()
+        val q = queue(kv)
+        val duration = SettingsCatalog.find("light_duration")!!
+        at(23, 10)
+        repeat(20) {
+            q.holdUntilNightRead(light, false, watch)
+            q.holdUntilNightRead(duration, "short", watch)
+        }
+        assertEquals("one write for each setting", 2, kv.writes)
+        // Another value is stored, and a new start of the app has it.
+        q.holdUntilNightRead(light, true, watch)
+        assertEquals(3, kv.writes)
+        assertEquals(mapOf("auto_light" to Waiting(true), "light_duration" to Waiting("short")), queue(kv).of(watch))
+        // Nor does the first check after a new start store what is there.
+        val again = queue(kv)
+        again.holdUntilNightRead(light, true, watch)
+        assertEquals(3, kv.writes)
+        // Dropped (the routine ended) and asked for again: stored again.
+        again.clearFor(watch, "auto_light")
+        again.holdUntilNightRead(light, true, watch)
+        assertEquals(5, kv.writes)
+        at(9, 5)
+        again.send()
+        assertEquals(listOf("auto_light" to true, "light_duration" to "short"), written.sortedBy { it.first })
+    }
+
+    /** The time a value is held from is that of the last ask, stored or not: only a write after it makes it old. */
+    @Test fun aValueAskedForAgainIsNewerThanAWriteBefore() = runTest {
+        var now = 1L
+        SettingWrites.clock = { now }
+        for ((lastAsk, sent) in listOf(30L to true, 10L to false)) {
+            written.clear()
+            SettingWrites.clearWritten()
+            val q = queue()
+            at(23, 10)
+            now = 10
+            q.holdUntilNightRead(light, false, watch)
+            now = 20
+            SettingWrites.wrote(watch, "auto_light")
+            now = lastAsk
+            if (lastAsk > 20) q.holdUntilNightRead(light, false, watch)
+            now = 40
+            at(9, 5)
+            q.send()
+            assertEquals("last asked for at $lastAsk, written at 20", if (sent) listOf("auto_light" to false) else emptyList(), written.toList())
+            assertEquals(emptyMap<String, Waiting>(), q.of(watch))
+        }
+    }
+
+    /** What could not be stored is tried again at the next check, though nothing changed. */
+    @Test fun aHeldValueThatCouldNotBeStoredIsStoredAtTheNextCheck() = runTest {
+        val kv = Mem().apply { full = true }
+        val q = queue(kv)
+        at(23, 10)
+        q.holdUntilNightRead(light, false, watch)
+        assertEquals(emptyMap<String, String>(), kv.m)
+        kv.full = false
+        q.holdUntilNightRead(light, false, watch)
+        assertEquals(mapOf("auto_light" to Waiting(false)), queue(kv).of(watch))
     }
 
     @Test fun aRuleSwitchKeptForAnAwayWatchIsHeldAtNightNotDropped() = runTest {

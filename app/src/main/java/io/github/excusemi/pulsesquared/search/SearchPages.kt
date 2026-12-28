@@ -92,7 +92,7 @@ object SearchRegistry {
     val NOT_SETTINGS: Set<String> = setOf(
         Screens.Today, Screens.Activities, Screens.Sleep, Screens.Detail, Screens.Tide, Screens.Timeline,
         Screens.TideOnWatch, Screens.Battery, Screens.Activity, Screens.Search, Screens.WhileRoutine, Screens.Slot, Screens.Source,
-        Screens.PluginOwn, Screens.UserPlugin, Screens.BuildYourOwn, Screens.WorkoutActivity,
+        Screens.PluginOwn, Screens.UserPlugin, Screens.BuildYourOwn, Screens.WorkoutActivity, Screens.HomeWidgetChoice,
         Screens.LiveWorkout, Screens.Routine, Screens.RoutineRun, Screens.RoutinesSent,
     ).map { base(it.route) }.toSet()
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Akku der Uhr, Erholung und Schlaf der letzten Nacht, die letzte Herzfrequenz und die Schritte von heute</string>
+    <string name="widget_description">Akku der Uhr und bis zu vier Werte deiner Wahl, zum Beispiel Erholung, Schlaf, Herzfrequenz, Schritte oder Belastung</string>
     <!-- Hours asleep on the home screen widget, as short as it reads: one cell is about 57 dp wide. -->
     <string name="widget_hours_minutes">%1$d h %2$s</string>
     <!-- Read aloud: the heart rate and its clock time. -->
@@ -22,15 +22,50 @@
     <string name="homewidget_step3">Ziehe eine der beiden Größen auf den Startbildschirm.</string>
     <string name="homewidget_step4">Halte das Widget gedrückt, um die Größe zu ändern.</string>
     <string name="homewidget_shows">Was es zeigt</string>
-    <string name="homewidget_values">Akku der Uhr, Erholung und Schlaf der letzten Nacht, die letzte Herzfrequenz und die Schritte von heute.</string>
-    <string name="homewidget_low">Ein sehr niedriges Widget lässt die Herzfrequenz weg.</string>
-    <string name="homewidget_none">Gibt es keinen Wert von heute oder der letzten Nacht, steht dort --.</string>
+    <string name="homewidget_values">Oben steht der Akku der Uhr, mit den Balken der Uhr.</string>
+    <string name="homewidget_low">Ein sehr niedriges oder sehr schmales Widget lässt einen Wert weg: %1$s.</string>
+    <string name="homewidget_none">Gibt es keinen Wert, steht dort --.</string>
     <string name="homewidget_old">Eine graue Herzfrequenz ist mehr als eine halbe Stunde alt.</string>
-    <string name="homewidget_tap">Tippe auf das Widget, um „Heute“ zu öffnen.</string>
+    <string name="homewidget_tap">Tippe auf einen Wert, um seine Seite zu öffnen, auf den Rest des Widgets für „Heute“.</string>
     <string name="homewidget_stored">Es zeigt, was die App zuletzt gelesen hat, und liest die Uhr nie selbst.</string>
     <string name="homewidget_watch">Welche Uhr</string>
     <string name="homewidget_watch_open">Die in der App geöffnete Uhr</string>
     <string name="homewidget_watch_note">Gilt für jedes platzierte Widget. Bei mehr als einer Uhr zeigt das Widget auch ihren Namen.</string>
     <!-- Under the link to Watch widgets, the watch's own. -->
     <string name="homewidget_link_watch">Die Widgets auf der Uhr selbst</string>
+    <!-- today_small_readiness on two lines, where one cell is too narrow for it on one. -->
+    <string name="widget_readiness_lines">Bereit-\nschaft</string>
+    <!-- Read aloud: the sleep score or the readiness. -->
+    <string name="widget_of_100_spoken">%1$d von 100</string>
+    <!-- Read aloud: a strain and the earlier day it is of, "Sunday 8 March". -->
+    <string name="widget_strain_spoken">%1$d, von %2$s</string>
+    <string name="homewidget_old_strain">Eine graue Belastung ist von einem früheren Tag, der dabeisteht.</string>
+    <string name="homewidget_notes">Gut zu wissen</string>
+    <!-- What it shows: the four places of the widget, by number, and the sheet of what one can show. -->
+    <string name="homewidget_spot">Platz %1$d</string>
+    <string name="homewidget_spots_note">Von oben nach unten.</string>
+    <string name="homewidget_spots_hint">Ein Wert von einem anderen Platz tauscht mit diesem.</string>
+    <string name="homewidget_nothing">Nichts</string>
+    <string name="homewidget_nothing_line">Die anderen Werte bekommen den Raum</string>
+    <string name="homewidget_line_recovery">Von letzter Nacht, als Ring und Wort der Uhr</string>
+    <string name="homewidget_line_sleep">Wie lange du letzte Nacht geschlafen hast</string>
+    <string name="homewidget_line_score">Der Score der Uhr für letzte Nacht, bis 100</string>
+    <string name="homewidget_line_heart">Die letzte von heute, mit Uhrzeit</string>
+    <string name="homewidget_line_steps">Die Schritte von heute bis jetzt</string>
+    <string name="homewidget_line_strain">Die Belastung der letzten 7 Tage laut Uhr. Nur Workouts mit Herzfrequenz zählen.</string>
+    <string name="homewidget_line_readiness">Der eigene Score der App für heute Morgen, bis 100</string>
+    <string name="homewidget_readiness_off">Bereitschaft zeigt --, solange „Morgendliche Bereitschaft“ aus ist. Schalte sie im Tab „Uhr“ ein.</string>
+    <string name="homewidget_reset">Zurück zur Standardauswahl</string>
+    <!-- The placed widgets, by their form; the number where two are alike. -->
+    <string name="homewidget_placed">Auf deinem Startbildschirm</string>
+    <string name="homewidget_placed_note">Tippe auf ein Widget, um zu wählen, was es zeigt.</string>
+    <string name="homewidget_form_narrow">Schmales Widget</string>
+    <string name="homewidget_form_square">Quadratisches Widget</string>
+    <string name="homewidget_form_wide">Breites Widget</string>
+    <string name="homewidget_form_number">%1$s %2$d</string>
+    <string name="homewidget_spots_note_cards">Von links nach rechts, dann die nächste Reihe.</string>
+    <string name="homewidget_line_hrv">Herzfrequenzvariabilität von letzter Nacht, in Millisekunden</string>
+    <string name="homewidget_line_resting">Der von heute, wie die Uhr ihn gemessen hat</string>
+    <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
+    <string name="homewidget_placed_note_hold">Tippe auf ein Widget, um zu wählen, was es zeigt, oder halte es auf dem Startbildschirm gedrückt und öffne seine Einstellungen.</string>
 </resources>

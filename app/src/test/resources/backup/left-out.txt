@@ -31,6 +31,8 @@ kv/history.db@* phone only: which file holds a watch's history is this install's
 kv/ntfy.state.* cache: which ntfy messages were taken already
 kv/email.state.* cache: which mails were seen already
 kv/health.signals.state.* cache: which health signals were sent already
+kv/home_widget_values.* phone only: what each placed home screen widget shows, by this phone's ids; a restore leaves the ones here as they are
+kv/home_widget_restored.* phone only: the same from another phone, waiting for its widgets' new ids
 kv/watch.restored.* phone only: which watches came with a restore and are not linked here yet
 kv/src.*.state@* cache: what a source gave and the messages it holds
 kv/plugin.jsruntime.*.on kept aside: comes back as restored_on; the runtime turns on only an official plugin

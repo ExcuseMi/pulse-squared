@@ -92,7 +92,7 @@ class PluginHub @Inject constructor(
     internal val access: WatchSettingsAccess,
     internal val sessionManager: SessionManager,
 ) {
-    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("plugins"))
     internal val kv: KeyValueStore = AppStores.LocalKeyValueStore(context.applicationContext)
     internal val watchStore = AppStores.watchStore(context)
     internal val identity = io.github.excusemi.pulsesquared.watch.WatchIdentity(kv)

@@ -54,12 +54,12 @@ object StoredHealth {
         model == org.avmedia.gshockapi.WatchInfo.WatchModel.DW_H5600 ||
             (connectedName.isBlank() && io.github.excusemi.pulsesquared.session.WatchModelOverride.isH5600Family(lastName.orEmpty()))
 
-    /** [stepData] of the connected (else the last) watch's history; null when that is not the H5600 family's or nothing is stored. */
-    fun load(context: android.content.Context): StepCounterData? {
+    /** [stepData] of the history of [watch] (its key; the shown one); null when that is not the H5600 family's or nothing is stored. */
+    fun load(context: android.content.Context, watch: String): StepCounterData? {
         val info = io.github.excusemi.pulsesquared.data.repository.Watches.current()
         if (!isH5600(info?.model ?: org.avmedia.gshockapi.WatchInfo.WatchModel.GENERIC, info?.name.orEmpty(), io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(context, "LastDeviceName", ""))) return null
-        val dao = HistoryDb.get(context).dao()
-        return stepData(dao.allDays(), LastReadStore.load(context), hrOfDay = { dao.hrSlotsOf(it) }) { dao.hoursOf(it) }
+        val dao = HistoryDb.forWatch(context, watch).dao()
+        return stepData(dao.allDays(), LastReadStore.load(context, watch), hrOfDay = { dao.hrSlotsOf(it) }) { dao.hoursOf(it) }
     }
 
     /** When the last read was stored and the step goal it carried. */

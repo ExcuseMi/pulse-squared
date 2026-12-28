@@ -29,6 +29,7 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.battery.BatteryScale
 import io.github.excusemi.pulsesquared.battery.BatteryTone
 import io.github.excusemi.pulsesquared.i18n.ClockText
+import io.github.excusemi.pulsesquared.i18n.DateText
 import io.github.excusemi.pulsesquared.theme.AppTheme
 import io.github.excusemi.pulsesquared.theme.SwPalette
 import io.github.excusemi.pulsesquared.theme.SwTokens
@@ -38,6 +39,7 @@ import io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel
 import io.github.excusemi.pulsesquared.ui.sleep.RecoverySteps
 import io.github.excusemi.pulsesquared.ui.sleep.recoveryRing
 import io.github.excusemi.pulsesquared.ui.today.TodayModel
+import io.github.excusemi.pulsesquared.ui.today.TodayOpen
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -57,7 +59,7 @@ data class WidgetLook(val light: SwPalette, val dark: SwPalette) {
  * and below what is in a card.
  */
 enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge: Float, val gap: Float, val pad: Float, val padY: Float, val icon: Float) {
-    /** Too low for four values: the heart rate gives way. */
+    /** Too low for four values: one gives way ([HomeWidgetValues.givesWay]). */
     NARROW_LOW(56, 100, 0, 6f, 4f, 0f, 0f, 12f),
     /** Narrower than a usual cell: the least the widget can be. */
     NARROWEST(40, 100, 0, 4f, 2f, 0f, 0f, 10f),
@@ -78,7 +80,8 @@ enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge:
     WIDE_TALL(260, 200, 2, 10f, 6f, 9f, 8f, 20f);
 
     val list: Boolean get() = lines == 0
-    val heart: Boolean get() = this != NARROW_LOW && this != NARROWEST
+    /** The most values it has room for. */
+    val most: Int get() = if (this == NARROW_LOW || this == NARROWEST) 3 else HomeWidgetValues.SPOTS
     val names: Boolean get() = width >= NARROW_NAMES.width
 
     /** From the sign and the battery to the content. */
@@ -86,16 +89,6 @@ enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge:
 
     /** Beside the sign and the battery: in line with what is in the cards; in the list clear of the round corners. */
     val besideTop: Float get() = if (list) maxOf(8f, edge) else edge + pad
-
-    /** The room for a value: its width, and the height of its row or of what is in its card. */
-    val roomWidth: Float get() {
-        val inARow = if (list) 1 else 4 / lines
-        return if (list) width - edge - icon - gap - LIST_END else (width - 2 * edge - (inARow - 1) * gap) / inARow - 2 * pad
-    }
-    val roomHeight: Float get() {
-        val left = height - edge - TOP - underTop - edge
-        return if (list) left / (if (heart) 4 else 3) else (left - (lines - 1) * gap) / lines - 2 * padY
-    }
 
     /** The room for the watch's name: between the sign and the battery, in the list on a line of its own, from the icons on. */
     val nameRoom: Float get() = if (list) width - edge - LIST_END else width - 2 * besideTop - BESIDE_NAME
@@ -117,8 +110,53 @@ enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge:
     }
 }
 
-/** Draws [WidgetContent] as the launcher shows it. [context]: in the app's language. */
-class WidgetViews(private val context: Context, private val content: WidgetContent, private val look: WidgetLook, private val tap: PendingIntent?,
+/**
+ * The places of [count] values in a widget of [size]. The list and the one line share their room equally. Two lines of
+ * cards: four stand two by two, three as one wide card above two, two as two wide ones, one alone, so that no card is
+ * lower than with four and none stands beside an empty place.
+ */
+class WidgetGrid(val size: WidgetSize, val count: Int) {
+    /** How many values stand in each line; the list is one of as many rows. */
+    val lines: List<Int> = when {
+        size.lines < 2 -> listOf(count)
+        count == 4 -> listOf(2, 2)
+        count == 3 -> listOf(1, 2)
+        else -> List(count) { 1 }
+    }
+
+    /** What a value alone in the cards' place is drawn larger by. */
+    private val grow: Float = when {
+        size.list || size.lines == 1 -> 1f
+        count == 1 -> ALONE
+        count == 2 -> WIDE
+        else -> 1f
+    }
+
+    /** The largest a value and its name are drawn, against their usual most: fewer rows leave each more height. */
+    val valueGrows: Float get() = if (size.list) 1f + (HomeWidgetValues.SPOTS - count) * ROW_LESS else grow
+    val icon: Float get() = size.icon * grow
+
+    /** The room for a value beside [inARow] in its line: its width, and the height of its row or of what is in its card. */
+    fun roomWidth(inARow: Int): Float =
+        if (size.list) size.width - size.edge - icon - size.gap - WidgetSize.LIST_END
+        else (size.width - 2 * size.edge - (inARow - 1) * size.gap) / inARow - 2 * size.pad
+    val roomHeight: Float get() {
+        val left = size.height - size.edge - WidgetSize.TOP - size.underTop - size.edge
+        return if (size.list) left / count else (left - (lines.size - 1) * size.gap) / lines.size - 2 * size.padY
+    }
+
+    private companion object {
+        const val ALONE = 1.6f
+        const val WIDE = 1.2f
+        const val ROW_LESS = 0.15f
+    }
+}
+
+/**
+ * Draws [WidgetContent] as the launcher shows it. [context]: in the app's language. [tap]: what opens a page; a value opens
+ * its own, all around them Today. For a screen reader the widget itself says what is on top, each value what it is.
+ */
+class WidgetViews(private val context: Context, private val content: WidgetContent, private val look: WidgetLook, private val tap: ((TodayOpen.Page) -> PendingIntent)?,
     private val hour24: Boolean = true) {
     private val res: Resources = context.resources
     private val locale: Locale = res.configuration.locales[0]
@@ -127,6 +165,7 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     private val sleep = content.sleepMin?.let { res.getString(R.string.widget_hours_minutes, it / 60, "%02d".format(Locale.US, it % 60)) } ?: NONE
     private val steps = TodayModel.steps(content.steps, locale)
     private val time = content.heart?.let { ClockText.time(it.at.hour, it.at.minute, hour24, locale) }
+    private val strainDay = content.strain?.of?.let { it.format(DateText.pattern(locale, DateText.WEEKDAY)) }
     private val recovery = RecoveryModel.status(content.recovery)?.let(res::getString) ?: NONE
 
     /** The two pictures the app draws, once for every size. */
@@ -142,6 +181,8 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     fun everySize(): RemoteViews = RemoteViews(WidgetSize.entries.associate { SizeF(it.width.toFloat(), it.height.toFloat()) to of(it) })
 
     fun of(size: WidgetSize): RemoteViews = RemoteViews(context.packageName, R.layout.widget_body).apply {
+        val cells = HomeWidgetValues.fitting(content.shown, size.most).map(::cell)
+        val grid = WidgetGrid(size, cells.size)
         tint(R.id.widget_background) { it.surface }
         val watch = content.name?.let { watchName(size, it) }
         val nameLine = size.list && watch != null
@@ -166,65 +207,85 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
         val beside = size.besideTop - size.edge + half
         pad(R.id.widget_top, beside, 0f, if (size.list) size.besideTop - WidgetSize.LIST_END else beside, if (nameLine) 0f else size.underTop - half)
         // The name's line comes off the rows. Only a recovery word on two lines stands that high; the numbers keep their size.
-        val rowHeight = size.roomHeight - if (nameLine) (WidgetSize.TOP_SMALL + watch.dp * lineHeight - WidgetSize.TOP - size.underTop - NAME_LINE_TAKES) / (if (size.heart) 4 else 3) else 0f
+        val rowHeight = grid.roomHeight - if (nameLine) (WidgetSize.TOP_SMALL + watch.dp * lineHeight - WidgetSize.TOP - size.underTop - NAME_LINE_TAKES) / cells.size else 0f
 
-        val cells = listOfNotNull(
-            Cell(R.drawable.ic_widget_recovery, R.drawable.ic_widget_recovery_edge, recovery, R.string.recovery_title, ring) { it.sleep },
-            Cell(R.drawable.ic_widget_sleep, R.drawable.ic_widget_sleep_edge, sleep, R.string.sleep_title) { it.sleep },
-            Cell(R.drawable.ic_widget_heart, R.drawable.ic_widget_heart_edge, content.heart?.bpm?.toString() ?: NONE, R.string.today_small_heart,
-                time = time, old = content.heart?.old == true) { it.heart }.takeIf { size.heart },
-            Cell(R.drawable.ic_widget_steps, R.drawable.ic_widget_steps_edge, steps, R.string.steps) { it.steps },
-        )
-        val places = when (size.lines) {
-            0 -> mapOf(R.id.widget_list to cells)
-            1 -> mapOf(R.id.widget_line1 to cells)
-            else -> mapOf(R.id.widget_line1 to cells.take(2), R.id.widget_line2 to cells.drop(2))
-        }
-        val names = names(size, cells)
+        val places = if (size.list) mapOf(R.id.widget_list to cells)
+        else mapOf(R.id.widget_line1 to cells.take(grid.lines[0]), R.id.widget_line2 to cells.drop(grid.lines[0])).filterValues { it.isNotEmpty() }
+        val names = names(grid, cells)
         for (id in listOf(R.id.widget_list, R.id.widget_line1, R.id.widget_line2)) {
             // A launcher may lay this over the picture before it.
             removeAllViews(id)
             show(id, id in places)
             places[id]?.let { line ->
-                val values = values(size, line, names)
-                line.forEach { cell -> addView(id, if (size.list) row(size, cell, values, names, rowHeight) else card(size, cell, values, names)) }
+                val room = grid.roomWidth(line.size)
+                val values = values(grid, line, cells, room, names)
+                val lines = if (names == null) 1 else line.maxOf { linesOf(name(it, room, names)) }
+                line.forEach { cell -> addView(id, (if (size.list) row(grid, cell, values, room, names, rowHeight) else card(grid, cell, values, room, names, lines)).apply {
+                    setContentDescription(R.id.widget_cell, spoken(cell.kind))
+                    tap?.let { setOnClickPendingIntent(R.id.widget_cell, it(cell.kind.opens)) }
+                }) }
             }
         }
         setContentDescription(R.id.widget_root, spoken())
-        tap?.let { setOnClickPendingIntent(R.id.widget_root, it) }
+        tap?.let { setOnClickPendingIntent(R.id.widget_root, it(TodayOpen.Page.TODAY)) }
     }
 
     /**
      * One value with its [icon] ([edgeIcon]: the same at the left edge of its box, for the cards) or the [ring] in its place,
-     * its [name] and the [time] it is of. [old]: in grey.
+     * its [names], the full one first and then what may stand for it where that has no room, and the [time] or day it is of,
+     * [under] it in the list in place of the name. [old]: in grey.
      */
-    private class Cell(val icon: Int, val edgeIcon: Int, val value: String, val name: Int, val ring: Picture? = null, val time: String? = null,
-        val old: Boolean = false, val colour: (SwPalette) -> Color)
+    private class Cell(val kind: WidgetValue, val icon: Int, val edgeIcon: Int, val value: String, val names: List<String>, val ring: Picture? = null,
+        val time: String? = null, val under: String? = null, val old: Boolean = false, val colour: (SwPalette) -> Color)
+
+    private fun cell(value: WidgetValue): Cell = when (value) {
+        WidgetValue.RECOVERY -> Cell(value, R.drawable.ic_widget_recovery, R.drawable.ic_widget_recovery_edge, recovery, names(R.string.recovery_title), ring) { it.sleep }
+        WidgetValue.SLEEP -> Cell(value, R.drawable.ic_widget_sleep, R.drawable.ic_widget_sleep_edge, sleep, names(R.string.sleep_title)) { it.sleep }
+        WidgetValue.SCORE -> Cell(value, R.drawable.ic_widget_score, R.drawable.ic_widget_score_edge, content.score?.toString() ?: NONE,
+            names(R.string.today_card_score, R.string.today_small_score)) { it.sleep }
+        WidgetValue.HEART -> Cell(value, R.drawable.ic_widget_heart, R.drawable.ic_widget_heart_edge, content.heart?.bpm?.toString() ?: NONE, names(R.string.today_small_heart),
+            time = time, under = time?.let { res.getString(R.string.widget_heart_at, it) }, old = content.heart?.old == true) { it.heart }
+        WidgetValue.STEPS -> Cell(value, R.drawable.ic_widget_steps, R.drawable.ic_widget_steps_edge, steps, names(R.string.steps)) { it.steps }
+        WidgetValue.STRAIN -> Cell(value, R.drawable.ic_widget_strain, R.drawable.ic_widget_strain_edge, content.strain?.value?.toString() ?: NONE, names(R.string.cardio_strain),
+            time = strainDay, under = strainDay, old = strainDay != null) { it.heart }
+        WidgetValue.READINESS -> Cell(value, R.drawable.ic_widget_readiness, R.drawable.ic_widget_readiness_edge, content.readiness?.toString() ?: NONE,
+            names(R.string.today_small_readiness, R.string.widget_readiness_lines)) { it.sleep }
+        WidgetValue.HRV -> Cell(value, R.drawable.ic_widget_hrv, R.drawable.ic_widget_hrv_edge, content.hrv?.toString() ?: NONE, names(R.string.today_hrv)) { it.sleep }
+        // An outline: the full heart is the heart rate now.
+        WidgetValue.RESTING -> Cell(value, R.drawable.ic_widget_resting, R.drawable.ic_widget_resting_edge, content.resting?.toString() ?: NONE,
+            names(R.string.resting_heart_rate, R.string.today_small_resting)) { it.heart }
+    }
+
+    private fun names(vararg ids: Int): List<String> = ids.map(res::getString)
 
     /** A size, dp, and whether in the narrow letters. */
     private class Type(val dp: Float, val narrow: Boolean = false)
 
-    private fun card(size: WidgetSize, cell: Cell, values: Type, names: Type?) = RemoteViews(context.packageName, R.layout.widget_card).apply {
+    /** [lines]: of the longest name in its line of cards; a shorter one takes them too, so that the values stand on one baseline. */
+    private fun card(grid: WidgetGrid, cell: Cell, values: Type, room: Float, names: Type?, lines: Int) = RemoteViews(context.packageName, R.layout.widget_card).apply {
+        val size = grid.size
+        val name = names?.let { name(cell, room, it) }?.let { it + "\n".repeat(lines - linesOf(it)) }
         val half = size.gap / 2
         pad(R.id.widget_cell, half, half, half, half)
         tint(R.id.widget_cell_card) { it.card }
         pad(R.id.widget_cell_inside, size.pad, size.padY, size.pad, size.padY)
-        mark(size, cell, cell.edgeIcon)
-        value(size, cell, values, size.roomHeight - size.icon - (names?.dp ?: 0f) * LINE_HEIGHT)
+        mark(grid, cell, cell.edgeIcon)
+        value(size, cell, values, room, grid.roomHeight - grid.icon - (names?.dp ?: 0f) * linesOf(name) * LINE_HEIGHT)
         show(R.id.widget_cell_name, names != null)
-        names?.let { text(R.id.widget_cell_name, res.getString(cell.name), it, REGULAR) { p -> p.muted } }
+        names?.let { text(R.id.widget_cell_name, name.orEmpty(), it, REGULAR) { p -> p.muted } }
         show(R.id.widget_cell_time, cell.time != null)
-        cell.time?.let { text(R.id.widget_cell_time, it, fit(listOf(it), size.roomWidth - size.icon - TIME_GAP_DP, REGULAR, names?.dp ?: NAME_SP, NAME_MIN_DP), REGULAR) { p -> p.muted } }
+        cell.time?.let { text(R.id.widget_cell_time, it, fit(listOf(it), room - grid.icon - TIME_GAP_DP, REGULAR, names?.dp ?: NAME_SP, NAME_MIN_DP), REGULAR) { p -> p.muted } }
     }
 
-    private fun row(size: WidgetSize, cell: Cell, values: Type, names: Type?, high: Float) = RemoteViews(context.packageName, R.layout.widget_row).apply {
-        mark(size, cell, cell.icon)
+    private fun row(grid: WidgetGrid, cell: Cell, values: Type, room: Float, names: Type?, high: Float) = RemoteViews(context.packageName, R.layout.widget_row).apply {
+        val size = grid.size
+        mark(grid, cell, cell.icon)
         pad(R.id.widget_cell_inside, size.gap, 0f, 0f, 0f)
-        val twoLines = value(size, cell, values, high)
-        // The heart rate never goes without its time: also where the names have no room.
-        val under = under(cell, names != null).takeIf { !twoLines }
+        val twoLines = value(size, cell, values, room, high)
+        // The heart rate never goes without its time, nor an earlier day's strain without its day: also where the names have no room.
+        val under = (if (names == null) cell.time else cell.under ?: name(cell, room, names)).takeIf { !twoLines }
         show(R.id.widget_cell_name, under != null)
-        under?.let { text(R.id.widget_cell_name, it, names ?: timeAlone(size, it), REGULAR) { p -> p.muted } }
+        under?.let { text(R.id.widget_cell_name, it, names ?: fit(listOf(it), room, REGULAR, timeAlone(size), NAME_MIN_DP), REGULAR) { p -> p.muted } }
     }
 
     /** The size of the watch's name: as large as its line allows, never too small to read; what does not fit then goes from its middle. */
@@ -233,18 +294,25 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
         return fit(listOf(name), size.nameRoom, REGULAR, most, NAME_MIN_DP).let { Type(maxOf(it.dp, NAME_LEAST_DP), it.narrow) }
     }
 
-    /** What stands under a value in the list: its name, or the time of a heart rate; null: nothing. */
-    private fun under(cell: Cell, names: Boolean): String? =
-        cell.time?.let { if (names) res.getString(R.string.widget_heart_at, it) else it } ?: if (names) res.getString(cell.name) else null
+    /** The longest name of [cell] that stands in [room] at the size of [names], which the last one always does. */
+    private fun name(cell: Cell, room: Float, names: Type): String =
+        cell.names.firstOrNull { n -> n.split('\n').all { share(it, REGULAR, names.narrow) * names.dp <= room } } ?: cell.names.last()
 
-    private fun timeAlone(size: WidgetSize, time: String) = fit(listOf(time), size.roomWidth, REGULAR, NAME_SP, NAME_MIN_DP)
+    /** What the size of the names is measured by: what stands under a value in the list, or its first name that is not too small to read in [room]. */
+    private fun measured(size: WidgetSize, cell: Cell, room: Float): String = cell.under?.takeIf { size.list }
+        ?: cell.names.firstOrNull { n -> n.split('\n').all { share(it, REGULAR, true) * NAME_LEAST_DP <= room } } ?: cell.names.last()
 
-    private fun RemoteViews.mark(size: WidgetSize, cell: Cell, icon: Int) {
+    private fun linesOf(text: String?): Int = (text?.count { it == '\n' } ?: 0) + 1
+
+    /** The most of a time under a value where there are no names: the lowest sizes have less height for it. */
+    private fun timeAlone(size: WidgetSize): Float = if (size.most < HomeWidgetValues.SPOTS) NAME_LEAST_DP else NAME_SP
+
+    private fun RemoteViews.mark(grid: WidgetGrid, cell: Cell, icon: Int) {
         val ring = cell.ring
         show(R.id.widget_cell_ring, ring != null)
         show(R.id.widget_cell_icon, ring == null)
         val id = if (ring != null) R.id.widget_cell_ring else R.id.widget_cell_icon
-        val px = (size.icon * density).roundToInt()
+        val px = (grid.icon * density).roundToInt()
         setInt(id, "setMaxWidth", px)
         setInt(id, "setMaxHeight", px)
         if (ring != null) put(id, ring)
@@ -258,19 +326,19 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
      * The value at the size of its line, at most [high] dp high. A recovery word that does not fit so gives way by itself:
      * smaller, on two lines where that is clearly larger than on one, or where one line would be very small. True: on two lines.
      */
-    private fun RemoteViews.value(size: WidgetSize, cell: Cell, values: Type, high: Float): Boolean {
+    private fun RemoteViews.value(size: WidgetSize, cell: Cell, values: Type, room: Float, high: Float): Boolean {
         val ink = { p: SwPalette -> if (cell.old) p.muted else p.fg }
         val word = word(cell)
-        val same = if (word == null) values else listOf(values, Type(values.dp, true)).firstOrNull { share(word, MEDIUM, it.narrow) * it.dp <= size.roomWidth }
+        val same = if (word == null) values else listOf(values, Type(values.dp, true)).firstOrNull { share(word, MEDIUM, it.narrow) * it.dp <= room }
         if (same != null) {
             text(R.id.widget_cell_value, cell.value, same, MEDIUM, ink)
             return false
         }
-        val one = fit(listOf(cell.value), size.roomWidth, MEDIUM, values.dp, VALUE_MIN_DP)
+        val one = fit(listOf(cell.value), room, MEDIUM, values.dp, VALUE_MIN_DP)
         val lines = if (content.recovery == 3) res.getString(R.string.widget_recovery_3_lines) else cell.value.replaceFirst(' ', '\n')
         // In a card the smaller word stands on the baseline of the value beside it: that takes some of the height.
         val most = if (size.list) high / (2 * lineHeight) else (high - values.dp * descent) / (2 * lineHeight - descent)
-        val two = fit(lines.split('\n'), size.roomWidth, MEDIUM, minOf(values.dp, most), VALUE_MIN_DP)
+        val two = fit(lines.split('\n'), room, MEDIUM, minOf(values.dp, most), VALUE_MIN_DP)
         val onTwo = '\n' in lines && two.dp >= one.dp * (if (one.dp < VALUE_MIN_DP) 1f else CLEARLY_LARGER)
         val type = if (onTwo) two else one
         text(R.id.widget_cell_value, if (onTwo) lines else cell.value, type, MEDIUM, ink)
@@ -284,25 +352,37 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     private val lineHeight = (valueMetrics.descent - valueMetrics.ascent) / 100f
 
     /** The recovery's word: it never makes the numbers beside it smaller. */
-    private fun word(cell: Cell): String? = cell.value.takeIf { cell.name == R.string.recovery_title && it != NONE }
+    private fun word(cell: Cell): String? = cell.value.takeIf { cell.kind == WidgetValue.RECOVERY && it != NONE }
 
-    /** The one size of the values of a line of cards, or of the whole list. */
-    private fun values(size: WidgetSize, line: List<Cell>, names: Type?): Type {
-        val under = (names?.dp ?: if (size.list && size.heart) NAME_SP else 0f) * LINE_HEIGHT
-        val high = (size.roomHeight - under - if (size.list) 0f else size.icon + 2) / LINE_HEIGHT
-        // Room for five digits of steps, whatever the day has brought: the sizes stay the same all day.
-        val texts = line.filter { word(it) == null }.map { it.value } + TodayModel.steps(88_888, locale)
-        return fit(texts, size.roomWidth, MEDIUM, minOf(VALUE_SP * res.configuration.fontScale, high), VALUE_MIN_DP)
+    /** The one size of the values of a [line] of cards, or of the whole list. */
+    private fun values(grid: WidgetGrid, line: List<Cell>, cells: List<Cell>, room: Float, names: Type?): Type {
+        val size = grid.size
+        val timed = size.list && cells.any { it.kind == WidgetValue.HEART || it.time != null }
+        val under = if (names != null) names.dp * nameLines(size, cells, grid.roomWidth(grid.lines.max())) else if (timed) timeAlone(size) else 0f
+        val high = (grid.roomHeight - under * LINE_HEIGHT - if (size.list) 0f else grid.icon + 2) / LINE_HEIGHT
+        // Room for the longest a value can be, whatever the day has brought: the sizes stay the same all day.
+        val texts = line.filter { word(it) == null }.map { it.value } + if (cells.any { it.kind == WidgetValue.STEPS }) TodayModel.steps(88_888, locale) else "888"
+        return fit(texts, room, MEDIUM, minOf(VALUE_SP * grid.valueGrows * res.configuration.fontScale, high), VALUE_MIN_DP)
     }
 
+    /** The most lines a name of [cells] takes. */
+    private fun nameLines(size: WidgetSize, cells: List<Cell>, room: Float): Int = cells.maxOf { linesOf(measured(size, it, room)) }
+
     /** The one size of all names; null where they do not all fit, or leave the values too little height. */
-    private fun names(size: WidgetSize, cells: List<Cell>): Type? {
+    private fun names(grid: WidgetGrid, cells: List<Cell>): Type? {
+        val size = grid.size
         if (!size.names) return null
-        val texts = cells.mapNotNull { if (size.list) under(it, true) else res.getString(it.name) }
-        val most = minOf(NAME_SP * res.configuration.fontScale, maxOf(NAME_SP, size.roomHeight * NAME_SHARE))
-        val type = fit(texts, size.roomWidth, REGULAR, most, NAME_MIN_DP)
-        val left = (size.roomHeight - type.dp * LINE_HEIGHT - if (size.list) 0f else size.icon + 2) / LINE_HEIGHT
-        return type.takeIf { it.dp >= NAME_LEAST_DP && left >= VALUE_MIN_DP }
+        // A wide card has the room of the narrowest: one size for all.
+        val room = grid.roomWidth(grid.lines.max())
+        val texts = cells.map { measured(size, it, room) }.flatMap { it.split('\n') }
+        val lines = nameLines(size, cells, room)
+        // A name on two lines takes the height of the value: as small as it reads.
+        val most = if (lines > 1) NAME_LEAST_DP else minOf(NAME_SP * res.configuration.fontScale, maxOf(NAME_SP, grid.roomHeight * NAME_SHARE))
+        val type = fit(texts, room, REGULAR, most, NAME_MIN_DP)
+        val left = (grid.roomHeight - type.dp * lines * LINE_HEIGHT - if (size.list) 0f else grid.icon + 2) / LINE_HEIGHT
+        // Beside a name on two lines in the cards the recovery's word may need two of its own.
+        val least = if (lines > 1 && !size.list && cells.any { it.kind == WidgetValue.RECOVERY }) 2 * VALUE_MIN_DP else VALUE_MIN_DP
+        return type.takeIf { it.dp >= NAME_LEAST_DP && left >= least }
     }
 
     /** The largest size up to [most] at which each of [texts] fits [room]; in the narrow letters where the usual ones would be under [least]. */
@@ -330,21 +410,30 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     /** The cards on [SwPalette.surface]: as far from it as Today's cards are from the screen behind them. */
     private val SwPalette.card: Color get() = if (this == SwTokens.Dark) DARK_CARD else bg
 
-    /** The whole widget in one description for a screen reader. */
-    fun spoken(): String {
-        val none = res.getString(R.string.recent_why_no_value_given)
-        fun line(name: Int, value: String?) = "${res.getString(name)}: ${value ?: none}"
-        return listOfNotNull(
-            res.getString(R.string.app_name),
-            content.name,
-            res.getString(R.string.battery_watch_line, content.battery?.let { BatteryScale.text(res, it.percent, it.steps) } ?: none),
-            line(R.string.recovery_title, content.recovery?.let { _ ->
-                listOfNotNull(recovery, content.ring?.let { res.getString(R.string.recovery_step, it + 1, RecoverySteps.COUNT) }).joinToString(", ")
-            }),
-            line(R.string.sleep_title, content.sleepMin?.let { res.getString(R.string.today_hours_minutes, it / 60, it % 60) }),
-            line(R.string.today_heart_rate, content.heart?.let { res.getString(R.string.widget_heart_spoken, it.bpm, time) }),
-            line(R.string.steps, content.steps?.let { steps }),
-        ).joinToString(". ")
+    /** What is on top, for a screen reader: the app, the watch where there are more, its battery. */
+    fun spoken(): String = listOfNotNull(
+        res.getString(R.string.app_name),
+        content.name,
+        res.getString(R.string.battery_watch_line, content.battery?.let { BatteryScale.text(res, it.percent, it.steps) } ?: res.getString(R.string.recent_why_no_value_given)),
+    ).joinToString(". ")
+
+    /** A value for a screen reader, with its full name. */
+    fun spoken(value: WidgetValue): String = "${res.getString(value.title)}: ${said(value) ?: res.getString(R.string.recent_why_no_value_given)}"
+
+    private fun said(value: WidgetValue): String? = when (value) {
+        WidgetValue.RECOVERY -> content.recovery?.let { _ ->
+            listOfNotNull(recovery, content.ring?.let { res.getString(R.string.recovery_step, it + 1, RecoverySteps.COUNT) }).joinToString(", ")
+        }
+        WidgetValue.SLEEP -> content.sleepMin?.let { res.getString(R.string.today_hours_minutes, it / 60, it % 60) }
+        WidgetValue.SCORE -> content.score?.let { res.getString(R.string.widget_of_100_spoken, it) }
+        WidgetValue.HEART -> content.heart?.let { res.getString(R.string.widget_heart_spoken, it.bpm, time) }
+        WidgetValue.STEPS -> content.steps?.let { steps }
+        WidgetValue.STRAIN -> content.strain?.let { s ->
+            s.of?.let { res.getString(R.string.widget_strain_spoken, s.value, it.format(DateText.pattern(locale, DateText.LONG_WEEKDAY_DAY_MONTH))) } ?: s.value.toString()
+        }
+        WidgetValue.READINESS -> content.readiness?.let { res.getString(R.string.widget_of_100_spoken, it) }
+        WidgetValue.HRV -> content.hrv?.let { "$it ms" }
+        WidgetValue.RESTING -> content.resting?.toString()
     }
 
     private fun RemoteViews.show(id: Int, shown: Boolean) = setViewVisibility(id, if (shown) View.VISIBLE else View.GONE)

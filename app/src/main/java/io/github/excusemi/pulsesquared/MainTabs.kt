@@ -81,7 +81,7 @@ object MainRoutes {
     )
 
     val appPages: List<Screens> = listOf(
-        Screens.Activity, Screens.Search, Screens.Integrations, Screens.Settings, Screens.About, Screens.Troubleshooting, Screens.Permissions, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.FreeDays, Screens.HomeWidget, Screens.AppLog, Screens.Plugin, Screens.PluginOwn, Screens.UserPlugin,
+        Screens.Activity, Screens.Search, Screens.Integrations, Screens.Settings, Screens.About, Screens.Troubleshooting, Screens.Permissions, Screens.BuildYourOwn, Screens.PhoneEvents, Screens.FreeDays, Screens.HomeWidget, Screens.HomeWidgetChoice, Screens.AppLog, Screens.Plugin, Screens.PluginOwn, Screens.UserPlugin,
         Screens.Connections, Screens.Messages, Screens.BuzzPatterns, Screens.TestNotification,
     )
 
@@ -320,10 +320,15 @@ fun MainTabsHost(
             tabNav.select(if (current == Screens.Today.route) tabs.first().route else Screens.Device.route)
         }
     }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val resumed by remember(lifecycle) { lifecycle.currentStateFlow.map { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) } }.collectAsState(false)
+    // What was tapped outside the app opens in the activity in front only: another one of the app behind it would take the tap,
+    // unseen, while the one in front is still being made (again: another font size, language).
+    val opens = resumed && entry != null
     // The workout GPS notification was tapped: the live page in Workouts (in the current tab for a watch without it).
     val openLive by io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.asked.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(openLive, entry == null) {
-        if (!openLive || entry == null) return@LaunchedEffect
+    androidx.compose.runtime.LaunchedEffect(openLive, opens) {
+        if (!openLive || !opens) return@LaunchedEffect
         io.github.excusemi.pulsesquared.runlocation.LiveWorkoutOpen.consumed()
         val runs = io.github.excusemi.pulsesquared.runlocation.LiveWorkout.state.value != null
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.Workouts,
@@ -335,23 +340,32 @@ fun MainTabsHost(
     }
     // A wake-up alarm notification was tapped: the wake-up alarm page in the Watch tab.
     val openWakeUp by io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.asked.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(openWakeUp, entry == null) {
-        if (!openWakeUp || entry == null) return@LaunchedEffect
+    androidx.compose.runtime.LaunchedEffect(openWakeUp, opens) {
+        if (!openWakeUp || !opens) return@LaunchedEffect
         io.github.excusemi.pulsesquared.wakeup.WakeUpOpen.consumed()
         val there = MainRoutes.screenOf(route) == Screens.Alarms
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
             "Wake-up notification tapped: " + if (there) "the alarm page already shows" else "the alarm page opens")
         if (!there) tabNav.openIn(Screens.Device.route, Screens.Alarms.route)
     }
-    // The home screen widget was tapped: Today, its pages closed (a watch without it: the tab that shows).
+    // The home screen widget was tapped: Today, its pages closed (a watch without it: the tab that shows), then the page of
+    // the value tapped, as from Today's card: Back leads where it leads from there.
     val openToday by io.github.excusemi.pulsesquared.ui.today.TodayOpen.asked.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(openToday, entry == null) {
-        if (!openToday || entry == null) return@LaunchedEffect
+    androidx.compose.runtime.LaunchedEffect(openToday, opens) {
+        val tapped = openToday
+        if (tapped == null || !opens) return@LaunchedEffect
         io.github.excusemi.pulsesquared.ui.today.TodayOpen.consumed()
         if (tabs.any { it.route == Screens.Today.route }) {
             tabNav.select(Screens.Today.route)
             // Another tab showed: Today came back with the page it was left on.
             tabNav.home()
+            if (tapped.measure != null) tabNav.open(Screens.Detail.route(tapped.measure))
+            else if (tapped == io.github.excusemi.pulsesquared.ui.today.TodayOpen.Page.SLEEP && tabs.any { it.route == Screens.Sleep.route }) {
+                // The newest night, not one picked before, nor the page the tab was left on.
+                io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = io.github.excusemi.pulsesquared.ui.today.TimelineOpen.NEWEST
+                tabNav.select(Screens.Sleep.route)
+                tabNav.select(Screens.Sleep.route)
+            }
         }
     }
     // Without Today on the bar, Back on a tab's root goes to the first tab, and from there leaves the app (the start
@@ -364,8 +378,6 @@ fun MainTabsHost(
     // also a night's detail) clears its dot.
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val dots = TabNews.dots.collectAsState().value.map { it.route }.toSet()
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val resumed by remember(lifecycle) { lifecycle.currentStateFlow.map { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) } }.collectAsState(false)
     val measure = entry?.arguments?.getString("measure")
     androidx.compose.runtime.LaunchedEffect(Unit) { TabNews.load(appContext) }
     androidx.compose.runtime.LaunchedEffect(current, measure, resumed) {
@@ -484,6 +496,7 @@ private fun argumentsOf(s: Screens) = when (s) {
     Screens.Category, Screens.WhileRoutine, Screens.Routine, Screens.RoutineRun, Screens.Slot -> listOf(navArgument("id") { type = NavType.StringType })
     Screens.Source -> listOf(navArgument("key") { type = NavType.StringType })
     Screens.Plugin, Screens.PluginOwn -> listOf(navArgument("id") { type = NavType.StringType })
+    Screens.HomeWidgetChoice -> listOf(navArgument("id") { type = NavType.IntType })
     Screens.UserPlugin -> listOf(navArgument("host") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })
     Screens.WorkoutActivity -> listOf(navArgument("activity") { type = NavType.IntType })
     Screens.Detail -> listOf(

@@ -186,7 +186,7 @@ object InsightGate {
  */
 object InsightsRunner {
     /** Threads of its own: work that hangs takes none from the rest of the app. */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(8))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(8) + io.github.excusemi.pulsesquared.log.WorkTime("insights"))
 
     /** A run's own work, without the sending, takes seconds: after this it is stuck. */
     @Volatile internal var stuckMs = 2 * 60_000L

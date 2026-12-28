@@ -58,7 +58,7 @@ import timber.log.Timber
  */
 object WhileRunner {
     private val lock = Mutex()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("setting routines"))
     @Volatile private var timer: Job? = null
     /** What was said once per routine (a guard, a clash, a change by hand), so a check every minute says it once. */
     private val said = java.util.concurrent.ConcurrentHashMap<String, String>()

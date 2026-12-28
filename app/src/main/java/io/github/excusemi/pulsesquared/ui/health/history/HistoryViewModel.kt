@@ -48,6 +48,9 @@ class HistoryViewModel @Inject constructor(
     /** The earlier day Today is asked for (null: today); [HistoryUi.past] follows once it is read. */
     private val asked = MutableStateFlow<LocalDate?>(null)
 
+    /** Counts each ask: the same day asked for again right after today is read again, also when the flow never saw today. */
+    private val asks = MutableStateFlow(0)
+
     /** An arrow beside Today's date: counted from the day asked for last, so quick taps end on the right one. */
     fun stepDay(by: Int, first: LocalDate?, today: LocalDate) = ask(io.github.excusemi.pulsesquared.ui.today.DayPick.step(asked.value, by, first, today))
 
@@ -56,6 +59,7 @@ class HistoryViewModel @Inject constructor(
 
     private fun ask(day: LocalDate?) {
         asked.value = day
+        asks.update { it + 1 }
         if (day == null) _ui.update { it.copy(past = null) }
     }
 
@@ -93,7 +97,7 @@ class HistoryViewModel @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.IO) {
             // Read again when a sync brought more of it. Only the day asked for now is shown, never one tapped past.
-            combine(key, asked, io.github.excusemi.pulsesquared.ui.health.H5600Session.shownCount) { k, d, _ -> k to d }.collectLatest { (k, d) ->
+            combine(key, asked, io.github.excusemi.pulsesquared.ui.health.H5600Session.shownCount, asks) { k, d, _, _ -> k to d }.collectLatest { (k, d) ->
                 if (d == null) return@collectLatest
                 val day = storedDay(k, d)
                 _ui.update { if (asked.value == d && key.value == k) it.copy(past = day) else it }

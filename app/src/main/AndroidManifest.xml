@@ -203,6 +203,17 @@
                 android:resource="@xml/home_widget_square" />
         </receiver>
 
+        <!-- What one placed widget shows: the launcher opens it when the widget is held (home_widget in xml-v31). Exported: some launchers start it themselves. -->
+        <activity
+            android:name=".widget.HomeWidgetChoiceActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.NavigationBarMedium">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- "Sleep left drops below" and its conditions: the alarm at the next crossing; the clock, the time zone or the
              exact alarm permission changed: plan again. -->
         <receiver
@@ -308,10 +319,13 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
+            android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:rotationAnimation="seamless"
             android:theme="@style/Theme.App.Starting"
             android:windowSoftInputMode="adjustPan">
+            <!-- singleTop: started from the home screen widget, the app's icon has another intent than its task and Android put a
+                 second activity over the first at each change between the two. -->
             <!-- adjustPan is what Android picks by itself here; said, as the routine page puts it back (KeyboardStill). -->
             <!-- The launcher entry: home screen icons point at this class name. -->
             <intent-filter>

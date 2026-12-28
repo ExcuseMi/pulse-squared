@@ -89,6 +89,7 @@ class SearchIndexTest {
     }
     @Test fun theHomeScreenWidgetIsFound() {
         homeWidgetBy("home screen widget", "widget", "home screen")
+        assertTrue(find("widget strain").any { it.key == "homewidget/values" })
         assertFalse(index().any { it.key == "homewidget/watch" })
         assertTrue(index(h5600.copy(count = 2)).any { it.key == "homewidget/watch" })
     }

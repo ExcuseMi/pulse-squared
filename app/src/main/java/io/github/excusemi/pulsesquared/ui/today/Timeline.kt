@@ -312,7 +312,9 @@ object TimelineModel {
 
 /** A night or workout tapped in the timeline: the Sleep or Workouts tab opens it once it shows, and takes it from here. */
 object TimelineOpen {
-    /** [NightRow.date] of the night. */
+    /** In place of a date: the newest night, not one picked before. */
+    const val NEWEST = ""
+    /** [NightRow.date] of the night, or [NEWEST]. */
     val night = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** Start and sport of the workout. */
     val workout = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, Int>?>(null)

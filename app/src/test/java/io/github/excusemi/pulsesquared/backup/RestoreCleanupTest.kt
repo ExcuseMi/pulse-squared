@@ -66,6 +66,18 @@ class RestoreCleanupTest {
         assertEquals("00ff00ff", kv.get("log_upload_device"))
     }
 
+    /** The other phone's home screen widgets have other ids here: their choices wait, and no new widget gets one by its number. */
+    @Test fun theWidgetsChoicesWaitForTheirNewIds() {
+        for (arrive in listOf(::restored, ::copied)) {
+            arrive()
+            kv.put("home_widget_values.5", "steps,nothing,nothing,nothing")
+            assertNotNull(RestoreCleanup.runAtStart(context, updated = false))
+            assertNull(kv.get("home_widget_values.5"))
+            assertEquals("steps,nothing,nothing,nothing", kv.get("home_widget_restored.5"))
+            kv.delete("home_widget_restored.5")
+        }
+    }
+
     /** The app updated between the copy and its first start: still a copy, its ids go. */
     @Test fun aDirectCopyUpdatedBeforeItsFirstStartIsStillACopy() {
         copied()

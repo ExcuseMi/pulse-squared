@@ -17,8 +17,11 @@ import io.github.excusemi.pulsesquared.widget.WidgetContent
 import io.github.excusemi.pulsesquared.widget.WidgetHeart
 import io.github.excusemi.pulsesquared.widget.WidgetLook
 import io.github.excusemi.pulsesquared.widget.WidgetSize
+import io.github.excusemi.pulsesquared.widget.WidgetStrain
+import io.github.excusemi.pulsesquared.widget.WidgetValue
 import io.github.excusemi.pulsesquared.widget.WidgetViews
 import java.io.File
+import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -111,7 +114,7 @@ class WidgetScreenshotTest {
         cards.groupBy { (generateSequence(it as View) { p -> p.parent as? View }.first { p -> p.id == R.id.widget_line1 || p.id == R.id.widget_line2 }).id }.values.forEach { line ->
             val ends = line.map { rect(it, v).bottom - it.height + it.layout.getLineBaseline(it.layout.lineCount - 1) }
             assertTrue("$name: baselines $ends", ends.max() - ends.min() <= 1)
-            assertEquals("$name: sizes", 1, line.filter { it !== cards.first() }.map { it.textSize }.distinct().size)
+            assertTrue("$name: sizes", line.filter { t -> t.text.any(Char::isDigit) }.map { it.textSize }.distinct().size <= 1)
         }
     }
 
@@ -147,6 +150,56 @@ class WidgetScreenshotTest {
                 assertEquals("$language $status $font $h24 ${w}x$h", numbers.getOrPut("$language $font $ring $h24 ${w}x$h") { sizes }, sizes)
             }
         }
+    }
+
+    /** Every value there is, at its longest. */
+    private val seven = all.copy(recovery = 3, steps = 28_888, heart = WidgetHeart(188, LocalTime.of(22, 58)), score = 100, strain = WidgetStrain(188), readiness = 100, hrv = 188, resting = 188)
+    /** The choice asked for in issue 5. */
+    private val asked = listOf(WidgetValue.RECOVERY, WidgetValue.STRAIN, WidgetValue.SCORE)
+    private val mixed = listOf(WidgetValue.STEPS, WidgetValue.READINESS, WidgetValue.STRAIN, WidgetValue.HEART)
+
+    private fun values(v: View) = texts(v).filter { it.id == R.id.widget_cell_value }.map { it.text.toString() }
+
+    /** One to four of any value, in every language and size and a large font: whole, readable, nothing touches. */
+    @Test fun everyChoiceFits() {
+        val places = listOf(57 to 118, 72 to 118, 57 to 150, 57 to 200, 72 to 160, 78 to 224, 84 to 212, 110 to 110, 127 to 117, 155 to 150, 172 to 205, 172 to 224, 200 to 220, 240 to 105, 290 to 110, 276 to 180, 276 to 220)
+        val choices = WidgetValue.entries.map { listOf(it) } + listOf(listOf(WidgetValue.RESTING, WidgetValue.HRV, WidgetValue.SCORE), listOf(WidgetValue.HRV, WidgetValue.RESTING, WidgetValue.HEART, WidgetValue.STEPS), listOf(WidgetValue.RECOVERY, WidgetValue.SLEEP), listOf(WidgetValue.STRAIN, WidgetValue.READINESS), listOf(WidgetValue.STEPS, WidgetValue.RECOVERY),
+            asked, listOf(WidgetValue.HEART, WidgetValue.STRAIN, WidgetValue.RECOVERY), listOf(WidgetValue.SCORE, WidgetValue.READINESS, WidgetValue.SLEEP),
+            mixed, listOf(WidgetValue.RECOVERY, WidgetValue.STRAIN, WidgetValue.SCORE, WidgetValue.READINESS), listOf(WidgetValue.HEART, WidgetValue.STEPS, WidgetValue.SLEEP, WidgetValue.RECOVERY))
+        for (language in listOf("en", "nl", "de")) for (font in listOf(1f, 1.5f)) for (old in listOf(false, true)) for (shown in choices) for ((w, h) in places) {
+            val c = seven.copy(shown = shown, strain = WidgetStrain(188, LocalDate.of(2026, 3, 4).takeIf { old }))
+            val what = "$language $font $old $shown ${w}x$h"
+            val v = view(c, w, h, false, language, font)
+            fits(what, v)
+            assertEquals(what, minOf(shown.size, WidgetSize.of(w, h).most), values(v).size)
+            if (old && WidgetValue.STRAIN in shown.take(3)) assertTrue("$what says its day", texts(v).any { it.text.toString().trimEnd('.') in setOf("Wed", "wo", "Mi") })
+        }
+    }
+
+    /** The names stand under the values of an ordinary cell, whatever is chosen, also the long ones. */
+    @Test fun theNamesHaveRoom() {
+        for (language in listOf("en", "nl", "de")) for (shown in listOf(asked, listOf(WidgetValue.RECOVERY, WidgetValue.STRAIN, WidgetValue.SCORE, WidgetValue.READINESS))) for ((w, h) in listOf(78 to 224, 172 to 224)) {
+            val names = texts(view(seven.copy(shown = shown), w, h, false, language)).filter { it.id == R.id.widget_cell_name }
+            assertTrue("$language $shown ${w}x$h: ${names.map { it.text }}", names.size == shown.size || names.size == shown.size - 1 && w == 78)
+        }
+    }
+
+    @Test fun whatIsChosen() {
+        val made = all.copy(score = 82, strain = WidgetStrain(42), readiness = 74, hrv = 48, resting = 54)
+        val choices = mapOf("heart" to listOf(WidgetValue.HEART, WidgetValue.RESTING, WidgetValue.HRV, WidgetValue.STRAIN), "asked" to asked, "mixed" to mixed, "night" to listOf(WidgetValue.RECOVERY, WidgetValue.STRAIN, WidgetValue.SCORE, WidgetValue.READINESS),
+            "two" to listOf(WidgetValue.RECOVERY, WidgetValue.SCORE), "one" to listOf(WidgetValue.STEPS), "one_recovery" to listOf(WidgetValue.RECOVERY))
+        for ((name, shown) in choices) for ((w, h) in listOf(57 to 118, 57 to 150, 78 to 224, 110 to 110, 172 to 224, 290 to 110, 276 to 220)) {
+            snap("choice_${name}_${w}x$h", made.copy(shown = shown), w, h)
+            snap("choice_de_${name}_${w}x$h", made.copy(shown = shown, recovery = 3, ring = 5), w, h, "de")
+        }
+        snap("choice_nl_night_78x224", made.copy(shown = choices.getValue("night"), recovery = 3), 78, 224, "nl")
+        snap("choice_asked_none_78x224", WidgetContent(made.battery, shown = asked), 78, 224)
+        snap("choice_asked_old_78x224", made.copy(shown = asked, strain = WidgetStrain(42, LocalDate.of(2026, 3, 4))), 78, 224)
+        snap("choice_asked_old_172x224", made.copy(shown = asked, strain = WidgetStrain(42, LocalDate.of(2026, 3, 4))), 172, 224)
+        snap("choice_named_asked_78x224", made.copy(shown = asked, name = "GBX-H5600-1"), 78, 224)
+        assertEquals("the order of the spots", listOf("12,420", "74", "42", "71"), values(view(made.copy(shown = mixed), 172, 224, false)))
+        assertEquals("the last one gives way", listOf("12,420", "74", "42"), values(view(made.copy(shown = mixed), 57, 118, false)))
+        assertEquals("of the standard ones the heart rate", listOf("Good", "7 h 32", "12,420"), values(view(all, 57, 118, false)))
     }
 
     /** With the watch's name nothing is cut off or touches, and every number and name is as large as without it. */
@@ -258,14 +311,27 @@ class WidgetScreenshotTest {
         }
     }
 
-    @Test fun spokenAsOne() {
-        fun spoken(c: WidgetContent) = WidgetViews(context(false, "en", 1f), c, WidgetLook.of(AppTheme.Choice.LIGHT, false), null).spoken()
+    /** On top the app, the watch and the battery; each value is a target of its own with its name and value, and nothing inside it is read apart. */
+    @Test fun spokenByPart() {
+        fun views(c: WidgetContent) = WidgetViews(context(false, "en", 1f), c, WidgetLook.of(AppTheme.Choice.LIGHT, false), null)
+        fun spoken(c: WidgetContent) = c.shown.map { views(c).spoken(it) }
         val app = context(false, "en", 1f).getString(R.string.app_name)
-        assertEquals("$app. Watch battery 3 bars. Recovery: Good, Step 12 of 16. Sleep: 7 h 32 min. Heart rate: 71, measured at 17:04. Steps: 12,420", spoken(all))
-        assertEquals("$app. Watch battery no value. Recovery: no value. Sleep: no value. Heart rate: no value. Steps: no value", spoken(WidgetContent()))
-        assertEquals("$app. Blue. ", spoken(all.copy(name = "Blue")).take(app.length + 8))
-        assertFalse("never a percentage", "%" in spoken(all.copy(battery = WidgetBattery(100, true))))
-        val root = view(all, 57, 200, false).findViewById<View>(R.id.widget_root)
-        assertEquals(spoken(all), root.contentDescription)
+        assertEquals("$app. Watch battery 3 bars", views(all).spoken())
+        assertEquals("$app. Blue. Watch battery no value", views(WidgetContent(name = "Blue")).spoken())
+        assertFalse("never a percentage", "%" in views(all.copy(battery = WidgetBattery(100, true))).spoken())
+        assertEquals(listOf("Recovery: Good, Step 12 of 16", "Sleep: 7 h 32 min", "Heart rate: 71, measured at 17:04", "Steps: 12,420"), spoken(all))
+        assertEquals(listOf("Recovery: no value", "Sleep: no value", "Heart rate: no value", "Steps: no value"), spoken(WidgetContent()))
+        val chosen = all.copy(shown = WidgetValue.entries.toList(), strain = WidgetStrain(42, LocalDate.of(2026, 3, 8)), score = 82, readiness = 74, hrv = 48, resting = 54)
+        assertEquals(listOf("Sleep score: 82 of 100", "Heart rate variability: 48 ms", "Morning readiness: 74 of 100"), spoken(chosen).subList(2, 5))
+        assertEquals("Resting heart rate: 54", spoken(chosen)[6])
+        assertTrue(spoken(chosen).last(), spoken(chosen).last().startsWith("Strain: 42, of Sunday"))
+        assertEquals("Strain: 42", spoken(chosen.copy(strain = WidgetStrain(42))).last())
+        for ((w, h) in listOf(57 to 200, 172 to 224)) {
+            val root = view(all, w, h, false)
+            assertEquals(views(all).spoken(), root.findViewById<View>(R.id.widget_root).contentDescription)
+            val cells = cells(root)
+            assertEquals(spoken(all), cells.map { it.contentDescription })
+            cells.forEach { c -> assertTrue(parts(c).isNotEmpty() && texts(c).all { it.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO }) }
+        }
     }
 }

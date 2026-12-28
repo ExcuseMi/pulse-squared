@@ -179,9 +179,10 @@ object TodayModel {
             activeMin = h?.activity?.activeSeconds?.let { it / 60 } ?: stored?.activeMin,
             hrNow = hrNow,
             hrNowAtMs = hrNowAt,
-            // The watch's rest is its profile's value: none while that is unknown or set by hand (this watch's, [RestHrSources]); a stored day only when it holds ([RestHr.valid]).
+            // The watch's rest is its profile's value: none while that is unknown or set by hand (this watch's, [RestHrSources]). Else today's stored one when
+            // it holds ([RestHr.valid]), as the widget shows it: also beside steps, which come from the stored day while the watch is away.
             hrRest = io.github.excusemi.pulsesquared.history.RestHr.watchValue(h?.heartRate?.restingBpm, restSource)
-                ?: stored?.let { io.github.excusemi.pulsesquared.history.RestHr.valid(days)[it.date] },
+                ?: io.github.excusemi.pulsesquared.history.RestHr.valid(days)[now.toLocalDate().toString()],
             // The day's low: the lowest of today's values that has a close neighbour (a lone dip is a sensor slip), else the watch's.
             hrMin = (io.github.excusemi.pulsesquared.history.HourlyHeart.steadyLowest(slots.filter { it.time.toLocalDate() == now.toLocalDate() && !it.time.isAfter(now) })?.bpm
                 ?: h?.heartRate?.minBpm ?: stored?.hrMin)?.takeIf { enoughToday },

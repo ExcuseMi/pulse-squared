@@ -20,13 +20,13 @@
         android:id="@+id/widget_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="noHideDescendants"
         android:orientation="vertical">
 
         <FrameLayout
             android:id="@+id/widget_top"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:importantForAccessibility="noHideDescendants">
 
             <ImageView
                 android:id="@+id/widget_mark"
@@ -82,6 +82,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:fontFamily="sans-serif"
+            android:importantForAccessibility="no"
             android:includeFontPadding="false"
             android:singleLine="true"
             android:visibility="gone" />

@@ -80,7 +80,7 @@ object AutoFaceRunner {
     private val lock = Mutex()
     /** The last skip reason logged (in memory: after a restart it is said once more). */
     @Volatile private var lastSkip: String? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("watch face"))
 
     /** The store of the watch with key [watch]: by default the one the running code works for, else the screens' watch. */
     fun store(context: Context, watch: String = io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context)) =

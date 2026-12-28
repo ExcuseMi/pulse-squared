@@ -45,7 +45,7 @@ class CompanionDeviceCoordinator @Inject constructor(
 ) {
     /** Where the coordinator's work runs; a test gives its own (virtual time). */
     @androidx.annotation.VisibleForTesting
-    internal var coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal var coordinatorScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("connections"))
 
     /** The wall clock of the redial and the connect windows; a test gives its own. */
     @Volatile internal var clock: () -> Long = System::currentTimeMillis

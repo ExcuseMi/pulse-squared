@@ -42,7 +42,7 @@ class BackgroundHealthSync @Inject constructor(
     private val api: GShockRepository,
     private val pluginHub: io.github.excusemi.pulsesquared.plugins.PluginHub,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("health reads"))
 
     // The last read and the failure back-off are each watch's own: another watch's failure never delays it.
     private val watches by lazy { AppStores.watchStore(context) }

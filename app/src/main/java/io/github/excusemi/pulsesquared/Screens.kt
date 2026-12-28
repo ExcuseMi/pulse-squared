@@ -68,6 +68,10 @@ sealed class Screens(val route: String) {
     data object FreeDays : Screens("FreeDays")
     /** Home screen widget: how to add it, what it shows and of which watch, from Settings. */
     data object HomeWidget : Screens("HomeWidget")
+    /** What one placed home screen widget shows, by its id. */
+    data object HomeWidgetChoice : Screens("HomeWidgetChoice/{id}") {
+        fun route(id: Int) = "HomeWidgetChoice/$id"
+    }
     data object NotificationSettings : Screens("NotificationSettings")
     /** Workouts on the watch: which ones, in what order; a tap opens one's settings ([WorkoutActivity]). */
     data object WorkoutSettings : Screens("WorkoutSettings")

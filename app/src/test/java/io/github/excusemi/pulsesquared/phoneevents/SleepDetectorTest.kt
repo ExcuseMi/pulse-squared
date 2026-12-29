@@ -101,7 +101,7 @@ class SleepDetectorTest {
         var hold: String? = "the wake-up alarm's awake check runs"
         val m = 60_000L
         val det = SleepDetector(asleepNow = { true }, lastStopMs = { null }, log = { lines += it }, wakeUpHold = { hold },
-            wakeUpGoesOn = { hold?.let { "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use" } }) { k, _ -> events += k }
+            wakeUpGoesOn = { hold?.let { "the wake-up alarm's awake check goes on until an answer, steps or PHONE FINDER on the watch" } }) { k, _ -> events += k }
         det.onReading(SleepReading(20, 100 * m), HeartRateNow(64, restingBpm = 58))
         det.onReading(SleepReading(10, 110 * m), HeartRateNow(95, restingBpm = 58))
         det.onReading(SleepReading(5, 120 * m), null)
@@ -132,7 +132,7 @@ class SleepDetectorTest {
     /** The night's segment ends asleep while the awake check runs: the record closes, its line says the check goes on. */
     @Test fun theNightsSegmentDuringTheAwakeCheckSaysTheCheckGoesOn() {
         val h = 3_600_000L
-        val goesOn = "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use"
+        val goesOn = "the wake-up alarm's awake check goes on until an answer, steps or PHONE FINDER on the watch"
         val logs = ArrayList<String>()
         val det = SleepDetector(asleepNow = { true }, lastStopMs = { null }, wakeUpHold = { "the wake-up alarm's awake check runs" },
             wakeUpGoesOn = { goesOn }) { _, f -> logs += f[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String }

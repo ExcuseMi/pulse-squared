@@ -41,7 +41,7 @@
  <string name="place_find">Adresse suchen</string>
  <string name="place_find_sub">Verschiebt die Mitte zu einer von Android ermittelten Adresse</string>
  <string name="place_looking">Standort wird ermittelt…</string>
- <string name="place_note">Der Ort bleibt auf diesem Telefon. Die Karte wird von OpenStreetMap geladen.</string>
+ <string name="place_note">Der Ort wird auf diesem Telefon gespeichert. Wählst du ihn für den Sonnenaufgang, erhält ihn auch die Uhr, auf etwa 1 km genau. Die Karte wird von OpenStreetMap geladen.</string>
  <string name="place_radius_m">%1$d m</string>
  <!-- A feature this version of the app does not have (sensing the build lacks). -->
  <string name="phoneev_not_in_build">In dieser Version nicht verfügbar</string>

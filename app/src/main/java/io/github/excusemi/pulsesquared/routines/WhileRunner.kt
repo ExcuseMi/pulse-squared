@@ -46,8 +46,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -57,7 +55,7 @@ import timber.log.Timber
  * watch connects; writes only what differs through the catalog (its checks, the queue that waits for the watch).
  */
 object WhileRunner {
-    private val lock = Mutex()
+    private val turns = SharedTurns()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("setting routines"))
     @Volatile private var timer: Job? = null
     /** What was said once per routine (a guard, a clash, a change by hand), so a check every minute says it once. */
@@ -169,14 +167,17 @@ object WhileRunner {
     /** Tests: nothing runs any more. */
     internal fun resetForTest() { scope.coroutineContext.cancelChildren(); facts = null; timer = null; said.clear() }
 
-    /** One check of every connected watch's routines. Safe to call often. */
+    /**
+     * One check of every connected watch's routines, started after this call. Safe to call often: those who ask while a
+     * check waits for its turn share it ([SharedTurns]).
+     */
     suspend fun check(context: Context): Unit = PerWatch.eachLive { address -> checkOne(context.applicationContext, address) }
 
     private fun once(key: String, value: String, line: String) {
         if (said.put(key, value) != value) AppLog.log(LogSource.App, line)
     }
 
-    private suspend fun checkOne(c: Context, address: String?): Unit = lock.withLock {
+    private suspend fun checkOne(c: Context, address: String?): Unit = turns.run(address.orEmpty()) {
         runCatching {
             val watch = (address?.let(WatchIds::of) ?: ScreenWatch.key()).ifBlank { return@runCatching }
             val st = store(c)
@@ -225,7 +226,7 @@ object WhileRunner {
                 val snap = if (face) io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.snapshot(c, watch) else snapshot(c, watch)
                 runOne(c, entry, watch, r, settings.map { it.id }.toSet(), snap)
             }
-        }.onFailure { Timber.w(it, "While routines: check failed") }
+        }.onFailure { Timber.w(it, "While routines: check failed") }.isSuccess
     }
 
     private fun placeGuard(c: Context, r: WhileRoutine): WhileGuard? {

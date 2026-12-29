@@ -116,7 +116,7 @@ object WakeSigns {
 
     /**
      * The phone's asleep ended (a SLEEP_STOPPED, also the Sleep API's night segment) is a sign only in the early window;
-     * the checks after the alarm wait for a direct sign (an answer, steps, a watch button, the phone in use).
+     * the checks after the alarm wait for a direct sign (an answer, steps, a watch button).
      */
     fun sleepStoppedIsSign(s: WakeState): Boolean = s is WakeState.Early
 

@@ -7,7 +7,7 @@ App content > Sensitive app permissions
 | Permission or API | Play rule | For this app |
 |---|---|---|
 | REQUEST_INSTALL_PACKAGES, UPDATE_PACKAGES_WITHOUT_USER_ACTION | Only for browsers, file managers, backup and the like; an app may not update itself outside Play ([policy](https://support.google.com/googleplay/android-developer/answer/12085295), [Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/9888379)) | Not allowed. Play build has no updater (as `foss`) |
-| ACCESS_BACKGROUND_LOCATION | Core feature only, in-app prominent disclosure, declaration form with a video ([policy](https://support.google.com/googleplay/android-developer/answer/9799150)) | Declare one feature: At home and areas. Texts below |
+| ACCESS_BACKGROUND_LOCATION | Core feature only, in-app prominent disclosure, declaration form with a video ([policy](https://support.google.com/googleplay/android-developer/answer/9799150)) | Main feature for the form: At home and areas. The app also uses it for the other features below, so name them too. Texts below |
 | SEND_SMS | Restricted to default SMS apps and listed exceptions, with a declaration form ([policy](https://support.google.com/googleplay/android-developer/answer/10208820)) | See "SMS" below. Proposal: drop it in the Play build |
 | READ_CALL_LOG | Restricted as SMS: default phone apps and listed exceptions, with a declaration form ([policy](https://support.google.com/googleplay/android-developer/answer/10208820)) | Only gives the number of a ringing call; the call history is never read. "Connected device companion apps" is the exception to ask for. Without it calls still show, by the phone app's notification. Proposal: drop it in the Play build |
 | READ_PHONE_STATE, READ_CONTACTS | Runtime permissions, optional, asked on the page of a routine on incoming calls | The phone rings; the name of the caller's number in the contacts. Both stay on the phone and the watch |
@@ -21,17 +21,22 @@ App content > Sensitive app permissions
 | JavaScript plugins from GitHub | No downloaded dex, JAR or .so; interpreted code "must not allow potential violations of Google Play policies" ([Device and Network Abuse](https://support.google.com/googleplay/android-developer/answer/9888379)) | Risk. Plugins are interpreted, sandboxed and off by default, but a reviewer may object to user-added repositories. Fallback: official repository only in the Play build |
 
 ## Background location
-Form answer (one feature):
+Form answer (main feature):
 > At home and areas: the user draws home or another area in the app and makes routines that run when the phone
 > arrives there or leaves, for example the watch's light and notification settings at home. Arriving and leaving
 > must be noticed while the app is closed and the phone is in a pocket, so the geofences need location in the
 > background. The feature is off by default. Location goes to no server for it and is not used for ads or
 > analytics; rounded to about 1 km it goes to the user's own watch at a time sync, for its sunrise and sunset.
 
+Also in the background, when allowed: the phone's GPS during a workout the watch starts, waypoints and messages with the
+location from a routine, where the watch was last seen, sunrise on the watch.
+
 In-app disclosure, shown before Android's permission prompt (Google asks for this wording):
-> Pulse Squared collects location data to enable At home and areas, so routines run when you arrive or leave, even
-> when the app is closed or not in use. Your location stays on this phone; rounded to
-> about 1 km it goes to your watch, for sunrise and sunset.
+> Pulse Squared collects location data to enable At home and areas, so routines run when you arrive or leave,
+> and for workout GPS, waypoints, messages with your location, sunrise on the watch and where the watch was last seen,
+> even when the app is closed or not in use. Android's place lookup gets a position to name it. A message with your
+> location goes to who you choose. Rounded to about 1 km, your location goes to your watch for sunrise and sunset, and to
+> Open-Meteo when tide, surf or wind is on.
 
 Video script (30 seconds or less, YouTube link, an Android phone):
 1. 0 to 5 s: open the app > Routines > At home and areas (the feature is off).

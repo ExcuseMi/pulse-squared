@@ -84,7 +84,9 @@ class FindPhoneRingIdTest {
         assertEquals(other, PhoneFinder.endedRing.value)
         until { handed.get() >= 0 }
         assertNotEquals(other, handed.get())
-        assertTrue("its own ring still plays", PhoneFinder.ringing.value && PhoneFinder.endedRing.value < handed.get())
+        // The id is handed before the sound starts.
+        until { PhoneFinder.ringing.value }
+        assertTrue("its own ring still plays", PhoneFinder.endedRing.value < handed.get())
         PhoneFinder.stop(context)
         assertEquals(handed.get(), PhoneFinder.endedRing.value)
         assertEquals(0, notRun.get())

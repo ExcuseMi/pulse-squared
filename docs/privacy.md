@@ -2,7 +2,7 @@
 
 Pulse Squared (`io.github.excusemi.pulsesquared`), an open-source Android app for Casio H5600 watches.
 Developer: ExcuseMi. Contact: [GitHub issues](https://github.com/ExcuseMi/pulse-squared/issues).
-Last changed: 2026-12-27.
+Last changed: 2026-12-29.
 
 ## In short
 - No account, no ads, no analytics, no crash reporting.
@@ -14,7 +14,7 @@ Last changed: 2026-12-27.
 | Data | Used for | Where |
 |---|---|---|
 | Health and fitness from the watch: steps, heart rate, blood oxygen, breathing, sleep, workouts; your watch profile | The app's screens, the watch's own calculations | Phone and watch |
-| Precise location | Phone GPS during a workout, Home and places (in the background, Home and places off by default) | Phone; a route is part of its workout |
+| Precise location | Phone GPS during a workout, Home and places (in the background, Home and places off by default), waypoints, where the watch was last seen, a message you set to carry your location | Phone; a route is part of its workout. Android's place lookup (below) gets the position of a waypoint, of where the watch was last seen and for `{near}`, to name it. A message with your location goes to the people and service you chose |
 | Approximate location (rounded to about 1 km) | Tide, surf and wind where you are | Sent to Open-Meteo, only when those are on |
 | Approximate location (rounded to about 1 km) | Sunrise and sunset on an H5600 family watch | Sent to the watch at a time sync, when the location permission is given. A sync you ask for may turn on GPS for up to a minute; an automatic one only on a phone set to GPS alone, at most once in 6 hours. The last position is kept on the phone, rounded, in no backup |
 | Phone notifications (app, title, text) | Showing them on the watch | Sent to the watch over Bluetooth; the text is not kept, recent sender names are kept on the phone for the filter |
@@ -31,8 +31,8 @@ Last changed: 2026-12-27.
 - OpenStreetMap: map tiles for a workout route or an area. The tiles asked for show roughly where the map is.
 - Time servers (time.cloudflare.com, time.google.com, pool.ntp.org): the time for the watch.
 - Google Play services (not in the foss build): location and activity recognition on the phone.
-- Android's place lookup (Geocoder; on most phones a Google service): a position or an address you type, for the
-  address of Home or an area, the town in `{near}` and where the watch was last seen.
+- Android's place lookup (Geocoder; on most phones a Google service): an address you type for
+  Home or an area; the exact position, for the town in `{near}`, the name of a waypoint and where the watch was last seen.
 
 Like any internet service, these see your IP address. Their own privacy policies apply.
 

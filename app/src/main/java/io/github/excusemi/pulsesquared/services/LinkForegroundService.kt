@@ -23,9 +23,16 @@ class LinkForegroundService : Service() {
             runCatching { ConnectionNotification.startPlain(this, text) }.onFailure { Timber.w(it, "Fallback foreground service: not even a plain start") }
             runCatching { androidx.core.app.ServiceCompat.stopForeground(this, androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE) }
             stopSelf()
+        } else if (stopAsked) {
+            // Asked to stop before this start came through: now it may.
+            stopSelf(startId)
         }
         // ntfy's instant subscriptions listen while the service holds the link.
         else {
+            // Again: the end of an instance stopped just before this start came after it.
+            running = true
+            shown = this
+            shownStartId = startId
             io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.serviceUp(this, HOLDER)
             io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.serviceUp(this, HOLDER)
         }
@@ -34,6 +41,7 @@ class LinkForegroundService : Service() {
 
     override fun onDestroy() {
         running = false
+        if (shown === this) shown = null
         io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.serviceDown(this, HOLDER)
         io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.serviceDown(this, HOLDER)
         super.onDestroy()
@@ -47,6 +55,12 @@ class LinkForegroundService : Service() {
         @Volatile var running = false
             private set
 
+        /** The service once it called startForeground, and the start it did so for. */
+        @Volatile private var shown: LinkForegroundService? = null
+        @Volatile private var shownStartId = 0
+        /** A stop waits for a start that has not reached startForeground yet. */
+        @Volatile private var stopAsked = false
+
         /** What a connected-device foreground service needs from Android 14: the Bluetooth connect permission. */
         fun allowed(context: Context): Boolean = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -58,20 +72,26 @@ class LinkForegroundService : Service() {
                 running = false
                 return
             }
+            stopAsked = false
             try {
                 ContextCompat.startForegroundService(context, Intent(context, LinkForegroundService::class.java).putExtra(EXTRA_TEXT, text))
                 running = true
             } catch (e: Exception) {
                 // Android 12+ refuses a start from the background without an exemption: the link is then unheld.
+                // One that runs already goes on, and must still be stoppable.
                 Timber.e(e, "Fallback foreground service refused")
-                running = false
+                running = shown != null
             }
         }
 
-        fun stop(context: Context) {
+        /**
+         * Ends it, on the main thread as its starts. Never between a start and its startForeground (Android ends the app
+         * for that): stopSelfResult does nothing while a newer start is under way, and that start then ends it.
+         */
+        fun stop() {
             if (!running) return
             running = false
-            context.stopService(Intent(context, LinkForegroundService::class.java))
+            stopAsked = shown?.stopSelfResult(shownStartId) != true
         }
     }
 }

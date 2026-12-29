@@ -480,7 +480,7 @@
  <string name="plugin_scan_denied">Die Kamera ist nicht erlaubt. Erlaube sie in den Telefoneinstellungen, um zu scannen.</string>
  <string name="plugin_row_menu">Mehr für %1$s</string>
  <string name="location_off_title">Standort ist aus</string>
- <string name="location_off_text">Android benötigt aktivierten Standort, um die Uhr über Bluetooth zu finden. Diese App verwendet deinen Standort nicht. Android verlangt es trotzdem.</string>
+ <string name="location_off_text">Bei ausgeschaltetem Standort findet die App deine Uhr vielleicht nicht über Bluetooth. Wenn du es erlaubst, nutzt die App deinen Standort auch selbst, zum Beispiel für deine Orte, Gezeiten, den Sonnenaufgang und GPS bei Workouts.</string>
  <string name="location_off_open">Einstellungen öffnen</string>
  <string name="picker_done">Fertig</string>
  <string name="data_full_password_gone">Nichts wurde gespeichert: Die App wurde geschlossen, während die Datei ausgewählt wurde. Starte das vollständige Backup erneut.</string>

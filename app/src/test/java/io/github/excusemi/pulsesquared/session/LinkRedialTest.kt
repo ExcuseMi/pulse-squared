@@ -265,4 +265,26 @@ class LinkRedialTest {
         launch { kotlinx.coroutines.delay(30_000L); poke.trySend(Unit) }
         assertTrue(LinkRedial.waitUntil(poke, cut, { due }, { testScheduler.currentTime }))
     }
+
+    @Test fun fromTheThirdTryOnATryIsOneAttemptUnlessTheWatchIsAskedForOrSeen() {
+        val now = 1_795_551_600_000L
+        val plan = LinkRedial.Plan(now)
+        fun ms(n: Int, alone: Boolean = false) = plan.Window(n, alone).run { ms().also { attempt() } }
+        val full = LinkRedial.WINDOW_MS; val one = LinkRedial.ONE_ATTEMPT_MS
+        assertEquals(listOf(full, full, one, one), (0..3).map { ms(it) })
+        assertEquals("nothing else brings it back", full, ms(7, alone = true))
+        plan.ask()
+        assertEquals("the ask, once", listOf(full, one), List(2) { ms(7) })
+        // The event after the app's own re-arm is no sighting: the next try is not longer for it (a try that runs is
+        // joined by its connect: RedialWindowTest).
+        plan.rearmed(now)
+        plan.presenceAppeared(now + 1_000)
+        assertEquals(one, ms(7))
+        plan.presenceAppeared(now + LinkRedial.REARM_ECHO_MS + 1_000)
+        assertEquals(full, ms(7))
+        // Tries that could not dial are none of the first two.
+        val held = LinkRedial.Plan(now)
+        held.notDialled(); held.notDialled()
+        assertEquals(listOf(full, full, one), (2..4).map { held.Window(it, false).ms() })
+    }
 }

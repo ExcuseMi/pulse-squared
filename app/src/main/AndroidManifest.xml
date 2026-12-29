@@ -8,7 +8,8 @@
 
     <!-- Location Permissions -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Precise and background location: only for the geofences of Phone events > At home and areas (off by default). -->
+    <!-- Precise and background location: Home and places (off by default), the phone's GPS in a workout, waypoints,
+         messages with the location, where the watch was last seen, the watch's sunrise. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Phone events > Driving and Sleep (off by default), the wake-up's step check. Play services' own permission for

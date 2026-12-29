@@ -44,7 +44,7 @@ class GShockCompanionDeviceService : CompanionDeviceService() {
 
     override fun onDestroy() {
         scope.cancel()
-        LinkKeeper.companionBound = false
+        LinkKeeper.onCompanionGone(applicationContext)
         pluginHub.backgroundStopped()
         io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.serviceDown(this, "companion-service")
         io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.serviceDown(this, "companion-service")
@@ -129,6 +129,12 @@ class GShockCompanionDeviceService : CompanionDeviceService() {
             Timber.i("Ignoring $type of $sanitized: not a supported watch")
             return
         }
+        if (type == "DeviceAppeared") {
+            // Android bound this service for the watch: presence works for it. Before the gate: a scan that saw the
+            // watch first only makes the event a duplicate, not the holder.
+            io.github.excusemi.pulsesquared.session.LinkHolders.record(sanitized, io.github.excusemi.pulsesquared.session.CompanionPresence.Available)
+            LinkKeeper.onCompanionPresent(this, sanitized)
+        }
         // CDM source: deduplicated by the shared cross-source gate, with CDM priority.
         if (!CompanionDeviceEventGate.recordCdmEvent(sanitized, type)) return
 
@@ -136,12 +142,7 @@ class GShockCompanionDeviceService : CompanionDeviceService() {
         // In the App log too: a link that stays down can then be told apart (the watch went away, or presence went quiet).
         if (type == "DeviceDisappeared") PresenceDropLog.main.disappeared(sanitized, logMessage)
 
-        if (type == "DeviceAppeared") {
-            PresenceDropLog.main.appeared(sanitized)
-            // Android bound this service for the watch: presence works for it.
-            io.github.excusemi.pulsesquared.session.LinkHolders.record(sanitized, io.github.excusemi.pulsesquared.session.CompanionPresence.Available)
-            LinkKeeper.onCompanionPresent(this)
-        }
+        if (type == "DeviceAppeared") PresenceDropLog.main.appeared(sanitized)
         ProgressEvents.onNext(type, sanitized)
     }
 }

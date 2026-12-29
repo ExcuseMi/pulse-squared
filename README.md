@@ -81,8 +81,8 @@ the old one (Android 12 or newer), the passwords, tokens and calendar links go a
 - OpenStreetMap: map tiles for workout routes and place maps.
 - Time servers (time.cloudflare.com, time.google.com, pool.ntp.org, or a time server you enter): the watch's time.
 - Google Play services: location and activity for phone events (not in the foss APK).
-- Android's place lookup (Geocoder, on most phones a Google service): an address you type for Home or an area, the
-  town for `{near}` and where the watch was last seen.
+- Android's place lookup (Geocoder, on most phones a Google service): an address you type for Home or an area; the
+  exact position, for the town in `{near}`, the name of a waypoint and where the watch was last seen.
 - Only what you set up yourself: Home Assistant, MQTT, ntfy, Telegram, Nextcloud Talk, TRMNL, email, web links,
   calendar links, plugins.
 
@@ -92,8 +92,9 @@ Permissions:
 - Phone, call log and contacts: only when you allow them on the page of a routine on incoming calls, to show a ringing
   call on the watch with the number or the contact's name. Used for that only, never in a log.
 - Location: on Android 11 and older also to find the watch over Bluetooth; tide and surf where you are, sunrise and sunset, where the watch was last seen. Precise and "all the
-  time" are needed only for the phone's GPS during a workout (the watch can start one while the app is closed) and
-  for Home and places (off by default).
+  time" are for the phone's GPS during a workout (the watch can start one while the app is closed), Home and places
+  (off by default), a waypoint or a message with your location, and with the app closed also for
+  sunrise and where the watch was last seen.
 - Physical activity: driving and sleep detection (off by default), steps for the wake-up alarm's proof.
 - Calendar: only when you share a calendar.
 - SMS: only when a routine sends a message by SMS.

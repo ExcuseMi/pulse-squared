@@ -40,7 +40,7 @@ class LinkHolderTest {
         ConnectionNotificationSetting.resetForTest(on = false)
     }
 
-    @After fun tearDown() = LinkForegroundService.stop(app)
+    @After fun tearDown() = LinkForegroundService.stop()
 
     private fun service() = Robolectric.buildService(LinkForegroundService::class.java).create().get()
 
@@ -60,7 +60,7 @@ class LinkHolderTest {
 
     @Test fun offWithPresenceStartsNoForegroundService() {
         val s = service()
-        assertFalse(LinkKeeper.onCompanionPresent(s))
+        assertFalse(LinkKeeper.onCompanionPresent(s, watch))
         assertNull("no foreground notification", shadowOf(s).lastForegroundNotification)
         // A watch with presence that connects gets no fallback service either.
         LinkHolders.record(watch, CompanionPresence.Available)
@@ -71,7 +71,7 @@ class LinkHolderTest {
     @Test fun onWithPresenceStartsTheForegroundServiceOnTheQuietChannel() {
         ConnectionNotificationSetting.resetForTest(on = true)
         val s = service()
-        assertTrue(LinkKeeper.onCompanionPresent(s))
+        assertTrue(LinkKeeper.onCompanionPresent(s, watch))
         assertEquals(ConnectionNotification.CHANNEL_ID, shadowOf(s).lastForegroundNotification!!.channelId)
     }
 

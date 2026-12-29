@@ -27,6 +27,8 @@ object LinkKeeper {
     /** Addresses the last presence event reported gone. */
     private val gone = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val connectedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Watches the fallback service was started for that the companion service has not reported present since. */
+    private val fallbackFor = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     @Volatile var clock: () -> Long = System::currentTimeMillis
 
     private var subscription: AutoCloseable? = null
@@ -85,17 +87,58 @@ object LinkKeeper {
     private fun nameOf(context: Context, address: String) =
         runCatching { LocalDataStorage.getDeviceName(context, address) }.getOrNull()?.takeIf { it.isNotBlank() }
 
-    /** The bound companion service: a foreground service only when the setting asks for it; true when started. */
-    fun onCompanionPresent(service: Service): Boolean {
+    /**
+     * The bound companion service reports [address] present: a foreground service only when the setting asks for it;
+     * true when started. Else the companion service takes over from a fallback started before presence was known.
+     */
+    fun onCompanionPresent(service: Service, address: String): Boolean {
         ConnectionNotificationSetting.ensureLoaded(service)
+        fallbackFor -= address.uppercase()
         val on = ConnectionNotificationSetting.on.value
         return when (LinkHolders.holder(on, CompanionPresence.Available)) {
-            LinkHolder.FOREGROUND_SERVICE -> ConnectionNotification.startOn(service, ConnectionNotification.text(service, null, connected = false))
+            LinkHolder.FOREGROUND_SERVICE -> {
+                val up = connectedAt.keys.firstOrNull()
+                ConnectionNotification.startOn(service, ConnectionNotification.text(service, up?.let { nameOf(service, it) }, up != null))
+            }
             LinkHolder.COMPANION_BINDING -> {
                 AppLog.log(LogSource.App, "Watch present: the companion service holds the link, no foreground service (connection notification off)")
+                endFallback()
                 false
             }
         }
+    }
+
+    /**
+     * Ends the fallback service when nothing needs it. It stays while a watch it was started for, up or kept, was not
+     * reported present by the companion service since, and while any link is up that the bound companion service does
+     * not hold by itself (not bound, or the connection notification is on).
+     */
+    private fun endFallback() {
+        if (!LinkForegroundService.running || fallbackFor.any { connectedAt.containsKey(it) || KeepConnected.holds(it) }) return
+        if (connectedAt.isNotEmpty() && (!companionBound || ConnectionNotificationSetting.on.value)) return
+        AppLog.log(LogSource.App, "Link holder: the fallback foreground service ends, ${if (companionBound) "the companion service holds the link" else "no watch needs it"}")
+        LinkForegroundService.stop()
+    }
+
+    /**
+     * Android ended the companion service. It looks at presence only: a watch still linked (another one went away) is
+     * held by the fallback service from here on, until the companion service reports it again.
+     */
+    fun onCompanionGone(context: Context) {
+        companionBound = false
+        val up = connectedAt.keys.toList().ifEmpty { return }
+        fallbackFor += up
+        if (LinkForegroundService.running) return
+        LinkForegroundService.start(context, ConnectionNotification.text(context, nameOf(context, up.first()), connected = true))
+        AppLog.log(LogSource.App, "Link holder: the companion service ended with a link up, the fallback foreground service ${if (LinkForegroundService.running) "takes over" else "was refused"}")
+    }
+
+    /** The watch [address] was removed: the fallback no longer waits for it. A link still up ends it with its drop. */
+    fun onRemoved(address: String) {
+        val a = address.uppercase()
+        if (connectedAt.containsKey(a)) return
+        fallbackFor -= a
+        endFallback()
     }
 
     /** The setting changed while the companion service is bound: start or end its foreground state. */
@@ -106,6 +149,7 @@ object LinkKeeper {
             ConnectionNotification.startOn(service, ConnectionNotification.text(service, connected?.let { nameOf(service, it) }, connected != null))
         } else {
             service.stopForeground(true)
+            endFallback()
         }
     }
 
@@ -125,6 +169,7 @@ object LinkKeeper {
         ConnectionNotificationSetting.ensureLoaded(context)
         val presence = LinkHolders.presenceOf(a)
         if (presence is CompanionPresence.Unavailable) {
+            fallbackFor += a
             LinkForegroundService.start(context, ConnectionNotification.text(context, name, connected = true))
         } else {
             ConnectionNotification.update(context, ConnectionNotification.text(context, name, connected = true))
@@ -154,12 +199,13 @@ object LinkKeeper {
             AppLog.log(LogSource.App, "Link holder: stays for ${nameOf(context, other) ?: other} ($other), still connected")
             // A visit's link-up named the visitor: the notification names the kept watch again.
             ConnectionNotification.update(context, ConnectionNotification.text(context, nameOf(context, other), connected = true))
+            endFallback()
             return
         }
         if (KeepConnected.holds(a)) {
             ConnectionNotification.update(context, ConnectionNotification.text(context, name, connected = false))
         } else {
-            LinkForegroundService.stop(context)
+            LinkForegroundService.stop()
         }
     }
 
@@ -217,6 +263,7 @@ object LinkKeeper {
         present.clear()
         gone.clear()
         connectedAt.clear()
+        fallbackFor.clear()
         processStartMs = 0L
         intendedAtMs = 0L
         intendedOf.clear()

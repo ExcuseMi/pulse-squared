@@ -15,7 +15,12 @@ import kotlinx.coroutines.selects.onTimeout
  *
  * A watch seen in the last [RECENT_MS] (its link dropped or its presence came back since) is tried at least every
  * [RECENT_CAP_MS], away or not, unless the phone saves battery: on 12-19 a watch on its charger was reported away, the
- * away back-off set the next try an hour later (try 4) and it was down 93 min. A try is short ([WINDOW_MS]).
+ * away back-off set the next try an hour later (try 4) and it was down 93 min.
+ *
+ * A try dials for [WINDOW_MS], time for two attempts of 20 s, at the first [FULL_TRIES] tries: there the second attempt
+ * brought back about half of the watches that came back. Of the tries after them nearly none succeeds and none did by
+ * its second attempt, so they make one ([ONE_ATTEMPT_MS]), unless something asks for the watch or
+ * nothing else can bring it back ([Plan.Window]).
  */
 object LinkRedial {
     val GAPS_MIN = listOf(1L, 2L, 5L, 5L, 10L)
@@ -25,6 +30,9 @@ object LinkRedial {
     const val AWAY_MS = 30 * 60_000L
     const val AWAY_MAX_MS = 4 * 60 * 60_000L
     const val WINDOW_MS = 30_000L
+    /** The window of a later try: the time one attempt takes to give up, so no second one starts. */
+    const val ONE_ATTEMPT_MS = 20_000L
+    const val FULL_TRIES = 2
     const val RECENT_MS = 3 * 60 * 60_000L
     const val RECENT_CAP_MS = 10 * 60_000L
 
@@ -85,6 +93,40 @@ object LinkRedial {
             return wait
         }
 
+        /** The asks for the watch so far ([ask]), and how many of them an attempt started after. */
+        private val asks = java.util.concurrent.atomic.AtomicInteger()
+        @Volatile private var served = 0
+
+        /** The tries that made no attempt ([notDialled]). */
+        @Volatile private var idle = 0
+
+        /**
+         * The person or the app asked for the watch, the redial starts in a new process, or the watch was seen: the try
+         * running now has the full window. An ask no attempt started after (it came between two tries, or in the last
+         * attempt of one) counts for the next try, once.
+         */
+        fun ask() { asks.incrementAndGet() }
+
+        /** The try that just started could not dial (Bluetooth off, the watch list, an update): it is none of the [FULL_TRIES]. */
+        fun notDialled() { idle++ }
+
+        /**
+         * One try that dials, its index [tryIndex]; [alone]: nothing but a try brings the watch back (no companion
+         * presence, no scan), so it always has the full window.
+         */
+        inner class Window(tryIndex: Int, alone: Boolean) {
+            @Volatile private var full = alone || tryIndex - idle < FULL_TRIES
+
+            /** How long it dials; read again before each attempt, an ask may come during it. */
+            fun ms(): Long {
+                if (asks.get() != served) full = true
+                return if (full) WINDOW_MS else ONE_ATTEMPT_MS
+            }
+
+            /** An attempt starts now: it serves the asks until here. */
+            fun attempt() { served = asks.get() }
+        }
+
         /** A try starts: its index (0 is the first). */
         fun tried(): Int = n++
 
@@ -109,14 +151,16 @@ object LinkRedial {
         /**
          * Companion presence reported the watch at [now]: seen, the back-off starts over, and a wait running now ends
          * at most [RECENT_CAP_MS] from now ([dueAt]; the event's own connect is the try at once). An event within
-         * [REARM_ECHO_MS] after the app's own re-arm is its echo: nothing changes (a watch that is really gone would
-         * otherwise be tried every 10 min forever). True: the wait running now was brought closer.
+         * [REARM_ECHO_MS] after the app's own re-arm is its echo: nothing changes here (a watch that is really gone would
+         * otherwise be tried every 10 min forever); its connect still joins the try that is running, which then has the
+         * full window, that one try only. True: the wait running now was brought closer.
          */
         fun presenceAppeared(now: Long): Boolean {
             if (now - rearmedAt in 0..REARM_ECHO_MS) return false
             seenAt = maxOf(seenAt, now)
             awayStreak = 0
             streakBefore = 0
+            ask()
             val cut = now + RECENT_CAP_MS
             if (dueAt <= cut) return false
             dueAt = cut

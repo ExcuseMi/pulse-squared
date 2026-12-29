@@ -49,7 +49,7 @@ class WakeSleepTest {
         assertNull(WakeSleep.goesOn(WakeState.Idle))
         assertNull("in the window the phone's awake is a sign", WakeSleep.goesOn(WakeState.Early(alarm)))
         val check = WakeState.AwakeCheck(alarm, at, at.plusSeconds(3600), at)
-        assertEquals("the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use", WakeSleep.goesOn(check))
+        assertEquals("the wake-up alarm's awake check goes on until an answer, steps or PHONE FINDER on the watch", WakeSleep.goesOn(check))
         assertNotNull(WakeSleep.holds(check))
         listOf(WakeState.Asking(alarm, at), WakeState.Buzzing(alarm, at, true), WakeState.Ringing(alarm, at, WakeUpProof.Sum(1, 1), 0), WakeState.Snoozed(alarm, at, 0),
             WakeState.Checking(alarm, at, at)).forEach { assertNotNull(it.toString(), WakeSleep.goesOn(it)) }

@@ -474,7 +474,7 @@
     <string name="plugin_scan_denied">De camera is niet toegestaan. Sta hem toe in de instellingen van de telefoon om te scannen.</string>
     <string name="plugin_row_menu">Meer voor %1$s</string>
     <string name="location_off_title">Locatie staat uit</string>
-    <string name="location_off_text">Android heeft Locatie nodig om het horloge via Bluetooth te vinden. Deze app gebruikt je locatie niet. Android vraagt erom.</string>
+    <string name="location_off_text">Als Locatie uitstaat, vindt de app je horloge misschien niet via Bluetooth. Als je het toestaat, gebruikt de app je locatie ook zelf, bijvoorbeeld voor je plaatsen, getijden, zonsopkomst en gps tijdens trainingen.</string>
     <string name="location_off_open">Instellingen openen</string>
     <string name="picker_done">Klaar</string>
     <string name="data_full_password_gone">Er is niets bewaard: de app werd gesloten terwijl je het bestand koos. Begin de volledige back-up opnieuw.</string>

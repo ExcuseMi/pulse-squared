@@ -225,7 +225,7 @@ object WakeSleep {
         is WakeState.Asking -> "the wake-up alarm waits for an answer"
         is WakeState.Buzzing, is WakeState.Ringing, is WakeState.Snoozed -> "the wake-up alarm goes on until it is stopped"
         is WakeState.Checking -> "the check after the wake-up alarm goes on"
-        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use"
+        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps or PHONE FINDER on the watch"
     }
 
     /** What proved the person awake in the step from [old] to [new] by [event]; null: nothing did. */

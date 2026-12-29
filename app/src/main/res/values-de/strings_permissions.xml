@@ -31,7 +31,7 @@
  <string name="perm_location">Standort</string>
  <string name="perm_location_why">Orte, Sonnenuntergang, Gezeiten und wo die Uhr zuletzt war. Die Uhr erhält ihn auf etwa 1 km genau für den Sonnenaufgang.</string>
  <string name="perm_background_location">Standortzugriff immer erlauben</string>
- <string name="perm_background_location_why">Erkennt das Ankommen zu Hause und an deinen Orten, während die App geschlossen ist. Ohne dies starten diese Routinen nicht.</string>
+ <string name="perm_background_location_why">Ohne dies starten Routinen für Zuhause und Orte nicht bei geschlossener App. Auch für Workout-GPS, Nachrichten und Wegpunkte.</string>
  <string name="perm_battery">Akku: uneingeschränkt</string>
  <string name="perm_battery_why">Hält GPS-Workouts und die Uhrverbindung bei ausgeschaltetem Bildschirm am Laufen. Sonst kann Android sie pausieren.</string>
  <string name="perm_health_connect">Zugriff auf Health Connect</string>

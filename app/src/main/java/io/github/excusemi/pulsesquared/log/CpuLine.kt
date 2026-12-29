@@ -35,12 +35,14 @@ object CpuLine {
 
     /**
      * The counters at one moment: the clock with the phone's sleep in it, the process's time with its ended threads'.
+     * [awakeMs]: the clock that stands still while the phone sleeps, read together with [atMs] (null: not known).
      * [settings]: the settings writes by what they are about ([io.github.excusemi.pulsesquared.utils.SettingLabels]);
      * [parts]: the time of the parts of the app that are counted ([WorkTime]), the same time as the threads' once more.
      */
     data class Sample(
         val atMs: Long, val processMs: Long, val tasks: List<Task>, val historyWrites: Int = 0, val settingWrites: Int = 0,
         val settings: Map<String, Int> = emptyMap(), val parts: Map<String, Long> = emptyMap(),
+        val awakeMs: Long? = null,
     )
 
     /**
@@ -99,10 +101,14 @@ object CpuLine {
             .sortedWith(compareBy({ -it.value }, { it.key })).joinToString(", ") { "${it.key} ${seconds(it.value)}" }
         val parts = named.map { "${it.key} ${seconds(it.value)}" } +
             listOfNotNull(rest.takeIf { it >= SHOWN_MS }?.let { "$OTHER ${seconds(it)}" }, ended.takeIf { it >= SHOWN_MS }?.let { "ended threads ${seconds(it)}" + if (kinds.isEmpty()) "" else " ($kinds)" })
+        val awake = if (now.awakeMs == null || before.awakeMs == null) "" else {
+            val period = (now.atMs - before.atMs).coerceAtLeast(0)
+            String.format(Locale.ROOT, "; phone awake %.1f of %.1f min", (now.awakeMs - before.awakeMs).coerceIn(0, period) / 60_000.0, period / 60_000.0)
+        }
         return "Processor time: ${seconds(total)} in the last ${(now.atMs - before.atMs) / 60_000} min" +
             (if (parts.isEmpty()) "" else parts.joinToString(", ", prefix = " (", postfix = ")")) +
             "; event history written ${now.historyWrites - before.historyWrites} times, settings ${now.settingWrites - before.settingWrites} times" +
-            (if (written.isEmpty()) "" else " ($written)") + if (work.isEmpty()) "" else "; coroutine work by part: $work"
+            (if (written.isEmpty()) "" else " ($written)") + (if (work.isEmpty()) "" else "; coroutine work by part: $work") + awake
     }
 
     private const val TOP_ENDED = 3
@@ -125,24 +131,27 @@ object CpuLine {
     private val seen = HashMap<Pair<Int, Long>, Task>()
     @Volatile private var before: Sample? = null
     @Volatile private var startedAt = 0L
+    /** The clock without the phone's sleep at [startedAt]. */
+    @Volatile private var startedAwake: Long? = null
 
-    /** The app started at [processStart] (elapsed real time): the first line counts from there. */
-    fun start(processStart: Long) {
+    /** The app started at [processStart] (elapsed real time; [awake]: without the phone's sleep): the first line counts from there. */
+    fun start(processStart: Long, awake: Long? = null) {
         startedAt = processStart.coerceAtLeast(1)
+        startedAwake = awake
         before = null
         last.set(startedAt)
     }
 
     /** A log line was written: this one follows when it is due, off the caller's thread. */
-    fun tick(now: Long = android.os.SystemClock.elapsedRealtime()) {
+    fun tick(now: Long = android.os.SystemClock.elapsedRealtime(), awake: Long = android.os.SystemClock.uptimeMillis()) {
         val l = last.get()
         if (l == 0L) return
         if (!due(now, l, first = l == startedAt)) return look(now)
         if (!last.compareAndSet(l, now)) return
         scope.launch {
             runCatching {
-                val sample = sample(now)
-                val from = before ?: Sample(startedAt, 0, emptyList())
+                val sample = sample(now, awake)
+                val from = before ?: Sample(startedAt, 0, emptyList(), awakeMs = startedAwake)
                 before = sample
                 val ended = synchronized(seen) { seen.values.toList().also { seen.clear() } }
                 AppLog.log(LogSource.App, line(from, sample, android.os.Process.myPid(), ended))
@@ -160,8 +169,8 @@ object CpuLine {
         }
     }
 
-    private fun sample(now: Long) =
-        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.edits.get(), HashMap(LocalDataStorage.editsOf), WorkTime.all())
+    private fun sample(now: Long, awake: Long) =
+        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.edits.get(), HashMap(LocalDataStorage.editsOf), WorkTime.all(), awake)
 
     private fun tasks(): List<Task> {
         val tickMs = 1000 / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK).coerceIn(1, 1000)

@@ -482,7 +482,7 @@
     <string name="plugin_scan_denied">The camera is not allowed. Allow it in the phone\'s settings to scan.</string>
     <string name="plugin_row_menu">More for %1$s</string>
     <string name="location_off_title">Location is off</string>
-    <string name="location_off_text">Android needs Location turned on to find the watch over Bluetooth. This app does not use your location. Android asks for it.</string>
+    <string name="location_off_text">With Location off, the app may not find your watch over Bluetooth. When you allow it, the app also uses your location, for example for your places, tides, sunrise and GPS during workouts.</string>
     <string name="location_off_open">Open settings</string>
     <string name="picker_done">Done</string>
     <string name="data_full_password_gone">Nothing was saved: the app was closed while the file was picked. Start the full backup again.</string>

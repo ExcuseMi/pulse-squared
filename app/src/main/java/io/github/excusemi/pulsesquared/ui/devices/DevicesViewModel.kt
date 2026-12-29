@@ -766,6 +766,7 @@ constructor(
                 }
 
                 KeepConnected.forget(context, address)
+                io.github.excusemi.pulsesquared.session.LinkKeeper.onRemoved(address)
                 io.github.excusemi.pulsesquared.services.ConnectFromWatchNotice.linkUp(context, address, automatic = true)
                 io.github.excusemi.pulsesquared.session.WatchRoles.forget(context, address)
                 LocalDataStorage.deleteAsync(context, KEY_ALIAS + address.uppercase())

@@ -41,7 +41,7 @@
     <string name="place_find">Adres zoeken</string>
     <string name="place_find_sub">Zet het midden op een adres dat Android opzoekt</string>
     <string name="place_looking">Positie opzoeken…</string>
-    <string name="place_note">De plaats blijft op deze telefoon. De kaart laadt van OpenStreetMap.</string>
+    <string name="place_note">De plaats wordt op deze telefoon bewaard. Kies je ze voor zonsopkomst, dan krijgt het horloge ze ook, op ongeveer 1 km na. De kaart laadt van OpenStreetMap.</string>
     <string name="place_radius_m">%1$d m</string>
     <string name="phoneev_not_in_build">Niet in deze versie</string>
     <string name="phoneev_driving_sub_auto">Android Auto: rijden</string>

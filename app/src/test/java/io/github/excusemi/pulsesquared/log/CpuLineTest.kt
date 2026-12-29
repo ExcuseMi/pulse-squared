@@ -107,4 +107,14 @@ class CpuLineTest {
         assertEquals("Processor time: 0.0 s in the last 60 min; event history written 0 times, settings 0 times" +
             "; coroutine work by part: health reads 7.0 s, plugins 1.5 s", CpuLine.line(before, now, 1))
     }
+
+    @Test fun howLongThePhoneWasAwakeComesLast() {
+        val before = Sample(10 * min, 0, emptyList(), awakeMs = 7 * min)
+        val now = Sample(70 * min, 0, emptyList(), parts = mapOf("plugins" to 1_500), awakeMs = 12 * min + 30_000)
+        val line = CpuLine.line(before, now, 1)
+        assertTrue(line, line.endsWith("; coroutine work by part: plugins 1.5 s; phone awake 5.5 of 60.0 min"))
+        // Never more than the period, and nothing when a clock is not known.
+        assertTrue(CpuLine.line(before, now.copy(awakeMs = 90 * min), 1).endsWith("; phone awake 60.0 of 60.0 min"))
+        assertFalse("awake" in CpuLine.line(before.copy(awakeMs = null), now, 1))
+    }
 }

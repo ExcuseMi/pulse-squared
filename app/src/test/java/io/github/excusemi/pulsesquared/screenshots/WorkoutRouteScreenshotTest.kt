@@ -82,8 +82,7 @@ class WorkoutRouteScreenshotTest : ScreenshotTest() {
     @Test fun withRouteLight() = snap("workout_route", false, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo().assertIsDisplayed() }, content = demoPage)
     @Test fun withRouteDark() = snap("workout_route", true, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = demoPage)
 
-    @Test fun walkLight() = snap("workout_route_walk", false, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = page(true, walk))
-    @Test fun walkDark() = snap("workout_route_walk", true, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = page(true, walk))
+    @Test fun walkLightAndDark() = snapBoth("workout_route_walk", before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = page(true, walk))
 
     private fun shopPage(full: Boolean) = @androidx.compose.runtime.Composable {
         val shop = WorkoutRoute.of(shopTrip)!!.points.first { it.untilMs != null }
@@ -99,8 +98,7 @@ class WorkoutRouteScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.plugin.workoutroutes.R.string.wr_route_no_gps)).assertDoesNotExist()
     }, content = shopPage(false))
     @Test fun outAndBackDark() = snap("workout_route_shop", true, before = { composeRule.onNodeWithTag(ROUTE_MAP_TAG).performScrollTo() }, content = shopPage(false))
-    @Test fun fullScreenLight() = snap("workout_route_full", false, content = shopPage(true))
-    @Test fun fullScreenDark() = snap("workout_route_full", true, content = shopPage(true))
+    @Test fun fullScreen() = snapBoth("workout_route_full", content = shopPage(true))
 
     @Test fun withoutRouteNoMapCard() = snap("workout_no_route", false, before = {
         composeRule.onNodeWithTag(ROUTE_MAP_TAG).assertDoesNotExist()

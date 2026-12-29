@@ -84,12 +84,6 @@ object LcdFont {
         'I' to Glyph(4, 9, "/2Zmb/"),
         'M' to Glyph(10, 9, "4fz97zPM8zwPA8D"),
         'W' to Glyph(10, 9, "zPM8zzPM8zzP/3O"),
-        // Drawn in the same style for the weekdays in Spanish, French and Italian.
-        'L' to Glyph(8, 9, "wMDAwMDAwP//"),
-        'J' to Glyph(8, 9, "AwMDAwMDw/9+"),
-        'V' to Glyph(8, 9, "w8PDw2ZmPDwY"),
-        'B' to Glyph(8, 9, "/v/Dw/7Dw//+"),
-        'G' to Glyph(8, 9, "f//AwM/Dw/9+"),
     )
     val RISE = Mark(10, 1, Glyph(7, 11, "fd8cm73xybv98"))
     val SET = Mark(74, 1, Glyph(7, 11, "ff7snH3uycfd8"))

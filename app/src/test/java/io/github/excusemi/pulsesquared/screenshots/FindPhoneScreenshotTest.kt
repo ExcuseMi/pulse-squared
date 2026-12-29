@@ -16,8 +16,7 @@ class FindPhoneScreenshotTest : ScreenshotTest() {
     private var stops = 0
     private val screen = @Composable { FindPhoneContent("Find Phone", "When found, lift the phone to stop the ringing.", onStop = { stops++ }) }
 
-    @Test fun light() = snap("find_phone", false, content = screen)
-    @Test fun dark() = snap("find_phone", true, content = screen)
+    @Test fun lightAndDark() = snapBoth("find_phone", content = screen)
 
     @Test fun stopIsATap() {
         composeRule.setContent { screen() }
@@ -35,8 +34,7 @@ class FindPhoneScreenshotTest : ScreenshotTest() {
         FindPhoneContent("Find Phone", "When found, lift the phone to stop the ringing.", stopped = true, onBack = { backs++ })
     }
 
-    @Test fun stoppedLight() = snap("find_phone_stopped", false, content = stoppedScreen)
-    @Test fun stoppedDark() = snap("find_phone_stopped", true, content = stoppedScreen)
+    @Test fun stopped() = snapBoth("find_phone_stopped", content = stoppedScreen)
 
     @Test fun stoppedSaysSoAndBackIsATap() {
         composeRule.setContent { stoppedScreen() }

@@ -101,13 +101,20 @@ abstract class HistoryDao {
     /** Per day, the lowest, highest and mean trusted heart rate of its stored samples ([HourlyHeart.DAY_QUERY]). */
     @Query(HourlyHeart.DAY_QUERY) abstract fun hrDayRanges(): Flow<List<HrDayRange>>
 
+    /** The highest trusted heart rate of each day from [from] to [to] ([HrDayPeak.QUERY]). */
+    @Query(HrDayPeak.QUERY) abstract fun hrDayPeaks(from: String, to: String): List<HrDayPeak>
+    /** The blood oxygen readings of the days [from] to [to] (ISO dates, both included). */
+    @Query("SELECT * FROM spo2 WHERE date >= :from AND date <= :to ORDER BY time") abstract fun spo2Between(from: String, to: String): List<Spo2Row>
+
     @Query("SELECT * FROM day ORDER BY date") abstract fun allDays(): List<DayRow>
     @Query("SELECT * FROM hour ORDER BY date, hour") abstract fun allHours(): List<HourRow>
     @Query("SELECT * FROM night ORDER BY date") abstract fun allNights(): List<NightRow>
+    @Query("SELECT * FROM night WHERE date >= :from ORDER BY date") abstract fun nightsFrom(from: String): List<NightRow>
 
     @Query("SELECT * FROM day ORDER BY date") abstract fun watchDays(): Flow<List<DayRow>>
     @Query("SELECT * FROM night ORDER BY date") abstract fun watchNights(): Flow<List<NightRow>>
     @Query("SELECT * FROM hour WHERE date = :date ORDER BY hour") abstract fun hoursOf(date: String): List<HourRow>
+    @Query("SELECT * FROM hour WHERE date >= :from AND date <= :to ORDER BY date, hour") abstract fun hoursBetween(from: String, to: String): List<HourRow>
     @Query("SELECT * FROM hour WHERE date >= :from ORDER BY date, hour") abstract fun watchHoursFrom(from: String): Flow<List<HourRow>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putWorkout(row: WorkoutRow)
@@ -135,6 +142,7 @@ abstract class HistoryDao {
     }
 
     @Query("SELECT * FROM workout ORDER BY startMs DESC") abstract fun allWorkouts(): List<WorkoutRow>
+    @Query("SELECT * FROM workout WHERE startMs >= :fromMs ORDER BY startMs DESC") abstract fun workoutsFrom(fromMs: Long): List<WorkoutRow>
     @Query("SELECT * FROM workout ORDER BY startMs DESC LIMIT 1") abstract fun newestWorkout(): WorkoutRow?
     @Query("SELECT * FROM workout ORDER BY startMs DESC") abstract fun watchWorkouts(): Flow<List<WorkoutRow>>
     @Query("SELECT * FROM workout_lap ORDER BY startMs, sport, idx") abstract fun allLaps(): List<WorkoutLapRow>

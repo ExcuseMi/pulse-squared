@@ -4,6 +4,7 @@ package io.github.excusemi.pulsesquared.watch
  * The watches a restore brought to this phone before they were linked here: their address is in the watch list, but
  * this phone has no link to it (a watch linked on another phone, or before a new install, has another address now).
  * The first pairing of that model joins such a watch ([io.github.excusemi.pulsesquared.ui.devices.DevicesModel.restoredMatch]).
+ * Until then its entry in the list stays, though Android has no association of it; the mark goes when it is paired or removed.
  * A mark of this phone only: never exported ([io.github.excusemi.pulsesquared.backup.ExportRules]). Android-free.
  */
 object RestoredWatches {

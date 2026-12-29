@@ -48,7 +48,7 @@ Geen account, geen advertenties, geen analytics. Gezondheidsgegevens blijven op 
 RECHTEN
 • Bluetooth en apparaten in de buurt: het horloge vinden en verbonden blijven
 • Toegang tot meldingen: telefoonmeldingen op het horloge tonen
-• Locatie: getij waar je bent en gps van de telefoon tijdens een work-out; op de achtergrond alleen voor "Thuis en gebieden", en dat staat standaard uit
+• Locatie: getij waar je bent en gps van de telefoon tijdens een work-out; op de achtergrond, als je dat toestaat, voor "Thuis en gebieden" (standaard uit), de gps van de telefoon tijdens een work-out die het horloge start, een waypoint of een bericht met je locatie, zonsopkomst en waar het horloge laatst was
 • Lichamelijke activiteit, agenda, camera: alleen voor de functies die ze nodig hebben, elk uit tot je het aanzet
 
 De app is nog jong: tussen versies kan er iets veranderen. Geen medisch hulpmiddel; de waarden komen van het horloge en zijn alleen bedoeld voor algemene fitheid en welzijn.

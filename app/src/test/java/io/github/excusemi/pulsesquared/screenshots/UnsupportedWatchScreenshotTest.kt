@@ -10,6 +10,7 @@ import io.github.excusemi.pulsesquared.ui.devices.DeviceOptions
 import io.github.excusemi.pulsesquared.ui.devices.DevicesActions
 import io.github.excusemi.pulsesquared.ui.devices.DevicesContent
 import io.github.excusemi.pulsesquared.ui.devices.DevicesUi
+import io.github.excusemi.pulsesquared.ui.devices.ALREADY_TAG
 import io.github.excusemi.pulsesquared.ui.devices.REFUSED_TAG
 import io.github.excusemi.pulsesquared.ui.devices.UNSUPPORTED_TAG
 import io.github.excusemi.pulsesquared.ui.devices.WatchSummary
@@ -40,14 +41,17 @@ class UnsupportedWatchScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun pageNl360() =
         page("devices_unsupported_nl_360", false, ui.copy(summaries = mapOf(gbx.address to WatchSummary(battery = 83, lastSyncMs = now - 4 * 60_000))))
     @Test fun onlyOtherLight() = page("devices_unsupported_only", false, onlyOther)
+    /** "Add a watch" with a watch the app has already: said, not nothing. */
+    @Test fun alreadyInTheApp() = snap("devices_pairing_already", false, before = { composeRule.onNodeWithTag(ALREADY_TAG).performScrollTo() }) {
+        DevicesContent(DevicesUi(devices = listOf(gbx), nowMs = now, already = "GBX-H5600-1"), DevicesActions())
+    }
+
     @Test fun refusedLight() = refusal("devices_pairing_refused", false)
     @Test fun refusedDark() = refusal("devices_pairing_refused", true)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun refusedNl360() = refusal("devices_pairing_refused_nl_360", false)
-    @Test fun optionsLight() = snap("devices_unsupported_options", false) { DeviceOptions(gmw, {}, {}, {}) }
-    @Test fun optionsDark() = snap("devices_unsupported_options", true) { DeviceOptions(gmw, {}, {}, {}) }
+    @Test fun optionsLightAndDark() = snapBoth("devices_unsupported_options") { DeviceOptions(gmw, {}, {}, {}) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun optionsNl360() = snap("devices_unsupported_options_nl_360", false) { DeviceOptions(gmw, {}, {}, {}) }
-    @Test fun aboutLight() = snap("about_watches", false) { WatchesGroup() }
-    @Test fun aboutDark() = snap("about_watches", true) { WatchesGroup() }
+    @Test fun about() = snapBoth("about_watches") { WatchesGroup() }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun aboutNl360() = snap("about_watches_nl_360", false) { WatchesGroup() }
 
     /** The unsupported card says so and opens its options, never its screens; the supported card opens. */

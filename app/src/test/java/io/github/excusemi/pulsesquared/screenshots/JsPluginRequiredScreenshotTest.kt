@@ -48,8 +48,7 @@ class JsPluginRequiredScreenshotTest : ScreenshotTest() {
 
     private fun tapSwitchRow() { composeRule.onNodeWithTag("js-switch-line", useUnmergedTree = true).performClick(); composeRule.waitForIdle() }
 
-    @Test fun light() = snap("js_plugin_required", dark = false) { JsPluginPreview(en) }
-    @Test fun dark() = snap("js_plugin_required", dark = true) { JsPluginPreview(en) }
+    @Test fun lightAndDark() = snapBoth("js_plugin_required") { JsPluginPreview(en) }
     @Test @Config(qualifiers = "+nl") fun dutch() = snap("js_plugin_required_nl", dark = false) { JsPluginPreview(nl) }
     @Test fun scrolledToTheField() = snap("js_plugin_required_scrolled", dark = false, ::tapSwitchRow) { JsPluginPreview(en) }
 

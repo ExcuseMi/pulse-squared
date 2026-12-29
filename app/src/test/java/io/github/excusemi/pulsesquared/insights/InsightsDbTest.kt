@@ -38,6 +38,14 @@ class InsightsDbTest {
         assertNull(ReadinessRow.of("2026-11-30", ReadinessResult.NoNight))
     }
 
+    /** The watch's night came after the phone's sleep had given a readiness: that one is not this night's. */
+    @Test fun aRowMadeFromThePhonesSleepIsNoReadinessOfTheNight() {
+        val night = InsightTestData.night(InsightTestData.MONDAY, total = 450)
+        assertNull(ReadinessRow("2026-11-30", 100, 520, 450, 0, "DAY", sentAtMs = 1L).resultFor(night))
+        for (own in listOf(ReadinessResult.Score(90, 450, 450, 0, HrSource.DAY), ReadinessResult.Score(90, 446, 450, 0, HrSource.NIGHT), ReadinessResult.NotEnough(400, 2, 5)))
+            assertEquals(own, ReadinessRow.of("2026-11-30", own)!!.resultFor(night))
+    }
+
     @Test fun theWeekIsKeptByItsMonday() {
         val items = listOf(WeekInsight.Steps(1500, 6000))
         dao.putWeek(WeekRow("2026-11-30", WeekCodec.encode(items)))

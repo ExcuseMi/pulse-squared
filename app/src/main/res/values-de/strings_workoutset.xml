@@ -3,8 +3,8 @@
  <string name="workoutset_waiting">Warte auf die Uhr … Sie sendet Gesundheitsdaten.</string>
  <string name="workoutset_order">Sportarten auf der Uhr</string>
  <string name="workoutset_order_note">Tippe auf ein Workout, um seine Einstellungen zu öffnen. Die Uhr listet zuerst das zuletzt verwendete auf.</string>
- <string name="workoutset_auto_sub">Automatische Runde, automatische Pause, Herzfrequenz und Warnungen</string>
- <string name="workoutset_one_sub">Herzfrequenz und Warnungen</string>
+ <string name="workoutset_auto_sub">Automatische Runde, automatische Pause, Herzfrequenz und Hinweise</string>
+ <string name="workoutset_one_sub">Herzfrequenz und Hinweise</string>
  <string name="workoutset_no_answer">Keine Antwort</string>
  <string name="workoutset_auto">Runde und Pause</string>
  <string name="workoutset_auto_pause">Automatische Pause</string>
@@ -17,9 +17,9 @@
  <string name="phone_distance_power_saving">Der Energiesparmodus kann das GPS bei ausgeschaltetem Bildschirm beenden.</string>
  <string name="workoutset_heart_rate">Herzfrequenz</string>
  <string name="workoutset_zone_alert">Zonenwarnung</string>
- <string name="workoutset_alerts">Trainingswarnungen</string>
- <string name="workoutset_distance_alert">Distanzwarnung</string>
- <string name="workoutset_calories_alert">Kalorienwarnung</string>
+ <string name="workoutset_alerts">Trainingshinweise</string>
+ <string name="workoutset_distance_alert">Distanzhinweis</string>
+ <string name="workoutset_calories_alert">Kalorienhinweis</string>
  <string name="workoutset_down">Abwärts</string>
  <string name="watchset_no_answer_connect">Die Uhr hat nicht geantwortet. Verbinde die Uhr und versuche es erneut.</string>
  <string name="workoutset_list_unknown">Die App kann die Workout-Liste dieser Uhr noch nicht auslesen. Sie wird nicht geändert.</string>
@@ -37,12 +37,12 @@
  <string name="sport_biking">Radfahren</string>
  <string name="sport_pool_swimming">Schwimmen im Becken</string>
  <string name="sport_open_water">Freiwasserschwimmen</string>
- <string name="sport_gym_workout">Fitnessstudio-Workout</string>
+ <string name="sport_gym_workout">Krafttraining</string>
  <string name="sport_trekking">Trekking</string>
  <string name="sport_other">Sonstiges</string>
  <string name="sport_interval_timer">Intervalltimer</string>
- <string name="activity_gym">Fitnessstudio</string>
- <string name="activity_pool">Becken</string>
+ <string name="activity_gym">Krafttraining</string>
+ <string name="activity_pool">Schwimmbad</string>
  <string name="activity_open_water">Freiwasser</string>
  <string name="activity_fast_walking">Zügiges Gehen</string>
  <string name="activity_interval_walking">Intervallgehen</string>
@@ -76,8 +76,8 @@
  <string name="workoutset_zone_n">Zone %1$d</string>
  <string name="workoutset_auto_lap">Automatische Runde</string>
  <string name="workoutset_lap_distance">Rundendistanz</string>
- <string name="workoutset_alerts_on">Trainingswarnungen</string>
- <string name="workoutset_alerts_on_sub">Die Ein- und Ausschaltzeiten der Uhr gelten für alle folgenden Warnungen.</string>
+ <string name="workoutset_alerts_on">Trainingshinweise</string>
+ <string name="workoutset_alerts_on_sub">Schaltet auf der Uhr alle Hinweise unten ein oder aus</string>
  <string name="workoutset_km">%1$s km</string>
  <string name="workoutset_interval">Intervalltimer</string>
  <string name="workoutset_interval_repeat">Wiederholen</string>
@@ -85,10 +85,10 @@
  <string name="workoutset_interval_minutes">Minuten</string>
  <string name="workoutset_interval_seconds">Sekunden</string>
  <string name="workoutset_timer_name">Name</string>
-  <string name="workoutset_timer_name_sub">Bis zu 14 Großbuchstaben, Ziffern und / + - _ ? &amp;. Leer lassen: Dann gilt der auf der Uhr festgelegte Name.</string>
+  <string name="workoutset_timer_name_sub">Bis zu 14 Großbuchstaben, Ziffern und / + - _ ? &amp;. Leer: der eigene Name der Uhr.</string>
  <string name="workoutset_timer_time">Zeit</string>
  <string name="workoutset_timer_not_checked">Das Ändern des Timernamens wurde noch nicht auf einer Uhr überprüft.</string>
- <string name="workoutset_time_alert">Zeitwarnung</string>
+ <string name="workoutset_time_alert">Zeithinweis</string>
  <string name="workoutset_stride_reset">Schrittlänge zurücksetzen</string>
  <string name="workoutset_stride_reset_sub">Die Uhr vergisst die erlernte Schrittlänge und verwendet wieder den anhand deiner Größe berechneten Wert.</string>
  <string name="workoutset_stride_reset_ask">Schrittlänge zurücksetzen?</string>
@@ -101,7 +101,7 @@
  <plurals name="workoutset_stride_hint_under"><item quantity="one">Die Uhr hat bei deinem letzten Lauf etwa %1$d%% weniger als das GPS gemessen. Wenn du die Schrittlänge zurücksetzt, kann sie neu lernen.</item><item quantity="other">Die Uhr hat bei deinen letzten %2$d Läufen etwa %1$d%% weniger als das GPS gemessen. Wenn du die Schrittlänge zurücksetzt, kann sie neu lernen.</item></plurals>
  <string name="workoutset_time_interval_1">Erstes Intervall</string>
  <string name="workoutset_time_interval_2">Zweites Intervall</string>
- <string name="workoutset_time_interval_2_sub">Danach folgt wieder das erste: Die Warnungen wechseln sich ab.</string>
+ <string name="workoutset_time_interval_2_sub">Danach folgt wieder das erste: Die Hinweise wechseln sich ab.</string>
  <string name="workoutset_time_hours">Stunden</string>
  <string name="workoutset_minutes">%1$d Min.</string>
  <string name="workoutset_hours">%1$d Std.</string>

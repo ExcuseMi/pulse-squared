@@ -68,6 +68,10 @@ object EventText {
     const val NIGHT_DATE = "night_date"
     const val SENT = "sent"
     const val SKIPPED = "skipped"
+    /** No watch connected: the next link sends it while it is still on the phone. */
+    const val WAITS = "waits"
+    /** Its entry on the watch was updated, without a buzz. */
+    const val UPDATED = "updated"
 
     /** A setting's event: how its value came about ([Change]); a row only for [Change.WATCH] (or none given). */
     const val CHANGE = "change"
@@ -99,6 +103,8 @@ object EventText {
             EventKind.WATCH_WORKOUT_RECEIVED -> w.t("recent_workout", "Workout stored: %1\$s", text(f[SPORT]))
             EventKind.PHONE_NOTIFICATION_RECEIVED -> when (f[ROUTED]?.value) {
                 SENT -> w.t("recent_notification_sent", "Notification from %1\$s sent to the watch", text(f[APP]))
+                WAITS -> w.t("recent_notification_waits", "Notification from %1\$s waits for the watch", text(f[APP]))
+                UPDATED -> w.t("recent_notification_updated", "Notification from %1\$s updated on the watch without a buzz", text(f[APP]))
                 SKIPPED -> if (text(f[SKIP_REASON]) == io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.QUIET_WEEKEND) {
                     w.t("recent_notification_weekend", "%1\$s: quiet for the weekend", text(f[APP]))
                 } else if (text(f[SKIP_REASON]) == io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.QUIET_HOLIDAY) {
@@ -125,7 +131,7 @@ object EventText {
             EventKind.UNITS_CHANGED, EventKind.TIMEZONE_CHANGED, EventKind.CONDITION_CHANGED -> null
             // The wake-up's own lines say it (WakeUpRuntime); a provider trigger is its binding's line.
             EventKind.WAKEUP_ALARM_STOPPED, EventKind.AWAKE_CHECK_CONFIRMED, EventKind.AWAKE_CHECK_MISSED, EventKind.TRIGGER_FIRED -> null
-            EventKind.WATCH_BUTTON_PRESSED -> w.t("recent_button", "Watch button pressed")
+            EventKind.WATCH_BUTTON_PRESSED -> w.t("recent_button", "PHONE FINDER chosen on the watch")
             EventKind.WATCH_LAST_SEEN_CHANGED -> null
             EventKind.WATCH_MODEL_CHANGED -> w.t("recent_model", "Model set to %1\$s", text(f[MODEL]))
             EventKind.DRIVING_STARTED, EventKind.DRIVING_STOPPED, EventKind.PHONE_ACTIVITY_CHANGED, EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED, EventKind.HOME_ENTERED,
@@ -137,7 +143,7 @@ object EventText {
     }
 
     /**
-     * Heart rate measurement changed on the watch: Heart rate sensor takes the matching fixed choice
+     * Heart rate measurement changed on the watch: Heart rate sensor takes the matching choice
      * ([io.github.excusemi.pulsesquared.hrsensor.HrSensor]), said after the change; "" for any other setting.
      */
     private fun sensorFollows(f: Map<String, EventField>, w: Words): String {
@@ -145,7 +151,7 @@ object EventText {
         val english = when (mode) {
             io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.ALWAYS -> "Always on"
             io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.OFF -> "Off"
-            else -> "Workouts only"
+            else -> "Activity & night time"
         }
         val label = w.t("catalog_opt_${io.github.excusemi.pulsesquared.hrsensor.HrSensor.SETTING_ID}_${mode.id}", english)
         return w.t("recent_hr_sensor_follows", ". Heart rate sensor: %1\$s", label)
@@ -204,6 +210,7 @@ object EventText {
         "contains a blocked word" -> w.t("recent_skip_blocked_word", "contains a blocked word")
         "without a chosen word" -> w.t("recent_skip_no_word", "without a chosen word")
         "a notification type that is off" -> w.t("recent_skip_type_off", "a notification type that is off")
+        io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.NO_WATCH -> w.t("recent_skip_no_watch", "no watch connected")
         "you were using the phone" -> w.t("recent_skip_in_use", "you were using the phone")
         else -> if (r.startsWith("its Only when does not hold: ")) w.t("recent_skip_app_rule", "the conditions are not met: %1\$s", r.substringAfter(": ")) else r
     }

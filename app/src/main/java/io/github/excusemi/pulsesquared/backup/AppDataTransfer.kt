@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.backup
 
+import io.github.excusemi.pulsesquared.battery.BatteryCorrection
 import io.github.excusemi.pulsesquared.history.HistoryDao
 import io.github.excusemi.pulsesquared.history.HistorySnapshot
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
@@ -46,10 +47,12 @@ object AppDataTransfer {
         content: AppDataContent, modes: Map<String, ImportMode>, kv: KeyValueStore,
         now: Long = System.currentTimeMillis(), historyOf: (String) -> HistoryDao,
     ): Map<String, String> {
+        // A file of a version that read the H5600's battery one step too high.
+        val file = content.settings + BatteryCorrection.changes(content.settings)
         // A file written by hand or by another tool could carry a secret: it is not taken. A JS plugin's switch and
         // approvals are kept aside as the backup's ([ExportRules.restoredKey]): the runtime takes them only for the
         // official repository's code. A full backup its password opened ([AppDataContent.full]) is taken whole. Which file holds a watch's history is this phone's own choice: the other phone's file name is not taken.
-        val taken = content.settings.filter { (k, v) ->
+        val taken = file.filter { (k, v) ->
             !k.startsWith(HISTORY_KEY) && (if (content.full) ExportRules.takenInFull(k, v) else ExportRules.verdict(k, v) == ExportRules.Verdict.EXPORT)
         }
         val settings = if (content.full) taken else taken.filterKeys { ExportRules.restoredKey(it) == null }
@@ -58,7 +61,7 @@ object AppDataTransfer {
         val plugins = settings.keys.filter(ExportRules::isJsCode).map { it.removeSuffix("files") }
         val aside: Map<String, String?> = plugins.flatMap { p -> listOf("${p}restored_on", "${p}restored_approved") }.associateWith { restored[it] } + restored
         val here = kv.keys().mapNotNull { k -> kv.get(k)?.let { k to it } }.toMap()
-        val r = rehome(content.settings, content.history.keys, here)
+        val r = rehome(file, content.history.keys, here)
         kv.putAll(rehomed(settings, r, here))
         if (aside.isNotEmpty()) kv.putAll(aside)
         // The file's watches that joined no watch here are not linked on this phone: the first pairing of the model joins them.
@@ -163,7 +166,7 @@ object AppDataTransfer {
      * secret; per file the keys left out (this phone's moment: the alarm's running state, what to put back after it).
      */
     val EXPORT_PREFS: Map<String, Set<String>> = mapOf(
-        "wake_up" to setOf("state", "awake", "hr_restore", "heavy_for", "awake_check_for", "planned"),
+        "wake_up" to setOf("state", "awake", "hr_restore", "heavy_for", "awake_check_for", "planned_from", "planned"),
         ZONES_PREFS to emptySet(),
         "insights" to setOf(io.github.excusemi.pulsesquared.insights.InsightLog.READINESS_KEY, io.github.excusemi.pulsesquared.insights.InsightLog.WEEK_KEY),
         "app_language" to emptySet(),
@@ -188,6 +191,16 @@ object AppDataTransfer {
         SECRET_PREFS.mapNotNull { name ->
             all[name].orEmpty().mapNotNull { (k, v) -> PrefValue.of(v)?.let { k to it } }.toMap().takeIf { it.isNotEmpty() }?.let { name to it }
         }.toMap()
+
+    /**
+     * The tokens and passwords of the secret preference files [all] (by name) a normal backup leaves out, as
+     * [ExportRules.describe] writes one: "message_secrets: talk.password", "ntfy_secrets: token". Never a value. Pure.
+     */
+    fun secretPrefsLeftOut(all: Map<String, Map<String, Any?>>): List<String> = SECRET_PREFS.flatMap { name ->
+        all[name].orEmpty().filter { (k, v) -> k.substringAfterLast('.') in setOf("token", "password") && (v as? String)?.isNotBlank() == true }.keys.sorted()
+            // One line for several ntfy topics or mail accounts: "ntfy.secret.<id>.token".
+            .map { k -> "$name: " + if (".secret." in k) k.substringAfterLast('.') else k }.distinct()
+    }
 
     /** What an import writes of a file's secret preference files: nothing unless its password opened it ([AppDataContent.full]). Pure. */
     fun importSecretPrefs(content: AppDataContent): Map<String, Map<String, PrefValue>> =

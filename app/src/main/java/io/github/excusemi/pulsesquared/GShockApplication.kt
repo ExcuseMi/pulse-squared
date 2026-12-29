@@ -50,8 +50,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
+/** Open for the tests only (TestGShockApplication). */
 @HiltAndroidApp
-class GShockApplication : Application() {
+open class GShockApplication : Application() {
     private lateinit var eventHandler: MainEventHandler
 
     // Lazy: a process started before the first unlock after a restart (the wake-up alarm, direct boot) must not build
@@ -122,6 +123,15 @@ class GShockApplication : Application() {
             .forEach { it.get() }
         // First: a crash from here on is kept for the App log and told at the next start.
         CrashLog.install(File(filesDir, "crash"), BuildConfig.VERSION_NAME)
+        // Bluetooth on again: the scan it dropped and the watch's link. Exported: the Bluetooth app sends it, only Android may.
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                    val state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, android.bluetooth.BluetoothAdapter.ERROR)
+                    if (state == android.bluetooth.BluetoothAdapter.STATE_ON) companionDeviceCoordinator.onBluetoothOn()
+                }
+            }, android.content.IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        }
         // A find phone ring cut by the process ending: the alarm volume it found is put back.
         runCatching { io.github.excusemi.pulsesquared.ui.actions.PhoneFinder.restoreIfCut(this) }
         // A pause of notifications to the watch (Watch controls) holds over a restart.
@@ -137,7 +147,7 @@ class GShockApplication : Application() {
             runCatching { io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext) }.getOrDefault(emptyList())
                 .firstOrNull { io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(applicationContext, it) }
         }
-        // The watch opened last opens again when the app starts with it away (OpenedWatch.openAtStart).
+        // The watch opened last opens again when the app starts (OpenedWatch.openAtStart).
         io.github.excusemi.pulsesquared.session.OpenedWatch.paired = {
             io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(applicationContext)
         }
@@ -151,9 +161,12 @@ class GShockApplication : Application() {
         // The last sync of each watch outlives the process: the pages of a watch that comes now and then show it.
         io.github.excusemi.pulsesquared.sync.SyncVisits.kept = io.github.excusemi.pulsesquared.watchkept.KeptSyncs(
             io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(applicationContext))
-        // Restored by Android (backup, a new phone): the secrets and this phone's ids are dropped before anything reads them.
+        // Restored by Android (backup, a new phone): this phone's ids, and the secrets unless it was a direct copy, are dropped before anything reads them.
         val restored = io.github.excusemi.pulsesquared.backup.RestoreCleanup.runAtStart(applicationContext,
             io.github.excusemi.pulsesquared.backup.RestoreCleanup.updated(applicationContext))
+        // The H5600 battery kept by versions that read it one step too high, once, before anything shows or adds a reading.
+        val batteryCorrected = io.github.excusemi.pulsesquared.battery.BatteryCorrection.runAtStart(
+            io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(applicationContext))
         // The built-in updater where the build has one: a check now and once a day (Settings > About).
         io.github.excusemi.pulsesquared.flavor.Flavor.updates.start(applicationContext)
         // The daily job of every build: the holidays and the JS plugins' channels.
@@ -191,6 +204,7 @@ class GShockApplication : Application() {
         // The App log: the app's lines and the library's (its log hook) in one rolling file.
         io.github.excusemi.pulsesquared.log.AppLog.install()
         restored?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
+        batteryCorrected?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
         // The event history (Recent, the App log's event lines) survives a restart, bounded to a week.
         Events.install(File(filesDir, "events/events.jsonl"))
         // The night guard over every watch setting, and asleep kept across a restart.
@@ -199,7 +213,7 @@ class GShockApplication : Application() {
         runCatching { io.github.excusemi.pulsesquared.phoneevents.SleepKeep.install(this) }.onFailure { Timber.w(it, "Asleep not restored") }
         // A watch button press, the phone in use or steps end asleep.
         runCatching { io.github.excusemi.pulsesquared.phoneevents.AwakeWatch.install(this) }.onFailure { Timber.w(it, "Awake signs not installed") }
-        // The morning's alarm skipped when you are up already, back on when asleep again.
+        // The morning's alarm when you are up already: the phone offers to skip it.
         runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.installUpCheck(this) }.onFailure { Timber.w(it, "Wake-up: up check not installed") }
         // A silent wake-up check under way when the process died: its service starts again to watch for signs of being
         // up, after the rest of the start.
@@ -240,6 +254,11 @@ class GShockApplication : Application() {
         // Before anything asks which watch is connected: each watch's stable id, kept across a pairing again.
         WatchIds.identity =
             WatchIdentity(AppStores.LocalKeyValueStore(applicationContext))
+        // The confirmed blocks of each read are kept, under its watch's id, until it is in the history. A read nobody
+        // took goes from there into what the screens show ([RecoveredDay]), without an event: the next read still says how
+        // many steps are new since the last one.
+        runCatching { io.github.excusemi.pulsesquared.history.LifeLogKeep.install(this) { data, watch -> H5600Session.onStored?.invoke(data, watch) } }
+            .onFailure { Timber.w(it, "LifeLog blocks are not kept outside memory") }
         // An event without its watch named: the watch the running work is for (every background path runs as its
         // watch's work); else a person's tap on a screen, the watch the screens show while it is connected.
         Events.currentWatch = {
@@ -250,6 +269,7 @@ class GShockApplication : Application() {
         // The watch's workout asks for the phone's distance (0x48): answered only when it asks.
         io.github.excusemi.pulsesquared.runlocation.PhoneDistanceService.install(this)
         AppClock.load(this)
+        io.github.excusemi.pulsesquared.theme.AppTheme.load(this)
         HrSensor.load(this)
         // Units is one setting: a length unit changed on the watch becomes the app's unit.
         WatchUnits.install(this)
@@ -291,6 +311,10 @@ class GShockApplication : Application() {
                 }
             }
         }
+        // The watch's battery from each 0x28 too: its history, the daily summaries and the trigger "Watch battery low".
+        io.github.excusemi.pulsesquared.battery.WatchBattery.install(this)
+        // The home screen widget, when one is placed: from what is stored only.
+        io.github.excusemi.pulsesquared.widget.HomeWidget.install(this)
         // The watch's temperature from each 0x28, kept per watch for the Battery page.
         io.github.excusemi.pulsesquared.battery.WatchTemperature.install(this)
         // Phone events (App settings > Phone events): each source off until turned on.
@@ -372,6 +396,8 @@ class GShockApplication : Application() {
         CoroutineScope(Dispatchers.IO).launch { runCatching { io.github.excusemi.pulsesquared.providers.core.FactUse.logGone(this@GShockApplication) } }
         actionRunner.setupActionSubscriptions()
         sessionEventBridge.setupEventBridge()
+        // The health reads the last process did not store, now that everything that follows a stored read is there.
+        runCatching { io.github.excusemi.pulsesquared.history.LifeLogKeep.shared?.start() }.onFailure { Timber.w(it, "Kept LifeLog reads not stored") }
         // The same start with or without a screen (a reboot, a killed app: the companion device service starts us).
         io.github.excusemi.pulsesquared.log.AppLog.log(
             LogSource.App,

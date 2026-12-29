@@ -28,9 +28,6 @@ object MessagesRunner {
     /** How long a location may be old to fill {near} and {distance}. */
     const val FRESH_MS = 5 * 60 * 1000L
 
-    /** The step's preview takes a location up to this old (the last known one) rather than asking for a new fix. */
-    const val PREVIEW_MS = 6 * 60 * 60 * 1000L
-
     fun store(context: Context) = MessagesStore(PrefsKeyValueStore(context.applicationContext, SECRETS))
 
     fun install(context: Context) {
@@ -106,28 +103,42 @@ object MessagesRunner {
     /** While driving the location may be only this old: a minute at speed is a kilometre or more. */
     const val DRIVING_FRESH_MS = 60 * 1000L
 
-    /** How old a location may be: [freshMs], at most [DRIVING_FRESH_MS] while driving (not for the preview, [staleOk]). */
-    fun freshFor(drivingNow: Boolean, freshMs: Long = FRESH_MS, staleOk: Boolean = false): Long =
-        if (!staleOk && drivingNow) minOf(freshMs, DRIVING_FRESH_MS) else freshMs
+    /** How old a location may be: [FRESH_MS], [DRIVING_FRESH_MS] while driving. */
+    fun freshFor(drivingNow: Boolean): Long = if (drivingNow) DRIVING_FRESH_MS else FRESH_MS
 
     /**
      * The placeholders' values now: a location younger than [freshFor] or one quick current fix (10 s; without one a
      * last known under [FRESH_MS]); null without location access or a fix. {near}: a place of the person's, else the
-     * town or district; {distance}: straight to the centre of the step's place [zoneId] (null: Home). One log line when
-     * [log] (a send, not the preview).
+     * town or district; {distance}: straight to the centre of the step's place [zoneId] (null: Home). One log line.
      */
-    suspend fun placeholderValues(c: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = false, zoneId: String? = null, log: Boolean = !staleOk): Map<String, String>? {
-        val say: ((String) -> Unit)? = if (log) { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) } else null
-        if (!io.github.excusemi.pulsesquared.watch.LastSeenAndroid.granted(c)) {
-            say?.invoke("Message placeholders: no location access, left out")
+    suspend fun placeholderValues(c: Context, zoneId: String? = null): Map<String, String>? {
+        val say = { line: String -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) }
+        if (!io.github.excusemi.pulsesquared.services.PhonePosition.granted(c)) {
+            say("Message placeholders: no location access, left out")
             return null
         }
         val driving = runCatching {
             io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.settings(c).state(io.github.excusemi.pulsesquared.phoneevents.PhoneSource.DRIVING).on &&
                 io.github.excusemi.pulsesquared.phoneevents.PhoneStatus.of(io.github.excusemi.pulsesquared.events.Events.events.value, io.github.excusemi.pulsesquared.events.Events.context.value).driving == true
         }.getOrDefault(false)
-        val fresh = freshFor(driving, freshMs, staleOk)
-        val fix = io.github.excusemi.pulsesquared.watch.LastSeenAndroid.fix(c, fresh, staleOk = staleOk, fallbackMs = if (staleOk) 0 else FRESH_MS)
+        return values(c, io.github.excusemi.pulsesquared.watch.LastSeenAndroid.fix(c, freshFor(driving), staleOk = false, fallbackMs = FRESH_MS))(zoneId, say)
+    }
+
+    /** Where the phone is, for the preview: the placeholders' values to a place's id (null: Home), and the map link. */
+    class Where(val values: (zoneId: String?) -> Map<String, String>?, val link: String?)
+
+    /**
+     * Where the phone is for the preview, read once: a last known position up to [MessageLocation.RECENT_MS] old, else
+     * one current fix; null without location access or any. Nothing in the log.
+     */
+    suspend fun where(c: Context): Where? {
+        val fix = io.github.excusemi.pulsesquared.watch.LastSeenAndroid.fix(c, MessageLocation.RECENT_MS, staleOk = false) ?: return null
+        val values = values(c, fix)
+        return Where({ zone -> values(zone, null) }, MapLink.of(fix.lat, fix.lon))
+    }
+
+    /** The placeholders' values at [fix], to a place's id: a send's and the preview's. */
+    private suspend fun values(c: Context, fix: io.github.excusemi.pulsesquared.services.PhoneFix?): (String?, ((String) -> Unit)?) -> Map<String, String>? {
         val places = runCatching { PhonePlaces.of(c).all() }.getOrDefault(emptyList())
         val homeName = c.getString(R.string.msg_ph_home)
         val accuracy = fix?.accuracyM?.toDouble()
@@ -136,10 +147,9 @@ object MessagesRunner {
             (if (coarse(accuracy)) null else MessagePlaceholders.near(f.lat, f.lon, places, homeName, null))
                 ?: MessagePlaceholders.near(f.lat, f.lon, emptyList(), homeName, areaName(c, f.lat, f.lon))
         }
-        return placeholderValues(PlaceholderInputs(
-            fix = fix?.let { it.lat to it.lon }, accuracyM = accuracy, zone = zoneOf(places, zoneId), near = near,
-            miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.value, locale = c.resources.configuration.locales[0] ?: Locale.getDefault(),
-        ), say)
+        val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.value
+        val locale = c.resources.configuration.locales[0] ?: Locale.getDefault()
+        return { zone, say -> placeholderValues(PlaceholderInputs(fix?.let { it.lat to it.lon }, zoneOf(places, zone), near, miles, locale, accuracy), say) }
     }
 
     /** The step's place [zoneId] among [places]; none kept, or one since removed: Home (null without one). */

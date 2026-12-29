@@ -22,6 +22,13 @@ object MeasurementHintSource {
         return { id -> MeasurementHints.hint(id, family, settings, words) }
     }
 
+    /** The measurements the current watch never gives, by its family profile; empty while the family is not known. */
+    fun notOnCurrentWatch(context: Context, hub: PluginHub): Set<String> {
+        val key = io.github.excusemi.pulsesquared.session.ScreenWatch.key().takeIf { it.isNotBlank() } ?: return emptySet()
+        val family = FamilyProfiles.family(FamilyProfiles.get(context), hub.watchName(WatchId(key)).orEmpty()) ?: return emptySet()
+        return TodayCards.MEASUREMENT.values.filter { family.of(it)?.supported == false }.toSet()
+    }
+
     /** The catalog settings of the current watch as read last, by setting id (a value not read is null); no watch read. */
     fun settingsOfCurrentWatch(hub: PluginHub): Map<String, Any?> {
         val key = io.github.excusemi.pulsesquared.session.ScreenWatch.key().takeIf { it.isNotBlank() } ?: return emptyMap()

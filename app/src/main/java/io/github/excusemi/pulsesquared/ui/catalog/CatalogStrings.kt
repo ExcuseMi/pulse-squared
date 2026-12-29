@@ -57,6 +57,12 @@ class CatalogStrings(private val context: Context) {
         return if (CatalogText.optionTranslated(s, value)) get(CatalogText.option(s, value), english) else english
     }
 
+    /** What [value] of the choice setting [s] means, for the list it is picked from; null without one. */
+    fun line(s: CatalogSetting, value: Any): String? = (s.control as? Control.Choice)?.lines?.get(value)?.let { get(CatalogText.line(s, value), it) }
+
+    /** How to pick a value of [s], above that list; null without one. */
+    fun hint(s: CatalogSetting): String? = (s.control as? Control.Choice)?.hint?.let { get(CatalogText.hint(s), it) }
+
     /**
      * The name of the watch face [face] (a watch_face value; null: not read) with the Custom face's [item] (custom_slot;
      * null: not read): "Custom (Heart rate)", "Steps" ([io.github.excusemi.pulsesquared.watchface.FaceNames]).
@@ -67,7 +73,7 @@ class CatalogStrings(private val context: Context) {
         val items = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find(FaceNames.ITEM)
         val word = faces?.let { option(it, face) } ?: face.toString()
         val itemWord = item?.let { i -> items?.let { option(it, i) } ?: i.toString() }
-        return FaceNames.name(face.toString(), word, listOfNotNull(itemWord), get(FaceNames.WITH_ITEMS_KEY, FaceNames.WITH_ITEMS))
+        return FaceNames.name(face.toString(), word, listOfNotNull(itemWord), get(FaceNames.WITH_ITEMS_KEY, FaceNames.WITH_ITEMS), context.resources.configuration.locales[0])
     }
 }
 

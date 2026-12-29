@@ -36,8 +36,7 @@ class DevicesUpdateScreenshotTest : ScreenshotTest() {
 
     @Test @Config(qualifiers = "nl-w412dp-h915dp-420dpi") fun unsupportedReadyNlLight() =
         snap("devices_update_ready_nl", false) { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
-    @Test fun unsupportedReadyLight() = snap("devices_update_ready", false) { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
-    @Test fun unsupportedReadyDark() = snap("devices_update_ready", true) { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
+    @Test fun unsupportedReady() = snapBoth("devices_update_ready") { DevicesContent(ui(ready), DevicesActions(openAbout = {})) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun upToDateNl360() =
         snap("devices_update_checked_nl_360", false) { DevicesContent(ui(upToDate, checked = true), DevicesActions(openAbout = {})) }
 
@@ -48,6 +47,15 @@ class DevicesUpdateScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithTag(DEVICES_UPDATE_INSTALL_TAG).performClick()
         assertEquals(1, installs)
         composeRule.onNodeWithTag(UNSUPPORTED_UPDATE_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    /** After the tap: the row says what happens, with a turning circle in place of Install. */
+    @Test fun aRunningInstallSaysSo() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { DevicesContent(ui(ready.copy(whatsNew = "Faster.", installing = "Installing...")), DevicesActions()) }
+        composeRule.onNodeWithText("Installing...").assertExists()
+        composeRule.onNodeWithTag("row-busy", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(DEVICES_UPDATE_INSTALL_TAG).assertDoesNotExist()
     }
 
     @Test fun upToDateShowsAfterACheckOnly() {

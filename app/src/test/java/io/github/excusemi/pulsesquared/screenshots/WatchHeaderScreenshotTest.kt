@@ -54,8 +54,7 @@ class WatchHeaderScreenshotTest : ScreenshotTest() {
         assertTrue("$total lines", total <= 3)
     }
 
-    @Test fun narrowDutch() = snap("watch_header_nl_360", false, before = ::check) { DeviceContent(ui, DeviceLinks()) }
-    @Test fun narrowDutchDark() = snap("watch_header_nl_360", true, before = ::check) { DeviceContent(ui, DeviceLinks()) }
+    @Test fun narrowDutch() = snapBoth("watch_header_nl_360", before = ::check) { DeviceContent(ui, DeviceLinks()) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi", fontScale = 1.15f) fun narrowDutchLargeText() =
         snap("watch_header_nl_360_font115", false, before = ::check) { DeviceContent(ui, DeviceLinks()) }
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.15f) fun narrowEnglishLargeText() =

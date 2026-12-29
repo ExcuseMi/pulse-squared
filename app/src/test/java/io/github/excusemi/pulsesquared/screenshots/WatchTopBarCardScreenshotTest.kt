@@ -62,6 +62,5 @@ class WatchTopBarCardScreenshotTest : ScreenshotTest() {
     }
 
     @Test fun english() = snap("watch_topbar_card_en", false, before = ::check) { Tab() }
-    @Test @Config(qualifiers = "nl-w412dp-h915dp-420dpi") fun dutch() = snap("watch_topbar_card_nl", false, before = ::check) { Tab() }
-    @Test @Config(qualifiers = "nl-w412dp-h915dp-420dpi") fun dutchDark() = snap("watch_topbar_card_nl", true, before = ::check) { Tab() }
+    @Test @Config(qualifiers = "nl-w412dp-h915dp-420dpi") fun dutch() = snapBoth("watch_topbar_card_nl", before = ::check) { Tab() }
 }

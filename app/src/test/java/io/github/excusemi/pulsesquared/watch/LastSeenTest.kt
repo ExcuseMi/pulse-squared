@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.watch
 
+import io.github.excusemi.pulsesquared.services.PhoneFix
 import io.github.excusemi.pulsesquared.ui.devices.LastSeenText
 import java.time.LocalDate
 import java.time.ZoneOffset

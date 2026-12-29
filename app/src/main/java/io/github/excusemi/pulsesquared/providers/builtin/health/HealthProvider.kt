@@ -65,6 +65,7 @@ class RoomHealthDataSource(
             asleep = runCatching { asleep(watch) }.getOrNull(),
             upSinceMs = runCatching { upSince(watch) }.getOrNull()?.takeIf { it <= nowMs },
             nightHeld = runCatching { nightHeld(watch) }.getOrNull(),
+            measuring = io.github.excusemi.pulsesquared.autolight.HrMeasuring.of(io.github.excusemi.pulsesquared.events.Events.context.value, watch, z),
         )
     }.getOrNull()
 
@@ -77,7 +78,7 @@ class RoomHealthDataSource(
  * They send nothing themselves: a routine on one does ([fire] fires the trigger for the watch with its values). The
  * state is kept per watch in [kv]; the decisions go to the App log, each line once until it changes.
  *
- * [HealthRunner] runs [check] after each LifeLog read and battery reading of a watch.
+ * [HealthRunner] runs [check] after each LifeLog read and battery reading of a watch, while something uses the signals.
  */
 class HealthProvider(
     private val source: HealthDataSource,
@@ -91,11 +92,13 @@ class HealthProvider(
     private val gson = Gson()
     private val lastLine = mutableMapOf<String, String>()
 
+    /** [silent]: the state is kept as after a check, nothing is fired or logged (what is so already when the signals get a use). */
     @Synchronized
-    fun check(watch: String, nowMs: Long = System.currentTimeMillis()) {
+    fun check(watch: String, nowMs: Long = System.currentTimeMillis(), silent: Boolean = false) {
         val snap = source.snapshot(watch, nowMs) ?: return
         val r = HealthSignals.check(snap, state(watch))
         kv.put(KEY + watch, gson.toJson(r.state))
+        if (silent) return
         val name = runCatching { watchName(watch) }.getOrDefault(watch)
         for (d in r.decisions) {
             val line = HealthLog.line(name, d)

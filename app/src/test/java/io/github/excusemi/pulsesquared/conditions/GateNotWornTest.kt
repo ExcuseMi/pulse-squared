@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * RT1: an "Only when" gate reads its conditions whether the
- * watch is worn or not. Asleep with the sensor on "workouts only" counts as not worn: "not when asleep" must still close.
+ * watch is worn or not. Asleep with the sensor off counts as not worn: "not when asleep" must still close.
  */
 class GateNotWornTest {
     private val notAsleep = Rule(listOf(Condition.Asleep(Mode.NOT_WHEN)))

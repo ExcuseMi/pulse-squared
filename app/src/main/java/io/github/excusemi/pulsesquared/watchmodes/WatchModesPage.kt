@@ -78,6 +78,7 @@ import io.github.excusemi.pulsesquared.ui.design.Space
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.ui.design.SwScreen
 import io.github.excusemi.pulsesquared.ui.design.swCardBorder
+import io.github.excusemi.pulsesquared.ui.settings.HomeWidgetRow
 import io.github.excusemi.pulsesquared.ui.watchhealth.WatchSettingsAccess
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -89,7 +90,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.avmedia.gshockapi.io.WatchModesCodec
 
-/** What the Watch functions page shows of one watch. */
+/** What the Watch widgets page shows of one watch. */
 data class WatchModesUi(
     /** The list as the watch has it (read now or kept from the last read); null: never read. */
     val onWatch: List<Int>? = null,
@@ -133,7 +134,7 @@ class LatestWrites<T>(scope: CoroutineScope, private val write: suspend (T) -> U
     fun offer(value: T) { next.trySend(value) }
 }
 
-/** The Watch functions page of the opened watch: reads its list, writes the whole list through the setting queue on each change. */
+/** The Watch widgets page of the opened watch: reads its list, writes the whole list through the setting queue on each change. */
 @HiltViewModel
 class WatchModesViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -207,7 +208,7 @@ class WatchModesViewModel @Inject constructor(
 
     private suspend fun write(list: List<Int>) {
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-            "Watch functions: picked ${WatchModesCodec.describe(list)}")
+            "Watch widgets: picked ${WatchModesCodec.describe(list)}")
         _ui.update { it.copy(save = SaveState.Saving) }
         val was = _ui.value.onWatch?.let(WatchModes::encode)
         val out = runCatching { queue.changeValue(WatchModes.QUEUE_ID, WatchModes.encode(list), was) }
@@ -237,12 +238,13 @@ class WatchModesViewModel @Inject constructor(
 const val WATCH_MODES_TAG = "watch-modes"
 
 @Composable
-fun WatchModesScreen(onBack: () -> Unit, vm: WatchModesViewModel = hiltViewModel()) {
+fun WatchModesScreen(onBack: () -> Unit, onHomeWidget: () -> Unit = {}, vm: WatchModesViewModel = hiltViewModel()) {
     val connected = LocalWatchConnected.current
     io.github.excusemi.pulsesquared.ui.design.WhileShown(vm.reads)
     LaunchedEffect(connected) { vm.open(connected) }
     val ui by vm.ui.collectAsState()
-    WatchModesPage(ui, onBack = onBack, onMove = vm::move, onReorder = vm::reorder, onShow = vm::show, onCancel = vm::cancel, onRefresh = vm::refresh)
+    WatchModesPage(ui, onBack = onBack, onMove = vm::move, onReorder = vm::reorder, onShow = vm::show, onCancel = vm::cancel, onRefresh = vm::refresh,
+        onHomeWidget = onHomeWidget)
 }
 
 /** The name of the watch function [code] in the reader's language. */
@@ -285,6 +287,8 @@ fun WatchModesPage(
     onShow: (Int, Boolean) -> Unit = { _, _ -> },
     onCancel: () -> Unit = {},
     onRefresh: () -> Unit = {},
+    /** The link to the widget for the phone's home screen: the names are alike. */
+    onHomeWidget: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     io.github.excusemi.pulsesquared.ui.design.NextSyncWork(ui.waiting != null && !ui.connected)
@@ -296,6 +300,7 @@ fun WatchModesPage(
         if (ui.onWatch == null && ui.waiting == null) {
             EmptyLine(stringResource(R.string.watchmodes_not_read))
             if (!ui.checked) InfoNote(stringResource(R.string.watchmodes_not_checked), Modifier.testTag("watchmodes-not-checked"))
+            GroupCard(rows = listOf { HomeWidgetRow(onHomeWidget) })
             return@SwScreen
         }
         SectionLabel(stringResource(R.string.watchmodes_shown))
@@ -328,6 +333,7 @@ fun WatchModesPage(
         }
         if (!ui.kept) InfoNote(stringResource(R.string.watchmodes_kept), Modifier.testTag("watchmodes-kept"), signal = true)
         if (!ui.checked) InfoNote(stringResource(R.string.watchmodes_not_checked), Modifier.testTag("watchmodes-not-checked"))
+        GroupCard(rows = listOf { HomeWidgetRow(onHomeWidget) })
     }
 }
 

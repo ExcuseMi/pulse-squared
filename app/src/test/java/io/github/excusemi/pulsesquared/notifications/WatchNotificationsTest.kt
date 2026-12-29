@@ -41,11 +41,12 @@ class WatchNotificationsTest {
 
     private var phone: List<PhoneNow>? = null
     private var ready = true
+    private val resent = mutableListOf<String>()
 
     private fun watch() = WatchNotifications(
         WatchNotificationList(mem), sendRaw = { sent += it; outcome }, deleteRaw = { deleted += it; NotificationSender.Outcome.SENT },
         connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
-        phoneNow = { phone }, ready = { ready },
+        phoneNow = { phone }, ready = { ready }, resent = { resent += it },
     )
 
     private fun p(title: String, posted: Long, i: Int = title.hashCode() and 0xFFFF, flags: Int = 0, category: String? = null,
@@ -327,6 +328,23 @@ class WatchNotificationsTest {
         assertTrue(sent.isEmpty())
     }
 
+    /** A short drop: the watch may still have its list, so an update after it deletes the older one by its kept id. */
+    @Test
+    fun anUpdateAfterADropDeletesTheOlderOneToo(): Unit = runBlocking {
+        val w = watch()
+        w.send(n("1 message", key = "k"))
+        val first = sent.single().id
+        w.linkEnded()
+        w.send(n("2 messages", key = "k"))
+        assertEquals(listOf(first), deleted)
+        assertNotEquals(first, sent.last().id)
+        // While the watch is away nothing is asked of it.
+        w.linkEnded()
+        connected = false
+        w.send(n("3 messages", key = "k"))
+        assertEquals(1, deleted.size)
+    }
+
     @Test
     fun theSameNotificationPostedAgainReplacesItsOlderSelf(): Unit = runBlocking {
         val w = watch()
@@ -456,6 +474,22 @@ class WatchNotificationsTest {
         val plan = ResendPlan.plan(emptyList(), listOf(p("new", at(12))), at(12), zone, 0L, true)
         assertEquals("none: the watch's last update time is not known yet", plan.alertWhy)
         assertFalse(plan.send.single().alert)
+    }
+
+    /** A phone notification that waited for the link is told once it went out; one that failed or that the app made is not. */
+    @Test
+    fun whatTheNewLinkSentIsTold(): Unit = runBlocking {
+        val w = watch()
+        w.send(n("own"))
+        val chat = p("chat", at(10), i = 9)
+        w.linkEnded()
+        phone = listOf(chat)
+        outcome = NotificationSender.Outcome.WRITE_FAILED
+        w.start()
+        assertEquals(emptyList<String>(), resent)
+        outcome = NotificationSender.Outcome.SENT
+        w.start()
+        assertEquals(listOf(chat.key), resent)
     }
 
     /**
@@ -668,5 +702,20 @@ class WatchNotificationsTest {
         assertEquals(ResendPlan.CALL, ResendPlan.kind(PhoneNow("k", n("c", NotificationType.PHONE_CALL), 0)))
         assertTrue(ResendPlan.isPhoneKey("0|com.chat|1|null|10"))
         assertFalse(ResendPlan.isPhoneKey("own:1:2"))
+    }
+
+    @Test
+    fun onePostedAgainAndAgainIsNotWrittenAndNeverDropsOut() {
+        var writes = 0
+        val kv = object : KeyValueStore by mem { override fun put(key: String, value: String) { writes++; mem.put(key, value) } }
+        val list = WatchNotificationList(kv)
+        list.addLeftOut("music")
+        list.addLeftOut("chat")
+        repeat(20) { list.addLeftOut("music"); list.addLeftOut("chat") }
+        assertEquals(2, writes)
+        for (i in 1..200) { list.addLeftOut("other $i"); list.addLeftOut("music") }
+        assertTrue("music" in list.leftOut())
+        assertEquals(WatchNotificationList.LEFT_OUT_MAX, list.leftOut().size)
+        assertTrue("other 200" in list.leftOut())
     }
 }

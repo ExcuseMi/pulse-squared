@@ -55,9 +55,9 @@ class WatchTimeUpdater @Inject constructor(
      * [updateTime] for a caller without a screen (the automatic adjustment): false when the time did not reach the watch,
      * never an exception. Left out while the watch asks not to be changed ([skipWhileBusy]).
      */
-    suspend fun updateTimeOrLog(reason: String): Boolean {
+    suspend fun updateTimeOrLog(reason: String, byPerson: Boolean = false): Boolean {
         if (skipWhileBusy(actingKey())) return false
-        return timeSyncOrLog { updateTime(reason) }
+        return timeSyncOrLog { updateTime(reason, byPerson) }
     }
 
     /** The key of the watch the running work is for, else the one the screens show. */
@@ -70,9 +70,10 @@ class WatchTimeUpdater @Inject constructor(
      * Sends the time to the watch with the person's offsets (Local Mean Time, Local Solar Time, the fine adjustment).
      * The time itself is read by the library at the moment of the write, from the clock of
      * [io.github.excusemi.pulsesquared.time.WatchTime] (internet time, or the phone's clock), which also keeps what was
-     * sent and writes the App log line.
+     * sent and writes the App log line. [byPerson]: the person asked, so a new position may be looked for after it.
      */
-    suspend fun updateTime(reason: String) {
+    suspend fun updateTime(reason: String, byPerson: Boolean = false) {
+        if (byPerson) io.github.excusemi.pulsesquared.almanac.AlmanacPlace.personAsked(actingKey())
         timeSettingsStorage.load()
         fineAdjustmentRetired(context)
         val timeZoneOption = timeSettingsStorage.getTimeZoneOption()

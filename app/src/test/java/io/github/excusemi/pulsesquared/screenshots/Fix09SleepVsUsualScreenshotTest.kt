@@ -36,7 +36,7 @@ class Fix09SleepVsUsualScreenshotTest : ScreenshotTest() {
     private val toNight = { composeRule.onNodeWithTag("today-night").performScrollTo(); Unit }
 
     private fun sleep(name: String, list: List<NightRow> = nights) = snap(name, false) { SleepContent(list, today) }
-    private fun todayCard(name: String, list: List<NightRow> = nights) = snap(name, false, before = toNight) { TodayContent(todayUi(list), today = today) }
+    private fun todayCard(name: String, list: List<NightRow> = nights) = snap(name, false, before = toNight) { TodayContent(todayUi(list), today = today, layout = io.github.excusemi.pulsesquared.ui.today.TestLayouts.BIG) }
 
     @Test fun afterSleepEnglish() = sleep("after_sleep_en_360")
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun afterSleepDutch() = sleep("after_sleep_nl_360")

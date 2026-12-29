@@ -3,6 +3,9 @@
 # proguard-test-rules.pro; this copy keeps a release working if that file is dropped from the release block.
 -keep class io.github.excusemi.pulsesquared.** { *; }
 
+# The app log names a failure by its exception's class ("TimeoutCancellationException", not "hk2").
+-keepnames class * extends java.lang.Throwable
+
 # Preserve names for reflection-based logic in Scratchpad and Actions
 -keep class * implements io.github.excusemi.pulsesquared.scratchpad.ScratchpadClient { *; }
 -keep class io.github.excusemi.pulsesquared.ActionContainer$Action { *; }

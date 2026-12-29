@@ -46,7 +46,7 @@ object OpenedWatch {
 
     /**
      * The watch [openAtStart] opened, until the screen state takes it as its own auto-open ([takeStartPin]): released
-     * like that one once another watch is active and this one is not.
+     * only once the person connects another watch and this one is not connected.
      */
     @Volatile private var startPin: String? = null
 
@@ -58,12 +58,13 @@ object OpenedWatch {
     }
 
     /**
-     * The app shown at its start with no watch opened and none connected ([anyReady] false): the watch
-     * opened last opens on its stored data (one paired watch: that one), not the watch list. Several watches and none
-     * opened before: the list, as before. It is the app's own open: let go when another watch becomes active.
+     * The app shown at its start with no watch opened: the watch opened last opens (one paired watch: that one), not
+     * the watch list; on its stored data while it connects or is away, whichever other watch is connected already or
+     * connects first. Several watches and none opened before: the list. It is the app's own open: let go only when
+     * the person connects another watch while it is away.
      */
-    fun openAtStart(anyReady: Boolean) {
-        if (_address.value != null || anyReady) return
+    fun openAtStart() {
+        if (_address.value != null) return
         val pick = runCatching { startPick(last(), paired(), supported) }.getOrNull() ?: return
         open(pick)
         startPin = _address.value

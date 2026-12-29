@@ -5,12 +5,12 @@
  <string name="device_connected">Verbunden</string>
  <string name="device_syncs_today">Synchronisierungen heute: %1$d von %2$d</string>
  <plurals name="device_syncs_today_short">
- <item quantity="one">%1$d von %2$d Synchronisierungen heute</item>
- <item quantity="other">%1$d von %2$d Synchronisierungen heute</item>
+ <item quantity="one">%1$d von %2$d Sync heute</item>
+ <item quantity="other">%1$d von %2$d Syncs heute</item>
  </plurals>
  <plurals name="device_syncs_shortest">
- <item quantity="one">%1$d/%2$d Synchronisierung</item>
- <item quantity="other">%1$d/%2$d Synchronisierungen</item>
+ <item quantity="one">%1$d/%2$d Sync</item>
+ <item quantity="other">%1$d/%2$d Syncs</item>
  </plurals>
  <string name="device_not_connected">Nicht verbunden</string>
  <string name="device_waiting">Warte auf die Uhr</string>
@@ -22,7 +22,7 @@
  <string name="device_send_time_away">Verbinde die Uhr, um die Zeit zu senden.</string>
  <string name="device_send_time">Zeit jetzt senden</string>
  <string name="device_about_watch">Über diese Uhr</string>
- <string name="device_manual_module">Manuell (Modul %1$s)</string>
+ <string name="device_manual_module">Handbuch (Modul %1$s)</string>
  <string name="device_firmware">Firmware %1$s</string>
  <string name="device_firmware_unknown">Firmware noch nicht gelesen</string>
  <string name="device_firmware_sub">Zweiter Prozessor %1$d</string>
@@ -36,20 +36,22 @@
  <string name="device_remove_watch">Uhr entfernen</string>
  <string name="device_rename_title">Uhr umbenennen</string>
  <string name="device_name">Name</string>
- <string name="device_remove_title">%1$s? entfernen</string>
+ <string name="device_remove_title">%1$s entfernen?</string>
  <string name="device_remove_text">Sie wird von diesem Telefon entkoppelt.</string>
  <string name="device_remove">Entfernen</string>
  <string name="device_repair_title">Dieselbe Uhr wie %1$s?</string>
  <string name="device_repair_text">Eine erneut gekoppelte Uhr erhält eine neue Adresse. Ersetze die alte Karte und behalte ihren Verlauf.</string>
  <string name="device_replace">Ersetzen</string>
  <string name="device_replace_failed">Der Austausch wurde nicht abgeschlossen: Die neue Uhr ist nicht gekoppelt. Versuche es erneut.</string>
+ <string name="device_delete_paired">Nicht gelöscht: Diese Uhr ist wieder gekoppelt</string>
  <string name="device_keep_both">Beide behalten</string>
  <string name="device_repair_removed_text">Eine erneut gekoppelte Uhr erhält eine neue Adresse. Als dieselbe Uhr behält sie den Verlauf der entfernten Uhr.</string>
  <string name="device_same_watch">Dieselbe Uhr</string>
  <string name="device_new_watch">Neue Uhr</string>
+ <string name="device_already">Diese Uhr ist schon in der App: %1$s</string>
  <string name="device_repair_which_title">Welche Uhr ist das?</string>
  <string name="device_repair_which_text">Eine erneut gekoppelte Uhr erhält eine neue Adresse. Wähle die Uhr aus, die es war, um ihren Verlauf zu behalten.</string>
- <string name="device_repair_removed">%1$s entfernt</string>
+ <string name="device_repair_removed">Entfernt %1$s</string>
  <string name="device_repair_last_seen">Zuletzt verbunden %1$s</string>
  <string name="device_repair_never_seen">Letzte Verbindung nicht bekannt</string>
  <string name="device_repair_history">Verlauf %1$s: %2$s</string>
@@ -58,11 +60,12 @@
  <string name="device_repair_from_backup">Aus einem Backup</string>
  <string name="device_repair_likely">Wahrscheinlich diese Uhr</string>
  <string name="device_restore_first">Aus einem Backup wiederherstellen</string>
- <string name="device_restore_first_sub">Mache das, bevor du deine Uhr hinzufügst: Ihr Verlauf und ihre Einstellungen kommen damit zurück</string>
+ <string name="device_restore_first_sub">Die App schon einmal genutzt? Dann mach das zuerst.</string>
+ <string name="device_restore_first_done">Wiederhergestellt. Schließe und öffne Pulse Squared und füge dann deine Uhr hinzu.</string>
  <string name="device_restored_note">Aus deinem Backup wiederhergestellt. Füge deine Uhr hinzu: Ihr Verlauf wird fortgeführt.</string>
  <string name="device_devices">Uhren</string>
  <string name="device_add_your_watch">Deine Uhr hinzufügen</string>
- <string name="device_another_watch">Andere Uhr</string>
+ <string name="device_another_watch">Weitere Uhr</string>
  <string name="device_welcome">Schritte, Herzfrequenz und Schlaf von deiner G-Shock, gespeichert auf deinem Telefon.</string>
  <string name="device_watch_options">Uhr-Optionen</string>
  <string name="device_synced">Synchronisiert</string>
@@ -76,7 +79,7 @@
  <string name="device_ago_just_now">gerade eben</string>
  <string name="device_ago_min">vor %1$d Min.</string>
  <string name="device_ago_hours">vor %1$d Std.</string>
- <string name="device_ago_days">vor %1$d T.</string>
+ <string name="device_ago_days">vor %1$d Tg.</string>
  <string name="device_last_seen">Zuletzt gesehen %1$s</string>
  <string name="device_last_seen_where">Zuletzt gesehen %1$s, %2$s</string>
  <string name="device_map">Karte</string>
@@ -107,14 +110,14 @@
  <item quantity="one">%1$d Tag</item>
  <item quantity="other">%1$d Tage</item>
  </plurals>
- <string name="device_kept_range">%1$s (%2$s–%3$s)</string>
+ <string name="device_kept_range">%1$s (%2$s - %3$s)</string>
  <string name="device_kept_one_day">%1$s (%2$s)</string>
  <plurals name="device_kept_nights">
  <item quantity="one">%1$d Nacht</item>
  <item quantity="other">%1$d Nächte</item>
  </plurals>
  <plurals name="device_kept_workouts">
- <item quantity="one">%1$d Training</item>
+ <item quantity="one">%1$d Workout</item>
  <item quantity="other">%1$d Workouts</item>
  </plurals>
  <plurals name="device_kept_hr_days">
@@ -131,7 +134,7 @@
  <string name="device_delete_data">Daten löschen</string>
  <string name="device_delete_data_title">Daten von %1$s löschen?</string>
  <string name="device_delete_what">Folgendes wird gelöscht:</string>
- <string name="device_delete_history">sein Gesundheitsverlauf: Tage, Schlaf, Herzfrequenz und Workouts</string>
+ <string name="device_delete_history">ihr Gesundheitsverlauf: Tage, Schlaf, Herzfrequenz und Workouts</string>
  <string name="device_delete_values">gespeicherte Einstellungen und Werte</string>
  <string name="device_delete_plugins">Daten, die Verbindungen und Plugins für diese Uhr speichern</string>
  <string name="device_delete_ha">das zugehörige Gerät in Home Assistant</string>
@@ -139,7 +142,7 @@
  <string name="device_delete">Löschen</string>
  <string name="device_remove_keep">Entfernen, Daten behalten</string>
  <string name="device_remove_keep_sub">Kopple die Uhr erneut, dann ist alles wieder da.</string>
- <string name="device_remove_delete">und ihre Daten löschen</string>
+ <string name="device_remove_delete">Entfernen und Daten löschen</string>
  <string name="device_check_updates">Nach Updates suchen</string>
  <string name="device_update_ready">Update verfügbar: %1$s</string>
  <string name="device_update_install">Installieren</string>

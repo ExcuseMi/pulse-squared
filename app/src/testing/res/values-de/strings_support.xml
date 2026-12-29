@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The testing build's wording for its support tools; main holds the github build's, without them. -->
+<resources>
+    <string name="settings_troubleshooting_sub">App-Protokoll, Protokolle senden, Fernhilfe</string>
+    <string name="mornings_turned_off_remote">um %1$s per Fernhilfe ausgeschaltet</string>
+    <string name="mornings_step_turned_off_remote">Per Fernhilfe ausgeschaltet</string>
+    <string name="act_log_chip">Technisches Protokoll (Englisch)</string>
+</resources>

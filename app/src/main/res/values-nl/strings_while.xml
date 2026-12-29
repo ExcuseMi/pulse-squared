@@ -28,14 +28,14 @@
     <string name="wr_pick_title">Welke instellingen zetten?</string>
     <string name="wr_often">Vaak samen gezet: %1$s</string>
     <string name="wr_owned">Gezet door %1$s</string>
-    <string name="wr_add_case_to">Geval toevoegen aan %1$s</string>
-    <string name="wr_owned_body">%1$s zet dit al. Eén routine per instelling: voeg daar een geval toe.</string>
+    <string name="wr_add_case_to">Regel toevoegen aan %1$s</string>
+    <string name="wr_owned_body">%1$s zet dit al. Eén routine per instelling: voeg daar een regel toe.</string>
     <string name="wr_while_join">%1$s zolang %2$s</string>
     <string name="wr_otherwise_join">anders %1$s</string>
     <string name="wr_otherwise_left">anders laten zoals het is</string>
     <plurals name="wr_more_cases">
-        <item quantity="one">nog 1 geval</item>
-        <item quantity="other">nog %1$d gevallen</item>
+        <item quantity="one">nog 1 regel</item>
+        <item quantity="other">nog %1$d regels</item>
     </plurals>
     <string name="wr_word_light">Licht</string>
     <string name="wr_on">aan</string>
@@ -63,4 +63,5 @@
     <string name="wr_rule_empty">Nog geen voorwaarde: deze regel doet nog niets</string>
     <string name="wr_rule_remove_ask">Deze regel verwijderen?</string>
     <string name="wr_rule_remove_body">De voorwaarden en waarden van deze regel gaan mee.</string>
+    <string name="wr_clash_row">Blijft uit: %1$s regelt %2$s al</string>
 </resources>

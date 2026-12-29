@@ -6,6 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
 import io.github.excusemi.pulsesquared.ui.devices.DeviceItem
 import io.github.excusemi.pulsesquared.ui.devices.DevicesActions
@@ -54,6 +57,18 @@ class RePairDialogScreenshotTest : ScreenshotTest() {
         composeRule.setContent { PulseSquaredTheme { Several() } }
         composeRule.onNodeWithTag(REPAIR_LIKELY_TAG, useUnmergedTree = true).assertIsDisplayed()
         assertEquals(3, composeRule.onAllNodesWithTag(REPAIR_CANDIDATE_TAG).fetchSemanticsNodes().size)
+    }
+
+    /** Joining two watches is never one tap on the advice: a tap picks, the button joins. */
+    @Test fun ofSeveralATapOnlyPicks() {
+        val same = mutableListOf<RePairCandidate>()
+        composeRule.setContent { PulseSquaredTheme { RePairDialog(listOf(empty, removed, restored), onSame = { same += it }, onKeepBoth = {}) } }
+        val button = composeRule.onNodeWithText("Same watch")
+        button.assertIsNotEnabled()
+        composeRule.onAllNodesWithTag(REPAIR_CANDIDATE_TAG)[0].performClick()
+        assertEquals(emptyList<RePairCandidate>(), same)
+        button.performClick()
+        assertEquals(listOf(restored), same)
     }
 
     @Test fun oneWatchShowsItsDetails() {

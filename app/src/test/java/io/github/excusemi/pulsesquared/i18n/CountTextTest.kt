@@ -6,11 +6,11 @@ import org.junit.Test
 
 /**
  * No count glued to a noun in the code of a screen: `"${'$'}n settings"` reads "1 settings" and cannot follow the
- * plural rules of another language. A count text is a `<plurals>` resource (values/ and values-nl/) shown with
+ * plural rules of another language. A count text is a `<plurals>` resource (values/, values-nl/ and values-de/) shown with
  * pluralStringResource. Screen code is a Kotlin file under a `ui` package or one that uses Compose, in the app and the
  * plugins. Files still to fix are in src/test/resources/i18n/count-text-allow.txt with their count, which may only
  * fall. A line whose number is never 1 (a constant) or that is no count text (a name, then a verb) carries
- * `// never 1` on its line. String resources (values/ and values-nl/) get the same check: `%1${'$'}d settings` in a
+ * `// never 1` on its line. String resources (all languages) get the same check: `%1${'$'}d settings` in a
  * `<string>` is a finding, a `<plurals>` item is not.
  */
 class CountTextTest {
@@ -18,7 +18,7 @@ class CountTextTest {
     private val allowFile = File("src/test/resources/i18n/count-text-allow.txt")
 
     @Test fun noNewCountTextsBuiltByConcatenation() {
-        val found = (files().associate { name(it) to matches(it.readText()) } + resFiles().associate { name(it) to resMatches(it.readText()) } +
+        val found = (files().associate { name(it) to matches(it.readText()) } + resFiles().associate { name(it) to resMatches(it.readText(), german = it.parentFile.name == "values-de") } +
             textTables().associate { name(it) to tableMatches(it.readText()) })
             .filterValues { it.isNotEmpty() }
         val allowed = allowFile.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -38,7 +38,7 @@ class CountTextTest {
     }
 
     private fun resFiles(): List<File> = (listOf(File("src/main/res")) + (File("../plugins").listFiles()?.map { File(it, "src/main/res") } ?: emptyList()))
-        .flatMap { r -> listOf("values", "values-nl").flatMap { File(r, it).listFiles()?.filter { f -> f.name.startsWith("strings") && f.extension == "xml" } ?: emptyList() } }
+        .flatMap { r -> listOf("values", "values-nl", "values-de").flatMap { File(r, it).listFiles()?.filter { f -> f.name.startsWith("strings") && f.extension == "xml" } ?: emptyList() } }
 
     /** The plugins' text tables (`"key" to "text"`, [io.github.excusemi.pulsesquared.plugin.api.PluginStrings]). */
     private fun textTables(): List<File> = roots.flatMap { r -> r.walkTopDown().filter { it.name.endsWith("Texts.kt") && "/src/main/" in it.invariantSeparatorsPath }.toList() }
@@ -63,6 +63,9 @@ class CountTextTest {
         /** A `<string>` with a number then a plural word: "%1${'$'}d settings", "%d JS plugins". */
         private val RES_STRING = Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""")
         private val RES_GLUED = Regex("""%(\d\${'$'})?d\s+(?:[A-Z]{2,}[ -])?([a-z]{2,})""")
+        /** German writes its nouns with a capital: "%1${'$'}d Einstellungen"; the short units have one form. */
+        private val GERMAN_NOUN = Regex("""%(?:\d\${'$'})?d\s+(?:[A-Z]{2,}[ -])?(\p{Lu}\p{Ll}+)""")
+        private val GERMAN_UNITS = setOf("Min", "Std", "Tg", "Fuß")
         /** Strings whose number is never 1: the step goal is 1000 at least. */
         private val NEVER_ONE = setOf("today_of_goal_steps", "today_step_goal_range")
 
@@ -76,8 +79,9 @@ class CountTextTest {
             }
         }.map { it.trim().take(120) }
 
-        fun resMatches(xml: String): List<String> = RES_STRING.findAll(xml).filter { m ->
-            m.groupValues[1] !in NEVER_ONE && RES_GLUED.findAll(m.groupValues[2]).any { plural(it.groupValues[2].lowercase()) || dutchPlural(it.groupValues[2]) }
+        fun resMatches(xml: String, german: Boolean = false): List<String> = RES_STRING.findAll(xml).filter { m ->
+            m.groupValues[1] !in NEVER_ONE && if (german) GERMAN_NOUN.findAll(m.groupValues[2]).any { it.groupValues[1] !in GERMAN_UNITS }
+            else RES_GLUED.findAll(m.groupValues[2]).any { plural(it.groupValues[2].lowercase()) || dutchPlural(it.groupValues[2]) }
         }.map { it.value.take(120) }.toList()
 
         /** Dutch plurals end in -en or -s; a few words that are no noun stay out. */
@@ -128,6 +132,8 @@ class CountTextRulesTest {
         assertEquals(0, r("""<plurals name="a"><item quantity="one">%1${'$'}d setting</item></plurals>"""))
         assertEquals(0, r("""<string name="a">%1${'$'}d h %2${'$'}d min</string>"""))
         assertEquals(0, r("""<string name="a">Height must be between %1${'$'}d and %2${'$'}d cm.</string>"""))
+        assertEquals(1, CountTextTest.resMatches("""<string name="a">%1${'$'}d Einstellungen</string>""", german = true).size)
+        assertEquals(0, CountTextTest.resMatches("""<string name="a">%1${'$'}d Std. %2${'$'}d Min., %1${'$'}d frei</string>""", german = true).size)
         assertEquals(0, r("""<string name="today_of_goal_steps">of %1${'$'}d steps</string>"""))
     }
 }

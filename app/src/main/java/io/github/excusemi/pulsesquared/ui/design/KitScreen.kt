@@ -34,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
@@ -65,6 +67,8 @@ fun SwScreen(
     onRetrySave: (() -> Unit)? = null,
     /** One quiet line under the title (Today's date under its greeting); none in a short window. */
     subtitle: String? = null,
+    /** Small buttons on the subtitle's line, right (Today's day arrows); a short window has them beside its title. */
+    subtitleTrailing: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // The header's one indicator says what runs ([Work]): this screen's read and save are two of its operations.
@@ -73,7 +77,7 @@ fun SwScreen(
     // Inside the tabs the navigation takes the system back itself (predictive back, the slide); elsewhere the screen does.
     if (onBack != null && !LocalHostedBack.current) androidx.activity.compose.BackHandler(onBack = onBack)
     SwFrame(modifier) {
-        SwTopBar(title, refreshing, onRefresh, onBack, actions, titleTrailing, subtitle)
+        SwTopBar(title, refreshing, onRefresh, onBack, actions, titleTrailing, subtitle, subtitleTrailing)
         val plainBody = @Composable { m: Modifier ->
             Column(
                 m
@@ -185,7 +189,7 @@ val LocalShortLink = androidx.compose.runtime.staticCompositionLocalOf { false }
  * sync. Nothing while [waiting] is false.
  */
 @Composable
-fun NextSyncWork(waiting: Boolean) = TrackWork(waiting, stringResource(R.string.classic_work_next_sync))
+fun NextSyncWork(waiting: Boolean) = TrackWork(waiting, stringResource(R.string.classic_work_next_sync), way = Work.Way.WAIT)
 
 /**
  * A large top bar: a slim action row (back arrow or the [LocalTopStatus], then the refresh indicator and the
@@ -201,9 +205,10 @@ fun SwTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     titleTrailing: (@Composable (compact: Boolean) -> Unit)? = null,
     subtitle: String? = null,
+    subtitleTrailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val status = LocalTopStatus.current.takeIf { onBack == null }
-    if (LocalCompactHeight.current) return CompactTopBar(title, onRefresh, onBack, actions, status)
+    if (LocalCompactHeight.current) return CompactTopBar(title, onRefresh, onBack, actions, status, subtitleTrailing)
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -215,7 +220,7 @@ fun SwTopBar(
             if (onBack != null) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
             }
-            // The status (battery, connected) keeps its own width; the indicator takes what is left and shortens its words.
+            // The status (battery, connected) keeps its own width; the indicator takes what is left, without its words where they do not fit.
             Row(verticalAlignment = Alignment.CenterVertically) { status?.invoke(this) }
             // Every button keeps its 48 dp touch target; a small phone fits by fewer actions (MainTopActions' More menu), not smaller ones.
             val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < NARROW_DP
@@ -229,8 +234,14 @@ fun SwTopBar(
             style = MaterialTheme.typography.headlineMedium,
             modifier = titleModifier.fillMaxWidth().testTag("top_bar_title"),
         ) else TitleRow(title, titleModifier, titleTrailing)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (subtitle != null && subtitleTrailing == null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.gap).testTag("top_bar_subtitle"))
+        // The buttons at the right end stay where they are, whatever the length of the text.
+        else if (subtitle != null) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Space.gutter, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("top_bar_subtitle"))
+            subtitleTrailing!!()
+        }
     }
 }
 
@@ -240,7 +251,7 @@ fun SwTopBar(
  */
 @Composable
 private fun CompactTopBar(title: String, onRefresh: (() -> Unit)?, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit,
-    status: (@Composable RowScope.() -> Unit)?) {
+    status: (@Composable RowScope.() -> Unit)?, buttons: (@Composable RowScope.() -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -251,6 +262,7 @@ private fun CompactTopBar(title: String, onRefresh: (() -> Unit)?, onBack: (() -
         if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
         Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = if (onBack == null) 8.dp else 4.dp, end = 8.dp).weight(1f, fill = false).testTag("top_bar_title"))
+        buttons?.invoke(this)
         Row(verticalAlignment = Alignment.CenterVertically) { status?.invoke(this) }
         Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) { WorkIndicator(onRefresh) }
         actions()

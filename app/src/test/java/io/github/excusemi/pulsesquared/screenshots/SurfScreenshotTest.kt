@@ -33,8 +33,6 @@ class SurfScreenshotTest : ScreenshotTest() {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { SurfSectionContent(ui, SurfActions()) }
     }
 
-    @Test fun cardOffLight() = snap("surf_tide_card_off", false, content = card(off))
-    @Test fun cardOffDark() = snap("surf_tide_card_off", true, content = card(off))
-    @Test fun cardOnLight() = snap("surf_tide_card_on", false, content = card(on))
-    @Test fun cardOnDark() = snap("surf_tide_card_on", true, content = card(on))
+    @Test fun cardOff() = snapBoth("surf_tide_card_off", content = card(off))
+    @Test fun cardOn() = snapBoth("surf_tide_card_on", content = card(on))
 }

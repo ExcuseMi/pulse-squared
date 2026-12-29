@@ -87,6 +87,15 @@ class RemoteCleanupTest {
         assertTrue(old in context.databaseList())
     }
 
+    @Test fun aRestoredWatchThatWaitsToBePairedStaysInTheList() {
+        val waits = "D1:00:00:00:00:05"
+        runBlocking { LocalDataStorage.putAllAndWait(context, mapOf("DeviceAddresses" to "$now,${now.lowercase()},$waits", "watch.restored.D10000000005" to "1")) }
+        val r = run(apply = true)
+        assertTrue(r.output.toString(), r.ok)
+        // The doubled entry went, so the list was written again.
+        assertEquals("$now,$waits", LocalDataStorage.get(context, "DeviceAddresses"))
+    }
+
     @Test fun applyMergesTheOldHistoryThenRemovesItAndKeepsCurrentData() {
         val r = run(apply = true)
         assertTrue(r.output.toString(), r.ok)

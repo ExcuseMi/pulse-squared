@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <plurals name="stats_trends_title">
- <item quantity="one">Zeitraum: %1$d Tag</item>
- <item quantity="other">Zeitraum: %1$d Tage</item>
+ <item quantity="one">Letzter %1$d Tag</item>
+ <item quantity="other">Letzte %1$d Tage</item>
  </plurals>
  <plurals name="stats_trends_note">
  <item quantity="one">Durchschnitt des letzten vollen Tages im Vergleich zum Vortag. Heute wird nicht mitgezählt.</item>
@@ -10,7 +10,7 @@
  </plurals>
  <string name="stats_distance_per_day">Distanz pro Tag</string>
  <string name="stats_active_per_day">Aktivzeit pro Tag</string>
- <string name="stats_energy_per_day">Energie pro Tag (Ruheverbrauch eingeschlossen)</string>
+ <string name="stats_energy_per_day">Energie pro Tag (mit Ruhe)</string>
  <plurals name="stats_needs_days">
  <item quantity="one">benötigt %1$d Tag</item>
  <item quantity="other">benötigt %1$d Tage</item>
@@ -28,12 +28,12 @@
  <string name="stats_load_chart">Kardiale Belastung: aktuell im Vergleich zum Üblichen</string>
  <string name="stats_load_unit">Verhältnis</string>
  <string name="stats_rhythm_title">Schlafrhythmus</string>
- <string name="stats_rhythm_average">Durchschnittliche Schlafdauer</string>
+ <string name="stats_rhythm_average">Ø Schlafdauer</string>
  <string name="stats_rhythm_score">Durchschnittlicher Score</string>
  <string name="stats_rhythm_bedtime">Übliche Schlafenszeit</string>
- <string name="stats_rhythm_bedtime_spread">Abweichung der Schlafenszeit</string>
+ <string name="stats_rhythm_bedtime_spread">Bettzeit schwankt um</string>
  <string name="stats_rhythm_wake">Übliches Aufwachen</string>
- <string name="stats_rhythm_wake_spread">Abweichung der Weckzeit</string>
+ <string name="stats_rhythm_wake_spread">Aufwachen schwankt um</string>
  <plurals name="stats_rhythm_note">
  <item quantity="one">Aus %1$d Nacht. „Abweichung“ gibt an, wie weit eine Nacht im Durchschnitt von der üblichen Zeit abweicht. Verglichen wird mit den %2$d Nächten davor.</item>
  <item quantity="other">Aus %1$d Nächten. „Abweichung“ gibt an, wie weit eine Nacht im Durchschnitt von der üblichen Zeit abweicht. Verglichen wird mit den %2$d Nächten davor.</item>
@@ -62,4 +62,12 @@
  <string name="detail_unit_min">Min.</string>
  <string name="stats_zone_short">Zone %1$d</string>
  <string name="stats_zone_below_short">Unter Zone 1</string>
+ <plurals name="stats_trends_title_to">
+  <item quantity="one">%1$d Tag bis %2$s</item>
+  <item quantity="other">%1$d Tage bis %2$s</item>
+ </plurals>
+ <plurals name="stats_trends_note_to">
+  <item quantity="one">Durchschnitt pro Tag, neben dem Tag davor.</item>
+  <item quantity="other">Durchschnitt pro Tag, neben den %1$d Tagen davor.</item>
+ </plurals>
 </resources>

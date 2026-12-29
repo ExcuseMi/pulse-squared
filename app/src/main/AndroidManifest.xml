@@ -8,7 +8,8 @@
 
     <!-- Location Permissions -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Precise and background location: only for the geofences of Phone events > At home and areas (off by default). -->
+    <!-- Precise and background location: Home and places (off by default), the phone's GPS in a workout, waypoints,
+         messages with the location, where the watch was last seen, the watch's sunrise. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- Phone events > Driving and Sleep (off by default), the wake-up's step check. Play services' own permission for
@@ -16,6 +17,11 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Send a message by SMS: asked only when a step's way to send is SMS. A phone without telephony still installs. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Phone calls on the watch, asked on the page of a routine on the phone app: the phone rings, the caller's number, its
+         name in the contacts. Each optional: without them a call shows only as the phone app's notification says. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Bluetooth Permissions -->
@@ -134,6 +140,15 @@
         </service>
 
 
+        <!-- The phone rings, or no longer: only with READ_PHONE_STATE. Not exported: Android itself still reaches it. -->
+        <receiver
+            android:name=".notifications.PhoneStateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
         <!-- Holds the watch link only when companion presence is unavailable (LinkKeeper). -->
         <service
             android:name=".services.LinkForegroundService"
@@ -166,10 +181,39 @@
         <receiver
             android:name=".services.EveningCheckReceiver"
             android:exported="false" />
-        <!-- Readiness from the phone's sleep when the watch kept no night: one run when it may stand in. -->
+
+        <!-- The home screen widget. Twice in the widget list, one and two cells wide. Launchers keep these class names with each placed one. Not exported: Android itself still reaches it. -->
         <receiver
-            android:name=".insights.InsightsAlarmReceiver"
-            android:exported="false" />
+            android:name=".widget.HomeWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget" />
+        </receiver>
+        <receiver
+            android:name=".widget.HomeWidgetSquareProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget_square" />
+        </receiver>
+
+        <!-- What one placed widget shows: the launcher opens it when the widget is held (home_widget in xml-v31). Exported: some launchers start it themselves. -->
+        <activity
+            android:name=".widget.HomeWidgetChoiceActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.NavigationBarMedium">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- "Sleep left drops below" and its conditions: the alarm at the next crossing; the clock, the time zone or the
              exact alarm permission changed: plan again. -->
@@ -276,9 +320,14 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
+            android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:rotationAnimation="seamless"
-            android:theme="@style/Theme.App.Starting">
+            android:theme="@style/Theme.App.Starting"
+            android:windowSoftInputMode="adjustPan">
+            <!-- singleTop: started from the home screen widget, the app's icon has another intent than its task and Android put a
+                 second activity over the first at each change between the two. -->
+            <!-- adjustPan is what Android picks by itself here; said, as the routine page puts it back (KeyboardStill). -->
             <!-- The launcher entry: home screen icons point at this class name. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

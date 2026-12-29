@@ -30,10 +30,8 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
 
     private fun page(ui: BatteryPageUi): @androidx.compose.runtime.Composable () -> Unit = { BatteryContent(ui, zone = ZoneOffset.UTC) }
 
-    @Test fun normalLight() = snap("battery_page_normal", false, content = page(normal))
-    @Test fun normalDark() = snap("battery_page_normal", true, content = page(normal))
-    @Test fun chargingLight() = snap("battery_page_charging", false, content = page(charging))
-    @Test fun chargingDark() = snap("battery_page_charging", true, content = page(charging))
+    @Test fun normalLightAndDark() = snapBoth("battery_page_normal", content = page(normal))
+    @Test fun chargingLightAndDark() = snapBoth("battery_page_charging", content = page(charging))
     /**
      * Two months of an H5600: about 3 points a day the month before, about 5 this month (a step of 17 every three or four
      * days), charged twice. The drain chart below the level.
@@ -54,8 +52,7 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
     }
     private fun toDrain() { composeRule.onNode(androidx.compose.ui.test.hasTestTag(io.github.excusemi.pulsesquared.ui.battery.BATTERY_DRAIN_TAG)).performScrollTo() }
 
-    @Test fun drainLight() = snap("battery_page_drain", false, before = ::toDrain, content = page(drain))
-    @Test fun drainDark() = snap("battery_page_drain", true, before = ::toDrain, content = page(drain))
+    @Test fun drainLightAndDark() = snapBoth("battery_page_drain", before = ::toDrain, content = page(drain))
     /** A pinch out across the middle of the chart tagged [tag]: zoomed in on the time axis, "Show all" under it. */
     private fun pinch(tag: String): () -> Unit = {
         composeRule.onNode(androidx.compose.ui.test.hasTestTag(tag)).performScrollTo().performTouchInput {
@@ -65,10 +62,8 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
         composeRule.waitForIdle()
     }
 
-    @Test fun zoomedLight() = snap("battery_page_zoomed", false, before = pinch(io.github.excusemi.pulsesquared.ui.battery.BATTERY_CHART_TAG), content = page(normal))
-    @Test fun zoomedDark() = snap("battery_page_zoomed", true, before = pinch(io.github.excusemi.pulsesquared.ui.battery.BATTERY_CHART_TAG), content = page(normal))
-    @Test fun littleLight() = snap("battery_page_little", false, content = page(little))
-    @Test fun littleDark() = snap("battery_page_little", true, content = page(little))
+    @Test fun zoomed() = snapBoth("battery_page_zoomed", before = pinch(io.github.excusemi.pulsesquared.ui.battery.BATTERY_CHART_TAG), content = page(normal))
+    @Test fun littleLightAndDark() = snapBoth("battery_page_little", content = page(little))
     /** Days of readings into a page for the watch named [name]: the readings of the last 30 days, the summaries of all. */
     private fun watchPage(name: String, family: io.github.excusemi.pulsesquared.catalog.FamilyBattery?, all: List<BatteryReading>): BatteryPageUi {
         val past = all.filter { it.atMs <= now }.sortedBy { it.atMs }
@@ -105,16 +100,13 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
     /** A DW-B5600 (a cell): the drain view as before. */
     private val cellWatch = watchPage("CASIO DW-B5600", null, (0 until 120).map { r(120.0 - it, 100 - it * 2 / 3) })
 
-    @Test fun solarLight() = snap("battery_page_solar_gmw", false, content = page(solarGmw))
-    @Test fun solarDark() = snap("battery_page_solar_gmw", true, content = page(solarGmw))
-    @Test fun solarUsbLight() = snap("battery_page_solar_usb_h5600", false, content = page(solarUsbH5600))
-    @Test fun solarUsbDark() = snap("battery_page_solar_usb_h5600", true, content = page(solarUsbH5600))
+    @Test fun solar() = snapBoth("battery_page_solar_gmw", content = page(solarGmw))
+    @Test fun solarUsb() = snapBoth("battery_page_solar_usb_h5600", content = page(solarUsbH5600))
     /** Solar and cable (NL): the watch's own scale, no days left. */
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun solarUsbDutch() = snap("battery_page_solar_usb_h5600_nl", false, content = page(solarUsbH5600))
     /** A drain watch with no drain measured yet (NL): no empty Drain section under the days left. */
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun normalDutch() = snap("battery_page_normal_nl", false, content = page(normal))
-    @Test fun cellLight() = snap("battery_page_cell", false, before = ::toDrain, content = page(cellWatch))
-    @Test fun cellDark() = snap("battery_page_cell", true, before = ::toDrain, content = page(cellWatch))
+    @Test fun cell() = snapBoth("battery_page_cell", before = ::toDrain, content = page(cellWatch))
 
     /**
      * A month of the watch's temperature beside the drain: about 31 to 34 °C on the wrist by day, 21 to 23 °C on the
@@ -143,21 +135,17 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
         toTemperature()
     }
 
-    @Test fun temperatureLight() = snap("battery_page_temperature", false, before = ::toTemperature, content = page(warm))
-    @Test fun temperatureDark() = snap("battery_page_temperature", true, before = ::toTemperature, content = page(warm))
+    @Test fun temperature() = snapBoth("battery_page_temperature", before = ::toTemperature, content = page(warm))
     @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun temperatureDutchNarrow() =
         snap("battery_page_temperature_nl_360", false, before = ::toTemperature, content = page(warm))
     @Test fun temperatureZoomedLight() = snap("battery_page_temperature_zoomed", false,
         before = { pinch(io.github.excusemi.pulsesquared.ui.battery.BATTERY_TEMPERATURE_TAG)(); toTemperature() }, content = page(warm))
     @Test fun temperatureFahrenheitLight() = snap("battery_page_temperature_f", false, before = ::toTemperature, content = page(warm.copy(fahrenheit = true)))
-    @Test fun temperatureWeekLight() = snap("battery_page_temperature_week", false, before = daysChip(7), content = page(warm))
-    @Test fun temperatureWeekDark() = snap("battery_page_temperature_week", true, before = daysChip(7), content = page(warm))
-    @Test fun temperatureMonthLight() = snap("battery_page_temperature_month", false, before = daysChip(30), content = page(warm))
-    @Test fun temperatureMonthDark() = snap("battery_page_temperature_month", true, before = daysChip(30), content = page(warm))
+    @Test fun temperatureWeek() = snapBoth("battery_page_temperature_week", before = daysChip(7), content = page(warm))
+    @Test fun temperatureMonth() = snapBoth("battery_page_temperature_month", before = daysChip(30), content = page(warm))
     @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun temperatureMonthDutchNarrow() =
         snap("battery_page_temperature_month_nl_360", false, before = daysChip(30), content = page(warm))
-    @Test fun temperatureSinceTodayLight() = snap("battery_page_temperature_since_today", false, before = ::toTemperature, content = page(sinceToday))
-    @Test fun temperatureSinceTodayDark() = snap("battery_page_temperature_since_today", true, before = ::toTemperature, content = page(sinceToday))
+    @Test fun temperatureSinceToday() = snapBoth("battery_page_temperature_since_today", before = ::toTemperature, content = page(sinceToday))
     @Test fun temperatureSinceTodayWeekLight() = snap("battery_page_temperature_since_today_week", false, before = daysChip(7), content = page(sinceToday))
     @Test fun temperatureSinceTodayMonthLight() = snap("battery_page_temperature_since_today_month", false, before = daysChip(30), content = page(sinceToday))
 }

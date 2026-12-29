@@ -109,12 +109,12 @@ class ConditionsTest {
     }
 
     @Test
-    fun weekdayLanguageOnlyWhereTheWatchKeepsIt() {
-        val s = SettingsCatalog.find("weekday_language")!!
-        val values = mapOf<String, Any?>("weekday_language" to "english")
-        assertFalse(Present.of(s, CondContext(values = values, capabilities = setOf(Capabilities.CODED_SETTINGS))).visible)
-        assertTrue(Present.of(s, CondContext(values = values, capabilities = setOf(Capabilities.CODED_SETTINGS, Capabilities.WEEKDAY_LANGUAGE))).visible)
-        // The GBX-H5600 writes the byte but reads 0 back.
-        assertFalse(Capabilities.WEEKDAY_LANGUAGE in org.avmedia.gshockapi.driver.Drivers.capabilities("CASIO GBX-H5600"))
+    fun noSupportedWatchHasAWeekdayLanguage() {
+        assertEquals(null, SettingsCatalog.find("weekday_language"))
+        assertEquals(null, io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.find("weekday_language"))
+        for (m in listOf("GBX-H5600", "DW-H5600", "GM-H5600")) {
+            val ctx = CondContext(capabilities = Capabilities.of("CASIO $m") { true })
+            assertFalse(m, Present.of(SettingsCatalog.find("classic_language")!!, ctx).visible)
+        }
     }
 }

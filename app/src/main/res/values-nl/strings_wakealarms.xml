@@ -99,6 +99,7 @@
         <item quantity="other">Deze week: gemiddeld %1$d min na de wekker</item>
     </plurals>
     <string name="wakealarm_hr_always">Ziet aan je hartslag en stappen dat je wakker wordt</string>
+    <string name="wakealarm_hr_night">Ziet tijdens de uren van de slaapmeting aan je hartslag dat je wakker wordt; daarbuiten alleen aan je stappen</string>
     <string name="wakealarm_hr_sensor_steps">Alleen stappen (Hartslagsensor: %1$s)</string>
     <string name="wakeup_locked_title">Opstaan %1$s</string>
     <string name="wakeup_locked_text">De telefoon is herstart en nog vergrendeld: de wekker gaat zonder stoptaak. Ontgrendel om met de volledige wekker verder te gaan.</string>

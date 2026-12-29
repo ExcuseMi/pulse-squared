@@ -49,8 +49,7 @@ class WhenScreenshotTest : ScreenshotTest() {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { uis.forEach { WhenContent(it) } }
     }
 
-    @Test fun stepReminderLight() = snap("when_step_reminder", false, content = page(off, preset, held))
-    @Test fun stepReminderDark() = snap("when_step_reminder", true, content = page(off, preset, held))
+    @Test fun stepReminder() = snapBoth("when_step_reminder", content = page(off, preset, held))
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun stepReminderDutch() = snap("when_step_reminder_nl", false, content = page(off, preset, held))
     @Test fun customLight() = snap("when_custom", false, content = page(custom))
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun customDutch() = snap("when_custom_nl", false, content = page(custom))

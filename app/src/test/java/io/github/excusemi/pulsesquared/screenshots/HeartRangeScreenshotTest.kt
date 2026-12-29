@@ -82,17 +82,12 @@ class HeartRangeScreenshotTest : ScreenshotTest() {
         Unit
     }
 
-    @Test fun dayLight() = snap("heart_range_day", false, before = cursor, content = dayCard())
-    @Test fun dayDark() = snap("heart_range_day", true, before = cursor, content = dayCard())
+    @Test fun day() = snapBoth("heart_range_day", before = cursor, content = dayCard())
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dayDutch() = snap("heart_range_day_nl", false, before = cursor, content = dayCard())
-    @Test fun weekLight() = snap("heart_range_week", false, content = weekCard())
-    @Test fun weekDark() = snap("heart_range_week", true, content = weekCard())
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun weekDutch() = snap("heart_range_week_nl", false, content = weekCard())
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun weekDutchDark() = snap("heart_range_week_nl", true, content = weekCard())
-    @Test fun detailLight() = snap("heart_range_detail", false, content = detail())
-    @Test fun detailDark() = snap("heart_range_detail", true, content = detail())
+    @Test fun week() = snapBoth("heart_range_week", content = weekCard())
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun weekDutch() = snapBoth("heart_range_week_nl", content = weekCard())
+    @Test fun detailLightAndDark() = snapBoth("heart_range_detail", content = detail())
     private val toOpened = { composeRule.onNodeWithTag("detail-day-heart").performScrollTo(); Unit }
-    @Test fun detailOpenedLight() = snap("heart_range_detail_day", false, before = toOpened, content = detail())
-    @Test fun detailOpenedDark() = snap("heart_range_detail_day", true, before = toOpened, content = detail())
+    @Test fun detailOpened() = snapBoth("heart_range_detail_day", before = toOpened, content = detail())
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun detailOpenedDutch() = snap("heart_range_detail_day_nl", false, before = toOpened, content = detail())
 }

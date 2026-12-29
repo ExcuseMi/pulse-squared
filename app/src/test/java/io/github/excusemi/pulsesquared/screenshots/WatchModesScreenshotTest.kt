@@ -12,11 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import io.github.excusemi.pulsesquared.catalog.SaverState
-import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
-import io.github.excusemi.pulsesquared.catalog.TestCaps
-import io.github.excusemi.pulsesquared.ui.catalog.CategoryContent
-import io.github.excusemi.pulsesquared.ui.catalog.CategoryUi
 import io.github.excusemi.pulsesquared.watchmodes.WatchModesPage
 import io.github.excusemi.pulsesquared.watchmodes.WatchModesUi
 import java.time.ZoneId
@@ -26,8 +21,8 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /**
- * Watch functions of a GBX-H5600 (its list as read: the manual's order), the same with Tide hidden, a row being
- * dragged, and Profile and goals with the wrist and wear detection. Drag, switch and screen reader moves.
+ * Watch widgets of a GBX-H5600 (its list as read: the manual's order), the same with Tide hidden and a row being
+ * dragged. Drag, switch and screen reader moves.
  */
 class WatchModesScreenshotTest : ScreenshotTest() {
     private val nowMs = ZonedDateTime.of(2026, 12, 4, 14, 20, 0, 0, ZoneId.of("Europe/Brussels")).toInstant().toEpochMilli()
@@ -37,11 +32,9 @@ class WatchModesScreenshotTest : ScreenshotTest() {
     private val hidden = read.copy(onWatch = listOf(0x01, 0x09, 0x02, 0x0A, 0x08, 0x0F, 0x0E, 0x10, 0x11, 0x07, 0x03, 0x05, 0x06))
     private val notRead = WatchModesUi(connected = false, nowMs = nowMs)
 
-    @Test fun readLight() = snap("watchmodes_read", false) { WatchModesPage(read) }
-    @Test fun readDark() = snap("watchmodes_read", true) { WatchModesPage(read) }
+    @Test fun readLightAndDark() = snapBoth("watchmodes_read") { WatchModesPage(read) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun readDutch() = snap("watchmodes_read_nl_360", false) { WatchModesPage(read) }
-    @Test fun hiddenLight() = snap("watchmodes_hidden", false) { WatchModesPage(hidden) }
-    @Test fun hiddenDark() = snap("watchmodes_hidden", true) { WatchModesPage(hidden) }
+    @Test fun hiddenLightAndDark() = snapBoth("watchmodes_hidden") { WatchModesPage(hidden) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun hiddenDutch() = snap("watchmodes_hidden_nl_360", false) { WatchModesPage(hidden) }
     @Test fun notReadLight() = snap("watchmodes_not_read", false) { WatchModesPage(notRead) }
 
@@ -127,14 +120,4 @@ class WatchModesScreenshotTest : ScreenshotTest() {
         composeRule.onNode(hasAnyAncestor(hasTestTag("watchmodes-fn:19")) and isToggleable()).performScrollTo().performClick()
         assertEquals(listOf(0x02 to false, 0x13 to true), shows)
     }
-
-    private val wristValues = mapOf<String, Any>(
-        "profile_height_cm" to 178, "profile_weight_kg" to 74, "profile_birth_date" to "1990-04-21", "profile_sex" to "male",
-        "wrist_side" to "left", "wear_detection" to false,
-    )
-    private val wrist = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = wristValues, confirmed = wristValues), TestCaps.GBX_H5600, connected = true)
-
-    @Test fun wristLight() = snap("profile_wrist", false) { CategoryContent(wrist) }
-    @Test fun wristDark() = snap("profile_wrist", true) { CategoryContent(wrist) }
-    @Test @Config(qualifiers = "+nl") fun wristDutch() = snap("profile_wrist_nl", false) { CategoryContent(wrist) }
 }

@@ -73,6 +73,7 @@ import io.github.excusemi.pulsesquared.ui.design.SwChip
 import io.github.excusemi.pulsesquared.ui.design.SwDialog
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.ui.design.TimeDialog
+import io.github.excusemi.pulsesquared.ui.design.cardCornerRoom
 import io.github.excusemi.pulsesquared.ui.health.history.ChartAxes
 import io.github.excusemi.pulsesquared.ui.health.history.ChartKind
 import io.github.excusemi.pulsesquared.ui.health.history.ChartLegend
@@ -138,7 +139,7 @@ fun PluginBlocks(blocks: List<UiBlock>, onEvent: ((UiEvent) -> Unit)?) {
 fun PluginTodayCard(card: PluginCard, onOpen: () -> Unit) {
     SwCard(Modifier.testTag("today-plugin:${card.id}"), onClick = onOpen) {
         if (!card.beta) SectionLabel(card.title)
-        else androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        else androidx.compose.foundation.layout.Row(Modifier.cardCornerRoom(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(card.title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
                 modifier = Modifier.weight(1f, fill = false))
             androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))

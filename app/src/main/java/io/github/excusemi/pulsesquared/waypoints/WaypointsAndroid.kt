@@ -38,7 +38,7 @@ object WaypointsAndroid {
         val title = { ok: Boolean -> c.getString(if (ok) R.string.wp_buzz_saved else R.string.wp_buzz_failed) }
         return WaypointSaver(
             store = store(c),
-            granted = { LastSeenAndroid.granted(c) },
+            granted = { io.github.excusemi.pulsesquared.services.PhonePosition.granted(c) },
             // A fix up to two minutes old, else a current one (its own wait); never an older one.
             locate = { LastSeenAndroid.fix(c, staleOk = false) },
             places = { PhonePlaces.of(c).all() },

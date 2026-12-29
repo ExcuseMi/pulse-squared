@@ -4,7 +4,7 @@
  <string name="content_title">Auf der Uhr</string>
  <string name="content_row_sub">Welche Funktion die einzelnen Plätze belegt</string>
  <string name="content_slot_face">Zifferblatt</string>
- <string name="content_slot_custom_item">Benutzerdefiniertes Zifferblattelement</string>
+ <string name="content_slot_custom_item">Element des Zifferblatts „Eigenes“</string>
  <string name="content_slot_tide_port">Gezeitenhafen %1$d</string>
  <string name="content_slot_world_city">Weltstadt %1$d</string>
  <string name="content_slot_alarm">Alarm %1$d</string>

@@ -18,11 +18,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 object LocalDataStorage {
 
     internal const val STORAGE_NAME = "CASIO_GOOGLE_SYNC_STORAGE"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("settings file"))
+
+    /** Where the store reads and writes its file, as its own scope is but counted too: [scope] has only the changes themselves. */
+    internal val fileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("settings file"))
 
     // Use a DataStore delegate in context
     private val Context.dataStore by preferencesDataStore(
@@ -30,6 +34,7 @@ object LocalDataStorage {
         // A damaged file (a crash in the middle of a write, a full disk) starts empty instead of failing every read and
         // write; logged so it is seen.
         corruptionHandler = ReplaceFileCorruptionHandler { e -> corrupted(e) },
+        scope = fileScope,
     )
 
     /**
@@ -43,6 +48,16 @@ object LocalDataStorage {
     private val writes = Channel<Pair<suspend () -> Unit, CompletableDeferred<Unit>?>>(Channel.UNLIMITED)
     private val writing = AtomicBoolean(false)
 
+    /** How often a change was passed on to the store in this process ([io.github.excusemi.pulsesquared.log.CpuLine]). */
+    val edits = AtomicInteger()
+
+    /** The same writes by what they are about ([SettingLabels], never a key itself). */
+    val editsOf = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** A write failed in this process: the copy may hold what the disk does not, so no write is left out any more. */
+    @Volatile
+    private var writeFailed = false
+
     private fun startWriter() {
         if (writing.compareAndSet(false, true)) {
             scope.launch {
@@ -51,6 +66,7 @@ object LocalDataStorage {
                         write()
                         done?.complete(Unit)
                     } catch (e: Exception) {
+                        writeFailed = true
                         timber.log.Timber.w(e, "Settings store: a write failed")
                         done?.completeExceptionally(e)
                     }
@@ -70,17 +86,38 @@ object LocalDataStorage {
         }
     }
 
-    /** Applies [change] to the copy now and queues the same change for the disk, in order; the write's completion. */
+    /**
+     * Applies [change] to the copy now and queues the same change for the disk, in order; the write's completion. A
+     * change that leaves everything as it is (the same value again) is not passed on to the store: its place in the
+     * queue only completes after the writes before it, the one that stored this value among them.
+     */
     private fun change(context: Context, change: (MutablePreferences) -> Unit): CompletableDeferred<Unit> {
         val appContext = context.applicationContext
         val base = snapshot(appContext)
         startWriter()
         val done = CompletableDeferred<Unit>()
         synchronized(lock) {
-            cache = (cache ?: base).toMutablePreferences().also(change).toPreferences()
-            writes.trySend(suspend { appContext.dataStore.edit { change(it) }; Unit } to done)
+            val before = cache ?: base
+            val next = before.toMutablePreferences().also(change).toPreferences()
+            val same = next == before
+            if (!same) cache = next
+            val label = if (same) null else SettingLabels.of(changed(before, next))
+            writes.trySend(suspend {
+                if (!same || writeFailed) {
+                    edits.incrementAndGet()
+                    label?.let { editsOf.merge(it, 1, Int::plus) }
+                    appContext.dataStore.edit { change(it) }
+                }
+                Unit
+            } to done)
         }
         return done
+    }
+
+    /** The first key that differs between [a] and [b]; a change of several is counted by one of them. */
+    private fun changed(a: Preferences, b: Preferences): String {
+        val x = a.asMap(); val y = b.asMap()
+        return (y.entries.firstOrNull { x[it.key] != it.value }?.key ?: x.keys.firstOrNull { it !in y })?.name.orEmpty()
     }
 
     /** Stored at once for every read; the disk write follows, in order. */
@@ -104,7 +141,7 @@ object LocalDataStorage {
 
     /** Tests: forget the in-memory copy, so the next read comes from the disk. */
     @androidx.annotation.VisibleForTesting
-    internal fun forgetCopy() { synchronized(lock) { cache = null } }
+    internal fun forgetCopy() { synchronized(lock) { cache = null; writeFailed = false } }
 
     fun get(context: Context, key: String, defaultValue: String? = null): String? =
         snapshot(context)[stringPreferencesKey(key)] ?: defaultValue
@@ -120,9 +157,16 @@ object LocalDataStorage {
     /** Writes [values] in one write: a null value removes its key. */
     suspend fun putAllAndWait(context: Context, values: Map<String, String?>) {
         if (values.isEmpty()) return
-        change(context) { p ->
-            for ((k, v) in values) if (v == null) p.remove(stringPreferencesKey(k)) else p[stringPreferencesKey(k)] = v
-        }.await()
+        change(context, setAll(values)).await()
+    }
+
+    /** [putAllAndWait] from a place that cannot wait: one write, seen by the next read at once. */
+    fun putAll(context: Context, values: Map<String, String?>) {
+        if (values.isNotEmpty()) change(context, setAll(values))
+    }
+
+    private fun setAll(values: Map<String, String?>): (MutablePreferences) -> Unit = { p ->
+        for ((k, v) in values) if (v == null) p.remove(stringPreferencesKey(k)) else p[stringPreferencesKey(k)] = v
     }
 
     /** Removes every key [drop] says yes to, in one write. */

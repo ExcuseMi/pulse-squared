@@ -58,7 +58,7 @@ fun todayAlarm(): TodayAlarm? {
         runCatching {
             val now = ZonedDateTime.now()
             val i = WakeUpRuntime.inputs(context, now)
-            val next = WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired, WakeUpStore(context).skipped())
+            val next = WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired)
             TodayAlarm(next?.at, i.free.holiday?.takeIf { it.isOn(now.toLocalDate()) }, now.toLocalDate())
         }.getOrNull()
     }
@@ -73,8 +73,8 @@ internal fun alarmShort(a: TodayAlarm): String? {
         val time = ClockText.time(it.hour, it.minute, h24)
         when {
             it.toLocalDate() == a.today || (it.toLocalDate() == a.today.plusDays(1) && it.hour < 12) -> time
-            it.toLocalDate() > a.today.plusDays(6) -> DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH).format(it).replace(".", "") + " " + time
-            else -> DateText.pattern(locale, DateText.WEEKDAY).format(it).replace(".", "") + " " + time
+            it.toLocalDate() > a.today.plusDays(6) -> DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH).format(it).let(DateText::noDots) + " " + time
+            else -> DateText.pattern(locale, DateText.WEEKDAY).format(it).let(DateText::noDots) + " " + time
         }
     }
 }
@@ -85,7 +85,7 @@ internal fun alarmDescription(a: TodayAlarm): String {
     val locale = LocalConfiguration.current.locales[0]
     val h24 = hour24()
     val next = a.next?.let {
-        val day = DateText.pattern(locale, if (it.toLocalDate() > a.today.plusDays(6)) DateText.WEEKDAY_DAY_MONTH else DateText.WEEKDAY).format(it).replace(".", "")
+        val day = DateText.pattern(locale, if (it.toLocalDate() > a.today.plusDays(6)) DateText.WEEKDAY_DAY_MONTH else DateText.WEEKDAY).format(it).let(DateText::noDots)
         "$day ${ClockText.time(it.hour, it.minute, h24)}"
     }
     return when {

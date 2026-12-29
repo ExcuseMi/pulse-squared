@@ -66,6 +66,9 @@ class CalendarLeadTest {
     }
 }
 
+/** How long a test looks for a delivery that must not come: deliverCalendarDue hands them out before it returns. */
+internal const val NOTHING_MORE_MS = 500L
+
 /** `calendar.events` and `calendar.list`: the permission, the range cap, the shape of an answer, the delivery through the runtime. */
 class CalendarServiceTest {
     private val zone = ZoneId.of("Europe/Brussels")
@@ -106,8 +109,8 @@ class CalendarServiceTest {
         return Triple(rt, host, hub)
     }
 
-    private fun lines(rt: JsRuntimePlugin, until: (List<String>) -> Boolean): List<String> {
-        val end = System.currentTimeMillis() + 5_000
+    private fun lines(rt: JsRuntimePlugin, forMs: Long = 5_000, until: (List<String>) -> Boolean): List<String> {
+        val end = System.currentTimeMillis() + forMs
         while (true) {
             val all = rt.views["cal"]?.runs.orEmpty().reversed().flatMap { r -> r.lines + listOfNotNull(r.error?.let { "error: $it" }) }
             if (until(all) || System.currentTimeMillis() > end) return all
@@ -162,6 +165,8 @@ class CalendarServiceTest {
         fun q(s: String) = s.replace('~', '"')
         var n = 0
         fun answer(): String { poke(rt); n++; return logs(lines(rt) { logs(it).size >= n }).last() }
+        // One poke for each check: the page keeps the last 10 runs, an answer whose first ones left is waited for in vain (5 s).
+        fun answers(part: String) = answer().let { assertTrue(it, it.contains(part)) }
         // Nothing picked: an empty list and no calendar (what empty means is the plugin's own choice).
         assertEquals(q("ok {~only~:[],~main~:null,~got~:[]}"), answer())
         rt.setSetting("cal", "only", listOf("phone:2"), pack = false)
@@ -174,12 +179,12 @@ class CalendarServiceTest {
         // Renamed on the phone: the same calendar stays picked, under its new name.
         phone.family = "Home"
         rt.refreshCalendarView()
-        assertTrue(answer(), answer().contains(q("~main~:{~id~:~phone:1~,~name~:~Home~}")))
+        answers(q("~main~:{~id~:~phone:1~,~name~:~Home~}"))
         assertEquals("phone:1", rt.views["cal"]!!.values["main"])
         // Not shared any more: its id stays (so "none picked" does not become "all"), it matches no event.
         hub.setPhone("2", false)
         rt.refreshCalendarView()
-        assertTrue(answer(), answer().contains(q("~only~:[{~id~:~phone:2~,~name~:~~}],~main~:{~id~:~phone:1~,~name~:~Home~},~got~:[]")))
+        answers(q("~only~:[{~id~:~phone:2~,~name~:~~}],~main~:{~id~:~phone:1~,~name~:~Home~},~got~:[]"))
         rt.deactivate()
     }
 
@@ -304,7 +309,7 @@ class CalendarServiceTest {
         clockNow += 30 * H
         rt.deliverCalendarDue()
         Thread.sleep(200)
-        assertEquals(2, logs(lines(rt) { false }).size)
+        assertEquals(2, logs(lines(rt, NOTHING_MORE_MS) { false }).size)
     }
 
     @Test fun aPluginThatDoesNotReceiveTheKindGetsNothing() = runBlocking {
@@ -315,7 +320,7 @@ class CalendarServiceTest {
         rt.activate(host)
         rt.deliverCalendarDue()
         Thread.sleep(200)
-        assertTrue(logs(lines(rt) { false }).isEmpty())
+        assertTrue(logs(lines(rt, NOTHING_MORE_MS) { false }).isEmpty())
         assertNotNull(rt.views["cal"])
     }
 

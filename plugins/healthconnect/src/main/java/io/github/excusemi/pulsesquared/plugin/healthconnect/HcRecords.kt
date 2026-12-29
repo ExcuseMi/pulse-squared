@@ -44,7 +44,8 @@ object HcRecords {
         return when (val r = p.record) {
             is PlannedSteps -> StepsRecord(r.start, off(r.start), r.end, off(r.end), r.count, meta)
             is PlannedHeartRate -> HeartRateRecord(
-                r.start, off(r.start), r.end, off(r.end),
+                // The offset of where they were taken, not of where the phone is now.
+                r.start, r.offset, r.end, r.offset,
                 r.samples.map { HeartRateRecord.Sample(it.time, it.bpm) }, meta,
             )
             is PlannedRestingHeartRate -> RestingHeartRateRecord(r.time, off(r.time), r.bpm, meta)

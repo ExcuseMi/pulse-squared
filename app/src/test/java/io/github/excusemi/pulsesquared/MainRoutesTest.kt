@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlinx.coroutines.launch
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -52,9 +53,38 @@ class MainRoutesTest {
 
     private fun pressBack() = onUi { rule.activity.onBackPressedDispatcher.onBackPressed() }
 
+    /** A tap on a value of the home screen widget: its page as from Today's card, whatever showed before, and Back leads to Today. */
+    @Test fun aTapOnTheWidgetOpensThePageOfTheValue() {
+        host()
+        fun tap(page: io.github.excusemi.pulsesquared.ui.today.TodayOpen.Page) = onUi {
+            io.github.excusemi.pulsesquared.ui.today.TodayOpen.onIntent(rule.activity, io.github.excusemi.pulsesquared.ui.today.TodayOpen.intent(rule.activity, page))
+        }
+        val before = listOf<() -> Unit>({}, { nav.select(Screens.Device.route) }, { nav.open(Screens.Settings.route) }, { nav.openIn(Screens.Sleep.route, Screens.Alarms.route) })
+        for (from in before) for (page in io.github.excusemi.pulsesquared.ui.today.TodayOpen.Page.entries) {
+            onUi(from)
+            tap(page)
+            when {
+                page.measure != null -> {
+                    shows(Screens.Today.route, Screens.Detail.route)
+                    assertTrue(nav.route, nav.route == "Today/" + Screens.Detail.route(page.measure) || nav.route!!.startsWith("Today/Detail/${page.measure.name}"))
+                }
+                page == io.github.excusemi.pulsesquared.ui.today.TodayOpen.Page.SLEEP -> {
+                    shows(Screens.Sleep.route, Screens.Sleep.route)
+                    assertEquals(io.github.excusemi.pulsesquared.ui.today.TimelineOpen.NEWEST, io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value)
+                    io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = null
+                }
+                else -> shows(Screens.Today.route, Screens.Today.route)
+            }
+            if (page != io.github.excusemi.pulsesquared.ui.today.TodayOpen.Page.TODAY) pressBack()
+            shows(Screens.Today.route, Screens.Today.route)
+            assertEquals("once", null, io.github.excusemi.pulsesquared.ui.today.TodayOpen.asked.value)
+        }
+    }
+
     private fun filled(s: Screens): String = when (s) {
         Screens.Category -> Screens.Category.route("watch")
         Screens.Plugin -> Screens.Plugin.route("homeassistant")
+        Screens.HomeWidgetChoice -> Screens.HomeWidgetChoice.route(3)
         Screens.PluginOwn -> Screens.PluginOwn.route("homeassistant")
         Screens.WorkoutActivity -> Screens.WorkoutActivity.route(3)
         Screens.Source -> Screens.Source.route("app:calendar/link:fam")
@@ -140,6 +170,25 @@ class MainRoutesTest {
         rule.onNodeWithText("Watch").performClick()
         rule.waitForIdle()
         shows("Device", "Device")
+    }
+
+    /** Today shows today again: at once on a tap on its own tab, after the fade when it is left; a page opened from it keeps the day. */
+    @Test
+    fun theTabsTellTodayToShowTodayAgain() {
+        val asks = mutableListOf<Boolean>()
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { io.github.excusemi.pulsesquared.ui.today.TodayAgain.asks.collect { asks += it } }
+        try {
+            host()
+            onUi { nav.open(Screens.Timeline.route) }
+            pressBack()
+            assertEquals("a page of the tab and back", emptyList<Boolean>(), asks)
+            rule.onNodeWithText("Today").performClick()
+            rule.waitForIdle()
+            assertEquals(listOf(true), asks)
+            rule.onNodeWithText("Sleep").performClick()
+            rule.waitForIdle()
+            assertEquals(listOf(true, false), asks)
+        } finally { job.cancel() }
     }
 
     @Test

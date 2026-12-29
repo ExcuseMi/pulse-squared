@@ -10,12 +10,12 @@
       "module": "3586",
       "battery": { "charging": ["usb", "solar"], "low": 17 },
       "pairing": [
-        { "do": "Keep the watch next to the phone.", "lang": { "nl": "Leg het horloge naast de telefoon." } },
-        { "do": "On the watch, hold the lower-left button for 2 s until SETTING shows, then press the upper-left button.", "lang": { "nl": "Houd op het horloge de knop linksonder 2 s ingedrukt tot SETTING verschijnt en druk dan op de knop linksboven." } },
-        { "do": "Press lower-left until GENERAL SETTINGS, then upper-left.", "lang": { "nl": "Druk op linksonder tot GENERAL SETTINGS, dan op linksboven." } },
-        { "do": "Press lower-left until PAIRING, then upper-left. Choose PAIRING again and press upper-left.", "lang": { "nl": "Druk op linksonder tot PAIRING, dan op linksboven. Kies opnieuw PAIRING en druk op linksboven." } },
-        { "do": "Tap Add a watch and choose the watch in Android's list.", "lang": { "nl": "Tik op Horloge toevoegen en kies het horloge in de lijst van Android." } },
-        { "do": "Paired with another phone? Unpair it there first: PAIRING, then UNPAIRING.", "lang": { "nl": "Gekoppeld met een andere telefoon? Ontkoppel het daar eerst: PAIRING, dan UNPAIRING." } }
+        { "do": "Keep the watch next to the phone.", "lang": { "nl": "Leg het horloge naast de telefoon.", "de": "Lege die Uhr neben das Telefon." } },
+        { "do": "On the watch, hold the lower-left button for 2 s until SETTING shows, then press the upper-left button.", "lang": { "nl": "Houd op het horloge de knop linksonder 2 s ingedrukt tot SETTING verschijnt en druk dan op de knop linksboven.", "de": "Halte an der Uhr die Taste unten links 2 s gedrückt, bis SETTING erscheint, und drücke dann die Taste oben links." } },
+        { "do": "Press lower-left until GENERAL SETTINGS, then upper-left.", "lang": { "nl": "Druk op linksonder tot GENERAL SETTINGS, dan op linksboven.", "de": "Drücke unten links bis GENERAL SETTINGS, dann oben links." } },
+        { "do": "Press lower-left until PAIRING, then upper-left. Choose PAIRING again and press upper-left.", "lang": { "nl": "Druk op linksonder tot PAIRING, dan op linksboven. Kies opnieuw PAIRING en druk op linksboven.", "de": "Drücke unten links bis PAIRING, dann oben links. Wähle erneut PAIRING und drücke oben links." } },
+        { "do": "Tap Add a watch and choose the watch in Android's list.", "lang": { "nl": "Tik op Horloge toevoegen en kies het horloge in de lijst van Android.", "de": "Tippe auf „Uhr hinzufügen“ und wähle die Uhr in der Liste von Android." } },
+        { "do": "Paired with another phone? Unpair it there first: PAIRING, then UNPAIRING.", "lang": { "nl": "Gekoppeld met een andere telefoon? Ontkoppel het daar eerst: PAIRING, dan UNPAIRING.", "de": "Mit einem anderen Telefon gekoppelt? Entkopple sie zuerst dort: PAIRING, dann UNPAIRING." } }
       ],
       "measurements": {
         "heart_rate": { "supported": true, "gathering": "AUTO", "when": "interval", "minutes": 2,

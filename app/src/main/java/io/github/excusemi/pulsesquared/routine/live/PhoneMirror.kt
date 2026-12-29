@@ -10,20 +10,43 @@ import org.avmedia.gshockapi.AppNotification
 /**
  * The phone notifications on the phone now, as the watch would show them, by their status bar key: what the
  * "Forward" step hands to the mirror layer. Kept in memory only (their texts never leave the phone), dropped when
- * removed. [forwarded] tells which a routine took, so the others stay silent on a new link.
+ * removed. [forwarded] tells which a routine took and how far it got ([Way]), so the others stay silent on a new link.
  */
 object PhoneMirror {
-    data class Posted(val n: AppNotification, val shown: AppNotification?, val dnd: DndWay, val at: Long) {
-        /** As the delivery takes it: to [watch] (a key; [Routine.ALL]: every connected one) with [pattern]. */
-        fun routed(pattern: BuzzPattern, watch: String): RoutedNotification {
+    /** [named]: [shown] with the app's name in front, for a forward step that asks for it. */
+    data class Posted(val n: AppNotification, val shown: AppNotification?, val dnd: DndWay, val at: Long, val named: AppNotification? = shown) {
+        /** As the delivery takes it: to [watch] (a key; [Routine.ALL]: every connected one) with [pattern], with the app's name when [appName]. */
+        fun routed(pattern: BuzzPattern, watch: String, appName: Boolean = false): RoutedNotification {
             val live = io.github.excusemi.pulsesquared.watch.PerWatch.live().toList()
             val to = if (watch == Routine.ALL) live else live.filter { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) == watch }
-            return RoutedNotification(n, to, to.associate { it.uppercase() to pattern }, shown, dnd)
+            return RoutedNotification(n, to, to.associate { it.uppercase() to pattern }, if (appName) named else shown, dnd)
+        }
+    }
+
+    /** How far a forwarded notification got, the least first. */
+    enum class Way {
+        /** A call with no watch connected: it is over by the next link and never sent. */
+        NOT_SENT,
+        /** No watch connected: the next link sends it if it is still on the phone ([io.github.excusemi.pulsesquared.notifications.ResendPlan]). */
+        WAITS,
+        /** Handed to the connected watches. */
+        SENT;
+
+        companion object {
+            /** The way of [n] forwarded to [watches] connected watches. Pure. */
+            fun of(n: AppNotification, watches: Int): Way = when {
+                watches > 0 -> SENT
+                io.github.excusemi.pulsesquared.notifications.WatchNotificationRules.kept(n) -> WAITS
+                else -> NOT_SENT
+            }
         }
     }
 
     private val posted = ConcurrentHashMap<String, Posted>()
-    private val taken = ConcurrentHashMap.newKeySet<String>()
+    /** [way] and the post it is of ([Posted.at]); [silentUpdate]: only the entry on the watch was updated, without an alert. */
+    private data class Taken(val way: Way, val at: Long?, val silentUpdate: Boolean)
+
+    private val taken = ConcurrentHashMap<String, Taken>()
 
     fun post(key: String, p: Posted) {
         posted[key] = p
@@ -34,8 +57,17 @@ object PhoneMirror {
 
     fun posted(key: String): Posted? = posted[key]
     fun removed(key: String) { posted.remove(key); taken.remove(key) }
-    fun forwarded(key: String) { taken += key }
-    fun wasForwarded(key: String): Boolean = key in taken
+    /**
+     * A routine forwarded [key]; of two routines (one for a watch that is away) the one that got further counts. A new
+     * post of the same key (a chat's next message) starts over: the last one's way says nothing of it.
+     */
+    fun forwarded(key: String, way: Way, silentUpdate: Boolean = false) {
+        taken.merge(key, Taken(way, posted[key]?.at, silentUpdate)) { a, b -> if (a.at == b.at) Taken(maxOf(a.way, b.way), b.at, a.silentUpdate && b.silentUpdate) else b }
+    }
+    /** How far [key] got; null: no routine took it. */
+    fun wayOf(key: String): Way? = taken[key]?.way
+    /** Every routine that took [key]'s last post only updated its entry on the watch, without an alert. */
+    fun silentUpdateOnly(key: String): Boolean = taken[key]?.silentUpdate == true
 
     private const val MAX = 200
 }

@@ -19,10 +19,10 @@ object FaceNames {
      * order, each as its choice says it) in [withItems] (the pattern of [WITH_ITEMS_KEY] in the app's language). The
      * items after the first start lower case, as in a sentence.
      */
-    fun name(face: String?, faceWord: String, itemWords: List<String>, withItems: String = WITH_ITEMS): String {
+    fun name(face: String?, faceWord: String, itemWords: List<String>, withItems: String = WITH_ITEMS, locale: java.util.Locale = java.util.Locale.ENGLISH): String {
         val items = itemWords.filter { it.isNotBlank() }
         if (face != CUSTOM || items.isEmpty()) return faceWord
-        val said = items.mapIndexed { i, w -> if (i == 0) w else w.replaceFirstChar { it.lowercase() } }.joinToString(", ")
+        val said = items.mapIndexed { i, w -> if (i == 0) w else io.github.excusemi.pulsesquared.i18n.MidSentence.first(w, locale) }.joinToString(", ")
         return String.format(withItems, faceWord, said)
     }
 }

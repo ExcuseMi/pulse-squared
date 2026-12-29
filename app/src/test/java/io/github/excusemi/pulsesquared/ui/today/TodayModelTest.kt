@@ -70,6 +70,24 @@ class TodayModelTest {
         assertNull(TodayModel.of(HealthState(), null, emptyList(), null, days.take(1), now).steps)
     }
 
+    /** No watch connected: the steps shown come from the stored day, so its resting heart rate does too, as on the home screen widget. */
+    @Test fun theStoredRestingHeartRateShowsWithoutAConnectedWatch() {
+        val days = listOf(io.github.excusemi.pulsesquared.history.DayRow("2026-11-23", steps = 900, hrRest = 58),
+            io.github.excusemi.pulsesquared.history.DayRow("2026-11-24", steps = 3110, hrRest = 57))
+        val away = HealthState(stepCounterData = io.github.excusemi.pulsesquared.history.StoredHealth.stepData(days, null, now) { emptyList() }!!)
+        val unknown = io.github.excusemi.pulsesquared.history.RestHr.Source.UNKNOWN
+        fun rest(health: HealthState, of: List<io.github.excusemi.pulsesquared.history.DayRow>, source: io.github.excusemi.pulsesquared.history.RestHr.Source = unknown) =
+            TodayModel.of(health, null, emptyList(), null, of, now, restSource = source).hrRest
+        assertEquals(3110, TodayModel.of(away, null, emptyList(), null, days, now, restSource = unknown).steps)
+        assertEquals(57, rest(away, days))
+        assertEquals("as the widget", io.github.excusemi.pulsesquared.widget.WidgetModel.of(null, emptyList(), null, null, now,
+            shown = listOf(io.github.excusemi.pulsesquared.widget.WidgetValue.RESTING), days = days).resting, rest(away, days))
+        // Another day's is not today's, and a number typed on the watch still shows nowhere.
+        assertNull(rest(away, days.take(1)))
+        assertNull(rest(HealthState(stepCounterData = StepCounterData.unavailable().copy(currentDaySteps = 10,
+            h5600 = H5600HealthData(heartRate = org.avmedia.gshockapi.model.HeartRateSummary(120, 44, 40)))), days.take(1), io.github.excusemi.pulsesquared.history.RestHr.Source(true, 40)))
+    }
+
     @Test fun lowAndHighWaitForHalfAnHourOfToday() {
         val midnight = now.toLocalDate().atStartOfDay()
         fun ui(n: Int) = TodayModel.of(HealthState(stepCounterData = StepCounterData.unavailable().copy(currentDaySteps = 10, h5600 = H5600HealthData(
@@ -104,7 +122,7 @@ class TodayModelTest {
         assertNull(TodayModel.problem("12:30:05 OK"))
         assertNull(TodayModel.problem(null))
         assertEquals(
-            "The watch did not send its data this time. It is read again at the next connection.",
+            "The watch did not send all its data this time. The rest comes with the next sync.",
             TodayModel.problem("12:30:05 OK", readFailed = true),
         )
     }

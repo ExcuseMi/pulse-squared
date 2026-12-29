@@ -106,4 +106,22 @@ class CrashLogTest {
         assertFalse(uploaded, "470123456" in uploaded || "For input string" in uploaded)
         assertTrue(CrashLog.lines(tmp.root).any { "For input string" in it })
     }
+
+    @Test fun theEventsThatWaitedAreWrittenBeforeTheProcessEnds() {
+        val file = java.io.File(tmp.root, "events/events.jsonl")
+        val writer = io.github.excusemi.pulsesquared.events.HandWriter()
+        try {
+            Events.install(file, writer)
+            val id = Events.emit(EventKind.PLUGIN_ERROR_RECEIVED, io.github.excusemi.pulsesquared.events.Actor.app(), watch = "")!!.id
+            assertFalse("it waits", file.exists())
+            // Android's handler ends the process: the file has the event by then.
+            var atTheEnd = false
+            Thread.setDefaultUncaughtExceptionHandler { _, _ -> atTheEnd = file.exists() && id in file.readText() }
+            crash(IllegalStateException("boom"))
+            assertTrue(atTheEnd)
+        } finally {
+            Events.install(null, Executor { it.run() })
+            writer.shutdownNow()
+        }
+    }
 }

@@ -10,7 +10,7 @@
  <string name="worldtime_empty">Nicht festgelegt</string>
  <string name="worldtime_waits">Warte auf die Uhr</string>
  <string name="worldtime_cancel">Wartende Änderung abbrechen</string>
- <string name="worldtime_search">Stadt oder Abweichung suchen (UTC+9)</string>
+ <string name="worldtime_search">Stadt oder Zeitzone suchen (UTC+9)</string>
  <string name="worldtime_none_found">Keine Stadt gefunden</string>
  <string name="worldtime_note">Tippe auf eine Stadt, um sie zu ändern. Die Uhrzeiten werden hier auf dem Telefon berechnet.</string>
  <string name="worldtime_custom">%1$s gehört nicht zu den auf der Uhr gespeicherten Städten: Die App stellt die Sommerzeit ein und korrigiert sie bei jeder Zeitsynchronisierung, wenn sie sich ändert.</string>

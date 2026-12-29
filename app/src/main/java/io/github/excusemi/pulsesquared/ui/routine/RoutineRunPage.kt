@@ -41,7 +41,7 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
         if (ui.messages.isNotEmpty()) {
             SectionLabel(stringResource(R.string.rp_why_message))
             GroupCard(rows = ui.messages.distinctBy { it.key + it.watch }.map { m ->
-                @Composable { SwListRow(m.title.ifBlank { m.text }, subtitle = listOf(m.text.takeIf { m.title.isNotBlank() }, say.time(m.sentAt, ui.now)).filterNotNull().filter { it.isNotBlank() }.joinToString("\n"), subtitleLines = 4) }
+                @Composable { SwListRow(m.title.ifBlank { m.text }, subtitle = listOf(m.text.takeIf { m.title.isNotBlank() }, say.time(m.sentAt, ui.now) + notSentNote(m)).filterNotNull().filter { it.isNotBlank() }.joinToString("\n"), subtitleLines = 4) }
             })
         }
         SectionLabel(stringResource(R.string.rp_why_by))
@@ -66,7 +66,7 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
             })
             // Fired: every condition held. Held back: the ones before the one that did not.
             val held = when (run.end) {
-                RunEnd.FIRED, RunEnd.FAILED_STEP -> r.conditions
+                RunEnd.FIRED, RunEnd.FAILED_STEP, RunEnd.CUT_OFF -> r.conditions
                 else -> (run.part as? Part.Condition)?.let { r.conditions.take(it.index) } ?: emptyList()
             }
             SectionLabel(stringResource(R.string.rp_why_conditions))
@@ -77,11 +77,19 @@ fun RoutineRunContent(ui: RoutineRunUi, env: RoutinePageEnv, onBack: () -> Unit 
         GroupCard(rows = buildList {
             add @Composable { SwListRow(say.run(r, run, env.catalog)) }
             run.steps.forEach { s ->
-                val name = r?.steps?.firstOrNull { it.id == s.step }?.let { env.catalog.step(it.call.key)?.name } ?: s.step
-                add @Composable { SwListRow(name, subtitle = say.stepCode(s.code)) }
+                val name = r?.steps?.firstOrNull { it.id == s.step }?.let { env.catalog.step(it.call.key)?.on(r.trigger.key)?.name } ?: s.step
+                add @Composable { SwListRow(name, subtitle = say.stepCode(s.code), subtitleLines = 3) }
             }
         })
     }
+}
+
+/** After a message's time: that it waits for the watch, or never went out; "" for the rest. */
+@Composable
+private fun notSentNote(m: WatchMessageRecord): String = when (m.outcome) {
+    WatchMessageRecord.QUEUED, WatchMessageRecord.MIRROR_LATER -> ", " + stringResource(R.string.rp_sent_queued)
+    WatchMessageRecord.EXPIRED -> ", " + stringResource(R.string.rp_sent_not)
+    else -> ""
 }
 
 /** A message the routines put on the watch, with the name of the routine that sent it (null: none or gone). */
@@ -99,7 +107,7 @@ fun SentContent(rows: List<SentRow>, env: RoutinePageEnv, onBack: () -> Unit = {
         GroupCard(rows = rows.mapIndexed { i, s ->
             @Composable {
                 val m = s.message
-                val time = say.time(m.sentAt, now) + if (m.outcome == WatchMessageRecord.QUEUED) ", " + stringResource(R.string.rp_sent_queued) else ""
+                val time = say.time(m.sentAt, now) + notSentNote(m)
                 SwListRow(m.title.ifBlank { m.text }, Modifier.testTag(sentRowTag(i)),
                     subtitle = s.routine?.let { stringResource(R.string.rp_sent_by, time, it) } ?: time, subtitleLines = 3,
                     opens = true, onClick = m.run?.let { run -> { onOpenRun(run) } })
@@ -132,9 +140,20 @@ fun RoutinePageScreen(id: String, onBack: () -> Unit, links: RoutinePageLinks, v
     var resumed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(id) { vm.open(id) }
     androidx.lifecycle.compose.LifecycleResumeEffect(id) { if (resumed) vm.open(id) else resumed = true; onPauseOrDispose { } }
+    val activity = androidx.activity.compose.LocalActivity.current
+    // Typed a moment ago and the app is left: Android may end it any time from here.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (activity?.isChangingConfigurations != true) vm.rest() }
     val ui by vm.ui.collectAsState()
     val gone by vm.gone.collectAsState()
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
     if (gone && ui == null) { LaunchedEffect(Unit) { onBack() }; return }
     val (env, u) = ui ?: run { SwScreen(stringResource(R.string.rp_title), onBack = onBack) {}; return }
-    RoutinePageContent(u, env, links, vm::change) { vm.delete(onBack) }
+    val turnOn = io.github.excusemi.pulsesquared.ui.settings.rememberSourceAsk {
+        io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.apply(app)
+        vm.open(id)
+    }
+    val whenLinks = io.github.excusemi.pulsesquared.conditions.LocalWhenLinks
+    androidx.compose.runtime.CompositionLocalProvider(whenLinks provides whenLinks.current.copy(turnOn = turnOn)) {
+        RoutinePageContent(u, env, links, vm::change, vm::type, vm::left, vm::rest) { vm.delete(onBack) }
+    }
 }

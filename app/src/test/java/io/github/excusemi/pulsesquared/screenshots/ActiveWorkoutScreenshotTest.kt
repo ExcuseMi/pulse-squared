@@ -27,19 +27,16 @@ class ActiveWorkoutScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun runningLight() = snap("active_workout", false, content = page(running))
-    @Test fun runningDark() = snap("active_workout", true, content = page(running))
+    @Test fun runningLightAndDark() = snapBoth("active_workout", content = page(running))
     private fun livePage(s: LiveWorkout.Session) = @androidx.compose.runtime.Composable {
         WithWorkoutRoutes {
             ActiveWorkoutPage(s, now, miles = false, onBack = {})
         }
     }
 
-    @Test fun pageLight() = snap("active_workout_page", false, content = livePage(running))
-    @Test fun pageDark() = snap("active_workout_page", true, content = livePage(running))
+    @Test fun pageLightAndDark() = snapBoth("active_workout_page", content = livePage(running))
     @Test fun pagePausedLight() = snap("active_workout_page_paused", false, content = livePage(running.copy(paused = true, pausedAtMs = now - 60_000L)))
-    @Test fun powerSavingLight() = snap("active_workout_power_saving", false, content = page(running, powerSaving = true))
-    @Test fun powerSavingDark() = snap("active_workout_power_saving", true, content = page(running, powerSaving = true))
+    @Test fun powerSaving() = snapBoth("active_workout_power_saving", content = page(running, powerSaving = true))
     private fun powerDialog(name: String, location: Boolean = false) {
         composeRule.setContent { io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) { androidx.compose.material3.Surface {
             page(running, powerSaving = !location)()
@@ -65,6 +62,5 @@ class ActiveWorkoutScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun bannerLight() = snap("active_workout_banner", false, content = banner(running))
-    @Test fun bannerDark() = snap("active_workout_banner", true, content = banner(running))
+    @Test fun bannerLightAndDark() = snapBoth("active_workout_banner", content = banner(running))
 }

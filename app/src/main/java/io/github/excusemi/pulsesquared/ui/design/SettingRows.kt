@@ -104,7 +104,7 @@ fun SettingRowFrame(
             LocalRowAction.current?.let { it() }
             if (text.busy) {
                 Spacer(Modifier.width(8.dp))
-                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp).testTag("row-busy"), strokeWidth = 2.dp)
+                RowBusy()
             }
             if (trailing != null) {
                 Spacer(Modifier.width(12.dp))
@@ -149,13 +149,14 @@ fun SettingSwitchRow(text: RowText, checked: Boolean?, onChange: (Boolean) -> Un
 /**
  * One of [options]; a tap opens the list. [selected] is the position, null when nothing was read. [unlisted]: the
  * value held is none of the options ("1 min"): shown as it is, the list opens with nothing picked and a pick replaces it.
+ * [lines] and [hint] as in [ChoiceDialog].
  */
 @Composable
-fun SettingChoiceRow(text: RowText, options: List<String>, selected: Int?, lines: List<String>? = null, unlisted: String? = null, onPick: (Int) -> Unit) {
+fun SettingChoiceRow(text: RowText, options: List<String>, selected: Int?, lines: List<String>? = null, unlisted: String? = null, hint: String? = null, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val at = selected ?: if (unlisted != null) -1 else null
     SettingRowFrame(text, onClick = { if (at != null) open = true }) { RowValue(selected?.let(options::getOrNull) ?: unlisted) }
-    if (open && at != null) ChoiceDialog(text.title, options, at, { open = false; onPick(it) }, { open = false }, lines)
+    if (open && at != null) ChoiceDialog(text.title, options, at, { open = false; onPick(it) }, { open = false }, lines, hint = hint)
 }
 
 /** Why a value held is none of a choice's options, as a row says it under its title. */
@@ -284,3 +285,7 @@ fun SettingDateRow(text: RowText, date: java.time.LocalDate?, onPick: (java.time
         }
     }
 }
+
+/** The turning circle at a row's end: what was tapped runs. */
+@Composable
+fun RowBusy() = androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp).testTag("row-busy"), strokeWidth = 2.dp)

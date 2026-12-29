@@ -1,8 +1,6 @@
 package io.github.excusemi.pulsesquared.autolight
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -57,9 +55,7 @@ object AutoLightRunner {
 
     /** Where the phone is: no permission, the place now, else the last one it gave, else unknown. */
     fun place(context: Context): Place {
-        val granted = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        if (!granted) return Place.NoPermission
+        if (!io.github.excusemi.pulsesquared.services.PhonePosition.granted(context)) return Place.NoPermission
         val st = store(context)
         val now = runCatching { PhoneLocation.coarse(context) }.getOrNull()?.let { (lat, lon) -> Place.At(lat, lon) }
         if (now != null && now != st.place()) st.savePlace(now)
@@ -90,6 +86,10 @@ object AutoLightRunner {
         }.getOrNull()
     }
 
+    /** When the watch is set to measure the heart rate, from its kept settings. */
+    private fun measuring(context: Context) =
+        HrMeasuring.of(io.github.excusemi.pulsesquared.events.Events.context.value, io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context))
+
     /**
      * Worn now: the shared judgement ([Worn]) kept from the health reads, as the face reads it. Before the first read
      * kept, the face's kept times, else the history ([AutoLightPlan.worn]). Null for a watch without the history.
@@ -97,7 +97,7 @@ object AutoLightRunner {
     fun worn(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Boolean? {
         if (Capabilities.CODED_SETTINGS !in capabilities) return null
         wornMarks(context)?.let { return Worn.worn(it, now) }
-        return history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.worn(now, hr, steps, anyHr) }
+        return history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.worn(now, hr, steps, anyHr, measuring(context)) }
     }
 
     private const val WORN_KEY = "worn.marks"
@@ -119,9 +119,11 @@ object AutoLightRunner {
      */
     fun wornRead(context: Context, capabilities: Set<String>, now: Long, steps: Long?, hr: Long?): WornMarks? {
         if (Capabilities.CODED_SETTINGS !in capabilities) return null
-        val off = offWrist(context, capabilities, now) == true
-        val hrAt = lastHeartRate(context, capabilities, now)
-        return keepWorn(context, now) { Worn.read(it, now, steps, hr, off, hrAt) }
+        val (rates, hours, anyHr) = history(context, capabilities) ?: return keepWorn(context, now) { Worn.read(it, now, steps, hr, false, 0L) }
+        val measuring = measuring(context)
+        val off = AutoLightPlan.offWrist(now, rates, hours, anyHr, measuring)
+        val hrAt = AutoLightPlan.lastHeartRate(now, rates, hours, anyHr, measuring) ?: 0L
+        return keepWorn(context, now) { Worn.read(it, now, steps, hr, off, hrAt, AutoLightPlan.stopTells(now, rates, measuring, it.offAt)) }
     }
 
     /** A trusted heart rate at [hrAt] seen outside a health read (asleep or awake): worn then. */
@@ -141,9 +143,9 @@ object AutoLightRunner {
 
     /** The newest trusted heart rate of the last 2 hours, from the history ([AutoLightPlan.lastHeartRate]); 0 without one. */
     fun lastHeartRate(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Long =
-        history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.lastHeartRate(now, hr, steps, anyHr) } ?: 0L
+        history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.lastHeartRate(now, hr, steps, anyHr, measuring(context)) } ?: 0L
 
     /** Taken off now, from the history ([AutoLightPlan.offWrist]); null without it. */
     fun offWrist(context: Context, capabilities: Set<String>, now: Long = System.currentTimeMillis()): Boolean? =
-        history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.offWrist(now, hr, steps, anyHr) }
+        history(context, capabilities)?.let { (hr, steps, anyHr) -> AutoLightPlan.offWrist(now, hr, steps, anyHr, measuring(context)) }
 }

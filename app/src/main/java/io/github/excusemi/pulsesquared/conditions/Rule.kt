@@ -286,7 +286,7 @@ object When {
 
     /**
      * [rule] as an "Only when" gate (a routine's run, a button step, phone apps to the watch): whether the watch is worn
-     * plays no part, so an unworn watch (asleep with the sensor on workouts only) never opens a rule that says no.
+     * plays no part, so an unworn watch (asleep with the sensor off) never opens a rule that says no.
      */
     fun gate(rule: Rule, s: ConditionsSnapshot): Evaluation = evaluate(rule, s.copy(worn = null))
 

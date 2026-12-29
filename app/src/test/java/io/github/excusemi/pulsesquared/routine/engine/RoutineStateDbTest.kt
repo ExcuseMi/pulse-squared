@@ -53,6 +53,14 @@ class RoutineStateDbTest {
         assertEquals(mapOf("a" to "b"), db.run("n2")?.values)
         db.addMessage(WatchMessageRecord(7, "k", "r1", "n2", "s1", "w1", t0, "sent", "T", "x", t0 + 1))
         assertEquals("T", db.messages("w1").single().title)
+        // Only the one that waits for the mirror layer moves with it, never one of the routine queue.
+        db.addMessage(WatchMessageRecord(0, "p", "r1", "n2", "s1", "all", t0, WatchMessageRecord.MIRROR_LATER, "P", "x", t0 + 1))
+        db.addMessage(WatchMessageRecord(0, "p", "r1", "n2", "s1", "w2", t0, WatchMessageRecord.QUEUED, "Q", "x", t0 + 1))
+        db.mirrored("p", "w1", WatchMessageRecord.SENT)
+        assertEquals(WatchMessageRecord.SENT, db.messages("all").single().outcome)
+        assertEquals(WatchMessageRecord.QUEUED, db.messages("w2").single().outcome)
+        db.setOutcome("p", "w2", WatchMessageRecord.FAILED, 0)
+        assertEquals(WatchMessageRecord.FAILED, db.messages("w2").single().outcome)
         db.putFeed("a/b", "[1]"); db.putFeed("a/b", "[2]")
         assertEquals(mapOf("a/b" to "[2]"), db.feeds())
     }
@@ -73,5 +81,13 @@ class RoutineStateDbTest {
         db.put(fired)
         db.prune(t0 + 60_000)
         assertEquals(OccState.FIRED, db.occurrence(fired.id)?.state)
+    }
+
+    /** What tells a notification that came back after a restart from a new one is in the database. */
+    @Test fun whatAFiredNotificationToldIsKept() {
+        val fired = o.copy(state = OccState.FIRED, values = mapOf("title" to "Pills", "text" to "Take one"), changedAt = t0 + 5)
+        db.put(fired)
+        val back = db.occurrences("r1").single()
+        assertEquals(fired.values to t0 + 5, back.values to back.changedAt)
     }
 }

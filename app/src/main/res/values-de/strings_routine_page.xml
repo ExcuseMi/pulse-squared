@@ -6,6 +6,7 @@
  <string name="rp_g_health">Gesundheit</string>
  <string name="rp_g_places">Zuhause und unterwegs</string>
  <string name="rp_g_phone">Telefonbenachrichtigungen</string>
+ <string name="rp_g_first">Telefon und Uhr</string>
  <string name="rp_g_messages">Nachrichten</string>
  <string name="rp_g_watch">Uhr</string>
  <string name="rp_g_sleep">Schlaf</string>
@@ -14,8 +15,8 @@
  <string name="rp_when">Wenn %1$s</string>
  <string name="rp_next">Nächste: %1$s</string>
  <string name="rp_broken">Funktioniert nicht</string>
- <string name="rp_unfinished">Nicht fertig: ein Wert muss ausgewählt werden</string>
- <string name="rp_group_broken">%1$s, %2$d funktionieren nicht</string>
+ <string name="rp_unfinished">Noch nicht fertig: Es fehlt etwas</string>
+ <string name="rp_group_broken">%1$s, %2$d ohne Funktion</string>
  <string name="rp_search">Routinen suchen</string>
  <!-- Link next to a closed group's name: opens the group -->
  <plurals name="rp_show_group">
@@ -28,12 +29,18 @@
  <string name="rp_ideas_sub">Fertige Routinen</string>
  <string name="rp_sent">An die Uhr gesendet</string>
  <string name="rp_sent_sub">Welche Routine was warum gesendet hat</string>
- <string name="rp_none">Noch keine Routinen. Starte mit einer Idee oder erstelle deine eigene.</string>
- <string name="rp_settings_kind">Uhr-Einstellungen auf bestimmte Weise beibehalten</string>
+ <string name="rp_explain_title">Was ist eine Routine?</string>
+ <string name="rp_explain_text">Wenn etwas passiert, und nur wenn deine Bedingungen erfüllt sind, tut sie, was du gewählt hast.</string>
+ <string name="rp_explain_example">Zum Beispiel: Wenn Signal eine Benachrichtigung sendet, und du nicht schläfst, zeige sie auf der Uhr an.</string>
+ <string name="rp_explain_when">was sie auslöst</string>
+ <string name="rp_explain_if">wann sie laufen darf, optional</string>
+ <string name="rp_explain_then">was sie tut</string>
+ <string name="rp_explain_start">Schalte unten eine Idee ein, oder erstelle deine eigene.</string>
+ <string name="rp_settings_kind">Uhreinstellungen auf bestimmte Weise beibehalten</string>
  <string name="rp_wake_sub">Weckt dich mit der Uhr</string>
 
  <string name="rp_pick_trigger">Was löst die Routine aus?</string>
- <string name="rp_kind_while">Uhr-Einstellungen auf bestimmte Weise beibehalten</string>
+ <string name="rp_kind_while">Uhreinstellungen auf bestimmte Weise beibehalten</string>
  <string name="rp_kind_while_sub">Licht, Zifferblatt, Ton: solange etwas gilt</string>
 
  <string name="rp_title">Routine</string>
@@ -57,15 +64,16 @@
  </plurals>
  <string name="rp_otherwise_skip">Dieses Mal nicht</string>
  <string name="rp_name">Name</string>
- <string name="rp_name_auto">Keine: der Satz oben</string>
+ <string name="rp_name_auto">Keiner: der Satz oben</string>
  <string name="rp_watch">Uhr</string>
  <string name="rp_watch_all">Alle Uhren</string>
  <string name="rp_delete">Routine löschen</string>
  <string name="rp_delete_ask">Diese Routine löschen?</string>
- <string name="rp_delete_body">Sie wird gestoppt und entfernt.</string>
+ <string name="rp_delete_body">Sie stoppt und ist dann gelöscht.</string>
  <string name="rp_recent_none">Noch nichts</string>
  <string name="rp_pick">auswählen</string>
- <string name="rp_source_off_sub">Bis sie eingeschaltet ist, läuft die Routine so, als ob dies gilt</string>
+ <string name="rp_source_off_sub">Solange das so ist, läuft die Routine so, als ob dies zutrifft</string>
+ <string name="rp_source_follow">Beachten</string>
  <string name="rp_gone_ref">Nicht mehr gefunden</string>
  <string name="rp_values">Wert einfügen</string>
  <string name="rp_unknown_value">Kein Wert dieses Moments: %1$s</string>
@@ -79,9 +87,9 @@
  <string name="rp_days_weekdays">an Wochentagen</string>
  <string name="rp_days_weekend">am Wochenende</string>
  <string name="rp_days_on">am %1$s</string>
- <string name="rp_days_n_every">an jedem Wochentag</string>
+ <string name="rp_days_n_every">ein beliebiger Tag</string>
  <string name="rp_days_n_weekdays">Montag bis Freitag</string>
- <string name="rp_days_n_weekend">das Wochenende</string>
+ <string name="rp_days_n_weekend">Wochenende</string>
  <string name="rp_or">%1$s oder %2$s</string>
  <string name="rp_and">%1$s und %2$s</string>
  <string name="rp_step_remove">Schritt entfernen</string>
@@ -92,8 +100,8 @@
  <string name="rp_p_provider_missing">Benötigt ein Plugin, das nicht installiert ist</string>
  <string name="rp_missing_call">%1$s: %2$s</string>
  <string name="rp_p_spec_gone">Sein Plugin hat diesen Teil nicht mehr</string>
- <string name="rp_p_param_missing">%1$s auswählen</string>
- <string name="rp_p_param_bad">%1$s ist nicht passend: erneut auswählen</string>
+ <string name="rp_p_param_missing">Fehlt: %1$s</string>
+ <string name="rp_p_param_bad">Passt nicht: %1$s</string>
  <string name="rp_p_step_shape">Dieser Schritt passt nicht zum Auslöser der Routine</string>
  <string name="rp_p_no_steps">Sie hat noch keinen Schritt</string>
  <string name="rp_change_trigger">Anderen Auslöser wählen</string>
@@ -101,24 +109,35 @@
  <string name="rp_fix_edit">Bearbeiten</string>
  <string name="rp_add_place">Neuen Ort hinzufügen</string>
  <string name="rp_add_calendar">Kalender hinzufügen</string>
- <string name="rp_no_calendars">Noch keine Kalender</string>
- <string name="rp_no_places">Noch keine Orte</string>
- <string name="rp_add_new">Neuen hinzufügen</string>
+ <string name="rp_no_calendars">Noch keine Kalender.</string>
+ <string name="rp_no_places">Noch keine Orte.</string>
+ <string name="rp_no_topics">Noch keine Themen.</string>
+ <string name="rp_no_accounts">Noch keine E-Mail-Konten.</string>
+ <string name="rp_none_how">Tippe zuerst auf „%1$s“.</string>
+ <string name="rp_none_yet">Noch nichts zur Auswahl.</string>
  <string name="rp_fix_pick">Auswählen</string>
+ <string name="rp_fix_enter">Eingeben</string>
  <string name="rp_fix_turn_on">Einschalten</string>
  <string name="rp_fix_plugins">Plugins</string>
  <string name="rp_broken_note">Funktioniert nicht. Behebe das hier; nach der Korrektur funktioniert die Routine wieder, sofern sie eingeschaltet ist.</string>
- <string name="rp_unfinished_note">Um sie fertigzustellen, wähle aus, was unten markiert ist.</string>
+ <string name="rp_unfinished_note">Noch nicht fertig</string>
  <string name="rp_access_note">Android gewährt dieser App keinen Benachrichtigungszugriff, daher erhält diese Routine keine Benachrichtigungen.</string>
  <string name="rp_access_row">Blockiert: Benachrichtigungszugriff ist aus</string>
  <string name="rp_access_ask_title">Benachrichtigungszugriff erlauben</string>
  <string name="rp_access_ask_text">Diese Routine startet bei Telefonbenachrichtigungen. Android zeigt sie dieser App nur mit Benachrichtigungszugriff an, den du in den Android-Einstellungen aktivierst.</string>
  <string name="rp_access_not_now">Nicht jetzt</string>
+ <string name="rp_calls_row">Telefonanrufe erlauben</string>
+ <string name="rp_calls_row_sub">So erreicht jeder Anruf die Uhr, mit dem Namen in deinen Kontakten</string>
+ <string name="rp_calls_blocked">Blockiert: Android meldet dieser App keine Anrufe</string>
+ <string name="rp_calls_own_start">Anrufe haben einen eigenen Auslöser: %1$s</string>
+ <string name="rp_calls_ask_title">Anrufe auf der Uhr anzeigen</string>
+ <string name="rp_calls_ask_text">Android sagt dieser App dann, wann das Telefon klingelt, die Nummer und den Namen in deinen Kontakten. Sie bleiben auf dem Telefon und der Uhr.</string>
+ <string name="call_unknown">Unbekannter Anrufer</string>
  <string name="rp_degraded_note">Funktioniert teilweise: Sie läuft für den Rest.</string>
 
  <string name="rp_r_fired">Ausgeführt</string>
- <string name="rp_r_held">Wartet bis %1$s</string>
- <string name="rp_r_skipped">Übersprungen: %1$s traf nicht zu</string>
+ <string name="rp_r_held">Wartet, bis %1$s</string>
+ <string name="rp_r_skipped">Übersprungen: %1$s</string>
  <string name="rp_r_expired">Beim Warten abgelaufen</string>
  <string name="rp_r_missed">Verpasst: Das Telefon konnte sie nicht rechtzeitig ausführen</string>
  <string name="rp_r_broken">Hat nicht funktioniert</string>
@@ -156,6 +175,7 @@
  <string name="rp_sent_none">Noch nichts gesendet</string>
  <string name="rp_sent_by">%1$s, durch %2$s</string>
  <string name="rp_sent_queued">wartet auf die Uhr</string>
+ <string name="rp_sent_not">nicht gesendet</string>
 
  <string name="rp_ideas_title">Ideen für Routinen</string>
  <string name="rp_ideas_for">Was %1$s für dich tun kann</string>
@@ -171,24 +191,21 @@
 
  <string name="rt_sg_calendar">Kalendererinnerung</string>
  <string name="rt_sg_calendar_about">Eine Nachricht auf der Uhr 10 Min. bevor ein Termin beginnt</string>
- <string name="rt_sg_calendar_title" translatable="false">{title}</string>
- <string name="rt_sg_calendar_text" translatable="false">{time}, {location}</string>
+ <string name="rt_sg_find_phone_about">PHONE FINDER auf der Uhr lässt das Telefon klingeln</string>
  <string name="rt_sg_phone">Telefonbenachrichtigungen auf der Uhr</string>
- <string name="rt_sg_phone_about">Leite die Benachrichtigungen der ausgewählten Apps weiter, nicht während du schläfst</string>
- <string name="rt_sg_battery">Uhr-Akku schwach</string>
- <string name="rt_sg_battery_about">Eine Nachricht, wenn der Akku der Uhr schwach wird</string>
- <string name="rt_sg_battery_title">Uhr-Akku schwach</string>
- <string name="rt_sg_battery_text">Bald aufladen</string>
+ <string name="rt_sg_phone_about">Zeigt, was die gewählten Apps melden, nicht während du schläfst</string>
+ <string name="rt_sg_calls">Telefonanrufe auf der Uhr</string>
+ <string name="rt_sg_calls_about">Sieh, wer anruft, während das Telefon klingelt, nicht während du schläfst</string>
+ <string name="rt_sg_battery">Uhrenakku schwach</string>
+ <string name="rt_sg_battery_about">Eine Nachricht bei 1 Balken: Bei „Niedrig“ trennt die Uhr die Verbindung zum Telefon</string>
+ <string name="rt_sg_battery_title">Uhrenakku schwach</string>
+ <string name="rt_sg_battery_text">Laden: bei Niedrig keine Verbindung</string>
  <string name="rt_sg_ntfy">ntfy-Nachrichten</string>
  <string name="rt_sg_ntfy_about">Nachrichten der ausgewählten Themen, nicht während du schläfst</string>
  <string name="rt_sg_ntfy_urgent">Dringende ntfy-Nachrichten</string>
  <string name="rt_sg_ntfy_urgent_about">Dringende Nachrichten, auch nachts, mit dem dringenden Muster</string>
- <string name="rt_sg_msg_title" translatable="false">{title}</string>
- <string name="rt_sg_msg_text" translatable="false">{text}</string>
  <string name="rt_sg_email">Neue E-Mail</string>
  <string name="rt_sg_email_about">Absender und Betreff, nicht während du schläfst</string>
- <string name="rt_sg_email_title" translatable="false">{from}</string>
- <string name="rt_sg_email_text" translatable="false">{subject}</string>
  <string name="rt_sg_plugin">Nachrichten von %1$s</string>
  <string name="rt_sg_plugin_about">Was %1$s sendet, als Nachricht auf der Uhr</string>
  <string name="rp_kind_while_head">Oder: etwas auf bestimmte Weise beibehalten</string>
@@ -200,8 +217,29 @@
  <string name="rp_mark_problem">Muss behoben werden</string>
  <string name="rp_otherwise_wait_moment">Später ausführen, sobald alle erfüllt sind (bis der Moment vorbei ist)</string>
  <string name="rp_otherwise_wait_mirror">Später ausführen, sobald alle erfüllt sind (solange die Benachrichtigung vorhanden ist)</string>
+ <string name="rp_otherwise_wait_call">Später ausführen, sobald alle erfüllt sind (solange das Telefon klingelt)</string>
  <string name="rp_pick_every_day">Jeden Tag</string>
  <string name="rp_pick_weekdays">Wochentage</string>
  <string name="rp_pick_weekend">Wochenende</string>
  <string name="rp_otherwise_wait_plugin">Später ausführen, sobald alle erfüllt sind (solange es noch zutrifft)</string>
+ <string name="rp_r_skipped_plain">Übersprungen: Eine Bedingung war nicht erfüllt</string>
+ <string name="rp_r_cut_off">Die App wurde beendet, während die Routine lief</string>
+ <string name="rp_s_cut_off">Nicht bekannt, ob es erledigt wurde</string>
+ <string name="rp_r_failed_why">Ein Schritt ist fehlgeschlagen: %1$s</string>
+ <string name="rp_s_failed_why">Fehlgeschlagen: %1$s</string>
+ <string name="rp_start_off_sub">Solange das so ist, startet diese Routine nicht</string>
+ <string name="rp_start_not_in_build">%1$s ist nicht in dieser Version, daher startet diese Routine nicht</string>
+ <string name="rp_allow_camera">Kamera erlauben</string>
+ <string name="rp_allow_camera_sub">Ohne sie macht dieser Schritt kein Foto</string>
+ <string name="rp_allow_notifications">Benachrichtigungen erlauben</string>
+ <string name="rp_allow_notifications_sub">Ohne sie zeigt dieser Schritt nichts an</string>
+ <string name="rp_allow_tasker">Tasker-Aufgaben erlauben</string>
+ <string name="rp_allow_tasker_sub">Ohne das startet dieser Schritt die Aufgabe nicht</string>
+ <string name="rp_allow_location">Standort erlauben</string>
+ <string name="rp_allow_location_sub">Ohne ihn speichert dieser Schritt keinen Wegpunkt</string>
+ <string name="rp_allow_location_open">Jetzt nur erlaubt, während die App geöffnet ist. Von der Uhr aus wird vielleicht keiner gespeichert, bis du „Immer zulassen“ wählst</string>
+ <string name="rp_open_plugin">%1$s öffnen</string>
+ <string name="rp_none_yet_plugin">Noch nichts zur Auswahl. Richte es zuerst in %1$s ein.</string>
+ <string name="rp_a_place">einem Ort</string>
+ <string name="rp_no_places_tap">Noch keine Orte. Tippen, um einen hinzuzufügen.</string>
 </resources>

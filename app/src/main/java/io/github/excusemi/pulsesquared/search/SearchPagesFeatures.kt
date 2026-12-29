@@ -12,7 +12,7 @@ object TodaySearch : SearchPage(Screens.Today.route) {
         val t = Screens.Today.route
         return listOf(
             entry(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, c.s(R.string.today_edit), c.s(R.string.today_edit_sub), listOf(c.tab(R.string.misc_tab_today)), t, t,
-                words = listOf(c.s(R.string.today_edit_add), c.s(R.string.today_edit_reset), c.s(R.string.today_edit_full), c.s(R.string.today_edit_half), c.s(R.string.today_trends), c.s(R.string.today_card_insight)), icon = SearchIcon.PAGE),
+                words = listOf(c.s(R.string.today_add_card), c.s(R.string.today_card_score), c.s(R.string.today_edit_reset), c.s(R.string.today_trends), c.s(R.string.today_card_insight)), icon = SearchIcon.PAGE),
         )
     }
 }
@@ -81,12 +81,14 @@ object ConnectionsSearch : SearchPage(Screens.Connections.route, Screens.Plugin.
     }
 }
 
-/** Connections > Messages: the SMS permission and the Telegram and Nextcloud Talk accounts of Send a message. */
+/** Connections > Messages: the email accounts, the ntfy topics, the SMS permission and the Telegram and Nextcloud Talk accounts of Send a message. */
 object MessagesSearch : SearchPage(Screens.Messages.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val p = c.appSettings(c.s(R.string.rt_connections), c.s(R.string.msg_page))
         val r = Screens.Messages.route
         return listOf(
+            entry("messages/email", c.s(R.string.msg_way_email), c.s(R.string.email_add_title), p, r, icon = SearchIcon.CONNECTION),
+            entry("messages/ntfy", c.s(R.string.msg_way_ntfy), c.s(R.string.ntfy_add), p, r, icon = SearchIcon.CONNECTION),
             entry("messages/sms", c.s(R.string.msg_sms_row), c.s(R.string.msg_way_sms), p, r, icon = SearchIcon.CONNECTION),
             entry("messages/telegram", c.s(R.string.msg_telegram_token), c.s(R.string.msg_way_telegram), p, r, icon = SearchIcon.CONNECTION),
             entry("messages/talk", c.s(R.string.msg_way_talk), c.s(R.string.msg_talk_password), p, r, icon = SearchIcon.CONNECTION,

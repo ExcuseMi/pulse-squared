@@ -42,7 +42,7 @@ class SampleNightTest {
         assertTrue(h.fits)
         assertEquals("from falling asleep to waking up", 348, h.endMin)
         assertEquals(LocalDateTime.parse("${d}T01:41"), h.start)
-        assertEquals(mapOf("awake" to 15, "light" to 177, "deep" to 64, "rem" to 73), h.rows.associate { it.stage to it.minutes })
+        assertEquals("awake: every wake, not only the watch's 15 of longer ones", mapOf("awake" to 34, "light" to 177, "deep" to 64, "rem" to 73), h.rows.associate { it.stage to it.minutes })
         assertEquals(mapOf("awake" to 34, "light" to 177, "deep" to 64, "rem" to 73), h.rows.associate { it.stage to it.segmentMinutes })
         assertEquals(null, SleepCheck.logLine(night))
     }

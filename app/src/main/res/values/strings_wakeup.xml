@@ -14,8 +14,8 @@
     <string name="wakeup_proof_upright_do">Stand up and hold your phone upright and still.</string>
     <string name="wakeup_upright_progress">%1$d of %2$d s</string>
     <plurals name="wakeup_proof_watch_do">
-        <item quantity="one">Press a button on the watch once.</item>
-        <item quantity="other">Press a button on the watch %1$d times.</item>
+        <item quantity="one">Choose PHONE FINDER on the watch once.</item>
+        <item quantity="other">Choose PHONE FINDER on the watch %1$d times.</item>
     </plurals>
     <string name="wakeup_watch_progress">%1$d / %2$d</string>
     <string name="wakeup_watch_lost">The watch is not connected. The next ringing asks for a sum.</string>
@@ -81,14 +81,14 @@
     <string name="wakeup_proof_steps">Walk</string>
     <string name="wakeup_proof_upright">Phone upright and still, 10 s</string>
     <string name="wakeup_proof_sum">A sum</string>
-    <string name="wakeup_proof_watch">Watch button</string>
+    <string name="wakeup_proof_watch">Phone Finder</string>
     <plurals name="wakeup_proof_steps_value">
         <item quantity="one">Walk %1$d step</item>
         <item quantity="other">Walk %1$d steps</item>
     </plurals>
     <plurals name="wakeup_proof_watch_value">
-        <item quantity="one">Watch button once</item>
-        <item quantity="other">Watch button %1$d times</item>
+        <item quantity="one">PHONE FINDER on the watch once</item>
+        <item quantity="other">PHONE FINDER on the watch %1$d times</item>
     </plurals>
     <string name="wakeup_proof_steps_missing">Physical activity is not allowed: the alarm asks for a sum instead</string>
     <string name="wakeup_proof_watch_sub">Without a connected watch the alarm asks for a sum</string>
@@ -116,7 +116,6 @@
     <string name="wakeup_perm_notifications_why">Shows the alarm and its messages</string>
     <string name="wakeup_perm_activity">Physical activity</string>
     <string name="wakeup_perm_activity_why">Counts your steps to check you got up</string>
-    <string name="wakeup_quiet_checking_watch">Up with the watch, so no loud alarm. Checking that you are up until %1$s</string>
     <string name="wakeup_ringing_text_heavy">Only stops with the proof that you are up</string>
     <string name="wakeup_heavy">Heavy sleeper</string>
     <string name="wakeup_heavy_on_sub">Full volume, vibration, watch buzzing: stops only when you do the stop task</string>
@@ -128,14 +127,15 @@
     <string name="wakeup_awake_check">Awake check</string>
     <string name="wakeup_awake_check_sub">An hour after it: asks if you are awake, rings again without an answer</string>
     <string name="wakeup_also_when_up">Also when you\'re already up</string>
-    <string name="wakeup_also_when_up_sub">Otherwise it skips this alarm when you are already out of bed</string>
-    <string name="wakeup_up_in_window_title">Alarm of %1$s will not ring</string>
-    <string name="wakeup_up_in_window_text">You were up at %1$s, before the alarm.</string>
-    <string name="wakeup_back_on_text">It rings as set.</string>
-    <string name="wakeup_skip_line">Alarm of %1$s skipped: you were up at %2$s</string>
-    <string name="wakeup_back_on_line">Alarm of %1$s back on: asleep again at %2$s</string>
+    <string name="wakeup_also_when_up_sub">Otherwise it stays quiet while you walk around, or first asks if you are awake</string>
+    <string name="wakeup_up_notice">Up already? The %1$s alarm is still on.</string>
+    <string name="wakeup_up_notice_text">If you skip it, it asks once at %1$s whether you are awake, unless you are walking around then. If you are asleep again, it rings.</string>
+    <string name="wakeup_up_skipped">%1$s alarm skipped</string>
+    <string name="wakeup_up_skipped_text">It asks once at %1$s whether you are awake, unless you are walking around then. If you are asleep again, it rings.</string>
+    <string name="wakeup_up_notice_skip">I\'m up, skip</string>
     <string name="wakeup_awake_ask">Are you awake?</string>
     <string name="wakeup_awake_ask_text">No sign of you being up for 5 minutes. Without an answer the alarm starts again at %1$s.</string>
+    <string name="wakeup_ask_up_text">You seem to be up. Without an answer the %1$s alarm starts at %2$s.</string>
     <string name="wakeup_awake_yes">I\'m awake</string>
     <string name="wakeup_awake_no_more">Don\'t ask again this morning</string>
     <string name="wakeup_quiet_awake">Awake check until %1$s: asks if you are awake when no sign of you being up comes</string>
@@ -146,6 +146,7 @@
     <string name="wakeup_watch_text_alarm">Time to get up. Stop it on your phone.</string>
     <string name="wakeup_watch_title_ask">Are you awake? Answer on your phone</string>
     <string name="wakeup_watch_text_ask">No sign of you being up. Answer on your phone.</string>
+    <string name="wakeup_watch_text_ask_up">You seem to be up. No answer on your phone in 2 min: the alarm starts.</string>
     <string name="wakeup_watch_text_again">No answer in time, so the alarm started again. Answer on your phone.</string>
     <string name="wakeup_watch_text_loud">The phone rings. Do the stop task on your phone.</string>
     <string name="wakeup_watch_title_still">Still in bed? Stop on your phone</string>

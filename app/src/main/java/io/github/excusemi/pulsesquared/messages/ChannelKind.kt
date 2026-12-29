@@ -11,6 +11,12 @@ enum class ChannelKind(val id: String) {
     /** Whether the step's subject is sent (as the subject, or as a title). */
     val subject: Boolean get() = this == EMAIL || this == NTFY || this == HA
 
+    /** Its recipient is a code picked by name: only here a kept [MessageStep.TO_NAME] is shown, beside the code. */
+    val named: Boolean get() = this == TELEGRAM || this == NCTALK
+
+    /** A message without any text cannot be sent this way (the others send a title, a subject or an empty body). */
+    val needsText: Boolean get() = this == SMS || this == TELEGRAM || this == NCTALK
+
     /** The recipients as typed: several (comma separated) or one whole text (a web address may hold commas). */
     fun recipients(text: String?): List<String> = when (this) {
         WEB -> listOfNotNull(text?.trim()?.takeIf { it.isNotEmpty() })

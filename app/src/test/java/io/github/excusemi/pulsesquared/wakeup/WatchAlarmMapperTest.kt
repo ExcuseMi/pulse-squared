@@ -56,6 +56,26 @@ class WatchAlarmMapperTest {
         assertFalse(up.backup!!.on)
     }
 
+    /** An alarm every day that stayed quiet at 07:00: tomorrow's names the same time, so its smart alarm waits a minute. */
+    @Test fun quietAtItsTimeTakesBothBack() {
+        val t = at("2026-11-26T07:00").toInstant()
+        val daily = work.copy(days = java.time.DayOfWeek.entries.toSet())
+        fun w(now: String) = at(now).let { n -> WatchAlarmMapper.want(n.toInstant(), WakePlanner.occurrences(n.minus(WatchAlarmMapper.BACKUP), listOf(daily), emptyList(), free, days = 3), zone, true, t, smartOff = setOf(t)) }
+        assertFalse(w("2026-11-26T07:00").smart!!.on)
+        assertFalse(w("2026-11-26T07:00").backup!!.on)
+        assertEquals(at("2026-11-26T07:01").toInstant(), w("2026-11-26T07:00").nextChange)
+        assertTrue(w("2026-11-26T07:01").smart!!.on)
+        assertTrue(w("2026-11-26T07:04").backup!!.on)
+    }
+
+    @Test fun theSmartAlarmAloneIsTakenBack() {
+        val n = at("2026-11-26T06:40")
+        val occ = WakePlanner.occurrences(n.minus(WatchAlarmMapper.BACKUP), listOf(work), emptyList(), free, days = 3)
+        val w = WatchAlarmMapper.want(n.toInstant(), occ, zone, true, smartOff = setOf(at("2026-11-26T07:00").toInstant()))
+        assertFalse(w.smart!!.on)
+        assertEquals(SlotValue(true, 7 * 60 + 3), w.backup)
+    }
+
     @Test fun nothingIsManagedWithoutAlarms() {
         val w = want("2026-11-26T20:00", emptyList())
         assertNull(w.smart)

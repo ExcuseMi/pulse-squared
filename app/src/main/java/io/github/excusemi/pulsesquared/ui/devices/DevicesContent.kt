@@ -72,6 +72,8 @@ data class DevicesUi(
     val homeAssistant: Boolean = false,
     /** The model of the watch the last pairing refused (not supported); null: none. */
     val refused: String? = null,
+    /** The name of the watch picked in "Add a watch" that the app has already; null: none. */
+    val already: String? = null,
     /** The updater's state ([io.github.excusemi.pulsesquared.flavor.AppUpdates.devicesUpdate]); null: a build without it. */
     val update: io.github.excusemi.pulsesquared.flavor.DevicesUpdate? = null,
     /** Check for updates was tapped on this page: its row shows the result until a build waits. */
@@ -127,9 +129,12 @@ fun DevicesContent(
         }
         // A watch a restore brought is not linked yet: the watch to add is still "your watch".
         val noneLinked = ui.devices.none { it.supported && it.address.uppercase() !in ui.restored }
+        // A new, empty app: the restore comes first, before the watch is added. Later it waits under the add card.
+        val fresh = ui.devices.isEmpty() && ui.removed.isEmpty()
+        if (fresh) RestoreFirst(restoredHere = false, actions.restore)
         SectionLabel(stringResource(if (noneLinked) R.string.device_add_your_watch else R.string.device_another_watch))
-        AddCard(ui.devices.firstOrNull { it.isLastUsed && it.supported }?.modelName.orEmpty(), actions, ui.refused, newer)
-        if (noneLinked) RestoreFirst(restoredHere = ui.restored.isNotEmpty(), actions.restore)
+        AddCard(ui.devices.firstOrNull { it.isLastUsed && it.supported }?.modelName.orEmpty(), actions, ui.refused, newer, ui.already)
+        if (noneLinked && !fresh) RestoreFirst(restoredHere = ui.restored.isNotEmpty(), actions.restore)
         RemovedWatchesGroup(ui.removed, ui.homeAssistant, ui.deleting, actions.deleteData, nowMs = ui.nowMs)
     }
 }
@@ -170,8 +175,11 @@ fun DevicesUpdateRow(update: io.github.excusemi.pulsesquared.flavor.DevicesUpdat
     if (version != null) {
         io.github.excusemi.pulsesquared.ui.design.GroupCard(modifier = Modifier.testTag(DEVICES_UPDATE_TAG), rows = listOf {
             io.github.excusemi.pulsesquared.ui.design.SwListRow(stringResource(R.string.device_update_ready, version),
-                subtitle = update.whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.device_update_install_sub), icon = Icons.Filled.SystemUpdate, onClick = actions.installUpdate,
-                trailing = { SwTextButton(stringResource(R.string.device_update_install), actions.installUpdate, modifier = Modifier.testTag(DEVICES_UPDATE_INSTALL_TAG)) })
+                subtitle = update.installing ?: update.whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.device_update_install_sub), icon = Icons.Filled.SystemUpdate, onClick = actions.installUpdate,
+                trailing = {
+                    if (update.installing != null) io.github.excusemi.pulsesquared.ui.design.RowBusy()
+                    else SwTextButton(stringResource(R.string.device_update_install), actions.installUpdate, modifier = Modifier.testTag(DEVICES_UPDATE_INSTALL_TAG))
+                })
         })
     } else if (checked) {
         io.github.excusemi.pulsesquared.ui.design.GroupCard(modifier = Modifier.testTag(DEVICES_UPDATE_TAG), rows = listOf {
@@ -375,14 +383,16 @@ private fun UnsupportedCard(device: DeviceItem, actions: DevicesActions, newer: 
 
 const val UNSUPPORTED_TAG = "unsupported-watch"
 const val REFUSED_TAG = "pairing-refused"
+const val ALREADY_TAG = "pairing-already"
 const val REFUSED_LINK_TAG = "refused-other-app"
 
 /**
  * One line, a "?" for the pairing help, and "Add a watch" (Android's chooser; no scan of our own). After a pairing of
- * another model ([refused]): the line that says which watches the app works with, above the button.
+ * another model ([refused]): the line that says which watches the app works with, above the button; after one of a watch
+ * the app has ([already]): that it is here already.
  */
 @Composable
-private fun AddCard(knownModel: String, actions: DevicesActions, refused: String? = null, newer: Boolean = false) {
+private fun AddCard(knownModel: String, actions: DevicesActions, refused: String? = null, newer: Boolean = false, already: String? = null) {
     var help by remember { mutableStateOf(false) }
     // The way to the pairing steps is a full row above the button, not a small "?": a first watch is not found without them.
     io.github.excusemi.pulsesquared.ui.design.GroupCard(modifier = Modifier.testTag("add"), rows = listOf(
@@ -403,6 +413,7 @@ private fun AddCard(knownModel: String, actions: DevicesActions, refused: String
                     }, Modifier.testTag(REFUSED_LINK_TAG))
                 }
                 if (refused != null && newer) UpdateHint()
+                if (already != null) io.github.excusemi.pulsesquared.ui.design.InfoNote(stringResource(R.string.device_already, already), Modifier.testTag(ALREADY_TAG), signal = true)
                 SwButton(stringResource(R.string.device_add_watch), actions.add, kind = ButtonKind.FILLED)
             }
         },

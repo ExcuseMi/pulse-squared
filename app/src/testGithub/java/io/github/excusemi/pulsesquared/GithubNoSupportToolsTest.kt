@@ -37,7 +37,9 @@ class GithubNoSupportToolsTest {
     private val app: Context get() = ApplicationProvider.getApplicationContext()
 
     private val words = listOf("remote help", "hulp op afstand", "support id", "technical log", "technisch logboek",
-        "send logs", "logboek versturen", "log upload", "upload logs")
+        "switch to stable", "leave the testing build", "overstappen op stabiel", "zu stabil wechseln",
+        "send logs", "logboek versturen", "log upload", "upload logs",
+        "fernhilfe", "support-id", "technisches protokoll", "protokolle senden")
     private fun support(text: String?) = text != null && words.any { text.contains(it, ignoreCase = true) }
 
     private fun inLanguage(lang: String): Context =
@@ -49,7 +51,7 @@ class GithubNoSupportToolsTest {
     }
 
     @Test fun noTextOfTheBuildNamesASupportTool() {
-        for (lang in listOf("en", "nl")) {
+        for (lang in listOf("en", "nl", "de")) {
             val c = inLanguage(lang)
             val found = R.string::class.java.fields.mapNotNull { f ->
                 runCatching { c.getString(f.getInt(null)) }.getOrNull()?.takeIf(::support)?.let { "${f.name}: $it" }
@@ -59,11 +61,20 @@ class GithubNoSupportToolsTest {
     }
 
     @Test fun searchFindsNoSupportTool() {
-        for (lang in listOf("en", "nl")) {
+        for (lang in listOf("en", "nl", "de")) {
             val all = SearchRegistry.build(SearchContext(inLanguage(lang)))
             val found = all.filter { e -> (listOf(e.title, e.subtitle) + e.path + e.words).any(::support) || e.key in testingKeys }.map { it.key }
             assertEquals(lang, emptyList<String>(), found)
         }
+    }
+
+    /** "Switch to stable" is the testing build's: no row among this build's update rows, no code and no text of it. */
+    @Test fun aboutHasNoSwitchToStable() {
+        var more: Int? = null
+        rule.setContent { more = io.github.excusemi.pulsesquared.update.UpdateSources.moreRows().size }
+        rule.waitForIdle()
+        assertEquals(0, more)
+        assertEquals(emptyList<String>(), R.string::class.java.fields.map { it.name }.filter { it.startsWith("stable_") })
     }
 
     /** Troubleshooting: the App log (shared from its page) and nothing else. */
@@ -91,5 +102,5 @@ class GithubNoSupportToolsTest {
     }
 
     /** The testing build's search rows (TestingSupport.searchEntries). */
-    private val testingKeys = setOf("troubleshooting/share_log", "troubleshooting/share_data", "troubleshooting/remote")
+    private val testingKeys = setOf("troubleshooting/share_log", "troubleshooting/share_data", "troubleshooting/remote", "about/stable")
 }

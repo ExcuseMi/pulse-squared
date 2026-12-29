@@ -258,7 +258,7 @@ constructor(
         ) {
 
         /** Why the time goes for each watch's run now (the shouldRun just before it): the watch asked or the person did. */
-        private val why = java.util.concurrent.ConcurrentHashMap<String, String>()
+        private val why = java.util.concurrent.ConcurrentHashMap<String, Pair<NightTime.Cause, String>>()
 
         /**
          * As the watch's own app: the time goes when the watch asks (its automatic time adjustment) or the person does
@@ -276,7 +276,7 @@ constructor(
             val key = actingWatch().orEmpty()
             // The quiet night's rule, as every time path asks it.
             if (!NightTime.allows(cause, runCatching { if (':' in key) io.github.excusemi.pulsesquared.watch.WatchIds.of(key) else key }.getOrDefault(key), reason)) return false
-            why[key] = reason
+            why[key] = cause to reason
             return true
         }
 
@@ -289,10 +289,10 @@ constructor(
 
         /** The time of the watch this action runs for. */
         override suspend fun runSuspend(context: Context) {
-            val reason = why.remove(actingWatch().orEmpty()) ?: "the person asked"
+            val (cause, reason) = why.remove(actingWatch().orEmpty()) ?: (NightTime.Cause.PERSON_ASKED to "the person asked")
             // A time sync that did not get through ends here (its "Sync time: failed" line is in the App log);
             // uncaught, it ended the app and with it the watch link.
-            watchTimeUpdater.updateTimeOrLog(reason)
+            watchTimeUpdater.updateTimeOrLog(reason, byPerson = cause == NightTime.Cause.PERSON_ASKED)
         }
     }
 

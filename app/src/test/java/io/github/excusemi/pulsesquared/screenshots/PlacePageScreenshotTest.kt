@@ -20,8 +20,7 @@ class PlacePageScreenshotTest : ScreenshotTest() {
         }
     }
 
-    @Test fun areaLight() = snap("place_page_area", false, content = page(work))
-    @Test fun areaDark() = snap("place_page_area", true, content = page(work))
+    @Test fun area() = snapBoth("place_page_area", content = page(work))
     @Test fun homeLight() = snap("place_page_home", false, content = page(home))
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun areaDutchNarrow() = snap("place_page_area_nl_360", false, content = page(work))
 }

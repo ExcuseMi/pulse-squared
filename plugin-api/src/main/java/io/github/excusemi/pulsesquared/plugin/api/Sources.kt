@@ -47,7 +47,14 @@ data class SourceField(
     val default: String? = null,
     val description: String = "",
     val choices: List<String> = emptyList(),
-)
+) {
+    /** An action can't do anything without it: a routine whose step leaves it empty is not finished. Set by [needed]; not a constructor parameter. */
+    var required: Boolean = false
+        private set
+
+    /** This field, needed by its action ([required]). */
+    fun needed(): SourceField = apply { required = true }
+}
 
 enum class SourceFieldType { TEXT, NUMBER, SWITCH, CHOICE }
 

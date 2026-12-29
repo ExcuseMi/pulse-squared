@@ -37,11 +37,9 @@ class HeartZonesScreenshotTest : ScreenshotTest() {
 
     @Composable private fun Zones(ui: ZonesUi) = HeartZonesContent(ui, ZonesEvents(), onBack = {})
 
-    @Test fun pageLight() = snap("zones_page", false) { Zones(page) }
-    @Test fun pageDark() = snap("zones_page", true) { Zones(page) }
+    @Test fun pageLightAndDark() = snapBoth("zones_page") { Zones(page) }
     @Test fun noLiveLight() = snap("zones_page_no_live", false) { Zones(noLive) }
     @Test fun reserveDark() = snap("zones_page_reserve", true) { Zones(reserve) }
-    @Test fun runningLight() = snap("zones_page_running", false, before = { composeRule.onNode(androidx.compose.ui.test.hasTestTag("zone-live")).performScrollTo() }) { Zones(running) }
-    @Test fun runningDark() = snap("zones_page_running", true, before = { composeRule.onNode(androidx.compose.ui.test.hasTestTag("zone-live")).performScrollTo() }) { Zones(running) }
+    @Test fun runningLightAndDark() = snapBoth("zones_page_running", before = { composeRule.onNode(androidx.compose.ui.test.hasTestTag("zone-live")).performScrollTo() }) { Zones(running) }
 
 }

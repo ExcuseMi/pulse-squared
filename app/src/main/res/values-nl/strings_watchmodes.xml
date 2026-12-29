@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="watchmodes_title">Horlogefuncties</string>
+    <string name="watchmodes_title">Horlogewidgets</string>
     <string name="watchmodes_row_sub">Kies en orden ze</string>
-    <string name="watchmodes_intro">De functies die het horloge na Tijd en datum met de modusknop doorloopt, in deze volgorde. Sleep aan een greep om er een te verplaatsen.</string>
+    <string name="watchmodes_intro">De widgets die het horloge na Tijd en datum met de modusknop doorloopt, in deze volgorde. Sleep aan een greep om er een te verplaatsen.</string>
     <string name="watchmodes_shown">Op het horloge</string>
     <string name="watchmodes_hidden">Verborgen</string>
-    <string name="watchmodes_hidden_note">Alleen functies die dit horloge heeft getoond, staan hier.</string>
+    <string name="watchmodes_hidden_note">Alleen widgets die dit horloge heeft getoond, staan hier.</string>
     <string name="watchmodes_fixed">Altijd eerst</string>
     <string name="watchmodes_move_up">Omhoog</string>
     <string name="watchmodes_move_down">Omlaag</string>
     <string name="watchmodes_cancel">Wachtende wijziging annuleren</string>
-    <string name="watchmodes_not_read">Nog niet gelezen. Verbind het horloge om de functies te lezen.</string>
+    <string name="watchmodes_not_read">Nog niet gelezen. Verbind het horloge om de widgets te lezen.</string>
     <string name="watchmodes_kept">Het horloge hield een andere lijst: dit heeft het nu.</string>
-    <string name="watchmodes_not_checked">Het wijzigen van de functies is nog niet op een horloge gecontroleerd.</string>
-    <string name="watchmodes_list">de functies</string>
+    <string name="watchmodes_not_checked">Het wijzigen van de widgets is nog niet op een horloge gecontroleerd.</string>
+    <string name="watchmodes_list">de widgets</string>
     <string name="watchmodes_fn_01">Tijd en datum</string>
     <string name="watchmodes_fn_02">Hartslag</string>
     <string name="watchmodes_fn_03">Dagoverzicht</string>
@@ -33,8 +33,8 @@
     <string name="watchmodes_fn_11">Almanak</string>
     <string name="watchmodes_fn_12">QR-code</string>
     <string name="watchmodes_fn_13">Getijdengrafiek</string>
-    <string name="watchmodes_fn_other">Functie %1$s</string>
-    <string name="catalog_sec_health_wrist_title">Om de pols</string>
+    <string name="watchmodes_fn_other">Widget %1$s</string>
+    <string name="catalog_sec_watch_heart_title">Hartslag</string>
     <string name="catalog_set_wrist_side_title">Pols</string>
     <string name="catalog_set_wrist_side_subtitle">De pols waaraan je het horloge draagt</string>
     <string name="catalog_opt_wrist_side_left">Links</string>
@@ -47,8 +47,23 @@
     <string name="catalog_set_energy_unit_subtitle">Calorieën op het horloge</string>
     <string name="catalog_opt_energy_unit_kcal">Kilocalorieën</string>
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
-    <!-- Watch settings > Time and button: the sunrise and sunset place. -->
-    <string name="watchsettings_almanac">Zonsopkomst en -ondergang</string>
-    <string name="watchsettings_almanac_tide">Van de getijdenhaven</string>
-    <string name="watchsettings_almanac_not_checked">Zonsopkomst en -ondergang hier is nog niet op een horloge gecontroleerd.</string>
+    <!-- Watch settings > Time and widgets: the sunrise and sunset place. -->
+    <string name="watchsettings_almanac_not_checked">De plaats voor zonsopkomst en -ondergang is op dit horloge nog niet gecontroleerd.</string>
+    <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
+    <string name="watchsettings_almanac_choice">Kies op het horloge LATEST POSITION bij de almanakinstellingen; met SAME AS TIDE SETTINGS gebruikt het de getijdenhaven.</string>
+    <string name="almanac_title">Plaats voor zonsopkomst en -ondergang</string>
+    <string name="almanac_automatic">Automatisch</string>
+    <string name="almanac_automatic_line">De locatie van de telefoon als dat mag, anders de stad van je tijdzone</string>
+    <string name="almanac_phone">Locatie van de telefoon</string>
+    <string name="almanac_phone_age">Locatie van de telefoon, %1$s</string>
+    <string name="almanac_searching">Zoekt je positie</string>
+    <string name="almanac_zone">%1$s, van je tijdzone</string>
+    <string name="almanac_sent">%1$s, gestuurd %2$s</string>
+    <string name="almanac_not_sent">%1$s, gaat mee met de volgende tijdsync</string>
+    <string name="almanac_unconfirmed">%1$s, niet bevestigd door het horloge</string>
+    <string name="almanac_gone">Je plaats is verwijderd. %1$s</string>
+    <string name="almanac_none">Geen plaats om te sturen: kies er een</string>
+    <string name="almanac_refused">Het horloge weigerde de plaats. Ze gaat opnieuw mee met de volgende tijdsync</string>
+    <string name="almanac_not_allowed">De app mag de locatie van de telefoon niet zien, dus Automatisch gebruikt de stad van je tijdzone.</string>
+    <string name="almanac_allow">Locatie toestaan</string>
 </resources>

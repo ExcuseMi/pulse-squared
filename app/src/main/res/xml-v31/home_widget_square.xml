@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As xml/home_widget_square, and holding the widget offers its settings. Only from Android 12 on: before, a widget with a page of settings
+     opens it when it is placed (configuration_optional is not known there). Keep the rest the same as in xml. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:configure="io.github.excusemi.pulsesquared.widget.HomeWidgetChoiceActivity"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_start"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="110dp"
+    android:previewImage="@drawable/widget_preview_square"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen|not_keyguard"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    tools:targetApi="36" />

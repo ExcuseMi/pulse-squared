@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -38,12 +41,14 @@ import kotlinx.coroutines.withContext
 class RoutinesLinks(
     /** The watch list: the watch choice at the top. */
     val watches: () -> Unit = {},
-    /** A feature the app changes by itself (the automatic face, the heart rate sensor): its setting's page. */
+    /** A feature the app changes by itself (the automatic face, the step reminder): its setting's page. */
     val auto: (AutoKind) -> Unit = {},
     /** The routines (When this happens, do that): their pages, Sent to the watch, a new one. */
     val rows: io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(),
     /** The wake-up alarms' page. */
     val alarms: () -> Unit = {},
+    /** Weekends and holidays: the holiday line. */
+    val freeDays: () -> Unit = {},
 )
 
 /** What the Routines tab shows for the watch chosen at its top. */
@@ -62,6 +67,8 @@ data class RoutinesUi(
     val watches: Int = 1,
     /** The next wake-up of the wake-up alarms; null: none planned. */
     val nextAlarm: java.time.ZonedDateTime? = null,
+    /** The holiday while it is on: one line says so, it changes what routines and alarms do. */
+    val holiday: io.github.excusemi.pulsesquared.notifications.Holiday? = null,
 )
 
 const val ROUTINES_TAG = "routines"
@@ -69,6 +76,7 @@ const val ROUTINES_MINE_TAG = "routines-mine"
 const val ROUTINES_WATCH_TAG = "routines-watch"
 const val ROUTINES_PAUSED_TAG = "routines-paused-night"
 const val ROUTINES_ALARMS_TAG = "routines-alarms"
+const val HOLIDAY_LINE_TAG = "holiday-line"
 
 /**
  * The Routines tab: the routines and the ideas only, everything of it for the watch that is open (the choice at the
@@ -110,9 +118,11 @@ fun RoutinesScreen(
             delay(60_000)
         }
     }
-    // The routines: read again on the way back from a routine's page, and each minute (what holds now).
-    androidx.lifecycle.compose.LifecycleResumeEffect(key) { list.refresh(); rowsVm.refresh(); onPauseOrDispose { } }
-    androidx.compose.runtime.LaunchedEffect(key) { while (true) { delay(60_000); list.refresh(); rowsVm.refresh() } }
+    fun holidayNow() = runCatching { io.github.excusemi.pulsesquared.watch.AppStores.holiday(context).active(java.time.LocalDate.now()) }.getOrNull()
+    var holiday by remember { mutableStateOf(holidayNow()) }
+    // The routines and the holiday: read again on the way back from their pages, and each minute (what holds now).
+    androidx.lifecycle.compose.LifecycleResumeEffect(key) { holiday = holidayNow(); list.refresh(); rowsVm.refresh(); onPauseOrDispose { } }
+    androidx.compose.runtime.LaunchedEffect(key) { while (true) { delay(60_000); holiday = holidayNow(); list.refresh(); rowsVm.refresh() } }
     val routines by list.ui.collectAsState()
     val rows by rowsVm.ui.collectAsState()
     val rowLinks = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(
@@ -120,6 +130,7 @@ fun RoutinesScreen(
         create = { k -> rowsVm.create(k, links.rows.open) },
         take = { s -> rowsVm.take(s, links.rows.open) },
         createWhile = { sets -> rowsVm.createWhile(sets, listLinks.openWhile) },
+        openWhile = listLinks.openWhile,
         addPlugin = links.rows.addPlugin,
     )
     // Read again each minute: the quiet night ends with the night's read.
@@ -129,12 +140,14 @@ fun RoutinesScreen(
             delay(60_000)
         }
     }
+    var explain by remember { mutableStateOf(!io.github.excusemi.pulsesquared.ui.routine.RoutineExplain.closed(context)) }
     RoutinesContent(
-        RoutinesUi(model, key, name, read.first, read.second, read.third, paused, watches, nextAlarm),
+        RoutinesUi(model, key, name, read.first, read.second, read.third, paused, watches, nextAlarm, holiday),
         links, actions,
         list = routines,
         listLinks = io.github.excusemi.pulsesquared.providers.ui.RoutineListLinks(openWhile = listLinks.openWhile, whileOn = list::whileOn),
         rows = rows.second, env = rows.first, rowLinks = rowLinks,
+        explain = explain, onCloseExplain = { io.github.excusemi.pulsesquared.ui.routine.RoutineExplain.close(context); explain = false },
     )
 }
 
@@ -150,8 +163,13 @@ fun RoutinesContent(
     rows: List<io.github.excusemi.pulsesquared.ui.routine.RoutineRow> = emptyList(),
     env: io.github.excusemi.pulsesquared.ui.routine.RoutinePageEnv? = null,
     rowLinks: io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks = links.rows,
+    /** The card "What is a routine?" on top, until [onCloseExplain]. */
+    explain: Boolean = false,
+    onCloseExplain: () -> Unit = {},
 ) {
-    SwScreen(stringResource(R.string.rt_title), actions = actions, modifier = Modifier.testTag(ROUTINES_TAG)) {
+    SwScreen(stringResource(R.string.rt_title), actions = { io.github.excusemi.pulsesquared.ui.routine.RoutineExplainAction(); actions() }, modifier = Modifier.testTag(ROUTINES_TAG)) {
+        val none = env != null && rows.isEmpty() && list.whiles.isEmpty()
+        if (explain) io.github.excusemi.pulsesquared.ui.routine.RoutineExplainCard(start = none, onCloseExplain)
         // The watch choice, as on the Watch tab, only where there is a choice: what follows is for this watch.
         if (ui.watches > 1) GroupCard(rows = listOf(
             {
@@ -161,12 +179,16 @@ fun RoutinesContent(
             },
             { SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, opens = true, onClick = links.watches) },
         ))
+        ui.holiday?.let { h ->
+            GroupCard(rows = listOf { SwListRow(io.github.excusemi.pulsesquared.ui.settings.holidayLine(h), icon = Icons.Filled.BeachAccess, opens = true,
+                onClick = links.freeDays, modifier = Modifier.testTag(HOLIDAY_LINE_TAG)) })
+        }
         if (ui.pausedForNight) io.github.excusemi.pulsesquared.ui.design.InfoNoteMore(stringResource(R.string.rt_paused_night_short), stringResource(R.string.rt_paused_night), Modifier.testTag(ROUTINES_PAUSED_TAG))
         // The routines by group, then the second kind: watch settings kept a certain way, each with its switch.
         androidx.compose.foundation.layout.Column(Modifier.testTag(ROUTINES_MINE_TAG).searchTarget("routines/mine"),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.gap)) {
             // The wake-up alarms have a page of their own; a tile beside Sent to the watch, so every routine-like thing is in one place.
-            io.github.excusemi.pulsesquared.ui.routine.RoutineRowsSection(rows, env, rowLinks, more = listOf(
+            io.github.excusemi.pulsesquared.ui.routine.RoutineRowsSection(rows, env, rowLinks, startNote = !explain && none, more = listOf(
                 io.github.excusemi.pulsesquared.ui.design.ActionTile(stringResource(R.string.wakealarm_title), Icons.Filled.Alarm, links.alarms,
                     subtitle = ui.nextAlarm?.let { io.github.excusemi.pulsesquared.ui.alarms.nextLine(it) } ?: stringResource(R.string.rp_wake_sub),
                     modifier = Modifier.testTag(ROUTINES_ALARMS_TAG))))

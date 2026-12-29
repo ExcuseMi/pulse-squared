@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.ui.tide
 
+import io.github.excusemi.pulsesquared.services.PhonePosition
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,7 +91,7 @@ fun TidePage(onOpenWatchTide: () -> Unit, actions: @Composable RowScope.() -> Un
     LaunchedEffect(Unit) {
         // Asked in context: the first time the page opens on Automatic without the permission.
         // The answer loads the page; until then nothing asks the phone.
-        if (ui.choice == TideLocation.Automatic && !TidePhoneLocation.granted(context) && !asked) {
+        if (ui.choice == TideLocation.Automatic && !PhonePosition.granted(context) && !asked) {
             asked = true
             launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         } else {

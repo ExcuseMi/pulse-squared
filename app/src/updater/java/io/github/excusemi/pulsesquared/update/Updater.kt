@@ -41,6 +41,10 @@ object Updater {
     private const val KEY_SEEN = "update_seen_code"
     /** "versionCode:name": an install Android's verification answered failed for, checked at the next start. */
     private const val KEY_VERIFYING = "update_verifying"
+    /** The build (Flavor.NAME) that ran last: another one now, and the downloads are not of its updates ([otherBuild]). */
+    private const val KEY_BUILD = "update_build"
+    /** In [dir]: the build a person chose in place of the update ([installChosen]); no check looks at it. */
+    private const val CHOSEN_DIR = "chosen"
     /** When the last check finished, in epoch ms: the check when the app comes to the front waits [FRONT_GAP_MS]. */
     private const val KEY_LAST_CHECK = "update_last_check_ms"
     // The stored unique name stays: a new name would leave the old job running beside the new one.
@@ -64,7 +68,7 @@ object Updater {
     val unseen: StateFlow<Boolean> = _unseen
 
     /** The verified download waiting to install: its file, versionCode, name and one what's new line (null: none). */
-    data class Waiting(val file: File, val code: Int, val name: String, val whatsNew: String? = null)
+    data class Waiting(val file: File, val code: Int, val name: String, val whatsNew: String? = null, val chosen: Boolean = false)
 
     fun waiting(context: Context): Waiting? {
         val file = check(context).readyFile() ?: return null
@@ -93,6 +97,24 @@ object Updater {
 
     fun dir(context: Context) = File(context.filesDir, "updates")
 
+    fun chosenDir(context: Context) = File(dir(context), CHOSEN_DIR)
+
+    /** Pure: another build of the app ([now]) than the one that ran last ([before]; null: not known) was installed over it. */
+    internal fun otherBuild(before: String?, now: String): Boolean = before != null && before != now
+
+    /** After a change to another build (testing to stable, or back): what the build before had downloaded is not this one's update. */
+    private fun forgetOtherBuild(context: Context) {
+        val now = io.github.excusemi.pulsesquared.flavor.Flavor.NAME
+        val before = LocalDataStorage.get(context, KEY_BUILD, null)
+        if (otherBuild(before, now)) {
+            dir(context).deleteRecursively()
+            for (k in listOf(KEY_STATUS, KEY_READY_NAME, KEY_READY_NOTES, KEY_SEEN, KEY_LAST_CHECK)) LocalDataStorage.delete(context, k)
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                "Update: this is the $now build now, the $before build ran before; its waiting download is gone")
+        }
+        if (before != now) LocalDataStorage.put(context, KEY_BUILD, now)
+    }
+
     /**
      * The channel URL: the setting, or the build's default when it was never set (a build without the setting: always
      * its default). Empty: no checks.
@@ -109,7 +131,7 @@ object Updater {
     /** Why the waiting download last went, for the line when a tap finds nothing to install ([nothingWaits]). */
     @Volatile private var lastDrop: String? = null
 
-    private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, ::download) { reason ->
+    private fun check(context: Context) = UpdateCheck(dir(context), BuildConfig.VERSION_CODE, ::fetchText, { url, to -> download(url, to) }) { reason ->
         lastDrop = reason
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Update check: $reason")
     }
@@ -117,7 +139,9 @@ object Updater {
     /** At the start of the app: removes installed downloads, then the first check and the periodic job. */
     fun start(context: Context) {
         runCatching { verified(context) }.onFailure { Timber.w(it, "Update verification outcome not checked") }
+        runCatching { forgetOtherBuild(context) }.onFailure { Timber.w(it, "The build before not checked") }
         runCatching {
+            chosenDir(context).deleteRecursively()
             val c = check(context)
             c.removeInstalled()
             val file = c.readyFile()
@@ -183,7 +207,8 @@ object Updater {
         Timber.i("Update check: $line")
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, checkLogLine(result, BuildConfig.LOCAL_BUILD))
         _status.value = line
-        _ready.value = result is CheckResult.Ready
+        val readyCode = readyAfter(result) { check(context).readyFile()?.let { UpdateCheck.codeOf(it.name) } }
+        _ready.value = readyCode != null
         LocalDataStorage.put(context, KEY_STATUS, line)
         LocalDataStorage.put(context, KEY_LAST_CHECK, System.currentTimeMillis().toString())
         if (result is CheckResult.Ready) {
@@ -192,8 +217,18 @@ object Updater {
             LocalDataStorage.put(context, KEY_READY_NAME, "${result.info.versionCode}:${result.info.versionName}")
             LocalDataStorage.put(context, KEY_READY_NOTES, "${result.info.versionCode}:${UpdateHint.whatsNew(result.info.notes).orEmpty()}")
         }
-        refreshUnseen(context, (result as? CheckResult.Ready)?.info?.versionCode)
+        refreshUnseen(context, readyCode)
         return result
+    }
+
+    /**
+     * Pure: the versionCode of the build ready to install after a check. One that failed or was refused says nothing of
+     * the build verified before: [onDisk], the one still waiting, stays offered.
+     */
+    internal fun readyAfter(result: CheckResult, onDisk: () -> Int?): Int? = when (result) {
+        is CheckResult.Ready -> result.info.versionCode
+        is CheckResult.Refused, is CheckResult.Retry -> onDisk()
+        CheckResult.NoChannel, CheckResult.UpToDate -> null
     }
 
     /** Pure: the App log line of one check, in English (the row's line is in the app's language); no URL in it. */
@@ -245,7 +280,8 @@ object Updater {
         val code = armed.substringBefore(':').toIntOrNull() ?: return
         val line = InstallStatus.outcome(code, armed.substringAfter(':'), BuildConfig.VERSION_CODE)
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
-        setInstallStatus(context, line)
+        // The row's line is in the app's language, the log's stays English.
+        setInstallStatus(context, context.getString(R.string.update_not_landed, armed.substringAfter(':')))
         if (io.github.excusemi.pulsesquared.session.LinksBeforeInstall.holds()) {
             io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
             io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
@@ -283,10 +319,59 @@ object Updater {
         // A confirm for an older build is dropped first: only the newest waiting build installs.
         SelfInstaller.dropStaleConfirm(context, w.code)
         if (SelfInstaller.openConfirm(context)) return true
+        if (!InstallGate.runs()) SelfInstaller.dropOtherConfirm(context, chosen = false)
+        return installBuild(context, w)
+    }
+
+    /**
+     * Installs the build the person chose in place of the update (the verified [file], not older than this build; Android
+     * takes the same versionCode too), the same way as [install]: its links end first, one session, Android's own question.
+     * No check replaces it. False when another install runs.
+     */
+    fun installChosen(context: Context, file: File, info: UpdateInfo): Boolean {
+        SelfInstaller.dropStaleConfirm(context, info.versionCode, chosen = true)
+        if (SelfInstaller.openConfirm(context, chosen = true)) return true
+        if (InstallGate.runs()) return false
+        SelfInstaller.dropOtherConfirm(context, chosen = true)
+        return installBuild(context, Waiting(file, info.versionCode, info.versionName, chosen = true))
+    }
+
+    /** Whether an install runs that a chosen build has to wait for (not its own confirm, which a tap opens again). */
+    fun otherInstallRuns(context: Context): Boolean = InstallGate.runs() && SelfInstaller.asksForChosen(context) != true
+
+    /**
+     * The chosen build [version] was not installed. [ask]: the system installer opens for it (one confirm tap), when the
+     * download is still there; else, or when that does not open, the update row says it. The watch links come back.
+     */
+    fun chosenNotInstalled(context: Context, version: String, code: Int, ask: Boolean) {
+        val file = File(chosenDir(context), UpdateCheck.apkName(code))
+        if (ask && file.isFile && runCatching { context.startActivity(installIntent(context, file)) }.isSuccess) return
+        setInstallStatus(context, context.getString(R.string.update_chosen_not_installed, version))
+        io.github.excusemi.pulsesquared.session.LinksBeforeInstall.release()
+    }
+
+    /**
+     * Android's verification answered failed for the chosen [version]: the install may still go on and then replaces this
+     * process. Still running [InstallStatus.VERIFY_WAIT_MS] later it did not land: said once, the watch links come back.
+     */
+    fun chosenVerifying(context: Context, version: String) {
+        val app = context.applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(InstallStatus.VERIFY_WAIT_MS)
+            if (InstallGate.runs()) return@launch
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
+                "Update $version not installed: Android's verification refused it; ${InstallStatus.CHOOSE_AGAIN}")
+            chosenNotInstalled(app, version, 0, ask = false)
+        }
+    }
+
+    /** Ends the watch links and installs [w]; false when a chosen build finds another install running (an update: ignored, one line). */
+    private fun installBuild(context: Context, w: Waiting): Boolean {
         val app = context.applicationContext
         // Single-flight: a second tap while the links end or the session runs would commit a second session.
-        if (!InstallGate.tryStart()) {
-            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, InstallGate.ignoredLine(w.name))
+        if (!InstallGate.tryStart(version = w.name)) {
+            if (w.chosen) return false
+            io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, InstallGate.ignoredLine(w.name, InstallGate.running))
             return true
         }
         // The install ends the process: the watch links end first, as an app stop ends them, never mid-link.
@@ -300,27 +385,38 @@ object Updater {
                         val repository = (app as? io.github.excusemi.pulsesquared.GShockApplication)?.repository
                         io.github.excusemi.pulsesquared.session.LinksBeforeInstall.end(
                             io.github.excusemi.pulsesquared.watch.PerWatch.live(),
-                            transferRuns = { io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer() },
+                            transferRuns = {
+                                io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer()
+                                    .also { InstallGate.say(if (it) InstallStep.WATCH else InstallStep.INSTALLING) }
+                            },
                             disconnect = { a -> repository?.disconnect(a) },
                             log = { line -> io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line) },
                         )
                     }.onFailure { Timber.w(it, "Watch links not ended before the install") }
+                    // The install ends the process: the events of the last seconds are written first.
+                    io.github.excusemi.pulsesquared.events.Events.saveNow()
                 },
                 // Looked up again: a check may have found or downloaded a newer build while the links ended.
-                session = { newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code) } ?: false },
+                session = { InstallGate.say(InstallStep.INSTALLING); newest(app, w)?.let { SelfInstaller.install(app, it.file, it.name, it.code, it.chosen) } ?: false },
                 fallback = {
                     InstallGate.release()
                     val now = newest(app, w)
-                    if (now == null) nothingWaits(app)
+                    if (w.chosen) chosenNotInstalled(app, w.name, w.code, ask = true)
+                    else if (now == null) nothingWaits(app)
                     else runCatching { UpdateCheck.holdForInstall(now.file); app.startActivity(installIntent(app, now.file)) }.onFailure { Timber.w(it, "Installer did not open") }
                 },
             )
+            // An answer that never came: the row no longer says it installs, a tap starts again.
+            kotlinx.coroutines.delay(InstallGate.MAX_MS)
+            if (!InstallGate.runs()) InstallGate.say(null)
         }
         return true
     }
 
     /** The build to install now, after [tapped] was tapped: only ever the newest waiting one; one App line when it changed. */
     private fun newest(context: Context, tapped: Waiting): Waiting? {
+        // A chosen build is that one or none.
+        if (tapped.chosen) return tapped.takeIf { it.file.isFile }
         val now = waiting(context)
         if (now != null && now.code != tapped.code) {
             io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
@@ -344,7 +440,7 @@ object Updater {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    private fun fetchText(url: String): String? =
+    internal fun fetchText(url: String): String? =
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) return null
             val body = r.body ?: return null
@@ -362,7 +458,8 @@ object Updater {
             out.toString(Charsets.UTF_8.name())
         }
 
-    private fun download(url: String, to: File): Boolean =
+    /** [url] into [to]; [progress] gets the bytes so far and of all (-1: not said), false from it stops the download. */
+    internal fun download(url: String, to: File, progress: (Long, Long) -> Boolean = { _, _ -> true }): Boolean =
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) return false
             val body = r.body ?: return false
@@ -377,6 +474,7 @@ object Updater {
                         total += n
                         if (total > MAX_APK) return false
                         out.write(buf, 0, n)
+                        if (!progress(total, body.contentLength())) return false
                     }
                 }
             }

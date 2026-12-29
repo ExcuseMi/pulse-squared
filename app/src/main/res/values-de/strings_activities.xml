@@ -16,7 +16,7 @@
  <string name="activities_lap_lines">Die senkrechten Linien markieren das Ende jeder Runde.</string>
  <string name="activities_pause_bands">Die hellen Bereiche markieren Pausen im Workout.</string>
  <string name="activities_laps">Runden</string>
- <string name="activities_minute_laps">Runden pro Minute</string>
+ <string name="activities_minute_laps">Minutenrunden</string>
  <string name="workout_values_may_be_off">Werte können abweichen: Wie die Uhr diese Sportart speichert, ist nicht bekannt.</string>
  <string name="activities_lap_manual">%1$d manuell</string>
  <string name="activities_live_title">Laufendes Workout</string>
@@ -54,19 +54,19 @@
  <string name="workout_share">Teilen</string>
  <string name="workout_as_file">Als Datei</string>
  <plurals name="activities_all_laps">
- <item quantity="one">Alle %1$d Runden</item>
+ <item quantity="one">%1$d Runde</item>
  <item quantity="other">Alle %1$d Runden</item>
  </plurals>
  <plurals name="activities_all_minute_laps">
- <item quantity="one">Alle %1$d Runden pro Minute</item>
- <item quantity="other">Alle %1$d Runden pro Minute</item>
+ <item quantity="one">%1$d Minutenrunde</item>
+ <item quantity="other">Alle %1$d Minutenrunden</item>
  </plurals>
  <string name="workout_more">Weitere Werte</string>
  <string name="workout_from_watch">Von der Uhr</string>
  <string name="workout_from_watch_about">Bedeutung dieser Werte</string>
  <string name="activities_all">Alle Workouts</string>
  <string name="activities_overview">Übersicht</string>
- <string name="activities_last">Letztes Training</string>
+ <string name="activities_last">Letztes Workout</string>
  <string name="activities_earlier">Früher</string>
  <string name="activities_month">Dieser Monat</string>
  <string name="workouts_effort_load">Jeder Balken: kardiale Belastung im Vergleich zu deiner höchsten derselben Sportart.</string>
@@ -76,15 +76,15 @@
  <string name="workouts_sort_effort">Größte Belastung</string>
  <string name="workouts_sort_longest">Längste</string>
  <string name="workouts_sort_farthest">Weiteste</string>
- <string name="workout_compare_title">Verglichen mit deinen anderen %1$s Workouts</string>
+ <string name="workout_compare_title">Verglichen mit deinen anderen Workouts (%1$s)</string>
  <plurals name="workout_compare_need_more">
  <item quantity="one">Vergleicht, sobald es %1$d weiteres Workout dieser Sportart gibt.</item>
  <item quantity="other">Vergleicht, sobald es %1$d weitere Workouts dieser Sportart gibt.</item>
  </plurals>
  <string name="workout_compare_longest_first">dein längstes von %1$d</string>
- <string name="workout_compare_longest">deine %1$s längsten von %2$d</string>
- <string name="workout_compare_farthest_first">deine weiteste von %1$d</string>
- <string name="workout_compare_farthest">deine %1$s weitesten von %2$d</string>
+ <string name="workout_compare_longest">dein %1$s längstes von %2$d</string>
+ <string name="workout_compare_farthest_first">dein weitestes von %1$d</string>
+ <string name="workout_compare_farthest">dein %1$s weitestes von %2$d</string>
  <string name="workout_compare_faster">schneller als üblich</string>
  <string name="workout_compare_slower">langsamer als üblich</string>
  <string name="workout_compare_as_fast">so schnell wie üblich</string>
@@ -95,7 +95,7 @@
  <item quantity="one">Rekorde werden angezeigt, sobald du %1$d Workout einer Sportart hast.</item>
  <item quantity="other">Rekorde werden angezeigt, sobald du %1$d Workouts einer Sportart hast.</item>
  </plurals>
- <string name="workout_record_farthest">Weiteste</string>
- <string name="workout_record_longest">Längste</string>
- <string name="workout_record_fastest">Am schnellsten</string>
+ <string name="workout_record_farthest">Weitestes</string>
+ <string name="workout_record_longest">Längstes</string>
+ <string name="workout_record_fastest">Schnellstes</string>
 </resources>

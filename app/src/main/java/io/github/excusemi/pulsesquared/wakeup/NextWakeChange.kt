@@ -13,14 +13,13 @@ import java.time.ZonedDateTime
  * planner's own rules ([WakePlanner]) are not changed here, only read twice.
  */
 object NextWakeChange {
-    /** What the scheduler plans from: the alarms and days, the wake-up that rang last and the ones skipped ([WakeUpScheduler.replan]). */
+    /** What the scheduler plans from: the alarms and days, and the wake-up that rang last ([WakeUpScheduler.replan]). */
     data class Plan(
         val alarms: List<WakeAlarm>,
         val oneOffs: List<OneOff>,
         val free: FreeDays,
         val appts: List<Appointment> = emptyList(),
         val lastFired: java.time.Instant? = null,
-        val skipped: Set<java.time.Instant> = emptySet(),
     )
 
     /** A days-off edit that leaves the next wake-up [next] as it is: it applies from [from], at [time] (null: no alarm then). */
@@ -29,10 +28,10 @@ object NextWakeChange {
     /** Alarm [alarm]'s next wake-up moved from [was] to [now] (either null: none in the next two weeks). */
     data class AlarmMove(val alarm: WakeAlarm, val was: ZonedDateTime?, val now: ZonedDateTime?)
 
-    /** Each alarm's next wake-up with the free days [free], as the scheduler counts: after the one that rang last, past a skipped one. */
+    /** Each alarm's next wake-up with the free days [free], as the scheduler counts: after the one that rang last. */
     fun nextPerAlarm(now: ZonedDateTime, p: Plan, free: FreeDays = p.free): Map<String, ZonedDateTime> =
         WakePlanner.occurrences(now, p.alarms, p.oneOffs, free, p.appts)
-            .filter { (p.lastFired == null || it.instant > p.lastFired) && it.instant !in p.skipped }
+            .filter { p.lastFired == null || it.instant > p.lastFired }
             .groupBy { it.alarmId }.mapValues { it.value.first().at }
 
     /** Each alarm whose next wake-up moves when the free days go from [p]'s to [after] (a holiday ended or moved), in the list's order. */

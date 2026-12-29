@@ -61,12 +61,7 @@ class WorkoutSelectAllTest : ScreenshotTest() {
         composeRule.onNodeWithTag(WORKOUT_ROW_TAG + WorkoutUploads.key(workouts[0])).assertDoesNotExist()
     }
 
-    @Test fun manyWorkoutsLight() = snap("workouts_selecting_all", false) {
-        ActivitiesContent(WorkoutsUi(workouts = workouts, zone = ZoneOffset.UTC, nowMs = start, page = WorkoutsPage.ALL,
-            selection = setOf(WorkoutUploads.key(workouts[1]))), WorkoutEvents())
-    }
-
-    @Test fun manyWorkoutsDark() = snap("workouts_selecting_all", true) {
+    @Test fun manyWorkouts() = snapBoth("workouts_selecting_all") {
         ActivitiesContent(WorkoutsUi(workouts = workouts, zone = ZoneOffset.UTC, nowMs = start, page = WorkoutsPage.ALL,
             selection = setOf(WorkoutUploads.key(workouts[1]))), WorkoutEvents())
     }

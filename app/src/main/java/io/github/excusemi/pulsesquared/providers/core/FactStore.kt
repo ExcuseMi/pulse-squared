@@ -55,15 +55,18 @@ class FactStore(private val clock: () -> Long = System::currentTimeMillis) {
     /** Sets [key]; returns its change, if the value a rule sees changed. */
     fun put(key: String, value: Boolean?, validUntil: Long?, at: Long = clock()): FactChange? = putAll(mapOf(key to (value to validUntil)), at).firstOrNull()
 
-    /** Sets several facts at once (one provider's run): their changes are told together. */
-    fun putAll(values: Map<String, Pair<Boolean?, Long?>>, at: Long = clock()): List<FactChange> {
+    /**
+     * Sets several facts at once (one provider's run): their changes are told together. [first]: the provider was not
+     * asked until now, so a value is news to the rules but no turn ([FactChange.edge]).
+     */
+    fun putAll(values: Map<String, Pair<Boolean?, Long?>>, at: Long = clock(), first: Boolean = false): List<FactChange> {
         val changes = synchronized(this) {
             values.mapNotNull { (key, v) ->
                 val f = Fact(key, v.first, at, v.second)
                 val prev = facts.put(key, f)
                 restored.remove(key)
                 val goneSaid = gone.remove(key)
-                val said = if (prev != null) prev.value else goneSaid?.v
+                val said = if (first) f.value else if (prev != null) prev.value else goneSaid?.v
                 tell(f, f.current(clock()), "new value", said)
             }.also { publish() }
         }

@@ -97,7 +97,8 @@ object RecentWords {
         return when (outcome.status) {
             OutcomeStatus.FAILED -> w.t("recent_job_failed", "%1\$s failed: %2\$s", name, why(outcome, w))
             OutcomeStatus.SKIPPED -> w.t("recent_job_skipped", "%1\$s skipped: %2\$s", name, if (outcome.why.isNullOrBlank()) w.t("recent_job_skipped_rule", "the conditions were not met") else why(outcome, w))
-            else -> if (delivered == LATER) w.t("recent_job_waits", "%1\$s: waiting for the watch", name) else w.t("recent_job_done", "%1\$s: done", name)
+            else -> if (outcome.why == StepReasons.SENT_UNKNOWN) "$name: ${why(outcome, w)}"
+                else if (delivered == LATER) w.t("recent_job_waits", "%1\$s: waiting for the watch", name) else w.t("recent_job_done", "%1\$s: done", name)
         }
     }
 

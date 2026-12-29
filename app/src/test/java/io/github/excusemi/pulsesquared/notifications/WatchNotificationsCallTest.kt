@@ -5,6 +5,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.avmedia.gshockapi.AppNotification
@@ -74,8 +76,105 @@ class WatchNotificationsCallTest {
         gate!!.complete(Unit)
         assertEquals(NotificationSender.Outcome.EMPTY, out.await())
         assertTrue(sent.isEmpty())
-        assertTrue(deleted.isEmpty())
+        // Whether its text was on its way is not known here: a delete goes out too (one that finds nothing changes nothing).
+        assertEquals(1, deleted.size)
         assertTrue(lines.any { it.contains("ended before it reached the watch") })
+    }
+
+    /**
+     * The sends as the library does them (LinkNotificationSender): one text at a time in the order asked; a cancel drops
+     * a text that still waits ([held], or its link: [linkUp]), but once its first chunk is written it goes out whole
+     * ([lastChunk]), whatever the caller does. [wire]: what reached the watch.
+     */
+    private inner class LibrarySends {
+        val wire = java.util.concurrent.CopyOnWriteArrayList<String>()
+        var held = CompletableDeferred(Unit)
+        var linkUp = CompletableDeferred(Unit)
+        var lastChunk = CompletableDeferred(Unit)
+        val firstChunk = CompletableDeferred<Unit>()
+        private val line = kotlinx.coroutines.sync.Mutex()
+        private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
+        private suspend fun write(what: String, text: Boolean): NotificationSender.Outcome {
+            val sending = scope.async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                val wanted = { isActive }
+                line.withLock {
+                    held.await()
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        linkUp.await()
+                        if (!wanted()) throw kotlinx.coroutines.CancellationException("dropped")
+                        if (text) { firstChunk.complete(Unit); lastChunk.await() }
+                        wire += what
+                        NotificationSender.Outcome.SENT
+                    }
+                }
+            }
+            return try { sending.await() } catch (e: kotlinx.coroutines.CancellationException) { sending.cancel(); throw e }
+        }
+
+        fun watch(connected: () -> Boolean = { true }) = WatchNotifications(
+            WatchNotificationList(Mem()), sendRaw = { write("text ${it.text}", true) }, deleteRaw = { write("delete", false) },
+            connected = connected, log = { lines += it }, now = { at(9) }, zone = { zone }, gapMs = 0,
+            phoneNow = { emptyList() }, ready = { true }, callShown = { id, on -> shown += id to on },
+        )
+    }
+
+    @Test(timeout = 20_000) fun aCallThatEndsWhileItsTextIsWrittenIsDeletedAfterIt(): Unit = runBlocking {
+        val lib = LibrarySends().apply { lastChunk = CompletableDeferred() }
+        val w = lib.watch()
+        val out = async { w.send(call()) }
+        lib.firstChunk.await()
+        val end = async { w.removed(key) }
+        yield()
+        lib.lastChunk.complete(Unit)
+        end.await()
+        assertEquals(NotificationSender.Outcome.EMPTY, out.await())
+        assertEquals(listOf("text Incoming call", "delete"), lib.wire.toList())
+        assertEquals("no alert screen of ours left", false, shown.last().second)
+    }
+
+    @Test(timeout = 20_000) fun aCallReplacedWhileItsTextIsWrittenLeavesOnlyTheNewerOne(): Unit = runBlocking {
+        val lib = LibrarySends().apply { lastChunk = CompletableDeferred() }
+        val w = lib.watch()
+        val first = async { w.send(call()) }
+        lib.firstChunk.await()
+        val second = async { w.send(call().copy(text = "Newer")) }
+        yield()
+        lib.lastChunk.complete(Unit)
+        assertEquals(NotificationSender.Outcome.EMPTY, first.await())
+        assertEquals(NotificationSender.Outcome.SENT, second.await())
+        assertEquals(listOf("text Incoming call", "delete", "text Newer"), lib.wire.toList())
+    }
+
+    @Test(timeout = 20_000) fun aCallThatEndsWhileTheLinkIsAwayNeverArrives(): Unit = runBlocking {
+        val lib = LibrarySends().apply { linkUp = CompletableDeferred() }
+        var up = false
+        val w = lib.watch { up }
+        val out = async { w.send(call()) }
+        yield()
+        w.removed(key)
+        assertEquals(NotificationSender.Outcome.EMPTY, out.await())
+        up = true
+        lib.linkUp.complete(Unit)
+        // What is sent after it on the new link is all that arrives.
+        w.send(AppNotification(NotificationType.MESSAGE, "20261201T090000", "Chat", "A", "Later", key = "0|com.example.chat|1|null|10"))
+        assertEquals(listOf("text Later"), lib.wire.toList())
+    }
+
+    /** A buzz again of a call that waits for the next link when the call ends is dropped as its first text is. */
+    @Test(timeout = 20_000) fun aBuzzAgainNeverOutlivesItsCall(): Unit = runBlocking {
+        val again = CompletableDeferred<Unit>()
+        val w = WatchNotifications(
+            WatchNotificationList(Mem()), sendRaw = { sent += it; if (sent.size == 2) { again.complete(Unit); kotlinx.coroutines.awaitCancellation() }; NotificationSender.Outcome.SENT },
+            deleteRaw = { deleted += it; NotificationSender.Outcome.SENT }, connected = { true }, log = { lines += it }, now = { at(9) }, zone = { zone },
+            gapMs = 0, buzzWait = {}, phoneNow = { emptyList() },
+        )
+        w.send(call(), BuzzPattern(BuzzPattern.URGENT, 3))
+        again.await()
+        w.removed(key)
+        assertEquals(1, deleted.size)
+        kotlinx.coroutines.withTimeout(5_000) { while (lines.none { "written again" in it }) kotlinx.coroutines.delay(5) }
+        assertEquals("the write that waited was dropped and no more followed", 2, sent.size)
     }
 
     @Test fun otherNotificationsAreNotTouchedByACallsEnd(): Unit = runBlocking {

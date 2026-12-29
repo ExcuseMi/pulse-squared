@@ -207,7 +207,7 @@ fun rememberRestoreFromBackup(onImported: () -> Unit = {}): () -> Unit {
     val failed = stringResource(R.string.data_failed)
     val newer = stringResource(R.string.data_import_newer)
     val notOurs = stringResource(R.string.data_import_not_ours)
-    val imported = stringResource(R.string.data_imported)
+    val imported = stringResource(R.string.device_restore_first_done)
     fun run(block: suspend () -> DataStep) {
         step = DataStep.Busy
         scope.launch {
@@ -398,12 +398,14 @@ internal fun ImportPreviewDialog(content: AppDataContent, onCancel: () -> Unit, 
             Text(stringResource(if (content.full) R.string.data_full_import_settings else R.string.data_import_settings, pluralStringResource(R.plurals.data_import_settings_count, m.settings, m.settings),
                 pluralStringResource(R.plurals.data_import_js_plugins, m.jsPlugins, m.jsPlugins)), style = MaterialTheme.typography.bodySmall)
             if (content.full) Text(stringResource(R.string.data_full_import_note), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("full-import-note"))
+            else Text(stringResource(R.string.data_import_note), style = MaterialTheme.typography.bodySmall)
             if (m.food > 0) Text(pluralStringResource(R.plurals.data_import_food, m.food, m.food), style = MaterialTheme.typography.bodySmall)
             RoutinesPreview(content)
             val reenter = io.github.excusemi.pulsesquared.backup.RoutineRestore.reenter(m.leftOut)
             if (reenter.isNotEmpty()) {
                 val names = androidx.compose.runtime.remember { io.github.excusemi.pulsesquared.plugins.PluginNames.all() }
-                Text(stringResource(R.string.data_import_reenter, reenter.joinToString(", ") { leftOutLine(it, names) }), style = MaterialTheme.typography.bodySmall,
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Text(stringResource(R.string.data_import_reenter, reenter.map { leftOutLine(it, names, context::getString) }.distinct().joinToString(", ")), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -442,10 +444,31 @@ internal fun importRange(first: String, last: String?, locale: java.util.Locale)
 
 /**
  * A secret to enter again ("home_assistant_mqtt: ha.token", [io.github.excusemi.pulsesquared.backup.ExportRules.describe])
- * as the person knows it: the plugin's name and the last part of the key ("Home Assistant: token").
+ * as the person knows it: whose it is and what it is called on its page ("Home Assistant: Access token", "Nextcloud
+ * Talk: App password", "Calendar links"), in the app's language ([text]). An unknown one keeps the last part of its key.
  */
-internal fun leftOutLine(entry: String, names: Map<String, String>): String {
+internal fun leftOutLine(entry: String, names: Map<String, String>, text: (Int) -> String): String {
     val id = entry.substringBefore(": ", "")
     if (id.isEmpty()) return entry
-    return "${names[id] ?: id}: ${entry.substringAfter(": ").substringAfterLast('.')}"
+    val key = entry.substringAfter(": ")
+    val last = key.substringAfterLast('.')
+    val what = when (last) {
+        "token" -> text(R.string.ntfy_token)
+        "password" -> text(R.string.ntfy_password)
+        "url", "webhook" -> text(R.string.data_left_address)
+        "secret", "watch_secret" -> text(R.string.data_left_secrets)
+        else -> last.replace('_', ' ')
+    }
+    return when (id) {
+        io.github.excusemi.pulsesquared.messages.MessagesRunner.SECRETS -> when (key) {
+            io.github.excusemi.pulsesquared.messages.MessagesStore.TALK_PASSWORD -> "${text(R.string.msg_way_talk)}: ${text(R.string.msg_talk_password)}"
+            io.github.excusemi.pulsesquared.messages.MessagesStore.TELEGRAM_TOKEN -> "${text(R.string.msg_way_telegram)}: ${text(R.string.msg_telegram_token)}"
+            else -> what
+        }
+        io.github.excusemi.pulsesquared.providers.builtin.ntfy.NtfyRunner.SECRETS -> "${text(R.string.msg_way_ntfy)}: $what"
+        io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner.SECRETS -> "${text(R.string.msg_way_email)}: ${text(R.string.email_password)}"
+        // The runtime of the JS plugins keeps the calendar links and each JS plugin's own secrets: "calendar.link.<id>.secret_url", "<plugin>.secret".
+        "jsruntime" -> if (key.startsWith("calendar.link.")) text(R.string.data_left_calendar_links) else "${key.removePrefix("pack.").substringBefore('.')}: $what"
+        else -> "${names[id] ?: id}: $what"
+    }
 }

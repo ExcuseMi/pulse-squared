@@ -41,7 +41,7 @@ object WatchSettingVariables {
             parsed(it, 0x51, WatchFaceCodec::parse)?.items?.get(slot - 1)?.let { code -> WatchFaceCodec.itemName(code) }
         }
     } + listOf(
-        Def("watch.hr_measurement", "H5600 only: heart-rate measurement setting: off, activities or always", ValueMeta.of(WATCH_SETTINGS, TEXT)) {
+        Def("watch.hr_measurement", "H5600 only: heart-rate measurement setting: off, activities (in activities and during the sleep recording hours) or always", ValueMeta.of(WATCH_SETTINGS, TEXT)) {
             parsed(it, 0x41, HeartRateSettingCodec::parse)?.mode?.let { m -> HEART_MODES[m] }
         },
         Def("watch.bedtime", "H5600 only: preferred bedtime, HH:MM", ValueMeta.of(WATCH_SETTINGS, TIME)) {

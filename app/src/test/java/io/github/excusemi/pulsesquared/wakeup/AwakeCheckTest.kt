@@ -15,9 +15,9 @@ class AwakeCheckTest {
     private fun min(n: Long) = alarm + Duration.ofMinutes(n)
     private fun sec(n: Long) = alarm + Duration.ofSeconds(n)
     private val sum = WakeUpProof.Sum(20, 22)
-    private val m = WakeUpMachine(snoozes = 2, watchFirst = true, awakeCheck = true) { sum }
-    private val watch = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true, awakeCheck = true) { sum }
-    private val off = WakeUpMachine(snoozes = 2, watchFirst = true) { sum }
+    private val m = WakeUpMachine(snoozes = 2, awakeCheck = true) { sum }
+    private val watch = WakeUpMachine(snoozes = 2, watchConnected = true, awakeCheck = true) { sum }
+    private val off = WakeUpMachine(snoozes = 2) { sum }
 
     private fun check(w: Wake) = w.state as WakeState.AwakeCheck
 
@@ -105,7 +105,7 @@ class AwakeCheckTest {
      * until 08:34:37; "Don't ask again" 35 s later. The log says it was the tap that ended it, and where the up time comes from.
      */
     @Test fun dontAskAgainRightAfterTheQuestionSaysWhyItEnded() {
-        val w = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true, awakeCheck = true) { sum }
+        val w = WakeUpMachine(snoozes = 2, watchConnected = true, awakeCheck = true) { sum }
         val stop = sec(34 * 60 + 37)
         val stopped = w.stop(w.fire(Wake(), alarm, alarm).wake, stop).wake
         val asked = w.tick(stopped, stop + WakeUpMachine.QUIET).wake
@@ -249,19 +249,14 @@ class AwakeCheckTest {
         assertNull(step.awake)
     }
 
-    @Test fun wokenByTheWatchInItsWindowStartsTheCheckThatRings() {
-        val early = m.window(Wake(), alarm, min(-30), phone = true).wake
-        val w = m.sign(m.sign(early, min(-11), strong = true, kind = SignKind.PHONE_USE).wake, min(-10), strong = true, kind = SignKind.PHONE_STEPS).wake
-        val c = check(w)
-        assertEquals(min(50), c.until)
-        assertEquals(alarm, w.lastFired)
-        // Unlike the byWatch check, it asks and rings.
-        val asked = m.tick(w, min(-5)).wake
-        assertNotNull(check(asked).asked)
-        assertTrue(m.tick(asked, min(-3)).wake.state is WakeState.Ringing)
-        // Without the option, the watch's window keeps its quiet check.
-        val offOne = off.sign(off.window(Wake(), alarm, min(-30)).wake, min(-11), strong = true, kind = SignKind.PHONE_USE).wake
-        assertTrue((off.sign(offOne, min(-10), strong = true, kind = SignKind.WATCH_BUTTON).wake.state as WakeState.Checking).byWatch)
+    @Test fun signsInTheWindowStartNoCheck() {
+        for (x in listOf(m, off)) {
+            val early = x.window(Wake(), alarm, min(-30), phone = true).wake
+            val w = x.sign(x.sign(early, min(-11), strong = true, kind = SignKind.PHONE_USE).wake, min(-10), strong = true, kind = SignKind.PHONE_STEPS).wake
+            assertTrue(w.state is WakeState.Early)
+            for (n in -9L..-1L) assertEquals(w, x.tick(w, min(n)).wake)
+            assertTrue(x.tick(w, alarm).wake.state is WakeState.Ringing)
+        }
     }
 
     @Test fun holdingTheButtonGoesBackToTheCheckRemoteHelpEndsIt() {
@@ -333,7 +328,7 @@ class AwakeCheckTest {
         // Stopped on the watch's button while it buzzes.
         val buzz = watch.fire(Wake(), alarm, alarm).wake
         assertTrue(CheckLog.line(buzz.state, watch.stop(buzz, min(1)).wake.state, WakeEvent.Sign(true, watchButton = true), min(1), clock)!!
-            .startsWith("Wake-up: stopped at 07:01 (watch button), the stop does not end the awake check"))
+            .startsWith("Wake-up: stopped at 07:01 (Phone Finder), the stop does not end the awake check"))
         val asked = m.tick(c, min(7)).wake
         assertTrue(CheckLog.line(c.state, asked.state, WakeEvent.Tick, min(7), clock)!!.contains("asks \"Are you awake?\""))
         assertEquals("Wake-up: awake check ended: answered \"I'm awake\" on the phone",
@@ -347,6 +342,9 @@ class AwakeCheckTest {
             CheckLog.line(asked.state, again.state, WakeEvent.Tick, min(9), clock))
         assertEquals("Wake-up: stopped again, the awake check goes on until 08:02",
             CheckLog.line(again.state, m.proof(again, sum.submit(42), min(10)).wake.state, WakeEvent.Proof(sum), min(10), clock))
+        // Stopped after the hour's end: nothing goes on, the check is over.
+        assertEquals("Wake-up: stopped again, the awake check is over (it went on until 08:02)",
+            CheckLog.line(again.state, m.proof(again, sum.submit(42), min(63)).wake.state, WakeEvent.Proof(sum), min(63), clock))
         assertEquals("Wake-up: awake check ended at 08:02, up since 07:02",
             CheckLog.line(c.state, WakeState.Idle, WakeEvent.Tick, min(62), clock))
         // A walk's signs, one each 20 s, are not logged one by one.

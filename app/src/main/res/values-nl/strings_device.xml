@@ -43,10 +43,12 @@
     <string name="device_repair_text">Een opnieuw gekoppeld horloge krijgt een nieuw adres. Vervang de oude kaart en houd de geschiedenis.</string>
     <string name="device_replace">Vervangen</string>
     <string name="device_replace_failed">Vervangen is niet gelukt: het nieuwe horloge is niet gekoppeld. Probeer het opnieuw.</string>
+    <string name="device_delete_paired">Niet verwijderd: dit horloge is weer gekoppeld</string>
     <string name="device_keep_both">Beide houden</string>
     <string name="device_repair_removed_text">Een opnieuw gekoppeld horloge krijgt een nieuw adres. Als hetzelfde horloge houdt het de geschiedenis van het verwijderde horloge.</string>
     <string name="device_same_watch">Hetzelfde horloge</string>
     <string name="device_new_watch">Nieuw horloge</string>
+    <string name="device_already">Dit horloge staat al in de app: %1$s</string>
     <string name="device_repair_which_title">Welk horloge is dit?</string>
     <string name="device_repair_which_text">Een opnieuw gekoppeld horloge krijgt een nieuw adres. Kies welk horloge het was om de geschiedenis te houden.</string>
     <string name="device_repair_removed">Verwijderd %1$s</string>
@@ -58,7 +60,8 @@
     <string name="device_repair_from_backup">Uit een back-up</string>
     <string name="device_repair_likely">Waarschijnlijk dit horloge</string>
     <string name="device_restore_first">Terugzetten uit een back-up</string>
-    <string name="device_restore_first_sub">Doe dit voor je je horloge toevoegt: de geschiedenis en instellingen komen mee terug</string>
+    <string name="device_restore_first_sub">De app al eerder gebruikt? Doe dit eerst.</string>
+    <string name="device_restore_first_done">Teruggezet. Sluit Pulse Squared, open de app opnieuw en voeg dan je horloge toe.</string>
     <string name="device_restored_note">Teruggezet uit je back-up. Voeg je horloge toe: het gaat verder met de geschiedenis van dit horloge.</string>
     <string name="device_devices">Horloges</string>
     <string name="device_add_your_watch">Voeg je horloge toe</string>

@@ -42,7 +42,7 @@ class BackgroundHealthSync @Inject constructor(
     private val api: GShockRepository,
     private val pluginHub: io.github.excusemi.pulsesquared.plugins.PluginHub,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("health reads"))
 
     // The last read and the failure back-off are each watch's own: another watch's failure never delays it.
     private val watches by lazy { AppStores.watchStore(context) }
@@ -54,7 +54,8 @@ class BackgroundHealthSync @Inject constructor(
             set(v) = watches.put(key, KEY_OK, v.toString())
         override var lastFailureMs: Long
             get() = watches.get(key, KEY_FAIL)?.value?.toLongOrNull() ?: 0L
-            set(v) = watches.put(key, KEY_FAIL, v.toString())
+            // Every good read says 0 again: written only when that is new.
+            set(v) { if (v != lastFailureMs) watches.put(key, KEY_FAIL, v.toString()) }
     }
 
     private fun schedulerOf(key: String) = HealthReadScheduler(
@@ -188,7 +189,7 @@ class BackgroundHealthSync @Inject constructor(
     private fun nameOf(watch: String): String? = io.github.excusemi.pulsesquared.session.WatchLabel.of(watch)
 
     private suspend fun runIfDueOn(address: String, key: String, name: String?, now: Boolean): HealthReadScheduler.Outcome {
-        val before = H5600Session.dataOf(key)
+        val before = H5600Session.lastReadOf(key)
         var request: Event? = null
         var startedAt: Long? = null
         val previousOk = storeOf(key).lastSuccessMs

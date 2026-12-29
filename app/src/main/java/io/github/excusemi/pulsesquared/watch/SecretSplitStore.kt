@@ -2,7 +2,7 @@ package io.github.excusemi.pulsesquared.watch
 
 /**
  * The app's key-value store with the plugins' secrets (a key whose name says token or password: the Home Assistant
- * token, the MQTT password) kept in [secrets], a file outside Android's backup and device transfer, and everything
+ * token, the MQTT password) kept in [secrets], a file outside Android's cloud backup, and everything
  * else in [main]. Reads, keys and writes see one store. Android-free.
  */
 class SecretSplitStore(private val main: KeyValueStore, private val secrets: KeyValueStore) : KeyValueStore {
@@ -25,7 +25,7 @@ class SecretSplitStore(private val main: KeyValueStore, private val secrets: Key
     }
 
     companion object {
-        /** The prefs file of the plugins' secrets; left out in backup_rules.xml and data_extraction_rules.xml. */
+        /** The prefs file of the plugins' secrets; left out in backup_rules.xml and in the cloud section of data_extraction_rules.xml. */
         const val FILE = "plugin_secrets"
 
         /** A plugin's key (also the old Home Assistant layout "ha.") whose name says secret; a JS plugin's code never. */

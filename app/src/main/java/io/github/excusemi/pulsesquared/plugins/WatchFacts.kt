@@ -98,10 +98,14 @@ object WatchFacts {
     fun settingsWritten(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null): List<Event> =
         settings(watch, values, causedBy, reason) { _, _ -> EventText.Change.WRITE }
 
-    /** A read of the app's screens ([io.github.excusemi.pulsesquared.catalog.CatalogStore]): seen first, or changed on the watch. */
-    fun settingsSeen(watch: String, values: Map<String, Any?>): List<Event> =
+    /**
+     * A read of the app's screens ([io.github.excusemi.pulsesquared.catalog.CatalogStore]): seen first, or changed on the
+     * watch. [appKept]: the settings the app keeps itself (Heart rate sensor); the watch does not have them, so another
+     * value is always the app's. A change on the watch is told by the watch setting behind it.
+     */
+    fun settingsSeen(watch: String, values: Map<String, Any?>, appKept: Set<String> = emptySet()): List<Event> =
         settings(watch, values.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()) { k, known ->
-            if (!known) EventText.Change.FIRST else if (AppSettingWrites.take(k)) EventText.Change.WRITE else EventText.Change.WATCH
+            if (!known) EventText.Change.FIRST else if (k in appKept || AppSettingWrites.take(k)) EventText.Change.WRITE else EventText.Change.WATCH
         }
 
     private fun known(ctx: ContextState, watch: String, key: String): Boolean =

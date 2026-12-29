@@ -168,7 +168,9 @@ class RoutineEditTest {
     }
 
     @Test fun everyBuiltinSuggestionWorksOnceAsked() {
-        val c = f.catalog
+        // With the phone's ring, which the app's actions declare.
+        val c = io.github.excusemi.pulsesquared.routine.model.RoutineCatalog.of(f.catalog.triggers(), f.catalog.conditions(),
+            f.catalog.steps() + io.github.excusemi.pulsesquared.routine.model.StepDef(B.RING, "Ring the phone"))
         for (s in f.builtin.suggestions()) {
             assertTrue(s.key, c.trigger(s.routine.trigger.key) != null)
             val h = RoutineHealth.of(s.routine, c, f.refs)
@@ -176,6 +178,64 @@ class RoutineEditTest {
             assertTrue(s.key + " " + h.problems, h.problems.all { p -> p.kind == ProblemKind.PARAM_MISSING && ArgPath(p.part, p.param!!).code in s.asks })
             assertFalse(s.key, s.routine.on)
         }
+    }
+
+    /** Find my phone: the first idea, the watch button that rings the phone, made off and only once. */
+    @Test fun findMyPhoneIsTheFirstIdea() {
+        val s = f.builtin.suggestions().first()
+        assertEquals(B.FIND_PHONE, s.key)
+        assertEquals("Find my phone", s.title)
+        assertEquals(B.BUTTON, s.routine.trigger.key)
+        assertEquals(listOf(B.RING), s.routine.steps.map { it.call.key })
+        assertEquals(emptyList<String>(), s.asks)
+        val made = RoutineEdit.fromSuggestion(s)
+        assertFalse("off until turned on", made.on)
+        assertEquals(made.id, RoutineData.made(listOf(made), B.FIND_PHONE))
+        assertEquals(s.key, f.catalog.suggestions().sortedBy(::ideaRank).first { it.key !in setOf(B.PHONE_IDEA, B.CALLS_IDEA) }.key)
+    }
+
+    /** Phone calls on the watch: on its own start, off, not while asleep, with nothing to fill in. */
+    @Test fun theCallsIdeaIsOnAnIncomingCall() {
+        val key = "${B.SUGGEST}/calls"
+        val s = f.builtin.suggestions().first { it.key == key }
+        val r = RoutineEdit.fromSuggestion(s)
+        assertFalse(r.on)
+        assertEquals(Group.PHONE_NOTIFICATIONS, s.group)
+        assertEquals(B.CALL, r.trigger.key)
+        assertEquals(listOf(B.FORWARD), r.steps.map { it.call.key })
+        assertEquals(listOf(B.ASLEEP to true), r.conditions.map { it.call.key to it.not })
+        assertTrue(s.asks.isEmpty())
+        assertFalse(RoutineHealth.of(r, f.catalog, f.refs).broken)
+    }
+
+    /** An incoming call's step is named for the call and has no app name; the same step of a notification keeps both. */
+    @Test fun aCallHasItsOwnShowStep() {
+        val c = f.catalog
+        val r = RoutineEdit.new(c.trigger(B.CALL)!!, c)
+        assertEquals(B.FORWARD, r.steps.single().call.key)
+        assertFalse(RoutineHealth.of(r, c, f.refs).broken)
+        val step = RoutineEdit.steps(c, c.trigger(B.CALL)).first { it.key == B.FORWARD }
+        assertEquals("Show the call on the watch", step.name)
+        assertEquals(listOf(B.PATTERN), step.params.map { it.id })
+        assertEquals(null, RoutineEdit.spec(r, ArgPath(Part.Step("s1"), B.APP_NAME), c))
+        assertEquals("Show the notification on the watch", RoutineEdit.steps(c, c.trigger(B.NOTIFICATION)).first { it.key == B.FORWARD }.name)
+        assertTrue(RoutineEdit.spec(f.phone, ArgPath(Part.Step("s1"), B.APP_NAME), c) != null)
+    }
+
+    /** The two ideas people look for stay on the page until a routine starts on them, and come first among the ideas. */
+    @Test fun thePhoneIdeasStayUntilThereIsARoutine() {
+        val now = 1_000_000L
+        val all = f.catalog.suggestions()
+        assertEquals(listOf(B.PHONE_IDEA, B.CALLS_IDEA), openPhoneIdeas(all, emptyList()).map { it.key })
+        assertEquals("a phone notification routine is there", listOf(B.CALLS_IDEA), openPhoneIdeas(all, f.rows(now)).map { it.key })
+        assertEquals(listOf(B.PHONE_IDEA, B.CALLS_IDEA, B.FIND_PHONE), all.sortedBy(::ideaRank).take(3).map { it.key })
+    }
+
+    /** Only the starts and the ideas put the watch first: the Routines page and the conditions keep their order. */
+    @Test fun theWatchFirstIsOnlyForStartsAndIdeas() {
+        assertTrue(startRank("watch") < startRank(TIME_GROUP))
+        assertEquals(Group.WATCH.ordinal, groupRank("watch"))
+        for (g in Group.entries.filter { it != Group.WATCH }) assertEquals(groupRank(g.id), startRank(g.id))
     }
 
     @Test fun theListGroupsAndPutsOffLast() {
@@ -200,14 +260,15 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         assertEquals("When an event in Work starts (10 min and 1 h before)", say.trigger(f.calendar, c))
-        assertEquals("you are not asleep", say.condition(f.calendar.conditions[0], c))
+        assertEquals("you're not asleep or resting", say.condition(f.calendar.conditions[0], c))
         assertEquals("When rain starts within 15 min", say.trigger(f.rainRoutine, c))
         assertEquals("Rain while out", say.title(f.rainRoutine, c))
         assertEquals("Work or Family", say.or(listOf("Work", "Family")))
         assertEquals(RoutineFixtures.RAIN.substringBeforeLast('/'), "js:weather")
         assertEquals("Weather is off", say.problem(f.rainRoutine, io.github.excusemi.pulsesquared.routine.model.Problem(Part.Trigger, ProblemKind.PROVIDER_OFF), c, f.env.providerName))
-        assertEquals("Waiting until you are not asleep", say.run(f.calendar, f.held(0), c))
+        assertEquals("Waiting until you're not asleep or resting", say.run(f.calendar, f.held(0), c))
         assertEquals("Sent to the watch, Kept for the next connection", say.stepCode("sent+queued_for_link"))
+        assertEquals("a phone notification with no watch connected", "Kept for the next connection", say.stepCode("waits_for_watch"))
     }
 
     /** A trigger, condition or step whose plugin does not run: a readable name, never the bare key. */
@@ -224,7 +285,7 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         assertEquals("Als een afspraak in Werk begint (10 min en 1 u vooraf)", say.trigger(f.calendar, c))
-        assertEquals("Wacht tot je niet slaapt", say.run(f.calendar, f.held(0), c))
+        assertEquals("Wacht tot je niet slaapt of rust", say.run(f.calendar, f.held(0), c))
         assertEquals(Shape.MOMENT, c.trigger(RoutineFixtures.RAIN)!!.shape)
     }
 
@@ -266,8 +327,8 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val c = f.catalog
         val asleep = io.github.excusemi.pulsesquared.routine.model.ConditionCall(io.github.excusemi.pulsesquared.routine.model.Call(B.ASLEEP), not = true)
-        assertEquals("je niet slaapt", say.condition(asleep, c))
-        assertEquals("Je slaapt niet", say.conditionLine(asleep, c))
+        assertEquals("je niet slaapt of rust", say.condition(asleep, c))
+        assertEquals("Je slaapt niet en rust niet", say.conditionLine(asleep, c))
         val driving = io.github.excusemi.pulsesquared.routine.model.ConditionCall(io.github.excusemi.pulsesquared.routine.model.Call(B.DRIVING), not = true)
         assertEquals("Je rijdt niet", say.conditionLine(driving, c))
         for (d in f.builtin.conditions()) for (not in listOf(false, true)) {
@@ -275,6 +336,8 @@ class RoutineEditTest {
             assertTrue("${d.key} $not: $line", line.first().isUpperCase())
             // Standing alone the verb comes second: the line does not end on the verb the sentence ends on.
             val sentence = if (not) d.notSentence else d.sentence
+            // "Je slaapt of rust" has no word after its verb: both ways read the same.
+            if (d.key == B.ASLEEP && !not) continue
             assertFalse("${d.key} $not has its own line", line.equals(sentence, ignoreCase = true) && sentence.split(' ').size > 2)
         }
     }
@@ -303,8 +366,9 @@ class RoutineEditTest {
         val say = RoutineSay(res, true, f.patterns)
         val items = triggerItems(f.env, say)
         val arrived = items.first { it.id == B.ARRIVED }
-        assertEquals("Als je aankomt bij $UNSET", arrived.subtitle)
-        assertTrue(items.none { it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
+        assertEquals("Als je bij $UNSET aankomt", arrived.subtitle)
+        // Phone Finder's own line says what to choose on the watch.
+        assertTrue(items.none { it.id != B.BUTTON && it.subtitle.orEmpty().split(' ').contains(res.getString(io.github.excusemi.pulsesquared.R.string.rp_pick)) })
     }
 
     /** "Otherwise": OK on Wait keeps a Wait's limit; a switch to Wait takes the trigger's own Wait; Skip is Skip. */

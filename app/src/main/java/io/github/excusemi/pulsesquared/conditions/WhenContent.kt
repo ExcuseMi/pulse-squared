@@ -43,8 +43,8 @@ import io.github.excusemi.pulsesquared.ui.design.SwScreen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-/** Where the editor's links go (Phone events, for a condition that needs a source on); null: no link. */
-data class WhenLinks(val phoneEvents: (() -> Unit)? = null)
+/** Where the editor's links go (Phone events, for a condition that needs a source on), and [turnOn] what turns one on from here; null: no link. */
+data class WhenLinks(val phoneEvents: (() -> Unit)? = null, val turnOn: ((io.github.excusemi.pulsesquared.phoneevents.PhoneSource) -> Unit)? = null)
 
 /** Given by the app's navigation; a test or a page without it gets no links. */
 val LocalWhenLinks = staticCompositionLocalOf { WhenLinks() }

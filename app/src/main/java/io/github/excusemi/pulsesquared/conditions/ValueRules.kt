@@ -12,7 +12,7 @@ data class ValueRule<T>(val value: T, val rule: Rule = Rule(emptyList()), val na
 
 /**
  * Anything that picks one value over time: an ordered list of rules, the first that holds wins, else [otherwise].
- * The automatic watch face, the heart rate sensor, auto light, the watch's notification sound; the step reminder and
+ * The automatic watch face, auto light, the watch's notification sound; the step reminder and
  * the hourly signal show their rule this way too.
  */
 data class ValueRules<T>(val rules: List<ValueRule<T>>, val otherwise: T) {

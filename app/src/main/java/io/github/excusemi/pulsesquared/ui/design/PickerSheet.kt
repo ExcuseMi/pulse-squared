@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.ui.design
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ data class PickItem(
     val below: (@Composable () -> Unit)? = null,
     /** Drawn at the end in place of the plus or check (a Get button). */
     val trailing: (@Composable () -> Unit)? = null,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 )
 
 /** The tags of a picker's parts: "<base>-picker", "<base>-search", "<base>-group:<id>", "<base>-pick:<id>". */
@@ -80,9 +82,11 @@ object Picker {
         return items.filter { i -> val hay = texts(i).joinToString(" ") { fold(it) }; words.all { it in hay } }
     }
 
-    /** Words that say little alone, in English and Dutch: left out of [keywords] and of a query that has other words. */
+    /** Words that say little alone, in English, Dutch and German: left out of [keywords] and of a query that has other words. */
     val STOP = setOf("niet", "not", "geen", "no", "zolang", "while", "als", "when", "if", "het", "it", "is", "je", "you", "ik", "i", "am", "ben", "bent",
-        "are", "de", "the", "een", "a", "an", "op", "on", "at", "bij", "in", "van", "of", "mijn", "my", "your", "en", "and", "dan", "than", "staat")
+        "are", "de", "the", "een", "a", "an", "op", "on", "at", "bij", "in", "van", "of", "mijn", "my", "your", "en", "and", "dan", "than", "staat",
+        "nicht", "kein", "keine", "wahrend", "solange", "wenn", "es", "ist", "du", "bist", "der", "die", "das", "ein", "eine", "am", "bei", "im", "von",
+        "dein", "deine", "deiner", "und")
 
     /** [texts] as search words: a {param} left out (its sentence kept), filler words ([STOP]) dropped, each word once. */
     fun keywords(texts: List<String>): String = texts.joinToString(" ") { it.replace(Regex("\\{[^\\}]*\\}"), " ") }
@@ -128,6 +132,10 @@ fun PickerList(
     footer: (@Composable () -> Unit)? = null,
     /** Drawn after the groups, with what is searched (the new routine's other kind, after the starts). */
     afterGroups: (@Composable (query: String) -> Unit)? = null,
+    /** False: no search field (a list with nothing in it). */
+    searchable: Boolean = true,
+    /** The item to show when the list opens (a search result): its group is open and it is scrolled to. */
+    showFirst: String? = null,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val shown = Picker.search(items, query)
@@ -139,7 +147,7 @@ fun PickerList(
         .padding(bottom = if (footer == null) 24.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(Space.row)) {
         header?.invoke()
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(tags.search), singleLine = true,
+        if (searchable) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag(tags.search), singleLine = true,
             placeholder = { Text(searchHint) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
         belowSearch?.invoke()
@@ -150,12 +158,12 @@ fun PickerList(
             // A list that starts open has no fold at all: everything in sight, nothing to tap first.
             val closable = !startOpen && Picker.closable(query, list.size, heading.isNotEmpty(), groups.size)
             // A group with a picked item starts open: what is picked is in sight.
-            var open by rememberSaveable(id) { mutableStateOf(startOpen || list.any { it.selected }) }
+            var open by rememberSaveable(id) { mutableStateOf(startOpen || list.any { it.selected || it.id == showFirst }) }
             Column(Modifier.testTag(tags.group + id), verticalArrangement = Arrangement.spacedBy(Space.row)) {
                 if (heading.isNotEmpty()) SectionLabel(heading, Modifier.padding(top = 4.dp), action = if (!closable) null else {
                     { LabelAction(if (open) stringResource(R.string.hide) else stringResource(R.string.when_show_count, list.size), { open = !open }) }
                 })
-                if (!closable || open) GroupCard(rows = list.map { item -> { PickerRow(item, tags) { onPick(item) } } })
+                if (!closable || open) GroupCard(rows = list.map { item -> { PickerRow(item, tags, if (item.id == showFirst) Modifier.shownAtOpen() else Modifier) { onPick(item) } } })
             }
         }
         afterGroups?.invoke(query)
@@ -164,11 +172,25 @@ fun PickerList(
     }
 }
 
+/** Scrolled into sight once, when it is first laid out. */
 @Composable
-private fun PickerRow(item: PickItem, tags: PickerTags, onClick: () -> Unit) {
-    Column(Modifier.testTag(tags.pick + item.id)) {
+private fun Modifier.shownAtOpen(): Modifier {
+    val view = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var done by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (done) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        view.bringIntoView()
+        done = true
+    }
+    return bringIntoViewRequester(view)
+}
+
+@Composable
+private fun PickerRow(item: PickItem, tags: PickerTags, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.testTag(tags.pick + item.id)) {
         // A line that says the name again ("Awake": awake) is left out.
-        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 3, onClick = onClick, trailing = when {
+        SwListRow(item.title, subtitle = item.subtitle?.takeUnless { it.equals(item.title, ignoreCase = true) }, subtitleLines = 4, icon = item.icon, onClick = onClick, trailing = when {
             item.trailing != null -> item.trailing
 
             item.adds -> { { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } }
@@ -199,10 +221,10 @@ fun PickerSheet(
 
 /** [options] as a [PickerSheet]: [onPick] gets the position; [groups]: per option the heading it is listed under. */
 @Composable
-internal fun OptionsSheet(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?, groups: List<String>?) {
+internal fun OptionsSheet(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?, groups: List<String>?, hint: String? = null) {
     val items = Picker.items(options, selected, lines).mapIndexed { i, it ->
         val g = groups?.getOrNull(i).orEmpty()
         it.copy(group = g, groupName = g)
     }
-    PickerSheet(title, items, { onPick(it.id.toInt()) }, onDismiss)
+    PickerSheet(title, items, { onPick(it.id.toInt()) }, onDismiss, header = hint?.let { { ChoiceHint(it) } })
 }

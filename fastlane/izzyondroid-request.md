@@ -27,8 +27,9 @@ sleep, routines and watch settings over Bluetooth. Not affiliated with Casio.
 - Plugins: optional JavaScript plugins from the official plugin repository or a GitHub repository the user adds.
   New plugins are off until the user turns them on.
 
-**Permissions worth a word:** location in the background (only for "Home and places", off by default, and for the
-phone's GPS during a workout the watch starts), SMS (only when a routine sends one), camera (only for the watch
+**Permissions worth a word:** location in the background (when allowed: "Home and places", off by default, the
+phone's GPS during a workout the watch starts, waypoints, messages with the location, the watch's sunrise and where the
+watch was last seen), SMS (only when a routine sends one), camera (only for the watch
 button's photo), exact alarms and full screen intent (the wake-up alarm), companion device and Bluetooth (the watch).
 
 ---

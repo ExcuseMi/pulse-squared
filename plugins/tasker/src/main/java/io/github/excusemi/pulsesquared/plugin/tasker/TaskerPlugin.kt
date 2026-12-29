@@ -109,7 +109,7 @@ class TaskerPlugin internal constructor(private val signals: Signals) : WatchPlu
     override val actions: List<ActionSpec> get() {
         val t = TaskerTexts.of(host)
         return listOf(ActionSpec(RunTask.ID, t("action.run_task", emptyMap()), t("action.run_task.about", emptyMap()),
-            listOf(SourceField(RunTask.FIELD, t("action.run_task.field", emptyMap())))))
+            listOf(SourceField(RunTask.FIELD, t("action.run_task.field", emptyMap())).needed())))
     }
 
     override suspend fun runAction(id: String, params: Map<String, String>, ctx: ActionContext): PluginResult<String> {

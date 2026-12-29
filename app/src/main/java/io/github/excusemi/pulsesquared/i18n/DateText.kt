@@ -17,12 +17,17 @@ object DateText {
     const val WEEKDAY_DAY_MONTH = "EEEdMMM"
     const val DAY_MONTH_YEAR = "dMMMy"
     const val WEEKDAY_DAY_MONTH_YEAR = "EEEdMMMy"
+    const val LONG_DAY_MONTH = "dMMMM"
+    const val LONG_DAY_MONTH_YEAR = "dMMMMy"
     const val LONG_WEEKDAY_DAY_MONTH = "EEEEdMMMM"
+    const val LONG_WEEKDAY_DAY_MONTH_YEAR = "EEEEdMMMMy"
 
     /** Where Android cannot be asked (plain JVM tests): the European order. */
     private val FALLBACK = mapOf(
         WEEKDAY to "EEE", WEEKDAY_DAY to "EEE d", DAY_MONTH to "d MMM", WEEKDAY_DAY_MONTH to "EEE d MMM",
         DAY_MONTH_YEAR to "d MMM y", WEEKDAY_DAY_MONTH_YEAR to "EEE d MMM y", LONG_WEEKDAY_DAY_MONTH to "EEEE d MMMM",
+        LONG_DAY_MONTH to "d MMMM", LONG_DAY_MONTH_YEAR to "d MMMM y",
+        LONG_WEEKDAY_DAY_MONTH_YEAR to "EEEE d MMMM y",
     )
 
     private val patterns = ConcurrentHashMap<Pair<Locale, String>, String>()
@@ -38,6 +43,10 @@ object DateText {
     fun pattern(locale: Locale, skeleton: String): DateTimeFormatter = formatters.getOrPut(locale to skeleton) {
         DateTimeFormatter.ofPattern(patternText(locale, skeleton), locale)
     }
+
+    /** [date] without the dots of its short names, "za 5 dec", keeping the dot of a German day number: "Sa, 5. Dez". */
+    fun noDots(date: String): String = date.replace(NAME_DOT, "")
+    private val NAME_DOT = Regex("(?<!\\d)\\.")
 
     /** A date with a time after it: "Thu 3 Dec 22:56", "Thu, Dec 3 10:56 PM". */
     fun withTime(locale: Locale, skeleton: String, hour24: Boolean): DateTimeFormatter =

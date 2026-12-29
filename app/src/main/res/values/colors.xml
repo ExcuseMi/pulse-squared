@@ -2,4 +2,6 @@
     <!-- The colours of design/tokens.json (light; values-night holds the dark ones): the accent for the old vector icons, the background for the splash. -->
     <color name="colorPrimary">#00788A</color>
     <color name="splash_background">#F4F4F4</color>
+    <!-- The home screen widget before its first drawing: the surface. -->
+    <color name="widget_surface">#FFFFFF</color>
 </resources>

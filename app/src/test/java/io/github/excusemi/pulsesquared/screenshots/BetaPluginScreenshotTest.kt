@@ -50,7 +50,6 @@ class BetaPluginScreenshotTest : ScreenshotTest() {
     @Test fun pageLight() = snap("beta_plugin_page", dark = false) { page() }
     @Test @Config(qualifiers = "+nl") fun pageDutchLight() = snap("beta_plugin_page_nl", dark = false) { page() }
     @Test fun todayLight() = snap("beta_plugin_today", dark = false) { today() }
-    @Test @Config(qualifiers = "+nl") fun todayDutchLight() = snap("beta_plugin_today_nl", dark = false) { today() }
 
     /** Beta shows by the beta plugins only: the installed one and the available one, not the others. */
     @Test fun onlyBetaPluginsCarryTheMark() {

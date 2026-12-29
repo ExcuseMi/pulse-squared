@@ -28,11 +28,11 @@
  <string name="device_timer_sub">%1$s, auf der Uhr starten</string>
  <string name="alarms_on_watch_used">Wird von deinen Weckalarmen verwendet</string>
  <string name="alarms_on_watch_sub">Smart-Alarm und tägliche Alarme</string>
- <string name="alarms_slots_backup">1 als Sicherung verwendet</string>
+ <string name="alarms_slots_backup">1 als Backup</string>
  <string name="alarms_slots_on">%1$d aktiv</string>
  <string name="alarms_slots_free">%1$d frei</string>
- <string name="alarms_backup_for">Sicherung für deinen Weckalarm %1$s: klingelt %2$d Min. später, sofern du nicht schon auf bist</string>
- <string name="alarms_backup_waiting">Sicherung für deinen Weckalarm: wird am Vortag eingeschaltet</string>
+ <string name="alarms_backup_for">Backup für deinen Weckalarm %1$s: klingelt %2$d Min. später, sofern du nicht schon auf bist</string>
+ <string name="alarms_backup_waiting">Backup für deinen Weckalarm: wird am Vortag eingeschaltet</string>
  <string name="alarms_not_read">Noch nicht von der Uhr ausgelesen</string>
  <string name="alarms_set_by_wakeup_show">Anzeigen</string>
  <string name="alarms_set_by_wakeup_hide">Ausblenden</string>

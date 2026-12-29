@@ -77,6 +77,7 @@ class WorkoutsViewModel @Inject constructor(
                 AppLog.log(LogSource.Workouts, "Save for ${site.folder}: ${files.size} FIT files in $folder")
                 UploadNote(site, files.size, folder)
             }.getOrElse {
+                if (it is kotlinx.coroutines.CancellationException) throw it
                 AppLog.log(LogSource.Workouts, "Save for ${site.folder}: failed: ${it.javaClass.simpleName} ${it.message}")
                 UploadNote(site, 0, "", failed = SaveFailure.of(it))
             }
@@ -95,7 +96,7 @@ class WorkoutsViewModel @Inject constructor(
         _ui.update { it.copy(busy = true) }
         viewModelScope.launch(Dispatchers.IO) {
             val n = runCatching { WorkoutShare.shareMany(context, list.map { detailOf(it) }, format, zone) }
-                .onFailure { AppLog.log(LogSource.Workouts, "Workout export: ${list.size} as ${format.name} failed: ${it.message}") }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; AppLog.log(LogSource.Workouts, "Workout export: ${list.size} as ${format.name} failed: ${it.message}") }
                 .getOrDefault(0)
             AppLog.log(LogSource.Workouts, "Workout export: $n of ${list.size} as ${format.name} to the share sheet")
             _ui.update { it.copy(busy = false, selection = if (n > 0) null else it.selection) }
@@ -109,7 +110,7 @@ class WorkoutsViewModel @Inject constructor(
             val log = io.github.excusemi.pulsesquared.log.LogSource.Workouts
             runCatching { WorkoutShare.shareOne(context, d, format, zone) }
                 .onSuccess { io.github.excusemi.pulsesquared.log.AppLog.log(log, "Workout export: ${format.name} ${if (it) "to the share sheet" else "nothing to write"}") }
-                .onFailure { io.github.excusemi.pulsesquared.log.AppLog.log(log, "Workout export: ${format.name} failed: ${it.message}") }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; io.github.excusemi.pulsesquared.log.AppLog.log(log, "Workout export: ${format.name} failed: ${it.message}") }
         }
     }
 

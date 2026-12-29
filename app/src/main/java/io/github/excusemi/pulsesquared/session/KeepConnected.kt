@@ -62,13 +62,15 @@ object KeepConnected {
      */
     fun load(context: Context) {
         loaded = true
+        val kv = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context)
         _kept.value = LocalDataStorage.getDeviceAddresses(context).mapNotNull { address ->
             val key = PREFIX + address.uppercase()
             val stored = LocalDataStorage.get(context, key)
             val name = LocalDataStorage.getDeviceName(context, address).orEmpty()
             if (fixedOn(name) && stored != "on") LocalDataStorage.put(context, key, "on")
-            // A watch the app does not support keeps nothing: it is never connected.
-            address.uppercase().takeIf { decide(stored, name) && io.github.excusemi.pulsesquared.watch.WatchSupport.allows(name) }
+            // A watch the app does not support keeps nothing: it is never connected. Nor does a restored one not paired
+            // here yet: nothing dials it or tells that it is away. Its choice stays stored for its pairing.
+            address.uppercase().takeIf { decide(stored, name) && !io.github.excusemi.pulsesquared.watch.RestoredWatches.isRestored(kv, address) && io.github.excusemi.pulsesquared.watch.WatchSupport.allows(name) }
         }.toSet()
     }
 
@@ -79,6 +81,12 @@ object KeepConnected {
     suspend fun added(context: Context, address: String, name: String) {
         val stored = LocalDataStorage.get(context, PREFIX + address.uppercase())
         if (stored == null || fixedOn(name)) set(context, address, decide(stored, name))
+    }
+
+    /** A card was opened: as [added], but not for a restored watch that is not paired here yet (see [load]). */
+    suspend fun opened(context: Context, address: String, name: String) {
+        val kv = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context)
+        if (!io.github.excusemi.pulsesquared.watch.RestoredWatches.isRestored(kv, address)) added(context, address, name)
     }
 
     /** On or off for [address]; the other watches keep theirs. A fixed watch stays on. */

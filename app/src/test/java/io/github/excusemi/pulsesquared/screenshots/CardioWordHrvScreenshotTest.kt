@@ -47,13 +47,10 @@ class CardioWordHrvScreenshotTest : ScreenshotTest() {
         HrvTrendCard(nights, today, 30)
     }
 
-    @Test fun trendLight() = snap("cardio_word_trend", false, content = trend)
-    @Test fun trendDark() = snap("cardio_word_trend", true, content = trend)
+    @Test fun trendLightAndDark() = snapBoth("cardio_word_trend", content = trend)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun trendDutch() = snap("cardio_word_trend_nl_360", false, content = trend)
-    @Test fun detailLight() = snap("cardio_word_detail", false, content = detail)
-    @Test fun detailDark() = snap("cardio_word_detail", true, content = detail)
+    @Test fun detailLightAndDark() = snapBoth("cardio_word_detail", content = detail)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun detailDutch() = snap("cardio_word_detail_nl_360", false, content = detail)
-    @Test fun hrvLight() = snap("sleep_hrv_trend", false, content = hrv)
-    @Test fun hrvDark() = snap("sleep_hrv_trend", true, content = hrv)
+    @Test fun hrvLightAndDark() = snapBoth("sleep_hrv_trend", content = hrv)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun hrvDutch() = snap("sleep_hrv_trend_nl_360", false, content = hrv)
 }

@@ -30,14 +30,14 @@
     <string name="wr_pick_title">Set which settings?</string>
     <string name="wr_often">Often set together: %1$s</string>
     <string name="wr_owned">Set by %1$s</string>
-    <string name="wr_add_case_to">Add a case to %1$s</string>
-    <string name="wr_owned_body">%1$s sets this already. One routine per setting: add a case there instead.</string>
+    <string name="wr_add_case_to">Add a rule to %1$s</string>
+    <string name="wr_owned_body">%1$s sets this already. One routine per setting: add a rule there instead.</string>
     <string name="wr_while_join">%1$s while %2$s</string>
     <string name="wr_otherwise_join">otherwise %1$s</string>
     <string name="wr_otherwise_left">otherwise left as it is</string>
     <plurals name="wr_more_cases">
-        <item quantity="one">1 more case</item>
-        <item quantity="other">%1$d more cases</item>
+        <item quantity="one">1 more rule</item>
+        <item quantity="other">%1$d more rules</item>
     </plurals>
     <string name="wr_word_light">Light</string>
     <string name="wr_on">on</string>
@@ -65,4 +65,5 @@
     <string name="wr_rule_empty">No condition yet: this rule does nothing yet</string>
     <string name="wr_rule_remove_ask">Remove this rule?</string>
     <string name="wr_rule_remove_body">Its conditions and values go with it.</string>
+    <string name="wr_clash_row">Stays off: %1$s sets %2$s already</string>
 </resources>

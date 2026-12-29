@@ -1,7 +1,7 @@
 # Home Assistant plugin
 
 Each watch becomes a device in Home Assistant: battery, steps, heart rate, sleep and workouts as sensors, the watch's
-settings as controls, notifications to the watch, the watch button as a trigger, and hourly history in Home
+settings as controls, notifications to the watch, PHONE FINDER on the watch as a trigger, and hourly history in Home
 Assistant's long-term statistics. It uses MQTT discovery. Full reference: [homeassistant/README.md](../plugins/homeassistant/README.md).
 
 ## Setup
@@ -47,15 +47,15 @@ data:
 - Keep titles to 32 bytes (UTF-8); the pop-up shows about 10 characters. The text is cut at 193 bytes.
 
 ## Triggers from Home Assistant
-A Home Assistant automation can start the app's own automations (Watch tab, Automations, Triggers and actions): the
-doorbell rings, the app buzzes the watch and shows who is there.
+A Home Assistant automation can start a routine of the app: the doorbell rings, the app buzzes the watch and shows who
+is there.
 
-1. In the app: App settings, Connections, Home Assistant, "Triggers for Automations": add one with an id (`doorbell`) and a
-   name (Doorbell).
-2. In the app: Watch tab, Automations, Add a trigger: pick "Doorbell" under Home Assistant, then add an action on the
-   watch (buzz the watch, a message). A trigger from Home Assistant needs an action on the watch.
+1. In the app: App settings, Connections, Home Assistant, "Triggers": add one with an id (`doorbell`)
+   and a name (Doorbell).
+2. In the app: Routines tab, New routine: pick "Doorbell" under Home Assistant. The routine starts with a message on the
+   watch; change its text or add other steps, then turn it on.
 3. In Home Assistant: an automation that publishes to `<base>/<watch>/trigger/<id>`. The payload is optional; a JSON
-   object gives fields, which the actions' texts use as `{name}` placeholders.
+   object gives fields, which the texts of the routine use as `{name}` placeholders.
 
 ```yaml
 alias: Doorbell to the watch

@@ -27,7 +27,7 @@
     <string name="phoneev_set_home">Thuis instellen</string>
     <string name="phoneev_name">Naam</string>
     <string name="phoneev_address">Adres</string>
-    <string name="phoneev_address_help">Leeg: waar de telefoon nu is. Een adres zoekt Android op.</string>
+    <string name="phoneev_address_help">Leeg: waar de telefoon nu is. Anders een adres, of coördinaten zoals 50.85, 4.35.</string>
     <string name="phoneev_radius">Straal (m)</string>
     <string name="phoneev_radius_range">%1$d tot %2$d m</string>
     <string name="place_no_position">De positie van de telefoon kon niet gelezen worden: probeer het buiten opnieuw of geef een adres in</string>
@@ -41,7 +41,7 @@
     <string name="place_find">Adres zoeken</string>
     <string name="place_find_sub">Zet het midden op een adres dat Android opzoekt</string>
     <string name="place_looking">Positie opzoeken…</string>
-    <string name="place_note">De plaats blijft op deze telefoon. De kaart laadt van OpenStreetMap.</string>
+    <string name="place_note">De plaats wordt op deze telefoon bewaard. Kies je ze voor zonsopkomst, dan krijgt het horloge ze ook, op ongeveer 1 km na. De kaart laadt van OpenStreetMap.</string>
     <string name="place_radius_m">%1$d m</string>
     <string name="phoneev_not_in_build">Niet in deze versie</string>
     <string name="phoneev_driving_sub_auto">Android Auto: rijden</string>

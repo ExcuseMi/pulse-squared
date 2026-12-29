@@ -39,8 +39,18 @@ object AppSteps {
     suspend fun run(c: Context, step: StepCall, def: StepDef, ctx: StepContext, state: RoutineState): StepOutcome = when (step.call.key) {
         B.MESSAGE -> message(c, step, ctx, state)
         B.FORWARD -> forward(c, step, ctx, state)
-        else -> action(c, step, def, ctx)
+        // An update without an alert: only its entry on the watch follows it, and with something new to tell what sends it
+        // on. The rest (a buzz, the phone rings) ran for the notification already.
+        else -> if (ctx.update && ctx.trigger.key == B.NOTIFICATION && !(ctx.sendOn && sendsOn(step.call.key))) StepOutcome.done("not_again")
+            else action(c, step, def, ctx)
     }
+
+    /** Whether the step [key] tells it elsewhere: Send a message (web calls too) and Home Assistant's actions. */
+    internal fun sendsOn(key: String): Boolean = key == B.SEND || key.startsWith(AppRoutineCatalog.HOME_ASSISTANT + "/")
+
+    /** [params] of a step of a silent update: Send a message does not buzz the watch about it either. */
+    internal fun unheard(params: Map<String, String>): Map<String, String> = params +
+        listOf(io.github.excusemi.pulsesquared.messages.MessageStep.SENT_PATTERN, io.github.excusemi.pulsesquared.messages.MessageStep.FAILED_PATTERN).associateWith { BuzzPattern.NONE }
 
     /** When a message of [ctx] is over: the occurrence's end, else its moment, else its deadline, else 12 h from now. */
     fun until(ctx: StepContext, now: Long): Long {
@@ -86,7 +96,8 @@ object AppSteps {
                 else -> WatchMessageRecord.FAILED
             }
             val watchId = WatchNotifications.forWatch(address)?.let { kept(it, key) } ?: 0
-            state.addMessage(record.copy(outcome = outcome, id = watchId))
+            // A silent update is the same entry, as with a forwarded notification ([forward]).
+            if (!(ctx.update && ctx.trigger.key == B.NOTIFICATION)) state.addMessage(record.copy(outcome = outcome, id = watchId))
             if (sent) { id = watchId; if (asked != BuzzPattern.LIST) alerted = true }
             codes += outcome
         }
@@ -159,43 +170,67 @@ object AppSteps {
     /** The phone notifications forwarded lately, by key and watch: the strongest pattern wins when two routines forward one to a watch. */
     private val forwarded = ForwardGuard()
 
+    /** The phone call [key] ended ([ForwardGuard.forget]). */
+    fun callEnded(key: String) = forwarded.forget(key)
+
+    /** The notification [key] was posted again with news: it goes out as a new one. */
+    fun newAgain(key: String) = forwarded.forget(key)
+
     private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
         val key = ctx.occurrence.source
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
         val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL)
         val now = System.currentTimeMillis()
-        val all = posted.routed(pattern, ctx.watch)
+        val all = posted.routed(pattern, ctx.watch, Params.switch(step.call.arg(B.APP_NAME)))
         // Only the watches that did not get it lately with this pattern or a stronger one: a routine for watch B still
         // forwards what a routine for watch A just sent there. None connected: guarded by the routine's watch.
         val targets = all.to.ifEmpty { listOf(ForwardGuard.later(ctx.watch)) }
         val fresh = forwarded.take(key, targets, pattern.count, now, ctx.update)
         if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
-        PhoneMirror.forwarded(key)
+        val way = PhoneMirror.Way.of(posted.n, all.to.size)
+        PhoneMirror.forwarded(key, way, ctx.update)
         val routed = if (all.to.isEmpty()) all else all.copy(to = all.to.filter { it in fresh }, patterns = all.patterns.filterKeys { k -> fresh.any { it.uppercase() == k } })
         org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
+        // An earlier post of it that still waited: the watch gets it with this one.
+        routed.to.forEach { mirrorSent(key, io.github.excusemi.pulsesquared.watch.WatchIds.of(it), state) }
         // Recorded as a message of this run, so "Sent to the watch" lists it and its why page opens; an update is the same entry.
-        if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now).forEach(state::addMessage)
-        return StepOutcome.done(if (ctx.update) "updated" else "forwarded", alerted = !ctx.update && !pattern.silent)
+        if (!ctx.update) forwardRecords(key, ctx, step.id, routed.to.map { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) }, now, way).forEach(state::addMessage)
+        return StepOutcome.done(forwardCode(way, ctx.update), alerted = !ctx.update && !pattern.silent)
     }
+
+    /** The step's result code of a forward that got as far as [way]: with no watch connected nothing was sent yet. */
+    internal fun forwardCode(way: PhoneMirror.Way, update: Boolean): String = when (way) {
+        PhoneMirror.Way.SENT -> if (update) "updated" else "forwarded"
+        PhoneMirror.Way.WAITS -> "waits_for_watch"
+        PhoneMirror.Way.NOT_SENT -> "no_watch"
+    }
+
+    /** The phone notification [key] reached [watch] (a key): its record that waited for a link says sent. */
+    fun mirrorSent(key: String, watch: String, state: RoutineState? = LiveRoutines.engine?.state) { state?.mirrored(key, watch, WatchMessageRecord.SENT) }
+
+    /** The phone notification [key] is gone from the phone: a record that still waits for a link never goes out. */
+    fun mirrorGone(key: String, state: RoutineState? = LiveRoutines.engine?.state) { state?.mirrored(key, null, WatchMessageRecord.EXPIRED) }
 
     /**
      * The records of a forwarded phone notification [key] (its status bar key) for the [watches] (keys) it went to: the
      * app and who as title ("Chat: Sam"), what as text, as the fire carried them. None connected: one record for [StepContext.watch],
-     * marked [WatchMessageRecord.MIRROR_LATER] (the mirror layer sends it on the next link, not the routine queue).
+     * marked [WatchMessageRecord.MIRROR_LATER] (the mirror layer sends it on the next link, not the routine queue), or
+     * [WatchMessageRecord.EXPIRED] for a call ([PhoneMirror.Way.NOT_SENT]).
      */
-    fun forwardRecords(key: String, ctx: StepContext, step: String, watches: List<String>, now: Long): List<WatchMessageRecord> {
+    fun forwardRecords(key: String, ctx: StepContext, step: String, watches: List<String>, now: Long, way: PhoneMirror.Way): List<WatchMessageRecord> {
         val v = ctx.values
         val title = listOfNotNull(v["app"], v["title"]).filter { it.isNotBlank() }.joinToString(": ")
         val text = v["text"].orEmpty()
         val until = now + OWN_MAX_AGE_MS
-        if (watches.isEmpty()) return listOf(WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, ctx.watch, now, WatchMessageRecord.MIRROR_LATER, title, text, until))
+        val later = if (way == PhoneMirror.Way.NOT_SENT) WatchMessageRecord.EXPIRED else WatchMessageRecord.MIRROR_LATER
+        if (watches.isEmpty()) return listOf(WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, ctx.watch, now, later, title, text, until))
         return watches.distinct().map { w -> WatchMessageRecord(0, key, ctx.routine.id, ctx.run, step, w, now, WatchMessageRecord.SENT, title, text, until) }
     }
 
     /** An app or plugin action, run as the routines of before ran it (the step's args as its fields). */
     private suspend fun action(c: Context, step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
         val actionKey = AppRoutineCatalog.appAction(step.call.key)?.let { io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(it) } ?: step.call.key
-        val ref = ProviderRegistry.app.action(actionKey) ?: return StepOutcome.failed("action_gone")
+        val ref = ProviderRegistry.app.action(actionKey) ?: return StepOutcome.failed(StepFail.code(StepFail.ACTION_GONE))
         val params = step.call.args.mapValues { (_, a) ->
             when (a) {
                 is Arg.Scalar -> a.v
@@ -206,13 +241,21 @@ object AppSteps {
         // The action fills the app's values itself ({near}, {distance}: the message asks for the location), and a web
         // body's {text} is the message: neither is removed here.
         val texts = params.mapValues { (k, v) -> RoutineText.fill(v, ctx.values, ctx.trigger.values, format(c), keep = keepOf(actionKey), keepAlways = keepAlwaysOf(actionKey, k)) }
-        val r = AppActions.run(c, texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
+        val run: suspend () -> StepResult = {
+            AppActions.run(c, if (ctx.update && actionKey == SEND_KEY) unheard(texts) else texts, ref, ActionRun(ctx.routine.id, if (ctx.watch == Routine.ALL) "" else ctx.watch, ctx.routine.name ?: ctx.trigger.name, ctx.causedBy))
+        }
+        val r = if (forWatch(actionKey)) run() else RoutineHold.during(c) { run() }
         if (!r.ok) io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, "Routine ${ctx.routine.id} ${ctx.run}: step ${step.id} failed: ${r.text}")
-        return if (r.ok) StepOutcome.done("done") else StepOutcome.failed("failed")
+        return if (r.ok) StepOutcome.done(r.code) else StepOutcome.failed(StepFail.code(r.why))
     }
 
     private val SEND_KEY get() = io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.key(
         io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.SEND)
+
+    /** Whether the action [actionKey] only writes to the watch and waits for it: the phone is not held awake for it ([RoutineHold]). */
+    internal fun forWatch(actionKey: String): Boolean = with(io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider) {
+        actionKey == key(SETTING) || actionKey == key(BUZZ)
+    }
 
     /** The placeholders the action [actionKey] fills itself: only Send a message ({near}, {distance}). */
     internal fun keepOf(actionKey: String): Set<String> = if (actionKey == SEND_KEY) RoutineText.APP_VALUES else emptySet()
@@ -224,7 +267,7 @@ object AppSteps {
     /** Times as the app shows them (its 12/24 h setting), distances in km. */
     fun format(c: Context): RoutineText.Format = object : RoutineText.Format {
         override fun time(ms: Long): String = io.github.excusemi.pulsesquared.providers.builtin.calendar.ReminderText.time(ms, java.time.ZoneId.systemDefault(),
-            android.text.format.DateFormat.is24HourFormat(c))
+            io.github.excusemi.pulsesquared.utils.AppClock.hour24(c))
         override fun distance(metres: Double): String = "%.1f km".format(metres / 1000)
         override fun number(v: Double): String = RoutineText.number(v, io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c).configuration.locales[0])
     }

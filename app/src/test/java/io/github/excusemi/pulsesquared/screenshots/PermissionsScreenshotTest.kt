@@ -23,7 +23,7 @@ class PermissionsScreenshotTest : ScreenshotTest() {
     private val rows = AppPermission.entries.filter { it != AppPermission.INSTALL_APPS }.map { p ->
         when (p) {
             AppPermission.FULL_SCREEN -> PermissionStatus(p, granted = false, needed = true)
-            AppPermission.SMS, AppPermission.CAMERA, AppPermission.BATTERY, AppPermission.BACKGROUND_LOCATION -> PermissionStatus(p, granted = false, needed = false)
+            AppPermission.SMS, AppPermission.CALLS, AppPermission.CAMERA, AppPermission.BATTERY, AppPermission.BACKGROUND_LOCATION -> PermissionStatus(p, granted = false, needed = false)
             else -> PermissionStatus(p, granted = true, needed = true)
         }
     }

@@ -13,6 +13,7 @@
     <string name="mornings_rang_phone">Rang %1$s on the phone</string>
     <string name="mornings_then_phone">then %1$s on the phone</string>
     <string name="mornings_woke_window">Woken %1$s by the watch\'s smart alarm</string>
+    <string name="mornings_up_before">Not needed: up before the alarm</string>
     <string name="mornings_skipped_weekend">Not rung: weekend</string>
     <string name="mornings_skipped_holiday">Not rung: holiday</string>
     <string name="mornings_missed">Not rung: the alarm came too late</string>
@@ -29,8 +30,8 @@
         <item quantity="other">stopped %1$s with %2$d steps</item>
     </plurals>
     <plurals name="mornings_by_presses">
-        <item quantity="one">stopped %1$s with %2$d press on the watch</item>
-        <item quantity="other">stopped %1$s with %2$d presses on the watch</item>
+        <item quantity="one">stopped %1$s with PHONE FINDER on the watch, %2$d time</item>
+        <item quantity="other">stopped %1$s with PHONE FINDER on the watch, %2$d times</item>
     </plurals>
     <string name="mornings_by_sum">stopped %1$s with a sum</string>
     <string name="mornings_by_upright">stopped %1$s by holding the phone upright</string>
@@ -50,6 +51,7 @@
 
     <!-- The steps of a morning, each after its time -->
     <string name="mornings_step_woke_window">The watch\'s smart alarm woke you, the phone stayed quiet</string>
+    <string name="mornings_step_up_before">Up before the alarm, it was not needed and did not ring</string>
     <string name="mornings_step_buzzed">The watch buzzed</string>
     <string name="mornings_step_rang">The phone rang</string>
     <string name="mornings_step_phone_rang">Not awake after the watch: the phone rang loud</string>
@@ -57,6 +59,7 @@
     <string name="mornings_step_still_in_bed">No sign of being up: \"Still in bed?\" rang</string>
     <string name="mornings_step_snoozed">Snoozed</string>
     <string name="mornings_step_asked_awake">No sign of being up: asked \"Are you awake?\"</string>
+    <string name="mornings_step_asked_up">You seemed to be up: first asked \"Are you awake?\"</string>
     <string name="mornings_step_no_answer">No answer in 2 min: the alarm started again</string>
     <plurals name="mornings_no_answer">
         <item quantity="one">rang again %1$d time after no answer</item>
@@ -68,13 +71,13 @@
         <item quantity="other">Stopped with %1$d steps</item>
     </plurals>
     <plurals name="mornings_step_presses">
-        <item quantity="one">Stopped with %1$d press on the watch</item>
-        <item quantity="other">Stopped with %1$d presses on the watch</item>
+        <item quantity="one">Stopped with PHONE FINDER on the watch, %1$d time</item>
+        <item quantity="other">Stopped with PHONE FINDER on the watch, %1$d times</item>
     </plurals>
     <string name="mornings_step_sum">Stopped with a sum</string>
     <string name="mornings_step_upright">Stopped by holding the phone upright</string>
     <string name="mornings_step_by_phone">Stopped on the phone</string>
-    <string name="mornings_step_by_watch">Stopped on the watch\'s button</string>
+    <string name="mornings_step_by_watch">Stopped with PHONE FINDER on the watch</string>
     <string name="mornings_step_by_sign">Stopped by a sign of being awake</string>
     <string name="mornings_step_turned_off">Turned off by holding the button, without the stop task</string>
     <string name="mornings_step_turned_off_remote">Turned off</string>

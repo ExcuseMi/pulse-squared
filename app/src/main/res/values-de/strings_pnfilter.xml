@@ -20,6 +20,10 @@
  <string name="pnf_words_hint">Wörter, durch Kommas getrennt</string>
  <string name="pnf_words_note">Eines dieser Wörter im Titel oder Text. Groß- und Kleinschreibung werden nicht unterschieden.</string>
  <string name="pnf_name">Name</string>
+ <string name="pnf_calls_title">Wessen Anrufe</string>
+ <string name="pnf_calls_everyone_sub">Füge Personen hinzu, um nur deren Anrufe zu erhalten.</string>
+ <string name="pnf_calls_name">Gib den Namen so ein, wie er in deinen Kontakten steht.</string>
+ <string name="pnf_calls_words_note">Ein Teil des Namens oder der Nummer, etwa +32. Groß- und Kleinschreibung werden nicht unterschieden.</string>
  <string name="pnf_recent">Kürzlich gesehen</string>
  <string name="pnf_no_recent">In den Benachrichtigungen dieser App wurden noch keine Namen gesehen. Gib den Namen so ein, wie er in der Benachrichtigung erscheint.</string>
  <string name="pnf_add">Hinzufügen</string>

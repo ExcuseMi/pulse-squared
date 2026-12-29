@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.screenshots
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -32,8 +33,8 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
     }
 
     /** A sheet or dialog opened by [tap] (tags, in turn): the whole screen, popups included. */
-    private fun screen(name: String, vararg tap: String, content: @androidx.compose.runtime.Composable () -> Unit) {
-        composeRule.setContent { io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) {
+    private fun screen(name: String, vararg tap: String, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+        composeRule.setContent { io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = dark) {
             androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) { content() } } }
         composeRule.waitForIdle()
         tap.forEach { t ->
@@ -48,7 +49,7 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
             } else composeRule.waitForIdle()
         }
         val locale = System.getProperty("shots.locale").orEmpty()
-        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/${name}_light${if (locale.isEmpty()) "" else "_$locale"}.png")
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/${name}_${if (dark) "dark" else "light"}${if (locale.isEmpty()) "" else "_$locale"}.png")
     }
 
     private fun log() = @androidx.compose.runtime.Composable {
@@ -70,9 +71,10 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
             initial = io.github.excusemi.pulsesquared.ui.activity.ActivityFilter(io.github.excusemi.pulsesquared.ui.activity.ActivityKind.ROUTINES))
     }
 
-    private fun page(r: io.github.excusemi.pulsesquared.routine.model.Routine, runs: Boolean = true, access: Boolean = true) = @androidx.compose.runtime.Composable {
-        val env = f.env(access)
-        RoutinePageContent(RoutinePageUi(r, RoutineHealth.of(r, env.catalog, env.refs), if (r.id == "rcal") now + 42 * 60_000 else null, if (runs) listOf(f.run(now), f.held(now)) else emptyList(), now = now), env)
+    private fun page(r: io.github.excusemi.pulsesquared.routine.model.Routine, runs: Boolean = true, access: Boolean = true, callsAsk: Boolean = false, asked: () -> Unit = {}) = @androidx.compose.runtime.Composable {
+        val env = f.env(access, callsAsk)
+        RoutinePageContent(RoutinePageUi(r, RoutineHealth.of(r, env.catalog, env.refs), if (r.id == "rcal") now + 42 * 60_000 else null, if (runs) listOf(f.run(now), f.held(now)) else emptyList(), now = now), env,
+            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(askCalls = asked))
     }
 
     private fun why() = @androidx.compose.runtime.Composable {
@@ -104,7 +106,7 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
 
     private fun toEnd(tag: String) = { composeRule.onNodeWithTag(tag).performScrollTo(); Unit }
 
-    @Test fun routinesPage() = snap("routines_v2_list", false, content = list())
+    @Test fun routinesPage() = snapBoth("routines_v2_list", content = list())
     @Test @Config(qualifiers = "+nl") fun routinesPageNl() = snap("routines_v2_list_nl", false, content = list())
     @Test fun routineWithParams() = snap("routines_v2_page", false, content = page(f.calendar))
     @Test @Config(qualifiers = "+nl") fun routineWithParamsNl() = snap("routines_v2_page_nl", false, content = page(f.calendar))
@@ -116,7 +118,8 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun whyPageNl() = snap("routines_v2_why_nl", false, content = why())
     @Test fun pluginIdeas() = snap("routines_v2_ideas", false, content = ideas())
     @Test @Config(qualifiers = "+nl") fun pluginIdeasNl() = snap("routines_v2_ideas_nl", false, content = ideas())
-    @Test fun phoneApps() = snap("routines_v2_phone", false, content = page(f.phone, runs = false))
+    @Test fun phoneApps() = snapBoth("routines_v2_phone", content = page(f.phone, runs = false))
+    @Test @Config(qualifiers = "+de") fun phoneAppsDe() = snap("routines_v2_phone_de", false, content = page(f.phone, runs = false))
     @Test @Config(qualifiers = "+nl") fun phoneAppsNl() = snap("routines_v2_phone_nl", false, content = page(f.phone, runs = false))
     @Test fun appFilter() = screen("routines_v2_app_filter", io.github.excusemi.pulsesquared.ui.routine.appChipTag("org.signal"), content = page(f.phone, runs = false))
     @Test @Config(qualifiers = "+nl") fun appFilterNl() = screen("routines_v2_app_filter_nl", io.github.excusemi.pulsesquared.ui.routine.appChipTag("org.signal"), content = page(f.phone, runs = false))
@@ -137,6 +140,43 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
     @Test fun phoneNoAccess() = snap("routines_v2_phone_no_access", false, content = page(f.phone, runs = false, access = false))
     @Test @Config(qualifiers = "+nl") fun phoneNoAccessNl() = snap("routines_v2_phone_no_access_nl", false, content = page(f.phone, runs = false, access = false))
     @Test fun phoneNoAccessTurnedOn() = screen("routines_v2_phone_no_access_ask", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_ON_TAG, content = page(offPhone, runs = false, access = false))
+    // A routine on an incoming call while Android does not allow the calls: the row that asks, and why it asks.
+    private val calls get() = f.calls()
+    private fun callsPage(on: Boolean = true, asked: () -> Unit = {}) = page(calls.copy(on = on), runs = false, callsAsk = true, asked = asked)
+    @Test fun calls() = snapBoth("routines_v2_calls", content = callsPage())
+    @Test @Config(qualifiers = "+nl") fun callsNl() = snap("routines_v2_calls_nl", false, content = callsPage())
+    @Test @Config(qualifiers = "+de") fun callsDe() = snap("routines_v2_calls_de", false, content = callsPage())
+    @Test fun callsAsk() = screen("routines_v2_calls_ask", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CALLS_TAG, content = callsPage())
+    @Test @Config(qualifiers = "+nl") fun callsAskNl() = screen("routines_v2_calls_ask_nl", io.github.excusemi.pulsesquared.ui.routine.ROUTINE_ON_TAG, content = callsPage(on = false))
+    @Test fun callsAreAskedOnlyAfterTheExplanation() {
+        var asked = 0
+        composeRule.setContent { androidx.compose.foundation.layout.Column { callsPage { asked++ }() } }
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CALLS_TAG).performClick()
+        org.junit.Assert.assertEquals(0, asked)
+        composeRule.onNodeWithText("Allow").performClick()
+        org.junit.Assert.assertEquals(1, asked)
+    }
+    // Allowed, for chosen people; and whose calls.
+    private val who get() = io.github.excusemi.pulsesquared.notifications.AppFilter(people = listOf("Ann", "Bob"), never = listOf("+32 400"))
+    @Test fun callsAllowed() = snapBoth("routines_v2_calls_allowed", content = page(f.calls(who), runs = false))
+    @Test @Config(qualifiers = "+nl") fun callsAllowedNl() = snap("routines_v2_calls_allowed_nl", false, content = page(f.calls(who), runs = false))
+    @Test @Config(qualifiers = "+de") fun callsAllowedDe() = snap("routines_v2_calls_allowed_de", false, content = page(f.calls(who), runs = false))
+    private fun callers() = @androidx.compose.runtime.Composable { io.github.excusemi.pulsesquared.ui.routine.CallersContent(who, {}) {} }
+    @Test fun callsWho() = snap("routines_v2_calls_who", false, content = callers())
+    @Test @Config(qualifiers = "+nl") fun callsWhoNl() = snap("routines_v2_calls_who_nl", false, content = callers())
+    @Test @Config(qualifiers = "+de") fun callsWhoDe() = snap("routines_v2_calls_who_de", false, content = callers())
+    // The phone app picked for its notifications: calls have their own start.
+    private val phoneApp get() = f.phone.copy(trigger = f.phone.trigger.with(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.APPS,
+        io.github.excusemi.pulsesquared.routine.model.Arg.Refs(listOf(f.dialer))))
+    @Test fun phoneAppPicked() = snapBoth("routines_v2_phone_app", content = page(phoneApp, runs = false))
+    @Test @Config(qualifiers = "+nl") fun phoneAppPickedNl() = snap("routines_v2_phone_app_nl", false, content = page(phoneApp, runs = false))
+    @Test @Config(qualifiers = "+de") fun phoneAppPickedDe() = snap("routines_v2_phone_app_de", false, content = page(phoneApp, runs = false))
+    @Test fun newRoutineDark() = screen("routines_v2_new", io.github.excusemi.pulsesquared.ui.routine.ROUTINES_NEW_TAG, dark = true, content = list())
+    @Test @Config(qualifiers = "+de") fun newRoutineDe() = screen("routines_v2_new_de", io.github.excusemi.pulsesquared.ui.routine.ROUTINES_NEW_TAG, content = list())
+    @Test fun noCallsRowOnNotifications() {
+        composeRule.setContent { page(f.phone, runs = false, callsAsk = true)() }
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_CALLS_TAG).assertDoesNotExist()
+    }
     @Test fun routinesPageNoAccess() = snap("routines_v2_list_no_access", false, content = listNoAccess())
     // At night: what waits for the morning, in plain words.
     private fun listPaused() = @androidx.compose.runtime.Composable { RoutinesContent(RoutinesUi(nextAlarm = nextAlarm, pausedForNight = true), rows = f.rows(now), env = f.env) }
@@ -151,8 +191,20 @@ class RoutinesV2ScreenshotTest : ScreenshotTest() {
             RoutinePageContent(RoutinePageUi(f.calendar, RoutineHealth.of(f.calendar, env.catalog, env.refs), now = now), env)
         }
     }
+    // Every source the app does not follow yet, under a condition and under a start: said of the app, not of the phone.
+    private fun notFollowed() = @androidx.compose.runtime.Composable {
+        val env = f.env(sourcesOff = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.toSet())
+        androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.conditions.LocalWhenLinks provides io.github.excusemi.pulsesquared.conditions.WhenLinks(phoneEvents = {})) {
+            androidx.compose.foundation.layout.Column {
+                for (s in io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filter { it != io.github.excusemi.pulsesquared.phoneevents.PhoneSource.CHARGING })
+                    io.github.excusemi.pulsesquared.ui.routine.SourceOffRow(s, env, start = s == io.github.excusemi.pulsesquared.phoneevents.PhoneSource.HOME, "off:$s")
+            }
+        }
+    }
+    @Test fun sourcesNotFollowed() = screen("routines_v2_not_followed", content = notFollowed())
+    @Test @Config(qualifiers = "+nl") fun sourcesNotFollowedNl() = screen("routines_v2_not_followed_nl", dark = true, content = notFollowed())
+    @Test @Config(qualifiers = "+de-w360dp", fontScale = 1.5f) fun sourcesNotFollowedDe() = screen("routines_v2_not_followed_de", content = notFollowed())
     private val toSleepRow = { composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.ROUTINE_SOURCE_OFF_TAG + 0).performScrollTo(); Unit }
     @Test fun sleepOffRow() = snap("routines_v2_sleep_off", false, before = toSleepRow, content = sleepOff())
     @Test @Config(qualifiers = "+nl") fun sleepOffRowNl() = snap("routines_v2_sleep_off_nl", false, before = toSleepRow, content = sleepOff())
-    @Test fun routinesPageDark() = snap("routines_v2_list", true, content = list())
 }

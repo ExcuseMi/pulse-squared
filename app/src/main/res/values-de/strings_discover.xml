@@ -9,7 +9,7 @@
  <string name="dc_not_installed">Plugin, nicht installiert</string>
  <string name="dc_unreachable">Die Liste der Pulse-Squared-Plugins kann gerade nicht geladen werden. Es wird später erneut versucht.</string>
  <string name="dc_none">Momentan gibt es nichts Neues zu installieren.</string>
- <string name="dc_none_for_app">Für diese App-Version gibt es noch keine Plugins. Sie erscheinen mit einer späteren Ausgabe oder einem App-Update.</string>
+ <string name="dc_none_for_app">Für diese App-Version gibt es noch keine Plugins. Sie erscheinen bei einer späteren Suche oder mit einem App-Update.</string>
  <string name="dc_checking">Suche nach neuen Plugins</string>
  <string name="dc_get_failed">%1$s konnte nicht installiert werden. Versuche es später erneut.</string>
 </resources>

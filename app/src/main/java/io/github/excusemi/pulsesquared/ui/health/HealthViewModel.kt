@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.excusemi.pulsesquared.ActionContainer
@@ -142,25 +144,47 @@ class HealthViewModel @Inject constructor(
     private var stepFetchJob: Job? = null
     private var stepFetchPending = false
 
+    /** When a read from this screen started that then failed. */
+    @Volatile private var readFailedAtMs = 0L
+
+    /** The key of the watch whose values [state] holds: another one shown ([watchShown]) starts it anew. */
+    @Volatile private var shownFor = io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(appContext)
+
     init {
         showStoredHistory()
         showBackgroundLine()
         setupEventSubscription()
-        // A transfer stored by the background read (or the refresh button) shows here without a read of its own.
-        viewModelScope.launch { H5600Session.storedCount.collect { showSessionData() } }
+        // The page stays while another watch is opened (the picker, a tap on the home screen widget), as the history's own view models follow it.
+        viewModelScope.launch { io.github.excusemi.pulsesquared.ui.health.history.ShownHistory.keys(appContext).collect { watchShown(it) } }
+        // A transfer stored by the background read (or the refresh button), or recovered from a dropped one, shows here without a read of its own.
+        viewModelScope.launch { H5600Session.shownCount.collect { showSessionData() } }
 
     }
+
+    /** Another watch shows: nothing of the one before stays (steps, distance, heart rate, step goal, a read that runs); its own last transfer, else its stored day. */
+    private fun watchShown(key: String) {
+        if (key == shownFor) return
+        shownFor = key
+        readFailedAtMs = 0L
+        _state.update { HealthState(selectedStepDataOption = it.selectedStepDataOption) }
+        showSessionData()
+        showStoredHistory()
+    }
+
+    /** Changes the state for a read of the watch [of]; once another watch shows, that read is not the page's any more. */
+    private fun updateFor(of: String, change: (HealthState) -> HealthState) = _state.update { if (shownFor == of) change(it) else it }
 
     /**
      * DW-H5600: show the last stored day at once; a running or later read replaces it. Nothing stored: the screen stays as
      * it was. Right after an app restart the model is not known yet: the last connected watch decides ([StoredHealth.isH5600]).
      */
     private fun showStoredHistory() {
+        val of = shownFor
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val stored = runCatching { io.github.excusemi.pulsesquared.history.StoredHealth.load(appContext) }
+            val stored = runCatching { io.github.excusemi.pulsesquared.history.StoredHealth.load(appContext, of) }
                 .onFailure { Timber.w(it, "Health: reading the stored history failed"); AppLog.failure(LogSource.Health, "Reading the stored history failed", it) }
                 .getOrNull() ?: return@launch
-            _state.update { current ->
+            updateFor(of) { current ->
                 if (current.stepCounterData.h5600 != null) current
                 else current.copy(stepCounterData = stored, lifeLogLoading = false).withStepMetrics(stored).withWatchGoal(stored)
             }
@@ -283,11 +307,18 @@ class HealthViewModel @Inject constructor(
         }
     }
 
-    /** The H5600 family: the transfer of this app session, when there is one; never a read. */
+    /** The H5600 family: the shown watch's transfer of this app session, when there is one (also while it is away); never a read. */
     private fun showSessionData() {
         showBackgroundLine()
-        val data = H5600Session.data ?: return
-        _state.update { it.copy(stepCounterData = data, lifeLogLoading = false).withStepMetrics(data).withWatchGoal(data) }
+        val of = shownFor
+        val watch = H5600Session.watch().ifBlank { of }
+        val data = H5600Session.dataOf(watch) ?: return
+        // A read after the failed one brought the data: its line goes. A recovered part of the failed one does not end it.
+        val readSince = (H5600Session.storedAtOf(watch) ?: 0L) > readFailedAtMs
+        updateFor(of) {
+            it.copy(stepCounterData = data, lifeLogLoading = it.lifeLogLoading && !readSince, readFailed = it.readFailed && !readSince)
+                .withStepMetrics(data).withWatchGoal(data)
+        }
     }
 
     private fun requestStepRefresh(force: Boolean = false) {
@@ -300,17 +331,18 @@ class HealthViewModel @Inject constructor(
         stepFetchJob = viewModelScope.launch {
             do {
                 stepFetchPending = false
+                val of = shownFor
                 // The header's indicator names this read on every screen ([Work]); the same words as Today's own.
                 val needsWatch = readsLifeLog() && (force || H5600Session.data == null)
                 val label = appContext.getString(if (needsWatch) io.github.excusemi.pulsesquared.R.string.today_reading_lifelog else io.github.excusemi.pulsesquared.R.string.today_reading_steps)
                 io.github.excusemi.pulsesquared.ui.design.Work.start(label)
                 try { runCatching {
                     val timeout = if (readsLifeLog()) LIFELOG_FETCH_TIMEOUT else STEP_FETCH_TIMEOUT
-                    if (needsWatch) _state.update { it.copy(lifeLogLoading = true, readFailed = false) }
+                    if (needsWatch) { readFailedAtMs = System.currentTimeMillis(); updateFor(of) { it.copy(lifeLogLoading = true, readFailed = false) } }
                     // A read of the watch waits for its setup of the link (the LifeLog's own wait in the library stays);
                     // given up: what is shown stays, and the read runs once the watch is ready and a page shows.
                     if (readsWatch(force) && !reads.ready { requestStepRefresh(force) }) {
-                        _state.update { it.copy(lifeLogLoading = false) }
+                        updateFor(of) { it.copy(lifeLogLoading = false) }
                         return@runCatching
                     }
                     Timber.i("Health: fetching step data (timeout=$timeout, fromWatch=$needsWatch)")
@@ -318,21 +350,21 @@ class HealthViewModel @Inject constructor(
                     if (stepData == null) {
                         Timber.w("Health: step fetch returned nothing (timed out or cancelled)")
                         AppLog.failure(LogSource.Health, "LifeLog step fetch returned nothing (timed out or cancelled)")
-                        _state.update { it.copy(lifeLogLoading = false, readFailed = needsWatch) }
+                        updateFor(of) { it.copy(lifeLogLoading = false, readFailed = needsWatch) }
                         return@runCatching
                     }
                     if (needsWatch && stepData.h5600 == null) {
                         // The read ended without data (the watch was not ready, the link dropped): what is shown stays.
                         if (stepData.atNextLink != null) Timber.i("Health: the LifeLog read is left for the next link (${stepData.atNextLink}), the shown data stays")
                         else Timber.w("Health: the LifeLog read brought no data, the shown data stays")
-                        _state.update { it.copy(lifeLogLoading = false, readFailed = true) }
+                        updateFor(of) { it.copy(lifeLogLoading = false, readFailed = true) }
                         return@runCatching
                     }
                     Timber.i("Health: step data received, steps=${stepData.currentDaySteps}, h5600=${stepData.h5600 != null}")
                     // Show the step data first. The exercise profile is read afterwards, with a
                     // timeout: after a DW-H5600 transfer the watch may not answer that request, and
                     // the screen must not wait for it.
-                    _state.update { current ->
+                    updateFor(of) { current ->
                         current.copy(stepCounterData = stepData, lifeLogLoading = false)
                             .withStepMetrics(stepData)
                             .withWatchGoal(stepData)
@@ -340,19 +372,21 @@ class HealthViewModel @Inject constructor(
 
                     val profile = withTimeoutOrNull(PROFILE_READ_TIMEOUT) { readExerciseProfile() }
                     if (profile != null) {
-                        _state.update { current ->
+                        updateFor(of) { current ->
                             applyExerciseProfileState(current, profile, stepData = stepData)
                                 .withWatchGoal(stepData)
                         }
                     }
                 }.onFailure {
+                    // The page went while it read (this job is cancelled): that is no failure, the cancellation goes on.
+                    currentCoroutineContext().ensureActive()
                     // The opened watch has no link (just after a start, before it connects): expected, not an error.
                     if (it is io.github.excusemi.pulsesquared.session.ScreenWatch.NotShown) AppLog.log(LogSource.Health, "LifeLog step refresh: the watch is not connected yet")
                     else {
                         Timber.w(it, "Health: step refresh failed")
                         AppLog.failure(LogSource.Health, "LifeLog step refresh failed", it)
                     }
-                    _state.update { current -> current.copy(lifeLogLoading = false, readFailed = needsWatch) }
+                    updateFor(of) { current -> current.copy(lifeLogLoading = false, readFailed = needsWatch) }
                 } } finally { io.github.excusemi.pulsesquared.ui.design.Work.end(label) }
             } while (stepFetchPending)
             _state.update { it.copy(updating = false) }

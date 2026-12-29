@@ -100,8 +100,6 @@ internal fun dayLines(d: DayRow): List<Pair<String, String>> {
         d.steps?.let { line(R.string.steps, java.text.NumberFormat.getIntegerInstance(locale).format(it)) },
         d.stepGoal?.takeIf { it > 0 }?.let { g -> line(R.string.catalog_set_step_goal_title, goalText(g, d.steps, locale)) }, d.distanceM?.let { line(R.string.distance, io.github.excusemi.pulsesquared.utils.Distance.text(it / 1000.0, miles, locale)) },
         d.kcal?.let { line(R.string.today_energy, io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale)) }, d.activeMin?.let { line(R.string.today_active, "$it min") },
-        d.walkSec?.let { line(R.string.today_walking, "${it / 60} min") }, d.runSec?.let { line(R.string.today_running, "${it / 60} min") },
-        d.cycleSec?.let { line(R.string.today_cycling, "${it / 60} min") }, d.otherSec?.let { line(R.string.today_day_other, "${it / 60} min") },
         d.hrRest?.let { line(R.string.resting_heart_rate, "$it bpm") }, d.hrMin?.let { line(R.string.today_lowest_hr, "$it bpm") },
         d.hrMax?.let { line(R.string.today_highest_hr, "$it bpm") },
         d.cardioRatio?.takeIf { it.isFinite() }?.let { line(R.string.stats_load_title, String.format(locale, "%.1f", it)) },
@@ -143,7 +141,7 @@ internal fun nightLines(n: NightRow, stages: Boolean = true): List<Pair<String, 
         n.wokeUp?.let { stringResource(R.string.today_woke_up) to clock(it) },
         n.totalMin?.let { stringResource(R.string.today_total) to stringResource(R.string.today_hours_minutes, it / 60, it % 60) },
     )
-    val stageLines = if (!stages) emptyList() else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeMin)
+    val stageLines = if (!stages) emptyList() else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeAllMin())
         .mapNotNull { (st, m) -> m?.let { stageName(st) to "$it min" } }
     val tail = listOfNotNull(
         n.hr?.let { stringResource(R.string.today_heart_rate) to "$it bpm" },

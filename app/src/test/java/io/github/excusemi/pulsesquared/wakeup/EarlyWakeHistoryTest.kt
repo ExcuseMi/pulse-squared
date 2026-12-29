@@ -38,27 +38,24 @@ class EarlyWakeHistoryTest {
         assertEquals(store.history(now).last().up, first.steps.last { it.what == MorningWhat.UP }.at)
     }
 
-    /** Through the machine: woken in the watch's window, then the alarm turned off before its time. */
-    @Test fun wokenInTheWindowByTheMachineIsTheLastMorning() {
-        val alarm = now + Duration.ofMinutes(20)
-        val wm = WakeUpMachine(snoozes = 1, watchFirst = true) { WakeUpProof.Sum(3, 4) }
-        val early = wm.window(Wake(), alarm, now - Duration.ofMinutes(10)).wake
-        val signEvent = WakeEvent.Sign(true, kind = SignKind.AWAKE)
-        val up = wm.sign(early, now - Duration.ofMinutes(5), strong = true, kind = SignKind.AWAKE)
-        store.addMorning(alarm, Mornings.steps(early, signEvent, up, now - Duration.ofMinutes(5)), now - Duration.ofMinutes(5))
-        val off = wm.turnOff(up.wake, now)
-        assertEquals(WakeUpRecord(alarm, now - Duration.ofMinutes(5)), off.record)
-        store.record(off.record!!, now)
-        store.addMorning(alarm, Mornings.steps(up.wake, WakeEvent.TurnOff(), off, now), now)
-        assertEquals(listOf(off.record), store.history(now))
+    /** Through the machine: proven up at its time, since 5 min before. */
+    @Test fun quietAtItsTimeIsTheLastMorning() {
+        val up = now - Duration.ofMinutes(5)
+        val wm = WakeUpMachine(snoozes = 1, atTime = { _, _ -> AtTime.Up(up, "") }) { WakeUpProof.Sum(3, 4) }
+        val early = wm.window(Wake(), now, now - Duration.ofMinutes(30)).wake
+        val quiet = wm.fire(early, now, now)
+        assertEquals(WakeUpRecord(now, up), quiet.record)
+        store.record(quiet.record!!, now)
+        store.addMorning(now, Mornings.steps(early, WakeEvent.Fire(now), quiet, now), now)
+        assertEquals(listOf(quiet.record), store.history(now))
         assertEquals(WakeWeek(1, 1, 0), wakeWeek(store.history(now), now.atZone(ZoneOffset.UTC)))
-        assertEquals(listOf(alarm), Mornings.shown(store.mornings(now), now).map { it.alarm })
+        assertEquals(listOf(now), Mornings.shown(store.mornings(now), now).map { it.alarm })
     }
 
     /** An alarm turned off in its early window with no sign of being up is no morning: not Last, not a no-sign row, not counted. */
     @Test fun turnedOffInTheEarlyWindowIsNoMorning() {
         val alarm = now + Duration.ofMinutes(20)
-        val wm = WakeUpMachine(snoozes = 1, watchFirst = true) { WakeUpProof.Sum(3, 4) }
+        val wm = WakeUpMachine(snoozes = 1) { WakeUpProof.Sum(3, 4) }
         val early = wm.window(Wake(), alarm, now - Duration.ofMinutes(10)).wake
         assertTrue(early.state is WakeState.Early)
         val off = wm.turnOff(early, now)

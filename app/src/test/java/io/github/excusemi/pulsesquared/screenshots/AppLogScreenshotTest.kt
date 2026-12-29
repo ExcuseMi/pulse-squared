@@ -28,8 +28,7 @@ class AppLogScreenshotTest : ScreenshotTest() {
         assertEquals(listOf(LogSource.Health), visibleLogLines(raw, LogSource.Health).map { it.source })
     }
 
-    @Test fun allLight() = snap("app_log", false) { Screen() }
-    @Test fun allDark() = snap("app_log", true) { Screen() }
+    @Test fun all() = snapBoth("app_log") { Screen() }
     // Without Home Assistant lines: no Home Assistant filter.
     @Test fun onlyFiltersWithLinesLight() = snap("app_log_sources", false) {
         val lines = visibleLogLines(raw, null).filter { it.source != LogSource.HomeAssistant }

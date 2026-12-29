@@ -39,8 +39,12 @@ class SleepWindowScreenshotTest : ScreenshotTest() {
 
     @Test fun light() = snap("sleep_window", false, before = toCard, content = page(window()))
     @Test fun dark() = snap("sleep_window", true, before = toCard, content = page(window()))
-    @Test @Config(qualifiers = "+nl") fun dutch() = snap("sleep_window_nl", false, before = toCard, content = page(window()))
+    @Test @Config(qualifiers = "+nl") fun dutch() = snapBoth("sleep_window_nl", before = toCard, content = page(window()))
+    @Test @Config(qualifiers = "+de") fun german() = snapBoth("sleep_window_de", before = toCard, content = page(window()))
     @Test fun readingLight() = snap("sleep_window_reading", false, before = toCard, content = page(window(loading = true)))
+
+    /** Nothing read yet: the line has the card's padding. */
+    @Test fun firstReadLight() = snap("sleep_window_first_read", false, before = toCard, content = page(window(loading = true, shown = emptyMap()), autoOn.copy(on = false)))
 
     @Test fun automaticLight() = snap("sleep_window_auto", false, before = toAuto, content = page(window(), autoOn))
     @Test fun automaticDark() = snap("sleep_window_auto", true, before = toAuto, content = page(window(), autoOn))
@@ -48,8 +52,9 @@ class SleepWindowScreenshotTest : ScreenshotTest() {
 
     // Day one, no night yet: the hours and the usual times are on the page all the same.
     private fun noNight() = @androidx.compose.runtime.Composable { SleepContent(emptyList(), today, sleepWindow = { SleepWindowCard(window()) { _, _ -> } }) }
-    @Test fun noNightLight() = snap("sleep_window_no_night", false, content = noNight())
-    @Test @Config(qualifiers = "+nl") fun noNightDutch() = snap("sleep_window_no_night_nl", false, content = noNight())
+    @Test fun noNightEnglish() = snapBoth("sleep_window_no_night", content = noNight())
+    @Test @Config(qualifiers = "+nl") fun noNightDutch() = snapBoth("sleep_window_no_night_nl", content = noNight())
+    @Test @Config(qualifiers = "+de") fun noNightGerman() = snapBoth("sleep_window_no_night_de", content = noNight())
     @Test fun theHoursAreThereBeforeTheFirstNight() {
         composeRule.setContent { noNight()() }
         composeRule.onNodeWithTag("sleep-window").assertExists()

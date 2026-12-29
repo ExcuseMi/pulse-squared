@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.conditions
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -35,7 +36,9 @@ fun ConditionPicker(ui: WhenUi, rule: Rule, initialQuery: String = "", presets: 
     val items = entries.map { e ->
         val need = WhenPicker.source(e.kind)?.takeIf { it in ui.sourcesOff }
         PickItem(e.id, entryName(e), entryLine(e, ui), WhenPicker.groupId(e), groupName(e), keywords = entryWords(e, ui), adds = e.preset == null,
-            below = need?.let { n -> { NeedLine(n, ui) } })
+            below = if (e.kind == ConditionKind.ASLEEP && e.mode == Mode.ONLY_WHEN) { {
+                Column { need?.let { NeedLine(it, ui) }; io.github.excusemi.pulsesquared.ui.design.InfoNote(stringResource(R.string.when_asleep_about)) }
+            } } else need?.let { n -> { NeedLine(n, ui) } })
     }
     val byId = entries.associateBy { it.id }
     // The Pulse Squared plugins not installed that add conditions, each its own group, with Get.

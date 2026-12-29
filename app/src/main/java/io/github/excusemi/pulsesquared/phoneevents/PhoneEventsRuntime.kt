@@ -40,7 +40,7 @@ object PhoneEventsRuntime {
     internal const val ACTION_SLEEP = "io.github.excusemi.pulsesquared.PHONE_SLEEP"
     private const val ACTION_DRIVE_STOP = "io.github.excusemi.pulsesquared.PHONE_DRIVE_STOP"
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + io.github.excusemi.pulsesquared.log.WorkTime("phone events"))
     /** The app, once [apply] ran: the places the driving detector's hold looks up. */
     @Volatile private var app: Context? = null
     val driving = DrivingDetector(
@@ -62,6 +62,7 @@ object PhoneEventsRuntime {
         // While the wake-up alarm runs its proof says awake, not a reading ([io.github.excusemi.pulsesquared.wakeup.WakeSleep]).
         wakeUpHold = { app?.let { io.github.excusemi.pulsesquared.wakeup.WakeSleep.holds(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).wake().state) } },
         wakeUpGoesOn = { app?.let { io.github.excusemi.pulsesquared.wakeup.WakeSleep.goesOn(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).wake().state) } },
+        skippedAhead = { ms -> app?.let { io.github.excusemi.pulsesquared.wakeup.AlarmSkip.ahead(io.github.excusemi.pulsesquared.wakeup.WakeUpStore(it).skips(), java.time.Instant.ofEpochMilli(ms)) } ?: false },
         lastRead = { awake.lastRead?.let { r -> WatchRead(r.atMs, r.steps, heartRateAt(r.atMs)) } },
     )
     /** The watch's heart rate in the minutes before [ms]; null without the app or slots. */
@@ -271,11 +272,11 @@ object PhoneEventsRuntime {
     /** One current position against [places]: entered where it is inside, left where it is clearly outside one it was in. */
     private fun checkPosition(app: Context, places: List<Place>) {
         scope.launch {
-            val l = runCatching { kotlinx.coroutines.withTimeoutOrNull(POSITION_TIMEOUT_MS) { sensing.position(app, precise = false) } }
+            val l = runCatching { io.github.excusemi.pulsesquared.services.PhonePosition.fresh(app, io.github.excusemi.pulsesquared.services.PositionNeed.ROUGH, POSITION_TIMEOUT_MS) }
                 .onFailure { AppLog.log(LogSource.App, "Phone events: the position check failed: ${it.message}") }.getOrNull()
                 ?: return@launch AppLog.log(LogSource.App, "Phone events: no position to check the places")
-            val changes = PlaceCheck.changes(places, l.lat, l.lon, l.accuracyM, ::insideNow)
-            AppLog.log(LogSource.App, "Phone events: position checked (${l.accuracyM.toInt()} m): " +
+            val changes = PlaceCheck.changes(places, l.lat, l.lon, l.accuracyM?.toDouble() ?: UNSURE_M, ::insideNow)
+            AppLog.log(LogSource.App, "Phone events: position checked (${l.accuracyM?.toInt() ?: "?"} m): " +
                 PlaceCheck.inside(places, l.lat, l.lon).joinToString { it.name }.ifEmpty { "in no place" })
             changes.forEach { (p, entered) ->
                 AppLog.log(LogSource.App, "Phone events: position check: ${p.id} ${if (entered) "entered" else "left (known inside, outside by more than the accuracy)"}")
@@ -284,7 +285,10 @@ object PhoneEventsRuntime {
         }
     }
 
-    private const val POSITION_TIMEOUT_MS = 30_000L
+    private const val POSITION_TIMEOUT_MS = 15_000L
+
+    /** A position that does not say how sure it is: never a reason to call a place left. */
+    private const val UNSURE_M = 5_000.0
 
     private fun insideNow(p: Place): Boolean? = PhoneFacts.inside(p.id == PhonePlaces.HOME_ID, p.name)
 

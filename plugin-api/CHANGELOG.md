@@ -4,6 +4,10 @@ A module of this repository (`plugin-api/`).
 Until 1.0 a new patch only adds and a new minor may break; a host runs a plugin of its own minor whose patch is not
 newer than its own. What may be added: README "What may change in a compatible release". See `PluginApi.compatible`.
 
+## 0.5.1
+- `SourceField.needed()` (Kotlin plugins): an action's field it can't do without; a routine step that leaves it empty
+  is not finished, and a run leaves that step out. Additive: plugins of 0.5.0 run.
+
 ## 0.5.0
 - Routines: a plugin declares what routines can use and the app runs them. `PluginHost.routineCall(name, json)` carries
   the JS calls `moments.publish`, `triggers.fire` / `update` / `end`, `facts.set` (bool, number, text, enum, time),

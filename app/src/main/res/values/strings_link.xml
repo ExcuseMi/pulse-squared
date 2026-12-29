@@ -4,6 +4,7 @@
     <string name="link_status_reconnecting">Reconnecting since %1$s</string>
     <string name="link_status_reconnecting_now">Reconnecting</string>
     <string name="link_status_down_since">Not connected since %1$s</string>
+    <string name="link_battery_was_low">The battery was at %1$s: it may be empty. Charge the watch.</string>
     <string name="link_day_none">No disconnections today</string>
     <plurals name="link_day_count">
         <item quantity="one">Disconnected %1$d time today, for %2$s</item>

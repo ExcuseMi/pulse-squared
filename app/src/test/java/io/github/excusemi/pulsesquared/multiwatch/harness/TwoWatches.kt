@@ -231,7 +231,7 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
     fun connect(address: String, button: org.avmedia.gshockapi.io.IO.WatchButton? = null): Session {
         val a = address.uppercase()
         val spec = spec(a)
-        val gatt = gatts.getOrPut(a) { HarnessGatt(a, scope).also { g -> g.onWrite = { recorder.add(a, Kind.WRITE, it) }; g.onDropped = { why -> drop(a, why) } } }
+        val gatt = gatts.getOrPut(a) { HarnessGatt(a, scope, if (org.avmedia.gshockapi.WatchInfo.isH5600(spec?.name.orEmpty())) HarnessGatt.H5600_ANSWERS else HarnessGatt.ANSWERS).also { g -> g.onWrite = { recorder.add(a, Kind.WRITE, it) }; g.onDropped = { why -> drop(a, why) } } }
         gatt.down = false
         // As the library: every watch on a link of its own, one watch at a time too.
         val link = links.getOrPut(a) {

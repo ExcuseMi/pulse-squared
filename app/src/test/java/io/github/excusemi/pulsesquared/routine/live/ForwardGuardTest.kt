@@ -24,6 +24,17 @@ class ForwardGuardTest {
         assertEquals(listOf(a, b), g.take("k", listOf(a, b), 1, 700L, update = true))
     }
 
+    @Test fun aSecondCallUnderTheSameKeyForwardsOnceTheFirstEnded() {
+        val g = ForwardGuard()
+        val key = "0|com.example.dialer|7|null|10"
+        val other = "0|com.example.dialer|7|null|101"
+        g.take(key, listOf(a, ForwardGuard.later("w1")), 2, 0L, update = false)
+        g.take(other, listOf(a), 2, 0L, update = false)
+        g.forget(key)
+        assertEquals(listOf(a), g.take(key, listOf(a), 2, 1_000L, update = false))
+        assertEquals("another notification is still guarded", emptyList<String>(), g.take(other, listOf(a), 2, 1_000L, update = false))
+    }
+
     @Test fun noWatchConnectedIsGuardedByTheRoutinesWatch() {
         val g = ForwardGuard()
         assertEquals(1, g.take("k", listOf(ForwardGuard.later("w1")), 2, 0L, false).size)

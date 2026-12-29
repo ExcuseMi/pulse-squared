@@ -9,7 +9,6 @@ import io.github.excusemi.pulsesquared.history.DayRow
 import io.github.excusemi.pulsesquared.history.NightEvening
 import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.theme.Sw
-import io.github.excusemi.pulsesquared.ui.today.DayActivity
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -91,6 +90,9 @@ data class DetailPeriod(val range: DetailRange, val from: LocalDate, val to: Loc
         /** The period of [range] that ends on [end]. */
         fun of(range: DetailRange, end: LocalDate): DetailPeriod = DetailPeriod(range, end.minusDays(range.days - 1L), end)
 
+        /** The month a detail opens with: the last one, or the one that ends on [day] when that is before it. */
+        fun with(day: LocalDate?, today: LocalDate): DetailPeriod = of(DetailRange.MONTH, today).let { if (day == null || day >= it.from) it else of(DetailRange.MONTH, day) }
+
         fun custom(a: LocalDate, b: LocalDate): DetailPeriod = DetailPeriod(DetailRange.CUSTOM, minOf(a, b), maxOf(a, b))
 
         val Saver = listSaver<DetailPeriod, String>(
@@ -120,7 +122,7 @@ object DetailModel {
         Measure.STEPS -> d.steps?.toFloat()
         Measure.HEART -> d.hrRest?.toFloat()
         Measure.CARDIO -> d.cardioRatio?.takeIf { it.isFinite() }
-        Measure.ACTIVITY -> DayActivity.of(d)?.activeSeconds?.takeIf { it > 0 }?.let { it / 60f }
+        Measure.ACTIVITY -> d.activeMin?.takeIf { it > 0 }?.toFloat()
         Measure.ENERGY -> d.kcal?.takeIf { it > 0 }?.let { io.github.excusemi.pulsesquared.utils.Energy.value(it.toDouble(), u.kj).toFloat() }
         Measure.DISTANCE -> d.distanceM?.takeIf { it > 0 }?.let { io.github.excusemi.pulsesquared.utils.Distance.value(it / 1000.0, u.miles).toFloat() }
         else -> null

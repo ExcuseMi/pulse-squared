@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sleep_title">Slaap</string>
-    <string name="sleep_no_night_yet">Nog geen nacht. Draag het horloge in bed; de nacht komt na de volgende synchronisatie.</string>
+    <string name="sleep_no_night_yet">Nog geen nacht. Draag het horloge in bed. Een nacht heeft ongeveer 4 uur nodig van in slaap vallen tot wakker worden, en kan 1 tot 2 uur na het opstaan binnenkomen.</string>
+    <string name="sleep_no_night_help">Een nacht heeft ongeveer 4 uur nodig van in slaap vallen tot wakker worden, en kan 1 tot 2 uur na het opstaan binnenkomen.</string>
     <string name="sleep_history">Geschiedenis</string>
     <string name="sleep_hours_asleep">Uren geslapen</string>
     <string name="sleep_unit_hours">u</string>
@@ -14,8 +15,8 @@
     <string name="sleep_picked_night">%1$s, gekozen uit de geschiedenis</string>
     <string name="sleep_back_to_last">Terug naar afgelopen nacht</string>
     <string name="sleep_last_night">Afgelopen nacht</string>
-    <string name="sleep_night_on_watch">Staat nog op het horloge</string>
-    <string name="sleep_night_open_on_watch">Open Nightly Recharge op het horloge om de nacht te sturen.</string>
+    <string name="sleep_night_on_watch">Nog geen nacht</string>
+    <string name="sleep_night_open_on_watch">Open Nightly Recharge op het horloge: als het de nacht heeft, stuurt het die.</string>
     <string name="sleep_night_not_received">Niet ontvangen van het horloge</string>
     <string name="sleep_heart_rate">Hartslag</string>
     <string name="sleep_heart_average">Gemiddelde hartslag</string>
@@ -47,7 +48,7 @@
     <string name="sleep_nights_col_score">Score</string>
     <string name="sleep_window_title">Uren van de slaapmeting</string>
     <string name="sleep_window_work">Slaapuren</string>
-    <string name="sleep_window_note">Het horloge meet alleen slaap in deze uren. Slaap daarbuiten, zoals een dutje, wordt niet vastgelegd.</string>
+    <string name="sleep_window_note">Het horloge begint te meten aan het begin van deze uren. Een nacht kan na het einde doorlopen.</string>
     <string name="sleep_auto_window">Uren automatisch instellen</string>
     <string name="sleep_auto_window_sub">Volgt je nachten, dagen en wekkers</string>
     <plurals name="sleep_auto_window_status">

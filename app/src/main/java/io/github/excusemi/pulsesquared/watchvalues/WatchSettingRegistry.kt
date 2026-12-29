@@ -136,7 +136,6 @@ object WatchSettingRegistry {
         coded("step_reminder", SettingType.Bool, Keys.STEP_REMINDER),
         coded("length_unit", SettingType.Choice(listOf("km", "miles")), Keys.LENGTH_UNIT),
         coded("time_format", SettingType.Choice(listOf("12h", "24h")), Keys.TIME_FORMAT),
-        coded("weekday_language", SettingType.Choice(listOf("english", "spanish", "french", "german", "italian", "russian")), Keys.WEEKDAY_LANGUAGE),
         coded("auto_light", SettingType.Bool, Keys.AUTO_LIGHT),
         coded("hourly_signal", SettingType.Bool, Keys.HOURLY_SIGNAL),
         coded("light_duration", SettingType.Choice(listOf("short", "long")), Keys.LIGHT_DURATION),

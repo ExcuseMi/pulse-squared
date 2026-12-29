@@ -116,20 +116,21 @@ private fun TrendRow(label: String, value: String?, change: String?, needs: Stri
 private fun TrendRow(label: String, t: Trend, length: Int, value: (Double) -> String, change: (Trend) -> String?) =
     TrendRow(label, t.now?.let { value(it.average) }, change(t), pluralStringResource(R.plurals.stats_needs_days, Trends.minCount(length), Trends.minCount(length)), same = StatText.same(t))
 
-/** Today: the last 7 or 30 full days next to the days before: steps, distance, active time, energy and resting heart rate. */
+/** Today: the last 7 or 30 full days next to the days before: steps, distance, active time, energy and resting heart rate. [past]: [today] is an earlier day, over, and the last one counted. */
 @Composable
-fun TrendsCard(days: List<DayRow>, today: LocalDate, length: Int, miles: Boolean = false) {
+fun TrendsCard(days: List<DayRow>, today: LocalDate, length: Int, miles: Boolean = false, past: Boolean = false) {
+    val counted = if (past) today.plusDays(1) else today
     val locale = LocalConfiguration.current.locales[0]
     fun whole(v: Double) = String.format(locale, "%,d", v.roundToInt())
     val kj = io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow()
     SwCard {
-        SectionLabel(pluralStringResource(R.plurals.stats_trends_title, length, length))
-        TrendRow(stringResource(R.string.today_steps_per_day), Trends.days(days, today, length) { it.steps }, length, ::whole) { StatText.percent(it.percent) }
-        TrendRow(stringResource(R.string.stats_distance_per_day), Trends.days(days, today, length) { it.distanceM }, length, { Distance.text(it / 1000.0, miles) }) { StatText.percent(it.percent) }
-        TrendRow(stringResource(R.string.stats_active_per_day), Trends.days(days, today, length) { it.activeMin }, length, { "${it.roundToInt()} min" }) { StatText.percent(it.percent) }
-        TrendRow(stringResource(R.string.stats_energy_per_day), Trends.days(days, today, length) { it.kcal }, length, { io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale) }) { StatText.percent(it.percent) }
-        TrendRow(stringResource(R.string.resting_heart_rate), Trends.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, length) { it.hrRest }, length, { "${it.roundToInt()} bpm" }) { StatText.signed(it.difference, "bpm") }
-        Note(pluralStringResource(R.plurals.stats_trends_note, length, length))
+        SectionLabel(if (past) pluralStringResource(R.plurals.stats_trends_title_to, length, length, StatText.date(today, locale)) else pluralStringResource(R.plurals.stats_trends_title, length, length))
+        TrendRow(stringResource(R.string.today_steps_per_day), Trends.days(days, counted, length) { it.steps }, length, ::whole) { StatText.percent(it.percent) }
+        TrendRow(stringResource(R.string.stats_distance_per_day), Trends.days(days, counted, length) { it.distanceM }, length, { Distance.text(it / 1000.0, miles) }) { StatText.percent(it.percent) }
+        TrendRow(stringResource(R.string.stats_active_per_day), Trends.days(days, counted, length) { it.activeMin }, length, { "${it.roundToInt()} min" }) { StatText.percent(it.percent) }
+        TrendRow(stringResource(R.string.stats_energy_per_day), Trends.days(days, counted, length) { it.kcal }, length, { io.github.excusemi.pulsesquared.utils.Energy.text(it, kj, locale) }) { StatText.percent(it.percent) }
+        TrendRow(stringResource(R.string.resting_heart_rate), Trends.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), counted, length) { it.hrRest }, length, { "${it.roundToInt()} bpm" }) { StatText.signed(it.difference, "bpm") }
+        Note(if (past) pluralStringResource(R.plurals.stats_trends_note_to, length, length) else pluralStringResource(R.plurals.stats_trends_note, length, length))
     }
 }
 
@@ -147,6 +148,9 @@ fun StepGoalLine(days: List<DayRow>, today: LocalDate, goal: Int) {
     }
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-goal-line"))
 }
+
+/** The days a cardio load may be of: an earlier [day] ([past]) shows only its own, today the newest one with its date. */
+internal fun cardioDays(days: List<DayRow>, day: LocalDate, past: Boolean): List<DayRow> = if (past) days.filter { it.date == day.toString() } else days
 
 /** The newest day with a cardio load of the watch among the last 7; null when there is none. */
 internal fun newestCardio(days: List<DayRow>, today: LocalDate): DayRow? =
@@ -202,12 +206,13 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
         return
     }
     Column(Modifier.testTag("today-cardio")) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(word), style = SwType.value)
-            Spacer(Modifier.width(8.dp))
-            Text(cardioStatusText(d.cardioRatio!!, locale), style = SwType.value)
+        io.github.excusemi.pulsesquared.ui.design.NameAndValue(Modifier.fillMaxWidth(),
+            name = { Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(word), style = SwType.value)
+                Spacer(Modifier.width(8.dp))
+                Text(cardioStatusText(d.cardioRatio!!, locale), style = SwType.value)
+            }
         }
         // The two loads the status compares: the watch's strain and tolerance.
         Text(stringResource(R.string.cardio_strain_line, d.cardioStrain!!, d.cardioTolerance!!), style = MaterialTheme.typography.bodySmall,
@@ -222,12 +227,12 @@ fun CardioLoadRow(days: List<DayRow>, today: LocalDate) {
  * watch sent none.
  */
 @Composable
-fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate) {
+fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, today: LocalDate, past: Boolean = false) {
     b ?: return
     val locale = LocalConfiguration.current.locales[0]
     val time = io.github.excusemi.pulsesquared.i18n.ClockText.time(b.at.hour, b.at.minute, hour24(), locale)
     val day = b.at.toLocalDate()
-    val label = if (day == today) stringResource(R.string.today) else StatText.date(day, locale)
+    val label = if (day == today && !past) stringResource(R.string.today) else StatText.date(day, locale)
     fun m(sec: Int?) = io.github.excusemi.pulsesquared.history.BreathingShown.minutes(sec, locale)
     Column(Modifier.testTag("today-breathing")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -246,8 +251,8 @@ fun BreathingRow(b: io.github.excusemi.pulsesquared.history.BreathingShown?, tod
 fun BloodOxygenRow(s: io.github.excusemi.pulsesquared.ui.today.Spo2Shown?, today: LocalDate) {
     s ?: return
     val locale = LocalConfiguration.current.locales[0]
-    val clock = io.github.excusemi.pulsesquared.i18n.ClockText.time(s.at.hour, s.at.minute, hour24(), locale)
-    val time = if (s.at.toLocalDate() == today) clock else stringResource(R.string.today_spo2_yesterday, clock)
+    val clock = s.at?.let { io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, hour24(), locale) }
+    val time = if (clock == null || s.at.toLocalDate() == today) clock.orEmpty() else stringResource(R.string.today_spo2_yesterday, clock)
     Row(Modifier.fillMaxWidth().testTag("today-spo2"), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.today_blood_oxygen), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))

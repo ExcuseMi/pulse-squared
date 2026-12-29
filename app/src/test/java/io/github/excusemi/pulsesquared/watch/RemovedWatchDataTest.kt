@@ -92,6 +92,38 @@ class RemovedWatchDataTest {
         assertNull(data.delete(WatchKeys.of(newAddress), listOf(newAddress)))
     }
 
+    @Test fun theOldAddressOfAWatchPairedAgainIsListedOnlyWithHistoryOfItsOwn() {
+        // Paired at a second address, then a third ("Replace" twice): one watch, its id from the first.
+        val second = "CC:00:00:00:00:03"; val third = "CC:00:00:00:00:04"; val left = WatchKeys.of(second)
+        fill(paired, pairedAddress)
+        identity.ownWatch(pairedAddress)
+        identity.sameWatch(second, pairedAddress); identity.forget(pairedAddress, "GBX-H5600")
+        kv.put("SyncsToday_$left", "x"); store.put(left, "plugins.caps", "SLEEP")
+        identity.sameWatch(third, second); identity.forget(second, "GBX-H5600")
+        assertTrue(data.list(listOf(third)).isEmpty())
+        assertTrue(data.joinedAnother(left))
+        // History of its own is data: never dropped.
+        assertEquals(listOf(left), data.list(listOf(third), listOf("health_history-$left.db")).map { it.id })
+        // The watch removed and its data deleted: what was left under the old address goes with it, no card comes back.
+        identity.forget(third, "GBX-H5600")
+        data.delete(paired, emptyList())
+        assertTrue(kv.m.keys.none { it.contains(left) })
+        assertTrue(data.list(emptyList()).isEmpty())
+    }
+
+    /** An address that joined the removed watch, whose own id is now a paired watch's: that watch keeps everything. */
+    @Test fun anIdAPairedWatchHasNowIsNeverTakenAlong() {
+        val moved = "CC:00:00:00:00:03"; val id = WatchKeys.of(moved)
+        fill(removed, removedAddress); fill(id, pairedAddress)
+        identity.sameWatch(pairedAddress, moved)
+        identity.sameWatch(moved, removedAddress)
+        identity.forget(removedAddress, "GBX-H5600")
+        val before = kv.m.filterKeys { mentions(it, id, pairedAddress) }
+        assertTrue(before.isNotEmpty())
+        data.delete(removed, listOf(pairedAddress))!!
+        assertEquals(before, kv.m.filterKeys { mentions(it, id, pairedAddress) })
+    }
+
     @Test fun watchesRemovedBeforeTheMarksAreFoundWithTheirLastSeen() {
         // Removed before 0.1.333: values but no removal mark and no id decided.
         val old = WatchKeys.of("DD:00:00:00:00:04")

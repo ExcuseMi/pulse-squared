@@ -300,7 +300,7 @@ fun AwakeCheckRow(on: Boolean, onChange: (Boolean) -> Unit) {
     SettingSwitchRow(RowText(stringResource(R.string.wakeup_awake_check), stringResource(R.string.wakeup_awake_check_sub)), on, onChange)
 }
 
-/** Also when I'm already up: the alarm rings even when you were up before its window ([AlarmSkip]). */
+/** Also when I'm already up: the alarm rings without asking or staying quiet ([AlarmTime]). */
 @Composable
 fun AlsoWhenUpRow(on: Boolean, onChange: (Boolean) -> Unit) {
     SettingSwitchRow(RowText(stringResource(R.string.wakeup_also_when_up), stringResource(R.string.wakeup_also_when_up_sub)), on, onChange)

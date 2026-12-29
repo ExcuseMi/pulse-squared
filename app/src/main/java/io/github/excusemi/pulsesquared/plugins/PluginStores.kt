@@ -93,7 +93,8 @@ class WatchStorage(
     override fun putAll(values: Map<String, String?>) = quietly(Unit) {
         if (values.keys.any { !StorageRules.keyOk(it) }) { log("storage: key refused (only A-Z, a-z, 0-9, '.', '_', '-')"); return@quietly }
         if (values.values.any { (it?.length ?: 0) > StorageRules.MAX_VALUE_CHARS }) { log("storage: value over ${StorageRules.MAX_VALUE_CHARS} characters, not written"); return@quietly }
-        if ((keys() + values.filterValues { it != null }.keys).size > StorageRules.MAX_KEYS) { log("storage: over ${StorageRules.MAX_KEYS} keys, not written"); return@quietly }
+        val after = keys() + values.filterValues { it != null }.keys - values.filterValues { it == null }.keys
+        if (after.size > StorageRules.MAX_KEYS) { log("storage: over ${StorageRules.MAX_KEYS} keys, not written"); return@quietly }
         watches.putAll(watch, values.mapKeys { prefix + it.key })
     }
 

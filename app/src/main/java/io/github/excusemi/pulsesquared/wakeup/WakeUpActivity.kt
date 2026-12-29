@@ -16,7 +16,7 @@ import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
  * The alarm screen, over the lock screen. It only shows the state and passes the person's answer and Snooze on;
  * the ringing itself is [WakeUpService]'s, so closing this screen never silences the alarm. Each phase that needs the
  * person has its page: the ring (proof, snooze, hold to turn off), the watch's buzz (Stop; "I'm awake" when it buzzes
- * again in the awake check) and "Are you awake?"; any other state closes it.
+ * again in the awake check) and "Are you awake?" (in the awake check, or at the alarm's time); any other state closes it.
  */
 class WakeUpActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,13 +35,14 @@ class WakeUpActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
         val controller = WakeUpRuntime.controller(this)
         // Opened from the notification that stood in for the service: the screen is visible, so the service may start now.
-        if (controller.state.value is WakeState.Ringing) WakeUpService.ensure(this)
+        if (controller.state.value.let { it is WakeState.Ringing || it is WakeState.Asking }) WakeUpService.ensure(this)
         setContent {
             PulseSquaredTheme {
                 val state by controller.state.collectAsState()
                 val ringing = state as? WakeState.Ringing
                 val buzzing = state as? WakeState.Buzzing
                 val asked = (state as? WakeState.AwakeCheck)?.asked
+                val asking = state as? WakeState.Asking
                 // The watch buzzes: Stop here too, and in the awake hour "I'm awake" (the page used to close at once).
                 if (buzzing != null) WakeUpBuzzContent(
                     WakeUpRuntime.clock(this, buzzing.alarm), WakeUpNotifications.buzzNote(this, buzzing), again = buzzing.awakeUntil != null,
@@ -52,6 +53,10 @@ class WakeUpActivity : ComponentActivity() {
                     WakeUpRuntime.clock(this, asked + WakeUpMachine.ANSWER),
                     onAwake = { controller.handle(WakeEvent.Answer) },
                     onNoMoreAsks = { controller.handle(WakeEvent.NoMoreAsks) },
+                )
+                else if (asking != null) AwakeAskContent(
+                    WakeUpRuntime.clock(this, asking.asked + WakeUpMachine.ANSWER), alarm = WakeUpRuntime.clock(this, asking.alarm),
+                    onAwake = { controller.handle(WakeEvent.Answer) },
                 )
                 else if (ringing == null) LaunchedEffect(Unit) { finish() }
                 else WakeUpAlarmContent(

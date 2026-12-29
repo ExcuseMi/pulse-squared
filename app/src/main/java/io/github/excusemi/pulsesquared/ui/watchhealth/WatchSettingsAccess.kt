@@ -74,6 +74,10 @@ class WatchSettingsAccess @Inject constructor() {
         readBack.scope.launch {
             readBack.mismatches.collect { m ->
                 io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.find(m.key)?.let { RawSettings.shared.forget(it.code) }
+                // What a page shows later while that watch is away is what it kept, not what was sent.
+                if (m.watch.isNotBlank()) io.github.excusemi.pulsesquared.catalog.SettingsCatalog.idOfCoded(m.key)?.let { id ->
+                    io.github.excusemi.pulsesquared.catalog.SeenSettings.shared.seen(io.github.excusemi.pulsesquared.watch.WatchIds.of(m.watch), mapOf(id to m.onWatch))
+                }
                 io.github.excusemi.pulsesquared.events.Events.emit(
                     io.github.excusemi.pulsesquared.events.EventKind.WATCH_SETTING_CHANGE_FAILED,
                     io.github.excusemi.pulsesquared.events.Actor.app(),

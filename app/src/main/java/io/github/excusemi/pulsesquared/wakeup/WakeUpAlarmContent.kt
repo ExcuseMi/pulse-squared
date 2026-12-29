@@ -106,9 +106,12 @@ fun WakeUpAlarmContent(
 /** How many snoozes are left once the one on the button is taken (the machine counts the one about to be used). */
 internal fun snoozesAfterThis(snoozesLeft: Int): Int = (snoozesLeft - 1).coerceAtLeast(0)
 
-/** The awake check's question under the clock: "Are you awake?" with one button; the alarm starts again at [until] without an answer. */
+/**
+ * The awake check's question under the clock: "Are you awake?"; the alarm starts again at [until] without an answer.
+ * [alarm]: the question at that alarm's time instead, which can only be answered.
+ */
 @Composable
-fun AwakeAskContent(until: String, now: ZonedDateTime? = null, onAwake: () -> Unit = {}, onNoMoreAsks: () -> Unit = {}) {
+fun AwakeAskContent(until: String, alarm: String? = null, now: ZonedDateTime? = null, onAwake: () -> Unit = {}, onNoMoreAsks: () -> Unit = {}) {
     SwFrame {
         // Above the navigation bar, as the ringing screen.
         Column(
@@ -119,11 +122,11 @@ fun AwakeAskContent(until: String, now: ZonedDateTime? = null, onAwake: () -> Un
             WakeUpClock(now)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.wakeup_awake_ask), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(stringResource(R.string.wakeup_awake_ask_text, until), style = MaterialTheme.typography.bodyLarge,
+            Text(if (alarm != null) stringResource(R.string.wakeup_ask_up_text, alarm, until) else stringResource(R.string.wakeup_awake_ask_text, until), style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             SwButton(stringResource(R.string.wakeup_awake_yes), onClick = onAwake, modifier = Modifier.fillMaxWidth().testTag("wakeup:awake"), kind = ButtonKind.FILLED)
-            SwButton(stringResource(R.string.wakeup_awake_no_more), onClick = onNoMoreAsks, modifier = Modifier.fillMaxWidth().testTag("wakeup:no-more-asks"), kind = ButtonKind.TEXT)
+            if (alarm == null) SwButton(stringResource(R.string.wakeup_awake_no_more), onClick = onNoMoreAsks, modifier = Modifier.fillMaxWidth().testTag("wakeup:no-more-asks"), kind = ButtonKind.TEXT)
         }
     }
 }

@@ -22,7 +22,7 @@ object ShownHistory {
         return combine(
             io.github.excusemi.pulsesquared.session.OpenedWatch.address,
             io.github.excusemi.pulsesquared.watch.PerWatch.liveFlow,
-            io.github.excusemi.pulsesquared.ui.health.H5600Session.storedCount,
+            io.github.excusemi.pulsesquared.ui.health.H5600Session.shownCount,
             io.github.excusemi.pulsesquared.history.WorkoutStore.storedCount,
         ) { _, _, _, _ -> io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(app) }
             .distinctUntilChanged().flowOn(Dispatchers.IO)

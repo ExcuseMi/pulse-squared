@@ -35,6 +35,34 @@ class WatchBatteryTest {
         assertEquals("Charge your watch: 12%", BatteryTexts.lowTitle(res, BatteryNow("w", 12, 0, BatteryLife.Charging)))
     }
 
+    @Test fun theWarningOfAnH5600SaysWhy() {
+        val res = context.resources
+        val bar = BatteryNow("w", 33, 0, steps = true)
+        assertEquals("Charge your watch: 1 bar", BatteryTexts.lowTitle(res, bar))
+        assertEquals("At Low it disconnects from the phone: no notifications, no sync.", BatteryTexts.lowNote(res, bar))
+        assertEquals("another watch has no such step", "Charge it soon: the watch stops measuring when the battery runs out.", BatteryTexts.lowNote(res, BatteryNow("w", 12, 0)))
+        assertEquals(listOf(false, true, true), listOf(50, 33, 17).map { bar.copy(percent = it).chargeNow })
+        assertEquals("LOW keeps its own meaning", BatteryLevel.NORMAL, bar.copy(family = io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17)).level)
+    }
+
+    @Test fun aWatchThatDroppedOffAtOneBarMayBeEmpty() {
+        val res = context.resources
+        val bar = BatteryNow("w", 33, 0, steps = true)
+        assertEquals("The battery was at 1 bar: it may be empty. Charge the watch.", BatteryTexts.downNote(res, true, bar))
+        assertEquals("The battery was at Low: it may be empty. Charge the watch.", BatteryTexts.downNote(res, true, bar.copy(percent = 17)))
+        assertEquals("connected, or only a short drop", null, BatteryTexts.downNote(res, false, bar))
+        assertEquals("2 bars", null, BatteryTexts.downNote(res, true, bar.copy(percent = 50)))
+        assertEquals("never read", null, BatteryTexts.downNote(res, true, null))
+    }
+
+    @Test fun theLogSaysWhichLevelFired() {
+        io.github.excusemi.pulsesquared.log.AppLog.clear()
+        listOf(50, 33, 50, 33, 17).forEach { WatchBattery.record(context, "AA:BB:CC:DD:EE:0E", it, "CASIO GBX-H5600") }
+        assertEquals(1, io.github.excusemi.pulsesquared.log.AppLog.recentLines().count { "Watch battery at 1 bar (33 %): low" in it })
+        assertEquals(1, io.github.excusemi.pulsesquared.log.AppLog.recentLines().count { "the trigger Watch battery low fires" in it })
+        nm.cancelAll()
+    }
+
     @Test fun theH5600IsShownOnItsOwnScale() {
         val res = context.resources
         assertEquals(listOf("High", "4 bars", "3 bars", "2 bars", "1 bar", "Low", "Charging"),
@@ -63,6 +91,106 @@ class WatchBatteryTest {
         WatchBattery.record(context, address, 33, "CASIO GBX-H5600")
         assertEquals("charged, then 1 bar again", 1, posted())
         nm.cancelAll()
+    }
+
+    /** A `0x28` the library copied: raw battery level [raw] (1 to 7), 20 degrees. Made up. */
+    private fun condition(address: String, raw: Int, kind: String = "answer", model: String = "CASIO GBX-H5600") = org.avmedia.gshockapi.io.WatchDataTap.Read(
+        kind, byteArrayOf(0x28, raw.toByte(), 20, 0, 0, 0, 0, 0, 0, 0), null, code = 0x28.takeIf { kind != "condition" }, model = model, watch = address)
+
+    private fun readings(address: String) = WatchBattery.readings(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(address)).map { it.percent }
+
+    @Test fun everyReadOfAnH5600IsRecordedOnceWhoeverAsked() {
+        val address = "AA:BB:CC:DD:EE:07"
+        // A health sync on a kept link: the plugins' values read it, no session starts.
+        WatchBattery.onRead(context, condition(address, 6))
+        assertEquals(listOf(83), readings(address))
+        assertEquals(83, WatchBattery.byWatch.value[io.github.excusemi.pulsesquared.watch.WatchIds.of(address)]?.percent)
+        // The same frame's other copies (a LifeLog read's, a setting read's) are not read again.
+        assertEquals(null, WatchBattery.percentOf(condition(address, 4, kind = "condition")))
+        assertEquals(null, WatchBattery.percentOf(condition(address, 4, kind = "setting")))
+        // The caller that asked records nothing more, an answer kept from before least of all.
+        WatchBattery.recordAsked(context, address, 100, "CASIO GBX-H5600")
+        assertEquals(listOf(83), readings(address))
+        // The watch's own notice carries its battery too; CHG (1) and a level the scale has not (0, 8) are no reading.
+        WatchBattery.onRead(context, condition(address, 5, kind = "notice"))
+        for (none in listOf(0, 1, 8, 0xFF)) WatchBattery.onRead(context, condition(address, none))
+        assertEquals(listOf(83, 67), readings(address))
+        // A link that does not know its model yet: the name kept with the battery.
+        WatchBattery.onRead(context, condition(address, 4, model = ""))
+        assertEquals(listOf(83, 67, 50), readings(address))
+        // No H5600: its caller records it.
+        val other = "AA:BB:CC:DD:EE:08"
+        WatchBattery.onRead(context, condition(other, 3, model = "CASIO GMW-B5000"))
+        assertEquals(emptyList<Int>(), readings(other))
+        WatchBattery.recordAsked(context, other, 60, "CASIO GMW-B5000")
+        assertEquals(listOf(60), readings(other))
+    }
+
+    /** Each raw level as the app keeps and shows it: the label, the bars, the colour and the percent. */
+    @Test fun eachRawLevelIsShownAsTheWatchShowsIt() {
+        val res = context.resources
+        val shown = (1..7).map { raw ->
+            val percent = io.github.excusemi.pulsesquared.watchvalues.WatchDecoders.h5600Condition("0x28 %02X 14".format(raw))!!.batteryPercent!!
+            assertEquals("the main screen's read agrees", percent.takeIf { raw > 1 }, WatchBattery.percentOf(condition("AA:BB:CC:DD:EE:0A", raw)))
+            listOf(percent, BatteryScale.label(res, percent), BatteryScale.gauge(percent), BatteryTone.of(percent, true))
+        }
+        assertEquals(listOf(
+            listOf(0, "Charging", BatteryScale.Gauge(0), BatteryTone.CRITICAL),
+            listOf(17, "Low", BatteryScale.Gauge(0, sliver = true), BatteryTone.CRITICAL),
+            listOf(33, "1 bar", BatteryScale.Gauge(1), BatteryTone.CRITICAL),
+            listOf(50, "2 bars", BatteryScale.Gauge(2), BatteryTone.WARNING),
+            listOf(67, "3 bars", BatteryScale.Gauge(3), BatteryTone.GOOD),
+            listOf(83, "4 bars", BatteryScale.Gauge(4), BatteryTone.GOOD),
+            listOf(100, "High", BatteryScale.Gauge(4, full = true), BatteryTone.GOOD),
+        ), shown)
+    }
+
+    @Test fun aFullBatteryIsRecorded() {
+        val address = "AA:BB:CC:DD:EE:0B"
+        WatchBattery.onRead(context, condition(address, 7))
+        assertEquals(listOf(100), readings(address))
+    }
+
+    @Test fun aLevelAboveTheScaleIsLoggedOnce() {
+        io.github.excusemi.pulsesquared.log.AppLog.clear()
+        repeat(3) { WatchBattery.onRead(context, condition("AA:BB:CC:DD:EE:0C", 9)) }
+        WatchBattery.onRead(context, condition("AA:BB:CC:DD:EE:0C", 0))
+        assertEquals(1, io.github.excusemi.pulsesquared.log.AppLog.recentLines().count { "raw level" in it })
+    }
+
+    @Test fun theCopiesOfTheLibraryReachTheHistory() {
+        val address = "AA:BB:CC:DD:EE:09"
+        WatchBattery.install(context)
+        // The collector starts on another thread: sent until it takes one.
+        val until = System.currentTimeMillis() + 10_000
+        while (readings(address).isEmpty() && System.currentTimeMillis() < until) {
+            org.avmedia.gshockapi.io.WatchDataTap.emit(condition(address, 7))
+            Thread.sleep(20)
+        }
+        assertEquals("the same level again at once adds nothing", listOf(100), readings(address))
+    }
+
+    /** Each start of the app in this process installs it again: 70 listeners took all 64 threads and no write came through. */
+    @Test(timeout = 60_000) fun installedAgainThereIsStillOneListener() {
+        repeat(70) { WatchBattery.install(context) }
+        val address = "AA:BB:CC:DD:EE:0D"
+        val until = System.currentTimeMillis() + 20_000
+        while (readings(address).isEmpty() && System.currentTimeMillis() < until) {
+            org.avmedia.gshockapi.io.WatchDataTap.emit(condition(address, 6))
+            Thread.sleep(20)
+        }
+        assertEquals(listOf(83), readings(address))
+    }
+
+    @Test fun theSameLevelFromTwoReadersAtOnceIsOneReading() {
+        repeat(20) { n ->
+            val address = "AA:BB:CC:DD:EE:%02X".format(0x40 + n)
+            val start = java.util.concurrent.CountDownLatch(1)
+            val readers = List(4) { Thread { start.await(); WatchBattery.record(context, address, 80, "CASIO DW-H5600") }.apply { start() } }
+            start.countDown()
+            readers.forEach { it.join(10_000) }
+            assertEquals(listOf(80), readings(address))
+        }
     }
 
     /** Readings in the stored history of [address], [hoursAgo] before now. */

@@ -8,6 +8,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,7 +83,7 @@ class AwakeSignsTest {
         signs.button(at(1, 30, 7))
         assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())
         assertEquals(AwakeSigns.BASIS_WATCH_BUTTON, basis(1))
-        assertTrue(lines.toString(), lines.any { it == "Awake: watch button pressed (asleep since ${AwakeSigns.hm(at(1, 10, 7))})" })
+        assertTrue(lines.toString(), lines.any { it == "Awake: PHONE FINDER chosen on the watch (asleep since ${AwakeSigns.hm(at(1, 10, 7))})" })
     }
 
     @Test fun theWakeUpsProofEndsAsleepOnce() {
@@ -174,6 +175,58 @@ class AwakeSignsTest {
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
+    /** Made-up night: read at 01:05, asleep 01:10, the first read after it at 01:20 brings [steps]. */
+    private fun firstRead(steps: Long) {
+        signs.stepsRead(added = null, today = null, atMs = at(1, 5, 7))
+        asleepAt(1, 0)
+        signs.stepsRead(added = steps, today = 4000 + steps, atMs = at(1, 20, 7))
+    }
+
+    /** Made-up night: steps end asleep at 02:52; a heart rate under resting 2 min later is no sleep, only after 20 min without activity. */
+    @Test fun stepsThatEndedAsleepHoldItBackWhateverTheHeartRate() {
+        asleepAt(2, 0)
+        signs.stepsRead(added = 5, today = 4005, atMs = at(2, 20, 7))
+        signs.stepsRead(added = 35, today = 4040, atMs = at(2, 36, 7))
+        signs.stepsRead(added = 30, today = 4070, atMs = at(2, 52, 7))
+        assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())
+        read(at(2, 54, 7), hr = sleepingHr)
+        read(at(3, 11, 7), hr = sleepingHr)
+        assertEquals("not asleep again yet", 2, got.size)
+        assertTrue(lines.toString(), lines.contains("Sleep: asleep held back: active 2 min ago, in the night window asleep needs 20 min without phone use, " +
+            "steps or moving, whatever the heart rate (48 bpm, resting 55)"))
+        read(at(3, 12, 7), hr = sleepingHr)
+        assertEquals(EventKind.SLEEP_STARTED, got.last().first)
+        assertEquals(3, got.size)
+    }
+
+    @Test fun manyStepsInTheFirstReadAroundTheStartEndAsleep() {
+        firstRead(70)
+        assertEquals(listOf(EventKind.SLEEP_STARTED, EventKind.SLEEP_STOPPED), kinds())
+        assertEquals(AwakeSigns.BASIS_WATCH_STEPS, basis(1))
+        assertEquals(at(1, 20, 7), signs.lastActiveMs)
+        assertTrue(lines.toString(), lines.contains("Awake: steps on the watch (70 steps between the reads at 01:05 and 01:20, asleep since 01:10)"))
+    }
+
+    @Test fun aFewStepsInTheFirstReadStayTheBaseline() {
+        firstRead(59)
+        assertEquals("turning over in bed", listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
+    @Test fun manyStepsInTheFirstReadLongAfterTheReadBeforeStayTheBaseline() {
+        // Read 25 min before the start: they may be from well before it.
+        signs.stepsRead(added = null, today = null, atMs = at(0, 45, 7))
+        asleepAt(1, 0)
+        signs.stepsRead(added = 70, today = 4070, atMs = at(1, 20, 7))
+        assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
+    @Test fun inTheMorningTheFirstReadStaysTheBaseline() {
+        signs.stepsRead(added = null, today = null, atMs = at(6, 5, 7))
+        asleepAt(6, 0)
+        signs.stepsRead(added = 70, today = 4070, atMs = at(6, 20, 7))
+        assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
     @Test fun aReadWithNoNewStepsIsTheBaseline() {
         asleepAt(1, 0)
         signs.stepsRead(added = null, today = null, atMs = at(1, 20, 7))
@@ -229,6 +282,32 @@ class AwakeSignsTest {
         lastAt = at(18, 55)
         after.onReading(SleepReading(90, at(18, 55)), sleepingHr)
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+    }
+
+    /** What proves the person up on its own: a new use of the phone, the watch, moving; not the same use going on or ending. */
+    @Test fun onlyANewUseOrTheWatchProvesUp() {
+        signs.phoneUsed(at(10, 20), newUse = true)
+        signs.phoneUsed(at(10, 40))
+        signs.phoneLeft(at(10, 52))
+        signs.proven("answered", at(10, 53))
+        assertEquals(at(10, 53), signs.lastActiveMs)
+        assertEquals(at(10, 20), signs.upActiveMs)
+        signs.moved(at(10, 54))
+        assertEquals(at(10, 54), signs.upActiveMs)
+        signs.button(at(10, 55))
+        assertEquals(at(10, 55), signs.upActiveMs)
+        signs.stepsRead(added = 9, today = 100, atMs = at(10, 56))
+        assertEquals(at(10, 55), signs.upActiveMs)
+        signs.stepsRead(added = 10, today = 110, atMs = at(10, 57))
+        assertEquals(at(10, 57), signs.upActiveMs)
+        assertTrue(AwakeWatch.newUse(using = false, secure = true, pageHolds = false))
+        assertFalse("the same use", AwakeWatch.newUse(using = true, secure = true, pageHolds = false))
+        assertFalse("no lock: any lit screen", AwakeWatch.newUse(using = false, secure = false, pageHolds = false))
+        assertFalse("the wake-up's page", AwakeWatch.newUse(using = false, secure = true, pageHolds = true))
+        // Kept across a restart as activity, not as proof.
+        val again = AwakeSigns(asleepNow = { asleep }, startedMs = { startedAt }, post = post)
+        again.seed(at(10, 57))
+        assertEquals(null, again.upActiveMs)
     }
 
     @Test fun signsWhileAwakeChangeNothing() {
@@ -406,8 +485,11 @@ class AwakeSignsTest {
         read(at(22, 5))
         read(at(22, 15))
         assertTrue(lines.toString(), got.isEmpty() && lines.any { it.contains("(heart rate 98 bpm, resting 65)") })
-        // Over 20 minutes after the read: it says nothing of now.
+        // Over 20 minutes after the read it vetoes no more, but its heart rate over the sleep band still holds the phone
+        // alone back for 30 min.
         read(at(22, 25))
+        assertTrue(lines.toString(), got.isEmpty() && lines.any { it.contains("the watch's read at 22:00 had 98 bpm, over the sleep band") })
+        read(at(22, 31))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
@@ -487,10 +569,18 @@ class AwakeSignsTest {
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
     }
 
-    /** In the night window the resting-level heart rate in the sleep band still starts asleep, from one reading, as before. */
-    @Test fun inTheNightTheRestingHeartRateStillStartsAsleep() {
+    /**
+     * In the night window a heart rate just over resting (74, resting 72) is how a person lying awake looks: one reading
+     * is held back, the second in a row starts asleep. At the resting rate one reading still starts it.
+     */
+    @Test fun inTheNightJustOverRestingNeedsTwoReadings() {
         window = listOf(NightGuard.Span(22 * 60, 9 * 60))
         read(at(23, 30), confidence = 90, hr = restingHr)
+        assertTrue(lines.toString(), got.isEmpty() && lines.any { it.startsWith("Sleep: asleep held back: 1 asleep reading with heart rate 74 bpm") })
+        read(at(23, 36), confidence = 90, hr = restingHr)
+        assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
+        asleep = false; got.clear(); lines.clear(); detector.onActive()
+        read(at(0, 30, day = 7), confidence = 90, hr = HeartRateNow(72, restingBpm = 72, nightBpm = 57))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         assertTrue(lines.toString(), lines.none { it.startsWith("Sleep: asleep held back") })
     }
@@ -512,8 +602,11 @@ class AwakeSignsTest {
         })
         // A heart rate of 85 is never sleeping, whatever the read.
         assertEquals(SleepDetector.Heart.UNSURE, SleepDetector.heart(HeartRateNow(85, restingBpm = 70)))
-        // Past the read's 20 min the Sleep API decides again in the night window, and the line names the heart rate used.
+        // Past the read's 20 min the heart rate counts as sleeping again, but the readings before did not: at the
+        // band's edge one in-band reading is held back, the second in a row starts it, and the line names the heart rate used.
         read(at(22, 45), confidence = 93, hr = edge)
+        assertTrue(lines.toString(), got.isEmpty())
+        read(at(22, 51), confidence = 93, hr = edge)
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         assertTrue(lines.toString(), (got[0].second[io.github.excusemi.pulsesquared.log.EventText.LOG]?.value as String)
             .contains("watch heart rate 80 bpm sleeping (2 slots) (resting 70, at most 80)"))
@@ -547,7 +640,7 @@ class AwakeSignsTest {
      */
     @Test fun insideTheWindowTheHeartRateProofIsNotAsked() {
         window = listOf(NightGuard.Span(22 * 60, 9 * 60))
-        read(at(22, 4), confidence = 93, hr = HeartRateNow(74, restingBpm = 72, nightBpm = 57))
+        read(at(22, 4), confidence = 93, hr = HeartRateNow(72, restingBpm = 72, nightBpm = 57))
         assertEquals(listOf(EventKind.SLEEP_STARTED), kinds())
         asleep = false; got.clear(); detector.onActive()
         read(at(23, 4, 7), confidence = 93)

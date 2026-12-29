@@ -54,9 +54,9 @@ object BuiltinConditions {
      * With that source off the fact is unknown, and an unknown condition never holds a routine back.
      */
     fun phoneSource(key: String): io.github.excusemi.pulsesquared.phoneevents.PhoneSource? = when (key) {
-        B.ASLEEP -> io.github.excusemi.pulsesquared.phoneevents.PhoneSource.SLEEP
+        B.ASLEEP, B.FELL_ASLEEP, B.WOKE_UP -> io.github.excusemi.pulsesquared.phoneevents.PhoneSource.SLEEP
         B.DRIVING -> io.github.excusemi.pulsesquared.phoneevents.PhoneSource.DRIVING
-        B.AT, B.AWAY -> io.github.excusemi.pulsesquared.phoneevents.PhoneSource.HOME
+        B.AT, B.AWAY, B.ARRIVED, B.LEFT -> io.github.excusemi.pulsesquared.phoneevents.PhoneSource.HOME
         B.DND -> io.github.excusemi.pulsesquared.phoneevents.PhoneSource.DND
         else -> null
     }

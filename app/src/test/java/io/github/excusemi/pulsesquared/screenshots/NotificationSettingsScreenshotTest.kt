@@ -61,8 +61,7 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
 
     private val toEnd: () -> Unit = { composeRule.onNodeWithText(str(R.string.alarms_hourly)).performScrollTo(); Unit }
 
-    @Test fun customLight() = snap("notification_settings_custom", false) { Screen(NotificationSoundCodec.CUSTOM) }
-    @Test fun customDark() = snap("notification_settings_custom", true) { Screen(NotificationSoundCodec.CUSTOM) }
+    @Test fun custom() = snapBoth("notification_settings_custom") { Screen(NotificationSoundCodec.CUSTOM) }
     @Test @Config(qualifiers = "+nl") fun customDutch() = snap("notification_settings_custom_nl", false) { Screen(NotificationSoundCodec.CUSTOM) }
     @Test fun customEndLight() = snap("notification_settings_custom_end", false, before = toEnd) { Screen(NotificationSoundCodec.CUSTOM) }
     @Test @Config(qualifiers = "+nl") fun customEndDutch() = snap("notification_settings_custom_end_nl", false, before = toEnd) { Screen(NotificationSoundCodec.CUSTOM) }
@@ -151,8 +150,7 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
         assertEquals(1, resumed)
     }
 
-    @Test fun patternsLight() = snap("buzz_patterns_watch", false) { Patterns() }
-    @Test fun patternsDark() = snap("buzz_patterns_watch", true) { Patterns() }
+    @Test fun patterns() = snapBoth("buzz_patterns_watch") { Patterns() }
     @Test @Config(qualifiers = "+nl") fun patternsDutch() = snap("buzz_patterns_watch_nl", false) { Patterns() }
     @Test fun patternsNoVibration() = snap("buzz_patterns_watch_no_vibration", false) { Patterns(canVibrate = false) }
 

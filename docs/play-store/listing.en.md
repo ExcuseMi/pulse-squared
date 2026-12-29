@@ -49,7 +49,7 @@ No account, no ads, no analytics. Health data stays on your phone. The app conta
 PERMISSIONS
 • Bluetooth and nearby devices: find the watch and stay connected
 • Notification access: show phone notifications on the watch
-• Location: tide where you are and phone GPS during a workout; in the background only for "Home and places", which is off by default, and for the phone's GPS during a workout the watch starts
+• Location: tide where you are and phone GPS during a workout; in the background, when you allow it, for "Home and places" (off by default), the phone's GPS during a workout the watch starts, a waypoint or a message with your location, sunrise and where the watch was last seen
 • Physical activity, calendar, camera: only for the features that need them, each off until you turn it on
 
 The app is still young: things may change between versions. Not a medical device; the values come from the watch and are for general fitness and wellness only.

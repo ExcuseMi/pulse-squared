@@ -32,4 +32,22 @@ class RedialAlarmTest {
         assertNotEquals(RedialAlarm.intent(context, a).data, RedialAlarm.intent(context, b).data)
         RedialAlarm.cancel(context, b)
     }
+
+    @Test fun eachWatchHasItsOwnWakeLockAndLettingItGoTwiceIsHarmless() {
+        val a = "AA:BB:CC:DD:EE:11"
+        val b = "AA:BB:CC:DD:EE:12"
+        RedialAlarm.hold(context, a)
+        val lockA = org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock()
+        RedialAlarm.hold(context, b)
+        val lockB = org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock()
+        assertNotEquals(lockA, lockB)
+        RedialAlarm.hold(context, a.lowercase())
+        RedialAlarm.release(a)
+        assertEquals("one release ends two holds", false, lockA.isHeld)
+        assertEquals("the other watch's try goes on", true, lockB.isHeld)
+        RedialAlarm.release(a)
+        RedialAlarm.release("AA:BB:CC:DD:EE:13")
+        RedialAlarm.release(b)
+        assertEquals(false, lockB.isHeld)
+    }
 }

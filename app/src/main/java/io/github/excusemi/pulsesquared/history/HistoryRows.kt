@@ -125,6 +125,14 @@ object Spo2Times {
     }
 }
 
+/**
+ * Minutes awake from falling asleep to waking up: the time in bed minus the time asleep, every short wake included. The
+ * watch's own number ([longWakes]) counts only wakes of 2 minutes or more; it stands in while the times or the sleep are not
+ * known.
+ */
+fun awakeInNight(inBed: Int?, asleep: Int?, longWakes: Int?): Int? =
+    if (inBed == null || asleep == null) longWakes else maxOf(inBed - asleep, longWakes ?: 0)
+
 /** One night, key = ISO date the night belongs to. [stages] is the timeline as "ISO time,stage" lines, null = none read. */
 @Entity(tableName = "night")
 data class NightRow(
@@ -179,9 +187,20 @@ data class NightRow(
     fun inBedMinutes(zone: java.time.ZoneId = SleepTimeline.zone()): Int? =
         inBedMin ?: bedInstants(zone)?.let { (a, b) -> java.time.Duration.between(a, b).toMinutes().toInt() }
 
-    /** The newest read of a night wins field by field; a gap keeps what an earlier read had. */
+    /** The minutes awake in the night as shown everywhere ([awakeInNight]); [awakeMin] is the watch's own number, of longer wakes only. */
+    fun awakeAllMin(): Int? = awakeInNight(inBedMinutes(), totalMin, awakeMin)
+
+    /** Whether this row and [old] each have their own times and start apart: two records of the watch, not one sent again. */
+    private fun otherRecord(old: NightRow): Boolean =
+        fellAsleep != null && wokeUp != null && old.fellAsleep != null && fellAsleep != old.fellAsleep
+
+    /**
+     * The newest read of a night wins field by field; a gap keeps what an earlier read had (a part sent again, stages and
+     * times that came in two reads). Another record of the same date ([otherRecord]) takes its place whole: a night's
+     * values never come from two records.
+     */
     fun over(old: NightRow?): NightRow {
-        if (old == null) return this
+        if (old == null || otherRecord(old)) return this
         return NightRow(
             date, score ?: old.score, rechargeStatus ?: old.rechargeStatus, rechargeLevel ?: old.rechargeLevel,
             fellAsleep ?: old.fellAsleep, wokeUp ?: old.wokeUp, totalMin ?: old.totalMin, deepMin ?: old.deepMin,

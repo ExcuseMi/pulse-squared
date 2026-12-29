@@ -16,6 +16,8 @@ class BackupInventoryTest {
         // Back-up maken walks AppDataTransfer.EXPORT_PREFS: those files are checked in theExportedPreferenceFilesAreInTheInventory.
         "AppDataFiles.kt:it" to null,
         "AppDataFiles.kt:name" to null,
+        // The first start of a restored app clears secret files that are listed already.
+        "RestoreCleanup.kt:name" to null,
         // PrefsKeyValueStore's own parameter: every place that makes one is scanned.
         "NtfyRunner.kt:name" to null,
         "NtfyRunner.kt:name: String" to null,
@@ -34,6 +36,8 @@ class BackupInventoryTest {
         // CalendarStore's folder parameter: files/calendar.
         "Calendars.kt:cacheDir" to "files/calendar/",
         "WorkoutDownloads.kt:getExternalFilesDir" to "external/",
+        // The name ends with the watch's key.
+        """HealthConnectSink.kt:noBackupFilesDir, "health_connect.${"$"}{watch.key.filter { it.isLetterOrDigit() || it == '-' }}"""" to "no_backup/health_connect.",
     )
 
     /** Files made next to another store's folder (File(x.parentFile, name)). */

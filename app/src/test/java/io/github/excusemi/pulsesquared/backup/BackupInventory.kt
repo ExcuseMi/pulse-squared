@@ -49,6 +49,7 @@ internal object BackupInventory {
         Store("prefs/platform_sensing/", "the areas the platform watches (foss build)"),
         Store("locked-prefs/wake_up_boot/", "the next alarm's copy for a locked phone after a restart"),
 
+        Store("files/transfer.marker", "tells the next phone that a copy came straight from this one"),
         Store("files/routines.json", "the routines"),
         Store("files/plugin_storage/", "the JS plugins' stores, one file per plugin, per watch and shared"),
         Store("files/plugin_ui/", "the blocks JS plugins show", scanned = false),
@@ -67,6 +68,8 @@ internal object BackupInventory {
 
         Store("no_backup/phone_places.json", "Home and the areas"),
         Store("no_backup/install.marker", "the mark that this install is not a restored one"),
+        Store("no_backup/health_connect.", "per watch: the mark that this phone itself wrote the list of what is in its Health Connect"),
+        Store("no_backup/lifelog/", "LifeLog blocks the watch sent that are not in the history yet"),
         Store("no_backup/androidx.work.workdb", "WorkManager's scheduled work (library)", scanned = false),
 
         Store("cache/health-log-share/", "files made for a share sheet"),

@@ -12,6 +12,8 @@ data class RePairCandidate(
     val model: String = "",
     /** What the prompt says of it to tell it apart ([DevicesModel.rePairDetails]); null while it is read. */
     val details: RePairDetails? = null,
+    /** The watch's id in the app's stores: two addresses with one id are one watch, paired again once. */
+    val id: String = "",
 ) {
     val removed: Boolean get() = removedAtMs != null
 }
@@ -109,8 +111,8 @@ object DevicesModel {
         val cards = devices.filter { !OpenOnConnect.sameAddress(it.address, newAddress) && base(it.modelName) == model }
         val cardIds = cards.map { it.watchKey }.filter { it.isNotBlank() }.toSet()
         val gone = removed.filter { base(it.name) == model && it.id !in cardIds && !OpenOnConnect.sameAddress(it.address, newAddress) }
-        return cards.map { RePairCandidate(it.address, it.name, model = it.model) } +
-            gone.map { RePairCandidate(it.address, aliasOf(it.id)?.takeIf { a -> a.isNotBlank() } ?: model, removedAtMs = it.atMs, model = model) }
+        return cards.map { RePairCandidate(it.address, it.name, model = it.model, id = it.watchKey) } +
+            gone.map { RePairCandidate(it.address, aliasOf(it.id)?.takeIf { a -> a.isNotBlank() } ?: model, removedAtMs = it.atMs, model = model, id = it.id) }
     }
 
     /**
@@ -131,30 +133,40 @@ object DevicesModel {
     }
 
     /**
-     * Of several old watches, the one this watch most likely is: the latest history, then the most of it, then the
-     * latest seen. Null with one candidate, before the details are read, or when none stands out (none has history
-     * nor was seen, or two are equal).
+     * [candidates] without the ones connected now ([connected]: addresses): a watch connected under its old address is
+     * another watch than the one just paired.
+     */
+    fun notConnected(candidates: List<RePairCandidate>, connected: Collection<String>): List<RePairCandidate> =
+        candidates.filter { c -> connected.none { OpenOnConnect.sameAddress(it, c.address) } }
+
+    /** Its history ends at least this many days after every other's: only then one old watch is clearly the likely one. */
+    private const val LIKELY_DAYS = 7L
+
+    /**
+     * Of several old watches, the one this watch most likely is: it has history up to at least [LIKELY_DAYS] days after
+     * every other's, or it alone has any. Null when none clearly is, with one candidate, or before the details are read.
      */
     fun recommended(candidates: List<RePairCandidate>): RePairCandidate? {
         if (candidates.size < 2 || candidates.any { it.details == null }) return null
-        val order = compareBy<RePairCandidate>({ it.details?.lastDate.orEmpty() }, { it.details?.entries ?: 0 }, { it.details?.lastSeenMs ?: 0L })
-        val sorted = candidates.sortedWith(order.reversed())
-        val best = sorted[0]
-        val d = best.details ?: return null
-        if (d.entries == 0 && d.lastSeenMs == null) return null
-        return best.takeIf { order.compare(best, sorted[1]) > 0 }
+        fun last(c: RePairCandidate) = c.details?.lastDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        val sorted = candidates.sortedByDescending { last(it) ?: java.time.LocalDate.MIN }
+        val best = last(sorted[0]) ?: return null
+        val next = last(sorted[1]) ?: return sorted[0]
+        return sorted[0].takeIf { !next.plusDays(LIKELY_DAYS).isAfter(best) }
     }
 
     /**
-     * The watch a new pairing joins without asking: the one card of the model a restore brought ([restored]) and this
-     * phone has no link to ([associated]: the addresses linked here). A restored watch was never linked on this phone,
-     * so its old address can never connect: the pairing of its model is that watch. Removed watches of the model do not
-     * count (a backup keeps older ones); with another card of the model the person is asked.
+     * The watch a new pairing joins without asking: the one watch of the model the app knows, when a restore brought it
+     * ([restored]) and this phone has no link to it ([associated]: the addresses linked here). A restored watch was
+     * never linked on this phone, so its old address can never connect: the pairing of its model is that watch. Several
+     * old addresses of it (one id) are one watch, the last one listed its latest. With any other watch of the model, a
+     * card or a removed one with an id of its own, the person is asked.
      */
     fun restoredMatch(candidates: List<RePairCandidate>, associated: List<String>, restored: (String) -> Boolean): RePairCandidate? {
-        val cards = candidates.filter { !it.removed }
-        val one = cards.singleOrNull() ?: return null
-        return one.takeIf { restored(it.address) && associated.none { a -> OpenOnConnect.sameAddress(a, it.address) } }
+        if (candidates.map { it.id.ifBlank { it.address.uppercase() } }.distinct().size != 1) return null
+        return candidates.last().takeIf {
+            candidates.all { c -> !c.removed && restored(c.address) && associated.none { a -> OpenOnConnect.sameAddress(a, c.address) } }
+        }
     }
 
     /** "GBX-H5600" from "CASIO GBX-H5600". */

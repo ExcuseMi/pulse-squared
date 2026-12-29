@@ -35,8 +35,8 @@ class MorningsTest {
         override fun save(w: Wake) { kept = WakeCodec.encode(w) }
     }
 
-    private fun controller(watch: Boolean, snoozes: Int = 1, proof: () -> WakeUpProof = { WakeUpProof.Steps(20) }) =
-        WakeUpController(port, memory, { WakeUpMachine(snoozes, watchFirst = true, watchConnected = watch, newProof = proof) }, { now })
+    private fun controller(watch: Boolean, snoozes: Int = 1, awakeCheck: Boolean = false, proof: () -> WakeUpProof = { WakeUpProof.Steps(20) }) =
+        WakeUpController(port, memory, { WakeUpMachine(snoozes, watchConnected = watch, awakeCheck = awakeCheck, newProof = proof) }, { now })
 
     private fun at(min: Long, sec: Long = 0) { now = alarm + Duration.ofMinutes(min).plusSeconds(sec) }
     private fun whats() = noted.map { it.second.what }
@@ -72,6 +72,32 @@ class MorningsTest {
         at(2 + WakeUpMachine.CHECK.toMinutes()); c.handle(WakeEvent.Tick)
         assertEquals(listOf(MorningWhat.BUZZED, MorningWhat.STOPPED_WATCH, MorningWhat.UP), whats())
         assertEquals(alarm + Duration.ofMinutes(2), noted.last().second.at)
+    }
+
+    /** The question at its time answered, with or without the awake check: not needed, no ring. */
+    @Test fun theQuestionAnsweredIsNotAWatchRing() {
+        for (check in listOf(true, false)) {
+            noted.clear(); memory.kept = null
+            val c = WakeUpController(port, memory, { WakeUpMachine(1, watchConnected = true, awakeCheck = check, atTime = { _, _ -> AtTime.Ask("") }) { WakeUpProof.Steps(20) } }, { now })
+            at(0); c.handle(WakeEvent.Fire(alarm))
+            at(1); c.handle(WakeEvent.Answer)
+            val m = Morning(alarm, noted.map { it.second })
+            assertEquals(listOf(MorningWhat.ASKED_UP, MorningWhat.UP_BEFORE, MorningWhat.UP), whats())
+            assertEquals(null, WakeResults.rangOn(m))
+            assertTrue(WakeResults.notNeeded(m))
+            assertEquals(null, WakeResults.missed(m))
+        }
+    }
+
+    /** Signs in the window note nothing: the alarm rings as set. */
+    @Test fun signsInTheWindowNoteNothing() {
+        val c = controller(watch = true)
+        at(-30); c.handle(WakeEvent.Window(alarm))
+        at(-9); c.handle(WakeEvent.Sign(strong = true, watchButton = true, kind = SignKind.WATCH_BUTTON))
+        at(-8); c.handle(WakeEvent.Sign(strong = true, kind = SignKind.PHONE_STEPS))
+        assertEquals(emptyList<MorningWhat>(), whats())
+        at(0); c.handle(WakeEvent.Tick)
+        assertEquals(listOf(MorningWhat.BUZZED), whats())
     }
 
     @Test fun aRepeatedEventAddsNothing() {

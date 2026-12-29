@@ -82,7 +82,7 @@ class WatchFactsTest {
         val e = WatchFacts.buttonPressed("W")!!
         assertEquals(EventKind.WATCH_BUTTON_PRESSED, e.kind)
         assertEquals(ActorType.WATCH, e.actor.type)
-        assertEquals("Watch button pressed", EventText.line(e))
+        assertEquals("PHONE FINDER chosen on the watch", EventText.line(e))
     }
 
     @Test fun aSettingTheUserChangesInTheAppIsAUserRequestWithReasonUser() = runBlocking {

@@ -62,4 +62,12 @@
     <string name="detail_unit_min">min</string>
     <string name="stats_zone_short">Zone %1$d</string>
     <string name="stats_zone_below_short">Onder zone 1</string>
+    <plurals name="stats_trends_title_to">
+        <item quantity="one">%1$d dag t/m %2$s</item>
+        <item quantity="other">%1$d dagen t/m %2$s</item>
+    </plurals>
+    <plurals name="stats_trends_note_to">
+        <item quantity="one">Gemiddelde per dag, naast de dag ervoor.</item>
+        <item quantity="other">Gemiddelde per dag, naast de %1$d dagen ervoor.</item>
+    </plurals>
 </resources>

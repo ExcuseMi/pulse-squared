@@ -81,8 +81,8 @@ class HaActions(private val channel: () -> HaChannel?, private val log: (String)
             mapOf("type" to "call_service", "domain" to domain, "service" to "turn_on", "target" to mapOf("entity_id" to entity))
 
         fun specs(t: (String) -> String) = listOf(
-            ActionSpec(SCENE, t("action_scene"), t("action_scene_about"), listOf(SourceField(ENTITY, t("action_scene_entity")))),
-            ActionSpec(SCRIPT, t("action_script"), t("action_script_about"), listOf(SourceField(ENTITY, t("action_script_entity")))),
+            ActionSpec(SCENE, t("action_scene"), t("action_scene_about"), listOf(SourceField(ENTITY, t("action_scene_entity")).needed())),
+            ActionSpec(SCRIPT, t("action_script"), t("action_script_about"), listOf(SourceField(ENTITY, t("action_script_entity")).needed())),
         )
     }
 }

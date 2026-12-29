@@ -16,8 +16,7 @@ class ProfileUnitsScreenshotTest : ScreenshotTest() {
     )
     private val ui = CategoryUi(SettingsCatalog.HEALTH, SaverState(shown = values, confirmed = values), TestCaps.of("DW-H5600"), connected = true)
 
-    @Test fun unitsLight() = snap("profile_units", false) { CategoryContent(ui) }
-    @Test fun unitsDark() = snap("profile_units", true) { CategoryContent(ui) }
+    @Test fun units() = snapBoth("profile_units") { CategoryContent(ui) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun unitsDutch() =
         // The monthly running goal's title further down is cut at 360 in Dutch; not a row of this page part.
         snap("profile_units_nl_360", false, allowCut = setOf("Kilometers hardlopen per maand")) { CategoryContent(ui) }

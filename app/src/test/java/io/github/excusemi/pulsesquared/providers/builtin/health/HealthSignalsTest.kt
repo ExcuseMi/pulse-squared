@@ -90,6 +90,14 @@ class HealthSignalsTest {
         assertEquals("taken off (no heart rate since 14:30)", r.decisions.single().why)
     }
 
+    @Test fun aHeartRateTheWatchStoppedByItselfIsNoTakenOff() {
+        // As above, but the watch measures in activities and at night only: the same end at 14:30 is a workout's.
+        val hr = (0..45).map { HrSample(at(13) + it * 120_000L, 90, 75) }
+        val set = io.github.excusemi.pulsesquared.autolight.HrMeasuring("activities", 0, io.github.excusemi.pulsesquared.utils.NightGuard.Span(23 * 60, 8 * 60), utc)
+        val r = HealthSignals.check(snap(hours = stillHours, hr = hr).copy(measuring = set), HealthState())
+        assertEquals(listOf(HealthSignalKind.STILL), kinds(r))
+    }
+
     @Test fun stillNotAtNightAsleepOrWithoutData() {
         val night = at(23, 10)
         val nightHours = listOf(HourSteps(at(21), 0), HourSteps(at(22), 0))
@@ -163,12 +171,12 @@ class HealthSignalsTest {
     @Test fun batteryLowOncePerDischarge() {
         var st = HealthState()
         val fired = mutableListOf<Int>()
-        for ((i, p) in listOf(40, 15, 14, 12, 20, 30, 26, 14).withIndex()) {
+        for ((i, p) in listOf(40, 15, 14, 12, 20, 30, 14, 36, 26, 14).withIndex()) {
             val r = HealthSignals.check(snap(battery = battery(p, now - 100_000L + i)), st)
             if (r.signals.isNotEmpty()) fired += p
             st = r.state
         }
-        // 15 tells, lower ones not, a charge to 30 (more than 10 above 15) re-arms, 14 tells again.
+        // 15 tells, lower ones not, 30 is no charge yet, 36 (more than 20 above 15) re-arms, 14 tells again.
         assertEquals(listOf(15, 14), fired)
         // The same reading looked at again tells nothing.
         val once = HealthSignals.check(snap(battery = battery(10, 1L)), HealthState())
@@ -180,7 +188,18 @@ class HealthSignalsTest {
         val r = HealthSignals.check(snap(battery = battery(19, now, solar = true, low = 20)), HealthState())
         val sig = r.signals.single() as HealthSignal.BatteryLow
         assertTrue(sig.now.solarOnly)
-        assertEquals("19 %, red line 20 %, charged by light", r.decisions.single().why)
+        assertEquals("19 %, line 20 %, charged by light", r.decisions.single().why)
+    }
+
+    @Test fun anH5600TellsAtOneBarOncePerDischarge() {
+        var st = HealthState()
+        val why = mutableListOf<String>()
+        for ((i, p) in listOf(67, 50, 33, 50, 33, 17, 67, 50, 17).withIndex()) {
+            val r = HealthSignals.check(snap(battery = BatteryNow("w1", p, now - 100_000L + i, family = FamilyBattery(listOf("usb", "solar"), 17), steps = true)), st)
+            why += r.decisions.map { it.why }
+            st = r.state
+        }
+        assertEquals(listOf("1 bar (33 %), line 1 bar (33 %)", "Low (17 %), line 1 bar (33 %)"), why)
     }
 
     // The provider facade with a fake data source.

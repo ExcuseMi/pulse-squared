@@ -14,9 +14,11 @@ import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import io.github.excusemi.pulsesquared.plugin.api.WatchId
+import java.io.File
+import java.time.Instant
 import kotlin.reflect.KClass
 
-/** Writes to the phone's Health Connect. */
+/** Writes to the phone's Health Connect; reads back only this app's own heart rate ([OwnRecords]). */
 class HealthConnectSink(private val context: Context) : HealthSink {
 
     override fun status(): SinkStatus = when (HealthConnectClient.getSdkStatus(context)) {
@@ -47,6 +49,14 @@ class HealthConnectSink(private val context: Context) : HealthSink {
         if (clientRecordIds.isEmpty()) return
         HealthConnectClient.getOrCreate(context).deleteRecords(recordClass(type), emptyList(), clientRecordIds)
     }
+
+    private val own = OwnRecords(context)
+    override suspend fun ownHeartRate(from: Instant, to: Instant): List<OwnHeartRate> = own.heartRate(from, to)
+    override suspend fun firstOwnHeartRate(from: Instant, to: Instant): Instant? = own.firstHeartRate(from, to)
+
+    private fun sealFile(watch: WatchId) = File(context.noBackupFilesDir, "health_connect.${watch.key.filter { it.isLetterOrDigit() || it == '-' }}")
+    override fun seal(watch: WatchId): String? = runCatching { sealFile(watch).takeIf { it.isFile }?.readText() }.getOrNull()
+    override fun seal(watch: WatchId, value: String) { runCatching { sealFile(watch).writeText(value) } }
 
     companion object {
         private const val CHUNK = 500

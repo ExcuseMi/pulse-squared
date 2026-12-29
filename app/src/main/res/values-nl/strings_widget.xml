@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">De batterij van je horloge en tot vier waarden die je kiest, zoals herstel, slaap, hartslag, stappen of belasting</string>
+    <!-- Hours asleep on the home screen widget, as short as it reads: one cell is about 57 dp wide. -->
+    <string name="widget_hours_minutes">%1$d u %2$s</string>
+    <!-- Read aloud: the heart rate and its clock time. -->
+    <string name="widget_heart_spoken">%1$d, gemeten om %2$s</string>
+    <!-- Under the heart rate: when it was measured. -->
+    <string name="widget_heart_at">om %1$s</string>
+    <!-- recovery_status_3 on two lines, where one cell is too narrow for it on one. -->
+    <string name="widget_recovery_3_lines">Vermin-\nderd</string>
+    <!-- App settings > Home screen widget: how to add it, what it shows, which watch. -->
+    <string name="homewidget_title">Widget op je startscherm</string>
+    <string name="homewidget_row_sub">Waarden van je horloge op het startscherm van je telefoon</string>
+    <string name="homewidget_add">Zet op je startscherm</string>
+    <!-- The two sizes the launcher offers, in cells: wide × high. -->
+    <string name="homewidget_narrow">Smal, 1 × 2</string>
+    <string name="homewidget_square">Vierkant, 2 × 2</string>
+    <string name="homewidget_how">Zo voeg je hem toe</string>
+    <string name="homewidget_step1">Houd een lege plek op het startscherm ingedrukt.</string>
+    <string name="homewidget_step2">Tik op Widgets en zoek %1$s.</string>
+    <string name="homewidget_step3">Sleep een van de twee formaten naar het startscherm.</string>
+    <string name="homewidget_step4">Houd de widget ingedrukt om de grootte te wijzigen.</string>
+    <string name="homewidget_shows">Wat je ziet</string>
+    <string name="homewidget_values">Bovenaan staat de batterij van het horloge, met de streepjes van het horloge.</string>
+    <string name="homewidget_low">Een heel lage of heel smalle widget laat één waarde weg: %1$s.</string>
+    <string name="homewidget_none">Is er geen waarde, dan staat er --.</string>
+    <string name="homewidget_old">Een grijze hartslag is meer dan een half uur oud.</string>
+    <string name="homewidget_tap">Tik op een waarde om de pagina ervan te openen, op de rest van de widget voor Vandaag.</string>
+    <string name="homewidget_stored">Je ziet wat de app het laatst heeft gelezen. De widget leest het horloge nooit zelf.</string>
+    <string name="homewidget_watch">Welk horloge</string>
+    <string name="homewidget_watch_open">Het horloge dat in de app open is</string>
+    <string name="homewidget_watch_note">Voor elke widget die je hebt geplaatst. Met meer dan één horloge staat ook de naam van het horloge erop.</string>
+    <!-- Under the link to Watch widgets, the watch's own. -->
+    <string name="homewidget_link_watch">De widgets op het horloge zelf</string>
+    <!-- today_small_readiness on two lines, where one cell is too narrow for it on one. -->
+    <string name="widget_readiness_lines">Gereed-\nheid</string>
+    <!-- Read aloud: the sleep score or the readiness. -->
+    <string name="widget_of_100_spoken">%1$d van 100</string>
+    <!-- Read aloud: a strain and the earlier day it is of, "Sunday 8 March". -->
+    <string name="widget_strain_spoken">%1$d, van %2$s</string>
+    <string name="homewidget_old_strain">Een grijze belasting is van een eerdere dag, die erbij staat.</string>
+    <string name="homewidget_notes">Goed om te weten</string>
+    <!-- What it shows: the four places of the widget, by number, and the sheet of what one can show. -->
+    <string name="homewidget_spot">Plek %1$d</string>
+    <string name="homewidget_spots_note">Van boven naar beneden.</string>
+    <string name="homewidget_spots_hint">Een waarde van een andere plek wisselt met deze.</string>
+    <string name="homewidget_nothing">Niets</string>
+    <string name="homewidget_nothing_line">De andere waarden krijgen de ruimte</string>
+    <string name="homewidget_line_recovery">Van vannacht, als de ring en het woord van het horloge</string>
+    <string name="homewidget_line_sleep">Hoe lang je vannacht sliep</string>
+    <string name="homewidget_line_score">De score van het horloge voor vannacht, tot 100</string>
+    <string name="homewidget_line_heart">De laatste van vandaag, met de tijd</string>
+    <string name="homewidget_line_steps">De stappen van vandaag tot nu toe</string>
+    <string name="homewidget_line_strain">De belasting van de laatste 7 dagen volgens het horloge. Alleen trainingen met hartslag tellen mee.</string>
+    <string name="homewidget_line_readiness">De eigen score van de app voor vanochtend, tot 100</string>
+    <string name="homewidget_readiness_off">Gereedheid toont -- zolang Ochtendgereedheid uit staat. Zet het aan op het tabblad Horloge.</string>
+    <string name="homewidget_reset">Terug naar de standaardkeuze</string>
+    <!-- The placed widgets, by their form; the number where two are alike. -->
+    <string name="homewidget_placed">Op je startscherm</string>
+    <string name="homewidget_placed_note">Tik op een widget om te kiezen wat hij toont.</string>
+    <string name="homewidget_form_narrow">Smalle widget</string>
+    <string name="homewidget_form_square">Vierkante widget</string>
+    <string name="homewidget_form_wide">Brede widget</string>
+    <string name="homewidget_form_number">%1$s %2$d</string>
+    <string name="homewidget_spots_note_cards">Van links naar rechts, dan de volgende rij.</string>
+    <string name="homewidget_line_hrv">Hartslagvariabiliteit van vannacht, in milliseconden</string>
+    <string name="homewidget_line_resting">Van vandaag, zoals het horloge hem mat</string>
+    <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
+    <string name="homewidget_placed_note_hold">Tik op een widget om te kiezen wat hij toont, of houd hem op het startscherm ingedrukt en open zijn instellingen.</string>
+</resources>

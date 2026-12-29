@@ -22,18 +22,17 @@ class DriverRowsTest {
     }
 
     private val light = listOf("auto_light", "light_duration")
-    private val gmwTime = listOf("classic_date_format", "weekday_language", "classic_time_adjustment", "classic_adjustment_minutes", "phone_adjustment_notify")
+    private val gmwTime = listOf("classic_date_format", "classic_time_adjustment", "classic_adjustment_minutes", "phone_adjustment_notify")
     private val gmw = mapOf(
         "watch" to light + gmwTime + "classic_power_saving",
         "notifications" to listOf("classic_button_tone", "hourly_signal"),
     )
 
-    private val h5600Watch = listOf("auto_light", "light_duration", "weekday_language")
+    private val h5600Watch = listOf("auto_light", "light_duration", "phone_hr_sensor", "wear_detection", "wrist_side")
     private val h5600 = mapOf(
-        // "Sunrise and sunset here" is no catalog card row: Watch settings shows it under Time and button.
         "watch" to h5600Watch,
-        "health" to listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex", "energy_unit", "wrist_side", "wear_detection", "max_heart_rate",
-            "resting_heart_rate", "vo2max", "training_background", "phone_hr_sensor", "step_goal", "step_reminder",
+        "health" to listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex", "energy_unit", "max_heart_rate",
+            "resting_heart_rate", "vo2max", "training_background", "step_goal", "step_reminder",
             "monthly_run_km", "monthly_run_hours", "breathing_minutes"),
         "activity" to listOf("activity_running", "activity_walking", "activity_gym_workout", "activity_interval_timer"),
         "faces" to listOf("watch_face", "custom_slot"),
@@ -56,8 +55,7 @@ class DriverRowsTest {
     @Test fun theStandardFamilyShowsWhatEachModelHas() {
         // GA and the like: no auto light.
         assertEquals(gmw + ("watch" to gmw.getValue("watch") - "auto_light"), rows("GA-B2100"))
-        // GPR: no weekday language.
-        assertEquals(gmw + ("watch" to gmw.getValue("watch") - "weekday_language"), rows("GPR-B1000"))
+        assertEquals(gmw, rows("GPR-B1000"))
     }
 
     @Test fun theEcbModelsHaveDoNotDisturbAndNoPowerSaving() {
@@ -80,8 +78,8 @@ class DriverRowsTest {
 
     @Test fun theH5600FamilyIsAsBefore() {
         for (m in listOf("DW-H5600", "GM-H5600")) assertEquals(m, h5600, rows(m))
-        // The GBX-H5600 ignores the weekday language, answers without the beep style and takes its sunrise place from the tide port.
-        assertEquals(h5600 + ("watch" to h5600Watch - "weekday_language") + ("notifications" to h5600.getValue("notifications") - "notification_pattern"), rows("GBX-H5600"))
+        // The GBX-H5600 answers without the beep style.
+        assertEquals(h5600 + ("notifications" to h5600.getValue("notifications") - "notification_pattern"), rows("GBX-H5600"))
     }
 
     @Test fun aWatchWithoutADriverKeepsTheModelTablesRows() {

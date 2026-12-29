@@ -103,35 +103,30 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
     private val search = @Composable { ConditionPicker(pickerUi(), Rule(emptyList()), initialQuery = str(R.string.when_e_rain).substringBefore(' ').lowercase()) }
 
 
-    @Test fun pageLight() = snap("when_v2_source_page", false, content = card { three() })
-    @Test fun pageDark() = snap("when_v2_source_page", true, content = card { three() })
+    @Test fun page() = snapBoth("when_v2_source_page", content = card { three() })
     @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("when_v2_source_page_nl", false, content = card { three() })
-    @Test fun noneLight() = snap("when_v2_editor_none", false, content = editor { none })
-    @Test fun noneDark() = snap("when_v2_editor_none", true, content = editor { none })
+    @Test fun noneLightAndDark() = snapBoth("when_v2_editor_none", content = editor { none })
     @Test @Config(qualifiers = "+nl") fun noneDutch() = snap("when_v2_editor_none_nl", false, content = editor { none })
-    @Test fun oneLight() = snap("when_v2_editor_one", false, content = editor { one })
-    @Test fun oneDark() = snap("when_v2_editor_one", true, content = editor { one })
+    @Test fun oneLightAndDark() = snapBoth("when_v2_editor_one", content = editor { one })
     @Test @Config(qualifiers = "+nl") fun oneDutch() = snap("when_v2_editor_one_nl", false, content = editor { one })
-    @Test fun threeLight() = snap("when_v2_editor_three", false, content = editor { three() })
-    @Test fun threeDark() = snap("when_v2_editor_three", true, content = editor { three() })
+    @Test fun threeLightAndDark() = snapBoth("when_v2_editor_three", content = editor { three() })
     @Test @Config(qualifiers = "+nl") fun threeDutch() = snap("when_v2_editor_three_nl", false, content = editor { three() })
-    @Test fun sheetLight() = snap("when_v2_sheet", false, content = sheet)
-    @Test fun sheetDark() = snap("when_v2_sheet", true, content = sheet)
+    @Test fun sheetLightAndDark() = snapBoth("when_v2_sheet", content = sheet)
     @Test @Config(qualifiers = "+nl") fun sheetDutch() = snap("when_v2_sheet_nl", false, content = sheet)
     @Test fun hrSheetLight() = snap("when_v2_sheet_hr", false, content = hrSheet)
     @Test @Config(qualifiers = "+nl") fun hrSheetDutch() = snap("when_v2_sheet_hr_nl", false, content = hrSheet)
-    @Test fun pickerLight() = snap("when_v2_picker", false, content = picker)
-    @Test fun pickerDark() = snap("when_v2_picker", true, content = picker)
+    @Test fun pickerLightAndDark() = snapBoth("when_v2_picker", content = picker)
     @Test @Config(qualifiers = "+nl") fun pickerDutch() = snap("when_v2_picker_nl", false, content = picker)
-    @Test fun searchLight() = snap("when_v2_search", false, content = search)
-    @Test fun searchDark() = snap("when_v2_search", true, content = search)
+    @Test fun searchLightAndDark() = snapBoth("when_v2_search", content = search)
     @Test @Config(qualifiers = "+nl") fun searchDutch() = snap("when_v2_search_nl", false, content = search)
+
+    private val locale get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.configuration.locales[0]
 
     @Test fun thePageShowsOneRowAndNoLine() {
         composeRule.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WhenContent(three()) } }
         composeRule.onNodeWithTag(SUMMARY_TAG).assertExists()
         composeRule.onNodeWithTag(ROW_TAG + 0).assertDoesNotExist()
-        composeRule.onNodeWithText(str(R.string.rules_only_when, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_more, str(R.string.when_c_at_home) + ", " + str(R.string.when_c_not_asleep), 1)))).assertExists()
+        composeRule.onNodeWithText(str(R.string.rules_only_when, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_more, str(R.string.when_c_at_home) + ", " + str(R.string.when_c_not_asleep), 1), locale))).assertExists()
         // How it is now shows on the Otherwise row; the line of why is the editor's.
         composeRule.onNodeWithTag(OTHERWISE_TAG).assertExists()
         composeRule.onNodeWithTag(STATUS_TAG).assertDoesNotExist()
@@ -149,9 +144,9 @@ class WhenEditorScreenshotTest : ScreenshotTest() {
         composeRule.setContent { Column(Modifier.verticalScroll(rememberScrollState())) { WhenEditor(three()) } }
         composeRule.onNodeWithText(str(R.string.when_s_home)).assertExists()
         // Joined by "and".
-        composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_s_not_asleep)))).assertExists()
+        composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(str(R.string.when_s_not_asleep), locale))).assertExists()
         composeRule.onNodeWithText(str(R.string.when_and, io.github.excusemi.pulsesquared.conditions.lowerFirst(
-            str(R.string.when_s_not_fact, str(R.string.when_f_rain, str(R.string.when_v_minutes, 30)).replaceFirstChar { it.lowercase() })))).assertExists()
+            str(R.string.when_s_not_fact, str(R.string.when_f_rain, str(R.string.when_v_minutes, 30)).let { io.github.excusemi.pulsesquared.conditions.lowerFirst(it, locale) }), locale))).assertExists()
         composeRule.onNodeWithText(str(R.string.when_now_line, str(R.string.when_now_why, str(R.string.when_w_off), str(R.string.when_c_not_at_home)))).assertExists()
         composeRule.onNodeWithTag(EDITOR_TAG).assertExists()
     }

@@ -6,6 +6,7 @@
     <string name="rp_g_health">Health</string>
     <string name="rp_g_places">Home and away</string>
     <string name="rp_g_phone">Phone notifications</string>
+    <string name="rp_g_first">Phone and watch</string>
     <string name="rp_g_messages">Messages</string>
     <string name="rp_g_watch">Watch</string>
     <string name="rp_g_sleep">Sleep</string>
@@ -14,7 +15,7 @@
     <string name="rp_when">When %1$s</string>
     <string name="rp_next">Next: %1$s</string>
     <string name="rp_broken">Doesn\'t work</string>
-    <string name="rp_unfinished">Not finished: a value to pick</string>
+    <string name="rp_unfinished">Not finished: something is missing</string>
     <string name="rp_group_broken">%1$s, %2$d not working</string>
     <string name="rp_search">Search routines</string>
     <!-- Link next to a closed group's name: opens the group -->
@@ -28,7 +29,13 @@
     <string name="rp_ideas_sub">Ready-made routines</string>
     <string name="rp_sent">Sent to the watch</string>
     <string name="rp_sent_sub">Which routine sent what, and why</string>
-    <string name="rp_none">No routines yet. Start from an idea or make your own.</string>
+    <string name="rp_explain_title">What is a routine?</string>
+    <string name="rp_explain_text">When something happens, and only if your conditions are true, it does what you chose.</string>
+    <string name="rp_explain_example">For example: when Signal gives a notification, and you are not asleep, show it on the watch.</string>
+    <string name="rp_explain_when">what starts it</string>
+    <string name="rp_explain_if">when it may run, optional</string>
+    <string name="rp_explain_then">what it does</string>
+    <string name="rp_explain_start">Turn on an idea below, or make your own.</string>
     <string name="rp_settings_kind">Watch settings kept a certain way</string>
     <string name="rp_wake_sub">Wakes you with the watch</string>
 
@@ -65,7 +72,8 @@
     <string name="rp_delete_body">It stops and is gone.</string>
     <string name="rp_recent_none">Nothing yet</string>
     <string name="rp_pick">pick</string>
-    <string name="rp_source_off_sub">Until it is on, the routine goes ahead as if this holds</string>
+    <string name="rp_source_off_sub">Until it does, the routine goes ahead as if this holds</string>
+    <string name="rp_source_follow">Follow</string>
     <string name="rp_gone_ref">No longer found</string>
     <string name="rp_values">Insert a value</string>
     <string name="rp_unknown_value">Not a value of this moment: %1$s</string>
@@ -79,7 +87,7 @@
     <string name="rp_days_weekdays">on weekdays</string>
     <string name="rp_days_weekend">at the weekend</string>
     <string name="rp_days_on">on %1$s</string>
-    <string name="rp_days_n_every">any day of the week</string>
+    <string name="rp_days_n_every">any day</string>
     <string name="rp_days_n_weekdays">Monday to Friday</string>
     <string name="rp_days_n_weekend">the weekend</string>
     <string name="rp_or">%1$s or %2$s</string>
@@ -92,8 +100,8 @@
     <string name="rp_p_provider_missing">It needs a plugin that is not installed</string>
     <string name="rp_missing_call">%1$s: %2$s</string>
     <string name="rp_p_spec_gone">Its plugin no longer has this part</string>
-    <string name="rp_p_param_missing">Pick %1$s</string>
-    <string name="rp_p_param_bad">%1$s is not right: pick again</string>
+    <string name="rp_p_param_missing">Missing: %1$s</string>
+    <string name="rp_p_param_bad">Not right: %1$s</string>
     <string name="rp_p_step_shape">This step does not go with what starts the routine</string>
     <string name="rp_p_no_steps">It has no step yet</string>
     <string name="rp_change_trigger">Choose another start</string>
@@ -101,24 +109,35 @@
     <string name="rp_fix_edit">Edit</string>
     <string name="rp_add_place">Add a new place</string>
     <string name="rp_add_calendar">Add a calendar</string>
-    <string name="rp_no_calendars">No calendars yet</string>
-    <string name="rp_no_places">No places yet</string>
-    <string name="rp_add_new">Add a new one</string>
-    <string name="rp_fix_pick">Pick</string>
+    <string name="rp_no_calendars">No calendars yet.</string>
+    <string name="rp_no_places">No places yet.</string>
+    <string name="rp_no_topics">No topics yet.</string>
+    <string name="rp_no_accounts">No email accounts yet.</string>
+    <string name="rp_none_how">Tap \"%1$s\" first.</string>
+    <string name="rp_none_yet">Nothing to pick yet.</string>
+    <string name="rp_fix_pick">Choose</string>
+    <string name="rp_fix_enter">Enter</string>
     <string name="rp_fix_turn_on">Turn on</string>
     <string name="rp_fix_plugins">Plugins</string>
     <string name="rp_broken_note">Doesn\'t work. Fix it here; once fixed it works again if it is on.</string>
-    <string name="rp_unfinished_note">To finish it, pick what is marked below.</string>
+    <string name="rp_unfinished_note">Not finished yet</string>
     <string name="rp_access_note">Android gives this app no notification access, so this routine gets no notifications.</string>
     <string name="rp_access_row">Blocked: notification access is off</string>
     <string name="rp_access_ask_title">Allow notification access</string>
     <string name="rp_access_ask_text">This routine starts on phone notifications. Android shows them to this app only with notification access, which you turn on in Android settings.</string>
     <string name="rp_access_not_now">Not now</string>
+    <string name="rp_calls_row">Allow phone calls</string>
+    <string name="rp_calls_row_sub">So each call reaches the watch, with the name in your contacts</string>
+    <string name="rp_calls_blocked">Blocked: Android does not tell this app about calls</string>
+    <string name="rp_calls_own_start">Calls have their own start: %1$s</string>
+    <string name="rp_calls_ask_title">Show phone calls on the watch</string>
+    <string name="rp_calls_ask_text">Android then tells this app when the phone rings, the number, and the name in your contacts. They stay on the phone and the watch.</string>
+    <string name="call_unknown">Unknown caller</string>
     <string name="rp_degraded_note">Partly works: it runs for the rest.</string>
 
     <string name="rp_r_fired">Ran</string>
     <string name="rp_r_held">Waiting until %1$s</string>
-    <string name="rp_r_skipped">Skipped: it was not true that %1$s</string>
+    <string name="rp_r_skipped">Skipped: %1$s</string>
     <string name="rp_r_expired">Expired while waiting</string>
     <string name="rp_r_missed">Missed: the phone could not run it in time</string>
     <string name="rp_r_broken">Did not work</string>
@@ -156,6 +175,7 @@
     <string name="rp_sent_none">Nothing sent yet</string>
     <string name="rp_sent_by">%1$s, by %2$s</string>
     <string name="rp_sent_queued">waiting for the watch</string>
+    <string name="rp_sent_not">not sent</string>
 
     <string name="rp_ideas_title">Ideas for routines</string>
     <string name="rp_ideas_for">What %1$s can do for you</string>
@@ -171,14 +191,17 @@
 
     <string name="rt_sg_calendar">Calendar reminder</string>
     <string name="rt_sg_calendar_about">A message on the watch 10 min before an event starts</string>
+    <string name="rt_sg_find_phone_about">PHONE FINDER on the watch rings the phone</string>
     <string name="rt_sg_calendar_title" translatable="false">{title}</string>
     <string name="rt_sg_calendar_text" translatable="false">{time}, {location}</string>
     <string name="rt_sg_phone">Phone notifications on the watch</string>
     <string name="rt_sg_phone_about">Pass on the notifications of the apps you pick, not while you sleep</string>
+    <string name="rt_sg_calls">Phone calls on the watch</string>
+    <string name="rt_sg_calls_about">See who calls while the phone rings, not while you sleep</string>
     <string name="rt_sg_battery">Watch battery low</string>
-    <string name="rt_sg_battery_about">A message when the watch battery runs low</string>
+    <string name="rt_sg_battery_about">A message at 1 bar: at Low the watch disconnects from the phone</string>
     <string name="rt_sg_battery_title">Watch battery low</string>
-    <string name="rt_sg_battery_text">Charge it soon</string>
+    <string name="rt_sg_battery_text">Charge it: at Low it disconnects</string>
     <string name="rt_sg_ntfy">ntfy messages</string>
     <string name="rt_sg_ntfy_about">Messages of the topics you pick, not while you sleep</string>
     <string name="rt_sg_ntfy_urgent">Urgent ntfy messages</string>
@@ -200,8 +223,29 @@
     <string name="rp_mark_problem">Needs a fix</string>
     <string name="rp_otherwise_wait_moment">Do it later, once all are met (until the moment has passed)</string>
     <string name="rp_otherwise_wait_mirror">Do it later, once all are met (while the notification is there)</string>
+    <string name="rp_otherwise_wait_call">Do it later, once all are met (while the phone rings)</string>
     <string name="rp_pick_every_day">Every day</string>
     <string name="rp_pick_weekdays">Weekdays</string>
     <string name="rp_pick_weekend">Weekend</string>
     <string name="rp_otherwise_wait_plugin">Do it later, once all are met (while it still applies)</string>
+    <string name="rp_r_skipped_plain">Skipped: a condition was not met</string>
+    <string name="rp_r_cut_off">The app was stopped while the routine ran</string>
+    <string name="rp_s_cut_off">Not known whether it was done</string>
+    <string name="rp_r_failed_why">A step failed: %1$s</string>
+    <string name="rp_s_failed_why">Failed: %1$s</string>
+    <string name="rp_start_off_sub">Until it does, this routine does not start</string>
+    <string name="rp_start_not_in_build">%1$s is not in this version, so this routine does not start</string>
+    <string name="rp_allow_camera">Allow the camera</string>
+    <string name="rp_allow_camera_sub">Without it this step takes no photo</string>
+    <string name="rp_allow_notifications">Allow notifications</string>
+    <string name="rp_allow_notifications_sub">Without it this step shows nothing</string>
+    <string name="rp_allow_tasker">Allow Tasker tasks</string>
+    <string name="rp_allow_tasker_sub">Without it this step does not run the task</string>
+    <string name="rp_allow_location">Allow the location</string>
+    <string name="rp_allow_location_sub">Without it this step saves no waypoint</string>
+    <string name="rp_allow_location_open">Now allowed only while the app is open. From the watch it may save none, until you choose Allow all the time</string>
+    <string name="rp_open_plugin">Open %1$s</string>
+    <string name="rp_none_yet_plugin">Nothing to pick yet. Set it up in %1$s first.</string>
+    <string name="rp_a_place">a place</string>
+    <string name="rp_no_places_tap">No places yet. Tap to add one.</string>
 </resources>

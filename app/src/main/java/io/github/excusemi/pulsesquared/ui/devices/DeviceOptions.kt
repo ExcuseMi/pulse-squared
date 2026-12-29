@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import io.github.excusemi.pulsesquared.R
@@ -132,7 +134,8 @@ fun RenameDialog(current: String, onDone: (String?) -> Unit) {
  * After a pairing: an older card of the same model, or a removed watch of it, may be this watch under its old address.
  * One: "Same watch as X?"; several: the person picks which, or none. Dismissed: a watch of its own. Each old watch
  * shows what tells it apart ([RePairDetails]: its history, when it was last connected, its battery, from a backup);
- * of several, the most likely one first and marked ([DevicesModel.recommended]).
+ * of several, the clearly likely one first and marked ([DevicesModel.recommended]). A tap there only picks: joining two
+ * watches takes the button too.
  */
 @Composable
 fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) -> Unit, onKeepBoth: () -> Unit) {
@@ -156,6 +159,8 @@ fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) ->
     }
     val likely = DevicesModel.recommended(candidates)
     val shown = listOfNotNull(likely) + candidates.filter { it != likely }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val pick = candidates.firstOrNull { it.address == picked }
     AlertDialog(
         onDismissRequest = onKeepBoth,
         // A tap beside it is no answer (it would split one watch's history over two ids); Back still keeps both.
@@ -165,7 +170,9 @@ fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) ->
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.device_repair_which_text))
                 shown.forEach { c ->
-                    io.github.excusemi.pulsesquared.ui.design.SwCard(Modifier.fillMaxWidth().testTag(REPAIR_CANDIDATE_TAG), onClick = { onSame(c) }, padding = 12.dp) {
+                    io.github.excusemi.pulsesquared.ui.design.SwCard(Modifier.fillMaxWidth().testTag(REPAIR_CANDIDATE_TAG).semantics { selected = c == pick }, onClick = { picked = c.address }, padding = 12.dp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        androidx.compose.material3.RadioButton(selected = c == pick, onClick = null)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (c == likely) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag(REPAIR_LIKELY_TAG)) {
                                 // Colour on the mark only, the words in ink.
@@ -176,11 +183,13 @@ fun RePairDialog(candidates: List<RePairCandidate>, onSame: (RePairCandidate) ->
                             }
                             RePairFacts(c)
                         }
+                        }
                     }
                 }
             }
         },
-        confirmButton = { SwTextButton(stringResource(R.string.device_new_watch), onKeepBoth) },
+        confirmButton = { SwTextButton(stringResource(R.string.device_same_watch), { pick?.let(onSame) }, enabled = pick != null) },
+        dismissButton = { SwTextButton(stringResource(R.string.device_new_watch), onKeepBoth) },
     )
 }
 

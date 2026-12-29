@@ -1,7 +1,7 @@
 package io.github.excusemi.pulsesquared.waypoints
 
 import io.github.excusemi.pulsesquared.phoneevents.Place
-import io.github.excusemi.pulsesquared.watch.PhoneFix
+import io.github.excusemi.pulsesquared.services.PhoneFix
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
@@ -46,22 +46,22 @@ class WaypointsTest {
     @Test fun withoutPermissionNothingIsAskedOrSavedAndTheWatchHearsTheFailure() = runTest(timeout = 10.seconds) {
         val store = WaypointStore(Memory())
         val run = Run()
-        assertEquals(WaypointResult.NotSaved("no location permission"), saver(store, run, granted = false).save())
+        assertEquals(WaypointResult.NotSaved("the app may not use the location"), saver(store, run, granted = false).save())
         assertEquals(0, run.located)
         assertEquals(emptyList<Waypoint>(), store.all())
         assertEquals(listOf(false), run.buzzes)
-        assertEquals(listOf("Waypoint not saved: no location permission"), run.lines)
+        assertEquals(listOf("Waypoint not saved: the app may not use the location"), run.lines)
     }
 
     @Test fun noPositionIsAFailure() = runTest(timeout = 10.seconds) {
         val store = WaypointStore(Memory())
         val run = Run()
-        assertEquals(WaypointResult.NotSaved("no position"), saver(store, run, fix = { null }).save())
+        assertEquals(WaypointResult.NotSaved("the position is not known"), saver(store, run, fix = { null }).save())
         assertEquals(listOf(false), run.buzzes)
-        assertEquals(listOf("Waypoint not saved: no position"), run.lines)
+        assertEquals(listOf("Waypoint not saved: the position is not known"), run.lines)
         // A lookup that fails or never answers is the same: the wait ends.
-        assertEquals(WaypointResult.NotSaved("no position"), saver(store, Run(), fix = { error("no provider") }).save())
-        assertEquals(WaypointResult.NotSaved("no position"), saver(store, Run(), fix = { awaitCancellation() }).save())
+        assertEquals(WaypointResult.NotSaved("the position is not known"), saver(store, Run(), fix = { error("no provider") }).save())
+        assertEquals(WaypointResult.NotSaved("the position is not known"), saver(store, Run(), fix = { awaitCancellation() }).save())
         assertEquals(emptyList<Waypoint>(), store.all())
     }
 

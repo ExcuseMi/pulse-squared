@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Switch to stable" in Settings > About (StableSwitch, the testing build only). -->
+<resources>
+    <string name="stable_row">Switch to stable</string>
+    <string name="stable_row_sub">Leave the testing build; your data stays</string>
+    <string name="stable_looking">Looking for the newest stable release...</string>
+    <string name="stable_offer_title">Switch to stable %1$s?</string>
+    <string name="stable_offer_keeps">It is installed over this testing build. Your data, settings and watch pairing stay.</string>
+    <string name="stable_offer_after">From then on updates come from the stable releases. Log sharing and remote help are not in stable.</string>
+    <string name="stable_offer_mobile">You are not on Wi-Fi, or this network is metered: the download uses that data.</string>
+    <string name="stable_offer_confirm">The app closes for the install. Android may ask you to confirm it.</string>
+    <string name="stable_take">Download and install</string>
+    <string name="stable_downloading">Downloading stable %1$s: %2$d%%</string>
+    <string name="stable_older">The newest stable (%1$s) is older than this testing build. You can switch when %2$s or newer is out.</string>
+    <string name="stable_none">No stable release found: GitHub did not answer, or has none to install. Try again later.</string>
+    <string name="stable_busy">Another install is running. Try again when it is done.</string>
+    <string name="stable_installing">Installing stable %1$s. The app closes when it is done; open it again after that.</string>
+    <string name="stable_failed_network">The download failed. Nothing was installed. Try again later.</string>
+    <string name="stable_failed_wifi">The phone left Wi-Fi, so the download stopped. Nothing was installed.</string>
+    <string name="stable_failed_checksum">The download is not the file the release describes, so it was deleted. Nothing was installed.</string>
+    <string name="stable_failed_key">The download is not this app, or is signed with another key, so it was deleted. Nothing was installed.</string>
+</resources>

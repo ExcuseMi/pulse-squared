@@ -38,7 +38,7 @@
     <string name="detail_control_notifications">meldingen tonen op het horloge</string>
     <string name="detail_control_watch_settings">horloge-instellingen wijzigen</string>
     <string name="detail_control_watch_face">de wijzerplaat wijzigen</string>
-    <string name="detail_control_button">werken bij een druk op de horlogeknop</string>
+    <string name="detail_control_button">werken als je PHONE FINDER kiest op het horloge</string>
     <string name="detail_control_user_plugins">je eigen scripts uitvoeren en voor ze schrijven</string>
     <string name="detail_control_food">opschrijven wat je at</string>
 </resources>

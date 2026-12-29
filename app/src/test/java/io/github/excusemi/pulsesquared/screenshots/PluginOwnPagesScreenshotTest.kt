@@ -107,18 +107,13 @@ class PluginOwnPagesScreenshotTest : ScreenshotTest() {
     private val trmnl by lazy { attached(TrmnlPlugin()) }
     private val toDashboards = { composeRule.onNodeWithText(HA_DASHBOARD_WATCH).performScrollTo(); Unit }
 
-    @Test fun haLight() = snap("plugin_page_ha", false, content = page(ha, "On, connected"))
-    @Test fun haDark() = snap("plugin_page_ha", true, content = page(ha, "On, connected"))
-    @Test fun haDashboardsLight() = snap("plugin_page_ha_dashboards", false, before = toDashboards, content = page(ha, "On, connected"))
-    @Test fun haDashboardsDark() = snap("plugin_page_ha_dashboards", true, before = toDashboards, content = page(ha, "On, connected"))
-    @Test fun haFactsLight() = snap("plugin_page_ha_facts", false, before = toFacts, content = page(ha, "On, connected"))
-    @Test fun haFactsDark() = snap("plugin_page_ha_facts", true, before = toFacts, content = page(ha, "On, connected"))
+    @Test fun haLightAndDark() = snapBoth("plugin_page_ha", content = page(ha, "On, connected"))
+    @Test fun haDashboards() = snapBoth("plugin_page_ha_dashboards", before = toDashboards, content = page(ha, "On, connected"))
+    @Test fun haFacts() = snapBoth("plugin_page_ha_facts", before = toFacts, content = page(ha, "On, connected"))
     @Test @Config(qualifiers = "+nl") fun haFactsDutch() = snap("plugin_page_ha_facts_nl", false, before = toFactsNl, content = page(ha, "On, connected"))
-    @Test fun trmnlLight() = snap("plugin_page_trmnl", false, content = page(trmnl, "On"))
-    @Test fun trmnlDark() = snap("plugin_page_trmnl", true, content = page(trmnl, "On"))
+    @Test fun trmnlLightAndDark() = snapBoth("plugin_page_trmnl", content = page(trmnl, "On"))
     @Test @Config(qualifiers = "+nl") fun haDutch() = snap("plugin_page_ha_nl", false, content = page(ha, "On, connected"))
-    @Test @Config(qualifiers = "+nl") fun trmnlDutch() = snap("plugin_page_trmnl_nl", false, content = page(trmnl, "On"))
-    @Test @Config(qualifiers = "+nl") fun trmnlDutchDark() = snap("plugin_page_trmnl_nl", true, content = page(trmnl, "On"))
+    @Test @Config(qualifiers = "+nl") fun trmnlDutch() = snapBoth("plugin_page_trmnl_nl", content = page(trmnl, "On"))
 
     /** The app's On switch is TRMNL's only switch: on means it sends (no "Send to TRMNL" of its own). */
     @Test fun trmnlShowsOneSwitch() {

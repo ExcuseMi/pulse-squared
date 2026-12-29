@@ -10,14 +10,14 @@
  <string name="time_ntp_server_none">Keiner</string>
  <string name="time_ntp_server_note">Optional. Wird zusammen mit den üblichen Servern abgefragt; die schnellste Antwort zählt.</string>
  <string name="time_ntp_server_bad">Kein gültiger Servername</string>
- <string name="time_reference_title">Die Uhr soll auslesen:</string>
+ <string name="time_reference_title">Die Uhr sollte anzeigen</string>
  <string name="time_reference_internet">Internetzeit</string>
  <string name="time_reference_phone_behind">Telefonuhr %1$s ms nach</string>
  <string name="time_reference_phone_ahead">Telefonuhr %1$s ms vor</string>
  <string name="time_reference_phone_exact">Telefonuhr geht genau</string>
  <string name="time_reference_phone">Uhr des Telefons</string>
  <string name="time_reference_phone_fallback">Uhr des Telefons (Internetzeit momentan nicht verfügbar)</string>
- <string name="time_detail_internet">Roundtrip %1$s ms, %2$s</string>
+ <string name="time_detail_internet">Laufzeit %1$s ms, %2$s</string>
  <string name="time_detail_last">Zuletzt eingestellt: %1$s ms Abweichung von der Telefonuhr</string>
  <string name="time_source_section">Zeitquelle</string>
  <string name="time_accuracy_section">Zuletzt eingestellt</string>

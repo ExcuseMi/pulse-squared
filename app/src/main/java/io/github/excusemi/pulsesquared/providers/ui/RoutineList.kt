@@ -35,7 +35,9 @@ class RoutineListLinks(
  * keeps now ([now] null: it keeps nothing, being off, not worn or another routine's setting).
  */
 data class WhileRow(val routine: io.github.excusemi.pulsesquared.routines.WhileRoutine, val met: Boolean = false,
-    val now: io.github.excusemi.pulsesquared.conditions.Pick<Map<String, String>>? = null)
+    val now: io.github.excusemi.pulsesquared.conditions.Pick<Map<String, String>>? = null,
+    /** Off, and it can't be turned on: a setting of it and the name of the routine that keeps that one. */
+    val clash: Pair<String, String>? = null)
 
 /** The While routines of the watch shown, and the places so their summaries name them. */
 data class WhileListUi(
@@ -54,7 +56,8 @@ fun RoutineList(ui: WhileListUi, links: RoutineListLinks, modifier: Modifier = M
     GroupCard(modifier, rows = ui.whiles.map { w ->
         @Composable {
             val line = when {
-                !w.routine.on -> null
+                !w.routine.on -> w.clash?.let { (s, other) -> stringResource(R.string.wr_clash_row, other,
+                    io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find(s)?.let(io.github.excusemi.pulsesquared.ui.catalog.catalogStrings()::title) ?: s) }
                 w.now != null -> io.github.excusemi.pulsesquared.ui.routines.nowText(w.routine, w.now, ui.places)
                 else -> stringResource(R.string.wr_now_nothing)
             }
@@ -97,7 +100,8 @@ class WhileListViewModel @Inject constructor(@param:ApplicationContext private v
             val whiles = io.github.excusemi.pulsesquared.routines.WhileRunner.store(context).all(watch)
             val caps = runCatching { io.github.excusemi.pulsesquared.ui.catalog.watchCapabilities(context.appEntry().features()) }.getOrDefault(emptySet())
             return WhileListUi(
-                whiles.map { r -> io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.now(context, watch, r, whiles, caps).let { p -> WhileRow(r, p != null && !p.otherwise, p) } },
+                whiles.map { r -> io.github.excusemi.pulsesquared.ui.routines.WhileRoutines.now(context, watch, r, whiles, caps).let { p -> WhileRow(r, p != null && !p.otherwise, p,
+                    io.github.excusemi.pulsesquared.routines.WhileRules.clash(r, whiles)?.takeIf { !r.on }?.let { (s, o) -> s to io.github.excusemi.pulsesquared.routines.RoutineNames.shown(o, context.resources) }) } },
                 runCatching { io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.of(context).all() }.getOrDefault(emptyList()),
             )
         }

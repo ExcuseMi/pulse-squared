@@ -83,6 +83,19 @@ class SettingWritesKeepTheirWatchTest {
         assertEquals(WriteOutcome.Done, write.await())
         assertEquals(listOf(a), links.ran)
         assertEquals(listOf<String?>(a), wroteOn)
+        // A page opened while A is away shows what was written, and B's nothing of it.
+        assertEquals(mapOf<String, Any>("step_goal" to 9000), shownAway(a))
+        assertEquals(emptyMap<String, Any>(), shownAway(b))
+    }
+
+    private fun shownAway(address: String) = io.github.excusemi.pulsesquared.catalog.SeenSettings.shared.over(
+        io.github.excusemi.pulsesquared.watch.WatchIds.of(address), listOf("step_goal"), emptyMap()).first
+
+    @Test fun whatAPageReadIsKeptForWhenThatWatchIsAway() = runBlocking {
+        val goal = SettingsCatalog.find("step_goal")!!
+        coEvery { access.readSettings(any()) } returns mapOf((goal.source as Source.Coded).key to 7000)
+        withContext(PerWatch.element(b)) { store.read(listOf(goal)) }
+        assertEquals(mapOf<String, Any>("step_goal" to 7000), shownAway(b))
     }
 
     @Test fun aWriteForAWatchWithoutALinkIsNotSentToAnother() = runBlocking {

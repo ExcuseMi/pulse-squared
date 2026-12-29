@@ -35,10 +35,8 @@ class TideScreenshotTest : ScreenshotTest() {
 
     @Test fun portLight() = snap("tide", false) { Screen(ui(4, "Oostende sent to the watch and selected.")) }
     @Test fun portDark() = snap("tide", true) { Screen(ui(4)) }
-    @Test fun ownPointLight() = snap("tide_own_point", false) { Screen(ui(1)) }
-    @Test fun ownPointDark() = snap("tide_own_point", true) { Screen(ui(1)) }
-    @Test fun otherAppLight() = snap("tide_other_app", false) { Screen(ui(4, sent = null)) }
-    @Test fun otherAppDark() = snap("tide_other_app", true) { Screen(ui(4, sent = null)) }
+    @Test fun ownPoint() = snapBoth("tide_own_point") { Screen(ui(1)) }
+    @Test fun otherApp() = snapBoth("tide_other_app") { Screen(ui(4, sent = null)) }
     @Test fun aPortSentEarlierIsShownLikeAnyOtherWithoutBlame() {
         composeRule.setContent { TideContent(ui(4, sent = null), {}, TideActions()) }
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.tide_sent_earlier)).assertExists()
@@ -55,10 +53,8 @@ class TideScreenshotTest : ScreenshotTest() {
         )
     }
 
-    @Test fun fixedLight() = snap("tide_fixed", false) { Screen(fixed) }
-    @Test fun fixedDark() = snap("tide_fixed", true) { Screen(fixed) }
-    @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun fixedDutchNarrow() = snap("tide_fixed_nl_360", false) { Screen(fixed) }
-    @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun fixedDutchNarrowDark() = snap("tide_fixed_nl_360", true) { Screen(fixed) }
+    @Test fun fixedLightAndDark() = snapBoth("tide_fixed") { Screen(fixed) }
+    @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun fixedDutchNarrow() = snapBoth("tide_fixed_nl_360") { Screen(fixed) }
 
     /** Automatic, four ports: Oostende sent (shown), Zeebrugge and Vlissingen in own points 1 and 2, none left for 3. */
     private val auto by lazy {
@@ -71,8 +67,7 @@ class TideScreenshotTest : ScreenshotTest() {
         )
     }
 
-    @Test fun autoFourLight() = snap("tide_auto_four", false) { Screen(auto) }
-    @Test fun autoFourDark() = snap("tide_auto_four", true) { Screen(auto) }
+    @Test fun autoFour() = snapBoth("tide_auto_four") { Screen(auto) }
     @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun autoFourDutchNarrow() = snap("tide_auto_four_nl_360", false) { Screen(auto) }
 
     @Test fun noAnswerLight() = snap("tide_no_answer", false) {

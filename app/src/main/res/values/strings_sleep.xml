@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sleep_title">Sleep</string>
-    <string name="sleep_no_night_yet">No night yet. Wear the watch to bed; the night appears after the next sync.</string>
+    <string name="sleep_no_night_yet">No night yet. Wear the watch to bed. A night needs about 4 hours from falling asleep to waking up, and can arrive 1 to 2 hours after you get up.</string>
+    <string name="sleep_no_night_help">A night needs about 4 hours from falling asleep to waking up, and can arrive 1 to 2 hours after you get up.</string>
     <string name="sleep_history">History</string>
     <string name="sleep_hours_asleep">Hours asleep</string>
     <string name="sleep_unit_hours">h</string>
@@ -14,8 +15,8 @@
     <string name="sleep_picked_night">%1$s, picked from history</string>
     <string name="sleep_back_to_last">Back to last night</string>
     <string name="sleep_last_night">Last night</string>
-    <string name="sleep_night_on_watch">Still on the watch</string>
-    <string name="sleep_night_open_on_watch">Open Nightly Recharge on the watch to send it.</string>
+    <string name="sleep_night_on_watch">No night yet</string>
+    <string name="sleep_night_open_on_watch">Open Nightly Recharge on the watch: if it has the night, it sends it.</string>
     <string name="sleep_night_not_received">Not received from the watch</string>
     <string name="sleep_heart_rate">Heart rate</string>
     <string name="sleep_heart_average">Average heart rate</string>
@@ -48,7 +49,7 @@
     <string name="sleep_nights_col_score">Score</string>
     <string name="sleep_window_title">Sleep recording hours</string>
     <string name="sleep_window_work">sleep hours</string>
-    <string name="sleep_window_note">The watch only records sleep in these hours. Sleep outside them, such as a nap, is not recorded.</string>
+    <string name="sleep_window_note">The watch starts recording at the start of these hours. A night can run on past the end.</string>
     <string name="sleep_auto_window">Set the hours automatically</string>
     <string name="sleep_auto_window_sub">Follows your nights, days and alarms</string>
     <plurals name="sleep_auto_window_status">

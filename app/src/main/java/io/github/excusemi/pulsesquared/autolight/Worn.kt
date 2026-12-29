@@ -23,8 +23,11 @@ data class WornMarks(
 object Worn {
     fun worn(m: WornMarks, now: Long) = m.wornAt > m.offAt && now - m.wornAt < AutoLightPlan.WORN_MS
 
-    /** [m] after a health read at [at] with [steps] and [hr] (null: not given), [offWrist] and the newest trusted heart rate [hrAt] (0: none). */
-    fun read(m: WornMarks, at: Long, steps: Long?, hr: Long?, offWrist: Boolean, hrAt: Long): WornMarks {
+    /**
+     * [m] after a health read at [at] with [steps] and [hr] (null: not given), [offWrist] and the newest trusted heart rate [hrAt] (0: none).
+     * [hrTells] false: the watch was not to measure all along ([AutoLightPlan.stopTells]), so a taken off kept from before is dropped.
+     */
+    fun read(m: WornMarks, at: Long, steps: Long?, hr: Long?, offWrist: Boolean, hrAt: Long, hrTells: Boolean = true): WornMarks {
         val lastSteps = m.steps ?: steps
         val lastHr = m.hr ?: hr
         val stepsMoved = steps != null && steps != lastSteps
@@ -35,7 +38,7 @@ object Worn {
         val off = offWrist && !keeps
         // Taken off keeps the last worn time, it only stops counting as worn.
         val wornAt = if (off) m.wornAt else maxOf(if (stepsMoved || hrMoved) at else m.wornAt, hrAt)
-        val offAt = if (off) at else m.offAt
+        val offAt = if (off) at else if (hrTells) m.offAt else 0L
         val why = when {
             off -> "no heart rate sample at all for ${AutoLightPlan.OFF_WRIST_MS / 60_000} min after a run of values, and " +
                 if (gained > 0) "$gained steps since the read before are no walk" else "no steps since the read before"
@@ -43,6 +46,7 @@ object Worn {
             stepsMoved -> "the steps moved ($lastSteps to $steps)"
             hrMoved -> "the heart rate moved ($lastHr to $hr)"
             wornAt == hrAt && hrAt > m.wornAt -> "a fresh trusted heart rate"
+            offAt != m.offAt -> "the heart rate stopped, but the watch is not set to measure all along"
             else -> m.why
         }
         return WornMarks(wornAt, offAt, steps ?: m.steps, hr ?: m.hr, why)

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import io.github.excusemi.pulsesquared.session.ConnectionButton
 import io.github.excusemi.pulsesquared.session.LinkState
+import io.github.excusemi.pulsesquared.session.WatchList
 import io.github.excusemi.pulsesquared.ui.devices.DevicesScreen
 import io.github.excusemi.pulsesquared.ui.others.RunActionsScreen
 import io.github.excusemi.pulsesquared.ui.others.RunFindPhoneScreen
@@ -49,9 +50,10 @@ fun AppNavigationHost(
 
     LinkBarLayout(sessionState.shownLink, Modifier.fillMaxSize().padding(contentPadding)) {
         // One place for the main screens, so moving between the screens that show them keeps their navigation.
-        when (mainOrScreen(state.screen, sessionState.button)) {
+        val screen = mainOrScreen(state.screen, sessionState.button)
+        KeepsMainUnderList(screen, main = { MainScreens(viewModel) }) { when (screen) {
             AppScreen.INITIAL, AppScreen.PRE_CONNECTION, AppScreen.ERROR -> DevicesScreen()
-            AppScreen.CONTENT_SELECTOR, AppScreen.MAIN_NAVIGATION -> MainScreens(viewModel)
+            AppScreen.CONTENT_SELECTOR, AppScreen.MAIN_NAVIGATION -> Unit
             AppScreen.RUN_ACTIONS -> RunActionsScreen()
             AppScreen.FIND_PHONE -> RunFindPhoneScreen(onBack = viewModel::showMainNavigation)
             AppScreen.WATCH_LIST -> {
@@ -59,12 +61,31 @@ fun AppNavigationHost(
                 androidx.activity.compose.BackHandler(onBack = viewModel::closeWatchList)
                 DevicesScreen()
             }
-        }
+        } }
     }
     // After a pairing: which variant of the family it is, over whichever screen opened.
     io.github.excusemi.pulsesquared.ui.devices.ModelAskHost()
     // After a pairing: whether it is a watch paired before under another address, over whichever screen opened.
     io.github.excusemi.pulsesquared.ui.devices.RePairHost()
+}
+
+/**
+ * [main] for the main navigation, else [other]. Under the watch list the main screens keep where they are (tab and
+ * pages), so Back returns there; left for a watch's screens ([WatchList.leftForAWatch]), or for any other screen, they
+ * start on Today again.
+ */
+@Composable
+internal fun KeepsMainUnderList(screen: AppScreen, main: @Composable () -> Unit, other: @Composable () -> Unit) {
+    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val key = "main-${WatchList.leftForAWatch}"
+    if (screen == AppScreen.MAIN_NAVIGATION) {
+        holder.SaveableStateProvider(key) { main() }
+        // What was kept under the list before it was left for a watch.
+        LaunchedEffect(key) { holder.removeState("main-${WatchList.leftForAWatch - 1}") }
+    } else {
+        if (screen != AppScreen.WATCH_LIST) LaunchedEffect(Unit) { holder.removeState(key) }
+        other()
+    }
 }
 
 /** The content selector shows the main screens except for the buttons that run actions or find the phone. */
@@ -102,7 +123,7 @@ internal fun LinkBarLayout(
     content: @Composable () -> Unit,
 ) {
     val until = io.github.excusemi.pulsesquared.flavor.Flavor.support.sessionUntil()
-    io.github.excusemi.pulsesquared.ui.design.TrackWork(link == LinkState.RECONNECTING, androidx.compose.ui.res.stringResource(R.string.link_reconnecting))
+    io.github.excusemi.pulsesquared.ui.design.TrackWork(link == LinkState.RECONNECTING, androidx.compose.ui.res.stringResource(R.string.link_reconnecting), way = io.github.excusemi.pulsesquared.ui.design.Work.Way.WAIT)
     Column(modifier = modifier) {
         if (until != null) io.github.excusemi.pulsesquared.flavor.Flavor.support.SessionBar(until, Modifier)
         // Below the session bar the status bar's inset is taken.

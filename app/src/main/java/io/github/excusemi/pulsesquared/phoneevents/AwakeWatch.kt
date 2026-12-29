@@ -62,7 +62,7 @@ object AwakeWatch {
             override fun onReceive(ctx: Context, i: Intent) {
                 runCatching {
                     when (use(i.action)) {
-                        Use.NOW -> used()
+                        Use.NOW -> used(newUse(using, secure(), io.github.excusemi.pulsesquared.wakeup.PageHold.current.holds))
                         // Looked at again: by then unlocked is use, still locked (a notification) is not.
                         Use.IF_STILL_ON -> listOf(SCREEN_ON_MS, SCREEN_LATE_MS).forEach { ms -> main.postDelayed({ if (!using && inUseNow()) used() }, ms) }
                         // In use until now: the end of a long use (no unlock in between) is the last activity.
@@ -92,10 +92,20 @@ object AwakeWatch {
         scope.launch { Events.live.collect { e -> runCatching { onEvent(e) } } }
     }
 
-    private fun used() {
+    private fun used(newUse: Boolean = false) {
         using = true
-        signs.phoneUsed(System.currentTimeMillis())
+        signs.phoneUsed(System.currentTimeMillis(), newUse)
     }
+
+    private fun secure(): Boolean = runCatching { app?.getSystemService(KeyguardManager::class.java)?.isDeviceSecure }.getOrNull() == true
+
+    /**
+     * Whether an unlock ("user present") begins a new use of the phone by the person: the use before it ended with the
+     * screen off (not [using]), the phone has a [secure] lock (without one Android says so for any lit screen) and the
+     * wake-up's page does not hold the screen ([pageHolds]). Every other way the phone counts as in use (a screen still
+     * on, a screen of the app, the app started again while it is lit) may be the same use, so it is no new one.
+     */
+    internal fun newUse(using: Boolean, secure: Boolean, pageHolds: Boolean): Boolean = !using && secure && !pageHolds
 
     enum class Use { NOW, IF_STILL_ON, OFF, NO }
 
@@ -124,7 +134,7 @@ object AwakeWatch {
         history.firstOrNull { e ->
             e.kind == EventKind.WATCH_BUTTON_PRESSED || (e.kind == EventKind.PHONE_ACTIVITY_CHANGED && moving(e)) ||
                 (e.kind == EventKind.WATCH_HEALTH_READ_DONE && ((number(e, EventText.STEPS_ADDED) ?: number(e, EventText.STEPS_TODAY)) ?: 0) >= AwakeSigns.MOVED_STEPS)
-        }?.let { signs.seed(it.createdAt) }
+        }?.let { signs.seed(it.createdAt, up = true) }
         // The watches' last reads: the first read after a restart gives what it added, and asleep sees the last one.
         history.filter { it.kind == EventKind.WATCH_HEALTH_READ_DONE }.take(SEED_READS)
             .forEach { e -> signs.seedRead(number(e, EventText.STEPS_ADDED), number(e, EventText.STEPS_TODAY), e.createdAt, e.watch) }

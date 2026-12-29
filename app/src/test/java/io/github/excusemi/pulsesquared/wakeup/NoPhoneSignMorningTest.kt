@@ -18,7 +18,7 @@ class NoPhoneSignMorningTest {
     private val alarm = Instant.parse("2026-12-19T10:00:00Z")
     private fun at(h: Int, m: Int, s: Int = 0): Instant = Instant.parse("2026-12-19T%02d:%02d:%02dZ".format(h - 1, m, s))
     private val sum = WakeUpProof.Sum(20, 22)
-    private val m = WakeUpMachine(snoozes = 0, watchFirst = true, heavySleeper = true, watchConnected = true, awakeCheck = true) { sum }
+    private val m = WakeUpMachine(snoozes = 0, heavySleeper = true, watchConnected = true, awakeCheck = true) { sum }
 
     /** Ticks (as the service's timer) from [from] to [to] each 30 s, with the phone lit and unlocked: an unlock and a look each time. */
     private fun replay(w0: Wake, from: Instant, to: Instant): Pair<Wake, List<Instant>> {

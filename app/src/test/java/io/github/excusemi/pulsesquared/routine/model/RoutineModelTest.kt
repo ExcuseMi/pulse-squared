@@ -107,9 +107,10 @@ class RoutineModelTest {
             StepCall("s1", Call(message.key)), StepCall("s2", Call(forward.key)), StepCall("s3", Call("js:gone/step")))), catalog, refs)
         assertEquals(listOf(
             Problem(Part.Condition(0), ProblemKind.PROVIDER_OFF),
-            Problem(Part.Step("s1"), ProblemKind.PARAM_MISSING, "title"),
             Problem(Part.Step("s2"), ProblemKind.STEP_SHAPE),
             Problem(Part.Step("s3"), ProblemKind.PROVIDER_MISSING),
+            // Last: it alone would not break it.
+            Problem(Part.Step("s1"), ProblemKind.PARAM_MISSING, "title"),
         ), h.problems)
         assertTrue(RoutineHealth.of(routine(work, steps = emptyList()), catalog, refs).broken)
     }

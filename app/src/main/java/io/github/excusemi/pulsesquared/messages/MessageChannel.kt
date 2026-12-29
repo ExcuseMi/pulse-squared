@@ -22,9 +22,13 @@ enum class SendFailure(val log: String) {
     NO_TEXT("nothing to send"),
 }
 
-/** How a send went: [Sent] when the server took it (SMTP "250"), else why not. [detail]: never a password or the text. */
+/**
+ * How a send went: [Sent] when the server took it (SMTP "250"), [Unknown] when it left the app and nothing said how it
+ * went (never said as sent or as not sent), else why not. [detail]: never a password or the text.
+ */
 sealed interface SendResult {
     data object Sent : SendResult
+    data class Unknown(val detail: String = "") : SendResult
     data class Failed(val failure: SendFailure, val detail: String = "") : SendResult
 
     val ok: Boolean get() = this is Sent
@@ -32,6 +36,7 @@ sealed interface SendResult {
     /** "sent", "login refused (535 5.7.8 ...)". */
     val log: String get() = when (this) {
         Sent -> "sent"
+        is Unknown -> "not known whether it was sent" + (if (detail.isNotBlank()) " ($detail)" else "")
         is Failed -> failure.log + (if (detail.isNotBlank()) " ($detail)" else "")
     }
 }

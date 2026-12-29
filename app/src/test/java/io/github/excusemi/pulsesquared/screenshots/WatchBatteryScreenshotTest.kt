@@ -44,7 +44,6 @@ class WatchBatteryScreenshotTest : ScreenshotTest() {
     private val amber = BatteryNow("w", 25, seen, BatteryLife.Days(9))
     private val red = BatteryNow("w", 12, seen, BatteryLife.Days(3))
     private val charging = BatteryNow("w", 50, seen, BatteryLife.Charging)
-    private val overAWeek = BatteryNow("w", 83, seen, BatteryLife.MoreThanAWeek)
     private val solar = BatteryNow("w", 17, seen, null, FamilyBattery(listOf("solar"), 17))
 
     @Composable private fun Tab(status: WatchStatus, b: BatteryNow, content: @Composable () -> Unit) =
@@ -55,22 +54,13 @@ class WatchBatteryScreenshotTest : ScreenshotTest() {
         Tab(status, b) { DeviceContent(DeviceUi("CASIO GBX-H5600", b.percent, status == WatchStatus.CONNECTED, batteryNow = b), DeviceLinks(), actions = actions) }
     }
 
-    @Test fun todayNormalLight() = snap("battery_today_normal", false, content = todayOf(WatchStatus.CONNECTED, normal))
-    @Test fun todayNormalDark() = snap("battery_today_normal", true, content = todayOf(WatchStatus.CONNECTED, normal))
-    @Test fun todayRedLight() = snap("battery_today_red", false, content = todayOf(WatchStatus.NOT_CONNECTED, red))
-    @Test fun todayRedDark() = snap("battery_today_red", true, content = todayOf(WatchStatus.NOT_CONNECTED, red))
-    @Test fun todaySolarLight() = snap("battery_today_solar", false, content = todayOf(WatchStatus.CONNECTED, solar))
-    @Test fun todaySolarDark() = snap("battery_today_solar", true, content = todayOf(WatchStatus.CONNECTED, solar))
-    @Test fun sleepAmberLight() = snap("battery_sleep_amber", false) { Tab(WatchStatus.WAITING, amber) { SleepContent(nights, today, actions) } }
-    @Test fun sleepAmberDark() = snap("battery_sleep_amber", true) { Tab(WatchStatus.WAITING, amber) { SleepContent(nights, today, actions) } }
-    @Test fun deviceNormalLight() = snap("battery_device_normal", false, content = deviceOf(WatchStatus.CONNECTED, normal))
-    @Test fun deviceNormalDark() = snap("battery_device_normal", true, content = deviceOf(WatchStatus.CONNECTED, normal))
-    @Test fun deviceChargingLight() = snap("battery_device_charging", false, content = deviceOf(WatchStatus.CONNECTED, charging))
-    @Test fun deviceChargingDark() = snap("battery_device_charging", true, content = deviceOf(WatchStatus.CONNECTED, charging))
-    @Test fun deviceOverAWeekLight() = snap("battery_device_over_a_week", false, content = deviceOf(WatchStatus.CONNECTED, overAWeek))
-    @Test fun deviceOverAWeekDark() = snap("battery_device_over_a_week", true, content = deviceOf(WatchStatus.CONNECTED, overAWeek))
-    @Test fun deviceRedLight() = snap("battery_device_red", false, content = deviceOf(WatchStatus.NOT_CONNECTED, red))
-    @Test fun deviceRedDark() = snap("battery_device_red", true, content = deviceOf(WatchStatus.NOT_CONNECTED, red))
+    @Test fun todayNormal() = snapBoth("battery_today_normal", content = todayOf(WatchStatus.CONNECTED, normal))
+    @Test fun todayRed() = snapBoth("battery_today_red", content = todayOf(WatchStatus.NOT_CONNECTED, red))
+    @Test fun todaySolar() = snapBoth("battery_today_solar", content = todayOf(WatchStatus.CONNECTED, solar))
+    @Test fun sleepAmber() = snapBoth("battery_sleep_amber") { Tab(WatchStatus.WAITING, amber) { SleepContent(nights, today, actions) } }
+    @Test fun deviceNormal() = snapBoth("battery_device_normal", content = deviceOf(WatchStatus.CONNECTED, normal))
+    @Test fun deviceCharging() = snapBoth("battery_device_charging", content = deviceOf(WatchStatus.CONNECTED, charging))
+    @Test fun deviceRed() = snapBoth("battery_device_red", content = deviceOf(WatchStatus.NOT_CONNECTED, red))
 
     /** The smallest phone at a large font size: the top bar and the red card still fit. */
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f)

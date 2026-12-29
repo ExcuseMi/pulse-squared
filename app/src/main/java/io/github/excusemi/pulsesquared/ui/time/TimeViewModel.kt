@@ -128,7 +128,7 @@ class TimeViewModel @Inject constructor(
                         io.github.excusemi.pulsesquared.time.NightTime.allows(io.github.excusemi.pulsesquared.time.NightTime.Cause.PERSON_ASKED,
                             runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() }.getOrDefault(""),
                             io.github.excusemi.pulsesquared.time.TimeReasons.TIME_PAGE)
-                        watchTimeUpdater.updateTime(io.github.excusemi.pulsesquared.time.TimeReasons.TIME_PAGE)
+                        watchTimeUpdater.updateTime(io.github.excusemi.pulsesquared.time.TimeReasons.TIME_PAGE, byPerson = true)
                         readState() // wait for the read-back, so the button stays disabled until it's done
                     }.onFailure { e ->
                         if (e is kotlinx.coroutines.CancellationException) throw e
@@ -199,7 +199,7 @@ class TimeViewModel @Inject constructor(
             val snapshot = HomeSnapshotStore.of(_state.value)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { snapshots.save(address, snapshot) }
-                io.github.excusemi.pulsesquared.battery.WatchBattery.record(appContext, address, batteryLevel, watchName)
+                io.github.excusemi.pulsesquared.battery.WatchBattery.recordAsked(appContext, address, batteryLevel, watchName)
             }
             if (!firstReadLogged) {
                 firstReadLogged = true

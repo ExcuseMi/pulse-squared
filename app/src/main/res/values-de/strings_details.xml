@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="detail_everything">Alles, was deine Uhr bereitstellt</string>
- <string name="detail_all_controls">Alle Uhreinstellungen und Benachrichtigungen</string>
+ <string name="detail_everything">alles, was deine Uhr bereitstellt</string>
+ <string name="detail_all_controls">alle Uhreinstellungen und Benachrichtigungen</string>
  <string name="detail_and_more">%1$s und %2$d weitere</string>
  <string name="detail_reads">Nutzt Daten aus der App</string>
- <string name="detail_controls">Steuerung</string>
+ <string name="detail_controls">Steuert</string>
  <string name="detail_nothing">nichts</string>
  <string name="detail_nowhere">nirgends</string>
  <string name="detail_none">keine</string>
@@ -31,14 +31,14 @@
  <string name="detail_use_phone_location">Standort des Telefons (ungefähr)</string>
  <string name="detail_use_phone_state">Fahren, Aktivität und „Nicht stören“</string>
  <string name="detail_use_activity_log">Aktivität, einschließlich der Aktionen anderer Plugins</string>
- <string name="detail_use_calendar">Deine Kalender, die du für Plugins freigegeben hast</string>
+ <string name="detail_use_calendar">deine Kalender, die du für Plugins freigegeben hast</string>
  <string name="detail_use_routes">Workout-Routen (wo du unterwegs warst)</string>
  <string name="detail_use_workout_location">Standort während Workouts</string>
- <string name="detail_use_food">Nahrungsprotokolle aus Plugins</string>
+ <string name="detail_use_food">Nahrungseinträge aus Plugins</string>
  <string name="detail_control_notifications">Benachrichtigungen auf der Uhr anzeigen</string>
  <string name="detail_control_watch_settings">Uhreinstellungen ändern</string>
  <string name="detail_control_watch_face">Zifferblatt der Uhr ändern</string>
- <string name="detail_control_button">Beim Drücken einer Uhrtaste ausführen</string>
- <string name="detail_control_user_plugins">Eigene Skripte ausführen und für sie schreiben</string>
- <string name="detail_control_food">Eintragen, was du gegessen hast</string>
+ <string name="detail_control_button">etwas ausführen, wenn du auf der Uhr PHONE FINDER wählst</string>
+ <string name="detail_control_user_plugins">eigene Skripte ausführen und für sie schreiben</string>
+ <string name="detail_control_food">eintragen, was du gegessen hast</string>
 </resources>

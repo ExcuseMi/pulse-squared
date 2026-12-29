@@ -179,7 +179,11 @@ class WhileStore(private val watches: WatchStore) {
 
     fun state(watch: String, id: String): WhileState = states(watch)[id] ?: WhileState()
 
-    fun saveState(watch: String, id: String, s: WhileState) = saveStates(watch, states(watch) + (id to s))
+    /** Keeps [s]; a check that changed nothing writes nothing (the store would see a new value: it keeps the time with it). */
+    fun saveState(watch: String, id: String, s: WhileState) {
+        val all = states(watch)
+        if (all[id] != s) saveStates(watch, all + (id to s))
+    }
 
     private fun saveStates(watch: String, all: Map<String, WhileState>) = watches.put(watch, STATE, JsonObject().apply {
         all.forEach { (id, s) ->

@@ -16,13 +16,16 @@ object AppSettingsSearch : SearchPage(Screens.Settings.route) {
             entry("settings/activity", c.s(R.string.act_title), c.s(R.string.settings_activity_sub), p, r, icon = SearchIcon.PAGE),
             entry("settings/permissions", c.s(R.string.perm_title), c.s(R.string.perm_settings_sub), p, r, icon = SearchIcon.PAGE,
                 words = listOf("permission", "machtiging", "toestemming", "allow", "toestaan")),
+            entry("settings/theme", c.s(R.string.settings_theme), c.s(R.string.settings_theme_sub), p, r,
+                words = listOf(c.s(R.string.language_automatic), c.s(R.string.theme_light), c.s(R.string.theme_dark), "dark mode", "donkere modus", "Dunkelmodus")),
             entry("settings/units", c.s(R.string.units), c.s(R.string.settings_units_sub), p, r, words = listOf(c.s(R.string.kilometres), c.s(R.string.miles))),
             entry("settings/temperature", c.s(R.string.settings_temperature), c.s(R.string.settings_temperature_sub), p, r,
                 words = listOf(c.s(R.string.language_automatic), c.s(R.string.temperature_celsius), c.s(R.string.temperature_fahrenheit))),
             entry("settings/clock", c.s(R.string.settings_clock), c.s(R.string.settings_clock_sub), p, r,
                 words = listOf(c.s(R.string.language_automatic), c.s(R.string.clock_12h), c.s(R.string.clock_24h))),
             entry("settings/language", c.s(R.string.language), c.s(R.string.language_note), p, r,
-                words = io.github.excusemi.pulsesquared.i18n.AppLanguage.entries.map { c.s(it.nameRes) }),
+                words = listOf(c.s(R.string.language_automatic)) + io.github.excusemi.pulsesquared.i18n.AppLanguage.let { l -> l.tags(c.context).map { l.name(it) } }),
+            entry("settings/home_widget", c.s(R.string.homewidget_title), c.s(R.string.homewidget_row_sub), p, r, icon = SearchIcon.PAGE, words = HOME_WIDGET_WORDS),
             entry("settings/days_off", c.s(R.string.freedays_title), null, c.appSettings(c.s(R.string.freedays_section)), r, icon = SearchIcon.PAGE),
             entry("settings/profile", c.catalog.title(health), c.catalog.subtitle(health), you, r, icon = SearchIcon.PAGE).takeIf { c.watch.caps.health },
             entry("settings/places", c.s(R.string.rt_places), null, c.appSettings(c.s(R.string.rt_group_uses)), r, icon = SearchIcon.PAGE),
@@ -81,6 +84,22 @@ object AboutSearch : SearchPage(Screens.About.route) {
     }
 }
 
+/** What the home screen widget is looked for by, in the three languages. */
+private val HOME_WIDGET_WORDS = listOf("widget", "widgets", "home screen", "launcher", "startscherm", "beginscherm", "Startbildschirm", "Homescreen")
+
+object HomeWidgetSearch : SearchPage(Screens.HomeWidget.route) {
+    override fun entries(c: SearchContext): List<SearchEntry> {
+        val r = Screens.HomeWidget.route
+        val p = c.appSettings(c.s(R.string.homewidget_title))
+        return listOfNotNull(
+            entry("homewidget/values", c.s(R.string.homewidget_shows), io.github.excusemi.pulsesquared.widget.WidgetValue.entries.joinToString(", ") { c.s(it.title) }, p, r, words = HOME_WIDGET_WORDS),
+            entry("homewidget/add", c.s(R.string.homewidget_how), null, p, r, words = HOME_WIDGET_WORDS),
+            // Only with a choice to make.
+            entry("homewidget/watch", c.s(R.string.homewidget_watch), c.s(R.string.homewidget_watch_open), p, r, words = HOME_WIDGET_WORDS).takeIf { c.watch.count > 1 },
+        )
+    }
+}
+
 object FreeDaysSearch : SearchPage(Screens.FreeDays.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val r = Screens.FreeDays.route
@@ -104,6 +123,12 @@ object RoutinesTabSearch : SearchPage(Screens.Routines.route) {
             // Phone notifications on the watch are routines: the hit opens the Routines tab, where their idea is.
             entry("routines/phone_notifications", c.s(R.string.rt_sg_phone), c.s(R.string.rt_sg_phone_about), c.routines(), r, r, block = "routines/mine",
                 icon = SearchIcon.PAGE, words = listOf(c.s(R.string.rt_notifications))),
+            entry("routines/calls", c.s(R.string.rt_sg_calls), c.s(R.string.rt_sg_calls_about), c.routines(c.s(R.string.rp_ideas)), r, r, block = "routines/mine",
+                icon = SearchIcon.ROUTINE),
+        ) + listOfNotNull(
+            // Find my phone is a routine too: the first of the Ideas there.
+            entry("routines/find_phone", c.s(R.string.find_phone), c.s(R.string.rt_sg_find_phone_about), c.routines(c.s(R.string.rp_ideas)), r, r, block = "routines/mine",
+                icon = SearchIcon.ROUTINE, words = FIND_PHONE_WORDS).takeIf { c.watch.button },
         )
     }
 }
@@ -147,11 +172,12 @@ object ChangingSearch : SearchPage(Screens.Routines.route) {
         val p = c.routines()
         val r = Screens.Routines.route
         val caps = c.watch.caps
+        // The app does it by itself: "automatic watch face".
+        val words = listOf("automatic", "automatically", "automatisch", "vanzelf", "von selbst")
         return listOfNotNull(
-            entry("changing/face", c.s(R.string.auto_face), null, p, r, Screens.Routines.route),
-            entry("changing/heart", c.s(R.string.auto_heart_rate), null, p, r, Screens.Routines.route).takeIf { caps.health },
-            entry("changing/step", c.s(R.string.auto_step_reminder), null, p, r, Screens.Routines.route).takeIf { caps.health },
-            entry("changing/hourly", c.s(R.string.auto_hourly_signal), null, p, r, Screens.Routines.route),
+            entry("changing/face", c.s(R.string.auto_face), null, p, r, Screens.Routines.route, words = words),
+            entry("changing/step", c.s(R.string.auto_step_reminder), null, p, r, Screens.Routines.route, words = words).takeIf { caps.health },
+            entry("changing/hourly", c.s(R.string.auto_hourly_signal), null, p, r, Screens.Routines.route, words = words),
         )
     }
 }

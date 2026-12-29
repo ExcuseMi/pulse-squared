@@ -54,13 +54,10 @@ class AboutSectionScreenshotTest : ScreenshotTest() {
         TroubleshootingContent()
     }
 
-    @Test fun settingsLight() = snap("settings_screen", false, content = settings)
-    @Test fun settingsDark() = snap("settings_screen", true, content = settings)
+    @Test fun settingsLightAndDark() = snapBoth("settings_screen", content = settings)
     @Test fun aboutLight() = snap("settings_about_no_updater", false, content = about)
-    @Test fun troubleshootingLight() = snap("settings_troubleshooting", false, content = troubleshooting)
-    @Test fun troubleshootingDark() = snap("settings_troubleshooting", true, content = troubleshooting)
-    @Test fun pluginsToolsLight() = snap("plugins_tools", false) { PluginsContent(rows, host = "jsruntime") }
-    @Test fun pluginsToolsDark() = snap("plugins_tools", true) { PluginsContent(rows, host = "jsruntime") }
+    @Test fun troubleshootingLightAndDark() = snapBoth("settings_troubleshooting", content = troubleshooting)
+    @Test fun pluginsTools() = snapBoth("plugins_tools") { PluginsContent(rows, host = "jsruntime") }
 
     @Test fun aboutShowsTheVersionAndTheCredits() {
         englishOnly()
@@ -91,11 +88,11 @@ class AboutSectionScreenshotTest : ScreenshotTest() {
         val m = io.github.excusemi.pulsesquared.backup.ArchiveManifest(1, "0.1.42", 1_764_096_000_000L, listOf(
             io.github.excusemi.pulsesquared.backup.ArchiveWatch("gshock-aabbccddeeff", "Orange", 212, 180, 14, "2026-04-27", "2026-11-24"),
             io.github.excusemi.pulsesquared.backup.ArchiveWatch("gshock-112233445566", null, 3, 0, 0, "2026-11-20", "2026-11-22"),
-        ), 148, 1, listOf("home_assistant_mqtt: ha.token", "trmnl: url"))
+        ), 148, 1, listOf("home_assistant_mqtt: ha.token", "jsruntime: calendar.link.l1.secret_url", "jsruntime: calendar.link.l2.secret_url", "trmnl: url", "message_secrets: talk.password"))
         io.github.excusemi.pulsesquared.ui.settings.ImportPreviewDialog(io.github.excusemi.pulsesquared.backup.AppDataContent(m, emptyMap(), emptyMap()), {}, {})
     }
-    @Test fun importPreviewLight() = snap("settings_import_preview", false, content = preview)
-    @Test fun importPreviewDark() = snap("settings_import_preview", true, content = preview)
+    @Test fun importPreview() = snapBoth("settings_import_preview", content = preview)
+    @Test @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h900dp-420dpi") fun importPreviewGerman() = snap("settings_import_preview_de", false, content = preview)
 
     /** The sections in their order; the connection notification and the battery are not here (Watches, Battery). */
     @Test fun settingsHasItsSectionsInOrder() {

@@ -25,7 +25,6 @@ object CatalogValues {
             PhoneKey.FINE_ADJUSTMENT -> "fine_adjustment"
             PhoneKey.HR_SENSOR -> "hr_sensor"
             PhoneKey.LINK_IDLE_AFTER_TRANSFER -> "link_idle_after_transfer"
-            PhoneKey.ALMANAC_LOCATION -> "almanac_location"
         }
     }
 }

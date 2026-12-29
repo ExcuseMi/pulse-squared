@@ -1,17 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-   Android's backup and device transfer (API 31 and up). Everything is kept except ntfy's tokens and passwords
-   (ntfy_secrets) and Email's users and app passwords (email_secrets), the Messages page's accounts (message_secrets: the Telegram bot token, the Nextcloud Talk server, user and app password), Remote help's wake topic (remote_help_secrets), and the plugins' tokens and passwords (plugin_secrets:
-   the Home Assistant token, the MQTT password; AppStores' SecretSplitStore). The settings store is one file, so the secrets
-   still in it (private calendar links) and this phone's ids (the log upload's and
-   remote help's device id) cannot be left out here: the first start of a restored app drops them (RestoreCleanup,
-   told by its marker in no_backup, which is never backed up), so a transferred phone gets a new device id. The
-   crash log, the testing build's own App log (applog), the late-alarm note and the start line of this phone stay here too, and so do the names seen in phone notifications (notification_names), the routines' runtime state with the titles,
-   texts and senders of forwarded notifications (routine_state.db; the routines themselves are backed up) and the last
-   known position (location_provider_cache).
+   Android's backup (cloud-backup) and direct copy to another phone (device-transfer), API 31 and up.
+   Left out of the cloud only: the person's tokens and passwords, that is ntfy's (ntfy_secrets), Email's users and app
+   passwords (email_secrets), the Messages page's accounts (message_secrets: the Telegram bot token, the Nextcloud Talk
+   server, user and app password) and the plugins' (plugin_secrets: the Home Assistant token, the MQTT password;
+   AppStores' SecretSplitStore). transfer.marker is left out of the cloud too: at the first start of a restored app
+   it says that the data came straight from another phone (RestoreCleanup). Never remove that line.
+   Left out of both, they belong to this phone: Remote help's wake topic (remote_help_secrets), the crash log, the
+   testing build's App log (applog), the late-alarm note, the start line, the names seen in phone notifications
+   (notification_names), the routines' runtime state with the titles, texts and senders of forwarded notifications
+   (routine_state.db; the routines themselves are backed up) and the last known position (location_provider_cache).
+   The settings store is one file, so the secrets still in it (private calendar links) and this phone's ids (the log
+   upload's and remote help's device id) cannot be left out here: the first start of a restored app drops the ids, and
+   the secrets unless it was a direct copy (RestoreCleanup, told by its marker in no_backup, which is never backed up).
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="transfer.marker"/>
         <exclude domain="sharedpref" path="ntfy_secrets.xml"/>
         <exclude domain="sharedpref" path="email_secrets.xml"/>
         <exclude domain="sharedpref" path="message_secrets.xml"/>
@@ -29,11 +34,7 @@
         <exclude domain="sharedpref" path="location_provider_cache.xml"/>
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="ntfy_secrets.xml"/>
-        <exclude domain="sharedpref" path="email_secrets.xml"/>
-        <exclude domain="sharedpref" path="message_secrets.xml"/>
         <exclude domain="sharedpref" path="remote_help_secrets.xml"/>
-        <exclude domain="sharedpref" path="plugin_secrets.xml"/>
         <exclude domain="file" path="crash"/>
         <exclude domain="file" path="applog"/>
         <exclude domain="sharedpref" path="wake_up_notice.xml"/>

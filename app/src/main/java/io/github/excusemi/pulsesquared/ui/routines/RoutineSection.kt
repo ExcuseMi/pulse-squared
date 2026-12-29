@@ -43,7 +43,7 @@ enum class RoutineSubject(val subject: SubjectRoutines.Subject? = null) {
     STEP(SubjectRoutines.Subject.STEP),
     /** The watch's sound and vibration (Sound and notifications > Quiet). */
     SOUND(SubjectRoutines.Subject.SOUND),
-    /** The heart rate sensor (Profile and goals > Heart rate). */
+    /** The heart rate sensor (Watch settings > Heart rate). */
     HR(SubjectRoutines.Subject.HR);
 
     companion object {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <string name="setting_checking">Uhr wird überprüft</string>
+ <string name="setting_checking">Abgleich mit der Uhr</string>
  <string name="setting_waiting">Warte auf die Uhr</string>
  <string name="setting_result_done">%1$s gespeichert und von der Uhr zurückgelesen.</string>
  <string name="setting_result_written">%1$s gespeichert. Die Uhr hat nicht rechtzeitig auf die Überprüfung geantwortet; prüfe die Uhr.</string>

@@ -1,6 +1,6 @@
 package io.github.excusemi.pulsesquared.providers.builtin.health
 
-import io.github.excusemi.pulsesquared.battery.BatteryLevel
+import io.github.excusemi.pulsesquared.battery.BatteryScale
 import io.github.excusemi.pulsesquared.battery.LowBatteryAlert
 import io.github.excusemi.pulsesquared.history.HrTrust
 import java.time.Instant
@@ -23,9 +23,9 @@ import kotlin.math.ceil
  *   or nap: time asleep never counts), and the watch did not give its own step reminder in those hours. Once per still spell: only after an hour with [MOVED_STEPS] steps
  *   or more (or a new day) can it come again.
  * - **Step goal reached:** today's steps at or over the goal set on the watch. Once a day.
- * - **Watch battery low:** the app's existing low battery rule ([LowBatteryAlert]: the first reading at or below the
- *   red line of a discharge, again only after a charge lifts it [LowBatteryAlert.REARM] points above), each reading
- *   looked at once. A watch kept charged by light is told to go in the light (its words, see BatteryTexts).
+ * - **Watch battery low:** the app's existing low battery rule ([LowBatteryAlert]: the first reading of a discharge at
+ *   or below its line, 1 bar on an H5600, again only after a charge lifts it [LowBatteryAlert.REARM] points above), each
+ *   reading looked at once. A watch kept charged by light is told to go in the light (its words, see BatteryTexts).
  */
 object HealthRules {
     const val BASELINE_DAYS = 28
@@ -100,9 +100,9 @@ object HealthSignals {
 
         // Battery, each reading once.
         s.battery?.takeIf { st.batteryLastAtMs == null || it.atMs > st.batteryLastAtMs!! }?.let { b ->
-            val step = LowBatteryAlert.step(st.batteryAlerted, b.percent, BatteryLevel.criticalAt(b.family?.low))
+            val step = LowBatteryAlert.step(st.batteryAlerted, b.percent, b.lowLine)
             st = st.copy(batteryAlerted = step.alerted, batteryLastAtMs = b.atMs)
-            if (step.fire) send(HealthSignal.BatteryLow(b), "${b.percent} %, red line ${BatteryLevel.criticalAt(b.family?.low)} %" + if (b.solarOnly) ", charged by light" else "")
+            if (step.fire) send(HealthSignal.BatteryLow(b), "${BatteryScale.log(b.percent, b.steps)}, line ${BatteryScale.log(b.lowLine, b.steps)}" + if (b.solarOnly) ", charged by light" else "")
         }
 
         return HealthResult(signals, st, decisions)
@@ -130,7 +130,7 @@ object HealthSignals {
         val worn = hourStarts.all { h -> s.hr.count { it.atMs in h until h + 3_600_000L && it.bpm > 0 && HrTrust.trusted(it.reliability) } >= HealthRules.WORN_SAMPLES }
         if (!worn) return null to "not worn"
         val trusted = s.hr.filter { it.bpm > 0 && HrTrust.trusted(it.reliability) }.map { it.atMs to it.bpm }
-        if (io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist(s.nowMs, trusted, s.hours.map { it.startMs to (it.steps ?: 0) }, s.hr.filter { it.bpm > 0 }.map { it.atMs }))
+        if (io.github.excusemi.pulsesquared.autolight.AutoLightPlan.offWrist(s.nowMs, trusted, s.hours.map { it.startMs to (it.steps ?: 0) }, s.hr.filter { it.bpm > 0 }.map { it.atMs }, s.measuring))
             return null to "taken off (no heart rate since ${java.time.Instant.ofEpochMilli(trusted.maxOf { it.first }).atZone(s.zone).toLocalTime().withSecond(0).withNano(0)})"
         if (s.asleep == true) return null to "asleep"
         s.nightHeld?.let { return null to it }

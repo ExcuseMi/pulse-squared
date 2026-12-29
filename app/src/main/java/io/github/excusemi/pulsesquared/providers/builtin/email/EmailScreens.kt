@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The Sources page's "Add account" key: not a source, the add page. */
+/** The key of the page that adds an account: not a source. */
 val EMAIL_ADD_KEY = SourceKeys.of(EmailSupplier.ID, "+add")
 /** An account's page: "app:email/+acct:<id>". */
 fun emailAccountKey(id: String) = SourceKeys.of(EmailSupplier.ID, "+acct:$id")

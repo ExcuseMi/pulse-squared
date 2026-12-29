@@ -80,17 +80,13 @@ fun rememberPermissions(extra: Any? = null): List<PermissionStatus>? {
     return rows
 }
 
-/**
- * App settings > Permissions: every permission and special access the app uses, with what it is for here and its
- * state. Allow asks at once (Android's dialog) or opens Android's own page; back on the page the states are read again.
- */
+/** Asks Android for a permission; once Android no longer shows its dialog, the app's info page opens instead. [onAnswer]: after each answer. */
 @Composable
-fun PermissionsScreen(onBack: () -> Unit) {
+fun rememberPermissionAsk(onAnswer: () -> Unit = {}): (AppPermission) -> Unit {
     val context = LocalContext.current
-    var answered by remember { mutableIntStateOf(0) }
     var asked by remember { mutableStateOf<Pair<AppPermission, Long>?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        answered++
+        onAnswer()
         val (p, at) = asked ?: return@rememberLauncherForActivityResult
         asked = null
         val ok = result.values.all { it }
@@ -99,13 +95,23 @@ fun PermissionsScreen(onBack: () -> Unit) {
         // Refused before a dialog could show: Android no longer asks, only its app info page can allow it.
         if (!ok && fast) AppPermissions.open(context, AppPermissions.appInfo(context))
     }
-    val rows = rememberPermissions(answered)
-    PermissionsContent(rows.orEmpty(), onBack) { p ->
+    return { p ->
         AppPermissions.request(context, p) { names ->
             asked = p to android.os.SystemClock.elapsedRealtime()
             ask.launch(names)
         }
     }
+}
+
+/**
+ * App settings > Permissions: every permission and special access the app uses, with what it is for here and its
+ * state. Allow asks at once (Android's dialog) or opens Android's own page; back on the page the states are read again.
+ */
+@Composable
+fun PermissionsScreen(onBack: () -> Unit) {
+    var answered by remember { mutableIntStateOf(0) }
+    val ask = rememberPermissionAsk { answered++ }
+    PermissionsContent(rememberPermissions(answered).orEmpty(), onBack, ask)
 }
 
 /** The page, stateless: missing first, then not needed now, then allowed, each a named group. */

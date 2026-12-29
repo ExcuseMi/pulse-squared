@@ -7,7 +7,7 @@ import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 enum class CategoryPage {
     /** The generic page: the category's sections as the catalog lists them, with what the app adds after a section ([CategoryHook]). */
     GENERIC,
-    /** Watch settings: the light and the face (and time, button, sound) in one page. */
+    /** Watch settings: the light, the heart rate sensor, the face and the time in one page. */
     WATCH_SETTINGS,
     /** The workouts: the list, its order and each one's settings. */
     WORKOUTS,
@@ -23,6 +23,8 @@ enum class CategoryPage {
 enum class CategoryHook(val category: String, val section: String) {
     /** Usual bedtime and wake-up live on the Sleep page beside the sleep recording hours: a link under Profile and goals' Sleep. */
     SLEEP_TIMES(SettingsCatalog.HEALTH.id, "sleep"),
+    /** The heart rate sensor lives on Watch settings: a link under Profile and goals' Fitness. */
+    HR_SENSOR(SettingsCatalog.HEALTH.id, "heart"),
 }
 
 /**

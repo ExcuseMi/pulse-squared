@@ -204,8 +204,8 @@ class MainEventHandler(
         // Vibrate only during Do Not Disturb: the watch as the phone's Do Not Disturb wants it now.
         later(7_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.notifications.DndVibrate.connected(context) } }
         later(8_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.routines.WhileRunner.check(context) } }
-        // The calendars again (the routines' feed and facts); the routines' queued messages go out on the link's own event.
-        later(9_000) { io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.poke(context) }
+        // The calendars again (the routines' feed and facts), when something uses them; the routines' queued messages go out on the link's own event.
+        later(9_000) { io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarRuntime.connected(context) }
         later(10_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.connected(context) } }
     }
 

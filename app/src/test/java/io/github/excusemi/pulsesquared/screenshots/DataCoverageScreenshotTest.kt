@@ -76,12 +76,12 @@ class DataCoverageScreenshotTest : ScreenshotTest() {
     // Today's heart card: the cardio load with strain and tolerance, blood oxygen of this morning.
     private val ui = TodayUi(steps = 6420, goal = 8000, hrNow = 64, hrRest = 52, hrMin = 47, hrMax = 131, days = listOf(day),
         spo2 = Spo2Shown(97, LocalDateTime.of(2026, 11, 24, 7, 15)))
-    private val toHeart = { composeRule.onNodeWithTag("today-spo2").performScrollTo(); Unit }
+    private val toHeart = { composeRule.onNodeWithTag("today-spo2", useUnmergedTree = true).performScrollTo(); Unit }
 
     @Test fun todayHeart() {
-        snap("coverage_today_heart", false, before = toHeart) { TodayContent(ui, today = today) }
+        snap("coverage_today_heart", false, before = toHeart) { TodayContent(ui, today = today, layout = io.github.excusemi.pulsesquared.ui.today.TestLayouts.BIG) }
         composeRule.onNodeWithText("97%").assertExists()
-        composeRule.onNodeWithTag("today-cardio-loads").assertExists()
+        composeRule.onNodeWithTag("today-cardio-loads", useUnmergedTree = true).assertExists()
     }
 
     @Test fun todayHeartDark() = snap("coverage_today_heart", true, before = toHeart) { TodayContent(ui, today = today) }

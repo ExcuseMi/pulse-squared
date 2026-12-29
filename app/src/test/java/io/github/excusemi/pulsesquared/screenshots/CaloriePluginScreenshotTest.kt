@@ -96,7 +96,7 @@ class CaloriePluginScreenshotTest : ScreenshotTest() {
 
     private fun today(nl: Boolean) {
         val v = view(nl)
-        val added = io.github.excusemi.pulsesquared.ui.today.TodayCards.add(io.github.excusemi.pulsesquared.ui.today.TodayCards.STANDARD_LAYOUT, io.github.excusemi.pulsesquared.ui.today.TodayCards.plugin("jsruntime", "calories", "calories"))
+        val added = io.github.excusemi.pulsesquared.ui.today.TestLayouts.BIG.let { it.copy(rows = it.rows + listOf(listOf(io.github.excusemi.pulsesquared.ui.today.TodayCards.plugin("jsruntime", "calories", "calories")))) }
         val cards = listOf(TodayPluginCard("jsruntime", PluginCard("calories", v.manifest!!.name, v.ui!!.blocks, userPlugin = "calories")))
         snap(if (nl) "calories_today_nl" else "calories_today", dark = false, before = { composeRule.onNodeWithTag("today-plugin:calories").performScrollTo(); Unit }) {
             TodayContent(todayUi, today = day, pluginCards = cards, layout = added)

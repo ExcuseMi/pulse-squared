@@ -37,6 +37,19 @@ object LiveFacts {
     /** Where the facts are kept across a restart ([FactStore.restore]). */
     const val KEPT = "provider_facts"
 
+    private val kept = Any()
+
+    /**
+     * Whether [now] is written over [last], the facts as kept: when a value, an end or a fact changed, else at most every
+     * [KEPT_AT_MS] (a provider that works its facts out every few minutes only moves the time they are from).
+     */
+    fun toKeep(last: Collection<Fact>, now: Collection<Fact>): Boolean {
+        val before = last.associateBy { it.key }
+        return before.size != now.size || now.any { f -> before[f.key].let { it == null || it.copy(at = f.at) != f || f.at - it.at >= KEPT_AT_MS } }
+    }
+
+    const val KEPT_AT_MS = 60 * 60_000L
+
     /** [keep]: where the facts are kept across a restart (the app's store); null: not kept. */
     fun install(store: FactStore = FactStore.app, keep: io.github.excusemi.pulsesquared.watch.KeyValueStore? = null) {
         if (installed) return
@@ -47,7 +60,10 @@ object LiveFacts {
                 store.restore(saved)
                 AppLog.log(LogSource.App, "Facts: ${saved.size} kept from before the start (${saved.count { it.current(System.currentTimeMillis()) != null }} still valid)")
             }
-            store.onKept = { all -> runCatching { kv.put(KEPT, FactStore.encode(all)) } }
+            var last: Collection<Fact> = saved
+            store.onKept = { all ->
+                synchronized(kept) { if (toKeep(last, all)) runCatching { kv.put(KEPT, FactStore.encode(all)) }.onSuccess { last = all } }
+            }
         }
         store.onChange = { changes ->
             changes.forEach { ch ->
@@ -113,6 +129,9 @@ object FactUse {
     private val listeners = CopyOnWriteArrayList<(Context) -> Unit>()
 
     fun listen(l: (Context) -> Unit) { listeners += l }
+
+    /** Tests: the runners of an earlier app listen no more. */
+    internal fun resetForTest() = listeners.clear()
 
     fun changed(context: Context) = listeners.forEach { runCatching { it(context.applicationContext) } }
 

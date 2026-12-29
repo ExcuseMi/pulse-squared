@@ -131,7 +131,7 @@
     <string name="jsruntime_cal_phone_allow_sub">Android asks first. Nothing is shared until you switch a calendar on.</string>
     <string name="jsruntime_cal_phone_none">No calendars on this phone.</string>
     <string name="jsruntime_cal_links">Calendar links</string>
-    <string name="jsruntime_cal_links_note">ICS or webcal links. The app fetches them every 3 hours and when it opens. The address stays on this phone and is left out of a normal backup. Tap a link to change it.</string>
+    <string name="jsruntime_cal_links_note">ICS or webcal links. The app fetches them every 3 hours and when it opens. The address is left out of a normal backup. Tap a link to change it.</string>
     <string name="jsruntime_cal_links_none">No links yet.</string>
     <string name="jsruntime_cal_plugins">From your plugins</string>
     <string name="jsruntime_cal_plugins_note">Calendars a plugin keeps for you. They get reminders and When rules like the others; turn the plugin off to stop them.</string>

@@ -3,6 +3,7 @@
     <string name="link_status_reconnecting">Opnieuw verbinden sinds %1$s</string>
     <string name="link_status_reconnecting_now">Opnieuw verbinden</string>
     <string name="link_status_down_since">Niet verbonden sinds %1$s</string>
+    <string name="link_battery_was_low">De batterij stond op %1$s: die is misschien leeg. Laad het horloge op.</string>
     <string name="link_day_none">Vandaag geen onderbrekingen</string>
     <plurals name="link_day_count">
         <item quantity="one">Vandaag %1$d keer onderbroken, %2$s lang</item>

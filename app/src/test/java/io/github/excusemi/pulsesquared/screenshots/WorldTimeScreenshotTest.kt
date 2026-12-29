@@ -37,16 +37,14 @@ class WorldTimeScreenshotTest : ScreenshotTest() {
     )
     private val connected = away.copy(fresh = true, waiting = emptyList(), connected = true, readAtMs = nowMs)
 
-    @Test fun awayLight() = snap("worldtime_away", false) { WorldTimePage(away) }
-    @Test fun awayDark() = snap("worldtime_away", true) { WorldTimePage(away) }
+    @Test fun awayLightAndDark() = snapBoth("worldtime_away") { WorldTimePage(away) }
     @Test @Config(qualifiers = "+nl") fun awayDutch() = snap("worldtime_away_nl", false) { WorldTimePage(away) }
     @Test fun connectedLight() = snap("worldtime_connected", false) { WorldTimePage(connected) }
     /** A GBX-H5600: one world city, set through the app but not checked on a watch yet. */
     private val h5600 = WorldTimeUi(slots = 1, checked = false, names = listOf("NEW YORK"), readAtMs = nowMs, fresh = true, connected = true,
         shortLink = false, homeZone = "Europe/Paris", nowMs = nowMs)
 
-    @Test fun h5600Light() = snap("worldtime_h5600", false) { WorldTimePage(h5600) }
-    @Test fun h5600Dark() = snap("worldtime_h5600", true) { WorldTimePage(h5600) }
+    @Test fun h5600LightAndDark() = snapBoth("worldtime_h5600") { WorldTimePage(h5600) }
     @Test @Config(qualifiers = "+nl") fun h5600Dutch() = snap("worldtime_h5600_nl", false) { WorldTimePage(h5600) }
 
     @Test fun theNotCheckedLineOnlyWhereItIsNotChecked() {
@@ -55,8 +53,7 @@ class WorldTimeScreenshotTest : ScreenshotTest() {
     }
 
     @Test fun readOnlyLight() = snap("worldtime_read_only", false) { WorldTimePage(WorldTimeUi(slots = 0, homeZone = "Europe/Brussels", nowMs = nowMs)) }
-    @Test fun pickerLight() = snap("worldtime_picker", false) { CityPicker(2, WorldZones.shared, nowMs, initialQuery = "new", onBack = {}) {} }
-    @Test fun pickerDark() = snap("worldtime_picker", true) { CityPicker(2, WorldZones.shared, nowMs, initialQuery = "new", onBack = {}) {} }
+    @Test fun picker() = snapBoth("worldtime_picker") { CityPicker(2, WorldZones.shared, nowMs, initialQuery = "new", onBack = {}) {} }
     @Test @Config(qualifiers = "+nl") fun pickerDutch() = snap("worldtime_picker_nl", false) { CityPicker(2, WorldZones.shared, nowMs, initialQuery = "brus", onBack = {}) {} }
 
     /** A tap on a city opens the list for its slot; a search and a tap pick that zone for that slot. */

@@ -331,7 +331,7 @@ private fun HomeClock(ui: WorldTimeUi, home: ZoneChoice) {
             }
             Spacer(Modifier.width(20.dp))
             Column(Modifier.padding(top = 2.dp)) {
-                Text(now.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH)).replace(".", ""),
+                Text(now.format(io.github.excusemi.pulsesquared.i18n.DateText.pattern(locale, io.github.excusemi.pulsesquared.i18n.DateText.WEEKDAY_DAY_MONTH)).let(io.github.excusemi.pulsesquared.i18n.DateText::noDots),
                     style = MaterialTheme.typography.titleLarge)
                 if (!h24) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("a", locale)), style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -13,8 +13,10 @@ import io.github.excusemi.pulsesquared.plugin.api.WatchId
 import io.github.excusemi.pulsesquared.plugin.api.WorkoutRecord
 import timber.log.Timber
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * After each health read or stored workout: maps what the host stored, keeps what the watch can record and the person
@@ -24,22 +26,30 @@ import java.time.LocalDateTime
 class HealthWriter(
     private val host: PluginHost,
     private val sink: HealthSink,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock = PhoneClock,
     /** App log lines (plugin-api: plugins log with Timber under their id). */
     private val log: (String) -> Unit = { Timber.tag(HealthConnectPlugin.ID).i(it) },
 ) {
-    private val planner = RecordPlanner(clock.zone) { clock.instant() }
+    /** For each event anew: the phone's time zone changes while the plugin runs. */
+    private fun planner() = RecordPlanner(clock.zone) { clock.instant() }
+    private val heartRateSync = HeartRateSync(host, sink, clock, { log(it) }) { e ->
+        if (e is SecurityException) problem(NO_PERMISSION) else problem(WRITE_FAILED, e.javaClass.simpleName)
+    }
     private var lastProblem: String? = null
 
     suspend fun healthRead(watch: WatchId, range: HistoryRange, kinds: Set<DataKind<*>>) {
-        val types = allowed(watch) ?: return
+        val days = HistoryRange.days(range.from.toLocalDate(), range.to.toLocalDate())
+        val types = allowed(watch) ?: run {
+            // Health Connect is updated or does not answer now, which passes: heart rate goes with the next read.
+            if (DataKind.HeartRate in kinds && listOf(NEEDS_UPDATE, UNREADABLE).any { lastProblem?.startsWith(it) == true }) heartRateSync.hold(watch, days)
+            return
+        }
         // Food entries changed (plugin interface 0.4.27): their days are written again, nothing else.
         if (DataKind.Food in kinds) {
             if (RecordType.NUTRITION in types) food(watch, range)
             if (kinds.size == 1) return
         }
-        // Whole days: a day's heart rate is one record, so it is written with all of that day's samples.
-        val days = HistoryRange.days(range.from.toLocalDate(), range.to.toLocalDate())
+        // Whole days: a record is written with all the samples of its time.
         suspend fun <T : HistoryRecord> read(kind: DataKind<T>): List<T> =
             if (kind in kinds && (TYPES_OF.getValue(kind) intersect types).isNotEmpty()) host.history(watch, kind, days).valueOrNull().orEmpty() else emptyList()
         // Blood oxygen readings also with the days: a day with readings gets no 23:59:59 value.
@@ -48,16 +58,33 @@ class HealthWriter(
         } else emptyList()
         val withReadings = oxygen.map { it.time.toLocalDate() }.toSet()
         val routes = routesAllowed(types)
+        val heartRate = if (DataKind.HeartRate in kinds && RecordType.HEART_RATE in types) {
+            when (val r = host.history(watch, DataKind.HeartRate, heartRateSync.days(watch, days))) {
+                is PluginResult.Ok -> heartRateSync.plan(watch, r.value)
+                is PluginResult.Failed -> { heartRateSync.hold(watch, days); null }
+            }
+        } else null
+        val planner = planner()
         val planned = buildList {
             addAll(planner.steps(read(DataKind.Hours)))
-            addAll(planner.heartRate(read(DataKind.HeartRate)))
             addAll(planner.oxygen(oxygen))
             addAll(planner.days(read(DataKind.Days), LocalDate.now(clock), withReadings))
             read(DataKind.Nights).forEach { addAll(planner.night(it)) }
             read(DataKind.Workouts).forEach { addAll(planner.workout(it, routeOf(watch, it, routes))) }
         }
         if (!dropDayOxygen(watch, withReadings)) return
-        write(watch, planned.filter { it.type in types })
+        val wrote = write(watch, planned.filter { it.type in types }, heartRate)
+        if (heartRate != null) heartRateSync.finish(watch, heartRate)
+        if (wrote && RecordType.HEART_RATE in types) heartRateSync.older()
+        if (wrote) prune(watch, range)
+    }
+
+    /** Once a day: the ledger forgets days before this read and before the last [WriteLedger.RECENT_DAYS] ([WriteLedger.prune]). */
+    private fun prune(watch: WatchId, range: HistoryRange) {
+        val store = host.storage(watch)
+        val today = LocalDate.now(clock)
+        if (store.get(PRUNED) == today.toString()) return
+        WriteLedger(store, clock::millis).prune(minOf(range.from.toLocalDate(), today.minusDays(WriteLedger.RECENT_DAYS)), mapOf(PRUNED to today.toString()))
     }
 
     /**
@@ -65,7 +92,7 @@ class HealthWriter(
      * twice. False when Health Connect refused (nothing else is written then; the next read tries again).
      */
     private suspend fun dropDayOxygen(watch: WatchId, withReadings: Set<LocalDate>): Boolean {
-        val ledger = WriteLedger(host.storage(watch))
+        val ledger = WriteLedger(host.storage(watch), clock::millis)
         val old = withReadings.map(RecordPlanner::dayOxygenKey).filter(ledger::has)
         if (old.isEmpty()) return true
         try {
@@ -86,24 +113,29 @@ class HealthWriter(
     /**
      * The food entries of [range]'s days as nutrition records, one per entry under [FOOD_KEY] (the same record whichever
      * watch's read wrote it): new and changed ones written, removed ones deleted. The ids written per day are kept, so a
-     * removed entry is found. A host before 0.4.27 has no food: nothing happens.
+     * removed entry is found; one that is on another day now (the time zone changed) is not removed. A host before 0.4.27 has no food: nothing happens.
      */
     private suspend fun food(watch: WatchId, range: HistoryRange) {
         if (!PluginApi.atLeast(host.apiVersion, FOOD_SINCE)) return
         val days = HistoryRange.days(range.from.toLocalDate(), range.to.minusNanos(1).toLocalDate())
-        val entries = when (val r = host.history(watch, DataKind.Food, days)) {
+        val around = HistoryRange.days(range.from.toLocalDate().minusDays(2), range.to.minusNanos(1).toLocalDate().plusDays(2))
+        val entries = when (val r = host.history(watch, DataKind.Food, around)) {
             is PluginResult.Ok -> r.value
             is PluginResult.Failed -> return log("Health Connect: food not read (${r.reason})")
         }
         val store = host.storage()
-        val ledger = WriteLedger(store)
-        val planned = entries.map { PlannedNutrition("food/${it.id}", it.time, it.kcal, it.name, it.protein, it.carbs, it.fat) }
-        val now = planned.groupBy { LocalDate.ofInstant(it.time, clock.zone) }
+        val ledger = WriteLedger(store, clock::millis)
+        val all = entries.map { PlannedNutrition("food/${it.id}", it.time, it.kcal, it.name, it.protein, it.carbs, it.fat) }
+        val still = all.map { it.key }.toSet()
+        val now = all.groupBy { LocalDate.ofInstant(it.time, clock.zone) }.filterKeys { days.contains(it.atStartOfDay()) }
+        val planned = now.values.flatten()
+        val kept = HashMap<LocalDate, List<String>>()
         var d = days.from.toLocalDate()
         val gone = ArrayList<String>()
         while (d.atStartOfDay().isBefore(days.to)) {
             val had = store.get(FOOD_DAY + d)?.split(',')?.filter { it.isNotBlank() }.orEmpty()
-            gone += had.filter { k -> now[d].orEmpty().none { it.key == k } }
+            gone += had.filter { it !in still }
+            kept[d] = (now[d].orEmpty().map { it.key } + had.filter { it in still }).distinct()
             d = d.plusDays(1)
         }
         val pending = ledger.pending(planned)
@@ -118,20 +150,38 @@ class HealthWriter(
             return
         }
         ledger.forget(gone)
+        pruneFood(store, days.from.toLocalDate())
         ledger.commit(pending)
         var day = days.from.toLocalDate()
         val marks = HashMap<String, String?>()
         while (day.atStartOfDay().isBefore(days.to)) {
-            marks[FOOD_DAY + day] = now[day]?.joinToString(",") { it.key }
+            marks[FOOD_DAY + day] = kept[day]?.takeIf { it.isNotEmpty() }?.joinToString(",")
             day = day.plusDays(1)
         }
         store.putAll(marks)
         log("Health Connect: food ${days.from.toLocalDate()} to ${days.to.toLocalDate().minusDays(1)}: ${pending.size} written, ${gone.size} removed, ${planned.size - pending.size} unchanged")
     }
 
+    /** Forgets the food days over [FOOD_DAYS] ago, and the oldest ones over the ledger's bound; never the last weeks or the days from [from] on. */
+    private fun pruneFood(store: PluginStorage, from: LocalDate) {
+        val today = LocalDate.now(clock)
+        val keep = minOf(from, today.minusDays(WriteLedger.RECENT_DAYS))
+        val keys = store.keys()
+        var over = keys.size - WriteLedger.KEEP_KEYS
+        val out = HashMap<String, String?>()
+        for (k in keys.filter { it.startsWith(FOOD_DAY) }.sorted()) {
+            val day = LocalDate.parse(k.removePrefix(FOOD_DAY))
+            if (day >= keep || (day >= today.minusDays(FOOD_DAYS) && over <= 0)) break
+            val gone = store.get(k).orEmpty().split(',').filter { it.isNotBlank() }.map(WriteLedger::storageKey) + k
+            gone.forEach { out[it] = null }
+            over -= gone.size
+        }
+        if (out.isNotEmpty()) store.putAll(out)
+    }
+
     suspend fun workoutStored(watch: WatchId, workout: WorkoutRecord) {
         val types = allowed(watch) ?: return
-        write(watch, planner.workout(workout, routeOf(watch, workout, routesAllowed(types))).filter { it.type in types })
+        write(watch, planner().workout(workout, routeOf(watch, workout, routesAllowed(types))).filter { it.type in types })
     }
 
     /**
@@ -174,18 +224,20 @@ class HealthWriter(
     /**
      * Writes what is new of [planned], one Health Connect call per record type: a type that is refused does not stop
      * the others, and each written type is kept in the ledger at once. One App log line per batch: the types with
-     * their counts, the time range and the result of each.
+     * their counts, the time range and the result of each. [heartRate] goes with it. True when
+     * something was written.
      */
-    private suspend fun write(watch: WatchId, planned: List<Planned>) {
-        val ledger = WriteLedger(host.storage(watch))
-        val pending = ledger.pending(planned)
-        if (planned.isEmpty()) {
+    private suspend fun write(watch: WatchId, planned: List<Planned>, heartRate: HeartRateSync.Plan? = null): Boolean {
+        val ledger = WriteLedger(host.storage(watch), clock::millis)
+        val pending = ledger.pending(planned) + heartRate?.write.orEmpty()
+        val total = planned.size + (heartRate?.size ?: 0)
+        if (total == 0) {
             log("Health Connect: nothing to write")
-            return
+            return false
         }
         if (pending.isEmpty()) {
-            log("Health Connect: nothing new (${planned.size} ${if (planned.size == 1) "record" else "records"} written before)")
-            return
+            log("Health Connect: nothing new ($total ${if (total == 1) "record" else "records"} written before)")
+            return false
         }
         val model = host.context().pairedWatch(watch)?.name
         val written = ArrayList<Pending>()
@@ -197,6 +249,7 @@ class HealthWriter(
             try {
                 sink.write(watch, model, list)
                 ledger.commit(list)
+                if (type == RecordType.HEART_RATE) heartRate?.written = true
                 written += list
                 results += "$name ok"
             } catch (e: SecurityException) {
@@ -230,6 +283,7 @@ class HealthWriter(
                 host.status(PluginStatus.Ok(HcTexts.of(host)("status.last_write", mapOf("time" to LocalDateTime.now(clock).withNano(0).toLocalTime()))))
             }
         }
+        return written.isNotEmpty()
     }
 
     private fun typeName(t: RecordType) = HcTexts.english("type.${t.name}", emptyMap())
@@ -268,6 +322,12 @@ class HealthWriter(
         /** `food.day.<date>`: the keys of the nutrition records written for that day. */
         const val FOOD_DAY = "food.day."
 
+        /** How long the food entries written are kept: one removed from an older day stays in Health Connect. */
+        const val FOOD_DAYS = 90L
+
+        /** Per watch: the day the ledger was last pruned. */
+        const val PRUNED = "pruned"
+
         const val LAST_WRITE = "last_write"
         const val LAST_SUMMARY = "last_summary"
 
@@ -295,4 +355,11 @@ class HealthWriter(
         fun counts(store: PluginStorage): Map<RecordType, Long> =
             RecordType.entries.associateWith { store.get(COUNT + it.name)?.toLongOrNull() ?: 0 }.filterValues { it > 0 }
     }
+}
+
+/** The phone's clock with the time zone it has now, not the one it had when the plugin started ([Clock.systemDefaultZone]). */
+internal object PhoneClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+    override fun withZone(zone: ZoneId): Clock = system(zone)
+    override fun instant(): Instant = Instant.now()
 }

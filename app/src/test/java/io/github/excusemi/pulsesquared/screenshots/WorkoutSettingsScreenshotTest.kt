@@ -38,8 +38,7 @@ class WorkoutSettingsScreenshotTest : ScreenshotTest() {
     @Test fun listRawLight() = snap("workout_settings_list_raw", false) {
         WorkoutSettingsListContent(WorkoutListUi(message = androidx.compose.ui.res.stringResource(io.github.excusemi.pulsesquared.R.string.workoutset_list_unknown)), {}, {}, {})
     }
-    @Test fun activityLight() = snap("workout_settings_activity", false) { Activity(running) }
-    @Test fun activityDark() = snap("workout_settings_activity", true) { Activity(running) }
+    @Test fun activity() = snapBoth("workout_settings_activity") { Activity(running) }
     @Test @Config(qualifiers = "+nl") fun activityDutch() = snap("workout_settings_activity_nl", false) { Activity(running) }
     /** "Use the phone's location" on while location is not allowed all the time: the row that asks for it. */
     @Test fun activityAskLocationLight() = snap("workout_settings_activity_ask_location", false) {

@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Base for the screenshot tests. They only RECORD pictures (task recordRoborazziBetaDebug); they never
  * compare, so a changed screen does not fail the build. Each screen has its own test file: extend this,
- * and call [snap] once per test method (one for light, one for dark).
+ * and call [snapBoth] (light and dark) or [snap] once per test method.
  *
  * Phone size 412x915 dp. Pictures land in app/build/outputs/roborazzi/<name>_<light|dark>.png.
  * With `-PshotsLocale=nl` every screen is recorded in that language as <name>_<light|dark>_nl.png.
@@ -70,16 +71,35 @@ abstract class ScreenshotTest {
     protected fun snap(name: String, dark: Boolean, before: () -> Unit = {}, allowCut: Set<String> = emptySet(), content: @Composable () -> Unit) {
         composeRule.setContent { ThemedFrame(dark, content) }
         before()
+        record(name, dark, allowCut)
+    }
+
+    /**
+     * [snap] light and dark in one test: [content] is shown and [before] runs once, then the theme turns dark, as it does
+     * on a phone in the evening. The same two pictures and checks as two tests.
+     */
+    protected fun snapBoth(name: String, before: () -> Unit = {}, allowCut: Set<String> = emptySet(), content: @Composable () -> Unit) {
+        val dark = mutableStateOf(false)
+        composeRule.setContent { ThemedFrame(dark.value, content) }
+        before()
+        record(name, false, allowCut)
+        dark.value = true
+        composeRule.waitForIdle()
+        record(name, true, allowCut)
+    }
+
+    /** Records what is shown now as `<name>_<theme>.png` and checks its texts and switches. */
+    private fun record(name: String, dark: Boolean, allowCut: Set<String>) {
         val file = "build/outputs/roborazzi/${name}_${if (dark) "dark" else "light"}${if (runLocale.isEmpty()) "" else "_$runLocale"}"
         composeRule.onRoot().captureRoboImage("$file.png")
         java.io.File("$file.txt").also { it.parentFile?.mkdirs() }.writeText(TextAudit.lines(composeRule).joinToString("\n") { (if (it.cut) "CUT\t" else "TEXT\t") + it.text.replace("\n", " / ") })
-        assertEquals("texts cut off on $name", emptyList<String>(), TextAudit.cut(composeRule) - allowCut)
-        assertEquals("switches outside the screen on $name", emptyList<String>(), TextAudit.switchesOutside(composeRule))
+        assertEquals("texts cut off on $name, ${if (dark) "dark" else "light"}", emptyList<String>(), TextAudit.cut(composeRule) - allowCut)
+        assertEquals("switches outside the screen on $name, ${if (dark) "dark" else "light"}", emptyList<String>(), TextAudit.switchesOutside(composeRule))
     }
 }
 
 @Composable
-private fun ThemedFrame(dark: Boolean, content: @Composable () -> Unit) {
+internal fun ThemedFrame(dark: Boolean, content: @Composable () -> Unit) {
     val base = LocalConfiguration.current
     val config = Configuration(base).apply {
         val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO

@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.ui.detail
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -58,11 +59,7 @@ import io.github.excusemi.pulsesquared.ui.health.history.ChartSeries
 import io.github.excusemi.pulsesquared.ui.health.history.HistoryChart
 import io.github.excusemi.pulsesquared.ui.health.history.HistoryViewModel
 import io.github.excusemi.pulsesquared.ui.recent.recentWords
-import io.github.excusemi.pulsesquared.ui.today.ActiveBars
-import io.github.excusemi.pulsesquared.ui.today.DayActivity
-import io.github.excusemi.pulsesquared.ui.today.DayCompare
 import io.github.excusemi.pulsesquared.ui.today.TodayModel
-import io.github.excusemi.pulsesquared.ui.today.dayDuration
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -72,13 +69,15 @@ import io.github.excusemi.pulsesquared.i18n.DateText
 /**
  * The detail of one measure, opened by a tap on its chart (Today's trends, Sleep's nights): the chart larger over a period
  * the person picks (a week, a month, 3 months, a year, or from and to dates), a step back or forward one period, and under
- * it the value of each day, where a tap shows that day. What the store does not keep that long is said, not filled in.
+ * it the value of each day, where a tap shows that day; [day]: opens with that one shown. What the store does not keep that long is said, not filled in.
  */
 @Composable
-fun MeasureDetailScreen(measure: Measure, onBack: () -> Unit) {
+fun MeasureDetailScreen(measure: Measure, day: LocalDate? = null, onBack: () -> Unit) {
     val vm: HistoryViewModel = hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(day) { if (day != null) vm.events.onSelect(day) }
     val ui by vm.ui.collectAsState()
-    MeasureDetailContent(measure, ui.days, ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), onBack = onBack, selectedHours = ui.selectedHours,
+    val today = io.github.excusemi.pulsesquared.ui.common.rememberToday()
+    MeasureDetailContent(measure, ui.days, ui.nights, today, initial = DetailPeriod.with(day, today), onBack = onBack, initialOpen = day, selectedHours = ui.selectedHours,
         onSelectDay = { vm.events.onSelect(it) }, loading = !ui.loaded, hrRanges = ui.hrRanges, selectedSlots = ui.selectedSlots)
 }
 
@@ -149,10 +148,6 @@ fun MeasureDetailContent(
             val labels = ChartLabels.days(period.to, n, locale, every = DetailModel.labelEvery(n))
             val grid = MaterialTheme.colorScheme.outline
             when (measure) {
-                Measure.ACTIVITY -> {
-                    val c = DayCompare.of(days, period.to, n, null)
-                    ActiveBars(c, period.to, Modifier.fillMaxWidth().height(220.dp), realToday = today)
-                }
                 Measure.HEART -> {
                     // Each day's lowest to highest (trusted samples) behind the resting heart rate.
                     val (low, high) = io.github.excusemi.pulsesquared.ui.today.heartBand(hrRanges, period.to, n)
@@ -179,7 +174,7 @@ fun MeasureDetailContent(
         }
         // The days, newest first; a tap opens one under its row.
         SectionLabel(stringResource(R.string.detail_per_day))
-        val shown = rows.filter { it.value != null }.reversed()
+        val shown = rows.filter { it.value != null || it.date == initialOpen }.reversed()
         if (shown.isEmpty()) {
             SwCard { EmptyLine(stringResource(R.string.detail_period_empty)) }
             return@SwScreen
@@ -200,14 +195,19 @@ fun MeasureDetailContent(
                         .padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(r.date.format(dayFmt).replace(".", ""), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(r.date.format(dayFmt).let(DateText::noDots), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     io.github.excusemi.pulsesquared.ui.stats.cardioWord(words[r.date.toString()])?.let {
                         Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 12.dp).testTag("detail-word-${r.date}"))
                     }
-                    Text(measure.text(r.value!!, locale, units), style = SwType.value, color = MaterialTheme.colorScheme.onSurface)
+                    Text(r.value?.let { measure.text(it, locale, units) } ?: "--", style = SwType.value, color = MaterialTheme.colorScheme.onSurface)
                 }
-                if (isOpen) DayDetail(r.date, days, nights, selectedHours, selectedSlots)
+                if (isOpen) {
+                    // The day it was opened for may lie under the screen's edge.
+                    val inView = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    if (r.date == initialOpen) androidx.compose.runtime.LaunchedEffect(Unit) { inView.bringIntoView() }
+                    androidx.compose.foundation.layout.Column(Modifier.testTag("detail-open-day").bringIntoViewRequester(inView)) { DayDetail(r.date, days, nights, selectedHours, selectedSlots) }
+                }
             }
         }
     }

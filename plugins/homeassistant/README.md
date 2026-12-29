@@ -163,7 +163,7 @@ moves every topic, the entities (unique ids) stay.
 | `<base>/<watch>/set/setting/<key>` | write a setting (checked against the watch's allowed values): the value, or `{"value": "Tide", "reason": "User went outside"}` |
 | `<base>/<watch>/set/notify` | a notification: plain text (first line the title) or JSON as above |
 | `<base>/<watch>/set/refresh` | read the values now; optional JSON `{"reason": "..."}` |
-| `<base>/<watch>/trigger/<id>` | fire the app's trigger `<id>` (named on the plugin's page) for its Automations; optional JSON object of fields, `{"who": "Ann"}` (docs/homeassistant.md, "Triggers from Home Assistant") |
+| `<base>/<watch>/trigger/<id>` | fire the app's trigger `<id>` (named on the plugin's page) for its routines; optional JSON object of fields, `{"who": "Ann"}` (docs/homeassistant.md, "Triggers from Home Assistant") |
 | `<base>/<watch>/result` | after each command: `{"target":"setting/watch_face","value":"Tide","status":"done"}`; status `done`, `queued` (sent at the next connection), `refused` (with a reason) or `failed` (`not_connected`, `not_supported`, ...) |
 | `<base>/<watch>/event/button` | `{"event_type":"press"}` per press, not retained |
 | `<base>/<watch>/event/activity`, `<base>/bridge/event/activity` | with "Send app events to Home Assistant": each event of the app (below), not retained |

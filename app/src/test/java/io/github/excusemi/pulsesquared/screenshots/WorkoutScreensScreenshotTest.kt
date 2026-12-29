@@ -37,10 +37,8 @@ class WorkoutScreensScreenshotTest : ScreenshotTest() {
 
     @Composable private fun Page(ui: WorkoutScreensUi, title: String = "Running") = SwScreen(title, onBack = {}) { WorkoutScreensGroups(ui) }
 
-    @Test fun runningLight() = snap("workout_screens_running", false) { Page(running) }
-    @Test fun runningDark() = snap("workout_screens_running", true) { Page(running) }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun runningDutch() = snap("workout_screens_running_nl_360", false) { Page(running, "Hardlopen") }
-    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun runningDutchDark() = snap("workout_screens_running_nl_360", true) { Page(running, "Hardlopen") }
+    @Test fun runningLightAndDark() = snapBoth("workout_screens_running") { Page(running) }
+    @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun runningDutch() = snapBoth("workout_screens_running_nl_360") { Page(running, "Hardlopen") }
     /** Off screens stay in their own place between the on ones: the watch's own order. */
     @Test fun orderLight() = snap("workout_screens_order", false) {
         Page(running.copy(onWatch = running.onWatch!!.copy(screens = listOf(1, 2, 5, 4))))

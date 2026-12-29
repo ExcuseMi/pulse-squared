@@ -53,6 +53,8 @@ object PhoneNotificationPolicy {
 
     const val OFF = "phone notifications are off"
     const val NO_ACCESS = "no notification access"
+    /** A call while no watch is connected: it is over by the next link. */
+    const val NO_WATCH = "no watch connected"
     /** The app is a work app and the weekend is on: the notification stays on the phone. */
     const val QUIET_WEEKEND = "quiet for the weekend"
     /** The app is a work app and holiday mode is on. */
@@ -68,14 +70,29 @@ object PhoneNotificationPolicy {
      * while it rings it is an incoming CallStyle (CALL_TYPE_INCOMING) with a full screen intent, once answered the same
      * key is posted again as an ongoing call (CALL_TYPE_ONGOING, a timer, no full screen intent). Only the ringing
      * state goes to the watch. A dialer without CallStyle gives no call type: its incoming call is told by the full
-     * screen intent, which Android reserves for urgent alerts such as a ringing call. Call screening (the phone answers
-     * for the person) is not ringing.
+     * screen intent, which Android reserves for urgent alerts such as a ringing call, or by the phone ringing right now
+     * ([phoneRings]: Android's audio mode). Call screening (the phone answers for the person) is not ringing.
      */
-    fun callState(category: String?, callType: Int, fullScreen: Boolean): CallState = when {
-        category != CATEGORY_CALL -> CallState.NONE
+    fun callState(category: String?, callType: Int, fullScreen: Boolean, phoneRings: Boolean = false): CallState = when {
+        !isCall(category, callType) -> CallState.NONE
         callType == CALL_TYPE_INCOMING -> CallState.RINGING
-        callType == CALL_TYPE_UNKNOWN && fullScreen -> CallState.RINGING
+        callType == CALL_TYPE_UNKNOWN && (fullScreen || phoneRings) -> CallState.RINGING
         else -> CallState.NOT_RINGING
+    }
+
+    /** A call notification: Android's call category, or a call type (CallStyle) without any category. */
+    fun isCall(category: String?, callType: Int): Boolean = category == CATEGORY_CALL || (category == null && callType != CALL_TYPE_UNKNOWN)
+
+    /**
+     * The App log's line of a phone app's notification that stays off the watch, for finding out why a call did: Android's
+     * labels only, never the caller. Null: [pkg] is no phone app and it is no call.
+     */
+    fun callSkipLine(app: String, pkg: String, dialer: String?, category: String?, callType: Int, fullScreen: Boolean, phoneRings: Boolean, flags: Int, importance: Int, why: String): String? {
+        val phoneApp = pkg == dialer || listOf("incallui", "dialer", "telecom").any { it in pkg }
+        if (!phoneApp && !isCall(category, callType)) return null
+        return "Phone app notification not sent ($app): $why; category ${category ?: "none"}, call type $callType, " +
+            "full screen ${if (fullScreen) "yes" else "no"}, phone rings ${if (phoneRings) "yes" else "no"}, " +
+            "flags 0x${Integer.toHexString(flags)}, importance ${if (importance == IMPORTANCE_UNKNOWN) "unknown" else importance.toString()}"
     }
 
     /**
@@ -88,8 +105,8 @@ object PhoneNotificationPolicy {
 
     /**
      * Why [n] is not sent, in plain words; null = it is sent. A ringing call passes the ongoing rule (the dialer posts
-     * it ongoing and as a foreground service); the other rules hold for it as for any notification: a dialer channel
-     * the person made silent stays silent.
+     * it ongoing and as a foreground service) and the silent rule: the phone rings by itself, whatever the importance
+     * of the notification (some phones post it silent). The other rules hold for it as for any notification.
      */
     fun skipReason(
         on: Boolean, access: Boolean, chosen: Set<String>, n: PostedNotification, ownPackage: String,
@@ -101,16 +118,25 @@ object PhoneNotificationPolicy {
         n.flags and (FLAG_ONGOING_EVENT or FLAG_FOREGROUND_SERVICE) != 0 && n.call != CallState.RINGING ->
             if (n.call == CallState.NOT_RINGING) CALL_NOT_RINGING else "ongoing"
         n.flags and FLAG_GROUP_SUMMARY != 0 -> "group summary"
-        n.importance != IMPORTANCE_UNKNOWN && n.importance < IMPORTANCE_DEFAULT -> "silent"
+        n.call != CallState.RINGING && n.importance != IMPORTANCE_UNKNOWN && n.importance < IMPORTANCE_DEFAULT -> "silent"
         else -> null
     }
 
-    /** A decision as the phone's event: which app (never the text), sent or skipped and why. [watch]: the watch's key, if one. */
-    fun decisionEvent(appName: String, skipped: String?, watch: String? = null) {
+    /**
+     * A decision as the phone's event: which app (never the text), sent, waiting for a watch ([waits]), its entry on the watch
+     * updated without a buzz ([updated]) or skipped and why.
+     * [watch]: the watch's key, if one.
+     */
+    fun decisionEvent(appName: String, skipped: String?, watch: String? = null, waits: Boolean = false, updated: Boolean = false) {
         val f = LinkedHashMap<String, io.github.excusemi.pulsesquared.events.EventField>()
         f[io.github.excusemi.pulsesquared.log.EventText.APP] = io.github.excusemi.pulsesquared.events.EventField(appName)
         f[io.github.excusemi.pulsesquared.log.EventText.ROUTED] = io.github.excusemi.pulsesquared.events.EventField(
-            if (skipped == null) io.github.excusemi.pulsesquared.log.EventText.SENT else io.github.excusemi.pulsesquared.log.EventText.SKIPPED,
+            when {
+                skipped != null -> io.github.excusemi.pulsesquared.log.EventText.SKIPPED
+                waits -> io.github.excusemi.pulsesquared.log.EventText.WAITS
+                updated -> io.github.excusemi.pulsesquared.log.EventText.UPDATED
+                else -> io.github.excusemi.pulsesquared.log.EventText.SENT
+            },
         )
         skipped?.let { f[io.github.excusemi.pulsesquared.log.EventText.SKIP_REASON] = io.github.excusemi.pulsesquared.events.EventField(it) }
         io.github.excusemi.pulsesquared.events.Events.emit(
@@ -155,8 +181,11 @@ class CallAlerts(private val max: Int = MAX, private val clock: () -> Long = Sys
         CallState.NONE -> Step.NONE
     }
 
-    /** The notification [key] is gone from the phone: a call with it later rings anew. */
-    @Synchronized fun removed(key: String) { if (ringing.remove(key)) ended(key) }
+    /** Whether the call [key] rings now. */
+    @Synchronized fun rings(key: String): Boolean = key in ringing
+
+    /** The notification [key] is gone from the phone: a call with it later rings anew. True when it was a ringing call. */
+    @Synchronized fun removed(key: String): Boolean = ringing.remove(key).also { if (it) ended(key) }
 
     /**
      * Whether the call [key] rang and is over (within [OVER_NS]): its send, still on its way from the routines when it
@@ -166,11 +195,11 @@ class CallAlerts(private val max: Int = MAX, private val clock: () -> Long = Sys
 
     /**
      * The listener (re)connected: [active] are the status bar's keys now. A ringing call whose removal was missed
-     * while it was not bound is over, so a later call under its key rings again.
+     * while it was not bound is over, so a later call under its key rings again. The keys of those calls: they come off
+     * the watch now.
      */
-    @Synchronized fun retain(active: Set<String>) {
-        ringing.filter { it !in active }.forEach { ringing.remove(it); ended(it) }
-    }
+    @Synchronized fun retain(active: Set<String>): List<String> =
+        ringing.filter { it !in active }.onEach { ringing.remove(it); ended(it) }
 
     private fun ended(key: String) {
         over[key] = clock()

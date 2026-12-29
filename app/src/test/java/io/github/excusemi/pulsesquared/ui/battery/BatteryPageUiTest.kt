@@ -130,6 +130,7 @@ class BatteryPageUiTest {
         rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Kept charged by light")
         rule.onNodeWithTag("battery-life").assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertExists()
+        rule.onNodeWithTag(BATTERY_NO_BLUETOOTH_TAG).assertDoesNotExist()
         rule.onNodeWithText("Drain per day").assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_PROJECTION_TAG).assertDoesNotExist()
@@ -149,24 +150,45 @@ class BatteryPageUiTest {
         val rs = listOf(r(13.0, 83), r(10.0, 33), r(9.95, 100), r(3.0, 83), r(0.2, 17))
         val ui = solar("CASIO DW-H5600", rs, h)
         page(ui.copy(now = ui.now!!.copy(steps = true)))
-        rule.onNodeWithTag("battery-level").assertContentDescriptionEquals("Watch battery Low")
-        rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Low: charge it or give it some light")
+        rule.onNodeWithTag("battery-level").assertTextEquals("Low")
+        rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Charge your watch")
         rule.onNodeWithTag("battery-life").assertDoesNotExist()
         rule.onNodeWithText("charged by cable", substring = true, ignoreCase = true).assertDoesNotExist()
         rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertExists()
+        rule.onNodeWithTag(BATTERY_NO_BLUETOOTH_TAG).performScrollTo().assertTextEquals("At Low the watch disconnects from the phone: no notifications and no sync until it is charged.")
+        rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertContentDescriptionEquals(
+            "Battery level over time, now Low. The band at Low is marked No Bluetooth: there the watch disconnects from the phone.")
         rule.onNodeWithText("It shows no drain or days left", substring = true).performScrollTo().assertExists()
-        rule.onNodeWithText("Once per charge, when the watch shows 1 bar or Low").performScrollTo().assertExists()
+        rule.onNodeWithText("Once per charge, at 1 bar or lower").performScrollTo().assertExists()
         rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()
     }
 
+    /** High is the cable's doing: light alone never gets the watch there. */
+    @Test fun atHighThePageNamesTheLevelAndNoLight() {
+        val ui = solar("CASIO GBX-H5600", listOf(r(9.0, 83), r(6.0, 100), r(0.2, 100)))
+        page(ui.copy(now = ui.now!!.copy(steps = true)))
+        rule.onNodeWithTag("battery-level").assertTextEquals("High")
+        rule.onNodeWithTag(BATTERY_STATUS_TAG).assertDoesNotExist()
+    }
+
     @Test fun aSolarAndCableWatchSteadyInTheLightSaysSo() {
-        val rs = listOf(r(13.0, 90), r(10.0, 83), r(9.9, 100), r(5.0, 100), r(2.0, 90), r(0.2, 83))
+        val rs = listOf(r(13.0, 83), r(5.0, 83), r(3.0, 67), r(2.0, 83), r(0.2, 83))
         val charging = io.github.excusemi.pulsesquared.battery.WatchCharging.of("CASIO GBX-H5600")
         page(BatteryPageUi(BatteryNow("w", 83, rs.last().atMs, null, charging = charging, steps = true), rs, now,
             days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(rs, ZoneOffset.UTC).days))
-        rule.onNodeWithTag("battery-level").assertContentDescriptionEquals("Watch battery 4 bars")
+        rule.onNodeWithTag("battery-level").assertTextEquals("4 bars")
         rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Kept charged by light")
         rule.onNodeWithTag("battery-life").assertDoesNotExist()
+        // Never near Low: said all the same.
+        rule.onNodeWithTag(BATTERY_NO_BLUETOOTH_TAG).assertExists()
+    }
+
+    @Test fun atOneBarThePageAsksToChargeIt() {
+        val rs = listOf(r(3.0, 67), r(2.0, 50), r(0.2, 33))
+        val ui = solar("CASIO GBX-H5600", rs, io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17))
+        page(ui.copy(now = ui.now!!.copy(steps = true)))
+        rule.onNodeWithTag(BATTERY_STATUS_TAG).assertTextEquals("Charge your watch")
+        rule.onNodeWithTag("battery-level").assertTextEquals("1 bar")
     }
 
     @Test fun aWatchWithACellKeepsTheDrain() {

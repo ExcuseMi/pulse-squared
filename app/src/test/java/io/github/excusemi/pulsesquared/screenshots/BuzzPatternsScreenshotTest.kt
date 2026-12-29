@@ -24,8 +24,7 @@ class BuzzPatternsScreenshotTest : ScreenshotTest() {
     @androidx.compose.runtime.Composable
     private fun Page() = io.github.excusemi.pulsesquared.ui.design.SwScreen(str(R.string.bz_title), onBack = {}) { BuzzPatternsContent(list) }
 
-    @Test fun pageLight() = snap("buzz_patterns", false) { Page() }
-    @Test fun pageDark() = snap("buzz_patterns", true) { Page() }
+    @Test fun page() = snapBoth("buzz_patterns") { Page() }
     @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("buzz_patterns_nl", false) { Page() }
 
     private fun shot(name: String) { composeRule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png") }

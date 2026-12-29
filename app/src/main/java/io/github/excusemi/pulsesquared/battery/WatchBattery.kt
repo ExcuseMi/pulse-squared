@@ -11,12 +11,20 @@ import io.github.excusemi.pulsesquared.catalog.FamilyBattery
 import io.github.excusemi.pulsesquared.catalog.FamilyProfiles
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.WatchIds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.avmedia.gshockapi.io.WatchCondition
+import org.avmedia.gshockapi.io.WatchDataTap
+import timber.log.Timber
 
 /** The watch battery as the screens show it: the last reading, its colour step and how long it lasts (null: no estimate). */
 data class BatteryNow(
@@ -39,21 +47,25 @@ data class BatteryNow(
     val view: BatteryView get() = BatteryView.of(charging)
     /** Solar and cable: no days left, so "almost empty" goes by the level ([SoonEmptyAlert.byLevel]). */
     val byLevel: Boolean get() = charging?.charging == Charging.SOLAR_USB
+    /** The line of "Watch battery low" ([LowBatteryAlert.lineOf]). */
+    val lowLine: Int get() = LowBatteryAlert.lineOf(steps, family?.low)
+    /** At or under [lowLine]: the card on Today asks to charge it. */
+    val chargeNow: Boolean get() = percent <= lowLine
     /** [byLevel] at 1 bar or under. */
     val almostEmpty: Boolean get() = byLevel && percent <= SoonEmptyAlert.LEVEL_AT
 }
 
 /**
- * The battery of the opened watch for every screen: each read is recorded ([record]) into its history, the estimate
- * follows from it, and the first read at or below the red line of a discharge posts one notification on its own
- * channel ([LowBatteryAlert]).
+ * The battery of each watch for every screen: each read is recorded ([record]) into its history, the estimate
+ * follows from it, and the first read that is almost empty posts one notification on its own channel when the person
+ * turned that on ([SoonEmptyAlert]). "Watch battery low" ([LowBatteryAlert]) is a routine's trigger.
  */
 object WatchBattery {
-    private const val ALERTED = "battery_alerted"
-    private const val SOON_ALERTED = "battery_soon_alerted"
+    internal const val ALERTED = "battery_alerted"
+    internal const val SOON_ALERTED = "battery_soon_alerted"
     /** The watch's Bluetooth name, kept with its battery. */
-    private const val NAME = "battery_watch_name"
-    /** App settings: the notification when under two days are left; on unless it says "off". */
+    internal const val NAME = "battery_watch_name"
+    /** The Battery page's "Notify when almost empty" (under two days left, or 1 bar): off unless it says "on". */
     const val SOON_SETTING = "battery_soon_notification"
     const val CHANNEL_ID = "watch_battery"
     /** Its own id: the evening check uses 1985 and 1986 (one never replaces or clears the other). */
@@ -142,36 +154,102 @@ object WatchBattery {
         )
     }
 
-    /** A battery read of the watch at [address]: into its history, on screen, and the notification when it crossed the red line. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var listener: kotlinx.coroutines.Job? = null
+
+    /**
+     * At the app's start: every `0x28` of an H5600 family watch is recorded as it comes ([WatchDataTap.reads]), whatever
+     * asked for it (a new session, the plugins' values after a health sync, a LifeLog read's setup) or the watch sent it
+     * by itself. No read of its own.
+     */
+    fun install(context: Context) {
+        val app = context.applicationContext
+        // One listener: tests start the app many times in one process, and all of them at once took every thread.
+        listener?.cancel()
+        listener = scope.launch {
+            runCatching { WatchDataTap.reads.collect { onRead(app, it) } }.onFailure { Timber.w(it, "Watch battery: reads stopped") }
+        }
+    }
+
+    /**
+     * The percent of a `0x28` frame; null for any other read, for the copies the library makes of the same frame (a
+     * LifeLog read's "condition", a setting read's "setting") and for a level that is none (CHG says nothing about it). Pure.
+     */
+    fun percentOf(read: WatchDataTap.Read): Int? {
+        if (read.kind != "answer" && read.kind != "notice") return null
+        return WatchCondition.h5600BatteryStep(WatchCondition.batteryRaw(read.raw))?.takeIf { it >= BatteryScale.LOW }?.let(BatteryScale::percent)
+    }
+
+    /** The raw levels above the scale already logged, each once. */
+    private val unknownLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
+    private fun logUnknown(read: WatchDataTap.Read) {
+        val raw = WatchCondition.batteryRaw(read.raw)?.takeIf { it > WatchCondition.H5600_BATTERY_MAX } ?: return
+        if (recordsItself(read.model) && unknownLogged.add(raw))
+            AppLog.log(LogSource.App, "Watch battery: raw level $raw is not on the watch's scale (1 to ${WatchCondition.H5600_BATTERY_MAX}), not used")
+    }
+
+    internal fun onRead(context: Context, read: WatchDataTap.Read) {
+        val address = read.watch.takeIf { it.isNotBlank() } ?: return
+        val percent = percentOf(read) ?: return logUnknown(read)
+        val name = read.model.ifBlank { nameOf(context, WatchIds.of(address)) }
+            .ifBlank { runCatching { LocalDataStorage.getDeviceName(context, address) }.getOrNull().orEmpty() }
+        if (recordsItself(name)) record(context, address, percent, name)
+    }
+
+    /** The watch named so has its reads recorded as they come ([onRead]); another's are by the caller that read them. */
+    private fun recordsItself(watchName: String): Boolean = BatteryScale.isH5600(watchName)
+
+    /**
+     * A level a caller asked the watch for: recorded, unless its `0x28` was already recorded as it came ([onRead]): one
+     * read is one entry, and an answer the library had kept is no new read.
+     */
+    fun recordAsked(context: Context, address: String, percent: Int, watchName: String) {
+        if (!recordsItself(watchName)) record(context, address, percent, watchName)
+    }
+
+    /** Held while a read goes into the history and its day. */
+    private val adding = Any()
+
+    /** A battery read of the watch at [address]: into its history, on screen, and the notification when it is almost empty. */
     fun record(context: Context, address: String, percent: Int, watchName: String) {
         if (percent !in 1..100) return
         runCatching {
             val app = context.applicationContext
             val watch = WatchIds.of(address)
-            val nowMs = System.currentTimeMillis()
             rememberName(app, watch, watchName)
-            val readings = history(app).add(watch, percent, nowMs)
-            if (readings.lastOrNull() == BatteryReading(nowMs, percent)) runCatching {
-                val step = days(app).add(watch, readings.last(), readings)
-                step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
+            // One read at a time, its time taken inside: two at once each added the same level to the history they had read.
+            val (nowMs, readings, kept) = synchronized(adding) {
+                val at = System.currentTimeMillis()
+                val after = history(app).add(watch, percent, at)
+                val new = after.lastOrNull() == BatteryReading(at, percent)
+                if (new) runCatching {
+                    val step = days(app).add(watch, after.last(), after)
+                    step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
+                }
+                Triple(at, after, new)
             }
             val family = family(app, watchName)
             val now = of(watch, readings, family, nowMs, WatchCharging.of(watchName, family), inBars(watchName), BatteryScale.isH5600(watchName)) ?: return
+            val first = _byWatch.value[watch] == null
             set(now)
             val store = AppStores.watchStore(app)
             val alerted = store.get(watch, ALERTED)?.value == "1"
-            val step = LowBatteryAlert.step(alerted, percent, BatteryLevel.criticalAt(family?.low))
+            val step = LowBatteryAlert.step(alerted, percent, now.lowLine)
             if (step.alerted != alerted) store.put(watch, ALERTED, if (step.alerted) "1" else "0")
             val soonAlerted = store.get(watch, SOON_ALERTED)?.value == "1"
             val soon = if (now.byLevel) SoonEmptyAlert.byLevel(soonAlerted, percent) else SoonEmptyAlert.step(soonAlerted, now.life)
             if (soon.alerted != soonAlerted) store.put(watch, SOON_ALERTED, if (soon.alerted) "1" else "0")
             val soonFire = soon.fire && soonNotification(app)
-            // The red line is the health trigger "Watch battery low" (the same rule): a routine on it tells it, never the app itself.
-            if (step.fire) AppLog.log(LogSource.App, "Watch battery at $percent %: low, the trigger Watch battery low fires (no notification of its own)")
-            else if (soonFire) AppLog.log(LogSource.App, "Watch battery at $percent %, " +
+            val at = BatteryScale.log(percent, now.steps)
+            // This line is the health trigger "Watch battery low" (the same rule): a routine on it tells it, never the app itself.
+            if (step.fire) AppLog.log(LogSource.App, "Watch battery at $at: low (line ${BatteryScale.log(now.lowLine, now.steps)}), the trigger Watch battery low fires (no notification of its own)")
+            // Both at 1 bar on an H5600: the routine and this switch are each the person's choice.
+            if (soonFire) AppLog.log(LogSource.App, "Watch battery at $at, " +
                 (if (now.byLevel) "at 1 bar or under" else "under ${SoonEmptyAlert.UNDER_DAYS} days left") + ": low battery notification")
             if (soonFire) notifyLow(app, now)
-            io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.check(app, watch, "battery reading")
+            // Not for a level read again at once: the check already ran for that reading.
+            if (kept || first) io.github.excusemi.pulsesquared.providers.builtin.health.HealthRunner.check(app, watch, "battery reading")
         }
     }
 
@@ -284,6 +362,18 @@ object BatteryTexts {
         }
     }
 
-    fun lowNote(res: Resources, now: BatteryNow): String =
-        res.getString(if (now.solarOnly) R.string.battery_light_note else R.string.battery_charge_note)
+    /** Why: an H5600 drops off Bluetooth at Low; another watch stops measuring; one that charges from light only is told how. */
+    fun lowNote(res: Resources, now: BatteryNow): String = res.getString(when {
+        now.steps -> R.string.battery_charge_note_low
+        now.solarOnly -> R.string.battery_light_note
+        else -> R.string.battery_charge_note
+    })
+
+    /**
+     * "The battery was at 1 bar: it may be empty. Charge the watch.": why an H5600 whose link is [down] may be away, by
+     * [now], its last reading (none comes without a link, so it is from before the drop). Null while the link is up or
+     * only just being got back, and when the last level was higher.
+     */
+    fun downNote(res: Resources, down: Boolean, now: BatteryNow?): String? =
+        now?.takeIf { down && it.steps && it.chargeNow }?.let { res.getString(R.string.link_battery_was_low, BatteryScale.label(res, it.percent)) }
 }

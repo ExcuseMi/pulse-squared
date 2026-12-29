@@ -1,17 +1,15 @@
 package io.github.excusemi.pulsesquared.watch
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Geocoder
-import android.location.Location
-import android.location.LocationManager
 import android.os.Build
 import io.github.excusemi.pulsesquared.events.Actor
 import io.github.excusemi.pulsesquared.events.EventField
 import io.github.excusemi.pulsesquared.events.EventKind
 import io.github.excusemi.pulsesquared.events.Events
+import io.github.excusemi.pulsesquared.services.PhoneFix
+import io.github.excusemi.pulsesquared.services.PhonePosition
+import io.github.excusemi.pulsesquared.services.PositionNeed
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,10 +24,6 @@ object LastSeenAndroid {
     private const val FRESH_MS = 2 * 60 * 1000L
     private const val WAIT_MS = 10_000L
 
-    fun granted(context: Context): Boolean =
-        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-
     fun store(context: Context) = LastSeenStore(AppStores.watchStore(context))
 
     /** Counts the writes, for the screens that show a last-seen time to read it again. */
@@ -40,7 +34,7 @@ object LastSeenAndroid {
         val app = context.applicationContext
         scope.launch {
             runCatching {
-                LastSeenRecorder(store(app), { granted(app) }, { fix(app) }, { lat, lon -> place(app, lat, lon) }, onStored = ::emit, onWritten = { changed.value++ })
+                LastSeenRecorder(store(app), { PhonePosition.granted(app) }, { fix(app) }, { lat, lon -> place(app, lat, lon) }, onStored = ::emit, onWritten = { changed.value++ })
                     .record(watch, dropped)
             }
         }
@@ -60,31 +54,15 @@ object LastSeenAndroid {
     }
 
     /**
-     * A last known position younger than [freshMs], else one current fix (at most [WAIT_MS]); precise when the person
+     * A last known position younger than [freshMs], else one current fix ([PhonePosition.fresh]); precise when the person
      * allowed it. Without a current fix the older last known one, unless [staleOk] is false; then only one younger than
      * [fallbackMs].
      */
-    @SuppressLint("MissingPermission")
     suspend fun fix(context: Context, freshMs: Long = FRESH_MS, staleOk: Boolean = true, fallbackMs: Long = 0): PhoneFix? {
-        val lm = context.getSystemService(LocationManager::class.java) ?: return null
-        val providers = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
-        val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
-        if (last != null && System.currentTimeMillis() - last.time < freshMs) return last.toFix()
-        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in providers }
-        val current = if (provider != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            withTimeoutOrNull(WAIT_MS) {
-                suspendCancellableCoroutine<Location?> { cont ->
-                    val cancel = android.os.CancellationSignal()
-                    cont.invokeOnCancellation { cancel.cancel() }
-                    runCatching { lm.getCurrentLocation(provider, cancel, context.mainExecutor) { cont.resume(it) } }
-                        .onFailure { cont.resume(null) }
-                }
-            }
-        } else null
-        return (current ?: last?.takeIf { staleOk || System.currentTimeMillis() - it.time < fallbackMs })?.toFix()
+        val last = PhonePosition.newestExact(context)
+        if (last != null && last.ageMs() < freshMs) return last
+        return PhonePosition.fresh(context, PositionNeed.USUAL) ?: last?.takeIf { staleOk || it.ageMs() < fallbackMs }
     }
-
-    private fun Location.toFix() = PhoneFix(latitude, longitude, if (hasAccuracy()) accuracy else null, time.takeIf { it > 0 })
 
     /** The place's name from Android's Geocoder (town, else street); null where there is no Geocoder or no answer. */
     private suspend fun place(context: Context, lat: Double, lon: Double): String? =

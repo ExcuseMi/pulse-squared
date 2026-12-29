@@ -25,9 +25,8 @@ class WakeUpScheduler(private val port: Port) {
         data class NotAllowed(val next: WakeOccurrence) : Result
     }
 
-    fun replan(now: ZonedDateTime, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment>, lastFired: Instant?,
-        skipped: Set<Instant> = emptySet()): Result {
-        val next = WakePlanner.next(now, alarms, oneOffs, free, appts, lastFired, skipped)
+    fun replan(now: ZonedDateTime, alarms: List<WakeAlarm>, oneOffs: List<OneOff>, free: FreeDays, appts: List<Appointment>, lastFired: Instant?): Result {
+        val next = WakePlanner.next(now, alarms, oneOffs, free, appts, lastFired)
         if (next == null) {
             port.cancel()
             return Result.Off

@@ -92,7 +92,7 @@ class PluginHub @Inject constructor(
     internal val access: WatchSettingsAccess,
     internal val sessionManager: SessionManager,
 ) {
-    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("plugins"))
     internal val kv: KeyValueStore = AppStores.LocalKeyValueStore(context.applicationContext)
     internal val watchStore = AppStores.watchStore(context)
     internal val identity = io.github.excusemi.pulsesquared.watch.WatchIdentity(kv)
@@ -146,6 +146,7 @@ class PluginHub @Inject constructor(
         uses = { key -> values.useOf(key) },
         contextNow = { Events.context.value }, contextAt = { v -> Events.contextAt(v) },
         deliver = { id, e -> runtime.offer(id, e) },
+        changed = { io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context) },
     )
 
     /** The person's yes to plugin [id] reading the activity log; a runtime for user plugins needs none (their own pages approve). */
@@ -196,6 +197,7 @@ class PluginHub @Inject constructor(
     fun start() {
         if (started) return
         started = true
+        holdUndecided()
         // The watch of the read is taken now (with several watches it may not be the focused one).
         H5600Session.onDownloaded = { key -> post { onHealthRead(key) } }
         WorkoutStore.onDownloaded = { key -> post { onWorkoutStored(key) } }
@@ -435,7 +437,7 @@ class PluginHub @Inject constructor(
 
     fun keptAlias(id: String): String? = keptAliasOf(id)
 
-    fun sameWatchAnswered(newAddress: String, oldAddress: String?) = applySameWatchAnswer(newAddress, oldAddress)
+    fun sameWatchAnswered(newAddress: String, oldAddress: String?, done: () -> Unit = {}) = applySameWatchAnswer(newAddress, oldAddress, done)
 
     fun onSessionClosed(watchKey: String) {
         if (watchKey.isBlank()) return

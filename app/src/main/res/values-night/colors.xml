@@ -2,4 +2,6 @@
 <resources>
     <color name="splash_background">#0A0A0A</color>
     <color name="colorPrimary">#35D0E0</color>
+    <!-- The home screen widget before its first drawing: the surface. -->
+    <color name="widget_surface">#1B1B1B</color>
 </resources>

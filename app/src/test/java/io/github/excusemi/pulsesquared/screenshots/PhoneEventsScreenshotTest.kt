@@ -21,9 +21,7 @@ class PhoneEventsScreenshotTest : ScreenshotTest() {
         areas = listOf(Place("area:1", "Work", 0.0, 0.0, 300), Place("area:2", "Gym", 0.0, 0.0, 120)),
     )
 
-    @Test fun offLight() = snap("phone_events_off", false) { PhoneEventsContent(PhoneEventsUi()) }
-    @Test fun offDark() = snap("phone_events_off", true) { PhoneEventsContent(PhoneEventsUi()) }
-    @Test fun onLight() = snap("phone_events_on", false) { PhoneEventsContent(on) }
-    @Test fun onDark() = snap("phone_events_on", true) { PhoneEventsContent(on) }
+    @Test fun off() = snapBoth("phone_events_off") { PhoneEventsContent(PhoneEventsUi()) }
+    @Test fun onLightAndDark() = snapBoth("phone_events_on") { PhoneEventsContent(on) }
     @Test @Config(qualifiers = "+nl") fun onDutch() = snap("phone_events_on_nl", false) { PhoneEventsContent(on) }
 }

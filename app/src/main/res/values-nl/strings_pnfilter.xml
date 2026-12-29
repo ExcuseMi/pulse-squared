@@ -19,6 +19,10 @@
     <string name="pnf_words_hint">Woorden, gescheiden door komma\'s</string>
     <string name="pnf_words_note">Een van de woorden, in de titel of de tekst. Hoofdletters maken niet uit.</string>
     <string name="pnf_name">Naam</string>
+    <string name="pnf_calls_title">Wiens oproepen</string>
+    <string name="pnf_calls_everyone_sub">Voeg mensen toe om alleen hun oproepen te krijgen</string>
+    <string name="pnf_calls_name">Typ de naam zoals je contacten hem tonen.</string>
+    <string name="pnf_calls_words_note">Een deel van de naam of het nummer, zoals +32. Hoofdletters maken niet uit.</string>
     <string name="pnf_recent">Onlangs gezien</string>
     <string name="pnf_no_recent">Nog geen namen gezien in de meldingen van deze app. Typ de naam zoals de melding hem toont.</string>
     <string name="pnf_add">Toevoegen</string>

@@ -6,17 +6,54 @@ An Android app that reads health data from your watch, sets it up, and changes i
 Not affiliated with Casio.
 
 Tabs: Today, Workouts, Sleep, Routines, Watch. Search in the top bar of every tab; several watches at once, each with
-its own data and settings. Screens: [docs/gallery](gallery/README.md).
+its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictures use made-up data.
 
 ## Today
 <img src="gallery/main_today.png" alt="Today" width="260">
-- Steps against the goal, energy, active time, floors, heart rate now and at rest, blood oxygen, breathing.
-- Last night's sleep score and the last workout.
-- Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, heart rate range and resting).
+- Steps against the goal, large at the top; over the goal the bar shows how much came on top.
+- Arrows beside the date show the days before, back to the first one stored: every card has that day's values, the pages
+  opened from a card open at that day. Cards of now (alarm, tide, battery, plugins) show on today only. Tap Today, or
+  leave the tab or the app, and it is today again.
+- Press and hold a card, then drag it: between two rows it gets its own row and is large, beside other cards it is half
+  or a third of the width. Undo after each move.
+- Edit Today on the page itself: press and hold a card and let go, or tap the pencil beside the date. Each row has a
+  handle that moves it whole, each card an x, and Add card lists every card there is. A screen reader has the same as
+  actions. Kept per watch; the standard layout can be put back.
+- Every card at every size. The same card can be there up to three times, once large, once half and once small.
+- To add: resting heart rate, heart rate variability, sleep score, blood oxygen, battery, step goal in a row, next alarm,
+  readiness, breathing rate. A measurement the watch does not have is not offered.
+- A small heart rate card whose last reading is an hour old or more shows its clock time, and says so when the watch
+  measures only at night and in workouts, or not at all; a tap then opens that setting.
+- Heart rate of today in 2-minute detail (times without a measurement stay empty), or per week, month or year.
+- Timeline, by day back to the oldest stored one: fell asleep, woke up, naps, workouts, the hour the step goal was
+  reached, the most active hour (1,000 steps or more), the highest heart rate (not when a workout had it), blood oxygen
+  (a night's readings as one line), the day's last breathing exercise, wake-up alarms (rang, up already, skipped; kept
+  31 days), and Home and areas left and entered (kept at most 7 days; a move back within 10 minutes is left out). An hour
+  is left out where the stored steps per hour do not show it.
+- Chips on the timeline page choose what it shows, there and on Today's card, and stay as you set them. Places are off
+  until you switch them on.
+- Steps per hour against your usual day.
+- Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, floors, heart rate range and resting).
 - Cardio load, recent against usual.
 - Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
+- Home screen widget: the watch's battery as its bars and up to four values you choose for each placed widget.
+  Standard: last night's recovery as the watch's ring and word, last night's sleep, the latest heart rate of today
+  with its time (grey after half an hour) and today's steps. Also to choose: the watch's sleep score, last night's
+  heart rate variability, today's resting heart rate, the watch's strain (the cardio load's, only from workouts
+  recorded with heart rate; the newest of the last 7 days, grey with its weekday when it is not today's) and the app's
+  morning readiness (while that is on). In the widget list one cell wide as a list or two cells wide as cards; the
+  names stand under the values where they fit. Fewer than four values get more room: three are one wide card above
+  two. A very low or very narrow widget shows three values: the standard one leaves out the heart rate, any other
+  choice of four the last. It shows what the app has stored and never reads the watch or wakes the phone; without a
+  value it shows "--". A tap on a value opens its page (for a night value the Sleep tab); the rest of the widget opens
+  Today, both of the watch it shows. On the home screen only, not on the lock screen.
+- App settings > Home screen widget: the placed widgets, each with a page for what its four spots show, a value or
+  nothing, with an example in its own form and a way back to the standard choice. From Android 12 on, holding the widget
+  offers that page too. Also how to add the widget (with buttons that place one, where the launcher takes them). With more
+  than one watch: whose values all widgets show, the watch open in the app or always the same one; the widgets then show
+  the watch's name too. What each widget shows is not in the backup; importing one leaves the placed widgets as they are.
 
 ## Workouts
 <img src="gallery/main_workout.png" alt="A workout" width="260">
@@ -32,7 +69,7 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 ## Sleep
 <img src="gallery/sleep_normal.png" alt="A night" width="260">
 - Nights from the watch: score, deep, light and REM stages, heart rate and heart rate variability per night.
-- Night recovery and advice for the day.
+- Night recovery on the watch's ring, in 16 steps from very poor to very good, and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
 - Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
 - Quiet night: from the start of the night until the night is read, the light, hourly signal, sleep hours and heart
@@ -42,61 +79,87 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md).
 
 ## Routines
 <img src="gallery/routines_v2_list.png" alt="Routines" width="260">
+- What a routine is, is explained on top of the Routines tab until you close it, and behind the question mark there.
 - Ready-made routines (Ideas): a tap makes one, switched off; you turn it on on its page. Nothing new is on by default.
 - Watch settings that follow the situation: most of the watch's settings (face, light, hourly signal, sound, heart rate
   sensor and more; not your profile).
 - Each such routine has rules in order (the first that applies counts) and an Otherwise.
 - "When this happens, do that" routines with steps in order.
-- Activity page: what each routine did and why.
+- A routine's page says what it still needs, with one tap for it: a value to pick, the phone's place or sleep detection that is off, or
+  Android's permission for the camera, the location, notifications or Tasker. Nothing turns itself on.
+- Activity page: what each routine did and why, with the reason when a step failed or a condition held it back.
 
-**Conditions:** between two times, days, day off, holiday, night time, asleep, after waking up, last night read,
+**Conditions:** between two times, days, day off, holiday, night time, asleep or resting, after waking up, last night read,
 less sleep left than, driving, Do Not Disturb, dark, at a place, away from all places, in a calendar event, step goal reached, watch worn,
 conditions from plugins (the Weather plugin: rain within 15, 30 or 60 min, colder than, windy, poor air quality, pollen
 high).
 "Only when" and "Or when" groups.
 
-**Triggers:** at a time, a calendar event (a chosen time before it starts), watch button, watch connected or
-disconnected, arrived at or left home or an area, fell asleep, woke up, sleep left before your alarm, wake-up alarm stopped, awake
+**Triggers:** at a time, a calendar event (a chosen time before it starts, or when it ends), Phone Finder on the watch, watch connected or
+disconnected, arrived at or left home or an area, asleep or resting, woke up, sleep left before your alarm, wake-up alarm stopped, awake
 check confirmed or missed, a phone notification, an ntfy message, a new email, health alerts, a condition changes,
 plugin triggers (the Weather plugin: rain starts soon).
+
+**Asleep or resting:** the phone lies still and unused and the heart rate is calm (when the watch measured it lately).
+Resting quietly can look the same. Using the phone ends it at once, a walk when the watch's steps are read.
 
 **Actions:** buzz the watch, send a message to the watch, set watch settings, ring the phone, show a phone notification,
 send a message (see below), flashlight, play or pause, next or previous track, take a photo, save a waypoint, Home
 Assistant and plugin actions. All are steps of any routine.
 
-**Ideas:** calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
+**Ideas:** find my phone (PHONE FINDER on the watch rings the phone), calendar reminder, phone notifications on the watch, watch battery low, ntfy messages, urgent ntfy
 messages, new email, messages from a plugin; plugins can add their own.
 
 ## Watch
 <img src="gallery/main_device.png" alt="Watch tab" width="260">
 - Light: auto light, light duration.
-- Profile and goals: height, weight, birth date, sex, energy unit, wrist, wear detection.
-- Heart rate: highest, resting and VO2max (automatic or your own), training background, sensor always, in workouts or off.
+- Profile and goals: height, weight, birth date, sex, energy unit.
+- Fitness (Profile and goals): highest and resting heart rate and VO2max (automatic or your own), training background.
+- Heart rate (Watch settings): sensor Always on, Activity & night time (in activities and during the sleep recording hours; sleep after them is without heart rate), or Off; wear detection; the wrist you wear the watch on.
 - Step goal, step reminder, monthly running goal (distance and time), breathing exercise length (2 to 20 min).
 - Workout list on the watch: which sports, in which order.
-- Watch functions: drag to reorder.
+- Watch widgets (what the mode button steps through): drag to reorder, hide or show.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
-- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings.
-- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend, watch temperature (24 h, 7 and 30 days), low battery notice.
+- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings. Up already: the alarm stays on, before its time the phone only offers "I'm up, skip" (silent notification). At its time it stays quiet when a connected watch counted 60 or more steps in the last 20 min in two or more reads, the newest read is at most 5 min old and has 20 or more of them, and the phone does not say asleep; it asks "Are you awake?" on the watch and the phone when you only seem to be up (no answer in 2 min: it starts; without the exact alarm permission it rings at once); else it rings. "I'm up, skip" takes only the watch's smart alarm back and makes the alarm ask instead of ring (it rings when the phone says asleep); only steps after the tap count then. "Also when you're already up" always rings.
+- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon with a "No Bluetooth" zone from Low down (the watch disconnects there), watch temperature (24 h, 7 and 30 days), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
-- Sunrise and sunset: the phone's place sent at each time sync.
+- Sunrise and sunset on the watch (H5600 family): each time sync sends a place: the phone's location when the app may read it, else the
+  city of the time zone, or one of your own places; the row says which, how old and when it reached the watch. A sync you ask for looks
+  for a new position (network, then GPS, a minute at most) without holding up the time; an automatic one uses GPS only when the phone is
+  set to GPS alone, for a position older than a day. Checked on a GBX-H5600, not yet on a
+  DW or GM. On the GBX-H5600 the watch's own Almanac setting chooses between that place and its tide port.
 - Tide: next 30 hours, waves, swell and wind (Open-Meteo); tide ports and mode sent to the watch on the GBX-H5600.
-- Watch button: actions on a press (find phone, routines, plugins).
+- Phone Finder: PHONE FINDER on the watch (hold MODE, lower left, for 2 seconds, choose it, press ENTER, upper left) starts your routines
+  on it (such as Find my phone) and the plugins that use it; the Watch tab says at the top what it does now.
 - Settings changed while the watch is away wait for its next connection.
 - While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
   notifications still go through.
 
 ## Messages and notifications
 - Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
+- A notification an app posts again under the same id (its next reminder, a chat's next message) alerts again as a new one
+  when its text or its time is new, and replaces the old one on the watch. It stays silent when the app asks for one
+  alert only and it had one, when nothing changed (also after a restart of the phone), for progress bars, types without
+  sound and vibration, your own reply in a chat, and when it comes too soon: within 8 seconds (only its time new: 30, for
+  all of that app; only numbers changed: 90), or, outside chats, after 3 more alerts in 10 minutes. A new message that
+  comes too soon still goes through the routine's Send a message and Home Assistant steps, at most 6 a minute.
+- Phone calls: a routine that starts on "Incoming call", from everyone or from chosen people (names, or words in the name
+  or number). A ringing call buzzes once and leaves the watch when it is answered, declined or over. With Android's
+  permission (asked on the routine's page) the app hears from the phone that it rings, and shows the contact's name, else
+  the number. Without it, or when the phone does not say so in time, the call comes from the phone app's notification.
+  Calls of chat apps are notifications of their app. An idea for it is in Ideas, off as every idea.
+- The Watch tab has App notifications and Phone calls as fixed rows: what of them reaches the watch now, and their routines.
+- "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's or email's first line on the watch starts with its app,
+  "Signal: Anna". Calls and calendar events stay as they are.
 - Calendar reminders per calendar and per watch, several per event.
 - Email (IMAP, read only): important senders, folders or labels, subject words.
 - ntfy subscriptions on ntfy.sh or your own server; urgent messages always go out.
-- Health alerts: resting heart rate higher than usual, no movement, step goal reached, battery low.
+- Health alerts: resting heart rate higher than usual, no movement, step goal reached, watch battery at 1 bar or lower (once per discharge).
 - Weather (the official Weather plugin): rain ahead, pollen and air quality.
-- Send a message from a routine or the watch button: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link.
+- Send a message from a routine, also with PHONE FINDER on the watch: email (SMTP), ntfy, Home Assistant notify, SMS, Telegram, Nextcloud Talk, web link. All typed on the routine's page, with a live preview of what is sent and a test send.
 - Placeholders in messages: `{near}` and `{distance}` (to Home or an area picked in the step).
 
 ## Places and phone
@@ -119,15 +182,18 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Health history, workouts and settings stay on the phone; no account.
 - Export history or workouts as CSV or JSON; one workout as GPX, TCX, FIT or CSV.
 - Back up and restore to a file: history, settings, your plugins, without passwords and tokens; or a full backup
-  locked with a password that holds them too.
+  locked with a password that holds them too. A new install offers the restore on its first screen.
 - Android backup (when on) holds the health history and settings and leaves out passwords and tokens. Private
   calendar links are in it; the app drops them after a restore.
+- Android's direct copy to a new phone (Android 12 or newer) also takes passwords, tokens and calendar links along.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
 - Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 
-## Languages
-- English and Dutch.
+## Languages and colours
+- English, Dutch and German. The texts of plugins are in English or Dutch.
+- Light or dark (App settings > Theme): Automatic follows the phone. The home screen widget follows it too.
 
 ## Testing builds
 Testing builds (the pre-release `testing`) add support tools (log sharing, remote help). They are off until turned on
-and not in the release APKs.
+and not in the release APKs. App settings > About > Switch to stable installs the newest stable release over a testing
+build when it is not older; your data stays.

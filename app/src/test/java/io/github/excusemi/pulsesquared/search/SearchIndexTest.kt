@@ -48,6 +48,11 @@ class SearchIndexTest {
         for (p in SearchRegistry.pages) p.entries(c).let { e -> assertEquals(p.javaClass.simpleName, e.size, e.distinctBy { it.key + "@" + it.route }.size) }
     }
 
+    @Test fun whatTheAppChangesByItselfIsFoundByAutomatic() {
+        assertTrue(find("automatic watch face").any { it.key == "changing/face" })
+        assertTrue(find("automatisch wijzerplaat").any { it.key == "changing/face" })
+    }
+
     @Test fun theTestNotificationIsOnTheWatchTab() {
         val row = find("Send a test notification").first()
         assertEquals("device/test_notification", row.key)
@@ -66,12 +71,43 @@ class SearchIndexTest {
         assertTrue(find("long").any { it.key == SearchKeys.catalog("light_duration") })
     }
 
+    /** Watch widgets (its page or its row) is found by its name and by the name it had (Watch functions); the heart rate sensor on Watch settings. */
+    private fun widgetsBy(vararg words: String) = words.forEach { q ->
+        assertTrue("$q: ${find(q, gbx).take(3).map { it.key }}", find(q, gbx).any { it.key == "watchsettings/functions" || it.key == "functions/page" })
+    }
+    private val gbx = h5600.copy(catalog = TestCaps.GBX_H5600)
+    @Test fun theWidgetsAreFoundByTheirOldNameToo() {
+        widgetsBy("widgets", "watch widgets", "watch functions", "functions")
+        assertEquals(Screens.WatchSettings.route, find("Heart rate sensor", gbx).first { it.key == SearchKeys.catalog("phone_hr_sensor") }.route)
+    }
+    @Test @Config(qualifiers = "+nl") fun theWidgetsAreFoundInDutch() = widgetsBy("widgets", "horlogewidgets", "horlogefuncties", "functies")
+    @Test @Config(qualifiers = "+de") fun theWidgetsAreFoundInGerman() = widgetsBy("widgets", "uhr-widgets", "uhrfunktionen", "funktionen")
+
+    /** The home screen widget is found by where it stands, in App settings; its watch choice only with a choice to make. */
+    private fun homeWidgetBy(vararg words: String) = words.forEach { q ->
+        assertTrue("$q: ${find(q).take(5).map { it.key }}", find(q).any { it.key == "settings/home_widget" })
+    }
+    @Test fun theHomeScreenWidgetIsFound() {
+        homeWidgetBy("home screen widget", "widget", "home screen")
+        assertTrue(find("widget strain").any { it.key == "homewidget/values" })
+        assertFalse(index().any { it.key == "homewidget/watch" })
+        assertTrue(index(h5600.copy(count = 2)).any { it.key == "homewidget/watch" })
+    }
+    @Test @Config(qualifiers = "+nl") fun theHomeScreenWidgetIsFoundInDutch() = homeWidgetBy("widget", "startscherm")
+    @Test @Config(qualifiers = "+de") fun theHomeScreenWidgetIsFoundInGerman() = homeWidgetBy("widget", "startbildschirm")
+
     /** Where calendar links are added: Calendars in App settings and Manage calendars under Notifications come first. */
     @Test fun addingACalendarIsFound() {
         val homes = setOf("settings/calendars")
         for (q in listOf("ics", "webcal", "agenda toevoegen", "add calendar", "calendar link", "calendars", "kalender"))
             assertTrue("$q: ${find(q).take(3).map { it.key }}", find(q).first().key in homes)
         for (q in listOf("agenda", "calendar")) assertTrue(q, find(q).map { it.key }.containsAll(homes))
+    }
+
+    /** 0.1.508 G1: nothing led to the email accounts and ntfy topics. */
+    @Test fun emailAccountsAndTopicsAreFound() {
+        for ((q, key) in listOf("ntfy" to "messages/ntfy", "add a topic" to "messages/ntfy", "email" to "messages/email", "mail account" to "messages/email"))
+            assertTrue("$q: ${find(q).take(5).map { it.key }}", find(q).any { it.key == key && it.route == Screens.Messages.route })
     }
 
     @Test fun synonymsInEnglishAndDutch() {
@@ -82,6 +118,14 @@ class SearchIndexTest {
         assertTrue("vrije dag finds the weekend", find("vrije dag").any { it.key == "freedays/weekend" })
         assertTrue("licht finds the light", find("licht").any { it.key == SearchKeys.catalog("auto_light") })
         assertTrue("weekend", find("weekend").any { it.key == "settings/days_off" })
+    }
+
+    /** A German word finds its thing, also written without its umlaut's dots. */
+    @Test @Config(qualifiers = "+de") fun wordsInGerman() {
+        assertTrue("vibrieren", find("vibrieren").any { it.key == "device/watch_sound" })
+        assertTrue("nicht stören", find("nicht storen").any { it.key == SearchKeys.phone(io.github.excusemi.pulsesquared.phoneevents.PhoneSource.DND) })
+        assertTrue("freier Tag", find("freier Tag").any { it.key == "freedays/weekend" })
+        assertTrue("Wecker", find("Wecker").any { it.title.contains("Weckalarm") })
     }
 
     /** The watch's countdown timer is found by name and by countdown, on its own page from the Watch tab. */
@@ -109,7 +153,7 @@ class SearchIndexTest {
         assertEquals(io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY, hit.key)
         assertEquals(Screens.Today.route, hit.route)
         assertEquals(Screens.Today.route, hit.tab)
-        assertTrue(find("half width").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
+        assertTrue(find("add card").any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
         val classic = SearchWatch("GMW-B5000", 1, TabCaps(health = false), TestCaps.of("GMW-B5000"))
         assertFalse(index(classic).any { it.key == io.github.excusemi.pulsesquared.ui.today.TODAY_EDIT_KEY })
     }
@@ -166,6 +210,42 @@ class SearchIndexTest {
         assertFalse("no step goal on a watch without it", index(classic).any { it.key == SearchKeys.catalog("step_goal") })
         assertTrue(index(h5600).any { it.key == "settings/profile" })
         assertFalse("no button row without the button", index(classic).any { it.key == "watchsettings/button" })
+    }
+
+    /** Find my phone by the watch's own word for it and in the three languages: the Watch button row and the idea. */
+    @Test fun phoneFinderLeadsToTheWatchButtonAndTheIdea() {
+        for (q in listOf("phone finder", "find phone", "find my phone", "telefoon zoeken", "Handy suchen", "Telefon suchen")) {
+            val keys = find(q).map { it.key }
+            assertTrue("$q: $keys", "device/button" in keys && "routines/find_phone" in keys)
+            assertTrue("$q first: $keys", keys.first() in setOf("device/button", "routines/find_phone"))
+        }
+        assertFalse("no row without the button", index(h5600.copy(button = false)).any { it.key in setOf("device/button", "routines/find_phone") })
+    }
+
+    /** App notifications and Phone calls on the Watch tab, by the words people use. */
+    @Test fun thePhoneRowsAreFound() {
+        for (q in listOf("notification", "app", "WhatsApp", "message", "melding", "bericht", "Benachrichtigung", "Nachricht"))
+            assertTrue(q, find(q).any { it.key == "device/app_notifications" })
+        for (q in listOf("call", "phone", "bellen", "oproep", "telefoon", "Anruf", "Telefon")) assertTrue(q, find(q).any { it.key == "device/phone_calls" })
+    }
+
+    /** Phone calls on the watch, by the words for a call in the three languages. */
+    @Test fun aCallLeadsToItsIdea() {
+        for (q in listOf("call", "calls", "phone call", "ringing", "oproep", "bellen", "beller", "Anruf", "Anrufe", "Anrufer"))
+            assertTrue("$q: ${find(q).map { it.key }}", find(q).any { it.key == "routines/calls" })
+    }
+
+    /** Phone Finder by the names it had before, too. */
+    @Test fun phoneFinderIsFoundByItsOldNames() {
+        for (q in listOf("Phone Finder", "watch button", "button", "horlogeknop", "knop", "Uhrtaste", "Taste"))
+            assertTrue("$q: ${find(q).map { it.key }}", find(q).any { it.key == io.github.excusemi.pulsesquared.ui.device.WATCH_BUTTON_KEY })
+    }
+
+    /** The sunrise and sunset place is one row for the GBX-H5600 too, not a link to its tide port. */
+    @Test fun theSunriseAndSunsetPlaceIsOneRowOnATideWatchToo() {
+        val rows = index().filter { it.key == "watchsettings/almanac" }
+        assertEquals(listOf("Place for sunrise and sunset"), rows.map { it.title })
+        assertTrue(find("sunset").any { it.key == "watchsettings/almanac" })
     }
 
     @Test fun thePathNamesTheWatchWhenThereAreTwo() {

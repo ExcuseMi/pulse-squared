@@ -14,6 +14,9 @@ android {
     defaultConfig {
         minSdk = 26
         consumerProguardFiles 'consumer-rules.pro'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+        // The Health Connect round trip (src/androidTest/run.sh) installs its test twice: as the writer and as another app.
+        testApplicationId = providers.gradleProperty('hcTestApp').getOrElse('io.github.excusemi.pulsesquared.hctest.writer')
     }
 
     compileOptions {
@@ -28,6 +31,14 @@ android {
     lint {
         warningsAsErrors = false
         abortOnError = true
+    }
+
+    // The fakes, for the unit tests and the round trip on a device.
+    sourceSets {
+        test.kotlin.srcDir 'src/sharedTest/java'
+        androidTest.kotlin.srcDir 'src/sharedTest/java'
+        // The app that writes in the round trip has no read permission, like the real one.
+        if (providers.gradleProperty('hcWriteOnly').isPresent()) androidTest.manifest.srcFile 'src/androidTest/writeonly/AndroidManifest.xml'
     }
 
     testOptions {
@@ -50,4 +61,6 @@ dependencies {
     implementation(libs.timber)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

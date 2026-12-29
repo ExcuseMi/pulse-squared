@@ -26,7 +26,10 @@ import java.time.DayOfWeek
  * app's language; [day] a day's name. The keys are stable: routines, suggestions and setup files name them.
  */
 class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWeek) -> String = { it.name.lowercase() }) {
-    private fun p(id: String, label: Int, type: ParamType, required: Boolean = true, default: Arg? = null) = ParamSpec(id, w(label), type, required, default)
+    private fun p(id: String, label: Int, type: ParamType, required: Boolean = true, default: Arg? = null, help: Int? = null) =
+        ParamSpec(id, w(label), type, required, default, help?.let(w))
+    /** A text of the language with a value's place in it ("Ends {end}"). */
+    private fun m(text: Int, vararg values: String) = values.foldIndexed(w(text)) { i, s, v -> s.replace("%${i + 1}\$s", v) }
     private fun v(id: String, label: Int, type: ValueType = ValueType.TEXT) = ValueSpec(id, w(label), type)
 
     private val days = ParamType.Enum(DayOfWeek.entries.map { Option(DAY_IDS[it.ordinal], day(it)) }, multi = true)
@@ -35,7 +38,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
     private fun calendars() = p(CALENDARS, R.string.rt_p_calendars, ParamType.Refs(RefKinds.CALENDAR))
 
     fun triggers(): List<TriggerDef> = listOf(
-        TriggerDef(CAL_EVENT, w(R.string.rt_t_cal_event), w(R.string.rt_t_cal_event_s), Group.AGENDA, Shape.MOMENT, lead = BEFORE, lateMinutes = 10,
+        TriggerDef(CAL_EVENT, w(R.string.rt_t_cal_event), w(R.string.rt_t_cal_event_s), Group.AGENDA, Shape.MOMENT, message = "{title}" to "{time}, {location}", lead = BEFORE, lateMinutes = 10,
             dayTime = DAY_TIME,
             params = listOf(
                 calendars(),
@@ -49,60 +52,73 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             ),
             values = listOf(v("title", R.string.rt_v_event_title), v("time", R.string.rt_v_time, ValueType.TIME), v("end", R.string.rt_v_end, ValueType.TIME),
                 v("location", R.string.rt_v_location), v("calendar", R.string.rt_v_calendar))),
+        // The same events at their end, from the same read of the calendars; one that leaves the feed takes nothing off the watch.
+        TriggerDef(CAL_END, w(R.string.rt_t_cal_end), w(R.string.rt_t_cal_end_s), Group.AGENDA, Shape.MOMENT, message = "{title}" to m(R.string.rt_m_ends, "{end}"), lateMinutes = 10, retracts = false,
+            params = listOf(calendars(), p(SKIP_WORDS, R.string.rt_p_skip_words, ParamType.Text(200), required = false).copy(help = w(R.string.rt_p_skip_words_help))),
+            values = listOf(v("title", R.string.rt_v_event_title), v("time", R.string.rt_v_time, ValueType.TIME), v("end", R.string.rt_v_end, ValueType.TIME),
+                v("location", R.string.rt_v_location), v("calendar", R.string.rt_v_calendar))),
         // Its moments are the routines' own times: a time changed is an edit, which takes nothing off the watch.
-        TriggerDef(TIME_AT, w(R.string.rt_t_time_at), w(R.string.rt_t_time_at_s), Group.OTHER, Shape.MOMENT, lateMinutes = 10, retracts = false,
+        TriggerDef(TIME_AT, w(R.string.rt_t_time_at), w(R.string.rt_t_time_at_s), Group.OTHER, Shape.MOMENT, message = w(R.string.rt_m_reminder) to "", lateMinutes = 10, retracts = false,
             params = listOf(p(TIME, R.string.rt_p_time, ParamType.Time), p(DAYS, R.string.rt_p_days, days, default = allDays))),
-        TriggerDef(ARRIVED, w(R.string.rt_t_arrived), w(R.string.rt_t_arrived_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = LEFT,
+        TriggerDef(ARRIVED, w(R.string.rt_t_arrived), w(R.string.rt_t_arrived_s), Group.PLACES, Shape.EVENT, message = w(R.string.rt_m_arrived) to "{place}", params = listOf(places()), endedBy = LEFT,
             values = listOf(v("place", R.string.rt_v_place))),
-        TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, params = listOf(places()), endedBy = ARRIVED,
+        TriggerDef(LEFT, w(R.string.rt_t_left), w(R.string.rt_t_left_s), Group.PLACES, Shape.EVENT, message = w(R.string.rt_m_left) to "{place}", params = listOf(places()), endedBy = ARRIVED,
             values = listOf(v("place", R.string.rt_v_place))),
+        // Watch button first of its group: the start people look for most.
+        TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true, about = w(R.string.rt_t_button_about)),
         TriggerDef(CONNECTED, w(R.string.rt_t_connected), w(R.string.rt_t_connected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = DISCONNECTED),
-        TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = CONNECTED),
-        TriggerDef(BUTTON, w(R.string.rt_t_button), w(R.string.rt_t_button_s), Group.WATCH, Shape.EVENT, watch = true),
-        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, endedBy = WOKE_UP),
-        TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT, endedBy = FELL_ASLEEP),
-        TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT),
-        TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT),
-        TriggerDef(AWAKE_MISSED, w(R.string.rt_t_awake_missed), w(R.string.rt_t_awake_missed_s), Group.SLEEP, Shape.EVENT),
-        TriggerDef(SLEEP_LEFT, w(R.string.rt_t_sleep_left), w(R.string.rt_t_sleep_left_s), Group.SLEEP, Shape.EVENT,
+        TriggerDef(DISCONNECTED, w(R.string.rt_t_disconnected), w(R.string.rt_t_disconnected_s), Group.WATCH, Shape.EVENT, watch = true, endedBy = CONNECTED,
+            about = w(R.string.rt_t_disconnected_about)),
+        TriggerDef(FELL_ASLEEP, w(R.string.rt_t_fell_asleep), w(R.string.rt_t_fell_asleep_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_resting) to "", endedBy = WOKE_UP,
+            about = w(R.string.rt_t_fell_asleep_about)),
+        TriggerDef(WOKE_UP, w(R.string.rt_t_woke), w(R.string.rt_t_woke_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_woke) to "", endedBy = FELL_ASLEEP),
+        TriggerDef(ALARM_STOPPED, w(R.string.rt_t_alarm_stopped), w(R.string.rt_t_alarm_stopped_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_alarm) to w(R.string.rt_m_stopped)),
+        TriggerDef(AWAKE_OK, w(R.string.rt_t_awake_ok), w(R.string.rt_t_awake_ok_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_awake) to w(R.string.rt_m_confirmed)),
+        TriggerDef(AWAKE_MISSED, w(R.string.rt_t_awake_missed), w(R.string.rt_t_awake_missed_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_awake) to w(R.string.rt_m_missed)),
+        TriggerDef(SLEEP_LEFT, w(R.string.rt_t_sleep_left), w(R.string.rt_t_sleep_left_s), Group.SLEEP, Shape.EVENT, message = w(R.string.rt_m_sleep_left) to "{sleep_left}", about = w(R.string.rt_t_sleep_left_about),
             params = listOf(p(MINUTES, R.string.rt_p_minutes, ParamType.Duration(io.github.excusemi.pulsesquared.sleepleft.SleepLeftTrigger.PICKS, 60, 720), default = Arg.Scalar("420"))
-                .copy(help = w(R.string.rt_p_sleep_left_help)))),
+                .copy(help = w(R.string.rt_p_sleep_left_help))),
+            values = listOf(v("sleep_left", R.string.rt_t_sleep_left), v("wake", R.string.rt_v_wake))),
         TriggerDef(NOTIFICATION, w(R.string.rt_t_notification), w(R.string.rt_t_notification_s), Group.PHONE_NOTIFICATIONS, Shape.MIRROR,
             params = listOf(p(APPS, R.string.rt_p_apps, ParamType.Refs(RefKinds.APP))),
             values = listOf(v("app", R.string.rt_v_app), v("title", R.string.rt_v_title), v("text", R.string.rt_v_text))),
-        TriggerDef(NTFY, w(R.string.rt_t_ntfy), w(R.string.rt_t_ntfy_s), Group.MESSAGES, Shape.EVENT,
+        // The phone rings: ended when it is answered or over. Calls of chat apps are notifications of their app.
+        TriggerDef(CALL, w(R.string.rt_t_call), w(R.string.rt_t_call_s), Group.PHONE_NOTIFICATIONS, Shape.MIRROR,
+            params = listOf(p(WHO, R.string.rt_p_who, ParamType.Callers, required = false)),
+            values = listOf(v(CALLER, R.string.rt_v_caller))),
+        TriggerDef(NTFY, w(R.string.rt_t_ntfy), w(R.string.rt_t_ntfy_s), Group.MESSAGES, Shape.EVENT, message = "{title}" to "{text}",
             params = listOf(p(TOPICS, R.string.rt_p_topics, ParamType.Refs(RefKinds.NTFY)),
                 p(PRIORITY, R.string.rt_p_priority, ParamType.Enum(listOf(Option(ANY, w(R.string.rt_p_priority_any)), Option(HIGH, w(R.string.rt_p_priority_high)),
                     Option(URGENT, w(R.string.rt_p_priority_urgent)))), default = Arg.Ids(listOf(ANY)))),
             values = listOf(v("title", R.string.rt_v_title), v("text", R.string.rt_v_text), v("topic", R.string.rt_v_topic))),
-        TriggerDef(EMAIL, w(R.string.rt_t_email), w(R.string.rt_t_email_s), Group.MESSAGES, Shape.EVENT,
+        TriggerDef(EMAIL, w(R.string.rt_t_email), w(R.string.rt_t_email_s), Group.MESSAGES, Shape.EVENT, message = "{from}" to "{subject}",
             params = listOf(p(ACCOUNTS, R.string.rt_p_accounts, ParamType.Refs(RefKinds.EMAIL))),
             values = listOf(v("from", R.string.rt_v_from_mail), v("subject", R.string.rt_v_subject), v("account", R.string.rt_v_account))),
-        TriggerDef(HEALTH_RHR, w(R.string.healthsrc_rhr), w(R.string.rt_t_health_s_rhr), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_rhr_sub),
+        TriggerDef(HEALTH_RHR, w(R.string.healthsrc_rhr), w(R.string.rt_t_health_s_rhr), Group.HEALTH, Shape.EVENT, message = w(R.string.rt_m_rhr) to m(R.string.rt_m_rhr_text, "{bpm}", "{usual}"), about = w(R.string.healthsrc_rhr_sub),
             values = listOf(v("bpm", R.string.rt_v_bpm, ValueType.NUMBER), v("usual", R.string.rt_v_usual, ValueType.NUMBER))),
-        TriggerDef(HEALTH_STILL, w(R.string.healthsrc_still), w(R.string.rt_t_health_s_still), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_still_sub),
+        TriggerDef(HEALTH_STILL, w(R.string.healthsrc_still), w(R.string.rt_t_health_s_still), Group.HEALTH, Shape.EVENT, message = w(R.string.rt_m_still) to "{from} - {to}", about = w(R.string.healthsrc_still_sub),
             values = listOf(v("from", R.string.rt_v_from, ValueType.TIME), v("to", R.string.rt_v_to, ValueType.TIME), v("steps", R.string.rt_v_steps, ValueType.NUMBER))),
-        TriggerDef(HEALTH_GOAL, w(R.string.healthsrc_goal), w(R.string.rt_t_health_s_goal), Group.HEALTH, Shape.EVENT, about = w(R.string.healthsrc_goal_sub),
+        TriggerDef(HEALTH_GOAL, w(R.string.healthsrc_goal), w(R.string.rt_t_health_s_goal), Group.HEALTH, Shape.EVENT, message = w(R.string.rt_m_goal) to "{steps} / {goal}", about = w(R.string.healthsrc_goal_sub),
             values = listOf(v("steps", R.string.rt_v_steps, ValueType.NUMBER), v("goal", R.string.rt_v_goal, ValueType.NUMBER))),
-        TriggerDef(HEALTH_BATTERY, w(R.string.healthsrc_battery), w(R.string.rt_t_health_s_battery), Group.WATCH, Shape.EVENT, about = w(R.string.healthsrc_battery_sub),
+        TriggerDef(HEALTH_BATTERY, w(R.string.healthsrc_battery), w(R.string.rt_t_health_s_battery), Group.WATCH, Shape.EVENT, message = w(R.string.rt_m_battery) to "{percent}%", about = w(R.string.healthsrc_battery_sub),
             values = listOf(v("percent", R.string.rt_v_percent, ValueType.NUMBER))),
     )
 
     /** [facts]: the providers' yes/no facts (key to name), each a condition of its own and a trigger's choice. */
-    fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT,
+    fun factTrigger(facts: List<Option>): TriggerDef = TriggerDef(FACT, w(R.string.rt_t_fact), w(R.string.rt_t_fact_s), Group.OTHER, Shape.EVENT, message = w(R.string.rt_m_fact) to "",
         endedBy = FACT, endedByFlip = TO, params = listOf(
         p(FACT_PARAM, R.string.rt_p_fact, ParamType.Enum(facts)),
         p(TO, R.string.rt_p_turns, ParamType.Enum(listOf(Option(ON, w(R.string.rt_p_fact_on)), Option(OFF, w(R.string.rt_p_fact_off)))), default = Arg.Ids(listOf(ON))),
     ))
 
     private fun c(key: String, name: Int, s: Int, not: Int, group: Group, params: List<ParamSpec> = emptyList(), fact: String? = null,
-        line: Int? = null, notLine: Int? = null) =
-        ConditionDef(key, w(name), w(s), w(not), group, params, fact, line = line?.let(w), notLine = notLine?.let(w))
+        line: Int? = null, notLine: Int? = null, about: Int? = null) =
+        ConditionDef(key, w(name), w(s), w(not), group, params, fact, line = line?.let(w), notLine = notLine?.let(w), about = about?.let(w))
 
     /** Their names are the While editor's (one set of names in both editors). */
     fun conditions(): List<ConditionDef> = listOf(
         c(ASLEEP, R.string.when_e_asleep, R.string.rt_c_asleep_s, R.string.rt_c_asleep_not, Group.SLEEP,
-            line = R.string.rt_c_asleep_l, notLine = R.string.rt_c_asleep_l_not),
+            line = R.string.rt_c_asleep_l, notLine = R.string.rt_c_asleep_l_not, about = R.string.when_asleep_about),
         c(NIGHT, R.string.rt_c_night, R.string.rt_c_night_s, R.string.rt_c_night_not, Group.SLEEP,
             line = R.string.rt_c_night_l, notLine = R.string.rt_c_night_l_not),
         c(DND, R.string.when_e_dnd, R.string.rt_c_dnd_s, R.string.rt_c_dnd_not, Group.OTHER,
@@ -143,7 +159,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
      */
     fun pluginMessage(provider: String, pluginName: String): TriggerDef = TriggerDef(
         "$provider/$PLUGIN_MESSAGE", w(R.string.rt_t_plugin_message).replace("%1\$s", pluginName), w(R.string.rt_t_plugin_message_s).replace("%1\$s", pluginName),
-        Group.MESSAGES, Shape.EVENT, values = listOf(v("title", R.string.rt_v_title), v("text", R.string.rt_v_text)),
+        Group.MESSAGES, Shape.EVENT, message = "{title}" to "{text}", values = listOf(v("title", R.string.rt_v_title), v("text", R.string.rt_v_text)),
     )
 
     /**
@@ -163,7 +179,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         )),
         StepDef(FORWARD, w(R.string.rt_s_forward), watch = true, needs = Shape.MIRROR, params = listOf(
             p(PATTERN, R.string.rt_p_pattern, pattern, default = Arg.Scalar("normal")),
-        )),
+            p(APP_NAME, R.string.rt_p_app_name, ParamType.Switch, required = false, help = R.string.rt_p_app_name_help),
+        )).let { s -> s.copy(under = mapOf(CALL to s.copy(name = w(R.string.rt_s_forward_call), params = s.params.filter { it.id != APP_NAME }))) },
     )
 
     private fun message(title: Int, text: Int, pattern: String = NORMAL) = StepCall("s1", Call(MESSAGE, mapOf(
@@ -178,11 +195,15 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
 
     /** The app's own ready-made routines: each made off, its texts in the language of the day it is taken. */
     fun suggestions(): List<SuggestionDef> = listOf(
+        // First of the ideas: the watch's button rings the phone. Off until turned on, as every idea.
+        suggestion("find_phone", R.string.find_phone, R.string.rt_sg_find_phone_about, Group.WATCH, Call(BUTTON), StepCall("s1", Call(RING))),
         suggestion("calendar", R.string.rt_sg_calendar, R.string.rt_sg_calendar_about, Group.AGENDA,
             Call(CAL_EVENT, mapOf(BEFORE to Arg.Ids(listOf("10")), KINDS to Arg.Ids(listOf(TIMED)))),
             message(R.string.rt_sg_calendar_title, R.string.rt_sg_calendar_text), asks = listOf("trigger.$CALENDARS")),
         suggestion("phone", R.string.rt_sg_phone, R.string.rt_sg_phone_about, Group.PHONE_NOTIFICATIONS, Call(NOTIFICATION),
             StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
+        suggestion("calls", R.string.rt_sg_calls, R.string.rt_sg_calls_about, Group.PHONE_NOTIFICATIONS,
+            Call(CALL), StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), conditions = notAsleep),
         suggestion("battery", R.string.rt_sg_battery, R.string.rt_sg_battery_about, Group.WATCH, Call(HEALTH_BATTERY),
             message(R.string.rt_sg_battery_title, R.string.rt_sg_battery_text), conditions = notAsleep),
         suggestion("ntfy", R.string.rt_sg_ntfy, R.string.rt_sg_ntfy_about, Group.MESSAGES, Call(NTFY, mapOf(PRIORITY to Arg.Ids(listOf(ANY)))),
@@ -200,7 +221,15 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             origin = "$provider/$PLUGIN_MESSAGE"))
 
     companion object {
+        /** The idea "Find my phone" ([suggestions]). */
+        const val FIND_PHONE = "app:suggest/find_phone"
+        /** The ideas "Phone notifications on the watch" and "Phone calls on the watch". */
+        const val PHONE_IDEA = "app:suggest/phone"
+        const val CALLS_IDEA = "app:suggest/calls"
         const val CAL_EVENT = "app:calendar/event"
+        const val CAL_END = "app:calendar/event_end"
+        /** The starts that read the calendars' events. */
+        val CAL_STARTS = setOf(CAL_EVENT, CAL_END)
         const val TIME_AT = "app:time/at"
         const val ARRIVED = "app:places/arrived"
         const val LEFT = "app:places/left"
@@ -214,6 +243,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val AWAKE_MISSED = "app:sleep/awake_missed"
         const val SLEEP_LEFT = "app:sleep/sleep_left"
         const val NOTIFICATION = "app:phone/notification"
+        const val CALL = "app:phone/call"
         const val NTFY = "app:ntfy/message"
         const val EMAIL = "app:email/mail"
         /** The id of a plugin's message trigger ([pluginMessage]). */
@@ -274,6 +304,9 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val DAYS = "days"
         const val PLACES = "places"
         const val APPS = "apps"
+        /** Who calls: the filter of an incoming call, and its value. */
+        const val WHO = "who"
+        const val CALLER = "caller"
         const val TOPICS = "topics"
         const val ACCOUNTS = "accounts"
         const val PRIORITY = "priority"
@@ -289,6 +322,8 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val TITLE = "title"
         const val TEXT = "text"
         const val PATTERN = "pattern"
+        /** The forward step's "Show the app name": a chat's or email's first line starts with its app. */
+        const val APP_NAME = "app_name"
         const val NORMAL = "normal"
         const val URGENT_PATTERN = "urgent"
         /** The provider of the app's own suggestions. */

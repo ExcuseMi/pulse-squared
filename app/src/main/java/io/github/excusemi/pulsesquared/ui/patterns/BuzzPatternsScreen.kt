@@ -46,6 +46,7 @@ class PatternActions(
     /** "Vibrate only during Do Not Disturb". */
     val vibrateOnly: Boolean = false,
     val setVibrateOnly: (Boolean) -> Unit = {},
+    /** "Show the app name": a chat's or email's first line on the watch starts with its app. */
 )
 
 /**
@@ -136,6 +137,8 @@ fun BuzzPatternsContent(patterns: List<BuzzPattern>, actions: PatternActions = P
 
 /** The vibrate-only switch's row. */
 const val VIBRATE_TAG = "bz-dnd-vibrate"
+
+/** The "Show the app name" switch's row. */
 
 /** A pattern in words, also outside a screen (the routines' choices). */
 object PatternText {

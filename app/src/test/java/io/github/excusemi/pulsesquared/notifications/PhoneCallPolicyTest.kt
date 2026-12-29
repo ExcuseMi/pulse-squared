@@ -50,8 +50,9 @@ class PhoneCallPolicyTest {
     }
 
     @Test fun theOtherRulesHoldForARingingCall() {
-        // A dialer channel made silent stays silent; a summary or this app's own is never sent.
-        assertEquals("silent", skip(ongoing, CallState.RINGING, importance = 2))
+        // A ringing call the dialer posts as silent is sent (the phone rings by itself); a summary or this app's own is never sent.
+        assertNull(skip(ongoing, CallState.RINGING, importance = 2))
+        assertEquals("silent", skip(0, CallState.NONE, importance = 2))
         assertEquals("group summary", skip(ongoing or FLAG_GROUP_SUMMARY, CallState.RINGING))
         assertEquals("this app's own", skip(ongoing, CallState.RINGING, pkg = own))
         assertEquals(PhoneNotificationPolicy.OFF,
@@ -77,8 +78,18 @@ class PhoneCallPolicyTest {
         val a = CallAlerts()
         val key = "0|$dialer|7|null|10"
         assertEquals(CallAlerts.Step.RING, a.posted(key, CallState.RINGING))
-        a.removed(key)
+        assertEquals(true, a.removed(key))
+        assertEquals("over already", false, a.removed(key))
         assertEquals(CallAlerts.Step.RING, a.posted(key, CallState.RINGING))
+    }
+
+    /** The listener's wiring: every end of a call takes it off the watch and forgets its forward, in order with the forwards. */
+    @Test fun theListenerTakesEveryEndedCallOffTheWatch() {
+        val service = java.io.File("src/main/java/io/github/excusemi/pulsesquared/services/NotificationMonitorService.kt").readText()
+        val connected = service.substringAfter("override fun onListenerConnected() {").substringBefore("\n    }\n")
+        assertEquals("missed while unbound", true, connected.indexOf("PhoneForward.gone(this, key, call = true)") > connected.indexOf("CallAlerts.shared.retain(it)"))
+        val off = java.io.File("src/main/java/io/github/excusemi/pulsesquared/routine/live/PhoneForward.kt").readText().substringAfter("fun gone(").substringBefore("\n    }\n")
+        assertEquals("in the routines' queue", true, off.indexOf("AppSteps.callEnded(key)") > off.indexOf("LiveRoutines.submit("))
     }
 
     @Test fun missedRemovalsNeverFillItUp() {
@@ -126,9 +137,27 @@ class PhoneCallPolicyTest {
         val still = "0|$dialer|8|null|10"
         a.posted(gone, CallState.RINGING)
         a.posted(still, CallState.RINGING)
-        a.retain(setOf(still, "0|com.example.chat|1|null|10"))
+        assertEquals("the ended call comes off the watch", listOf(gone), a.retain(setOf(still, "0|com.example.chat|1|null|10")))
+        assertEquals("once", emptyList<String>(), a.retain(setOf(still)))
+        assertEquals("its send still on its way is not sent", true, a.isOver(gone))
         // The key whose removal was missed rings again; the one still in the status bar is still ringing.
         assertEquals(CallAlerts.Step.RING, a.posted(gone, CallState.RINGING))
         assertEquals(CallAlerts.Step.STILL_RINGING, a.posted(still, CallState.RINGING))
+    }
+
+    /** A dialer without a call type or a full screen intent: the ringing phone tells it; a call type counts without the category. */
+    @Test fun theRingingPhoneTellsACallWithoutLabels() {
+        val p = PhoneNotificationPolicy
+        assertEquals(CallState.RINGING, p.callState("call", 0, false, phoneRings = true))
+        assertEquals(CallState.NOT_RINGING, p.callState("call", 0, false, phoneRings = false))
+        assertEquals(CallState.NOT_RINGING, p.callState("call", 2, false, phoneRings = true))
+        assertEquals(CallState.RINGING, p.callState(null, 1, false))
+        assertEquals(CallState.NONE, p.callState("msg", 0, true, phoneRings = true))
+    }
+
+    @Test fun aSkippedPhoneAppNotificationSaysItsLabels() {
+        val line = PhoneNotificationPolicy.callSkipLine("Call", "com.example.incallui", dialer, null, 0, false, true, 0x62, 2, "ongoing")
+        assertEquals("Phone app notification not sent (Call): ongoing; category none, call type 0, full screen no, phone rings yes, flags 0x62, importance 2", line)
+        assertNull(PhoneNotificationPolicy.callSkipLine("Chat", "com.example.chat", dialer, "msg", 0, false, false, 0, 2, "silent"))
     }
 }

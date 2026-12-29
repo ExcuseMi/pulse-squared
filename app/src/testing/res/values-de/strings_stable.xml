@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Switch to stable" in Settings > About (StableSwitch, the testing build only). -->
+<resources>
+ <string name="stable_row">Zu stabil wechseln</string>
+ <string name="stable_row_sub">Die Testversion verlassen; deine Daten bleiben</string>
+ <string name="stable_looking">Die neueste stabile Version wird gesucht...</string>
+ <string name="stable_offer_title">Zu stabil %1$s wechseln?</string>
+ <string name="stable_offer_keeps">Sie wird über diese Testversion installiert. Deine Daten, Einstellungen und die Kopplung mit deiner Uhr bleiben.</string>
+ <string name="stable_offer_after">Danach kommen Updates von den stabilen Versionen. Das Teilen des Protokolls und die Fernhilfe sind in der stabilen Version nicht enthalten.</string>
+ <string name="stable_offer_mobile">Du bist nicht im WLAN, oder dieses Netz ist getaktet: Der Download verbraucht dessen Daten.</string>
+ <string name="stable_offer_confirm">Die App schließt sich für die Installation. Android bittet dich eventuell um Bestätigung.</string>
+ <string name="stable_take">Herunterladen und installieren</string>
+ <string name="stable_downloading">Stabil %1$s wird heruntergeladen: %2$d%%</string>
+ <string name="stable_older">Die neueste stabile Version (%1$s) ist älter als diese Testversion. Du kannst wechseln, sobald %2$s oder neuer erschienen ist.</string>
+ <string name="stable_none">Keine stabile Version gefunden: GitHub hat nicht geantwortet oder hat keine zum Installieren. Versuche es später erneut.</string>
+ <string name="stable_busy">Eine andere Installation läuft. Versuche es erneut, wenn sie fertig ist.</string>
+ <string name="stable_installing">Stabil %1$s wird installiert. Die App schließt sich, wenn es fertig ist; öffne sie danach wieder.</string>
+ <string name="stable_failed_network">Der Download ist fehlgeschlagen. Es wurde nichts installiert. Versuche es später erneut.</string>
+ <string name="stable_failed_wifi">Das Telefon ist nicht mehr im WLAN, daher wurde der Download gestoppt. Es wurde nichts installiert.</string>
+ <string name="stable_failed_checksum">Der Download ist nicht die Datei, die zur Version gehört, und wurde gelöscht. Es wurde nichts installiert.</string>
+ <string name="stable_failed_key">Der Download ist nicht diese App oder mit einem anderen Schlüssel signiert und wurde gelöscht. Es wurde nichts installiert.</string>
+</resources>

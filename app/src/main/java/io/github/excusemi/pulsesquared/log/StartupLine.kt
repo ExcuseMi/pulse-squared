@@ -14,6 +14,7 @@ import io.github.excusemi.pulsesquared.wakeup.WakeUpNotifications
  * permission lost over an update, or a state that came back wrong, then shows at the start it happened.
  */
 object StartupLine {
+    // RestoreCleanup.NEVER_MOVES: its presence at a first start says the data was copied without Android's rules.
     private const val PREFS = "startup_line"
     private const val KEY = "version"
     private const val KEY_PID = "pid"
@@ -55,7 +56,9 @@ object StartupLine {
             prefs.edit().putString(KEY, BuildConfig.VERSION_NAME).putInt(KEY_PID, android.os.Process.myPid())
                 .putLong(KEY_STARTED, startedMs).putLong(KEY_ALIVE, now).apply()
             lastBeat.set(now)
+            CpuLine.start(android.os.Process.getStartElapsedRealtime())
             AppLog.onLine = {
+                CpuLine.tick()
                 val t = System.currentTimeMillis()
                 val l = lastBeat.get()
                 if (t - l >= BEAT_MS && lastBeat.compareAndSet(l, t)) prefs.edit().putLong(KEY_ALIVE, t).apply()

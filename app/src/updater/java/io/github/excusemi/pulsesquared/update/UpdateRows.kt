@@ -36,6 +36,7 @@ fun aboutUpdateRows(): List<@Composable () -> Unit> {
         value = if (ready) withContext(Dispatchers.IO) { runCatching { Updater.waiting(context) }.getOrNull() } else null
     }
     LaunchedEffect(waiting?.code) { if (waiting != null) withContext(Dispatchers.IO) { Updater.markSeen(context) } }
+    val step by InstallGate.step.collectAsState()
     return updateRows(
         channel = channel,
         status = status,
@@ -45,17 +46,26 @@ fun aboutUpdateRows(): List<@Composable () -> Unit> {
         onInstall = { Updater.install(context) },
         version = waiting?.name,
         whatsNew = waiting?.whatsNew,
+        more = UpdateSources.moreRows(),
+        installing = step?.let { installLine(it) },
     )
 }
 
+/** What the update row says while the tapped install runs. */
+@Composable
+fun installLine(step: InstallStep): String =
+    stringResource(if (step == InstallStep.WATCH) R.string.update_waits_for_watch else R.string.update_installing)
+
 /**
  * About's update rows: Check now, and Install when a build waits (with its [version] and one [whatsNew] line of its notes
- * when it has them); the note under them says where updates come from (each build's update_from). [channel] blank: no checks
+ * when it has them), and what only this build has ([more], [UpdateSources.moreRows]); the note under them says where updates come from (each build's update_from). [channel] blank: no checks
  * (Check now does nothing).
  */
 fun updateRows(
     channel: String, status: String, ready: Boolean, onSetChannel: (String) -> Unit, onCheckNow: () -> Unit, onInstall: () -> Unit,
-    version: String? = null, whatsNew: String? = null,
+    version: String? = null, whatsNew: String? = null, more: List<@Composable () -> Unit> = emptyList(),
+    /** What the tapped install does now ([installLine]), with a turning circle; null: none runs. */
+    installing: String? = null,
 ): List<@Composable () -> Unit> {
     val rows = mutableListOf<@Composable () -> Unit>({
         // A tap on the row checks; no button beside it.
@@ -64,8 +74,10 @@ fun updateRows(
     })
     if (ready) rows += {
         SwListRow(version?.let { stringResource(R.string.misc_install_update_version, it) } ?: stringResource(R.string.misc_install_update),
-            subtitle = whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.misc_install_update_sub), onClick = onInstall)
+            subtitle = installing ?: whatsNew?.let { stringResource(R.string.update_whats_new, it) } ?: stringResource(R.string.misc_install_update_sub), onClick = onInstall,
+            trailing = installing?.let { { io.github.excusemi.pulsesquared.ui.design.RowBusy() } })
     }
+    rows += more
     // Where updates come from, right under the update rows (Details follows in the same group).
     rows += {
         InfoNote(stringResource(R.string.update_from), Modifier.padding(horizontal = Space.inner - 4.dp, vertical = 12.dp).testTag(UPDATE_FROM_TAG))

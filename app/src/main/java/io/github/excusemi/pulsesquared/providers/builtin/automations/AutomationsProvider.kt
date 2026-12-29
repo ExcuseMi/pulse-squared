@@ -134,18 +134,19 @@ object AutomationsProvider {
             )),
             // Any setting or a group of them, each with the control of its settings page (its own rows on the step).
             ActionSpec(SETTING, w.t(SETTING), watch = true, fields = listOf(
-                FieldSpec(F_SETTINGS, w.t(F_SETTINGS), FieldType.TEXT),
+                FieldSpec(F_SETTINGS, w.t(F_SETTINGS), FieldType.TEXT, required = true),
             )),
             ActionSpec(RING, w.t(RING)),
             ActionSpec(SEND, w.t(SEND), fields = listOf(
-                FieldSpec(F_CHANNEL, w.t(F_CHANNEL), FieldType.CHOICE, channels.firstOrNull()?.first, choices = channels),
-                FieldSpec(F_TO, w.t(F_TO), FieldType.TEXT, description = w.t("to_about"), required = true),
-                FieldSpec(F_SUBJECT, w.t(F_SUBJECT), FieldType.TEXT),
+                // Asked first, never picked for the person: the fields after it differ by the way.
+                FieldSpec(F_CHANNEL, w.t(F_CHANNEL), FieldType.CHOICE, choices = channels, required = true),
+                FieldSpec(F_TO, w.t(F_TO), FieldType.TEXT, description = w.t("to_about"), required = true, after = F_CHANNEL),
+                FieldSpec(F_SUBJECT, w.t(F_SUBJECT), FieldType.TEXT, after = F_CHANNEL),
                 FieldSpec(F_TEXT, w.t(F_TEXT), FieldType.TEXT),
                 // A web link's own: GET or POST, and the body ({text} is the message).
                 FieldSpec(F_METHOD, w.t(F_METHOD), FieldType.CHOICE, io.github.excusemi.pulsesquared.messages.WebSend.POST,
-                    choices = listOf(io.github.excusemi.pulsesquared.messages.WebSend.POST to "POST", io.github.excusemi.pulsesquared.messages.WebSend.GET to "GET")),
-                FieldSpec(F_BODY, w.t(F_BODY), FieldType.TEXT, description = w.t("body_about")),
+                    choices = listOf(io.github.excusemi.pulsesquared.messages.WebSend.POST to "POST", io.github.excusemi.pulsesquared.messages.WebSend.GET to "GET"), after = F_CHANNEL),
+                FieldSpec(F_BODY, w.t(F_BODY), FieldType.TEXT, description = w.t("body_about"), after = F_CHANNEL),
                 FieldSpec(F_LOCATION, w.t(F_LOCATION), FieldType.SWITCH, "false", description = w.t("location_about")),
                 // How the watch is told of each result, None first (not told).
                 FieldSpec(F_SENT_PATTERN, w.t(F_SENT_PATTERN), FieldType.CHOICE, BuzzPattern.NONE, choices = listOf(BuzzPattern.NONE to w.t(BuzzPattern.NONE)) + patterns),

@@ -42,8 +42,8 @@ object InstallStatus {
         status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_PENDING_USER_ACTION &&
             message != null && (DUPLICATE_PACKAGE in message || PENDING_INSTALL in message)
 
-    /** The App log line. [message] is Android's own short status text. */
-    fun line(status: Int, version: String, message: String?): String {
+    /** The App log line. [message] is Android's own short status text; [again]: how the person tries once more. */
+    fun line(status: Int, version: String, message: String?, again: String = AGAIN): String {
         if (duplicate(status, message)) return "Update $version: a second install of it was dropped, as another install of " +
             "the same update was already pending; that one goes on"
         if (verifying(status, message)) return "Update $version: Android's verification answered $VERIFICATION_FAILURE; " +
@@ -61,7 +61,7 @@ object InstallStatus {
             else -> "it failed (status $status)"
         }
         val detail = message?.trim()?.take(120)?.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
-        return "Update $version not installed: $what$detail; Install update in Settings > About installs it with one tap"
+        return "Update $version not installed: $what$detail; $again"
     }
 
     /**
@@ -84,6 +84,10 @@ object InstallStatus {
      */
     fun verifyDecisionDue(kept: String?, armed: String, latest: Boolean, installRuns: Boolean): Boolean =
         kept == armed && latest && !installRuns
+
+    private const val AGAIN = "Install update in Settings > About installs it with one tap"
+    /** [line]'s last part for a build the person chose ([Updater.installChosen]). */
+    const val CHOOSE_AGAIN = "it can be chosen again in Settings > About"
 
     const val VERIFICATION_FAILURE = "INSTALL_FAILED_VERIFICATION_FAILURE"
     const val DUPLICATE_PACKAGE = "INSTALL_FAILED_DUPLICATE_PACKAGE"

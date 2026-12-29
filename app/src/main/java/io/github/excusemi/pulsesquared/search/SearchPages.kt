@@ -78,7 +78,7 @@ abstract class SearchPage(vararg routes: String) {
 /** The pages that contribute, and the index of all of them for one watch. */
 object SearchRegistry {
     val pages: List<SearchPage> = listOf(
-        AppSettingsSearch, TroubleshootingSearch, AboutSearch, FreeDaysSearch, RoutinesTabSearch, ChangingSearch,
+        AppSettingsSearch, TroubleshootingSearch, AboutSearch, FreeDaysSearch, HomeWidgetSearch, RoutinesTabSearch, ChangingSearch,
         WatchTabSearch, CatalogSearch, SleepTimesSearch, WatchSettingsSearch, TodaySearch, AlarmsSearch, WorkoutsSearch, PlacesSearch,
         ConnectionsSearch, MessagesSearch, PluginsSearch, MyRoutinesSearch, OnTheWatchSearch, ConditionsSearch, BuzzPatternsSearch, TestNotificationSearch,
         // Last: a row named as a setting elsewhere ("Notifications") leaves the setting its place in the results.
@@ -90,9 +90,9 @@ object SearchRegistry {
      * list row that search opens instead, the search itself): every other route must have entries.
      */
     val NOT_SETTINGS: Set<String> = setOf(
-        Screens.Today, Screens.Activities, Screens.Sleep, Screens.Detail, Screens.Tide,
+        Screens.Today, Screens.Activities, Screens.Sleep, Screens.Detail, Screens.Tide, Screens.Timeline,
         Screens.TideOnWatch, Screens.Battery, Screens.Activity, Screens.Search, Screens.WhileRoutine, Screens.Slot, Screens.Source,
-        Screens.PluginOwn, Screens.UserPlugin, Screens.BuildYourOwn, Screens.WorkoutActivity,
+        Screens.PluginOwn, Screens.UserPlugin, Screens.BuildYourOwn, Screens.WorkoutActivity, Screens.HomeWidgetChoice,
         Screens.LiveWorkout, Screens.Routine, Screens.RoutineRun, Screens.RoutinesSent,
     ).map { base(it.route) }.toSet()
 

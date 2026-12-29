@@ -54,26 +54,21 @@ class DevicesScreenshotTest : ScreenshotTest() {
 
     @Composable private fun Page(ui: DevicesUi) = DevicesContent(ui, DevicesActions(), icons)
 
-    @Test fun welcomeLight() = snap("devices_welcome", false) { Page(DevicesUi()) }
-    @Test fun welcomeDark() = snap("devices_welcome", true) { Page(DevicesUi()) }
+    @Test fun welcome() = snapBoth("devices_welcome") { Page(DevicesUi()) }
     // After the first connection: the card reads by itself.
     private val firstRead = DevicesUi(devices = listOf(gbx), session = two.session, reading = setOf(gbx.address), nowMs = now)
-    @Test fun firstReadLight() = snap("devices_first_read", false) { Page(firstRead) }
-    @Test fun firstReadDark() = snap("devices_first_read", true) { Page(firstRead) }
+    @Test fun firstReadLightAndDark() = snapBoth("devices_first_read") { Page(firstRead) }
     // The "?" sheet's content: a known GBX-H5600 (guide, prefilled module) and no known watch (the field only).
     @Composable private fun Help(name: String) = Column(Modifier.fillMaxWidth().padding(16.dp)) { PairingHelp(watchName = name) }
-    @Test fun helpLight() = snap("devices_pairing_help", false) { Help("CASIO GBX-H5600") }
-    @Test fun helpDark() = snap("devices_pairing_help", true) { Help("CASIO GBX-H5600") }
-    @Test fun helpUnknownLight() = snap("devices_pairing_help_unknown", false) { Help("") }
-    @Test fun helpUnknownDark() = snap("devices_pairing_help_unknown", true) { Help("") }
+    @Test fun help() = snapBoth("devices_pairing_help") { Help("CASIO GBX-H5600") }
+    @Test fun helpUnknown() = snapBoth("devices_pairing_help_unknown") { Help("") }
     // The connection notification is under a kept watch's menu, not on the page.
     @Composable private fun WithConnection() = Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         DeviceOptions(gbx, onKeepConnected = {}, onRename = {}, onRemove = {}, connection = {
             io.github.excusemi.pulsesquared.ui.settings.ConnectionNotificationContent(false, false, io.github.excusemi.pulsesquared.R.string.conn_reason_off, {}, {})
         })
     }
-    @Test fun connectionLight() = snap("devices_connection", false) { WithConnection() }
-    @Test fun connectionDark() = snap("devices_connection", true) { WithConnection() }
+    @Test fun connection() = snapBoth("devices_connection") { WithConnection() }
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun connectionNl() = snap("devices_connection_nl", false) { WithConnection() }
 
     /** The Watches page has no Connection section; a watch that connects only when asked has no connection rows in its menu. */
@@ -94,8 +89,7 @@ class DevicesScreenshotTest : ScreenshotTest() {
         composeRule.setContent { DeviceOptions(gbx, onKeepConnected = {}, onRename = {}, onRemove = {}, connection = { androidx.compose.material3.Text("connection rows") }) }
         composeRule.onNodeWithText("connection rows").assertExists()
     }
-    @Test fun twoLight() = snap("devices_two_watches", false) { Page(two) }
-    @Test fun twoDark() = snap("devices_two_watches", true) { Page(two) }
+    @Test fun twoLightAndDark() = snapBoth("devices_two_watches") { Page(two) }
 
     @Composable private fun Options() = Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         DeviceOptions(gbx, onKeepConnected = {}, onRename = {}, onRemove = {})
@@ -103,8 +97,7 @@ class DevicesScreenshotTest : ScreenshotTest() {
         DeviceOptions(DeviceItem("ECB-2000", "AA:BB:CC:DD:EE:03", isLastUsed = false, isAlwaysConnected = true, keepConnected = false, modelName = "CASIO ECB-2000"),
             onKeepConnected = {}, onRename = {}, onRemove = {})
     }
-    @Test fun optionsLight() = snap("devices_options", false) { Options() }
-    @Test fun optionsDark() = snap("devices_options", true) { Options() }
+    @Test fun options() = snapBoth("devices_options") { Options() }
 
     // Today of the opened watch while it is not connected: the stored day, the chip in the top bar.
     private val today = LocalDate.of(2026, 11, 24)
@@ -117,8 +110,6 @@ class DevicesScreenshotTest : ScreenshotTest() {
         androidx.compose.runtime.CompositionLocalProvider(io.github.excusemi.pulsesquared.ui.design.LocalTopStatus provides { WatchChip(status, onClick = {}) }) {
             TodayContent(stored, today = today, actions = icons)
         }
-    @Test fun todayOfflineLight() = snap("today_not_connected", false) { Today(WatchStatus.NOT_CONNECTED) }
-    @Test fun todayOfflineDark() = snap("today_not_connected", true) { Today(WatchStatus.NOT_CONNECTED) }
-    @Test fun todayWaitingLight() = snap("today_waiting", false) { Today(WatchStatus.WAITING) }
-    @Test fun todayWaitingDark() = snap("today_waiting", true) { Today(WatchStatus.WAITING) }
+    @Test fun todayOffline() = snapBoth("today_not_connected") { Today(WatchStatus.NOT_CONNECTED) }
+    @Test fun todayWaiting() = snapBoth("today_waiting") { Today(WatchStatus.WAITING) }
 }

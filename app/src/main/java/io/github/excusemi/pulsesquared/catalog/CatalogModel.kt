@@ -30,8 +30,14 @@ data class Section(val id: String, val title: String, val settings: List<Catalog
 sealed interface Control {
     data object Switch : Control
 
-    /** One of [values] (canonical: a lower-case word or a whole number); [labels] are the words shown. */
-    data class Choice(val values: List<Any>, val labels: List<String> = values.map { it.toString() }) : Control {
+    /**
+     * One of [values] (canonical: a lower-case word or a whole number); [labels] are the words shown. Only where one is
+     * picked by hand: [lines], what a value means, under its label, and [hint], how to pick, above them all.
+     */
+    data class Choice(
+        val values: List<Any>, val labels: List<String> = values.map { it.toString() },
+        val lines: Map<Any, String> = emptyMap(), val hint: String? = null,
+    ) : Control {
         fun label(value: Any?): String? = values.indexOf(value).takeIf { it >= 0 }?.let { labels.getOrElse(it) { values[it].toString() } }
 
         /** The lowest to the highest value when all are whole numbers (a length in minutes); null for words. */
@@ -69,8 +75,8 @@ sealed interface Source {
 /**
  * A classic setting's field; [onOff] for a true on/off (the only kind a switch may show, [CatalogCheck]). [driverKey]:
  * the same setting on a watch with a data-file driver, read and written through the driver ([ClassicViaDriver]); none
- * where the catalog has a coded twin (auto light, light duration, time format, weekday language: a driver watch shows
- * the coded one) or no driver has it (button vibration).
+ * where the catalog has a coded twin (auto light, light duration, time format: a driver watch shows
+ * the coded one), or no row (the weekday language: no supported watch has it; the button vibration: no driver has it).
  */
 enum class ClassicField(val onOff: Boolean = false, val driverKey: Key<*>? = null) {
     LANGUAGE, TIME_FORMAT, DATE_FORMAT(driverKey = Keys.DATE_FORMAT), BUTTON_TONE(true, Keys.BUTTON_TONE), KEY_VIBRATION(true),
@@ -80,7 +86,7 @@ enum class ClassicField(val onOff: Boolean = false, val driverKey: Key<*>? = nul
 }
 
 /** A value kept on the phone; [onOff] for a true on/off. */
-enum class PhoneKey(val onOff: Boolean = false) { TIME_ADJUSTMENT_NOTIFY(true), FINE_ADJUSTMENT, HR_SENSOR, LINK_IDLE_AFTER_TRANSFER, ALMANAC_LOCATION(true) }
+enum class PhoneKey(val onOff: Boolean = false) { TIME_ADJUSTMENT_NOTIFY(true), FINE_ADJUSTMENT, HR_SENSOR, LINK_IDLE_AFTER_TRANSFER }
 
 enum class Access { READ_WRITE, READ_ONLY }
 

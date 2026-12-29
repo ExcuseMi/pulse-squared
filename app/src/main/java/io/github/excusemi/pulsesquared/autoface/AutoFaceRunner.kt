@@ -11,7 +11,8 @@ import io.github.excusemi.pulsesquared.autolight.AutoLightRunner
 import io.github.excusemi.pulsesquared.autolight.Place
 import io.github.excusemi.pulsesquared.tide.TideMode
 import io.github.excusemi.pulsesquared.tide.TidePorts
-import io.github.excusemi.pulsesquared.ui.tide.TidePhoneLocation
+import io.github.excusemi.pulsesquared.routine.live.RoutineWork
+import io.github.excusemi.pulsesquared.services.PhonePosition
 import io.github.excusemi.pulsesquared.watchvalues.PhoneLocation
 import io.github.excusemi.pulsesquared.catalog.Capabilities
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
@@ -49,13 +50,17 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -75,7 +80,7 @@ object AutoFaceRunner {
     private val lock = Mutex()
     /** The last skip reason logged (in memory: after a restart it is said once more). */
     @Volatile private var lastSkip: String? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("watch face"))
 
     /** The store of the watch with key [watch]: by default the one the running code works for, else the screens' watch. */
     fun store(context: Context, watch: String = io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context)) =
@@ -95,7 +100,7 @@ object AutoFaceRunner {
     /** At the app's start: the job when on, the events, the health reads, the clock and the warning on a JS plugin's page that sets the face too. */
     fun install(context: Context) {
         val app = context.applicationContext
-        AutoFaceWorker.schedule(app, isOn(app))
+        AutoFaceWorker.schedule(app, anyOn(app))
         JsRuntimePlugin.addSettingOwner(SettingOwner { keys ->
             if (keys.any { it in FacePin.KEYS } && isOn(app)) app.getString(R.string.autoface_conflict) else null
         })
@@ -106,10 +111,6 @@ object AutoFaceRunner {
             }
         }
         scope.launch {
-            // The pin taken off by hand: the face for the moment at once (a pin that runs out is seen by the clock).
-            FacePin.until.drop(1).collect { runCatching { pinEnded(app) }.onFailure { Timber.w(it, "Automatic watch face: the end of the pin was not followed") } }
-        }
-        scope.launch {
             // At the start: the state as kept, then what the phone says now (an event lost over the restart).
             runCatching {
                 if (isOn(app)) {
@@ -117,12 +118,45 @@ object AutoFaceRunner {
                     reconcile(app, System.currentTimeMillis())
                 }
             }.onFailure { Timber.w(it, "Automatic watch face: the start was not followed") }
-            while (isActive) {
-                delay(TICK_MS)
-                clock(app)
-            }
+            follow(app)
         }
     }
+
+    /** Whether the face's routine is on for any watch. */
+    private fun anyOn(app: Context): Boolean = isOn(app) || io.github.excusemi.pulsesquared.routines.WhileRunner.watches(app).any { isOn(app, it) }
+
+    private var loop: Job? = null
+
+    /** The minute clock and the pin, while the face's routine is on for a watch. A check that runs when the last goes off is finished. */
+    @Synchronized
+    private fun follow(app: Context) {
+        if (!anyOn(app)) { loop?.cancel(); loop = null; return }
+        if (loop?.isActive == true) return
+        loop = RoutineWork.track("face clock", scope.launch {
+            launch {
+                // The pin taken off by hand: the face for the moment at once (a pin that runs out is seen by the clock).
+                FacePin.until.drop(1).collect {
+                    withContext(NonCancellable) { runCatching { pinEnded(app) }.onFailure { Timber.w(it, "Automatic watch face: the end of the pin was not followed") } }
+                }
+            }
+            while (isActive) {
+                delay(TICK_MS)
+                withContext(NonCancellable) { clock(app) }
+            }
+        })
+    }
+
+    /** As [io.github.excusemi.pulsesquared.routines.WhileRunner.watchKnown], for the face's routine. */
+    fun watchKnown(context: Context) {
+        val app = context.applicationContext
+        val on = anyOn(app)
+        if (on == (loop?.isActive == true)) return
+        AutoFaceWorker.schedule(app, on)
+        follow(app)
+    }
+
+    /** Tests: nothing runs any more. */
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); loop = null }
 
     /** The state in one App log line: at the app's start and once a day. */
     private fun logState(context: Context, why: String) {
@@ -161,13 +195,27 @@ object AutoFaceRunner {
         step(context, AutoFaceInput.Refresh(System.currentTimeMillis()))
     }
 
-    /** A face that waits (the watch was away, or its write failed) is written once the watch is there. */
+    /**
+     * The link ([io.github.excusemi.pulsesquared.watch.PerWatch.link]) each watch had when its Custom face's item was
+     * not written: the pending face waits for another link, no try each minute on this one (in memory: a new process
+     * has a new link).
+     */
+    private val itemFailedOn = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private fun linkNow(watchKey: String): Int =
+        io.github.excusemi.pulsesquared.watch.PerWatch.link(io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: watchKey)
+
+    /** The live watch is still on the link where its item was not written. */
+    private fun waitsForNextLink(): Boolean = SmartAlarmRunner.live.orEmpty().let { itemFailedOn[it] == linkNow(it) }
+
+    /** A face that waits (the watch was away, or its write failed) is written once the watch is there; its item only on a new link. */
     private suspend fun retryPending(context: Context) {
         if (SmartAlarmRunner.live.isNullOrBlank()) return
         lock.withLock {
             val st = store(context)
             val f = st.pending ?: return@withLock
             if (FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return@withLock
+            if (waitsForNextLink()) return@withLock
             st.pending = null
             write(context, f) { it.getString(R.string.autoface_reason_back) }
         }
@@ -195,7 +243,7 @@ object AutoFaceRunner {
 
     /** Where the phone is: no permission, the place now, else the last one it gave, else unknown. */
     fun place(context: Context): Place {
-        if (!TidePhoneLocation.granted(context)) return Place.NoPermission
+        if (!PhonePosition.granted(context)) return Place.NoPermission
         val st = store(context)
         val now = runCatching { PhoneLocation.coarse(context) }.getOrNull()?.let { (lat, lon) -> Place.At(lat, lon) }
         if (now != null && now != st.place) st.place = now
@@ -233,7 +281,8 @@ object AutoFaceRunner {
         val st = store(app, watch)
         val on = isOn(app, watch)
         val was = st.routineOn
-        AutoFaceWorker.schedule(app, io.github.excusemi.pulsesquared.routines.WhileRunner.watches(app).any { isOn(app, it) })
+        AutoFaceWorker.schedule(app, anyOn(app))
+        follow(app)
         if (on != was) {
             st.routineOn = on
             AppLog.log(LogSource.App, "Automatic watch face: " + if (on) "on, by the rules: " + ValueRulesEval.describe(rules(app, watch), ::faceName) else "off")
@@ -264,6 +313,8 @@ object AutoFaceRunner {
         lock.withLock {
             val st = store(context)
             val f = st.pending ?: return@withLock
+            // Run again on the same link (the watch was measuring): the item waits for the next one.
+            if (waitsForNextLink()) return@withLock
             st.pending = null
             write(context, f) { it.getString(R.string.autoface_reason_back) }
         }
@@ -342,7 +393,10 @@ object AutoFaceRunner {
 
     /** A health read was stored: today's values to the plan. */
     private suspend fun healthRead(context: Context) {
-        val v = HealthVariables.values(H5600Session.data ?: return)
+        val data = H5600Session.data ?: return
+        // One moment for the day check and the steps' stamp: the history's wait below can pass midnight.
+        val readAt = System.currentTimeMillis()
+        val v = HealthVariables.values(data, java.time.Instant.ofEpochMilli(readAt).atZone(ZoneId.systemDefault()).toLocalDate())
         fun n(k: String) = (v[k] as? Number)?.toLong()
         // Worn and taken off are read from the history: this read's heart rate and steps first, not the read's before.
         io.github.excusemi.pulsesquared.history.HistoryStore.settled()
@@ -357,6 +411,7 @@ object AutoFaceRunner {
             offWrist = AutoLightRunner.offWrist(context, caps, now) == true,
             hrAt = AutoLightRunner.lastHeartRate(context, caps, now),
             worn = worn,
+            stepsAt = readAt,
         ))
     }
 
@@ -405,7 +460,7 @@ object AutoFaceRunner {
                 lastSkip = plan.skipped
                 plan.skipped?.let { AppLog.log(LogSource.App, "Automatic watch face: $it") }
             }
-            if (plan.state != st.state) st.state = plan.state
+            if (FaceFacts.toKeep(st.state, plan.state)) st.state = plan.state
             // After this step's write (it holds the lock): the nearest port, so the watch shows the one it is near.
             if (plan.reason == Reason.TIDE_IN) scope.launch { lock.withLock { sendNearestPort(context) } }
             val f = plan.show ?: return@runCatching
@@ -443,12 +498,15 @@ object AutoFaceRunner {
             return
         }
         st.pending = null
+        val watchKey = SmartAlarmRunner.live.orEmpty()
+        // The link the writes go out on: one that fails as it ends is tried on the next, even when that is up by then.
+        val link = linkNow(watchKey)
+        itemFailedOn.remove(watchKey)
         val catalog = context.appEntry().catalog()
         val w = st.watch
         var face = w.face
         var item = w.item
         // Through the watch content writer (provider app:autoface): only while it fills the slot (Watch tab > On the watch).
-        val watchKey = SmartAlarmRunner.live.orEmpty()
         if (face != f.face) {
             val r = content(watchKey, ContentSlot.FACE, f.face, reason, log) { SettingsCatalog.find("watch_face")?.let { catalog.writeForApp(it, f.face, actor(context), reason) } }
             if (r is ContentResult.Skipped) { AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, ${r.detail}"); return }
@@ -467,7 +525,13 @@ object AutoFaceRunner {
             val r = content(watchKey, ContentSlot.CUSTOM_ITEM, f.item, reason, log) { SettingsCatalog.find("custom_slot")?.let { catalog.writeForApp(it, f.item, actor(context), reason) } }
             if (r is ContentResult.Waiting) { item = f.item; AppLog.log(LogSource.App, FaceFacts.waitsLine(f.face, "item ${f.item}", r.detail) + " ($log)") }
             else if (r.done) { item = f.item; AppLog.log(LogSource.App, "Automatic watch face set custom_slot to ${f.item} ($log)") }
-            else AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written" + if (r is ContentResult.Skipped) ", ${r.detail}" else "")
+            else if (r is ContentResult.Skipped) AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written, ${r.detail}")
+            else {
+                // Pending as the face is; [WatchFace] below keeps the face written and the item still shown, so only the item goes again.
+                st.pending = f
+                itemFailedOn[watchKey] = link
+                AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written, tried again when the watch is back")
+            }
         }
         st.watch = WatchFace(face, item)
     }
@@ -567,6 +631,7 @@ object AutoFaceRunner {
         Reason.TIDE_IN -> R.string.autoface_reason_tide_in
         Reason.TIDE_OUT -> R.string.autoface_reason_tide_out
         Reason.PIN_ENDED -> R.string.autoface_reason_pin_ended
+        Reason.TIME_OVER -> R.string.autoface_reason_time_over
         null -> R.string.autoface_title
     })
 

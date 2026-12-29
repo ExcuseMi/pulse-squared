@@ -131,10 +131,9 @@ fun PhoneEventsContent(
         return
     }
     var adding by remember { mutableStateOf<Boolean?>(null) } // true: an area, false: home
-    val homeOn = ui.sources[PhoneSource.HOME]?.on == true
     io.github.excusemi.pulsesquared.ui.design.SwScreen(stringResource(if (ui.waypointsShown) R.string.wp_page_title else R.string.phoneev_title), onBack = onBack) {
         // The map first: the places as dots or circles with their names, the waypoints as pins; then the two lists, then what the phone tells.
-        val circles = if (homeOn) listOfNotNull(ui.home) + ui.areas else emptyList()
+        val circles = listOfNotNull(ui.home) + ui.areas
         val pins = if (ui.waypointsShown) ui.waypoints else emptyList()
         if (circles.isNotEmpty() || pins.isNotEmpty()) {
             val homeName = stringResource(R.string.phoneev_place_home)
@@ -147,7 +146,8 @@ fun PhoneEventsContent(
                 modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(240.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).testTag(PLACES_MAP_TAG),
             )
         }
-        if (homeOn) PlacesGroup(ui, onOpen) { adding = it }
+        // Also with the source off: a routine and the search come here to add a place, and other pages use the places too.
+        PlacesGroup(ui, onOpen) { adding = it }
         if (ui.waypointsShown) WaypointsGroup(ui.waypoints, waypointActions, ui.zone, ui.hour24)
         // What the page is for, then what to turn on; the phone's states now are the result, last.
         Text(stringResource(R.string.phoneev_purpose), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,8 +200,9 @@ private fun PlaceMark() {
     }
 }
 
+/** Adds an area ([area]) or sets home: the name, where, and the radius. */
 @Composable
-private fun PlaceDialog(area: Boolean, onDismiss: () -> Unit, onConfirm: (PlaceInput) -> Unit) {
+internal fun PlaceDialog(area: Boolean, onDismiss: () -> Unit, onConfirm: (PlaceInput) -> Unit) {
     var name by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var radius by remember { mutableIntStateOf(PhonePlaces.DEFAULT_RADIUS) }
@@ -219,7 +220,7 @@ private fun PlaceDialog(area: Boolean, onDismiss: () -> Unit, onConfirm: (PlaceI
     }
 }
 
-/** App settings > Phone events: the Phone card, the sources and, with home on, the places. */
+/** App settings > Phone events: the places, the sources and the Phone card. */
 @Composable
 fun PhoneEventsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -244,25 +245,8 @@ fun PhoneEventsScreen(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(open) { kotlinx.coroutines.delay(SAVE_DELAY_MS); save(open) }
     val latest = androidx.compose.runtime.rememberUpdatedState(open)
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { save(latest.value) } }
-    val sdk = android.os.Build.VERSION.SDK_INT
+    val ask = rememberSourceAsk(::changed)
     val caps = SensingSupport.caps
-    val granted = PhoneEventsRuntime.granted(app)
-    var asking by remember { mutableStateOf<PhoneSource?>(null) }
-    fun settle() {
-        asking?.let { settings.turnOn(it, sdk, granted) }
-        asking = null
-        changed()
-    }
-    // Background location only after the precise one, in a request of its own (Android shows it as a second step).
-    val askBackground = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { settle() }
-    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        val bg = asking?.permissions(sdk, caps)?.firstOrNull { it == BACKGROUND && !granted(it) }
-        if (bg != null && asking?.permissions(sdk, caps)?.all { it == BACKGROUND || granted(it) } == true) askBackground.launch(bg) else settle()
-    }
     val waypointStore = remember { io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.store(app) }
     val waypointVersion by io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.version.collectAsState()
     val onButton = waypointsByRoutine()
@@ -291,14 +275,7 @@ fun PhoneEventsScreen(onBack: () -> Unit) {
     PhoneEventsContent(
         ui, onBack,
         onSource = { s, on ->
-            if (!on) { settings.setOff(s); changed() }
-            else if (!SensingSupport.runs(s, caps)) Unit
-            else if (s.permissions(sdk, caps).all(granted)) { settings.setOn(s); changed() }
-            else {
-                asking = s
-                val first = s.permissions(sdk, caps).filter { it != BACKGROUND && !granted(it) }
-                if (first.isEmpty()) askBackground.launch(BACKGROUND) else ask.launch(first.toTypedArray())
-            }
+            if (on) ask(s) else { settings.setOff(s); changed() }
         },
         onPlace = { input ->
             scope.launch {
@@ -326,7 +303,6 @@ fun PhoneEventsScreen(onBack: () -> Unit) {
 }
 
 private const val SAVE_DELAY_MS = 700L
-private const val BACKGROUND = "android.permission.ACCESS_BACKGROUND_LOCATION"
 
 /** Whether a routine that is on saves waypoints. */
 @Composable

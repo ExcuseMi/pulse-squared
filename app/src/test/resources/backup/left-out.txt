@@ -15,6 +15,7 @@
 # ---- The settings store.
 kv/update_status phone only: an update in progress on this phone
 kv/update_ready_name phone only: the update downloaded on this phone
+kv/update_build phone only: which build of the app ran last on this phone
 kv/remote_help_outbox phone only: Remote help's answers not sent yet from this phone
 kv/remote_help_last phone only: when this phone last asked for Remote help commands
 kv/remote_help_seen phone only: the Remote help commands this phone ran already
@@ -30,6 +31,8 @@ kv/history.db@* phone only: which file holds a watch's history is this install's
 kv/ntfy.state.* cache: which ntfy messages were taken already
 kv/email.state.* cache: which mails were seen already
 kv/health.signals.state.* cache: which health signals were sent already
+kv/home_widget_values.* phone only: what each placed home screen widget shows, by this phone's ids; a restore leaves the ones here as they are
+kv/home_widget_restored.* phone only: the same from another phone, waiting for its widgets' new ids
 kv/watch.restored.* phone only: which watches came with a restore and are not linked here yet
 kv/src.*.state@* cache: what a source gave and the messages it holds
 kv/plugin.jsruntime.*.on kept aside: comes back as restored_on; the runtime turns on only an official plugin
@@ -49,6 +52,7 @@ prefs/wake_up/awake phone only: the alarm running now
 prefs/wake_up/hr_restore phone only: what to put back after the alarm running now
 prefs/wake_up/heavy_for phone only: marks of the alarm running now
 prefs/wake_up/awake_check_for phone only: marks of the alarm running now
+prefs/wake_up/planned_from phone only: marks of the alarm running now
 prefs/wake_up/planned derived: planned again from the alarms at the end of a restore
 prefs/insights/log.* log: which insight was logged already
 prefs/notification_names/* phone only: names seen in this phone's notifications
@@ -62,6 +66,7 @@ prefs/platform_sensing/* derived: the areas are watched again at the end of a re
 locked-prefs/wake_up_boot/* derived: written again when the alarms are planned
 
 # ---- Files.
+files/transfer.marker phone only: only a direct copy by Android brings it to another phone
 files/plugin_ui/* cache: plugins show their blocks again
 files/plugin_catalog/* cache: the list of official plugins is fetched again
 files/plugin_calendars/* cache: plugins publish their calendars again
@@ -76,6 +81,8 @@ files/updates/* cache: a downloaded update
 files/Download/* derived: workout files are made again from the history
 external/* derived: workout files are made again from the history
 no_backup/install.marker phone only: marks this install
+no_backup/health_connect.* phone only: marks that this phone wrote the list of its own Health Connect records; without it a restored list is not trusted
+no_backup/lifelog/* phone only: a read under way on this phone; it is in the history within seconds
 no_backup/androidx.work.workdb derived: the app schedules its work again
 cache/health-log-share/* cache: files made for a share sheet
 cache/osmdroid/* cache: map tiles are fetched again

@@ -23,9 +23,16 @@ internal fun PluginHub.pairedNow(alsoPaired: Collection<String>): List<String> =
 
 internal fun PluginHub.removedData() = io.github.excusemi.pulsesquared.watch.RemovedWatchData(kv, identity)
 
-/** The watches not paired now that still have data here (Watches > Removed watches), newest first. */
+/**
+ * The watches not paired now that still have data here (Watches > Removed watches), newest first. The old address of a
+ * watch paired again is no watch of its own: it is listed only while a history file of it holds something. Blocking.
+ */
 internal fun PluginHub.listRemovedWithData(alsoPaired: Collection<String> = emptyList()): List<io.github.excusemi.pulsesquared.watch.RemovedWatchData.Entry> = runCatching {
-    removedData().list(pairedNow(alsoPaired), context.databaseList().toList())
+    val data = removedData()
+    val databases = context.databaseList().toList()
+    data.list(pairedNow(alsoPaired), databases).filterNot { e ->
+        data.joinedAnother(e.id) && runCatching { HistoryDb.countsOf(context, data.historyFiles(e.id, databases)).isEmpty }.getOrDefault(false)
+    }
 }.getOrElse { AppLog.failure(LogSource.App, "Removed watches: listing them failed", it); emptyList() }
 
 /**
@@ -71,6 +78,7 @@ internal suspend fun PluginHub.deleteRemovedWatchData(id: String, alsoPaired: Co
         .onFailure { AppLog.failure(LogSource.App, "Watch data of $id: deleting its history failed", it) }.getOrDefault(0L)
     val d = runCatching { data.delete(id, paired) }
         .onFailure { AppLog.failure(LogSource.App, "Watch data of $id: deleting its values failed", it) }.getOrNull()
+    runCatching { io.github.excusemi.pulsesquared.widget.HomeWidgetWatch.forget(context, id) }
     AppLog.log(LogSource.App, "Watch data of $id deleted: history ${files.size} file${if (files.size == 1) "" else "s"} (${bytes / 1024} KB), " +
         "${d?.values ?: 0} values, ${d?.pluginValues ?: 0} plugin values, ${d?.featureValues ?: 0} feature values, ${d?.addressValues ?: 0} address values, " +
         "${d?.identity ?: 0} id marks; plugins told: ${told.joinToString().ifEmpty { "none" }}; Health Connect records kept")

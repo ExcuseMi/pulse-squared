@@ -54,14 +54,15 @@ class RoutinesTopRowsTest {
         show(rows)
         compose.onNodeWithTag(ROUTINES_SEARCH_TAG).performTextInput("zzzz-no-match")
         compose.waitForIdle()
+        compose.onNodeWithText("Nothing found for zzzz-no-match").assertExists()
         assertTrue(top(ROUTINES_SEARCH_TAG) < top(ROUTINES_NEW_TAG))
         assertTrue(top(ROUTINES_IDEAS_TAG) < top(ROUTINES_SENT_TAG))
     }
 
-    @Test fun noRoutinesSaysSoAboveNewAndIdeas() {
+    @Test fun withoutTheCardOneLineSaysHowToStart() {
         show(emptyList())
         compose.onNodeWithTag(ROUTINES_SEARCH_TAG).assertDoesNotExist()
-        val none = compose.onNodeWithText("No routines yet", substring = true).getUnclippedBoundsInRoot().top
+        val none = compose.onNodeWithText("Turn on an idea below, or make your own.").getUnclippedBoundsInRoot().top
         assertTrue(none < top(ROUTINES_NEW_TAG))
         assertTrue(top(ROUTINES_IDEAS_TAG) < top(ROUTINES_SENT_TAG))
     }

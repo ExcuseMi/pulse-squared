@@ -1,6 +1,6 @@
 # Pulse Squared gallery
 
-Screens of the app from the screenshot tests (test data, light mode).
+Screens of the app from the screenshot tests, in light mode. The data in the pictures is made up.
 
 ## Today
 
@@ -62,7 +62,7 @@ Routines: "when this happens, do that", and watch settings that follow the situa
 
 The watch, its settings and the extras sent to it.
 
-| Watch tab | Several watches | Watch settings: light and time |
+| Watch tab | Several watches | Watch settings: light and heart rate |
 |---|---|---|
 | <img src="main_device.png" width="260"> | <img src="devices_two_watches.png" width="260"> | <img src="category_watch.png" width="260"> |
 
@@ -72,7 +72,7 @@ The watch, its settings and the extras sent to it.
 
 | Watch faces | Battery | Alarms stored on the watch |
 |---|---|---|
-| <img src="category_faces.png" width="260"> | <img src="battery_page_normal.png" width="260"> | <img src="watch_alarms_page.png" width="260"> |
+| <img src="category_faces.png" width="260"> | <img src="battery_discharge.png" width="260"> | <img src="watch_alarms_page.png" width="260"> |
 
 | Pairing mode steps (GBX-H5600) |
 |---|

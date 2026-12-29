@@ -7,15 +7,17 @@ sealed class Screens(val route: String) {
     data object Sleep : Screens("Sleep")
     /** The tide page (watches with tide): a sub-page now, opened from the Tide card on Today. */
     data object Tide : Screens("Tide")
+    /** The timeline: nights, naps, workouts and step goals by day, from See all of its card on Today. */
+    data object Timeline : Screens("Timeline")
     /**
      * Routines: the person's routines first (each with its switch), what changes by itself, what reaches the watch and
      * what all of it uses (places, connections, plugins), for the watch chosen at its top.
      */
     data object Routines : Screens("Routines")
     data object Device : Screens("Device")
-    /** Watch settings: light, face, time, button and sound in one page, from the Watch tab. */
+    /** Watch settings: light, heart rate, face, time and widgets in one page, from the Watch tab. */
     data object WatchSettings : Screens("WatchSettings")
-    /** Watch functions: which functions the watch shows with its mode button and their order, from Watch settings. */
+    /** Watch widgets: which ones the watch shows with its mode button and their order, from Watch settings. */
     data object WatchModes : Screens("WatchModes")
     /** World time: the home city and the world cities of the watch, from Watch settings. */
     data object WorldTime : Screens("WorldTime")
@@ -64,6 +66,12 @@ sealed class Screens(val route: String) {
     data object PhoneEvents : Screens("PhoneEvents")
     /** Weekends and holidays: the weekend, the holiday and what follows them, from Settings. */
     data object FreeDays : Screens("FreeDays")
+    /** Home screen widget: how to add it, what it shows and of which watch, from Settings. */
+    data object HomeWidget : Screens("HomeWidget")
+    /** What one placed home screen widget shows, by its id. */
+    data object HomeWidgetChoice : Screens("HomeWidgetChoice/{id}") {
+        fun route(id: Int) = "HomeWidgetChoice/$id"
+    }
     data object NotificationSettings : Screens("NotificationSettings")
     /** Workouts on the watch: which ones, in what order; a tap opens one's settings ([WorkoutActivity]). */
     data object WorkoutSettings : Screens("WorkoutSettings")
@@ -101,8 +109,9 @@ sealed class Screens(val route: String) {
     /** The watch battery over time, from the Device tab's battery and the top bar. */
     data object Battery : Screens("Battery")
     /** One measure's history ([io.github.excusemi.pulsesquared.ui.detail.Measure]), opened by a tap on its chart. */
-    data object Detail : Screens("Detail/{measure}") {
-        fun route(measure: io.github.excusemi.pulsesquared.ui.detail.Measure) = "Detail/${measure.name}"
+    data object Detail : Screens("Detail/{measure}?day={day}") {
+        /** [day]: the day that is open in its list. */
+        fun route(measure: io.github.excusemi.pulsesquared.ui.detail.Measure, day: java.time.LocalDate? = null) = "Detail/${measure.name}" + (day?.let { "?day=$it" } ?: "")
     }
     /** A settings catalog category, by id. */
     data object Category : Screens("Category/{id}") {

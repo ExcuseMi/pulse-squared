@@ -140,11 +140,77 @@ class BatteryHistoryTest {
         // Charged, then down again: a new discharge tells again.
         assertEquals(listOf(14, 15), run(listOf(20, 14, 10, 100, 80, 40, 15, 12)))
         // The H5600 in steps, its red line at 17 %.
-        assertEquals(listOf(17, 17), run(listOf(33, 17, 17, 33, 17, 17), criticalAt = 17))
+        assertEquals(listOf(17, 17), run(listOf(33, 17, 17, 50, 33, 17, 17), criticalAt = 17))
+        assertEquals("one step up and down again, read every few minutes, tells once", listOf(17), run(listOf(33, 17, 33, 17, 33, 17), criticalAt = 17))
         assertEquals("no reading (0, out of range) changes nothing", listOf(14), run(listOf(20, 14, 0, 101, 13)))
     }
 
+    /** "Watch battery low" on the H5600 scale: at 1 bar, before LOW ends Bluetooth, once per discharge. */
+    @Test fun anH5600TellsAtOneBarOncePerDischarge() {
+        val line = LowBatteryAlert.lineOf(steps = true, watchLow = 17)
+        assertEquals(33, line)
+        assertEquals("1 bar tells, LOW after it not", listOf(33), run(listOf(67, 50, 33, 33, 17), line))
+        assertEquals("1 bar never read: LOW tells", listOf(17), run(listOf(50, 17, 17), line))
+        assertEquals("a level that swings one step tells once", listOf(33), run(listOf(50, 33, 50, 33, 50, 33), line))
+        assertEquals("charged to 3 bars, then a new discharge", listOf(33, 33), run(listOf(50, 33, 17, 67, 50, 33), line))
+        // Another watch keeps its red line.
+        assertEquals(17, LowBatteryAlert.lineOf(steps = false, watchLow = 17))
+        assertEquals(15, LowBatteryAlert.lineOf(steps = false, watchLow = null))
+    }
+
+    @Test fun lightIsNamedOnlyWhereItKeptTheLevel() {
+        fun kept(vararg rs: BatteryReading) = SolarBattery.keptByLight(rs.toList(), now)
+        assertTrue("the same all week", kept(r(8.0, 67), r(4.0, 67), r(0.1, 67)))
+        assertTrue("a step down and back up", kept(r(8.0, 67), r(4.0, 50), r(2.0, 67), r(0.1, 67)))
+        assertFalse("High", kept(r(8.0, 100), r(0.1, 100)))
+        assertFalse("High this week, by the cable", kept(r(8.0, 67), r(5.0, 100), r(3.0, 67), r(1.0, 83)))
+        assertFalse("two steps at once", kept(r(8.0, 50), r(1.0, 83), r(0.1, 83)))
+        assertFalse("two steps within a day", kept(r(8.0, 50), r(1.0, 50), r(0.9, 67), r(0.8, 83)))
+        assertFalse("going down", kept(r(8.0, 67), r(4.0, 83), r(1.0, 67)))
+        assertFalse("lower than a week ago", kept(r(8.0, 83), r(4.0, 50), r(1.0, 67)))
+        assertFalse("too few days", kept(r(3.0, 67), r(0.1, 67)))
+        assertFalse(kept())
+    }
+
+    @Test fun theChartsTonesAreTheGlyphs() {
+        assertEquals(listOf(2.5f to BatteryTone.CRITICAL, 3.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = true))
+        assertEquals(listOf(15.5f to BatteryTone.CRITICAL, 30.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = false))
+        for (p in 1..100) assertEquals("$p %", BatteryTone.of(p, false, 20), BatteryTone.ranges(false, 20).first { p <= it.first }.second)
+    }
+
+    @Test fun aSolarWatchThatSwingsOneStepIsToldOnce() {
+        var alerted = false
+        fun step(p: Int) = SoonEmptyAlert.byLevel(alerted, p).also { alerted = it.alerted }.fire
+        assertEquals(listOf(false, true, false, false, false), listOf(50, 33, 50, 33, 17).map(::step))
+        assertFalse("charged", step(67))
+        assertTrue(step(33))
+    }
+
     // The store
+
+    /** A sync every 15 minutes for 30 days: every day stays, the first reading of each level too, well under the most kept. */
+    @Test fun equalReadingsAllDayNeverPushTheOldOnesOut() {
+        var t = now
+        val store = BatteryHistoryStore(WatchStore(Mem(), clock = { t }), clock = { t })
+        val a = WatchKeys.of("AA:AA:AA:AA:AA:01")
+        val firsts = mutableListOf<Long>()
+        val levels = listOf(100, 83, 67, 50, 33)
+        for (i in 0 until 29 * 96) {
+            t = now + i * 15 * 60_000L
+            val level = levels[i / (6 * 96)]
+            if (i % (6 * 96) == 0) firsts += t
+            val rs = store.add(a, level)
+            assertTrue("the newest reading is at most half an hour old", t - rs.last().atMs < BatteryHistoryStore.SAME_MS)
+        }
+        val rs = store.readings(a)
+        assertTrue("${rs.size} readings", rs.size < BatteryHistoryStore.MAX / 2)
+        assertEquals(now, rs.first().atMs)
+        assertTrue(rs.map { it.atMs }.containsAll(firsts))
+        assertTrue("no gap over 6 h", rs.zipWithNext().all { (x, y) -> y.atMs - x.atMs < BatteryHistoryStore.SPARSE_MS })
+        assertEquals("every day has a reading", 29, rs.map { (it.atMs - now) / day }.distinct().size)
+        // One step in six days: the same days left as from every reading.
+        assertEquals(BatteryLife.Days(12), BatteryEstimate.life(rs, t))
+    }
 
     @Test fun theStoreKeepsReadingsPerWatchWithoutRepeats() {
         var t = now

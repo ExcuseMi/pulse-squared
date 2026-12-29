@@ -25,7 +25,8 @@ data class WatchWant(val smart: SmartValue?, val backup: SlotValue?, val nextCha
  * Maps the wake-ups onto the watch. Pure. Watch alarms have no date, they ring at the next time of day they name, so a
  * wake-up is written only within the day before it. The next wake-up's light-sleep window goes to the smart alarm;
  * [BACKUP] minutes after its time one regular alarm slot rings as a quiet backup, unless the person was up already
- * ([handled]: the wake-up the app saw end). The person never sees slots.
+ * ([handled]: the wake-up the app saw end). [smartOff]: wake-ups whose smart alarm alone is taken back (the tap,
+ * or proven up); it stays off for the minute of their time, as the next day's names the same time. The person never sees slots.
  */
 object WatchAlarmMapper {
     val BACKUP: Duration = Duration.ofMinutes(3)
@@ -33,12 +34,13 @@ object WatchAlarmMapper {
     private val STEP = Duration.ofMinutes(1)
 
     /** [occ]: the wake-ups from [BACKUP] before [now] on, earliest first. */
-    fun want(now: Instant, occ: List<WakeOccurrence>, zone: ZoneId, managed: Boolean, handled: Instant? = null, keepMinutes: Int = 7 * 60): WatchWant {
+    fun want(now: Instant, occ: List<WakeOccurrence>, zone: ZoneId, managed: Boolean, handled: Instant? = null, keepMinutes: Int = 7 * 60,
+        smartOff: Set<Instant> = emptySet()): WatchWant {
         if (!managed) return WatchWant(null, null, null)
         val open = occ.filter { handled == null || it.instant > handled }
         fun within(t: Instant) = t > now && Duration.between(now, t) < DAY
         fun minutes(t: Instant) = t.atZone(zone).let { it.hour * 60 + it.minute }
-        val s = open.firstOrNull { within(it.instant) }
+        val s = open.firstOrNull { within(it.instant) && it.instant !in smartOff }?.takeUnless { smartOff.any { t -> now >= t && now < t + STEP } }
         val smart = s?.let { SmartValue(true, minutes(it.instant), it.window) } ?: SmartValue(false, keepMinutes)
         val b = open.map { it.instant + BACKUP }.firstOrNull(::within)
         val backup = b?.let { SlotValue(true, minutes(it)) } ?: SlotValue(false, keepMinutes)

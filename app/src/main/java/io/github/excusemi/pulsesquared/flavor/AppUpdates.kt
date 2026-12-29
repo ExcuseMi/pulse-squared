@@ -50,6 +50,6 @@ interface AppUpdates {
 
 /**
  * What the Devices page shows of the updater: [readyVersion] the waiting build's version (null: none), [status] the
- * last check's line, [whatsNew] one line of the release's notes (null: none).
+ * last check's line, [whatsNew] one line of the release's notes (null: none), [installing] what the tapped install does now (null: none runs).
  */
-data class DevicesUpdate(val readyVersion: String?, val status: String, val whatsNew: String? = null)
+data class DevicesUpdate(val readyVersion: String?, val status: String, val whatsNew: String? = null, val installing: String? = null)

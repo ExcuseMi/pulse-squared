@@ -7,7 +7,7 @@
     <string name="photo_action">Foto maken</string>
     <string name="photo_buzz_saved">Foto opgeslagen</string>
     <string name="photo_buzz_failed">Geen foto</string>
-    <string name="photo_screen_hint">Druk op de horlogeknop om de foto te maken. Hij komt in de galerij, bij Pulse Squared.</string>
+    <string name="photo_screen_hint">Kies PHONE FINDER op het horloge om de foto te maken. Hij komt in de galerij, bij Pulse Squared.</string>
     <string name="photo_shoot">Foto maken</string>
     <string name="photo_close">Camera sluiten</string>
     <string name="torch_action">Zaklamp</string>

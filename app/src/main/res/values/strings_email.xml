@@ -17,7 +17,7 @@
     <string name="email_note_outlook">Outlook and Hotmail: make an app password in the security settings of your Microsoft account. Some Microsoft accounts no longer allow IMAP with a password; the test then says the sign-in was refused.</string>
     <string name="email_note_icloud">iCloud: make an app-specific password at account.apple.com. The address is your iCloud Mail address.</string>
     <string name="email_note_custom">IMAP over TLS, usually port 993. Use an app password where your mail service offers one. The sending server is only needed for Send a message.</string>
-    <string name="email_secrets_note">The address and app password stay on this phone: not in backups, exports or logs. Reading never marks mail as read, moves or deletes it. Mail is only sent by a Send a message step you set up.</string>
+    <string name="email_secrets_note">The address and app password are not in Android\'s cloud backup, a normal backup, exports or logs. A full backup and a direct copy to a new phone take them along. Reading never marks mail as read, moves or deletes it. Mail is only sent by a Send a message step you set up.</string>
     <string name="email_test">Test connection</string>
     <string name="email_save">Add</string>
     <plurals name="email_test_ok">

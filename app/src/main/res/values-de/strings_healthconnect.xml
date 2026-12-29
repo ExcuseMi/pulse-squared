@@ -12,7 +12,7 @@
  <string name="hc_kind_blood_oxygen">Blutsauerstoff</string>
  <string name="hc_kind_workouts">Workouts</string>
  <string name="hc_kind_food">Ernährung</string>
- <string name="hc_settings_line">Teilt Schritte, Herzfrequenz und Schlaf mit anderen Gesundheits-Apps</string>
+ <string name="hc_settings_line">Teilt Schritte, Puls und Schlaf mit anderen Gesundheits-Apps</string>
  <string name="hc_fix">Beheben</string>
  <string name="hc_sent_note">An Health Connect gesendet</string>
  <string name="firstrun_hc">Daten an Health Connect senden</string>

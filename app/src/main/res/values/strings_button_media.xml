@@ -7,7 +7,7 @@
     <string name="photo_action">Take a photo</string>
     <string name="photo_buzz_saved">Photo saved</string>
     <string name="photo_buzz_failed">No photo</string>
-    <string name="photo_screen_hint">Press the watch button to take the photo. It goes to the gallery, in Pulse Squared.</string>
+    <string name="photo_screen_hint">Choose PHONE FINDER on the watch to take the photo. It goes to the gallery, in Pulse Squared.</string>
     <string name="photo_shoot">Take the photo</string>
     <string name="photo_close">Close the camera</string>
     <string name="torch_action">Flashlight</string>

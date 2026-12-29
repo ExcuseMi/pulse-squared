@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <string name="when_title">Automatisch</string>
- <string name="when_switch_step_reminder">Schritt-Erinnerung per Regel</string>
- <string name="when_about_step_reminder">Das Telefon schaltet die Schritt-Erinnerung ein und aus</string>
+ <string name="when_switch_step_reminder">Schritterinnerung per Regel</string>
+ <string name="when_about_step_reminder">Das Telefon schaltet die Schritterinnerung ein und aus</string>
  <string name="when_switch_hourly_signal">Stundensignal per Regel</string>
  <string name="when_about_hourly_signal">Das Telefon schaltet das Stundensignal ein und aus</string>
 
  <string name="when_p_work_hours">Arbeitszeiten</string>
- <string name="when_p_daytime">Tageszeit</string>
+ <string name="when_p_daytime">Tagsüber</string>
  <string name="when_p_not_free_days">Nicht an freien Tagen</string>
- <string name="when_p_not_asleep">Nicht während du schläfst</string>
+ <string name="when_p_not_asleep">Nicht während du schläfst oder ruhst</string>
 
  <string name="when_now_on">Jetzt ein</string>
  <string name="when_now_off">Jetzt aus</string>
  <string name="when_on">Ein</string>
  <string name="when_off">Aus</string>
- <string name="when_because">%1$s, weil %2$s</string>
+ <string name="when_because">%1$s (%2$s)</string>
  <string name="when_unknown">%1$s, %2$s nicht bekannt</string>
  <string name="when_not_worn">%1$s, die Uhr wird nicht getragen</string>
  <string name="when_no_conditions">%1$s, keine Bedingungen</string>
@@ -26,12 +26,15 @@
  <string name="when_only">Nur wenn</string>
  <string name="when_add">Bedingung hinzufügen</string>
  <string name="when_remove">Entfernen</string>
- <string name="when_row_needs">%1$s ist aus, daher wird dies noch nicht geprüft</string>
+ <string name="when_off_dnd">Die App achtet noch nicht auf „Nicht stören“</string>
+ <string name="when_off_driving">Die App achtet noch nicht aufs Fahren</string>
+ <string name="when_off_sleep">Die App achtet noch nicht auf deinen Schlaf</string>
+ <string name="when_off_places">Die App achtet noch nicht auf deine Orte</string>
 
  <string name="when_e_time">Zwischen zwei Uhrzeiten</string>
  <string name="when_e_days">An diesen Tagen</string>
  <string name="when_e_free_day">An einem freien Tag</string>
- <string name="when_e_asleep">Schlafend</string>
+ <string name="when_e_asleep">Schlafend oder ruhend</string>
  <string name="when_e_driving">Beim Fahren</string>
  <string name="when_e_dnd">Nicht stören</string>
  <string name="when_e_dark">Tag oder Nacht (Sonne)</string>
@@ -40,8 +43,8 @@
  <string name="when_e_cold">Kälter als</string>
  <string name="when_e_pollen">Hoher Pollenflug</string>
  <string name="when_e_calendar">Laufender Termin in</string>
- <string name="when_v_minutes">%1$d min</string>
- <string name="when_v_pollen_any">jede Art</string>
+ <string name="when_v_minutes">%1$d Min.</string>
+ <string name="when_v_pollen_any">beliebige Art</string>
  <string name="when_v_home">Zuhause</string>
  <string name="when_v_no_place">Keiner deiner Orte</string>
  <string name="when_v_a_place">ein Ort</string>
@@ -64,16 +67,16 @@
  <string name="when_c_not_days">es ist nicht %1$s</string>
  <string name="when_c_free_day">es ist ein freier Tag</string>
  <string name="when_c_not_free_day">es ist ein Arbeitstag</string>
- <string name="when_c_asleep">du schläfst</string>
- <string name="when_c_not_asleep">du schläfst nicht</string>
+ <string name="when_c_asleep">du schläfst oder ruhst</string>
+ <string name="when_c_not_asleep">du gerade nicht schläfst oder ruhst</string>
  <string name="when_c_driving">du fährst</string>
  <string name="when_c_not_driving">du fährst nicht</string>
  <string name="when_c_in">du bist bei %1$s</string>
  <string name="when_c_not_in">du bist nicht bei %1$s</string>
  <string name="when_c_at_home">du bist zu Hause</string>
  <string name="when_c_not_at_home">du bist nicht zu Hause</string>
- <string name="when_c_away">du bist nicht an deinen Orten</string>
- <string name="when_c_not_away">du bist nicht weg von deinen Orten</string>
+ <string name="when_c_away">du bist an keinem deiner Orte</string>
+ <string name="when_c_not_away">du bist an einem deiner Orte</string>
  <string name="when_c_dark">es ist Nacht</string>
  <string name="when_c_not_dark">es ist Tag</string>
  <string name="when_c_dnd">„Nicht stören“ ist aktiviert</string>
@@ -90,12 +93,12 @@
 
  <string name="when_note">Eine Uhr, die nicht verbunden ist, erhält die Änderung bei der nächsten Verbindung. Deine eigene Änderung bleibt, bis sich die Bedingungen ändern.</string>
  <string name="when_src_sleep">Schlaf</string>
- <string name="when_src_driving">Beim Fahren</string>
+ <string name="when_src_driving">Fahren</string>
  <string name="when_src_places">Zuhause und Orte</string>
  <string name="when_src_dnd">Nicht stören</string>
  <string name="when_conflict">%1$s wird in der App durch seine Regel (Automatisch) festgelegt: Dieses Plugin kann es nicht ändern, solange die Regel aktiv ist.</string>
 
- <string name="when_p_not_asleep_driving">Wach und nicht beim Fahren</string>
+ <string name="when_p_not_asleep_driving">Nicht schlafend, ruhend oder beim Fahren</string>
  <string name="when_p_home_awake">Zu Hause und wach</string>
  <string name="when_p_not_home">Nicht zu Hause</string>
  <string name="when_p_awake">Wach</string>
@@ -123,14 +126,14 @@
  <string name="when_s_not_days">Wenn es nicht %1$s ist</string>
  <string name="when_s_free_day">Wenn es ein freier Tag ist</string>
  <string name="when_s_not_free_day">Wenn es ein Arbeitstag ist</string>
- <string name="when_s_asleep">Während du schläfst</string>
- <string name="when_s_not_asleep">Während du nicht schläfst</string>
+ <string name="when_s_asleep">Während du schläfst oder ruhst</string>
+ <string name="when_s_not_asleep">Während du nicht schläfst oder ruhst</string>
  <string name="when_s_driving">Während du fährst</string>
  <string name="when_s_not_driving">Während du nicht fährst</string>
  <string name="when_s_dnd">Während „Nicht stören“ aktiviert ist</string>
  <string name="when_s_not_dnd">Während „Nicht stören“ nicht aktiviert ist</string>
- <string name="when_s_dark">Nachts (Sonnenuntergang)</string>
- <string name="when_s_not_dark">Tagsüber (Sonnenaufgang)</string>
+ <string name="when_s_dark">Nachts (Sonne untergegangen)</string>
+ <string name="when_s_not_dark">Tagsüber (Sonne aufgegangen)</string>
  <string name="when_dark_day">Tag</string>
  <string name="when_dark_night">Nacht</string>
  <string name="when_l_day">Von Sonnenaufgang bis Sonnenuntergang</string>
@@ -139,7 +142,7 @@
  <string name="when_s_not_home">Während du nicht zu Hause bist</string>
  <string name="when_s_area">Während du bei %1$s bist</string>
  <string name="when_s_not_area">Während du nicht bei %1$s bist</string>
- <string name="when_s_away">Während du nicht an deinen Orten bist</string>
+ <string name="when_s_away">Während du an keinem deiner Orte bist</string>
  <string name="when_s_not_away">Während du an einem deiner Orte bist</string>
  <string name="when_s_not_fact">Wenn dies nicht gilt: %1$s</string>
  <string name="when_f_rain">Regen innerhalb von %1$s</string>
@@ -154,37 +157,39 @@
  <string name="when_c_not_phrase">nicht %1$s</string>
  <string name="when_s_fact">Wenn dies gilt: %1$s</string>
  <string name="when_s_not_phrase">Nicht %1$s</string>
- <string name="when_now_why">%1$s, weil %2$s</string>
- <string name="when_rule_sentence">%1$s, während %2$s</string>
+ <string name="when_now_why">%1$s (%2$s)</string>
+ <string name="when_rule_sentence">%1$s, solange gilt: %2$s</string>
  <string name="when_n_time">%1$s bis %2$s</string>
  <string name="when_n_not_time">außerhalb von %1$s bis %2$s</string>
  <string name="when_n_not_days">nicht am %1$s</string>
  <string name="when_n_free_day">freier Tag</string>
  <string name="when_n_not_free_day">Arbeitstag</string>
- <string name="when_n_asleep">schlafend</string>
- <string name="when_n_not_asleep">wach</string>
- <string name="when_n_driving">Fahren</string>
+ <string name="when_n_asleep">schlafend oder ruhend</string>
+ <string name="when_n_not_asleep">nicht schlafend oder ruhend</string>
+ <string name="when_n_driving">beim Fahren</string>
  <string name="when_n_not_driving">nicht beim Fahren</string>
  <string name="when_n_in">bei %1$s</string>
  <string name="when_n_not_in">nicht bei %1$s</string>
  <string name="when_n_at_home">zu Hause</string>
  <string name="when_n_not_at_home">nicht zu Hause</string>
- <string name="when_n_away">weg von deinen Orten</string>
+ <string name="when_n_away">an keinem deiner Orte</string>
  <string name="when_n_not_away">an einem deiner Orte</string>
  <string name="when_n_dark">Nacht</string>
  <string name="when_n_not_dark">Tag</string>
  <string name="when_n_dnd">„Nicht stören“ an</string>
  <string name="when_n_not_dnd">„Nicht stören“ aus</string>
  <string name="when_two_work_day">An einem Arbeitstag</string>
- <string name="when_two_awake">Wach</string>
+ <string name="when_two_awake">Nicht schlafend oder ruhend</string>
  <string name="when_two_not_driving">Nicht beim Fahren</string>
  <string name="when_two_dnd_on">„Nicht stören“ an</string>
  <string name="when_two_dnd_off">„Nicht stören“ aus</string>
  <string name="when_kw_days">Wochenende Wochentag Wochentage Arbeitstag</string>
  <string name="when_kw_place">Zuhause Arbeit Standort</string>
  <string name="when_kw_driving">Auto fahren</string>
- <string name="when_kw_sleep">schlafen wach Bett</string>
+ <string name="when_kw_sleep">schlafen wach Bett ruhen ausruhen</string>
  <string name="when_or_title">Oder wenn…</string>
  <string name="when_days_one">Wähle mindestens einen Tag aus</string>
  <string name="when_t_same">„Von“ und „Bis“ dürfen nicht gleich sein</string>
+ <string name="when_asleep_about">Dein Telefon liegt still, du benutzt es nicht und dein Puls ist ruhig. Ausruhen kann genauso aussehen wie Schlaf. Das Telefon zu benutzen beendet es sofort, Gehen etwas später.</string>
+ <string name="rt_t_fell_asleep_about">Still liegen mit ruhigem Puls und unbenutztem Telefon. Ausruhen kann genauso aussehen</string>
 </resources>

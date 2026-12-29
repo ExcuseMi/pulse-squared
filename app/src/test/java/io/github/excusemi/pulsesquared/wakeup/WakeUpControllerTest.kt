@@ -29,7 +29,7 @@ class WakeUpControllerTest {
         override fun capped(alarm: Instant) { calls += "capped" }
         override fun missed(alarm: Instant) { calls += "missed" }
         override fun replan() { calls += "replan" }
-        override fun upInWindow(alarm: Instant, up: Instant, why: String) { calls += "up:$up" }
+        override fun likelyUp(alarm: Instant, up: Instant, why: String) { calls += "up:$up" }
     }
 
     private class FakeMemory(var kept: String? = null) : WakeUpController.Memory {
@@ -45,19 +45,19 @@ class WakeUpControllerTest {
     private fun broadcast(c: WakeUpController, action: String, at: Instant?) =
         c.handle(WakeUpRuntime.eventOf(action, at?.toEpochMilli() ?: 0)!!)
 
-    /** Alarm 05:45, window 05:15: heart rate is no sign; phone unlocked 05:30 then phone steps 05:32: the person is told it will not ring. */
-    @Test fun upInTheWindowIsToldOnce() {
-        val c = WakeUpController(port, memory, { WakeUpMachine(1, watchFirst = true) { WakeUpProof.Sum(20, 22) } }, { now })
+    /** Alarm 05:45, window 05:15: heart rate is no sign; phone unlocked 05:30 then phone steps 05:32: likely up, told to the app; the window stays open. */
+    @Test fun likelyUpInTheWindowKeepsTheAlarm() {
+        val c = WakeUpController(port, memory, { WakeUpMachine(1) { WakeUpProof.Sum(20, 22) } }, { now })
         now = alarm - Duration.ofMinutes(30); c.handle(WakeEvent.Window(alarm))
         now = alarm - Duration.ofMinutes(15); c.handle(WakeEvent.Sign(true, what = "phone unlocked", kind = SignKind.PHONE_USE))
         assertTrue(c.state.value is WakeState.Early)
         // Kept across a restart of the process.
-        val again = WakeUpController(port, memory, { WakeUpMachine(1, watchFirst = true) { WakeUpProof.Sum(20, 22) } }, { now })
+        val again = WakeUpController(port, memory, { WakeUpMachine(1) { WakeUpProof.Sum(20, 22) } }, { now })
         now = alarm - Duration.ofMinutes(13); again.handle(WakeEvent.Sign(true, what = "phone steps", kind = SignKind.PHONE_STEPS))
-        assertTrue((again.state.value as WakeState.Checking).byWatch)
-        assertEquals(listOf("up:${alarm - Duration.ofMinutes(15)}"), port.calls.filter { it.startsWith("up:") })
-        again.handle(WakeEvent.Sign(true, kind = SignKind.WATCH_STEPS))
-        assertEquals(1, port.calls.count { it.startsWith("up:") })
+        assertTrue(again.state.value is WakeState.Early)
+        assertEquals(listOf("up:${alarm - Duration.ofMinutes(13)}"), port.calls.filter { it.startsWith("up:") })
+        now = alarm
+        assertTrue(again.handle(WakeEvent.Fire(alarm)) is WakeState.Ringing)
     }
 
     @Test fun receiverToRingingOnce() {

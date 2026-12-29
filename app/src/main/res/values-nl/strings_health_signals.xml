@@ -8,5 +8,5 @@
     <string name="healthsrc_goal">Stapdoel gehaald</string>
     <string name="healthsrc_goal_sub">Eén keer per dag, bij het doel dat op het horloge staat</string>
     <string name="healthsrc_battery">Batterij horloge laag</string>
-    <string name="healthsrc_battery_sub">Bij de rode lijn van het horloge, één keer per ontlading</string>
+    <string name="healthsrc_battery_sub">Bij 1 streepje of lager, één keer per ontlading</string>
 </resources>

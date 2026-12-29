@@ -95,7 +95,7 @@ fun BottomNavigationBarWithPermissions(
     val tabNav = remember(navController) { TabNav(navController) }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
 
-    TodayTabBack(navBackStackEntry?.destination?.route, onOpenWatchList)
+    TodayTabBack(navBackStackEntry?.destination?.route)
     // A plugin turned on from any switch that asks for its screen: it opens in the tab it was turned on from.
     val pluginsVm: PluginsViewModel = hiltViewModel()
     LaunchedEffect(pluginsVm) {
@@ -297,14 +297,7 @@ private fun MainPage(
 ) = CompositionLocalProvider(io.github.excusemi.pulsesquared.conditions.LocalWhenLinks provides
     io.github.excusemi.pulsesquared.conditions.WhenLinks(phoneEvents = { nav.open(Screens.PhoneEvents.route) }),
     io.github.excusemi.pulsesquared.ui.activity.LocalOpenActivity provides { f -> nav.open(Screens.Activity.route(f)) },
-    io.github.excusemi.pulsesquared.messages.LocalOpenSource provides { key -> nav.open(Screens.Source.route(key)) },
-    io.github.excusemi.pulsesquared.messages.LocalOpenSetup provides { s ->
-        when (s) {
-            is io.github.excusemi.pulsesquared.messages.ChannelSetup.Source -> nav.open(Screens.Source.route(s.key))
-            io.github.excusemi.pulsesquared.messages.ChannelSetup.Messages -> nav.open(Screens.Messages.route)
-            is io.github.excusemi.pulsesquared.messages.ChannelSetup.Plugin -> nav.open(Screens.Plugin.route(s.id))
-        }
-    },
+    io.github.excusemi.pulsesquared.messages.LocalOpenSetup provides { s -> nav.open(setupRoute(s)) },
     // A setting a routine keeps opens that routine; a setting a routine can set has the routine button on its row.
     io.github.excusemi.pulsesquared.ui.catalog.LocalOpenRoutine provides { id -> nav.open(Screens.WhileRoutine.route(id)) },
     io.github.excusemi.pulsesquared.ui.routines.LocalRoutineButton provides { s ->
@@ -335,7 +328,13 @@ private fun MainPageBody(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val openCalendars: () -> Unit = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) }
+    val openNight: (String) -> Unit = { io.github.excusemi.pulsesquared.ui.today.TimelineOpen.night.value = it; nav.select(Screens.Sleep.route) }
+    val openWorkout: (io.github.excusemi.pulsesquared.history.WorkoutRow) -> Unit = {
+        io.github.excusemi.pulsesquared.ui.today.TimelineOpen.workout.value = it.startMs to it.sport
+        nav.select(Screens.Activities.route)
+    }
     when (p.screen) {
+        Screens.Timeline -> io.github.excusemi.pulsesquared.ui.today.TimelineScreen(onBack = back, onOpenNight = openNight, onOpenWorkout = openWorkout)
         Screens.Today -> TodayScreen(
             onOpenSleep = { nav.select(Screens.Sleep.route) },
             onOpenActivities = { nav.select(Screens.Activities.route) },
@@ -354,20 +353,27 @@ private fun MainPageBody(
             },
             onOpenAlarms = { nav.openIn(Screens.Device.route, Screens.Alarms.route) },
             onOpenDetail = { open(Screens.Detail.route(it)) },
+            onOpenDetailOn = { m, day -> open(Screens.Detail.route(m, day)) },
+            // The steps' page has every day in its list; an open day shows all that is stored of it.
+            onOpenDay = { open(Screens.Detail.route(io.github.excusemi.pulsesquared.ui.detail.Measure.STEPS, it)) },
             onOpenTide = if (caps.tide) ({ open(Screens.Tide.route) }) else null,
+            onOpenBattery = { open(Screens.Battery.route) },
+            onOpenTimeline = { open(Screens.Timeline.route) },
+            onOpenNight = openNight,
+            onOpenWorkout = openWorkout,
         )
         Screens.Activities -> ActivitiesScreen(topActions, onWatch = { open(Screens.WorkoutSettings.route) }, onZones = { open(Screens.HeartZones.route) },
             onOpenLive = { open(Screens.LiveWorkout.route) }, onOpenPlugin = { open(Screens.Plugin.route(it)) })
         Screens.Sleep -> SleepScreen(topActions, onOpenDetail = { open(Screens.Detail.route(it)) }) { open(CategoryPages.routeOf(it)) }
         Screens.Detail -> io.github.excusemi.pulsesquared.ui.detail.MeasureDetailScreen(
-            io.github.excusemi.pulsesquared.ui.detail.Measure.of(p.entry.arguments?.getString("measure")) ?: io.github.excusemi.pulsesquared.ui.detail.Measure.STEPS, onBack = back)
+            io.github.excusemi.pulsesquared.ui.detail.Measure.of(p.entry.arguments?.getString("measure")) ?: io.github.excusemi.pulsesquared.ui.detail.Measure.STEPS,
+            day = p.entry.arguments?.getString("day")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }, onBack = back)
         Screens.Device -> DeviceScreen(
             DeviceLinks(
                 watches = onOpenWatchList,
                 alarms = { open(Screens.Alarms.route) },
                 category = { open(CategoryPages.routeOf(it)) },
                 workouts = { open(Screens.WorkoutSettings.route) },
-                freeDays = { open(Screens.FreeDays.route) },
                 recent = { open(Screens.Activity.route()) },
                 patterns = { open(Screens.BuzzPatterns.route) },
                 onTheWatch = { open(Screens.OnTheWatch.route) },
@@ -378,6 +384,7 @@ private fun MainPageBody(
                 watchSettings = { open(Screens.WatchSettings.route) },
                 waypoints = { open(Screens.PhoneEvents.route) },
                 timer = { open(Screens.WatchTimer.route) },
+                routine = { open(Screens.Routine.route(it)) },
             ),
             connected = connected,
             actions = topActions,
@@ -397,16 +404,17 @@ private fun MainPageBody(
                 rows = io.github.excusemi.pulsesquared.ui.routine.RoutineRowLinks(open = { open(Screens.Routine.route(it)) }, sent = { open(Screens.RoutinesSent.route) },
                     addPlugin = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.ADD.id)) }),
                 alarms = { open(Screens.Alarms.route) },
+                freeDays = { open(Screens.FreeDays.route) },
             ),
             io.github.excusemi.pulsesquared.providers.ui.RoutineListLinks(openWhile = { open(Screens.WhileRoutine.route(it)) }),
             actions = topActions,
         )
         Screens.WatchSettings -> WatchSettingsPage(back, nav, open, caps, watchName)
-        Screens.WatchModes -> io.github.excusemi.pulsesquared.watchmodes.WatchModesScreen(onBack = back)
+        Screens.WatchModes -> io.github.excusemi.pulsesquared.watchmodes.WatchModesScreen(onBack = back, onHomeWidget = { open(Screens.HomeWidget.route) })
         Screens.WorldTime -> io.github.excusemi.pulsesquared.worldtime.WorldTimeScreen(watchName, onBack = back)
         Screens.Connections -> io.github.excusemi.pulsesquared.plugins.ui.ConnectionsScreen(onBack = back, onOpenPlugin = { open(Screens.Plugin.route(it)) },
             onOpenMessages = { open(Screens.Messages.route) })
-        Screens.Messages -> io.github.excusemi.pulsesquared.messages.MessagesScreen(onBack = back)
+        Screens.Messages -> io.github.excusemi.pulsesquared.messages.MessagesScreen(onBack = back, onOpen = { open(Screens.Source.route(it)) })
         Screens.BuzzPatterns -> io.github.excusemi.pulsesquared.ui.patterns.BuzzPatternsScreen(onBack = back)
         Screens.TestNotification -> io.github.excusemi.pulsesquared.testnotification.TestNotificationScreen(onBack = back)
         Screens.Search -> io.github.excusemi.pulsesquared.search.SearchScreen(onBack = back)
@@ -419,13 +427,12 @@ private fun MainPageBody(
         Screens.WhileRoutine -> io.github.excusemi.pulsesquared.ui.routines.WhileRoutineScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
             onOpenRoutine = { open(Screens.WhileRoutine.route(it)) })
         Screens.Routine -> io.github.excusemi.pulsesquared.ui.routine.RoutinePageScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
-            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back, openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
+            io.github.excusemi.pulsesquared.ui.routine.RoutinePageLinks(back = back,
+                askCalls = io.github.excusemi.pulsesquared.ui.settings.rememberPermissionAsk().let { ask -> { ask(io.github.excusemi.pulsesquared.permissions.AppPermission.CALLS) } },
+                askAccess = io.github.excusemi.pulsesquared.ui.settings.rememberPermissionAsk(),
+                openNotificationAccess = io.github.excusemi.pulsesquared.ui.settings.rememberNotificationAccessOpener(), openRun = { open(Screens.RoutineRun.route(it)) },
                 openProvider = { id -> open(providerRoute(id)) }, openPlugins = { open(Screens.Integrations.route) },
-                addNew = { kind ->
-                    if (kind == io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE) open(Screens.PhoneEvents.route)
-                    else open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id))
-                },
-                canAdd = setOf(io.github.excusemi.pulsesquared.routine.model.RefKinds.PLACE, io.github.excusemi.pulsesquared.routine.model.RefKinds.CALENDAR)))
+                addNew = { open(it.route) }))
         Screens.RoutineRun -> io.github.excusemi.pulsesquared.ui.routine.RoutineRunScreen(p.entry.arguments?.getString("id").orEmpty(), onBack = back,
             onOpenRoutine = { open(Screens.Routine.route(it)) })
         Screens.RoutinesSent -> io.github.excusemi.pulsesquared.ui.routine.SentScreen(onBack = back, onOpenRun = { open(Screens.RoutineRun.route(it)) })
@@ -448,9 +455,16 @@ private fun MainPageBody(
                 CategoryPage.SOUND -> NotificationSettingsScreen(onBack = back)
                 CategoryPage.UNKNOWN -> io.github.excusemi.pulsesquared.ui.catalog.UnknownCategoryScreen(id, onBack = back)
                 CategoryPage.GENERIC -> io.github.excusemi.pulsesquared.ui.catalog.CategoryScreen(id, onBack = back, afterSection = { section ->
-                    // Usual bedtime and wake-up are on the Sleep page, beside the sleep recording hours: a link here.
-                    if (CategoryPages.hookAfter(id, section) == CategoryHook.SLEEP_TIMES)
-                        io.github.excusemi.pulsesquared.ui.sleep.SleepTimesLink { nav.select(Screens.Sleep.route) }
+                    when (CategoryPages.hookAfter(id, section)) {
+                        // Usual bedtime and wake-up are on the Sleep page, beside the sleep recording hours: a link here.
+                        CategoryHook.SLEEP_TIMES -> io.github.excusemi.pulsesquared.ui.sleep.SleepTimesLink { nav.select(Screens.Sleep.route) }
+                        // The heart rate sensor is on Watch settings: a link that opens it at that row.
+                        CategoryHook.HR_SENSOR -> io.github.excusemi.pulsesquared.ui.device.HrSensorLink {
+                            io.github.excusemi.pulsesquared.search.SearchFocus.go(io.github.excusemi.pulsesquared.search.SearchKeys.catalog(io.github.excusemi.pulsesquared.hrsensor.HrSensor.SETTING_ID))
+                            open(Screens.WatchSettings.route)
+                        }
+                        null -> Unit
+                    }
                 })
             }
         }
@@ -466,6 +480,7 @@ private fun MainPageBody(
                 troubleshooting = { open(Screens.Troubleshooting.route) },
                 permissions = { open(Screens.Permissions.route) },
                 freeDays = { open(Screens.FreeDays.route) },
+                homeWidget = { open(Screens.HomeWidget.route) },
                 calendars = { open(Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, RuntimePage.CALENDARS.id)) },
                 plugin = { open(Screens.Plugin.route(it)) },
                 userPlugin = { host, id -> open(Screens.UserPlugin.route(host, id)) },
@@ -480,6 +495,12 @@ private fun MainPageBody(
                 smartAlarm = { nav.openIn(Screens.Device.route, Screens.Alarms.route) },
             ),
         )
+        Screens.HomeWidget -> io.github.excusemi.pulsesquared.ui.settings.HomeWidgetScreen(
+            onBack = back,
+            onOpen = { open(Screens.HomeWidgetChoice.route(it)) },
+            onWatchWidgets = { nav.openIn(Screens.Device.route, Screens.WatchModes.route) }.takeIf { io.github.excusemi.pulsesquared.watchmodes.WatchModes.offered(watchName) },
+        )
+        Screens.HomeWidgetChoice -> io.github.excusemi.pulsesquared.ui.settings.HomeWidgetChoiceScreen(p.entry.arguments?.getInt("id") ?: 0, onBack = back)
         Screens.PhoneEvents -> PhoneEventsScreen(onBack = back)
         Screens.Integrations -> PluginsScreen(
             onBack = back, onOpenPlugin = { open(Screens.Plugin.route(it)) }, onOpenUserPlugin = { host, id -> open(Screens.UserPlugin.route(host, id)) },
@@ -519,6 +540,13 @@ private fun MainPageBody(
     }
 }
 
+/** Where a way to send is set up. */
+internal fun setupRoute(s: io.github.excusemi.pulsesquared.messages.ChannelSetup): String = when (s) {
+    is io.github.excusemi.pulsesquared.messages.ChannelSetup.Source -> Screens.Source.route(s.key)
+    io.github.excusemi.pulsesquared.messages.ChannelSetup.Messages -> Screens.Messages.route
+    is io.github.excusemi.pulsesquared.messages.ChannelSetup.Plugin -> Screens.Plugin.route(s.id)
+}
+
 /** A provider's page by its id: a JS plugin's ("js:weather"), a plugin's ("plugin:x"), else the plugins. */
 internal fun providerRoute(id: String): String = when {
     id.startsWith("js:") -> Screens.UserPlugin.route(io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.RUNTIME_ID, id.removePrefix("js:"))
@@ -534,7 +562,6 @@ private fun WatchSettingsPage(back: () -> Unit, nav: TabNav, open: (String) -> U
         routine = { open(Screens.WhileRoutine.route(it)) },
         functions = { open(Screens.WatchModes.route) },
         worldTime = { open(Screens.WorldTime.route) },
-        tide = { open(Screens.TideOnWatch.route) },
     ), caps, watchName)
 
 /** The Alarms page, from its own route and from a link to the alarms category. */

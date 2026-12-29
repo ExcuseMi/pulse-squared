@@ -62,7 +62,7 @@ class PhoneStatusTest {
             EventKind.SLEEP_STARTED to mapOf(PhoneEventKinds.BASIS to EventField(SleepDetector.BASIS_HEART_RATE)) to "Asleep (phone and heart rate)",
             EventKind.SLEEP_STOPPED to mapOf(PhoneEventKinds.CONFIDENCE to EventField(10L)) to "Awake",
             EventKind.SLEEP_STOPPED to mapOf(PhoneEventKinds.MINUTES to EventField(425L)) to "Awake, slept 7 h 05",
-            EventKind.SLEEP_STOPPED to mapOf(PhoneEventKinds.BASIS to EventField(AwakeSigns.BASIS_WATCH_BUTTON)) to "Awake (watch button)",
+            EventKind.SLEEP_STOPPED to mapOf(PhoneEventKinds.BASIS to EventField(AwakeSigns.BASIS_WATCH_BUTTON)) to "Awake (Phone Finder)",
             EventKind.SLEEP_STOPPED to mapOf(PhoneEventKinds.BASIS to EventField(AwakeSigns.BASIS_PHONE_USED)) to "Awake (phone in use)",
             EventKind.SLEEP_STOPPED to mapOf(PhoneEventKinds.BASIS to EventField(AwakeSigns.BASIS_WATCH_STEPS)) to "Awake (steps on the watch)",
             EventKind.HOME_ENTERED to mapOf(PhoneEventKinds.AT_HOME to EventField(true)) to "Arrived home",

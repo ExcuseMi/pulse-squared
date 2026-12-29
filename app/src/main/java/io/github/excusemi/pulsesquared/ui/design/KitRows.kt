@@ -20,6 +20,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,15 +43,52 @@ import io.github.excusemi.pulsesquared.theme.SwType
  * never on the text.
  */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null, action: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (dot != null) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null,
+    /** In the dot's place, in its colour: the subject's icon on a card of Today, as its small card has it. */
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /** Nothing follows on its line; false where the caller puts more at the right. */
+    ends: Boolean = true, action: (@Composable () -> Unit)? = null) {
+    Row((if (ends && action == null) modifier.cardCornerRoom() else modifier).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            androidx.compose.material3.Icon(icon, contentDescription = null, tint = dot ?: MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+        } else if (dot != null) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
         }
-        // Two lines at a large font size rather than a label cut short.
-        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f))
-        action?.invoke()
+        // More lines at a large font size rather than a label cut short.
+        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, modifier = Modifier.weight(1f).cardActions())
+        if (action != null) Row(Modifier.cardCorner(), verticalAlignment = Alignment.CenterVertically) { action() }
+    }
+}
+
+/** The card around is edited on its page: an x stands in the place of what it has in its top right corner. */
+@androidx.compose.runtime.Stable
+class CardEdited {
+    /** The card has its value there and keeps it: the x takes the place of the icon at the start ([RoomyCard]). */
+    var atStart by androidx.compose.runtime.mutableStateOf(false)
+}
+
+/** [CardEdited] of the card around; null: it is not edited. */
+val LocalCardEdited = androidx.compose.runtime.compositionLocalOf<CardEdited?> { null }
+
+/** What a card has in its top right corner (its icon, an arrow, "See all"): not seen while the x stands there, and its room stays, so nothing moves. */
+@Composable
+internal fun Modifier.cardCorner(): Modifier = if (LocalCardEdited.current != null) alpha(0f) else this
+
+/** A line of words that may reach the corner: it ends before the x. */
+@Composable
+internal fun Modifier.cardCornerRoom(): Modifier = if (LocalCardEdited.current != null) padding(end = 28.dp) else this
+
+/** A thin x in [ink], fainter than the words beside it: a page full of cards stays a page of cards. */
+@Composable
+internal fun QuietCross(ink: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(24.dp)) {
+        val a = 7.5.dp.toPx()
+        val b = size.width - a
+        // One shape, so the strokes are not darker where they cross.
+        val cross = androidx.compose.ui.graphics.Path().apply { moveTo(a, a); lineTo(b, b); moveTo(b, a); lineTo(a, b) }
+        drawPath(cross, ink, alpha = 0.7f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
 
@@ -65,6 +106,21 @@ fun LabelAction(text: String, onClick: () -> Unit, selected: Boolean = true) {
     )
 }
 
+/** [value] on one line, smaller only where it does not fit its place (a large font size in a narrow tile): never cut. */
+@Composable
+private fun WholeNumber(value: String, style: TextStyle, color: Color) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var scale by remember(value, style, configuration, density) { mutableFloatStateOf(1f) }
+    Text(value, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), color = color, maxLines = 1, onTextLayout = { l ->
+        val whole = l.getLineEnd(0, visibleEnd = true) >= value.trimEnd().length && l.getLineRight(0) <= l.size.width + 1f
+        // Again when one step is not enough: a font size does not grow evenly at the largest settings.
+        if (!whole && scale > MIN_NUMBER_SCALE) scale *= (l.layoutInput.constraints.maxWidth / l.multiParagraph.maxIntrinsicWidth).coerceIn(0.5f, 0.95f)
+    })
+}
+
+private const val MIN_NUMBER_SCALE = 0.2f
+
 /** A number with its unit: the number in the text ink ([color] only for a warning tone), the unit muted. */
 @Composable
 fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorScheme.onSurface, style: TextStyle = SwType.big, modifier: Modifier = Modifier,
@@ -72,7 +128,7 @@ fun Metric(value: String, unit: String = "", color: Color = MaterialTheme.colorS
     mark: Boolean = true) {
     // The unit goes under the value where both do not fit on one line ("stappen" on a small phone), never cut.
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.Bottom) {
-        Text(value, style = style, color = color, maxLines = 1)
+        WholeNumber(value, style, color)
         if (unit.isNotEmpty()) {
             Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 modifier = Modifier.padding(bottom = 3.dp))
@@ -90,12 +146,39 @@ fun StatRow(label: String, value: String, dot: Color? = null, valueColor: Color 
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
         }
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Text(value, style = SwType.value, color = valueColor, maxLines = 1)
+        NameAndValue(Modifier.weight(1f), name = { Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }) {
+            Text(value, style = SwType.value, color = valueColor, maxLines = 1)
+        }
     }
 }
+
+/**
+ * A name at the left and its value at the right. The name takes more lines where it is long; where one word of it does not
+ * fit beside the value (a large font), the value goes under it, so no word is cut.
+ */
+@Composable
+fun NameAndValue(modifier: Modifier = Modifier, alignment: Alignment.Vertical = Alignment.CenterVertically, name: @Composable () -> Unit, value: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(content = { Box { name() }; Box { value() } }, modifier = modifier) { (n, v), c ->
+        val gap = 8.dp.roundToPx()
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        if (!c.hasBoundedWidth) {
+            val a = n.measure(loose)
+            val b = v.measure(loose)
+            val h = maxOf(a.height, b.height)
+            return@Layout layout(a.width + gap + b.width, h) { a.place(0, alignment.align(a.height, h)); b.place(a.width + gap, alignment.align(b.height, h)) }
+        }
+        val w = c.maxWidth
+        val b = v.measure(loose.copy(maxWidth = (w - gap).coerceAtLeast(0)))
+        val room = w - gap - b.width
+        if (n.minIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= room) {
+            val a = n.measure(loose.copy(maxWidth = room))
+            val h = maxOf(a.height, b.height)
+            layout(w, h) { a.place(0, alignment.align(a.height, h)); b.place(w - b.width, alignment.align(b.height, h)) }
+        } else {
+            val a = n.measure(loose)
+            layout(w, a.height + b.height) { a.place(0, 0); b.place(w - b.width, a.height) }
+        }
+    }
 
 /**
  * A list row: icon, title and one short line under it, then [trailing] (a value, a switch) or an arrow when it [opens]
@@ -118,6 +201,8 @@ fun SwListRow(
     trailing: (@Composable () -> Unit)? = null,
     /** The subtitle's most lines (a card that says what it needs below what it does takes more). */
     subtitleLines: Int = 2,
+    /** The most lines of a title that is a sentence (its last word is what it is about). */
+    titleLines: Int = 2,
     /** A quiet word after the title ("Off"), in the subtitle's ink. */
     titleNote: String? = null,
     /** A long press (start choosing several); with [onClick] only. */
@@ -164,7 +249,7 @@ fun SwListRow(
                 titleMark()
             }
             else if (titleNote == null && shortTitle != null) FitTitle(title, shortTitle)
-            else if (titleNote == null) Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = titleInk)
+            else if (titleNote == null) Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = titleLines, overflow = TextOverflow.Ellipsis, color = titleInk)
             else Row {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = titleInk,
                     modifier = Modifier.weight(1f, fill = false).alignByBaseline())

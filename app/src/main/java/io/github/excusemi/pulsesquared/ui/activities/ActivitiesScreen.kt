@@ -84,6 +84,14 @@ fun ActivitiesScreen(actions: @Composable RowScope.() -> Unit, onWatch: (() -> U
     // The app kept alive for days: "This month" and "last 30 days" follow the date when the tab shows again.
     androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.resumed(); onPauseOrDispose { } }
     val miles by AppUnits.miles.collectAsState()
+    // A workout tapped in the timeline: opened as one picked here, once it is in the list.
+    val asked by io.github.excusemi.pulsesquared.ui.today.TimelineOpen.workout.collectAsState()
+    LaunchedEffect(asked, ui.workouts) {
+        val (start, sport) = asked ?: return@LaunchedEffect
+        val w = ui.workouts.firstOrNull { it.startMs == start && it.sport == sport } ?: return@LaunchedEffect
+        io.github.excusemi.pulsesquared.ui.today.TimelineOpen.workout.value = null
+        vm.events.onSelect(w)
+    }
     if (ui.selected != null) BackHandler { vm.events.onSelect(null) }
     else if (ui.selection != null) BackHandler { vm.events.onCloseSelection() }
     else if (ui.page != WorkoutsPage.TAB) BackHandler { vm.events.onPage(WorkoutsPage.TAB) }

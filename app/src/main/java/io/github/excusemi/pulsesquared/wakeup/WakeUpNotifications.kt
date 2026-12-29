@@ -24,6 +24,8 @@ object WakeUpNotifications {
     const val ID_ALERT_SUMMARY = 4706
     /** The summary of [GROUP_BUZZ] while the buzz shows ([buzzSummary]). */
     const val ID_BUZZ_SUMMARY = 4707
+    /** "Up already?" before the alarm's time ([upNotice]). */
+    const val ID_UP = 4708
     const val RINGING = "wake_up_ringing"
     private const val QUIET = "wake_up_quiet"
     /**
@@ -50,6 +52,9 @@ object WakeUpNotifications {
 
     /** The group of the gentle lines ([info]): never together with a ring. */
     const val GROUP_INFO = "wake_up_info"
+
+    /** The group of "Up already?" ([upNotice]): never together with a ring. */
+    private const val GROUP_UP = "wake_up_up"
 
     /** Marks a gentle line left from a morning that is over (missed, stopped at its cap): a new ring clears it. */
     private const val EXTRA_LEFTOVER = "io.github.excusemi.pulsesquared.wakeup.LEFTOVER"
@@ -165,9 +170,18 @@ object WakeUpNotifications {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    /** "Are you awake?": heads-up over the lock screen (full screen when allowed) with "I'm awake" and "Don't ask again this morning". */
-    internal fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder {
-        val text = context.getString(R.string.wakeup_awake_ask_text, WakeUpRuntime.clock(context, asked + WakeUpMachine.ANSWER))
+    /** The question at the time of [s]'s alarm, likely up already: as the awake check's, with only "I'm awake". */
+    internal fun askUpBuilder(context: Context, s: WakeState.Asking): NotificationCompat.Builder =
+        question(context, context.getString(R.string.wakeup_ask_up_text, WakeUpRuntime.clock(context, s.alarm), WakeUpRuntime.clock(context, s.asked + WakeUpMachine.ANSWER)))
+
+    /** "Are you awake?" in the awake check, with "I'm awake" and "Don't ask again this morning". */
+    internal fun askBuilder(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant): NotificationCompat.Builder =
+        question(context, context.getString(R.string.wakeup_awake_ask_text, WakeUpRuntime.clock(context, asked + WakeUpMachine.ANSWER)))
+            .addAction(0, context.getString(R.string.wakeup_awake_no_more), noMoreAsks(context))
+
+    /** "Are you awake?": heads-up over the lock screen (full screen when allowed) with "I'm awake". */
+    private fun question(context: Context, text: String): NotificationCompat.Builder {
+        channels(context)
         val b = NotificationCompat.Builder(context, RINGING)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
             .setContentTitle(context.getString(R.string.wakeup_awake_ask))
@@ -181,7 +195,6 @@ object WakeUpNotifications {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(screen(context))
             .addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
-            .addAction(0, context.getString(R.string.wakeup_awake_no_more), noMoreAsks(context))
         alerting(b)
         if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
         return b
@@ -246,6 +259,7 @@ object WakeUpNotifications {
         if (s is WakeState.Ringing) return ringingBuilder(context, s, RINGING).build()
         channels(context)
         if (s is WakeState.AwakeCheck && s.asked != null) return askBuilder(context, s, s.asked).build()
+        if (s is WakeState.Asking) return askUpBuilder(context, s).build()
         if (s is WakeState.Buzzing) return buzzBuilder(context, s).build()
         val text = when (s) {
             is WakeState.Early -> {
@@ -254,7 +268,7 @@ object WakeUpNotifications {
                 context.getString(if (after != null) R.string.wakeup_quiet_early_phone else R.string.wakeup_quiet_early, WakeUpRuntime.clock(context, s.alarm),
                     WakeUpRuntime.clock(context, s.alarm + (after ?: WakeUpMachine.PHONE_AFTER)))
             }
-            is WakeState.Checking -> context.getString(if (s.byWatch) R.string.wakeup_quiet_checking_watch else R.string.wakeup_quiet_checking, WakeUpRuntime.clock(context, s.dismissed + WakeUpMachine.CHECK))
+            is WakeState.Checking -> context.getString(R.string.wakeup_quiet_checking, WakeUpRuntime.clock(context, s.dismissed + WakeUpMachine.CHECK))
             is WakeState.AwakeCheck -> context.getString(R.string.wakeup_quiet_awake, WakeUpRuntime.clock(context, s.until))
             else -> context.getString(R.string.wakeup_title)
         }
@@ -275,7 +289,7 @@ object WakeUpNotifications {
      */
     fun attentionKey(s: WakeState): Any? = when (s) {
         is WakeState.Ringing -> WakeUpRing.key(s)
-        is WakeState.AwakeCheck -> WakeUpRing.key(s)
+        is WakeState.Asking, is WakeState.AwakeCheck -> WakeUpRing.key(s)
         else -> null
     }
 
@@ -333,11 +347,41 @@ object WakeUpNotifications {
         runCatching { manager(context)?.notify(ID_FALLBACK, ringingBuilder(context, s, FALLBACK).setOngoing(false).setAutoCancel(true).build()) }
     }
 
+    /** The service could not start for the question at the alarm's time: a notification asks until the alarm starts. */
+    fun fallbackAsk(context: Context, s: WakeState.Asking) {
+        postAlertSummary(context)
+        runCatching { manager(context)?.notify(ID_FALLBACK, askUpBuilder(context, s).setOngoing(false).setTimeoutAfter(WakeUpMachine.ANSWER.toMillis()).build()) }
+    }
+
+    /**
+     * "Up already?" before the time of [alarm], with "I'm up, skip". No sound or vibration (the buzz's channel, so it
+     * shows on the lock screen too); gone at [alarm] ([forMs] from now). [tapped]: it says that the skip was taken. Both
+     * say what a skip does: at its time the alarm still asks once, unless you are walking around.
+     */
+    fun upNotice(context: Context, alarm: java.time.Instant, forMs: Long, tapped: Boolean = false) {
+        channels(context)
+        val text = context.getString(if (tapped) R.string.wakeup_up_skipped_text else R.string.wakeup_up_notice_text, WakeUpRuntime.clock(context, alarm))
+        val b = NotificationCompat.Builder(context, BUZZ)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(if (tapped) R.string.wakeup_up_skipped else R.string.wakeup_up_notice, WakeUpRuntime.clock(context, alarm)))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(forMs)
+            .setGroup(GROUP_UP)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(WakeUpOpen.pending(context, 55))
+        if (!tapped) b.addAction(0, context.getString(R.string.wakeup_up_notice_skip), WakeUpRuntime.broadcast(context, 56, WakeUpRuntime.ACTION_SKIP, alarm))
+        runCatching { manager(context)?.notify(ID_UP, b.build()) }
+    }
+
+    fun cancelUpNotice(context: Context) { runCatching { manager(context)?.cancel(ID_UP) } }
+
     fun cancelFallback(context: Context) { runCatching { manager(context)?.cancel(ID_FALLBACK) } }
 
     /**
      * A new ring or question starts: a gentle line of a morning that is over ([info] with leftover: missed, stopped)
-     * goes; "up in the window" and "back on" of this morning stay.
+     * goes.
      */
     fun cancelLeftoverInfo(context: Context) {
         runCatching {

@@ -11,10 +11,14 @@ import io.github.excusemi.pulsesquared.routine.model.RefKinds
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.routine.model.RoutineCatalog
 import io.github.excusemi.pulsesquared.routine.model.RoutineIds
+import io.github.excusemi.pulsesquared.routine.model.RoutineHealth
 import io.github.excusemi.pulsesquared.routine.model.Shape
 import io.github.excusemi.pulsesquared.routine.model.StepCall
 import io.github.excusemi.pulsesquared.routine.model.StepDef
 import io.github.excusemi.pulsesquared.routine.model.TriggerDef
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -22,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * What a step is given. [silent]: an earlier routine of the same wake already alerted, this one goes in quietly.
  * [update]: the occurrence changed (a phone notification updated): the step replaces what it did, without an alert.
+ * [sendOn]: an update with something new to tell, so what sends it on elsewhere runs again.
  */
 data class StepContext(
     val routine: Routine,
@@ -32,6 +37,7 @@ data class StepContext(
     val values: Map<String, String>,
     val silent: Boolean = false,
     val update: Boolean = false,
+    val sendOn: Boolean = false,
     val causedBy: String? = null,
 )
 
@@ -105,13 +111,54 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     private val early = ArrayList<Pair<String, Fire>>()
 
     /**
+     * What the routines left when the last one went off: the [keys] of what has not ended yet (a notification on the
+     * watch, one that waits for its link) and until when a message waits for its watch. Null while a routine is on.
+     */
+    private class Left(val keys: Set<String>, val queuedUntil: Long)
+    private var left: Left? = null
+
+    /** The runs the last process left ([cutOff]) were looked at. */
+    private var started = false
+
+    /** Nothing planned and nothing waits: a wake finds nothing to do. */
+    private var nothingOpen = false
+
+    /**
+     * Whether a routine is on. With none, the first call after the last went off (or the app's start) closes what is
+     * open; the calls after it read nothing.
+     */
+    private suspend fun needed(): Boolean {
+        if (!started) { started = true; cutOff() }
+        if (env.routines().any { it.on }) { left = null; return true }
+        if (left == null) {
+            early.clear()
+            replanLocked()
+            wakeLocked()
+            val messages = state.messages(null, 500)
+            left = Left(
+                state.occurrences().filter { it.end == null }.map { it.source }.toSet() + messages.filter { it.outcome == WatchMessageRecord.MIRROR_LATER }.map { it.key },
+                messages.filter { it.outcome == WatchMessageRecord.QUEUED }.maxOfOrNull { it.until } ?: 0,
+            )
+        }
+        return false
+    }
+
+    /** Whether something of [key] (a phone notification) may still be open: always while a routine is on. */
+    suspend fun mayBeOpen(key: String): Boolean = lock.withLock { needed() || key in left?.keys.orEmpty() }
+
+    /** Whether a message may wait for its watch's next link: always while a routine is on. */
+    suspend fun mayWaitForLink(): Boolean = lock.withLock { needed() || (left?.queuedUntil ?: 0) > env.now() }
+
+    /** No routine that is on uses [trigger]'s feed any more: a later one starts from a new feed, not from this old one. */
+    suspend fun forgetFeed(trigger: String) = lock.withLock { state.removeFeed(trigger) }
+
+    /**
      * A MOMENT trigger's provider published its upcoming moments (replacing the ones before). [edit]: published for a
      * routine saved in the editor ([replan]).
      */
     suspend fun publish(trigger: String, moments: List<Moment>, edit: Boolean = false) = lock.withLock {
         state.putFeed(trigger, RoutinePlanner.encodeFeed(moments))
-        replanLocked(edit)
-        wakeLocked()
+        replanAllLocked(edit)
     }
 
     /**
@@ -130,15 +177,16 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     private suspend fun replanAllLocked(edit: Boolean = false) {
+        if (!needed()) return
         replanLocked(edit)
         wakeLocked()
     }
 
     /** The alarm, the 15-min safety net, or a fact that changed: fire what is due, recheck what waits. */
-    suspend fun wake() = lock.withLock { wakeLocked() }
+    suspend fun wake() = lock.withLock { if (needed() && !nothingOpen) wakeLocked() }
 
     /** An EVENT happened, or a MIRROR began or changed. */
-    suspend fun fire(trigger: String, f: Fire) = lock.withLock { fireLocked(trigger, f) }
+    suspend fun fire(trigger: String, f: Fire) = lock.withLock { if (needed()) fireLocked(trigger, f) }
 
     private suspend fun fireLocked(trigger: String, f: Fire, schedule: Boolean = true) {
         val def = env.catalog.trigger(trigger) ?: run {
@@ -146,6 +194,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             if (schedule) scheduleLocked()
             return
         }
+        // No routine that is on starts on it, and nothing waits that it could end.
+        if (nothingOpen && env.routines().none { it.on && it.trigger.key == trigger }) return
         val now = env.now()
         endWaiting(trigger, f, now)
         val batch = Batch()
@@ -163,9 +213,11 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
                 val before = state.occurrences(r.id).filter { it.source == f.key && it.watch == watch && it.end == null && it.state != OccState.CANCELLED }
                     .maxByOrNull { it.instant }
                 if (before != null) {
+                    val news = if (f.news != News.FIRST) f.news else if (told(before, f)) News.SAME else News.NEW
                     when (before.state) {
-                        OccState.FIRED -> {
-                            if (hold) state.put(before.copy(values = f.values)) else update(r, def, before.copy(values = f.values), f)
+                        OccState.FIRED -> if (news != News.NEW) {
+                            val o = before.copy(values = f.values, changedAt = now)
+                            if (hold) state.put(o) else update(r, def, o, f, sendOn = news == News.SOON && take(r.id, now))
                             continue
                         }
                         OccState.PENDING, OccState.WAITING -> {
@@ -175,10 +227,16 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
                             continue
                         }
                         // Skipped or expired: a new post of the same notification (a chat's next message) is judged
-                        // again, as a new occurrence once the conditions hold; while they still do not, it is dropped
-                        // without a record (a progress notification's updates add no rows).
-                        else -> if (heldBy(r, watch, waiting = false) != null) continue
+                        // again once the conditions hold; while they still do not, or when nothing of it changed, it
+                        // is dropped without a record (a progress notification's updates add no rows).
+                        else -> if (news == News.SAME || heldBy(r, watch, waiting = false) != null) continue
                     }
+                    // News under the same key: judged and run as a new one. The same occurrence, so what a step put on
+                    // the watch for it is replaced. One that asks for no alert goes in silently.
+                    val again = before.copy(state = OccState.PENDING, values = f.values, fireAt = f.at, deadline = f.until, run = null, causedBy = f.causedBy, changedAt = now)
+                    state.put(again)
+                    if (!hold) process(again, def, if (news == News.QUIET) Batch().apply { alerted = true } else batch, f.causedBy)
+                    continue
                 }
             }
             val deadline = f.until ?: if (def.shape == Shape.MIRROR) null else f.at + EVENT_WAIT_MS
@@ -215,7 +273,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     }
 
     /** A MIRROR's object is gone (the notification removed), or an EVENT's thing ended: what waits for it stops. */
-    suspend fun end(trigger: String, key: String) = lock.withLock {
+    suspend fun end(trigger: String, key: String): Unit = lock.withLock {
+        if (!needed() && key !in left?.keys.orEmpty()) return
         early.removeAll { it.first == trigger && it.second.key == key }
         val now = env.now()
         for (o in state.occurrences().filter { it.trigger == trigger && it.source == key && it.end == null }) {
@@ -338,11 +397,48 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             return
         }
         val runId = RoutineIds.run()
+        // Kept until it is recorded: a process that ends in between leaves it for the next one ([cutOff]).
+        // Not for a forwarded phone notification: it is handed on in one go, and a busy chat would write each time.
+        val keep = def.shape != Shape.MIRROR
+        if (keep) running(runId, o.id, emptyList())
         // The claim: only the one that moves it to FIRED runs the steps, and it is marked before the first step.
-        if (!state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.FIRED, run = runId, changedAt = now))) return
+        if (!state.claim(o.id, setOf(OccState.PENDING, OccState.WAITING), o.copy(state = OccState.FIRED, run = runId, changedAt = now))) {
+            if (keep) state.putValue(RUNNING + runId, null)
+            return
+        }
         val steps = runSteps(r, def, o, runId, StepContext(r, runId, o, def, o.watch, o.values, silent = batch.alerted, causedBy = causedBy), batch)
         val failed = steps.firstOrNull { it.ok == false }
         record(o, if (failed == null) RunEnd.FIRED else RunEnd.FAILED_STEP, failed?.let { Part.Step(it.step) }, failed?.code.orEmpty(), now, runId, steps)
+        if (keep) state.putValue(RUNNING + runId, null)
+    }
+
+    /** Run [id] of [occurrence] goes on, with the steps it did so far. */
+    private fun running(id: String, occurrence: String, done: List<StepRecord>) = state.putValue(RUNNING + id, JsonObject().apply {
+        addProperty("occurrence", occurrence)
+        add("steps", JsonArray().apply {
+            done.forEach { s -> add(JsonObject().apply { addProperty("step", s.step); s.ok?.let { addProperty("ok", it) }; addProperty("code", s.code) }) }
+        })
+    }.toString())
+
+    /**
+     * The runs that were going on when the last process ended are recorded as cut off, never run again (a message may
+     * have gone out): the steps done, the one it was at as not known, the rest as not run. One not claimed yet is still
+     * open and runs as any other.
+     */
+    private fun cutOff() {
+        for ((key, json) in state.values(RUNNING)) {
+            val id = key.removePrefix(RUNNING)
+            runCatching {
+                val kept = JsonParser.parseString(json).asJsonObject
+                val o = state.occurrence(kept.get("occurrence").asString)?.takeIf { it.state == OccState.FIRED && it.run == id } ?: return@runCatching
+                if (state.run(id) != null) return@runCatching
+                val done = kept.getAsJsonArray("steps").map { it.asJsonObject }.map { StepRecord(it.get("step").asString, it.get("ok")?.asBoolean, it.get("code").asString) }
+                val left = env.routines().firstOrNull { it.id == o.routine }?.steps.orEmpty().filter { s -> done.none { it.step == s.id } }
+                val rest = left.mapIndexed { i, s -> StepRecord(s.id, null, if (i == 0) RunEnd.CUT_OFF.code else "not_run") }
+                record(o, RunEnd.CUT_OFF, null, "", o.changedAt, id, done + rest)
+            }
+            state.putValue(key, null)
+        }
     }
 
     /**
@@ -354,10 +450,18 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         if (c.not) h else !h
     }
 
-    private suspend fun update(r: Routine, def: TriggerDef, o: Occurrence, f: Fire) {
+    /**
+     * The first post known of [f]'s key is what [before] told already: the same title and text, its time not after [before]'s
+     * last change. So after a restart of the phone the notifications that come back alert nothing.
+     */
+    private fun told(before: Occurrence, f: Fire): Boolean =
+        listOf("title", "text").all { before.values[it] == f.values[it] } && f.time <= before.changedAt
+
+    /** [sendOn]: at most [PER_MINUTE] of a routine a minute, as its events. */
+    private suspend fun update(r: Routine, def: TriggerDef, o: Occurrence, f: Fire, sendOn: Boolean) {
         state.put(o)
-        val ctx = StepContext(r, o.run ?: RoutineIds.run(), o, def, o.watch, o.values, silent = true, update = true, causedBy = f.causedBy)
-        runSteps(r, def, o, ctx.run, ctx, Batch().apply { alerted = true }, log = false)
+        val ctx = StepContext(r, o.run ?: RoutineIds.run(), o, def, o.watch, o.values, silent = true, update = true, sendOn = sendOn, causedBy = f.causedBy)
+        runSteps(r, def, o, ctx.run, ctx, Batch().apply { alerted = true }, log = sendOn)
     }
 
     private suspend fun runSteps(r: Routine, def: TriggerDef, o: Occurrence, runId: String, ctx0: StepContext, batch: Batch, log: Boolean = true): List<StepRecord> {
@@ -366,16 +470,23 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         for (s in r.steps) {
             if (stopped) { out += StepRecord(s.id, null, "not_run"); continue }
             val sd = env.catalog.step(s.call.key)
+            val missing = sd != null && RoutineHealth.missing(s.call, sd.params)
+            // Said by the run itself, not again by each silent update of it.
+            if (missing && ctx0.update) continue
             val res = when {
                 sd == null -> StepOutcome.failed("step_gone")
+                // Nothing to do it with: left out and named, the other steps run.
+                missing -> StepOutcome.failed(NOT_FILLED_IN)
                 else -> try {
                     env.step(s, sd, ctx0.copy(silent = batch.alerted))
                 } catch (e: CancellationException) { throw e } catch (e: Throwable) { StepOutcome.failed("thrown:" + e.javaClass.simpleName) }
             }
             if (res.alerted) batch.alerted = true
             out += StepRecord(s.id, res.ok, res.code, res.message)
-            if (log) env.log("Routine ${r.id} $runId${who(r.id)} step ${s.id} ${stepWords(s.call.key)}: ${if (res.ok) "done" else "failed"}, ${res.code}")
+            if (log) env.log("Routine ${r.id} $runId${who(r.id)} step ${s.id} ${stepWords(s.call.key, r.trigger.key)}: ${if (res.ok) "done" else "failed"}, ${res.code}")
             if (!res.ok && s.stopOnFail) stopped = true
+            // A silent update is no run of its own.
+            if (!ctx0.update && def.shape != Shape.MIRROR) running(runId, o.id, out)
         }
         return out
     }
@@ -400,7 +511,9 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
     private fun ready(): Boolean = runCatching { env.providersReady() }.getOrDefault(true)
 
     /** Broken only by what the providers' registration decides, while they may still be registering. */
-    private fun early(h: Health): Boolean = h is Health.Broken && h.problems.all(::startOrder) && !ready()
+    private fun early(h: Health): Boolean = h is Health.Broken && h.problems.any(::startOrder) &&
+        // A step not filled in holds back no other, so it decides nothing here.
+        h.problems.all { startOrder(it) || it.part is Part.Step && it.kind == ProblemKind.PARAM_MISSING } && !ready()
 
     /** Its last run was [RunEnd.BROKEN] and it is healthy now: said once per broken run (kept in [state]). */
     private fun worksAgain(r: Routine) {
@@ -433,8 +546,8 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
             ?: runCatching { env.conditionKind(c.call.key) }.getOrNull() ?: env.catalog.condition(c.call.key)?.name)
             ?.takeIf { it.isNotBlank() }?.let { if (c.not) "not: $it" else it } ?: c.call.key
 
-    /** A step in a log line: its name, else its key. */
-    private fun stepWords(key: String): String = env.catalog.step(key)?.name?.takeIf { it.isNotBlank() } ?: key
+    /** A step in a log line: its name in a routine on [trigger], else its key. */
+    private fun stepWords(key: String, trigger: String): String = env.catalog.step(key)?.on(trigger)?.name?.takeIf { it.isNotBlank() } ?: key
 
     private fun scheduleLocked() {
         val now = env.now()
@@ -444,6 +557,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         val notReady = !ready()
         fun held(o: Occurrence): Boolean = notReady && (env.catalog.trigger(o.trigger) == null || routines[o.routine]?.let { early(env.health(it)) } == true)
         val all = state.occurrences(states = setOf(OccState.PENDING, OccState.WAITING))
+        nothingOpen = all.isEmpty() && early.isEmpty()
         val open = all.filterNot(::held)
         // Something held: woken again soon (in Doze nothing else may wake us), until the providers are ready.
         val retry = if (notReady && (open.size < all.size || early.isNotEmpty())) now + HELD_RETRY_MS else null
@@ -473,6 +587,9 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
         const val PER_MINUTE = 6
         const val MAX_DEPTH = 5
 
+        /** The code of a step left out because a required value is empty (its words: StepFail.NOT_FILLED_IN). */
+        const val NOT_FILLED_IN = "failed:not_filled_in"
+
         /** The problems that depend on the providers being registered ([RoutineEnv.providersReady]). */
         private val START_ORDER = setOf(ProblemKind.PROVIDER_MISSING, ProblemKind.PROVIDER_OFF, ProblemKind.SPEC_GONE)
 
@@ -488,6 +605,9 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
 
         /** The broken run whose end was logged ([worksAgain]), by routine. */
         private const val HEALED = "healed:"
+
+        /** A run that goes on, by its id ([running]). */
+        private const val RUNNING = "running:"
 
         /** A routine's name after its ids: " (\"Rain soon\")", nothing without one. Pure. */
         fun named(name: String?): String = name?.trim()?.takeIf { it.isNotEmpty() }?.let { " (\"$it\")" } ?: ""

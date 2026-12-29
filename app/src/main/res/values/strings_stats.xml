@@ -62,4 +62,12 @@
     <string name="detail_unit_min">min</string>
     <string name="stats_zone_short">Zone %1$d</string>
     <string name="stats_zone_below_short">Below zone 1</string>
+    <plurals name="stats_trends_title_to">
+        <item quantity="one">%1$d day to %2$s</item>
+        <item quantity="other">%1$d days to %2$s</item>
+    </plurals>
+    <plurals name="stats_trends_note_to">
+        <item quantity="one">Average per day, next to the day before.</item>
+        <item quantity="other">Average per day, next to the %1$d days before.</item>
+    </plurals>
 </resources>

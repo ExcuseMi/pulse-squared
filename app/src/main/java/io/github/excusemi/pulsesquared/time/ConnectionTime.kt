@@ -100,6 +100,8 @@ object ConnectionTime {
         }
         if (!NightTime.allows(cause.first, key, cause.second)) return false
         log("Time: sent at the connection, ${cause.second} [$key]")
+        // The connect press; the links of 9 and 10 come by themselves.
+        if (cause.first == NightTime.Cause.PERSON_ASKED && (kind == 0 || kind == 1)) io.github.excusemi.pulsesquared.almanac.AlmanacPlace.personAsked(key)
         return true
     }
 
@@ -113,6 +115,13 @@ object ConnectionTime {
         return true
     }
 
+    /**
+     * Whether a `39 02` is TIME ADJUSTMENT pressed on the watch. Its automatic one starts half a minute past the hour, or,
+     * missed, in the setup of the next link (seen in the logs of a GBX-H5600); one at another [minute] on a [live] link is
+     * the person's. The press itself was not in those logs. Pure.
+     */
+    fun byPerson(live: Boolean, minute: Int): Boolean = live && minute >= 2
+
     private fun keyOf(address: String): String =
         if (':' !in address) address else runCatching { io.github.excusemi.pulsesquared.watch.WatchIds.of(address) }.getOrDefault(address)
 
@@ -122,6 +131,11 @@ object ConnectionTime {
         org.avmedia.gshockapi.casio.TimeAtSetup.decide = { address, kind ->
             decide(address, kind, { key -> io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(app, "lastTimeZone_$key") })
         }
-        org.avmedia.gshockapi.casio.TimeAtSetup.watchAsks = { address -> !measuring(keyOf(address)) && NightTime.allows(NightTime.Cause.WATCH_ASKED, keyOf(address), "the watch asked (39 02)") }
+        org.avmedia.gshockapi.casio.TimeAtSetup.watchAsks = { address, live ->
+            val key = keyOf(address)
+            (!measuring(key) && NightTime.allows(NightTime.Cause.WATCH_ASKED, key, "the watch asked (39 02)")).also {
+                if (it && byPerson(live, java.time.LocalTime.now().minute)) io.github.excusemi.pulsesquared.almanac.AlmanacPlace.personAsked(key)
+            }
+        }
     }
 }

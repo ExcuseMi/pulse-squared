@@ -51,15 +51,10 @@ class WatchFamiliesScreenshotTest : ScreenshotTest() {
     private val sheets get() = WatchForms.all.chunked(8)
     private val pages get() = WatchForms.all.chunked(6)
 
-    @Test fun sheet1Light() = snap("watch_families_1", false) { Sheet(sheets[0], pair = true) }
-    @Test fun sheet1Dark() = snap("watch_families_1", true) { Sheet(sheets[0], pair = true) }
-    @Test fun sheet2Light() = snap("watch_families_2", false) { Sheet(sheets[1], pair = false) }
-    @Test fun sheet2Dark() = snap("watch_families_2", true) { Sheet(sheets[1], pair = false) }
-    @Test fun large1Light() = snap("watch_families_large_1", false) { Large(pages[0]) }
-    @Test fun large1Dark() = snap("watch_families_large_1", true) { Large(pages[0]) }
-    @Test fun large2Light() = snap("watch_families_large_2", false) { Large(pages[1]) }
-    @Test fun large2Dark() = snap("watch_families_large_2", true) { Large(pages[1]) }
-    @Test fun large3Light() = snap("watch_families_large_3", false) { Large(pages[2]) }
-    @Test fun large3Dark() = snap("watch_families_large_3", true) { Large(pages[2]) }
+    @Test fun sheet1() = snapBoth("watch_families_1") { Sheet(sheets[0], pair = true) }
+    @Test fun sheet2() = snapBoth("watch_families_2") { Sheet(sheets[1], pair = false) }
+    @Test fun large1() = snapBoth("watch_families_large_1") { Large(pages[0]) }
+    @Test fun large2() = snapBoth("watch_families_large_2") { Large(pages[1]) }
+    @Test fun large3() = snapBoth("watch_families_large_3") { Large(pages[2]) }
     @Test fun thePagesHoldEveryFamily() = org.junit.Assert.assertTrue("add a page", sheets.size <= 2 && pages.size <= 3)
 }

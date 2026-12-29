@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Morning readiness and the week's insights (insights/InsightText.kt names these keys with their English). -->
 <resources>
- <string name="insight_ready_label">Bereitschaft</string>
+ <string name="insight_ready_no_night">Keine Nacht von der Uhr</string>
  <string name="insight_ready_title">Bereitschaft %1$d</string>
  <string name="insight_ready_slept">%1$s geschlafen</string>
  <string name="insight_ready_slept_usual">%1$s geschlafen (üblich: %2$s)</string>
- <string name="insight_ready_slept_phone">%1$s laut Telefon geschlafen</string>
- <string name="insight_ready_slept_phone_usual">%1$s laut Telefon geschlafen (üblich: %2$s)</string>
  <string name="insight_ready_hr_none">noch kein Ruhepuls-Ausgangswert</string>
  <string name="insight_ready_hr_up">Ruhepuls %1$d über dem üblichen Wert</string>
  <string name="insight_ready_hr_down">Ruhepuls %1$d unter dem üblichen Wert</string>
@@ -16,8 +14,8 @@
  <string name="insight_ready_low_score">niedriger Schlafscore</string>
  <string name="insight_ready_heavy_day">gestern ein anstrengender Tag</string>
  <plurals name="insight_ready_not_enough">
- <item quantity="one">Für die übliche Schlafdauer benötigt die Bereitschaft %1$d Nacht; bisher erfasst: %2$d.</item>
- <item quantity="other">Für die übliche Schlafdauer benötigt die Bereitschaft %1$d Nächte; bisher erfasst: %2$d.</item>
+ <item quantity="one">Die Bereitschaft braucht %1$d Nacht, um deinen üblichen Schlaf zu kennen: bisher %2$d.</item>
+ <item quantity="other">Die Bereitschaft braucht %1$d Nächte, um deinen üblichen Schlaf zu kennen: bisher %2$d.</item>
  </plurals>
  <string name="insight_week_label">Letzte Woche</string>
  <string name="insight_week_title">Wocheneinblicke</string>
@@ -29,11 +27,11 @@
  <string name="insight_week_hr_higher">Der Ruhepuls lag %1$d bpm über dem Wert der Vorwoche.</string>
  <string name="insight_week_hr_lower">Der Ruhepuls lag %1$d bpm unter dem Wert der Vorwoche.</string>
  <string name="insight_week_sleep_less">Pro Nacht %1$d Min. weniger geschlafen als in der Vorwoche.</string>
- <string name="insight_week_sleep_less_1">Pro Nacht %1$d Min. weniger geschlafen als in der Vorwoche, vor allem in der Nacht auf %2$s.</string>
- <string name="insight_week_sleep_less_2">Pro Nacht %1$d Min. weniger geschlafen als in der Vorwoche, vor allem in den Nächten auf %2$s und %3$s.</string>
+ <string name="insight_week_sleep_less_1">Pro Nacht %1$d Min. weniger geschlafen als in der Vorwoche, vor allem in der Nacht nach %2$s.</string>
+ <string name="insight_week_sleep_less_2">Pro Nacht %1$d Min. weniger geschlafen als in der Vorwoche, vor allem in den Nächten nach %2$s und %3$s.</string>
  <string name="insight_week_sleep_more">Pro Nacht %1$d Min. mehr geschlafen als in der Vorwoche.</string>
- <string name="insight_week_sleep_more_1">Pro Nacht %1$d Min. mehr geschlafen als in der Vorwoche, vor allem in der Nacht auf %2$s.</string>
- <string name="insight_week_sleep_more_2">Pro Nacht %1$d Min. mehr geschlafen als in der Vorwoche, vor allem in den Nächten auf %2$s und %3$s.</string>
+ <string name="insight_week_sleep_more_1">Pro Nacht %1$d Min. mehr geschlafen als in der Vorwoche, vor allem in der Nacht nach %2$s.</string>
+ <string name="insight_week_sleep_more_2">Pro Nacht %1$d Min. mehr geschlafen als in der Vorwoche, vor allem in den Nächten nach %2$s und %3$s.</string>
  <plurals name="insight_week_workouts">
  <item quantity="one">%1$d Workout, in der Vorwoche %2$d.</item>
  <item quantity="other">%1$d Workouts, in der Vorwoche %2$d.</item>

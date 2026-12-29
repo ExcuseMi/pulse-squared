@@ -24,17 +24,22 @@ import io.github.excusemi.pulsesquared.ui.common.AppTimePicker
 /**
  * Pick one of [options]; [onPick] gets its position. At most [Picker.SHORT_MAX] options: a dialog with radio buttons;
  * more: the searchable [PickerSheet] ([groups]: per option the heading it is listed under there).
+ * [lines]: per option what it means, under it; [hint]: how to pick, above them all.
  */
 @Composable
-fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>? = null, groups: List<String>? = null) {
-    if (Picker.long(options.size)) OptionsSheet(title, options, selected, onPick, onDismiss, lines, groups)
-    else RadioDialog(title, options, selected, onPick, onDismiss, lines)
+fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>? = null, groups: List<String>? = null,
+                 hint: String? = null,
+                 /** Under the options, in the dialog: what else can be done there. */
+                 below: (@Composable () -> Unit)? = null) {
+    if (below == null && Picker.long(options.size)) OptionsSheet(title, options, selected, onPick, onDismiss, lines, groups, hint)
+    else RadioDialog(title, options, selected, onPick, onDismiss, lines, below, hint)
 }
 
 @Composable
-private fun RadioDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?) {
+private fun RadioDialog(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, lines: List<String>?, below: (@Composable () -> Unit)?, hint: String?) {
     SwDialog(title, onDismiss, confirm = stringResource(R.string.cancel), onConfirm = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            hint?.let { ChoiceHint(it, Modifier.padding(bottom = 8.dp)) }
             options.forEachIndexed { index, name ->
                 Row(Modifier.fillMaxWidth().clickable { onPick(index) }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = index == selected, onClick = { onPick(index) })
@@ -47,9 +52,15 @@ private fun RadioDialog(title: String, options: List<String>, selected: Int, onP
                     }
                 }
             }
+            below?.invoke()
         }
     }
 }
+
+/** How to pick, above the options. */
+@Composable
+internal fun ChoiceHint(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /** Pick a time of day, in 24 or 12 hours as the phone shows it; [title] says which time ("From", "To"). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

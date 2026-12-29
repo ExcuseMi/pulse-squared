@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The app's own declarations: keys once, every sentence place a param, in English and Dutch; the calendar and clock
+ * The app's own declarations: keys once, every sentence place a param, in English, Dutch and German; the calendar and clock
  * feeds; the app's events as fires; a phone app chip's filter; conditions on a snapshot and their clock edges.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -45,8 +45,8 @@ class BuiltinRoutinesTest {
 
     private val zone = ZoneId.of("Europe/Brussels")
 
-    @Test fun declarationsInBothLanguages() {
-        for (lang in listOf("en", "nl")) {
+    @Test fun declarationsInAllLanguages() {
+        for (lang in listOf("en", "nl", "de")) {
             val b = builtin(lang)
             val keys = b.triggers().map { it.key } + b.conditions().map { it.key } + b.steps().map { it.key }
             assertEquals(keys.size, keys.toSet().size)
@@ -61,6 +61,7 @@ class BuiltinRoutinesTest {
             }
         }
         assertEquals("Melding van apps", builtin("nl").triggers().first { it.key == B.NOTIFICATION }.name)
+        assertEquals("Benachrichtigung von Apps", builtin("de").triggers().first { it.key == B.NOTIFICATION }.name)
         assertEquals("De melding op het horloge tonen", builtin("nl").steps().first { it.key == B.FORWARD }.name)
     }
 
@@ -169,5 +170,21 @@ class BuiltinRoutinesTest {
         val edge = BuiltinConditions.nextEdge(Call(B.WINDOW, mapOf(B.FROM to Arg.Scalar("22:00"), B.TO to Arg.Scalar("07:00"))), now, zone)
         assertEquals(LocalDateTime.of(2030, 3, 5, 7, 0).atZone(zone).toInstant().toEpochMilli(), edge)
         assertNull(BuiltinConditions.nextEdge(Call(B.ASLEEP), now, zone))
+    }
+
+    @Test fun anIncomingCallTakesTheCallersOfItsWho() {
+        fun call(who: Who) = PhoneRoutines.call("k", 1L, "com.dialer", "Phone", who.sender ?: "Unknown caller", "Incoming call", who)
+        val ann = call(Who(sender = "Ann", text = "Ann\n+32400000000"))
+        val unknown = call(Who.NONE)
+        assertEquals("the caller for the texts", listOf("Ann", "Unknown caller"), listOf(ann, unknown).map { it.values[B.CALLER] })
+        fun takes(f: AppFilter?, fire: io.github.excusemi.pulsesquared.routine.engine.Fire) =
+            PhoneRoutines.acceptsCall(Routine("r", trigger = Call(B.CALL, f?.let { mapOf(B.WHO to PhoneRoutines.callers(it)!!) }.orEmpty())), fire.values)
+        assertTrue("everyone", takes(null, ann) && takes(null, unknown))
+        assertTrue(takes(AppFilter(people = listOf("ann")), ann))
+        assertFalse(takes(AppFilter(people = listOf("Bob")), ann) || takes(AppFilter(people = listOf("Ann")), unknown))
+        assertTrue("part of the number", takes(AppFilter(only = listOf("+32")), ann))
+        assertFalse(takes(AppFilter(never = listOf("Ann")), ann) || takes(AppFilter(only = listOf("call")), ann))
+        assertTrue("an unknown caller passes a never", takes(AppFilter(never = listOf("Ann")), unknown))
+        assertEquals("nothing set is everyone", null, PhoneRoutines.callers(AppFilter(off = listOf("x"))))
     }
 }

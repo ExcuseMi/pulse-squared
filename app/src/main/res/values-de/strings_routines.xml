@@ -32,7 +32,7 @@
  <string name="rt_slot_reminders">Erinnerungen</string>
  <!-- The same, later in a list ("Watch face, tide ports"). -->
  <string name="rt_slot_face_mid">Zifferblatt</string>
- <string name="rt_slot_custom_item_mid">Element des benutzerdefinierten Zifferblatts</string>
+ <string name="rt_slot_custom_item_mid">Element des Zifferblatts „Eigenes“</string>
  <string name="rt_slot_tide_mid">Gezeitenhäfen</string>
  <string name="rt_slot_cities_mid">Weltstädte</string>
  <string name="rt_slot_alarms_mid">Alarme</string>
@@ -41,10 +41,10 @@
  <!-- Notifications (the old Sources page). -->
 
  <!-- The Watch tab and Watch settings. -->
- <string name="rt_watch_settings">Uhr-Einstellungen</string>
+ <string name="rt_watch_settings">Uhreinstellungen</string>
  <string name="rt_watch_settings_sub">Licht, Uhrzeit</string>
- <string name="rt_watch_settings_sub_face">Licht, Zifferblatt, Uhrzeit</string>
- <string name="rt_more_watch">Uhrzeit und Taste</string>
+ <string name="rt_watch_settings_sub_face">Licht, Herzfrequenz, Zifferblatt, Uhrzeit</string>
+ <string name="rt_more_watch">Zeit und Widgets</string>
 
  <!-- Workouts tab. -->
  <string name="rt_zones_sub">Deine Zonen und maximale Herzfrequenz</string>

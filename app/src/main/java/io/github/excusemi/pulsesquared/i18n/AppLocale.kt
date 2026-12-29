@@ -38,7 +38,7 @@ object AppLocale {
     fun read(context: Context): PluginLocale {
         val phone = ConfigurationCompat.getLocales(Resources.getSystem().configuration)
         val phoneTags = (0 until phone.size()).mapNotNull { phone[it]?.toLanguageTag() }
-        val app = AppLanguage.current(context).tag
+        val app = AppLanguage.current(context)
         val first = phone[0] ?: Locale.getDefault()
         val region = first.country.takeIf { it.isNotEmpty() }
         return of(
@@ -88,6 +88,8 @@ object AppLocale {
         // The context holds the locale as state: LOCALE_CHANGED, UNITS_CHANGED, TIMEZONE_CHANGED for what changed.
         runCatching { io.github.excusemi.pulsesquared.plugins.StateFacts.locale(now) }
         events.forEach(send)
+        // The phone's clock, language or colours changed too, not only what the plugins hear of.
+        io.github.excusemi.pulsesquared.widget.HomeWidget.poke(context)
     }
 
     /**

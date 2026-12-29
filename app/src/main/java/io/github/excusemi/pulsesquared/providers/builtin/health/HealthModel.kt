@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.providers.builtin.health
 
+import io.github.excusemi.pulsesquared.autolight.HrMeasuring
 import io.github.excusemi.pulsesquared.battery.BatteryNow
 import java.time.LocalDate
 import java.time.LocalTime
@@ -18,7 +19,8 @@ data class DayHealth(val date: LocalDate, val steps: Int? = null, val hrRest: In
  * What the engine looks at for one [watch] at [nowMs]: the stored days (the last weeks, for the baseline), the hours
  * and heart rate of today and yesterday, the step goal set on the watch, the battery as the screens show it,
  * asleep (null: not known), [upSinceMs] the moment the person was last up (the end of the last night or nap; null: not
- * known) and [nightHeld] why the night is not over yet (the quiet night on, the night not read; null: it is).
+ * known) and [nightHeld] why the night is not over yet (the quiet night on, the night not read; null: it is),
+ * and when the watch is set to measure the heart rate ([measuring]).
  */
 data class HealthSnapshot(
     val watch: String,
@@ -32,6 +34,7 @@ data class HealthSnapshot(
     val asleep: Boolean? = null,
     val upSinceMs: Long? = null,
     val nightHeld: String? = null,
+    val measuring: HrMeasuring = HrMeasuring.ALWAYS,
 )
 
 /** Where the engine's data comes from; tests use a fake. */

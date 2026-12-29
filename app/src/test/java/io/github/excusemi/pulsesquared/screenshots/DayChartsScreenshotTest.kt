@@ -70,11 +70,9 @@ class DayChartsScreenshotTest : ScreenshotTest() {
     }
     private val toCard = { composeRule.onNodeWithTag("today-steps-day").performScrollTo(); Unit }
 
-    @Test fun light() = snap("today_dayline", false, content = card(usual))
-    @Test fun dark() = snap("today_dayline", true, content = card(usual))
+    @Test fun lightAndDark() = snapBoth("today_dayline", content = card(usual))
     @Test fun noUsualLight() = snap("today_dayline_no_usual", false, content = card())
-    @Test fun cursorLight() = snap("today_dayline_cursor", false, before = cursor, content = card(usual))
-    @Test fun cursorDark() = snap("today_dayline_cursor", true, before = cursor, content = card(usual))
+    @Test fun cursorLightAndDark() = snapBoth("today_dayline_cursor", before = cursor, content = card(usual))
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dutchNarrow() = snap("today_dayline_nl_360", false, before = cursor, content = card(usual))
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun dutchNarrowDark() = snap("today_dayline_nl_360", true, content = card(usual))
     @Test @Config(qualifiers = "w360dp-h740dp-420dpi", fontScale = 1.3f) fun large() = snap("today_dayline_large", false, before = cursor, content = card(usual))

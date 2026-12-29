@@ -44,12 +44,10 @@ class StrideScreenshotTest : ScreenshotTest() {
     }
     private val toHint: () -> Unit = { composeRule.onNodeWithTag(STRIDE_HINT_TAG).performScrollTo(); Unit }
 
-    @Test fun settingsLight() = snap("stride_settings", false, before = toStride, content = settings)
-    @Test fun settingsDark() = snap("stride_settings", true, before = toStride, content = settings)
+    @Test fun settingsLightAndDark() = snapBoth("stride_settings", before = toStride, content = settings)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun settingsDutch() = snap("stride_settings_nl_360", false, before = toStride, content = settings)
     @Test fun settingsEmpty() = snap("stride_settings_empty", false, before = toStride, content = empty)
 
-    @Test fun workoutLight() = snap("stride_workout_hint", false, before = toHint, content = page)
-    @Test fun workoutDark() = snap("stride_workout_hint", true, before = toHint, content = page)
+    @Test fun workout() = snapBoth("stride_workout_hint", before = toHint, content = page)
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun workoutDutch() = snap("stride_workout_hint_nl_360", false, before = toHint, content = page)
 }

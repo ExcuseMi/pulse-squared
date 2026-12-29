@@ -37,7 +37,7 @@ class HealthWriterTest {
         val writer = HealthWriter(host, sink, clock, host::log)
         writer.healthRead(H5600, read, allKinds)
         assertEquals(3, sink.written.size)
-        assertTrue(sink.written.all { it.version == 0L })
+        assertTrue(sink.written.all { it.version == clock.millis() })
         writer.healthRead(H5600, read, allKinds)
         assertEquals("one call per record type", 2, sink.batches.size)
         assertEquals(listOf(
@@ -99,7 +99,7 @@ class HealthWriterTest {
         host.routes[H5600] = listOf(pos("2026-11-24T09:05:00Z"), pos("2026-11-24T09:06:00Z"))
         writer.workoutStored(H5600, run)
         writer.workoutStored(H5600, run)
-        assertEquals(listOf(0L, 1L), sink.written.map { it.version })
+        assertEquals("without the route below any version", listOf(-1, clock.millis()), sink.written.map { it.version })
         assertEquals(2, (sink.written.last().record as PlannedExercise).route.size)
     }
 
@@ -133,7 +133,7 @@ class HealthWriterTest {
         writer.healthRead(H5600, read, allKinds)
         val second = sink.batches.last()
         assertEquals(listOf("steps/2026-11-24T09:00"), second.map { it.record.key })
-        assertEquals(1L, second.single().version)
+        assertEquals(clock.millis() + 1, second.single().version)
     }
 
     @Test fun aNewWriterOnTheSameStorageStillKnowsWhatWasWritten() = runTest {
@@ -223,7 +223,7 @@ class HealthWriterTest {
         val writer = HealthWriter(host, sink, clock, host::log)
         writer.healthRead(H5600, read, allKinds)
         assertEquals(
-            listOf("distance/w1", "exercise/w1", "hr/2026-11-24", "kcal/w1", "resp/2026-11-24", "sleep/2026-11-24", "steps/2026-11-24T08:00", "steps/2026-11-24T09:00"),
+            listOf("distance/w1", "exercise/w1", "hr/2026-11-24T08:00Z", "kcal/w1", "resp/2026-11-24", "sleep/2026-11-24", "steps/2026-11-24T08:00", "steps/2026-11-24T09:00"),
             sink.written.map { it.record.key }.sorted(),
         )
         assertEquals(2, (sink.written.first { it.record.key == "sleep/2026-11-24" }.record as PlannedSleep).stages.size)
@@ -262,7 +262,7 @@ class HealthWriterTest {
         val writer = HealthWriter(host, sink, clock, host::log)
         writer.healthRead(H5600, read, allKinds)
         assertEquals(PluginStatus.Error("Health Connect has no write permission for this app"), host.statuses.last())
-        assertTrue("nothing marked as written", host.storage(H5600).keys().isEmpty())
+        assertTrue("nothing marked as written", host.storage(H5600).keys().none { it.startsWith(WriteLedger.PREFIX) && "hrp" !in it } && !WriteLedger(host.storage(H5600)).knows(day))
         sink.fail = null
         writer.healthRead(H5600, read, allKinds)
         assertEquals(3, sink.written.size)
@@ -324,13 +324,13 @@ class HealthWriterTest {
         writer.healthRead(H5600, read, setOf(DataKind.Hours))
         val ids = sink.written.map { HcRecords.toRecord(it, H5600.key, null, ZoneOffset.UTC).metadata.clientRecordId to it.version }
         assertEquals(listOf(
-            "${HcRecords.OLD_ID_PREFIX}/${H5600.key}/steps/2026-11-24T09:00" to 1L,
-            "pulsesquared/${H5600.key}/steps/2026-11-24T10:00" to 0L,
+            "${HcRecords.OLD_ID_PREFIX}/${H5600.key}/steps/2026-11-24T09:00" to clock.millis(),
+            "pulsesquared/${H5600.key}/steps/2026-11-24T10:00" to clock.millis(),
         ), ids)
 
         host.records[DataKind.Hours] = listOf(HourRecord(day.atTime(9, 0), steps = 1500))
         writer.healthRead(H5600, read, setOf(DataKind.Hours))
         val again = sink.batches.last().single()
-        assertEquals("the old record stays under its id", HcRecords.OLD_ID_PREFIX to 2L, again.idPrefix to again.version)
+        assertEquals("the old record stays under its id", HcRecords.OLD_ID_PREFIX to clock.millis() + 1, again.idPrefix to again.version)
     }
 }

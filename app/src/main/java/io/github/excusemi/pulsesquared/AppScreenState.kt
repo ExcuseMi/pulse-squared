@@ -8,11 +8,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import io.github.excusemi.pulsesquared.utils.AppForeground
+import io.github.excusemi.pulsesquared.session.ConnectionCause
 import io.github.excusemi.pulsesquared.session.EntryReason
+import io.github.excusemi.pulsesquared.session.Session
 import io.github.excusemi.pulsesquared.session.SessionManager
 import io.github.excusemi.pulsesquared.session.SessionPhase
 import io.github.excusemi.pulsesquared.session.SessionState
@@ -22,6 +25,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.excusemi.pulsesquared.session.KeepConnected
 import io.github.excusemi.pulsesquared.session.OpenOnConnect
 import io.github.excusemi.pulsesquared.session.WatchList
+import io.github.excusemi.pulsesquared.session.WatchRoles
 import io.github.excusemi.pulsesquared.session.OpenedWatch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,7 +60,8 @@ class AppScreenState @Inject constructor(
     pluginScreenState: PluginScreenState,
     @ApplicationContext appContext: Context
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** As long as the process; a test ends its own. */
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val state: StateFlow<AppNavigationState> =
         combine(
@@ -76,6 +81,26 @@ class AppScreenState @Inject constructor(
 
     /** The watch this class opened by itself ([pinStep]); null: none, or the person opened one. */
     private var pinned: String? = null
+
+    /**
+     * [pinned] is the watch opened at the app's start: the watches the person had connected before it opened. Null: it
+     * is not. That watch stays while it connects or is away, also when another one connects by itself or for a visit;
+     * only one the person connects after the start takes its place.
+     */
+    private var connectedBeforeStart: Set<String>? = null
+
+    /** The connected watches (upper case) whose connection the person started; not the ones that only visit. */
+    private fun byPerson(sessions: Map<String, Session>): Set<String> = sessions.filter { (address, s) ->
+        val st = s.state.value
+        st.phase is SessionPhase.Ready && st.cause == ConnectionCause.USER && !WatchRoles.isSync(address)
+    }.keys
+
+    /** Tells of each change of the sessions, and of a watch that got ready beside the shown one. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val connected = sessionManager.sessions.flatMapLatest { all ->
+        if (all.isEmpty()) kotlinx.coroutines.flow.flowOf(emptySet())
+        else combine(all.values.map { it.state }) { byPerson(all) }.distinctUntilChanged()
+    }
 
     init {
         // An always-connected watch that connects, or is connected, while the app is in front on the first
@@ -105,7 +130,7 @@ class AppScreenState @Inject constructor(
         scope.launch {
             combine(
                 combine(sessionManager.sessionState, OpenOnConnect.waiting) { session, waiting -> session to waiting },
-                state, AppForeground.inFront, OpenedWatch.address, sessionManager.sessions,
+                state, AppForeground.inFront, OpenedWatch.address, connected,
             ) { (session, waiting), nav, inFront, opened, _ -> PinInput(session, waiting, nav.screen, inFront, opened) }
                 .collect { (session, waiting, screen, inFront, opened) ->
                     pin(session, screen, inFront, opened)
@@ -120,16 +145,17 @@ class AppScreenState @Inject constructor(
     private data class PinInput(val session: SessionState, val waiting: String?, val screen: AppScreen, val inFront: Boolean, val opened: String?)
 
     private fun pin(session: SessionState, screen: AppScreen, inFront: Boolean, opened: String?) {
+        val byPerson = byPerson(sessionManager.sessions.value)
         // The watch opened at the app's start (OpenedWatch.openAtStart) is this class's own auto-open from now on.
-        OpenedWatch.takeStartPin(opened)?.let { pinned = it }
-        if (opened == null || !OpenOnConnect.sameAddress(opened, pinned)) pinned = null
+        OpenedWatch.takeStartPin(opened)?.let { pinned = it; connectedBeforeStart = byPerson }
+        if (opened == null || !OpenOnConnect.sameAddress(opened, pinned)) { pinned = null; connectedBeforeStart = null }
         val held = pinned
         val pinnedActive = held != null && sessionManager.sessionOf(held)?.isActive == true
-        val others = sessionManager.activeAddresses().any { !OpenOnConnect.sameAddress(it, held) }
+        val others = (connectedBeforeStart?.let { byPerson - it } ?: sessionManager.activeAddresses()).any { !OpenOnConnect.sameAddress(it, held) }
         val shown = session.watch.address.takeIf { session.phase is SessionPhase.Ready }
         when (val step = pinStep(screen, inFront, opened, held, shown, pinnedActive, others)) {
-            is Pin.Open -> { pinned = step.address.uppercase(); OpenedWatch.open(step.address) }
-            Pin.Release -> { pinned = null; OpenedWatch.close() }
+            is Pin.Open -> { pinned = step.address.uppercase(); connectedBeforeStart = null; OpenedWatch.open(step.address) }
+            Pin.Release -> { pinned = null; connectedBeforeStart = null; OpenedWatch.close() }
             Pin.Keep -> Unit
         }
     }
@@ -145,7 +171,8 @@ class AppScreenState @Inject constructor(
         /**
          * [shown]: the one ready watch the main screens show without an opened watch. Opens it only while the app is
          * in front on the main screens and no watch is opened; releases the watch it opened itself ([pinned]) once
-         * its session is closed and another watch is connected. Never in the background, on the watch list or a
+         * its session is closed and another watch is connected ([othersActive]; for the watch opened at the app's start
+         * only one the person connected since). Never in the background, on the watch list or a
          * button's own screen.
          */
         internal fun pinStep(

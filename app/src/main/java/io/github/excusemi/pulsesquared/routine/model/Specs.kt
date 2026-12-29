@@ -53,6 +53,9 @@ sealed interface ParamType {
     /** A reference param: things the person has elsewhere in the app ([RefKinds]). */
     data class Refs(val kind: String, val multi: Boolean = true) : ParamType
 
+    /** Who calls: everyone, or the people and words of an app's filter ([io.github.excusemi.pulsesquared.notifications.AppFilter], as JSON). */
+    data object Callers : ParamType
+
     /** One of the fixed alert patterns. */
     data object AlertPattern : ParamType
 
@@ -85,6 +88,8 @@ data class ParamSpec(
     val required: Boolean = true,
     val default: Arg? = null,
     val help: String? = null,
+    /** The param of the same call that must be chosen first (a message's "To" after its way of sending): until then this one is not asked or missed. */
+    val after: String? = null,
 )
 
 /** A value a fire carries, a `{id}` placeholder in a step's texts. */
@@ -117,6 +122,11 @@ data class TriggerDef(
     /** Whether the trigger itself is about the watch (connected, button): a routine on it needs no watch step. */
     val watch: Boolean = false,
     val retracts: Boolean = true,
+    /**
+     * The title and text a new routine's message starts with: what it is, then its values, short enough for the
+     * watch's two lines (about 15 and 14 characters); null: made from [name] and [values].
+     */
+    val message: Pair<String, String>? = null,
     /** How often it fires and at what, where the sentence cannot say it ("Once a day at most"); shown under it. */
     val about: String? = null,
     /**
@@ -131,6 +141,10 @@ data class TriggerDef(
      */
     val endedBy: String? = null,
     val endedByFlip: String? = null,
+    /** Its values are known only when it fires (a Kotlin plugin that declares none): no {name} of a text is called wrong. */
+    val openValues: Boolean = false,
+    /** The plugin it is picked under in the list of starts ("Home Assistant"); null: its [group]. */
+    val from: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 }
@@ -152,6 +166,8 @@ data class ConditionDef(
     val op: String? = null,
     val line: String? = null,
     val notLine: String? = null,
+    /** What it goes by, where its name cannot say it; shown where it is picked and under its row. */
+    val about: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
 
@@ -181,7 +197,7 @@ data class RoutineDecls(
 /**
  * A step a provider declares. [watch]: it ends on the watch. [needs]: it only follows a trigger of that shape
  * (forwarding a phone notification needs a MIRROR). [phoneSide]: it may be all a routine does (send a message, a
- * Home Assistant action).
+ * Home Assistant action). [under]: the step as a trigger (by its key) has it, with a name or params of its own.
  */
 data class StepDef(
     val key: String,
@@ -190,8 +206,14 @@ data class StepDef(
     val watch: Boolean = false,
     val needs: Shape? = null,
     val phoneSide: Boolean = false,
+    val under: Map<String, StepDef> = emptyMap(),
+    /** What it does, where its name cannot say it (a plugin's own words); shown under it. */
+    val about: String? = null,
 ) {
     fun param(id: String) = params.firstOrNull { it.id == id }
+
+    /** The step in a routine on the trigger [key]. */
+    fun on(key: String?): StepDef = under[key] ?: this
 }
 
 /**

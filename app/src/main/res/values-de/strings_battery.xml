@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
  <!-- The watch battery: the top bar's indicator, the Device card, the low card on Today and its notification. -->
- <string name="battery_watch_line">Uhr-Akku %1$s</string>
- <string name="battery_percent" translatable="false">%1$d%%</string>
- <string name="battery_level_life" translatable="false">%1$s · %2$s</string>
+ <string name="battery_watch_line">Uhrenakku %1$s</string>
  <plurals name="battery_about_days">
  <item quantity="one">etwa %1$d Tag</item>
  <item quantity="other">etwa %1$d Tage</item>
@@ -28,7 +26,8 @@
  <string name="battery_light_left">Lege deine Uhr ins Licht: %1$s, %2$s</string>
  <string name="battery_light_note">Sie lädt sich durch Licht auf: ein paar Stunden am Fenster oder draußen genügen.</string>
  <string name="battery_charge_note">Lade sie bald auf: Die Uhr stellt die Messungen ein, wenn der Akku leer ist.</string>
- <string name="channel_watch_battery">Uhr-Akku</string>
+ <string name="battery_charge_note_low">Bei „Niedrig“ trennt sie die Verbindung zum Telefon: keine Benachrichtigungen, keine Synchronisierung.</string>
+ <string name="channel_watch_battery">Uhrenakku</string>
  <string name="channel_watch_battery_desc">Einmal pro Ladevorgang, wenn der Akku der Uhr schwach wird</string>
  <!-- The Battery page: the level over time, the way to empty and the notification's switch. -->
  <string name="battery_page_title">Akku</string>
@@ -102,5 +101,9 @@
  </plurals>
  <string name="battery_step_low">Niedrig</string>
  <string name="battery_step_charging">Lädt</string>
- <string name="battery_soon_sub_level">Einmal pro Ladevorgang, wenn die Uhr einen Balken oder „Niedrig“ anzeigt</string>
+ <string name="battery_soon_sub_level">Einmal pro Ladevorgang, bei 1 Balken oder weniger</string>
+ <!-- The Battery page of an H5600: the zone from Low down, where the watch drops off Bluetooth. -->
+ <string name="battery_no_bluetooth">Kein Bluetooth</string>
+ <string name="battery_no_bluetooth_note">Bei „Niedrig“ trennt die Uhr die Verbindung zum Telefon: keine Benachrichtigungen und keine Synchronisierung, bis sie geladen ist.</string>
+ <string name="battery_level_chart_spoken">Ladestand im Zeitverlauf, jetzt %1$s. Der Bereich bei „Niedrig“ heißt „Kein Bluetooth“: Dort trennt die Uhr die Verbindung zum Telefon.</string>
 </resources>

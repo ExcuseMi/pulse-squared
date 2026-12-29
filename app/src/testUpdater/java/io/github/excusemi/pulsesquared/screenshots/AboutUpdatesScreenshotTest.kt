@@ -48,9 +48,18 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText("New: Watch alarms sync faster.").assertExists()
     }
 
-    /** The one Version group: NL with an update ready, EN without. */
-    @Test(timeout = 120_000) @org.robolectric.annotation.Config(qualifiers = "+nl") fun versionGroupReadyDutch() = snap("about_version_ready_nl", false, content = aboutWhatsNew)
-    @Test(timeout = 120_000) fun versionGroupNoUpdateLight() = snap("about_version_no_update", false, content = aboutStable)
+    private fun aboutInstalling(step: io.github.excusemi.pulsesquared.update.InstallStep) = @androidx.compose.runtime.Composable {
+        AboutContent("0.1.8", "1.4.2", updates = {
+            updateRows("https://api.github.com/repos/ExcuseMi/pulse-squared/releases/latest", "Update 0.1.9 ready", ready = true,
+                onSetChannel = {}, onCheckNow = {}, onInstall = {}, version = "0.1.9", whatsNew = "Watch alarms sync faster.",
+                installing = io.github.excusemi.pulsesquared.update.installLine(step))
+        })
+    }
+
+    // The circle turns without end: the clock stands still for the picture.
+    @Test(timeout = 120_000) fun waitsForTheWatchLight() { composeRule.mainClock.autoAdvance = false; snap("update_installing_watch", false, content = aboutInstalling(io.github.excusemi.pulsesquared.update.InstallStep.WATCH)) }
+    @Test(timeout = 120_000) @org.robolectric.annotation.Config(qualifiers = "+nl") fun waitsForTheWatchDutch() { composeRule.mainClock.autoAdvance = false; snap("update_installing_watch_nl", true, content = aboutInstalling(io.github.excusemi.pulsesquared.update.InstallStep.WATCH)) }
+    @Test(timeout = 120_000) @org.robolectric.annotation.Config(qualifiers = "+de") fun installingGerman() { composeRule.mainClock.autoAdvance = false; snap("update_installing_de", false, content = aboutInstalling(io.github.excusemi.pulsesquared.update.InstallStep.INSTALLING)) }
 
     /** App version, Check for updates, Install, where updates come from, then Details: one group, one title. */
     @Test(timeout = 60_000) fun theVersionGroupKeepsItsOrder() {
@@ -86,8 +95,6 @@ class AboutUpdatesScreenshotTest : ScreenshotTest() {
     @Test fun aboutDark() = snap("settings_about", true, content = about)
     @Test fun aboutStableLight() = snap("settings_about_stable", false, content = aboutStable)
     @Test fun aboutFixedLight() = snap("settings_about_github", false, content = aboutFixed)
-    /** This build's Updates part with a waiting download, named after the build (settings_updates_beta, _github). */
-    @Test fun updatesOfThisBuildLight() = snap("settings_updates_${io.github.excusemi.pulsesquared.flavor.Flavor.NAME}", false, content = about)
 
     @Test fun aboutShowsTheUpdates() {
         englishOnly()

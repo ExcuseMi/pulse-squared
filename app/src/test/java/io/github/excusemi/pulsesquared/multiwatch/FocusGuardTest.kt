@@ -102,6 +102,8 @@ class FocusGuardTest {
         "watchvalues/WatchCaps.kt|Watches|1",
         "watchvalues/WatchVariables.kt|CurrentWatch|2",
         "watchvalues/WatchVariables.kt|Watches|4",
+        // The home screen widget is a screen: the watch Today shows, else the last one connected.
+        "widget/HomeWidget.kt|CurrentWatch|1",
     )
 
     private fun scan(): Map<String, Int> {

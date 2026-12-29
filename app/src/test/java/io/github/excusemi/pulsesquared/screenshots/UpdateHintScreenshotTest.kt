@@ -45,8 +45,7 @@ class UpdateHintScreenshotTest : ScreenshotTest() {
             update = DevicesUpdate("0.1.9", "Update 0.1.9 ready", "Watch alarms sync faster.")), DevicesActions(openAbout = {}))
     }
 
-    @Test(timeout = 120_000) fun topBarDotLight() = snap("update_hint_topbar", false, content = bar(true))
-    @Test(timeout = 120_000) fun topBarDotDark() = snap("update_hint_topbar", true, content = bar(true))
+    @Test(timeout = 120_000) fun topBarDot() = snapBoth("update_hint_topbar", content = bar(true))
     @Test(timeout = 120_000) @Config(qualifiers = "+nl") fun topBarDotDutch() = snap("update_hint_topbar_nl", false, content = bar(true))
     @Test(timeout = 120_000) fun settingsAboutDotLight() = snap("update_hint_settings_about", false, before = toAbout, content = settings)
     @Test(timeout = 120_000) @Config(qualifiers = "+nl") fun settingsAboutDotDutch() = snap("update_hint_settings_about_nl", false, before = toAbout, content = settings)

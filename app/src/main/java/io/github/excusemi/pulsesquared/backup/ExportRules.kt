@@ -11,14 +11,12 @@ import java.net.URI
 object ExportRules {
     /** Keys of this phone only: they mean nothing on another. */
     private val PHONE_ONLY = setOf(
-        "update_status", "log_upload_on", "log_upload_device", "log_upload_cursor", "log_upload_seq", "log_upload_status", "log_upload_triggered",
-        "log_upload_after_read", "watch_data_on", "watch_data_cursor", "watch_data_status",
-        // The Troubleshooting switches: each is turned on on this phone, after its dialog.
-        "share_log_on", "share_data_on", "remote_help_enabled",
+        "update_status", "log_upload_device", "log_upload_cursor", "log_upload_seq", "log_upload_status", "log_upload_triggered",
+        "log_upload_after_read", "watch_data_cursor", "watch_data_status",
         "health_bg_last_ok_ms", "health_bg_last_fail_ms", "health_bg_last_line", "phone_notifications.recent",
         // The ids of the phone calendars shared with plugins mean nothing on another phone; the ICS links (names) do travel, their addresses are secrets.
         "plugin.jsruntime.calendar.phone.enabled",
-        // Remote help's outbox and marks, the update downloaded: what Android's restore drops too.
+        // The Troubleshooting switches, remote help's outbox and marks, the update downloaded: what Android's restore drops too.
     ) + RestoreCleanup.PHONE_KEYS
 
     /** State of the built-in sources: ntfy's ids taken per subscription, the health signals' sends per watch, Email's UIDs per folder. */
@@ -26,7 +24,9 @@ object ExportRules {
         // Which watches came with a restore and are not linked here yet: this phone's own.
         io.github.excusemi.pulsesquared.watch.RestoredWatches.PREFIX,
         // Which file holds a watch's history: this install's choice (a file name, no secret); the history itself travels.
-        HISTORY_FILE)
+        HISTORY_FILE,
+        // What each placed home screen widget shows, by this phone's ids of them.
+        io.github.excusemi.pulsesquared.widget.HomeWidgetValues.PREFIX, io.github.excusemi.pulsesquared.widget.HomeWidgetValues.ASIDE)
 
     /** The store key that names a watch's history file ([io.github.excusemi.pulsesquared.history.HistoryDb.fileFor]). */
     const val HISTORY_FILE = "history.db@"

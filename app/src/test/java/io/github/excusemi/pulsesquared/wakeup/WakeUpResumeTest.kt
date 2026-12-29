@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * A kept wake-up with no service (a new process, also after a reboot): only the silent states that watch for signs of
- * being up start the service again; every other state keeps its own alarms as before.
+ * being up, and the question at the alarm's time, start the service again; every other state keeps its own alarms as before.
  */
 class WakeUpResumeTest {
     private val alarm = Instant.parse("2026-11-28T07:00:00Z")
@@ -20,7 +20,7 @@ class WakeUpResumeTest {
     private fun resume(s: WakeState, at: Instant, running: Boolean = false) = WakeUpMachine.resume(Wake(s, alarm), running, at)
 
     private val early = WakeState.Early(alarm)
-    private val byWatch = WakeState.Checking(alarm, min(-5), min(-4), firstSign = min(-4), byWatch = true)
+    private val question = WakeState.Asking(alarm, alarm)
     // Stopped at 2, no sign since: asks at 7 (lastSign + QUIET), the hour ends at 62.
     private val notAsked = WakeState.AwakeCheck(alarm, min(2), min(62), min(2))
     private val asked = notAsked.copy(asked = min(9))
@@ -31,8 +31,8 @@ class WakeUpResumeTest {
 
     @Test fun onlyTheSilentStatesRestart() {
         assertEquals(Resume.Restart, resume(early, min(-20)))
-        assertEquals(Resume.Restart, resume(byWatch, min(3)))
-        assertEquals(Resume.Restart, resume(byWatch, min(60)))
+        assertEquals(Resume.Restart, resume(question, min(3)))
+        assertEquals(Resume.Restart, resume(question, min(60)))
         assertEquals(Resume.Restart, resume(notAsked, min(4)))
         assertEquals(Resume.Restart, resume(notAsked, min(20)))
     }
@@ -68,7 +68,7 @@ class WakeUpResumeTest {
     }
 
     @Test fun nothingWhileTheServiceRuns() {
-        for (s in listOf(early, byWatch, notAsked, asked, ringing, buzzing)) assertEquals(Resume.None, resume(s, min(-20), running = true))
+        for (s in listOf(early, question, notAsked, asked, ringing, buzzing)) assertEquals(Resume.None, resume(s, min(-20), running = true))
         assertEquals(Resume.None, resume(notAsked, min(4), running = true))
     }
 
@@ -76,14 +76,16 @@ class WakeUpResumeTest {
         // The started service renders the kept state (no ringing, buzz or question for these) and ticks at its deadline.
         // That tick, at the deadline or as late as a restart is allowed, at most asks the question or ends the check.
         // (The early window's deadline is the alarm itself: its tick is the alarm at its time, restarted only before it.)
-        val cases = listOf(byWatch to min(3), byWatch to min(60), notAsked to min(4), notAsked to min(37))
+        val cases = listOf(notAsked to min(4), notAsked to min(37))
         for ((s, at) in cases) {
             assertEquals(Resume.Restart, resume(s, at))
             val tickAt = maxOf(at, WakeUpMachine.deadline(s)!!)
             val next = machine.tick(Wake(s, alarm), tickAt).wake.state
             assertTrue("$s at $tickAt: $next", next !is WakeState.Ringing && next !is WakeState.Buzzing)
         }
-        assertEquals(WakeState.Idle, machine.tick(Wake(byWatch, alarm), min(60)).wake.state)
+        // The unanswered question is the one that rings; half an hour late it does not.
+        assertTrue(machine.tick(Wake(question, alarm), min(3)).wake.state is WakeState.Ringing)
+        assertEquals("too late to ring", WakeState.Idle, machine.tick(Wake(question, alarm), min(60)).wake.state)
         assertEquals(min(37), (machine.tick(Wake(notAsked, alarm), min(37)).wake.state as WakeState.AwakeCheck).asked)
     }
 

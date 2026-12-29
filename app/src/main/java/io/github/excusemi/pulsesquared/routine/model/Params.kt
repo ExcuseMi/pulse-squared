@@ -15,9 +15,14 @@ object Params {
         is ParamType.Text -> a is Arg.Scalar && a.v.length <= type.max
         ParamType.Switch -> a is Arg.Scalar && (a.v == "true" || a.v == "false")
         is ParamType.Refs -> a is Arg.Refs && (type.multi || a.v.size <= 1) && a.v.all { it.kind == type.kind }
+        ParamType.Callers -> a is Arg.Scalar
         ParamType.AlertPattern -> a is Arg.Scalar && a.v.isNotBlank()
         ParamType.WatchSettings -> a is Arg.Scalar
     }
+
+    /** Nothing filled in: no arg, only blank texts, or a settings step with no setting ("{}"). */
+    fun empty(type: ParamType, a: Arg?): Boolean =
+        a == null || a.texts.all { it.isBlank() } || (type == ParamType.WatchSettings && a is Arg.Scalar && settingValues(a.v)?.isEmpty() == true)
 
     /**
      * A settings step holding a setting without a value (older routines kept "" for a newly ticked one): only that step
@@ -58,5 +63,13 @@ object Params {
     fun of(call: Call, spec: ParamSpec?): Arg? = call.arg(spec?.id ?: return null) ?: spec.default
 
     /** A new call to [key] with every param's default. */
+    /** Whether [p] waits for another param of [call] that is still empty ([ParamSpec.after]). */
+    fun waits(call: Call, p: ParamSpec, specs: List<ParamSpec>): Boolean =
+        specs.firstOrNull { it.id == p.after }?.let { empty(it.type, of(call, it)) } == true
+
+    /** What a part just added asks for by itself: its first required param with no value, never one that depends on a choice before it. */
+    fun asksFirst(call: Call, specs: List<ParamSpec>): ParamSpec? =
+        specs.firstOrNull { it.required && it.after == null && empty(it.type, of(call, it)) }
+
     fun defaults(key: String, params: List<ParamSpec>): Call = Call(key, params.mapNotNull { p -> p.default?.let { p.id to it } }.toMap())
 }

@@ -15,7 +15,8 @@ class ApiSurfaceTest {
     // 0.5.0: routines. Not additive: watch.notify left the JS API, so a 0.4 plugin is refused.
     @Test fun routinesAreTheFirstBreakingChange() {
         org.junit.Assert.assertFalse(PluginApi.compatible("0.4.28"))
-        org.junit.Assert.assertTrue(PluginApi.compatible("0.5.0"))
+        // 0.5.1: SourceField.needed(). Additive.
+        for (v in listOf("0.5.0", "0.5.1")) org.junit.Assert.assertTrue(v, PluginApi.compatible(v))
         val old = object : PluginHost by NotHost {}
         org.junit.Assert.assertEquals(FailReason.NOT_SUPPORTED, (old.routineCall("facts.set", "{}") as PluginResult.Failed).reason)
     }

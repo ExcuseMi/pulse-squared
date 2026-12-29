@@ -25,8 +25,7 @@ class WorkoutExtrasScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.workout_energy_protein)).performScrollTo()
     }
 
-    @Test fun extrasLight() = snap("workout_extras", false, before = ::toExtras) { ActivitiesContent(ui, WorkoutEvents()) }
-    @Test fun extrasDark() = snap("workout_extras", true, before = ::toExtras) { ActivitiesContent(ui, WorkoutEvents()) }
+    @Test fun extras() = snapBoth("workout_extras", before = ::toExtras) { ActivitiesContent(ui, WorkoutEvents()) }
     @Test @Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun extrasDutch() =
         snap("workout_extras_nl_360", false, before = ::toExtras) { ActivitiesContent(ui, WorkoutEvents()) }
 }

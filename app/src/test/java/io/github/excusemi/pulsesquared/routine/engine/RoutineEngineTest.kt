@@ -23,6 +23,7 @@ import io.github.excusemi.pulsesquared.routine.model.StepDef
 import io.github.excusemi.pulsesquared.routine.model.TriggerDef
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,6 +98,54 @@ class RoutineEngineTest {
     }
 
     private fun spell(key: String, at: Long, kind: String = "rain") = Moment(key, at, attrs = mapOf("kinds" to listOf(kind)), values = mapOf("start" to at.toString()))
+
+    /** The process ends while a step runs (its message may have gone out): the next one says so once and sends nothing again. */
+    @Test fun aRunCutOffByTheEndOfTheProcessIsRecordedAndNotRunAgain() = runBlocking {
+        val r = routine("r1", clock, steps = listOf(StepCall("s1", Call(message.key)), StepCall("s2", Call(fail.key)), StepCall("s3", Call(message.key))))
+        val next = routine("r2", clock)
+        val state = MemoryRoutineState()
+        val at = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val env = Env().apply { routines = listOf(r, next) }
+        val stuck = RoutineEngine(object : RoutineEnv by env {
+            override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome =
+                if (step.id == "s2") { at.complete(Unit); kotlinx.coroutines.awaitCancellation() } else env.step(step, def, ctx)
+        }, state)
+        val process = launch { stuck.publish(clock.key, listOf(Moment("time:08:00:d1", t0))) }
+        at.await()
+        process.cancel()
+        process.join()
+        assertEquals(1, env.sent.size)
+        assertEquals("nothing recorded yet", 0, state.runs().size)
+
+        val again = Env().apply { routines = listOf(r, next); now = t0 + 2 * min }
+        val e = RoutineEngine(again, state)
+        e.wake()
+        val run = state.runs("r1").single()
+        assertEquals(RunEnd.CUT_OFF, run.end)
+        assertEquals(t0, run.at)
+        assertEquals(listOf(true to "sent", null to "cut_off", null to "not_run"), run.steps.map { it.ok to it.code })
+        assertEquals("the one that waited behind it runs, inside its window", listOf("r2"), again.sent.map { it.first })
+        e.wake(); RoutineEngine(again, state).replan()
+        assertEquals(1, state.runs("r1").size)
+        assertEquals(1, again.sent.size)
+        assertEquals("nothing left behind", emptyMap<String, String>(), state.values("running:"))
+    }
+
+    /** A busy chat: a forwarded phone notification writes no record of a run that goes on, any other run does. */
+    @Test fun aForwardedNotificationKeepsNoRunningRecord() = runBlocking {
+        for ((def, kept) in listOf(note to false, clock to true)) {
+            val memory = MemoryRoutineState()
+            val written = mutableListOf<String>()
+            val state = object : RoutineState by memory {
+                override fun putValue(key: String, json: String?) { if (key.startsWith("running:")) written += key; memory.putValue(key, json) }
+            }
+            val env = Env().apply { routines = listOf(routine("r1", def)) }
+            val e = RoutineEngine(env, state)
+            if (def === note) e.fire(note.key, Fire("key1", t0)) else e.publish(clock.key, listOf(Moment("time:08:00:d1", t0)))
+            assertEquals(def.key, 1, memory.runs("r1").size)
+            assertEquals(def.key, kept, written.isNotEmpty())
+        }
+    }
 
     @Test fun eachLeadHasItsOwnMinute() = runBlocking {
         val (env, e) = engine(routine("r1", rain, mapOf("before" to Arg.Ids(listOf("15", "30")))))
@@ -261,11 +310,44 @@ class RoutineEngineTest {
         assertEquals("late", e.state.runs().first().why)
     }
 
+    /** After a restart of the phone nothing is remembered, and the kept occurrences still say fired. */
+    @Test fun whatComesBackAfterARestartAlertsNothing() = runBlocking {
+        val pill = mapOf("title" to "Pills", "text" to "Take one")
+        val (env, e) = engine(routine("r1", note))
+        e.fire(note.key, Fire("sbn:1", t0, values = pill, news = News.FIRST, time = t0))
+        env.now = t0 + 60 * min
+        e.fire(note.key, Fire("sbn:1", env.now, values = pill, news = News.FIRST, time = t0))
+        assertEquals(listOf(false, true), env.sent.map { it.second.update })
+        env.now = t0 + 120 * min
+        e.fire(note.key, Fire("sbn:1", env.now, values = pill, news = News.FIRST, time = env.now))
+        assertFalse("a later time is news", env.sent.last().second.update)
+        e.fire(note.key, Fire("sbn:1", env.now, values = pill + ("text" to "Take two"), news = News.FIRST))
+        assertFalse("another text is news", env.sent.last().second.update)
+        assertEquals(3, e.state.runs("r1").size)
+    }
+
+    /** "Only alert once" is about a second alert: one held back so far has had none. */
+    @Test fun onlyAlertOnceStillAlertsWhereItDidNotYet() = runBlocking {
+        val (env, e) = engine(routine("r1", note, conditions = listOf(ConditionCall(Call(asleep.key), not = true))))
+        env.facts[asleep.key] = true
+        e.fire(note.key, Fire("sbn:1", t0, news = News.FIRST))
+        env.facts[asleep.key] = false
+        repeat(2) { e.fire(note.key, Fire("sbn:1", t0 + min, news = News.CHANGED)) }
+        assertEquals("once with its alert, then silent", listOf(false, true), env.sent.map { it.third })
+    }
+
+    @Test fun whatComesTooSoonIsSentOnAtMostSoOftenAMinute() = runBlocking {
+        val (env, e) = engine(routine("r1", note))
+        repeat(10) { e.fire(note.key, Fire("sbn:1", t0 + it, news = if (it == 0) News.FIRST else News.SOON)) }
+        assertEquals(RoutineEngine.PER_MINUTE, env.sent.count { it.second.sendOn })
+    }
+
+    /** An update that is no news stays silent and is no run; [newsUnderTheSameKeyRunsAsANewOne] is the other half of the rule. */
     @Test fun mirrorUpdatesInPlaceAndEndsWhatWaits() = runBlocking {
         val (env, e) = engine(routine("r1", note), routine("r2", note, conditions = listOf(ConditionCall(Call(asleep.key), not = true)), otherwise = Otherwise.Wait()))
         env.facts[asleep.key] = true
         e.fire(note.key, Fire("sbn:1", t0, values = mapOf("text" to "a")))
-        e.fire(note.key, Fire("sbn:1", t0 + min, values = mapOf("text" to "b")))
+        e.fire(note.key, Fire("sbn:1", t0 + min, values = mapOf("text" to "b"), news = News.QUIET))
         assertEquals(listOf(false, true), env.sent.map { it.second.update })
         assertEquals("b", env.sent.last().second.values["text"])
         assertEquals("an update is no new run", 1, e.state.runs("r1").size)
@@ -275,6 +357,41 @@ class RoutineEngineTest {
         env.facts[asleep.key] = false; e.wake()
         e.fire(note.key, Fire("sbn:1", t0 + 2 * min))
         assertEquals("posted again after its removal: a new occurrence for both", 4, env.sent.size)
+    }
+
+    /** An app that reuses one id: its next reminder alerts and is a run of its own, in the place of the first on the watch. */
+    @Test fun newsUnderTheSameKeyRunsAsANewOne() = runBlocking {
+        val (env, e) = engine(routine("r1", note))
+        e.fire(note.key, Fire("sbn:1", t0, values = mapOf("text" to "a"), news = News.NEW))
+        e.fire(note.key, Fire("sbn:1", t0 + min, values = mapOf("text" to "b"), news = News.NEW))
+        assertEquals("both alert, neither as an update", listOf(false, false), env.sent.map { it.second.update || it.third })
+        assertEquals("b", env.sent.last().second.values["text"])
+        assertEquals(listOf(RunEnd.FIRED, RunEnd.FIRED), e.state.runs("r1").map { it.end })
+        assertEquals("the same occurrence: its message is replaced", 1, env.sent.map { it.second.occurrence.id }.distinct().size)
+        for (quiet in listOf(News.SOON, News.CHANGED, News.QUIET, News.SAME)) e.fire(note.key, Fire("sbn:1", t0 + 2 * min, news = quiet))
+        assertEquals("the rest only updates", List(4) { true }, env.sent.drop(2).map { it.second.update && it.third })
+        assertEquals("only what came too soon is sent on", listOf(true, false, false, false), env.sent.drop(2).map { it.second.sendOn })
+        assertEquals(2, e.state.runs("r1").size)
+    }
+
+    @Test fun newsUnderTheSameKeyIsJudgedByTheConditionsAgain() = runBlocking {
+        val awake = listOf(ConditionCall(Call(asleep.key), not = true))
+        val (env, e) = engine(routine("r1", note, conditions = awake), routine("r2", note, conditions = awake, otherwise = Otherwise.Wait()))
+        env.facts[asleep.key] = false
+        e.fire(note.key, Fire("sbn:1", t0, news = News.NEW))
+        assertEquals(2, env.sent.size)
+        env.facts[asleep.key] = true
+        e.fire(note.key, Fire("sbn:1", t0 + min, news = News.NEW))
+        assertEquals("held for both", 2, env.sent.size)
+        assertEquals(RunEnd.SKIPPED, e.state.runs("r1").first().end)
+        assertEquals(RunEnd.HELD, e.state.runs("r2").first().end)
+        env.facts[asleep.key] = false; e.wake()
+        assertEquals("the one that waits goes now, with its alert", listOf("r2" to false), env.sent.drop(2).map { it.first to it.second.update })
+        // The skipped one: the same post again is nothing new, a change without an alert goes in silently.
+        e.fire(note.key, Fire("sbn:1", t0 + 2 * min, news = News.SAME))
+        assertEquals(1, env.sent.count { it.first == "r1" })
+        e.fire(note.key, Fire("sbn:1", t0 + 3 * min, news = News.QUIET))
+        assertEquals(listOf(false, true), env.sent.filter { it.first == "r1" }.map { it.third })
     }
 
     @Test fun ofSeveralAtOnceTheFirstBuzzes() = runBlocking {

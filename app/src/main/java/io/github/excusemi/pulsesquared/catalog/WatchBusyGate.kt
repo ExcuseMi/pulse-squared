@@ -161,6 +161,28 @@ class WatchBusyGate(
         runCatching { onCheckNow(watch, h.address) }
     }
 
+    /**
+     * The watch kept as [from] is known as [to] from now on (paired again, [io.github.excusemi.pulsesquared.plugins.joined]):
+     * its hold goes along. Left under [from] no `0x28` would end it, while [measuringAt] still found it by its address.
+     * A clear `0x28` that came under [to] meanwhile ends it now.
+     */
+    fun joined(from: String, to: String) {
+        if (from == to || to.isBlank()) return
+        val after = synchronized(lock) {
+            // With no hold the newest one is clear, unless its bit 04 was taken for our own alert or let go by the safety bound.
+            val clearAt = newest[to]?.takeIf { holds[to] == null && !ownSaid.containsKey(to) && to !in expired }
+            newest.remove(from)?.let { at -> newest.merge(to, at, ::maxOf) }
+            if (expired.remove(from)) expired.add(to)
+            ownSaid.remove(from)?.let { ownSaid[to] = it }
+            // The hold of the link it has now; what waited under either key runs when it ends.
+            val h = holds.remove(from)
+            if (h != null) holds.merge(to, h) { old, new -> new.copy(waits = old.waits + new.waits) }
+            if (h != null && !h.untilLink && clearAt != null && clearAt > h.lastSeenAt) release(to, "0x28 b8 bit 04 clear, under its new id") else NOTHING
+        }
+        after()
+        onChange()
+    }
+
     /** Whether writes to [watch] wait now. The safety bound is applied here too. */
     fun holds(watch: String): Boolean {
         val h = holds[watch] ?: return false

@@ -7,9 +7,9 @@ import io.github.excusemi.pulsesquared.watch.WatchStore
  * the standard one. Android-free.
  */
 class TodayLayoutStore(private val store: WatchStore) {
-    fun load(watch: String): TodayLayout? = TodayLayout.decode(store.get(watch, NAME)?.value)
+    fun load(watch: String): StoredLayout? = StoredLayout.decode(store.get(watch, NAME)?.value)
 
-    fun save(watch: String, layout: TodayLayout) = store.put(watch, NAME, layout.encode())
+    fun save(watch: String, layout: StoredLayout) = store.put(watch, NAME, layout.encode())
 
     /** Back to the standard layout. */
     fun reset(watch: String) = store.delete(watch, NAME)

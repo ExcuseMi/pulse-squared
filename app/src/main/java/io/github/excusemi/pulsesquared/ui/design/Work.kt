@@ -1,5 +1,13 @@
 package io.github.excusemi.pulsesquared.ui.design
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -58,8 +66,11 @@ import kotlinx.coroutines.flow.update
  * keyed by its words, so a screen and its view model that name the same work count it once.
  */
 object Work {
-    /** One operation: [label] names the work; [save] for a write (its end becomes "Saved" or "Not saved"). */
-    data class Op(val label: String, val save: Boolean, val startedAt: Long)
+    /** Which way the values go, for the picture: from the watch, to it, or neither (the link itself, a change that waits). */
+    enum class Way { READ, WRITE, WAIT }
+
+    /** One operation: [label] names the work; [save] for a write (its end becomes "Saved" or "Not saved"); [way] its picture. */
+    data class Op(val label: String, val save: Boolean, val startedAt: Long, val way: Way = if (save) Way.WRITE else Way.READ)
 
     /** How the last save ended: shown briefly ([Saved]) or until the next operation ([Failed], with a retry where possible). */
     sealed interface Outcome {
@@ -78,10 +89,10 @@ object Work {
     @Volatile var clock: () -> Long = System::currentTimeMillis
 
     /** [label] starts (again: counted, so it ends with its last [end]). */
-    fun start(label: String, save: Boolean = false) = synchronized(counts) {
+    fun start(label: String, save: Boolean = false, way: Way = if (save) Way.WRITE else Way.READ) = synchronized(counts) {
         val n = counts[label] ?: 0
         counts[label] = n + 1
-        if (n == 0) _ops.update { it + Op(label, save, clock()) }
+        if (n == 0) _ops.update { it + Op(label, save, clock(), way) }
         if (save) _outcome.value = null
     }
 
@@ -111,11 +122,11 @@ object Work {
 
 /** Counts [label] as running while [active] is true and this is on screen. */
 @Composable
-fun TrackWork(active: Boolean, label: String, save: Boolean = false) {
+fun TrackWork(active: Boolean, label: String, save: Boolean = false, way: Work.Way = if (save) Work.Way.WRITE else Work.Way.READ) {
     // The label this effect started with ends it: when the label changes ("Saving VO2max…" to "Saving changes…") the
     // old one ends, never the new one (which left the old one in the header for good).
     DisposableEffect(active, label) {
-        if (active) Work.start(label, save)
+        if (active) Work.start(label, save, way)
         onDispose { if (active) Work.end(label) }
     }
 }
@@ -142,7 +153,8 @@ fun TrackSave(save: SaveState, label: String, retry: (() -> Unit)? = null) {
 }
 
 /**
- * The one indicator of the header: while anything runs, a turning icon and the newest operation's words (no count of the others);
+ * The one indicator of the header: while anything runs, its picture ([WayIcon]) and the newest operation's words (no count of the
+ * others), the words only where they fit whole;
  * after a save "Saved" for a moment, or "Not saved: <reason>" (a tap retries where it can); else the
  * sync icon, a tap reads again ([onRefresh]); nothing where the screen cannot read. Never nothing while work runs.
  */
@@ -157,14 +169,21 @@ fun WorkIndicator(onRefresh: (() -> Unit)?) {
     when {
         shown != null -> {
             val (op, _) = shown
-            val t = rememberInfiniteTransition(label = "work")
-            val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "turn")
-            WorkChip(Modifier.testTag("work").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                Icon(Icons.Filled.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp).rotate(angle).graphicsLayer(scaleX = -1f))
-                Spacer(Modifier.width(6.dp))
-                Text(op.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp).testTag("work-label"))
+            BoxWithConstraints(contentAlignment = Alignment.CenterEnd) {
+                val style = MaterialTheme.typography.labelMedium
+                val words = rememberTextMeasurer().measure(op.label, style, maxLines = 1, softWrap = false).size.width
+                // The chip's own room beside the words: its edges, the picture and the gap.
+                val whole = with(LocalDensity.current) { words + 72.dp.toPx() <= constraints.maxWidth && words <= 220.dp.toPx() }
+                WorkChip(Modifier.testTag("work").semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                    if (!whole) contentDescription = op.label
+                }) {
+                    WayIcon(op.way)
+                    if (whole) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(op.label, style = style, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false, modifier = Modifier.testTag("work-label"))
+                    }
+                }
             }
         }
         failed != null -> WorkChip(Modifier.testTag("work-failed").clickable(onClickLabel = stringResource(R.string.load_try_again)) {
@@ -190,6 +209,26 @@ fun WorkIndicator(onRefresh: (() -> Unit)?) {
 
 /** How long "Saved" stays in the header. */
 private const val SAVED_MS = 2000L
+
+/** Reading: an arrow that leaves the watch; writing: one that goes to it; neither: the turning sync icon. */
+@Composable
+internal fun WayIcon(way: Work.Way) {
+    val t = rememberInfiniteTransition(label = "work")
+    val turn by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "turn")
+    val tint = MaterialTheme.colorScheme.primary
+    if (way == Work.Way.WAIT) Icon(Icons.Filled.Sync, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp).rotate(turn * 360f).graphicsLayer(scaleX = -1f))
+    else Row(Modifier.testTag(if (way == Work.Way.READ) "work-reading" else "work-writing"), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Watch, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        // The arrow moves its way and fades at both ends, so it reads as something that travels.
+        val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
+        val arrow = if (way == Work.Way.READ) Icons.AutoMirrored.Filled.ArrowForward else Icons.AutoMirrored.Filled.ArrowBack
+        Icon(arrow, contentDescription = null, tint = tint, modifier = Modifier.width(18.dp).height(14.dp).graphicsLayer {
+            val step = (turn - 0.5f) * 6.dp.toPx()
+            translationX = if ((way == Work.Way.READ) == ltr) step else -step
+            alpha = 1f - 0.4f * kotlin.math.abs(turn - 0.5f) * 2
+        })
+    }
+}
 
 @Composable
 private fun WorkChip(modifier: Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {

@@ -33,6 +33,26 @@ class UpdateCheckTest {
         assertEquals("pulsesquared-21.apk", r.file.name)
     }
 
+    /** A build the person chose lies in a folder of its own: a check neither offers, replaces nor removes it. */
+    @Test fun aChosenBuildIsLeftAlone() {
+        val dir = File(tmp.root, "updates")
+        val chosen = File(dir, "chosen").apply { mkdirs() }.let { File(it, "pulsesquared-30.apk").apply { writeText("chosen") } }
+        val c = check(20, { json(21) })
+        assertEquals(null, c.readyFile())
+        assertTrue(c.run("https://c/update.json") is CheckResult.Ready)
+        assertTrue(check(20, { json(22) }).run("https://c/update.json") is CheckResult.Ready)
+        assertEquals(CheckResult.UpToDate, check(22, { json(22) }).run("https://c/update.json"))
+        check(22, { null }).removeInstalled()
+        assertEquals("chosen", chosen.readText())
+    }
+
+    /** Testing to stable (or back): what the other build had waiting is not this one's update. */
+    @Test fun anotherBuildInstalledOverThisOneIsSeen() {
+        assertTrue(Updater.otherBuild("beta", "github"))
+        assertFalse(Updater.otherBuild("beta", "beta"))
+        assertFalse("not known yet", Updater.otherBuild(null, "github"))
+    }
+
     @Test fun theSameBuildIsNoUpdate() {
         assertEquals(CheckResult.UpToDate, check(21, { json(21) }).run("https://c/update.json"))
         assertEquals(0, downloads)

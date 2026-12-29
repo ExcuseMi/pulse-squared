@@ -14,8 +14,15 @@ import java.time.ZonedDateTime
 
 /** One thing that happened in a morning, as the record keeps it. */
 enum class MorningWhat(val problem: Boolean = false) {
-    /** A strong sign in the watch's window: its smart alarm woke you, the phone stayed quiet. */
+    /** A strong sign in the watch's window: its smart alarm woke you, the phone stayed quiet. Only in older mornings. */
     WOKE_IN_WINDOW,
+    /**
+     * Up before the alarm rang (proven at its time, or its question answered): it was not needed.
+     * Neither rung nor missed.
+     */
+    UP_BEFORE,
+    /** The time came and you were likely up: "Are you awake?" asked first. */
+    ASKED_UP,
     /** The time came: the watch buzzed. */
     BUZZED,
     /** The time came: the phone rang. */
@@ -85,7 +92,8 @@ object Mornings {
         fun add(what: MorningWhat, count: Int = 0, time: Instant = at) { out += MorningStep(time, what, count) }
         step.missed?.let { add(MorningWhat.MISSED) }
         if (event == WakeEvent.Expire && n != o) add(MorningWhat.LEFT_OVER)
-        if (o is WakeState.Early && (n is WakeState.Checking && n.byWatch || n is WakeState.AwakeCheck)) add(MorningWhat.WOKE_IN_WINDOW)
+        if (step.upBefore) add(MorningWhat.UP_BEFORE)
+        if (n is WakeState.Asking && n != o) add(MorningWhat.ASKED_UP)
         if (n is WakeState.Buzzing && (o !is WakeState.Buzzing || o.since != n.since)) add(MorningWhat.BUZZED)
         if (n is WakeState.Ringing && (o !is WakeState.Ringing || o.alarm != n.alarm || o.stillInBed != n.stillInBed || (o.since != n.since && o.stretch == n.stretch))) add(when {
             n.stillInBed -> MorningWhat.STILL_IN_BED
@@ -137,7 +145,7 @@ object Mornings {
 
     /**
      * The mornings to show: those whose time has come (a problem noted ahead waits for its morning), and a morning that
-     * ended up before its alarm (woken in the smart window). An alarm turned off ahead without a sign of being up waits.
+     * ended up before its alarm (woken in the smart window, in older mornings). An alarm turned off ahead without a sign of being up waits.
      */
     fun shown(list: List<Morning>, now: Instant): List<Morning> =
         list.filter { m -> m.alarm <= now || m.steps.any { it.what == MorningWhat.UP } }.sortedByDescending { it.alarm }

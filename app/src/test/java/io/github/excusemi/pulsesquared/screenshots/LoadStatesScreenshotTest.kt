@@ -42,10 +42,8 @@ class LoadStatesScreenshotTest : ScreenshotTest() {
     private val firstRun = @Composable {
         TodayContent(TodayUi(connected = false), onConnect = {}, firstRun = { io.github.excusemi.pulsesquared.ui.today.FirstRunContent(profileDone = true, appsDone = false, connected = false) })
     }
-    @Test fun todayConnectLight() = snap("today_empty_connect", false, content = todayConnect)
-    @Test fun todayConnectDark() = snap("today_empty_connect", true, content = todayConnect)
-    @Test fun firstRunLight() = snap("today_first_run", false, content = firstRun)
-    @Test fun firstRunDark() = snap("today_first_run", true, content = firstRun)
+    @Test fun todayConnectLightAndDark() = snapBoth("today_empty_connect", content = todayConnect)
+    @Test fun firstRunLightAndDark() = snapBoth("today_first_run", content = firstRun)
     @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun firstRunDutch() = snap("today_first_run_nl", false, content = firstRun)
 
     @Test fun anEmptyTodayHasConnect() {
@@ -62,8 +60,7 @@ class LoadStatesScreenshotTest : ScreenshotTest() {
         org.junit.Assert.assertEquals(1, finished)
     }
 
-    @Test fun alarmsLoadingLight() = snap("load_alarms_reading", false, content = alarmsLoading)
-    @Test fun alarmsLoadingDark() = snap("load_alarms_reading", true, content = alarmsLoading)
+    @Test fun alarmsLoadingLightAndDark() = snapBoth("load_alarms_reading", content = alarmsLoading)
     @Test fun alarmsAwayLight() = snap("load_alarms_not_connected", false, content = alarmsAway)
     @Test fun alarmsFailedLight() = snap("load_alarms_failed", false, content = alarmsFailed)
     @Test fun healthLoadingLight() = snap("load_health_reading", false, content = healthLoading)

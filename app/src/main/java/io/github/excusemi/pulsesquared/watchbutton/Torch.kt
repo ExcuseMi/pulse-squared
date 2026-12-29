@@ -25,15 +25,15 @@ object TorchRule {
     }
 
     fun whyNot(hasFlash: Boolean, now: TorchNow): String? = when {
-        !hasFlash -> "no flashlight on this phone"
-        !now.available -> "the camera is in use"
+        !hasFlash -> io.github.excusemi.pulsesquared.log.StepReasons.NO_FLASHLIGHT
+        !now.available -> io.github.excusemi.pulsesquared.log.StepReasons.CAMERA_BUSY
         else -> null
     }
 
     /** The reason of a refused change, in the log's words. */
     fun whyOf(e: Throwable): String = when ((e as? CameraAccessException)?.reason) {
-        CameraAccessException.CAMERA_IN_USE, CameraAccessException.MAX_CAMERAS_IN_USE -> "the camera is in use"
-        CameraAccessException.CAMERA_DISABLED -> "the camera is turned off on this phone"
+        CameraAccessException.CAMERA_IN_USE, CameraAccessException.MAX_CAMERAS_IN_USE -> io.github.excusemi.pulsesquared.log.StepReasons.CAMERA_BUSY
+        CameraAccessException.CAMERA_DISABLED -> io.github.excusemi.pulsesquared.log.StepReasons.CAMERA_OFF
         null -> "not switched (${e.javaClass.simpleName})"
         else -> "the camera is not reachable"
     }
@@ -59,17 +59,17 @@ object Torch {
         if (camera != null) follow(cm, camera)
         val now = state ?: TorchNow(on = false, available = true)
         if (want != null && now.available && now.on == want) {
-            AppLog.log(LogSource.App, "Watch button: flashlight already ${if (want) "on" else "off"}")
+            AppLog.log(LogSource.App, "Phone Finder: flashlight already ${if (want) "on" else "off"}")
             return
         }
         val why = TorchRule.whyNot(camera != null, now)
             ?: runCatching { cm.setTorchMode(camera!!, !now.on) }.exceptionOrNull()?.let(TorchRule::whyOf)
         if (why == null) {
             state = now.copy(on = !now.on)
-            AppLog.log(LogSource.App, "Watch button: flashlight turned ${if (now.on) "off" else "on"}")
+            AppLog.log(LogSource.App, "Phone Finder: flashlight turned ${if (now.on) "off" else "on"}")
             return
         }
-        AppLog.log(LogSource.App, "Watch button: flashlight not switched: $why")
+        AppLog.log(LogSource.App, "Phone Finder: flashlight not switched: $why")
         runCatching {
             io.github.excusemi.pulsesquared.routine.live.AppActions.buzzResult(c, target, false,
                 c.getString(R.string.torch_buzz_failed), c.getString(R.string.torch_action))

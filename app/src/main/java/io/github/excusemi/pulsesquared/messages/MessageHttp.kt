@@ -67,8 +67,8 @@ object HttpResults {
         else -> SendResult.Failed(SendFailure.SERVER, detail(r))
     }
 
-    /** Several sends (one per recipient): the first failure, else sent. */
-    fun all(results: List<SendResult>): SendResult = results.firstOrNull { !it.ok } ?: SendResult.Sent
+    /** Several sends (one per recipient): the first failure, else one not known, else sent. */
+    fun all(results: List<SendResult>): SendResult = results.firstOrNull { it is SendResult.Failed } ?: results.firstOrNull { !it.ok } ?: SendResult.Sent
 
     /** A text as a JSON string, quotes included. */
     fun json(text: String): String = com.google.gson.JsonPrimitive(text).toString()

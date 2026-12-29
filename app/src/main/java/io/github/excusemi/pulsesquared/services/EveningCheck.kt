@@ -164,7 +164,7 @@ object EveningCheck {
 
     private fun nextAlarm(context: Context, now: ZonedDateTime): WakeOccurrence? = runCatching {
         val i = WakeUpRuntime.inputs(context, now)
-        WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired, WakeUpStore(context).skipped())
+        WakePlanner.next(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(context).wake().lastFired)
     }.getOrNull()
 
     /** The usual bedtime: the sleep rhythm of the last 14 nights, else the bedtime the watch holds (when read), else none. */

@@ -9,13 +9,18 @@ sealed interface WakeEvent {
     /** [phone]: the alarm is "Watch, then phone". */
     data class Fire(val alarm: Instant, val phone: Boolean = true) : WakeEvent
     data class Window(val alarm: Instant, val phone: Boolean = true) : WakeEvent
+    /**
+     * The person's settings no longer plan [alarm] ([WakePlanner.unplanned]: turned off or moved): its open window
+     * closes, and [next]'s opens at once when it is due (one step, so the service that is watching goes on).
+     */
+    data class Unplanned(val alarm: Instant, val next: Window? = null) : WakeEvent
     /** Stopped on the phone (the notification's Stop) while the watch buzzes. */
     data object Stop : WakeEvent
     /** [watchButton]: the sign was a press of the watch's button (for the morning record). [what]: for the log. */
     data class Sign(val strong: Boolean, val watchButton: Boolean = false, val what: String = "", val kind: SignKind = SignKind.OTHER) : WakeEvent
     /** The phone says asleep again (its sleep detection). */
     data object Asleep : WakeEvent
-    /** "I'm awake" on the awake check's question. */
+    /** "I'm awake" on the awake check's question, or on the one at the alarm's time. */
     data object Answer : WakeEvent
     /** "Don't ask again this morning" on the awake check's question: it ends, without counting as proof of being up. */
     data object NoMoreAsks : WakeEvent
@@ -51,7 +56,7 @@ class WakeUpController(
         /** The foreground service must run (it rings, listens and keeps the process): started when it is not. */
         fun keepRunning()
 
-        /** The exact alarm for the snooze's end; null cancels it. */
+        /** The alarm clock for the snooze's end, or the end of the question at the alarm's time; null cancels it. */
         fun snoozeAlarm(at: Instant?)
 
         /** A backup alarm for the next deadline, in case the process is gone by then; null cancels it. */
@@ -68,8 +73,8 @@ class WakeUpController(
         /** An alarm rang: the next one is planned. */
         fun replan()
 
-        /** Up in the early window of [alarm] since [up] ([why]: the sign): it will not ring at its time, the person is told. */
-        fun upInWindow(alarm: Instant, up: Instant, why: String = WakeSleep.PAIR) {}
+        /** Likely up in the early window of [alarm] at [up] ([why]: the sign): the person may skip it, else it decides at its time. Told at each such sign. */
+        fun likelyUp(alarm: Instant, up: Instant, why: String) {}
 
         /** You are awake for [alarm]: the watch is planned again without its backup. */
         fun awake(alarm: Instant) {}
@@ -107,6 +112,7 @@ class WakeUpController(
         val step = when (event) {
             is WakeEvent.Fire -> m.fire(old, event.alarm, at, event.phone)
             is WakeEvent.Window -> m.window(old, event.alarm, at, event.phone)
+            is WakeEvent.Unplanned -> m.unplanned(old, event.alarm, event.next, at)
             WakeEvent.Stop -> m.stop(old, at)
             is WakeEvent.Sign -> m.sign(old, at, event.strong, event.kind)
             is WakeEvent.Proof -> m.proof(old, event.value, at)
@@ -131,8 +137,8 @@ class WakeUpController(
         val s = new.state
         port.readsOften(s.readsOften)
         if (s.needsService) port.keepRunning()
-        val oldSnooze = (old.state as? WakeState.Snoozed)?.until
-        val newSnooze = (s as? WakeState.Snoozed)?.until
+        val oldSnooze = clockAt(old.state)
+        val newSnooze = clockAt(s)
         if (oldSnooze != newSnooze) port.snoozeAlarm(newSnooze)
         val oldDeadline = WakeUpMachine.deadline(old.state)
         val newDeadline = WakeUpMachine.deadline(s)
@@ -143,9 +149,7 @@ class WakeUpController(
         if (step.capped) old.state.alarm?.let(port::capped)
         step.missed?.let(port::missed)
         if (new.lastFired != old.lastFired) port.replan()
-        if (old.state is WakeState.Early && (s is WakeState.Checking || s is WakeState.AwakeCheck)) {
-            port.upInWindow(s.alarm!!, (s as? WakeState.Checking)?.firstSign ?: at, WakeSleep.windowWhy(event))
-        }
+        step.likely?.let { up -> port.likelyUp(s.alarm!!, up, WakeSleep.windowWhy(event)) }
         // Awake (stopped, a sign, the proof): the watch's backup alarm for this morning is taken back (once a morning).
         if (s is WakeState.Checking && old.state !is WakeState.Checking) port.awake(s.alarm)
         if (s is WakeState.AwakeCheck && !old.state.inAwakeHour) port.awake(s.alarm)
@@ -154,6 +158,9 @@ class WakeUpController(
         (old.state.alarm ?: s.alarm)?.let { alarm -> WakeTransitions.of(old.state, event, s, step.capped).forEach { (t, how) -> port.transition(t, alarm, how) } }
         return s
     }
+
+    /** When [s] must ring next by an alarm clock, which Doze never holds back: a snooze's end, the unanswered question's. */
+    private fun clockAt(s: WakeState): Instant? = (s as? WakeState.Snoozed)?.until ?: (s as? WakeState.Asking)?.let(WakeUpMachine::deadline)
 
     /** Reads the kept state again (the process started, or a test). */
     @Synchronized
@@ -202,6 +209,7 @@ object WakeSleep {
     fun holds(s: WakeState): String? = when (s) {
         WakeState.Idle -> null
         is WakeState.Early -> "the wake-up alarm's window is open"
+        is WakeState.Asking -> "the wake-up alarm asks if you are awake"
         is WakeState.Buzzing, is WakeState.Ringing, is WakeState.Snoozed -> "the wake-up alarm rings"
         is WakeState.Checking -> "the check after the wake-up alarm runs"
         is WakeState.AwakeCheck -> "the wake-up alarm's awake check runs"
@@ -210,13 +218,14 @@ object WakeSleep {
     /**
      * What the wake-up still needs once the alarm rang, when the Sleep API's night segment or the watch's night read
      * ends the phone's asleep: those end the sleep record, never the alarm or its checks. Null: idle or the early
-     * window (there the phone's awake counts as up).
+     * window.
      */
     fun goesOn(s: WakeState): String? = when (s) {
         WakeState.Idle, is WakeState.Early -> null
+        is WakeState.Asking -> "the wake-up alarm waits for an answer"
         is WakeState.Buzzing, is WakeState.Ringing, is WakeState.Snoozed -> "the wake-up alarm goes on until it is stopped"
         is WakeState.Checking -> "the check after the wake-up alarm goes on"
-        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use"
+        is WakeState.AwakeCheck -> "the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use"
     }
 
     /** What proved the person awake in the step from [old] to [new] by [event]; null: nothing did. */
@@ -226,18 +235,17 @@ object WakeSleep {
                 is WakeUpProof.Sum -> "sum"
                 is WakeUpProof.Steps -> "steps"
                 is WakeUpProof.Upright -> "upright"
-                is WakeUpProof.WatchButton -> "watch button"
+                is WakeUpProof.WatchButton -> "Phone Finder"
             } + ")"
-        old.inAwakeHour && new is WakeState.Idle && event == WakeEvent.Answer -> "answered \"I'm awake\""
+        (old.inAwakeHour || old is WakeState.Asking) && new is WakeState.Idle && event == WakeEvent.Answer -> "answered \"I'm awake\""
         old is WakeState.AwakeCheck && new is WakeState.Idle && event is WakeEvent.Sign ->
             "a sign of being up in the awake check" + event.what.let { if (it.isBlank()) "" else " ($it)" }
-        old is WakeState.Early && (new is WakeState.Checking || new is WakeState.AwakeCheck) -> "up in the window (${windowWhy(event)})"
         else -> null
     }
 
     const val PAIR = "two kinds of sign"
 
-    /** What made the person up in the early window: a known awake names itself, else two kinds of sign. */
+    /** What made the person likely up in the early window: a known awake names itself, else two kinds of sign. */
     fun windowWhy(event: WakeEvent): String =
         (event as? WakeEvent.Sign)?.takeIf { it.kind == SignKind.AWAKE }?.what?.ifBlank { null } ?: PAIR
 }

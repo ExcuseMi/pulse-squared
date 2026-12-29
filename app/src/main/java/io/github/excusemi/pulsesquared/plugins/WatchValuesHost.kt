@@ -33,7 +33,8 @@ class WatchValuesHost(
         val fresh = registry().resolve(ctx, wanted).filterValues { it != null }.mapValues { normalise(it.value) }
         val old = kept(watch)
         val merged = WatchValues(watch, old.values + fresh, old.readAtMillis + fresh.keys.associateWith { now })
-        runCatching { store.put(watch.key, KEY, gson.toJson(Kept(merged.values, merged.readAtMillis))) }
+        // Nothing read (the watch away, the quiet night): what is kept stays as it is.
+        if (fresh.isNotEmpty()) runCatching { store.put(watch.key, KEY, gson.toJson(Kept(merged.values, merged.readAtMillis))) }
         if (fresh.isNotEmpty()) io.github.excusemi.pulsesquared.watchkept.KeptChanges.changed()
         return WatchEvent.ValuesUpdated(watch, merged, cause, fresh.keys)
     }

@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.battery.BatteryDay
@@ -44,6 +46,7 @@ import io.github.excusemi.pulsesquared.battery.BatteryNow
 import io.github.excusemi.pulsesquared.battery.BatteryPage
 import io.github.excusemi.pulsesquared.battery.BatteryReading
 import io.github.excusemi.pulsesquared.battery.BatteryTexts
+import io.github.excusemi.pulsesquared.battery.BatteryTone
 import io.github.excusemi.pulsesquared.battery.WatchBattery
 import io.github.excusemi.pulsesquared.battery.TemperatureChart
 import io.github.excusemi.pulsesquared.battery.TemperatureRange
@@ -63,6 +66,7 @@ import io.github.excusemi.pulsesquared.ui.health.history.ChartAxes
 import io.github.excusemi.pulsesquared.ui.health.history.ChartKind
 import io.github.excusemi.pulsesquared.ui.health.history.ChartLegend
 import io.github.excusemi.pulsesquared.ui.health.history.ChartMark
+import io.github.excusemi.pulsesquared.ui.health.history.ChartRangeBand
 import io.github.excusemi.pulsesquared.ui.health.history.ChartSeries
 import io.github.excusemi.pulsesquared.ui.health.history.HistoryChart
 import java.time.Instant
@@ -93,6 +97,7 @@ data class BatteryPageUi(
 
 const val BATTERY_STATUS_TAG = "battery-status"
 const val BATTERY_LEVEL_CHART_TAG = "battery-level-chart"
+const val BATTERY_NO_BLUETOOTH_TAG = "battery-no-bluetooth"
 
 /** "Kept charged by light", "Lower than usual: give it some light", ...; a watch with a cable may be charged too. */
 fun solarStatusText(res: android.content.res.Resources, status: SolarStatus, cable: Boolean): String = res.getString(when (status) {
@@ -180,21 +185,26 @@ fun BatteryContent(
         GroupCard(rows = listOf { CardBlock {
             val now = ui.now
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // The H5600 family: a larger glyph is the level (no words), the status line the only text.
-                val glyphOnly = now?.steps == true
                 if (now != null) {
-                    BatteryGlyph(now, if (glyphOnly) Modifier.testTag("battery-level") else Modifier, width = 40.dp,
-                        description = if (glyphOnly) batterySpoken(now.percent, true) else null)
-                    Spacer(Modifier.width(if (glyphOnly) 16.dp else 14.dp))
+                    BatteryGlyph(now, width = 40.dp)
+                    Spacer(Modifier.width(14.dp))
                 }
                 Column {
-                    // The level in ink, its colour on the glyph only.
-                    if (!glyphOnly) Text(now?.let { BatteryTexts.level(res, it) } ?: "--", style = SwType.big, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("battery-level"))
+                    // The level in ink, its colour on the glyph only; the H5600's as the watch shows it ("High", "4 bars" .. "Low").
+                    Text(now?.let { BatteryTexts.level(res, it) } ?: "--", style = SwType.big, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("battery-level"))
                     if (ui.view == BatteryView.LEVEL) {
                         // Light keeps it up (solar, or solar and cable): how the level stands, never days left.
-                        solarStatus?.let {
-                            Text(solarStatusText(res, it, cable), style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(BATTERY_STATUS_TAG))
+                        val asks = now?.takeIf { it.steps && it.chargeNow }
+                        val steady = solarStatus == SolarStatus.STEADY
+                        val text = when {
+                            asks != null -> BatteryTexts.lowTitle(res, asks, level = false)
+                            // An H5600 is charged by cable too: light is named only where it is what kept the level.
+                            steady && now?.steps == true && !SolarBattery.keptByLight(ui.readings, ui.nowMs) -> null
+                            else -> solarStatus?.let { solarStatusText(res, it, cable) }
+                        }
+                        text?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(BATTERY_STATUS_TAG),
+                                color = if (steady && asks == null) muted else MaterialTheme.colorScheme.onSurface)
                         }
                     } else (BatteryTexts.left(res, now?.life) ?: BatteryTexts.life(res, now?.life))?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.testTag("battery-life"))
@@ -229,7 +239,7 @@ fun BatteryContent(
             val zoom = io.github.excusemi.pulsesquared.ui.health.history.rememberChartZoom(days)
             val h24 = io.github.excusemi.pulsesquared.i18n.hour24()
             HistoryChart(
-                listOf(ChartSeries(chart.level, line), ChartSeries(chart.projection, muted, dashed = true)),
+                listOf(ChartSeries(chart.level, line, tones = batteryChartTones(false, ui.now?.family?.low)), ChartSeries(chart.projection, muted, dashed = true)),
                 ChartKind.LINES,
                 ChartAxes("%", chart.dayLabels(zone, locale)),
                 modifier = Modifier.testTag(BATTERY_CHART_TAG),
@@ -247,7 +257,8 @@ fun BatteryContent(
             )
             if (projection != null) {
                 ChartLegend(listOf(
-                    stringResource(R.string.battery_legend_level) to line,
+                    // The colour the line has now.
+                    stringResource(R.string.battery_legend_level) to (ui.now?.let { batteryToneColor(BatteryTone.of(it.percent, false, it.family?.low)) } ?: line),
                     BatteryTexts.emptyAround(res, projection.emptyAtMs, zone, locale) to muted,
                 ), Modifier.testTag(BATTERY_PROJECTION_TAG))
             }
@@ -349,7 +360,7 @@ private fun temperatureTitle(chart: TemperatureChart, zone: ZoneId, locale: java
 @Composable
 private fun SoonSwitch(ui: BatteryPageUi, onNotify: (Boolean) -> Unit) {
     SectionLabel(stringResource(R.string.battery_notification))
-    val sub = if (ui.chargingNow?.charging == Charging.SOLAR_USB) R.string.battery_soon_sub_level else R.string.battery_soon_sub
+    val sub = if (ui.now?.steps == true || ui.chargingNow?.charging == Charging.SOLAR_USB) R.string.battery_soon_sub_level else R.string.battery_soon_sub
     GroupCard(rows = listOf {
         SettingSwitchRow(RowText(stringResource(R.string.battery_soon_title), stringResource(sub)), ui.notify, onNotify)
     })
@@ -357,7 +368,8 @@ private fun SoonSwitch(ui: BatteryPageUi, onNotify: (Boolean) -> Unit) {
 
 /**
  * The level over time of a watch that light keeps charged: a line of each day's level over 30, 90 or 365 days (on the
- * watch's own scale for the H5600 family: Low, 1 to 4, High), and why there is no drain.
+ * watch's own scale for the H5600 family: Low, 1 to 4, High), in the colours of the battery glyph, and why there is no
+ * drain. An H5600 has a zone from Low down, "No Bluetooth", whatever its level was: there it drops off the phone.
  */
 @Composable
 private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color) {
@@ -368,7 +380,8 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color) {
     val res = LocalContext.current.resources
     var n by rememberSaveable { mutableIntStateOf(DRAIN_RANGES.first()) }
     val chart = remember(ui.days, today, n, locale, steps) { BatteryLevelChart.of(ui.days, today, n, locale, steps) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // A narrow phone with large text: the last one goes to the next line, never cut off.
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DRAIN_RANGES.forEach { d -> SwChip(androidx.compose.ui.res.pluralStringResource(R.plurals.battery_range_days, d, d), n == d) { n = d } }
     }
     if (chart == null) {
@@ -377,22 +390,29 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color) {
         val line = MaterialTheme.colorScheme.primary
         val zoom = io.github.excusemi.pulsesquared.ui.health.history.rememberChartZoom(n)
         val from = today.minusDays(n - 1L)
+        val spoken = ui.now?.takeIf { steps }?.let { stringResource(R.string.battery_level_chart_spoken, BatteryTexts.level(res, it)) }
         HistoryChart(
-            listOf(ChartSeries(chart.level, line)),
+            listOf(ChartSeries(chart.level, line, tones = batteryChartTones(steps, ui.now?.family?.low))),
             ChartKind.LINES,
             // The H5600's steps: a line at each, named as the watch names it (Low, 1 to 4, High); CHG is never kept.
             if (steps) ChartAxes("", chart.labels, yFormat = { v, _ -> BatteryScale.axis(res, Math.round(v)) }, yStep = 1f) else ChartAxes("%", chart.labels),
-            modifier = Modifier.testTag(BATTERY_LEVEL_CHART_TAG),
+            modifier = Modifier.testTag(BATTERY_LEVEL_CHART_TAG).then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier),
             grid = MaterialTheme.colorScheme.outlineVariant,
             gapColor = Color.Transparent,
             dots = false,
-            height = 180.dp,
-            range = if (steps) BatteryScale.LOW.toFloat() to BatteryScale.HIGH.toFloat() else 0f to 100f,
+            height = if (steps) 200.dp else 180.dp,
+            // One step under Low, without a name on the axis: the room of the zone.
+            range = if (steps) (BatteryScale.LOW - 1f) to BatteryScale.HIGH.toFloat() else 0f to 100f,
+            // Grey, not red: 1 bar is red on the line just above it.
+            rangeBand = if (steps) ChartRangeBand(BatteryScale.LOW - 1f, BatteryScale.LOW.toFloat(), muted.copy(alpha = 0.16f),
+                stringResource(R.string.battery_no_bluetooth), edge = muted, labelColor = MaterialTheme.colorScheme.onSurface) else null,
             zoom = zoom,
             time = io.github.excusemi.pulsesquared.ui.health.history.ChartTime(zone, locale, io.github.excusemi.pulsesquared.i18n.hour24()) { i ->
                 from.plusDays(i.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
             },
         )
+        if (steps) Text(stringResource(R.string.battery_no_bluetooth_note), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag(BATTERY_NO_BLUETOOTH_TAG))
     }
     Text(stringResource(if (cable) R.string.battery_solar_note_cable else R.string.battery_solar_note), style = MaterialTheme.typography.bodySmall, color = muted)
 }

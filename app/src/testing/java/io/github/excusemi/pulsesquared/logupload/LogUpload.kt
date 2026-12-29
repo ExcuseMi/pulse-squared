@@ -327,7 +327,7 @@ object LogUpload {
  * watch data when it is shared ("Send data now": the data only). A server that cannot be reached waits for a retry.
  */
 class LogUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) { running.withLock { upload() } }
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO + io.github.excusemi.pulsesquared.log.WorkTime("log upload")) { running.withLock { upload() } }
 
     // Jobs that start together (Send now, after a watch read, after an error) send one after the other: else each takes
     // the same cursor, the watch data goes twice and the log is split over two files of the same second.

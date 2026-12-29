@@ -65,10 +65,8 @@ class WorkoutChartsScreenshotTest : ScreenshotTest() {
 
     private fun ui(d: WorkoutDetail) = WorkoutsUi(workouts = listOf(d.workout), selected = d, zone = ZoneOffset.UTC)
 
-    @Test fun runLight() = snap("workout_charts", false) { ActivitiesContent(ui(runDetail), WorkoutEvents()) }
-    @Test fun runDark() = snap("workout_charts", true) { ActivitiesContent(ui(runDetail), WorkoutEvents()) }
-    @Test fun pausedWalkLight() = snap("workout_charts_paused", false, before = { scrollToCharts() }) { ActivitiesContent(ui(shopWalk), WorkoutEvents()) }
-    @Test fun pausedWalkDark() = snap("workout_charts_paused", true, before = { scrollToCharts() }) { ActivitiesContent(ui(shopWalk), WorkoutEvents()) }
+    @Test fun runLightAndDark() = snapBoth("workout_charts") { ActivitiesContent(ui(runDetail), WorkoutEvents()) }
+    @Test fun pausedWalk() = snapBoth("workout_charts_paused", before = { scrollToCharts() }) { ActivitiesContent(ui(shopWalk), WorkoutEvents()) }
 
     private fun scrollToCharts() {
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.activities_pause_bands)).performScrollTo()

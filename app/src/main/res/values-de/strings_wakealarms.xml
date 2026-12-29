@@ -1,6 +1,6 @@
 <resources>
  <!-- Wake-up alarms: the Alarms page -->
- <string name="wakealarm_title">Weckalarms</string>
+ <string name="wakealarm_title">Weckalarme</string>
  <string name="wakealarm_add">Weckalarm hinzufügen</string>
  <string name="wakealarm_none">Noch keine Weckalarme. Füge einen hinzu und die Uhr weckt dich.</string>
  <string name="wakealarm_not_written">Die Alarme der Uhr wurden nicht aktualisiert. Warte auf die Uhr.</string>
@@ -9,7 +9,7 @@
  <string name="wakealarm_next_none">In den nächsten zwei Wochen kein Wecken</string>
  <string name="wakealarm_level_watch">Nur Uhr</string>
  <string name="wakealarm_level_phone">Uhr, dann Telefon</string>
- <string name="wakealarm_level_watch_sub">Das Telefon bleibt lautlos: Die Uhr weckt dich und vibriert dann.</string>
+ <string name="wakealarm_level_watch_sub">Lautlos für andere: Die Uhr weckt dich und vibriert dann</string>
  <string name="wakealarm_level_phone_sub">%1$d Min. nach der Zeit noch im Schlaf: Das Telefon klingelt laut</string>
  <string name="wakealarm_level_phone_never_sub">Das Telefon klingelt nicht laut: „Telefon klingelt nach“ ist auf „Nie“ gesetzt</string>
  <plurals name="wakealarm_before_appt">
@@ -33,7 +33,7 @@
  <string name="wakealarm_phone_title">Wenn das Telefon klingelt</string>
  <string name="wakealarm_phone_note">Nur bei „Uhr, dann Telefon“, wenn die Uhr dich nicht geweckt hat.</string>
  <string name="wakealarm_device_sub">Uhr weckt dich, Telefon als Backup</string>
- <string name="wakealarm_managed_note">Solange ein Weckalarm aktiv ist, richtet das Telefon den Smart-Alarm ein und darunter einen Backup-Alarm.</string>
+ <string name="wakealarm_managed_note">Solange ein Weckalarm eingeschaltet ist, stellt er den Smart-Alarm und einen der Alarme unten als Backup ein.</string>
  <plurals name="freedays_alarms_n">
  <item quantity="one">%1$d Weckalarm folgt ihnen</item>
  <item quantity="other">%1$d Weckalarme folgen ihnen</item>
@@ -42,11 +42,11 @@
  <!-- The edit sheet -->
  <string name="wakealarm_new">Neuer Weckalarm</string>
  <string name="wakealarm_edit">Weckalarm</string>
- <string name="wakealarm_q_when">Wenn</string>
+ <string name="wakealarm_q_when">Wann</string>
  <string name="wakealarm_q_free">Freie Tage</string>
- <string name="wakealarm_q_how">Wie es dich weckt</string>
+ <string name="wakealarm_q_how">Wie er dich weckt</string>
  <string name="wakealarm_name">Name</string>
- <string name="wakealarm_name_none">Keine</string>
+ <string name="wakealarm_name_none">Keiner</string>
  <string name="wakealarm_rings">Klingelt</string>
  <string name="wakealarm_at_time">Zu einer festen Zeit</string>
  <string name="wakealarm_before_first">Vor deinem ersten Termin</string>
@@ -75,9 +75,9 @@
  <string name="wakealarm_delete">Alarm löschen</string>
  <string name="wakealarm_deleted">Alarm gelöscht</string>
  <string name="wakealarm_says_off">Aus: Er klingelt nicht.</string>
- <string name="wakealarm_says_watch">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s und vibriert dann, bis du sie stoppst.</string>
- <string name="wakealarm_says_phone">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s. Wenn du verschläfst, klingelt das Telefon um %4$s laut.</string>
- <string name="wakealarm_says_phone_heavy">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s. Wenn du verschläfst, klingelt das Telefon um %4$s laut und stoppt erst, wenn du die Stopp-Aufgabe erledigst.</string>
+ <string name="wakealarm_says_watch">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s und vibriert dann, bis du den Alarm stoppst.</string>
+ <string name="wakealarm_says_phone">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s. Wenn du weiterschläfst, klingelt das Telefon um %4$s laut.</string>
+ <string name="wakealarm_says_phone_heavy">%1$s: Die Uhr weckt dich zwischen %2$s und %3$s. Wenn du weiterschläfst, klingelt das Telefon um %4$s laut und stoppt erst, wenn du die Stopp-Aufgabe erledigst.</string>
 
  <!-- While it wakes you -->
  <string name="wakeup_buzz_title">Weckalarm %1$s</string>
@@ -86,7 +86,7 @@
  <string name="wakeup_stop">Stopp</string>
  <string name="wakeup_buzz_again">Keine rechtzeitige Antwort, deshalb hat der Alarm erneut gestartet.</string>
  <string name="wakeup_buzz_stop_again">„Stopp“ beendet nur dieses Vibrieren: Der Wach-Check läuft weiter. „Ich bin wach“ beendet ihn.</string>
- <string name="wakeup_quiet_early_phone">Die Uhr weckt dich bis %1$s. Wenn du verschläfst, klingelt das Telefon um %2$s.</string>
+ <string name="wakeup_quiet_early_phone">Die Uhr weckt dich bis %1$s. Wenn du weiterschläfst, klingelt das Telefon um %2$s.</string>
  <string name="wakeup_watch_edited_smart">Smart-Alarm auf der Uhr geändert: bleibt bis zur nächsten Änderung des Weckalarms so</string>
  <string name="wakeup_watch_edited_slot">Der Backup-Alarm der Uhr wurde geändert: Die Änderung bleibt bis zur nächsten Weckalarmänderung bestehen.</string>
 
@@ -99,6 +99,7 @@
  <item quantity="other">Diese Woche: im Durchschnitt %1$d Min. nach dem Alarm</item>
  </plurals>
  <string name="wakealarm_hr_always">Erkennt dein Aufwachen anhand von Herzfrequenz und Schritten</string>
+ <string name="wakealarm_hr_night">Erkennt dein Aufwachen während der Schlafaufzeichnungszeit anhand der Herzfrequenz, sonst nur anhand deiner Schritte</string>
  <string name="wakealarm_hr_sensor_steps">Nur Schritte (Herzfrequenzsensor: %1$s)</string>
  <string name="wakeup_locked_title">Weckalarm %1$s</string>
  <string name="wakeup_locked_text">Das Telefon wurde neu gestartet und ist noch gesperrt: Der Alarm klingelt ohne Stopp-Aufgabe. Entsperre es, um mit dem vollständigen Alarm fortzufahren.</string>
@@ -111,12 +112,12 @@
  <string name="wakealarm_sum_days_work">an Arbeitstagen</string>
  <string name="wakealarm_sum_days_weekend">am Samstag und Sonntag</string>
  <string name="wakealarm_sum_days_list">am %1$s</string>
- <string name="wakealarm_sum_fallback_time">(%1$s an einem Tag ohne Alarm)</string>
- <string name="wakealarm_sum_fallback_off">(an einem Tag ohne Alarm nicht)</string>
+ <string name="wakealarm_sum_fallback_time">(%1$s an einem Tag ohne Termin)</string>
+ <string name="wakealarm_sum_fallback_off">(nicht an einem Tag ohne Termin)</string>
  <string name="wakealarm_sum_free_time">um %1$s an freien Tagen</string>
  <string name="wakealarm_sum_free_off">an freien Tagen nicht</string>
- <string name="wakealarm_sum_holiday_time">um %1$s an Feiertagen</string>
- <string name="wakealarm_sum_holiday_off">an Feiertagen nicht</string>
+ <string name="wakealarm_sum_holiday_time">um %1$s im Urlaub</string>
+ <string name="wakealarm_sum_holiday_off">im Urlaub nicht</string>
  <string name="wakealarm_sum_free_only">Weckt dich an freien Tagen um %1$s</string>
  <string name="wakealarm_sum_never">Klingelt an keinem Tag</string>
  <!-- The edit sheet's closed groups, each named by what is in it -->
@@ -131,9 +132,9 @@
  <string name="wakealarm_group_open">Anzeigen</string>
  <string name="wakealarm_group_close">Ausblenden</string>
  <string name="wakealarm_save">Speichern</string>
- <string name="wakealarm_first_today">Heute stehst du um %1$s mit %2$s auf</string>
- <string name="wakealarm_first_tomorrow">Morgen stehst du um %1$s mit %2$s auf</string>
- <string name="wakealarm_first_day">Am %1$s stehst du um %2$s mit %3$s auf</string>
+ <string name="wakealarm_first_today">Heute weckt dich um %1$s: %2$s</string>
+ <string name="wakealarm_first_tomorrow">Morgen weckt dich um %1$s: %2$s</string>
+ <string name="wakealarm_first_day">Am %1$s weckt dich um %2$s: %3$s</string>
  <string name="wakealarm_first_unnamed">der neue Alarm</string>
  <string name="wakealarm_dayoff_today">Heute ist ein freier Tag.</string>
  <string name="wakealarm_dayoff_tomorrow">Morgen ist ein freier Tag.</string>
@@ -141,12 +142,12 @@
  <string name="wakealarm_dayoff_tomorrow_not">Morgen ist kein freier Tag.</string>
  <string name="wakealarm_dayoff_next">Nächster freier Tag: %1$s.</string>
  <string name="wakealarm_dayoff_holiday_until">Urlaub bis %1$s: Jeder Tag ist ein freier Tag.</string>
- <string name="wakealarm_dayoff_holiday_open">Urlaub, bis du es ausschaltest: Jeder Tag ist ein freier Tag.</string>
+ <string name="wakealarm_dayoff_holiday_open">Urlaub, bis du ihn ausschaltest: Jeder Tag ist ein freier Tag.</string>
  <string name="wakealarm_stays_time">Der nächste Weckalarm bleibt bei %1$s; %2$s gilt ab %3$s.</string>
  <string name="wakealarm_stays_off">Nächster Weckalarm bleibt %1$s; kein Alarm an freien Tagen ab %2$s.</string>
  <string name="wakealarm_moved">%1$s: Der nächste Weckalarm ist jetzt um %2$s (zuvor %3$s).</string>
  <string name="wakealarm_moved_new">%1$s: Der nächste Weckalarm ist jetzt um %2$s.</string>
- <string name="wakealarm_moved_none">%1$s: In den nächsten zwei Wochen jetzt kein Wecken (war %2$s).</string>
+ <string name="wakealarm_moved_none">%1$s: In den nächsten zwei Wochen jetzt kein Wecken (zuvor %2$s).</string>
  <string name="holiday_end_title">Urlaub beenden</string>
  <string name="holiday_end_now">Jetzt beenden</string>
  <string name="holiday_end_after_today">Nach heute beenden</string>

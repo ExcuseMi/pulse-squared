@@ -52,7 +52,7 @@ const val WAYPOINT_EXPORT_TAG = "waypoints-export"
 
 /** "7 Dec 2026, 14:30" in [zone], the app's clock ([hour24]). */
 fun waypointTime(w: Waypoint, zone: ZoneId, locale: Locale, hour24: Boolean): String =
-    DateTimeFormatter.ofPattern(if (hour24) "d MMM yyyy, HH:mm" else "d MMM yyyy, h:mm a", locale).format(Instant.ofEpochMilli(w.time).atZone(zone))
+    DateTimeFormatter.ofPattern((if (locale.language == "de") "d. MMM yyyy, " else "d MMM yyyy, ") + if (hour24) "HH:mm" else "h:mm a", locale).format(Instant.ofEpochMilli(w.time).atZone(zone))
 
 /**
  * The Waypoints group: newest first, each with its name (or "Waypoint"), date and time, the coordinates small; a tap

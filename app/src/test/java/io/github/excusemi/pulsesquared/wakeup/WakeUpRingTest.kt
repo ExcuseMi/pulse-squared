@@ -58,7 +58,7 @@ class WakeUpRingTest {
     }
 
     @Test fun afterAStopAndAnUnansweredAwakeCheckTheLoudRingPlaysAFolderSong() {
-        val m = WakeUpMachine(snoozes = 2, watchFirst = true, watchConnected = true, awakeCheck = true) { sum }
+        val m = WakeUpMachine(snoozes = 2, watchConnected = true, awakeCheck = true) { sum }
         val player = FakePlayer()
         val service = Service(player)
         var w = m.fire(Wake(), alarm, alarm).wake.also { service.render(it.state) }
@@ -102,7 +102,7 @@ class WakeUpRingTest {
     }
 
     @Test fun aSnoozeAndStillInBedRingAFolderSongToo() {
-        val m = WakeUpMachine(snoozes = 1, watchFirst = true) { sum }
+        val m = WakeUpMachine(snoozes = 1) { sum }
         val player = FakePlayer()
         val service = Service(player, order = FolderOrder.IN_ORDER)
         var w = m.fire(Wake(), alarm, alarm).wake.also { service.render(it.state) }

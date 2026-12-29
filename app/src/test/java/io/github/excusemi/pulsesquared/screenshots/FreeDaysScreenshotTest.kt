@@ -22,10 +22,7 @@ class FreeDaysScreenshotTest : ScreenshotTest() {
         SettingsContent(SettingsUi(pluginSummary = "2 on"), freeDays = { FreeDaysRow(WeekendWindow(), true, holiday, today) {} }, links = io.github.excusemi.pulsesquared.ui.settings.SettingsLinks(calendars = {}))
     }
 
-    @Test fun pageLight() = snap("free_days", false, content = page)
-    @Test fun pageDark() = snap("free_days", true, content = page)
-    @Test fun plainLight() = snap("free_days_none", false, content = plain)
-    @Test fun plainDark() = snap("free_days_none", true, content = plain)
-    @Test fun settingsLight() = snap("free_days_settings", false, content = settings)
-    @Test fun settingsDark() = snap("free_days_settings", true, content = settings)
+    @Test fun pageLightAndDark() = snapBoth("free_days", content = page)
+    @Test fun plainLightAndDark() = snapBoth("free_days_none", content = plain)
+    @Test fun settingsLightAndDark() = snapBoth("free_days_settings", content = settings)
 }

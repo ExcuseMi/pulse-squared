@@ -69,6 +69,10 @@
     <string name="hide">Verbergen</string>
     <string name="app_settings">App-instellingen</string>
     <string name="units">Eenheden</string>
+    <string name="settings_theme">Thema</string>
+    <string name="settings_theme_sub">Licht of donker. Automatisch volgt de telefoon</string>
+    <string name="theme_light">Licht</string>
+    <string name="theme_dark">Donker</string>
     <string name="settings_clock">Klok</string>
     <string name="settings_clock_sub">12 of 24 uur, in de app en op het horloge</string>
     <string name="clock_12h">12 uur</string>
@@ -95,8 +99,8 @@
     </plurals>
 
     <!-- The settings catalog -->
-    <string name="catalog_cat_watch_title">Licht en tijd</string>
-    <string name="catalog_cat_watch_subtitle">Licht, eenheden en tijd</string>
+    <string name="catalog_cat_watch_title">Horloge-instellingen</string>
+    <string name="catalog_cat_watch_subtitle">Licht, hartslag en tijd</string>
     <string name="catalog_sec_watch_light_title">Licht</string>
     <string name="catalog_set_auto_light_title">Automatisch licht</string>
     <string name="catalog_set_auto_light_subtitle">Licht aan bij een polsdraai</string>
@@ -129,8 +133,6 @@
     <string name="catalog_opt_classic_date_format_dd_mm">Dag, maand</string>
     <string name="catalog_set_classic_language_title">Dag van de week</string>
     <string name="catalog_set_classic_language_subtitle">Taal van de weekdag op het horloge</string>
-    <string name="catalog_set_weekday_language_title">Dag van de week</string>
-    <string name="catalog_set_weekday_language_subtitle">Taal van de weekdag op het horloge</string>
     <string name="catalog_set_classic_button_tone_title">Knoptoon</string>
     <string name="catalog_set_classic_button_tone_subtitle">Een piep bij elke druk op een knop</string>
     <string name="catalog_set_classic_key_vibration_title">Knoptrilling</string>
@@ -164,11 +166,11 @@
     <string name="catalog_set_profile_sex_subtitle">Voor calorieën en hartslagzones</string>
     <string name="catalog_opt_profile_sex_male">Man</string>
     <string name="catalog_opt_profile_sex_female">Vrouw</string>
-    <string name="catalog_sec_health_heart_title">Hartslag</string>
+    <string name="catalog_sec_health_heart_title">Conditie</string>
     <string name="catalog_set_hr_measurement_title">Hartslagmeting</string>
     <string name="catalog_set_hr_measurement_subtitle">Wanneer het horloge je hartslag meet</string>
     <string name="catalog_opt_hr_measurement_off">Uit</string>
-    <string name="catalog_opt_hr_measurement_activities">Alleen tijdens trainingen</string>
+    <string name="catalog_opt_hr_measurement_activities">Activiteit en nachttijd</string>
     <string name="catalog_opt_hr_measurement_always">Altijd</string>
     <string name="catalog_set_max_heart_rate_title">Hoogste hartslag</string>
     <string name="catalog_set_max_heart_rate_subtitle">Bovenkant van je hartslagzones</string>
@@ -198,6 +200,13 @@
     <string name="catalog_opt_training_background_heavy">Intensief</string>
     <string name="catalog_opt_training_background_semi_pro">Semiprof</string>
     <string name="catalog_opt_training_background_pro">Prof</string>
+    <string name="catalog_line_training_background_occasional">0 tot 1 uur per week</string>
+    <string name="catalog_line_training_background_regular">1 tot 3 uur per week</string>
+    <string name="catalog_line_training_background_frequent">3 tot 5 uur per week</string>
+    <string name="catalog_line_training_background_heavy">5 tot 8 uur per week</string>
+    <string name="catalog_line_training_background_semi_pro">8 tot 12 uur per week</string>
+    <string name="catalog_line_training_background_pro">12 uur of meer per week</string>
+    <string name="catalog_hint_training_background">Kies wat past bij je laatste drie maanden.</string>
     <string name="catalog_sec_health_sleep_title">Slaap</string>
     <string name="catalog_set_bedtime_title">Gewone bedtijd</string>
     <string name="catalog_set_bedtime_subtitle">Wanneer je meestal gaat slapen</string>
@@ -206,7 +215,7 @@
     <string name="catalog_set_night_start_title">Nacht begint</string>
     <string name="catalog_set_night_start_subtitle">Het horloge begint slaap te zoeken</string>
     <string name="catalog_set_night_end_title">Nacht eindigt</string>
-    <string name="catalog_set_night_end_subtitle">Het horloge stopt met slaap zoeken</string>
+    <string name="catalog_set_night_end_subtitle">Een nacht kan na deze tijd doorlopen</string>
     <string name="catalog_sec_health_steps_title">Stappen</string>
     <string name="catalog_set_step_goal_title">Stapdoel</string>
     <string name="catalog_set_step_goal_subtitle">Stappen per dag</string>
@@ -337,6 +346,7 @@
     <string name="data_full_wrong">Verkeerd wachtwoord</string>
     <string name="data_full_import_settings">%1$s en %2$s.</string>
     <string name="data_full_import_note">Volledige back-up: wachtwoorden, tokens, agendalinks en plug-ins (aan en goedgekeurd) komen ook terug.</string>
+    <string name="data_import_note">Gewone back-up: wachtwoorden en tokens zitten er niet in. Vul ze na een nieuwe installatie opnieuw in.</string>
     <string name="data_import">Terugzetten</string>
     <string name="data_import_line">Uit een bestand van \"Back-up maken\"</string>
     <string name="data_exported">Back-up gemaakt. Wachtwoorden, tokens en webhookadressen staan niet in het bestand.</string>
@@ -388,6 +398,9 @@
     </plurals>
     <string name="data_import_routines_sensitive">De routines bevatten ontvangers van berichten (telefoonnummers, e-mailadressen, chat-id\'s) of weblinks met sleutels. Ze komen mee zodat de stappen blijven werken; deel dit bestand voorzichtig.</string>
     <string name="data_import_reenter">Na het importeren opnieuw invullen: %1$s</string>
+    <string name="data_left_calendar_links">Agendalinks</string>
+    <string name="data_left_address">Webadres</string>
+    <string name="data_left_secrets">Geheime instellingen</string>
     <string name="data_merge">Samenvoegen</string>
     <string name="data_replace">Vervangen</string>
     <string name="pairing_unknown_error">onbekende fout</string>
@@ -402,6 +415,7 @@
     <string name="data_import_modes_note">Samenvoegen: houd wat hier staat en voeg het bestand toe. Vervangen: wis eerst wat hier staat.</string>
     <string name="load_reading">Horloge uitlezen…</string>
     <string name="stale_not_read_yet">Nog niet uitgelezen</string>
+    <string name="stale_mark">Van een eerdere uitlezing</string>
     <string name="load_loading">Laden…</string>
     <string name="load_not_connected">Verbind het horloge om dit te lezen.</string>
     <string name="load_failed">Het horloge antwoordde niet.</string>
@@ -418,13 +432,11 @@
     <string name="catalog_set_phone_hr_sensor_title">Hartslagsensor</string>
     <string name="catalog_set_phone_hr_sensor_subtitle">Wanneer het horloge je hartslag meet</string>
     <string name="catalog_opt_phone_hr_sensor_always">Altijd aan</string>
-    <string name="catalog_opt_phone_hr_sensor_workouts">Alleen trainingen</string>
+    <string name="catalog_opt_phone_hr_sensor_workouts">Activiteit en nachttijd</string>
     <string name="catalog_opt_phone_hr_sensor_off">Uit</string>
     <string name="hr_sensor_line_always">Volledige slaap, de wekker ziet je hartslag; meeste batterij</string>
-    <string name="hr_sensor_line_auto">Aan \'s nachts, anders alleen trainingen; middelste batterij</string>
-    <string name="hr_sensor_line_workouts">Slaapscore zonder hartslag of herstel, wekker op stappen; minste batterij</string>
+    <string name="hr_sensor_line_workouts">Meet alleen bij activiteiten en tijdens de uren van de slaapmeting: slaap daarna is zonder hartslag. Minder batterij dan altijd aan</string>
     <string name="hr_sensor_line_off">Het horloge meet je hartslag niet, ook niet bij trainingen</string>
-    <string name="hr_sensor_missed">Vannacht zonder hartslag: het horloge was niet op tijd bereikbaar</string>
     <string name="work_saving">%1$s opslaan…</string>
     <string name="work_saving_changes">Wijzigingen opslaan…</string>
     <string name="work_not_saved">Niet opgeslagen: %1$s</string>
@@ -436,8 +448,6 @@
     <string name="picker_search">Zoek</string>
     <string name="picker_none">Niets gevonden. Probeer een ander woord of wis de zoekterm.</string>
     <string name="picker_selected">Gekozen</string>
-    <string name="catalog_set_phone_almanac_location_title">Zonsopkomst en -ondergang hier</string>
-    <string name="catalog_set_phone_almanac_location_subtitle">Stuurt bij elke sync de plek van de telefoon naar het horloge</string>
     <string name="catalog_sec_health_running_title">Hardloopdoel per maand</string>
     <string name="catalog_sec_health_running_note">0 betekent geen doel. Het horloge toont de voortgang van de maand op de wijzerplaat.</string>
     <string name="catalog_set_monthly_run_km_title">Afstand</string>
@@ -464,7 +474,7 @@
     <string name="plugin_scan_denied">De camera is niet toegestaan. Sta hem toe in de instellingen van de telefoon om te scannen.</string>
     <string name="plugin_row_menu">Meer voor %1$s</string>
     <string name="location_off_title">Locatie staat uit</string>
-    <string name="location_off_text">Android heeft Locatie nodig om het horloge via Bluetooth te vinden. Deze app gebruikt je locatie niet. Android vraagt erom.</string>
+    <string name="location_off_text">Als Locatie uitstaat, vindt de app je horloge misschien niet via Bluetooth. Als je het toestaat, gebruikt de app je locatie ook zelf, bijvoorbeeld voor je plaatsen, getijden, zonsopkomst en gps tijdens trainingen.</string>
     <string name="location_off_open">Instellingen openen</string>
     <string name="picker_done">Klaar</string>
     <string name="data_full_password_gone">Er is niets bewaard: de app werd gesloten terwijl je het bestand koos. Begin de volledige back-up opnieuw.</string>

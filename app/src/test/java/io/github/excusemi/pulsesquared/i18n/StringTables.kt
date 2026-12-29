@@ -33,13 +33,20 @@ class StringTable(val strings: Map<String, String>, val plurals: Map<String, Map
 
         fun unescape(text: String): String = text.trim().replace("\\'", "'").replace("\\\"", "\"").replace("\\n", "\n").replace("\\@", "@").replace("\\?", "?")
 
-        /** The app's resources: main, then each build's own (testing: log upload, remote help; github) and the updater's. */
-        private val RES = listOf(File("src/main/res"), File("src/testing/res"), File("src/github/res"), File("src/updater/res"))
+        /** The app's resources: main, then each build's own (testing: log upload, remote help; github; foss) and the updater's. */
+        private val RES = listOf(File("src/main/res"), File("src/testing/res"), File("src/github/res"), File("src/foss/res"), File("src/updater/res"))
         val english: StringTable by lazy { folder("values") }
         val dutch: StringTable by lazy { folder("values-nl") }
+        val german: StringTable by lazy { folder("values-de") }
+
+        /** The translations by name: each has every English key. */
+        val translations: Map<String, StringTable> get() = mapOf("Dutch" to dutch, "German" to german)
+
+        /** The strings files of [name] of one build, so a build's own folder is not covered by another's. */
+        fun perBuild(name: String): Map<String, StringTable> = RES.associate { r -> r.path to folder(name, listOf(r)) }
 
         /** Every strings*.xml of a resource folder (one file per area: strings.xml, strings_today.xml, ...) as one table. */
-        fun folder(name: String): StringTable = RES.flatMap { r -> (File(r, name).listFiles { f -> f.name.startsWith("strings") && f.extension == "xml" }
+        fun folder(name: String, res: List<File> = RES): StringTable = res.flatMap { r -> (File(r, name).listFiles { f -> f.name.startsWith("strings") && f.extension == "xml" }
             ?.sortedBy { it.name } ?: emptyList()) }.map { read(it) }
             .fold(StringTable(emptyMap(), emptyMap(), emptySet())) { a, b -> StringTable(a.strings + b.strings, a.plurals + b.plurals, a.notTranslated + b.notTranslated) }
 

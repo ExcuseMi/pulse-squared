@@ -29,7 +29,7 @@ import org.avmedia.gshockapi.model.WorkoutSummary
 /**
  * One made-up person's last four months, for the README pictures: days, hours, nights, workouts, today's heart rate and
  * the route of the last run. Every number is drawn from a seeded generator, so each run draws the same; none of it is a
- * real person's data. Office worker, runs Tuesday, Thursday (tempo) and Sunday (long), gym on Wednesday, a bike ride
+ * real person's data. Office worker, runs Tuesday, Thursday (tempo) and Sunday (long), gym on Wednesday, a long walk
  * every other Saturday. All times UTC, as the screenshot tests show them.
  */
 internal object DemoMonth {
@@ -42,13 +42,20 @@ internal object DemoMonth {
     private const val SPAN = 120
     private const val WORKOUT_SPAN = 63
 
+    /** Now, for a screen that reads the phone's own zone. */
+    val HERE: java.time.Instant get() = NOW.atZone(java.time.ZoneId.systemDefault()).toInstant()
+    /** The workouts at the same clock time in the phone's own zone, for a screen that shows them in it (Today). */
+    fun workoutsHere(): List<io.github.excusemi.pulsesquared.history.WorkoutRow> = workouts.map { it.workout }.map { w ->
+        w.copy(startMs = java.time.Instant.ofEpochMilli(w.startMs).atZone(ZoneOffset.UTC).withZoneSameLocal(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }
+
     private fun rnd(date: LocalDate, salt: Int): Random = Random(SEED * 31 + date.toEpochDay() * 1_000 + salt)
     private fun ms(t: LocalDateTime): Long = t.toInstant(ZoneOffset.UTC).toEpochMilli()
     private fun weekend(d: LocalDate) = d.dayOfWeek == DayOfWeek.SATURDAY || d.dayOfWeek == DayOfWeek.SUNDAY
 
     // ---------------------------------------------------------------- workouts
 
-    private enum class Kind { EASY, TEMPO, LONG, BIKE, GYM }
+    private enum class Kind { EASY, TEMPO, LONG, WALK, GYM }
     private data class Plan(val date: LocalDate, val kind: Kind, val start: LocalDateTime)
 
     private val plans: List<Plan> = (1 until WORKOUT_SPAN).mapNotNull { b ->
@@ -58,7 +65,7 @@ internal object DemoMonth {
             DayOfWeek.TUESDAY -> Kind.EASY
             DayOfWeek.WEDNESDAY -> Kind.GYM
             DayOfWeek.THURSDAY -> Kind.TEMPO
-            DayOfWeek.SATURDAY -> if ((d.toEpochDay() / 7) % 2 == 0L) Kind.BIKE else null
+            DayOfWeek.SATURDAY -> if ((d.toEpochDay() / 7) % 2 == 0L) Kind.WALK else null
             DayOfWeek.SUNDAY -> Kind.LONG
             else -> null
         } ?: return@mapNotNull null
@@ -68,7 +75,7 @@ internal object DemoMonth {
             Kind.EASY, Kind.TEMPO -> LocalTime.of(18, 25).plusMinutes(r.nextInt(25).toLong())
             Kind.GYM -> LocalTime.of(19, 5).plusMinutes(r.nextInt(20).toLong())
             Kind.LONG -> LocalTime.of(9, 5).plusMinutes(r.nextInt(40).toLong())
-            Kind.BIKE -> LocalTime.of(10, 0).plusMinutes(r.nextInt(30).toLong())
+            Kind.WALK -> LocalTime.of(10, 0).plusMinutes(r.nextInt(30).toLong())
         }
         Plan(d, kind, d.atTime(at).withSecond(r.nextInt(60)))
     }
@@ -114,7 +121,18 @@ internal object DemoMonth {
             t += dt
         }
         val total = t - ((dist - km) * (samples.last().pace ?: pace)).roundToInt()
-        // Laps of one kilometre and the rest.
+        val laps = lapsOf(atSample, km, total, dt)
+        val hrs = samples.mapNotNull { it.heartRate }
+        val start = ms(p.start)
+        return WorkoutSession(slot = slot, sport = 1, sportName = WorkoutSports.name(1), startUtcMillis = start, endUtcMillis = start + total * 1000L,
+            utcOffsetRaw = 0, hasGps = false, formatVersion = 1,
+            summary = WorkoutSummary(totalSeconds = total, distance = (km * 100).roundToInt() / 100.0, avgPace = (total / km).roundToInt(),
+                kcal = (km * 71 + r.nextInt(20)).toLong(), hrAvg = hrs.average().roundToInt(), hrMax = hrs.max(), hrMin = hrs.min(), lapCount = laps.size),
+            laps = laps, samples = samples)
+    }
+
+    /** Laps of one kilometre and the rest, from the distance and heart rate at each sample ([dt] seconds apart). */
+    private fun lapsOf(atSample: List<Pair<Double, Int>>, km: Double, total: Int, dt: Int): List<WorkoutLap> {
         val laps = mutableListOf<WorkoutLap>()
         var lapStart = 0
         val full = km.toInt()
@@ -128,36 +146,42 @@ internal object DemoMonth {
                 pace = (sec / (endD - k)).roundToInt(), hrAvg = part.map { it.second }.average().roundToInt(), hrMax = part.maxOf { it.second }, hrMin = part.minOf { it.second })
             lapStart = idx
         }
-        val hrs = samples.mapNotNull { it.heartRate }
-        val start = ms(p.start)
-        return WorkoutSession(slot = slot, sport = 1, sportName = WorkoutSports.name(1), startUtcMillis = start, endUtcMillis = start + total * 1000L,
-            utcOffsetRaw = 0, hasGps = false, formatVersion = 1,
-            summary = WorkoutSummary(totalSeconds = total, distance = (km * 100).roundToInt() / 100.0, avgPace = (total / km).roundToInt(),
-                kcal = (km * 71 + r.nextInt(20)).toLong(), hrAvg = hrs.average().roundToInt(), hrMax = hrs.max(), hrMin = hrs.min(), lapCount = laps.size),
-            laps = laps, samples = samples)
+        return laps
     }
 
-    private fun bike(p: Plan, r: Random, slot: Int): WorkoutSession {
-        val km = 26.0 + r.nextInt(150) / 10.0
-        val speed = 24.0 + r.nextDouble() * 3.5
-        val total = (km / speed * 3600).roundToInt()
+    /** A brisk walk of 5 to 7 km at 10:20 to 11:20 per km, the heart rate rising a little on the way up a slope. */
+    private fun walk(p: Plan, r: Random, slot: Int): WorkoutSession {
+        val km = 5.0 + r.nextInt(200) / 100.0
+        val pace = 620 + r.nextInt(60)
         val phase = r.nextDouble() * 2 * PI
-        var hr = 90.0
+        val dt = 10
+        val samples = mutableListOf<WorkoutSample>()
+        val atSample = mutableListOf<Pair<Double, Int>>() // distance, hr
+        var t = 0
+        var dist = 0.0
+        var hr = 82.0
         var noise = 0.0
-        val samples = (0..total / 20).map { i ->
-            val t = i * 20
-            noise = 0.85 * noise + r.nextGaussian() * 1.4
-            val target = 128 + 11 * sin(2 * PI * t / 1500.0 + phase) + 5 * sin(2 * PI * t / 410.0) + 0.05 * t / 60.0
-            hr += (target - hr) * (1 - exp(-20 / 50.0))
-            WorkoutSample(elapsedSeconds = t, paused = false, heartRate = (hr + noise).roundToInt())
+        while (dist < km) {
+            noise = 0.85 * noise + r.nextGaussian() * 1.1
+            val slope = sin(2 * PI * dist / 1.7 + phase) + 0.5 * sin(2 * PI * dist / 0.6)
+            val pNow = pace + 22 * slope + r.nextGaussian() * 9
+            val target = 107 + 6 * slope + 0.06 * (t / 60.0)
+            hr += (target - hr) * (1 - exp(-dt / 50.0))
+            val bpm = (hr + noise).roundToInt()
+            samples += WorkoutSample(elapsedSeconds = t, paused = false, pace = pNow.roundToInt(), heartRate = bpm)
+            atSample += dist to bpm
+            dist += dt / pNow
+            t += dt
         }
+        val total = t - ((dist - km) * pace).roundToInt()
+        val laps = lapsOf(atSample, km, total, dt)
         val hrs = samples.mapNotNull { it.heartRate }
         val start = ms(p.start)
-        return WorkoutSession(slot = slot, sport = 8, sportName = WorkoutSports.name(8), startUtcMillis = start, endUtcMillis = start + total * 1000L,
+        return WorkoutSession(slot = slot, sport = 5, sportName = WorkoutSports.name(5), startUtcMillis = start, endUtcMillis = start + total * 1000L,
             utcOffsetRaw = 0, hasGps = false, formatVersion = 1,
-            summary = WorkoutSummary(totalSeconds = total, distance = (km * 100).roundToInt() / 100.0, avgSpeed = (speed * 10).roundToInt() / 10.0,
-                kcal = (total / 60.0 * 8.6).toLong(), hrAvg = hrs.average().roundToInt(), hrMax = hrs.max(), hrMin = hrs.min(), lapCount = 0),
-            laps = emptyList(), samples = samples)
+            summary = WorkoutSummary(totalSeconds = total, distance = (km * 100).roundToInt() / 100.0, avgPace = (total / km).roundToInt(),
+                kcal = (km * 54 + r.nextInt(15)).toLong(), hrAvg = hrs.average().roundToInt(), hrMax = hrs.max(), hrMin = hrs.min(), lapCount = laps.size),
+            laps = laps, samples = samples)
     }
 
     private fun gym(p: Plan, r: Random, slot: Int): WorkoutSession {
@@ -186,7 +210,7 @@ internal object DemoMonth {
             Kind.EASY -> runSession(p, r, 5.4 + r.nextInt(18) / 10.0, 340 + r.nextInt(18), i)
             Kind.TEMPO -> runSession(p, r, 7.0 + r.nextInt(16) / 10.0, 308 + r.nextInt(14), i)
             Kind.LONG -> runSession(p, r, 10.2 + r.nextInt(42) / 10.0, 347 + r.nextInt(16), i)
-            Kind.BIKE -> bike(p, r, i)
+            Kind.WALK -> walk(p, r, i)
             Kind.GYM -> gym(p, r, i)
         }
     }
@@ -337,6 +361,9 @@ internal object DemoMonth {
         }.coerceIn(2500, 15500)
         val runKm = ws.filter { it.sport == 1 }.sumOf { it.summary.distance ?: 0.0 }
         val runSteps = (runKm * 1010).roundToInt()
+        // A recorded walk is in the day's steps; that day has fewer others.
+        val walkSteps = (ws.filter { it.sport == 5 }.sumOf { it.summary.distance ?: 0.0 } * 1000 / 0.76).roundToInt()
+        if (walkSteps > 0) walking = (walking * 0.55).roundToInt()
         val weights = hourWeights(d).map { it * exp(r.nextGaussian() * 0.35) }
         val cut = if (d == TODAY) NOW.hour else 23
         val sumW = weights.sum()
@@ -345,19 +372,22 @@ internal object DemoMonth {
             val h = java.time.Instant.ofEpochMilli(s.startUtcMillis!!).atZone(ZoneOffset.UTC).hour
             perHour[h] += (runSteps * 0.6).roundToInt(); perHour[(h + 1).coerceAtMost(23)] += (runSteps * 0.4).roundToInt()
         }
+        ws.filter { it.sport == 5 }.forEach { s ->
+            val h = java.time.Instant.ofEpochMilli(s.startUtcMillis!!).atZone(ZoneOffset.UTC).hour
+            perHour[h] += (walkSteps * 0.6).roundToInt(); perHour[h + 1] += (walkSteps * 0.4).roundToInt()
+        }
         if (d == TODAY) { for (h in cut + 1..23) perHour[h] = 0; perHour[cut] = perHour[cut] * NOW.minute / 60 }
         val steps = perHour.sum()
         walking = steps - (if (d == TODAY) 0 else runSteps)
         val runSec = ws.filter { it.sport == 1 }.sumOf { it.summary.totalSeconds ?: 0 }
-        val cycleSec = ws.filter { it.sport == 8 }.sumOf { it.summary.totalSeconds ?: 0 }
         val otherSec = ws.filter { it.sport == 11 }.sumOf { it.summary.totalSeconds ?: 0 } + 300 + r.nextInt(900)
-        val walkSec = (walking / 108.0 * 60 * 0.55).roundToInt()
-        val workoutKcal = ws.sumOf { (it.summary.kcal ?: 0L).toInt() * (if (it.sport == 1) 0.45 else 1.0) }
+        val walkSec = ((walking - walkSteps) / 108.0 * 60 * 0.55).roundToInt() + ws.filter { it.sport == 5 }.sumOf { it.summary.totalSeconds ?: 0 }
+        val workoutKcal = ws.sumOf { (it.summary.kcal ?: 0L).toInt() * (when (it.sport) { 1 -> 0.45; 5 -> 0.0; else -> 1.0 }) } // the steps have the rest
         val dayMax = ws.mapNotNull { it.summary.hrMax }.maxOrNull() ?: (104 + r.nextInt(22))
         val rest = restHr.getValue(d)
         val row = DayRow(d.toString(), steps = steps, distanceM = (walking * 0.76 + runKm * 1000).roundToInt(),
-            kcal = (walking * 0.041 + workoutKcal).roundToInt(), activeMin = (walkSec + runSec + cycleSec + otherSec) / 60,
-            walkSec = walkSec, runSec = runSec, cycleSec = cycleSec, otherSec = otherSec,
+            kcal = (walking * 0.041 + workoutKcal).roundToInt(), activeMin = (walkSec + runSec + otherSec) / 60,
+            walkSec = walkSec, runSec = runSec, cycleSec = 0, otherSec = otherSec,
             hrRest = rest, hrMin = rest - 3 - r.nextInt(3), hrMax = dayMax,
             stepReminders = if (d == TODAY) "10:52,15:34" else null)
         return Day(row, (0..cut).map { h -> HourRow(d.toString(), h, steps = perHour[h]) })

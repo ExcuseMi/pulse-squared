@@ -35,14 +35,14 @@ class LockedWakeUpService : Service() {
     private var ringing: Job? = null
     private var alarm: Instant? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val cap = Runnable { finish("rang for 10 min, stopped") }
+    private val cap = Runnable { stopped(); finish("rang for 10 min, stopped") }
     private var unlock: BroadcastReceiver? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> { finish("stopped"); return START_NOT_STICKY }
+            ACTION_STOP -> { stopped(); finish("stopped"); return START_NOT_STICKY }
             ACTION_RING -> {
                 val at = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_ALARM, System.currentTimeMillis()))
                 foreground(at)
@@ -101,6 +101,8 @@ class LockedWakeUpService : Service() {
         unlock = r
         ContextCompat.registerReceiver(this, r, IntentFilter(Intent.ACTION_USER_UNLOCKED), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
+
+    private fun stopped() { alarm?.let { LockedWakeUp.stopped(this, it) } }
 
     private fun finish(why: String) {
         alarm?.let { LockedWakeUp.note(this, "Wake-up: the locked alarm at $it $why") }

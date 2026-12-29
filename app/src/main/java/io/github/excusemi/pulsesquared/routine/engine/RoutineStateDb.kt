@@ -107,14 +107,16 @@ class RoutineStateDb(context: Context, name: String? = NAME) : SQLiteOpenHelper(
                 }
             }
 
-    override fun setOutcome(key: String, watch: String, outcome: String, id: Int) {
+    override fun setOutcome(key: String, watch: String, outcome: String, id: Int, from: String) {
         writableDatabase.update("watch_message", ContentValues().apply { put("outcome", outcome); put("id", id) }, "mkey = ? AND watch = ? AND outcome = ?",
-            arrayOf(key, watch, WatchMessageRecord.QUEUED))
+            arrayOf(key, watch, from))
     }
 
     override fun putFeed(trigger: String, json: String) {
         writableDatabase.insertWithOnConflict("feed", null, ContentValues().apply { put("trig", trigger); put("json", json) }, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    override fun removeFeed(trigger: String) { writableDatabase.delete("feed", "trig = ?", arrayOf(trigger)) }
 
     override fun feed(trigger: String): String? =
         readableDatabase.query("feed", arrayOf("json"), "trig = ?", arrayOf(trigger), null, null, null).use { c -> if (c.moveToFirst()) c.getString(0) else null }

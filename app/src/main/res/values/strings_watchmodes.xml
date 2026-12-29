@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Watch functions: the watch's mode list (0x52), its order and which ones it shows. -->
-    <string name="watchmodes_title">Watch functions</string>
+    <!-- Watch widgets: the watch's mode list (0x52), its order and which ones it shows. -->
+    <string name="watchmodes_title">Watch widgets</string>
     <string name="watchmodes_row_sub">Choose and order them</string>
-    <string name="watchmodes_intro">The functions the watch steps through with its mode button after Time and date, in this order. Drag a handle to move one.</string>
+    <string name="watchmodes_intro">The widgets the watch steps through with its mode button after Time and date, in this order. Drag a handle to move one.</string>
     <string name="watchmodes_shown">Shown on the watch</string>
     <string name="watchmodes_hidden">Hidden</string>
-    <string name="watchmodes_hidden_note">Only functions this watch has shown are offered.</string>
+    <string name="watchmodes_hidden_note">Only widgets this watch has shown are offered.</string>
     <string name="watchmodes_fixed">Always first</string>
     <string name="watchmodes_move_up">Move up</string>
     <string name="watchmodes_move_down">Move down</string>
     <string name="watchmodes_cancel">Cancel the waiting change</string>
-    <string name="watchmodes_not_read">Not read yet. Connect the watch to read its functions.</string>
+    <string name="watchmodes_not_read">Not read yet. Connect the watch to read its widgets.</string>
     <string name="watchmodes_kept">The watch kept another list: this is what it has now.</string>
-    <string name="watchmodes_not_checked">Changing the functions is not checked on a watch yet.</string>
-    <string name="watchmodes_list">the functions</string>
+    <string name="watchmodes_not_checked">Changing the widgets is not checked on a watch yet.</string>
+    <string name="watchmodes_list">the widgets</string>
     <string name="watchmodes_fn_01">Time and date</string>
     <string name="watchmodes_fn_02">Heart rate</string>
     <string name="watchmodes_fn_03">Life log</string>
@@ -34,9 +34,9 @@
     <string name="watchmodes_fn_11">Almanac</string>
     <string name="watchmodes_fn_12">QR code</string>
     <string name="watchmodes_fn_13">Tide graph</string>
-    <string name="watchmodes_fn_other">Function %1$s</string>
-    <!-- Profile and goals > On the wrist (catalog texts). -->
-    <string name="catalog_sec_health_wrist_title">On the wrist</string>
+    <string name="watchmodes_fn_other">Widget %1$s</string>
+    <!-- Watch settings > Heart rate (catalog texts). -->
+    <string name="catalog_sec_watch_heart_title">Heart rate</string>
     <string name="catalog_set_wrist_side_title">Wrist</string>
     <string name="catalog_set_wrist_side_subtitle">The wrist you wear the watch on</string>
     <string name="catalog_opt_wrist_side_left">Left</string>
@@ -50,8 +50,23 @@
     <string name="catalog_set_energy_unit_subtitle">Calories on the watch</string>
     <string name="catalog_opt_energy_unit_kcal">Kilocalories</string>
     <string name="catalog_opt_energy_unit_kj">Kilojoules</string>
-    <!-- Watch settings > Time and button: the sunrise and sunset place. -->
-    <string name="watchsettings_almanac">Sunrise and sunset</string>
-    <string name="watchsettings_almanac_tide">From the watch\'s tide port</string>
-    <string name="watchsettings_almanac_not_checked">Sunrise and sunset here is not checked on a watch yet.</string>
+    <!-- Watch settings > Time and widgets: the sunrise and sunset place. -->
+    <string name="watchsettings_almanac_not_checked">The place for sunrise and sunset is not checked on this watch yet.</string>
+    <!-- LATEST POSITION and SAME AS TIDE SETTINGS are the watch's own words: not translated. -->
+    <string name="watchsettings_almanac_choice">On the watch, choose LATEST POSITION in the Almanac settings; with SAME AS TIDE SETTINGS it uses its tide port.</string>
+    <string name="almanac_title">Place for sunrise and sunset</string>
+    <string name="almanac_automatic">Automatic</string>
+    <string name="almanac_automatic_line">The phone\'s location when allowed, else the city of your time zone</string>
+    <string name="almanac_phone">Phone\'s location</string>
+    <string name="almanac_phone_age">Phone\'s location, %1$s</string>
+    <string name="almanac_searching">Looking for your position</string>
+    <string name="almanac_zone">%1$s, from your time zone</string>
+    <string name="almanac_sent">%1$s, sent %2$s</string>
+    <string name="almanac_not_sent">%1$s, goes with the next time sync</string>
+    <string name="almanac_unconfirmed">%1$s, not confirmed by the watch</string>
+    <string name="almanac_gone">Your place was removed. %1$s</string>
+    <string name="almanac_none">No place to send: choose one</string>
+    <string name="almanac_refused">The watch refused the place. It goes again with the next time sync</string>
+    <string name="almanac_not_allowed">The app may not see the phone\'s location, so Automatic uses the city of your time zone.</string>
+    <string name="almanac_allow">Allow location</string>
 </resources>

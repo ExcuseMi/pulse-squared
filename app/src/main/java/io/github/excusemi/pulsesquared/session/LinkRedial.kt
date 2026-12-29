@@ -71,6 +71,8 @@ object LinkRedial {
         @Volatile var n = firstTry
             private set
         @Volatile private var awayStreak = 0
+        /** [awayStreak] before the last [nextWait]: what [joined] goes back to. */
+        @Volatile private var streakBefore = 0
         @Volatile private var seenAt = droppedAt
 
         /** The wait before the next try at [now]; [busyGapMs]: the measurement gate's floor. Counts the away streak. */
@@ -78,12 +80,22 @@ object LinkRedial {
             val downMs = now - droppedAt
             val unseenMs = now - seenAt
             val wait = maxOf(delayBefore(n, downMs, present, awayStreak, saver, unseenMs), busyGapMs)
+            streakBefore = awayStreak
             awayStreak = if (awayLong(n, downMs, present, saver, unseenMs)) awayStreak + 1 else 0
             return wait
         }
 
         /** A try starts: its index (0 is the first). */
         fun tried(): Int = n++
+
+        /**
+         * The try that just started ran no attempt of its own: it met one already running for the watch. It does not
+         * count, nor does the wait before it: the next wait is the one this try had, no longer.
+         */
+        fun joined() {
+            if (n > 0) n--
+            awayStreak = streakBefore
+        }
 
         /** When the wait running now ends (0: none running); a presence event may bring it closer ([presenceAppeared]). */
         @Volatile var dueAt = 0L
@@ -104,6 +116,7 @@ object LinkRedial {
             if (now - rearmedAt in 0..REARM_ECHO_MS) return false
             seenAt = maxOf(seenAt, now)
             awayStreak = 0
+            streakBefore = 0
             val cut = now + RECENT_CAP_MS
             if (dueAt <= cut) return false
             dueAt = cut

@@ -17,7 +17,7 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
-/** The Watch functions page's model, the wrist side and wear detection, on the frames the GBX-H5600 sent. */
+/** The Watch widgets page's model, the wrist side and wear detection, on the frames the GBX-H5600 sent. */
 class WatchModesTest {
     private fun hex(s: String) = s.split(" ").map { it.toInt(16).toByte() }.toByteArray()
 

@@ -28,6 +28,16 @@ class LinkHealthTest {
 
     /** 28 Nov: the 15-min drops that are back in seconds, and the outage from 02:59 to 09:36. */
     @Test
+    fun aShortDropIsNotReallyDown() {
+        val now = at(3, 30)
+        assertEquals(false, LinkHealth.reallyDown(Status.Connected, now))
+        assertEquals("a second or two of the family's drops", false, LinkHealth.reallyDown(Status.Reconnecting(now - 5_000), now))
+        assertEquals("since when is not known", false, LinkHealth.reallyDown(Status.Reconnecting(null), now))
+        assertEquals("a kept watch away for half an hour", true, LinkHealth.reallyDown(Status.Reconnecting(at(3, 0)), now))
+        assertEquals(true, LinkHealth.reallyDown(Status.NotConnected(null), now))
+    }
+
+    @Test
     fun todayCountsOutagesOfTwoMinutesOrMoreAndTheLongest() {
         val outages = listOf(
             Outage(at(23, 0, day = 27), at(23, 30, day = 27)),

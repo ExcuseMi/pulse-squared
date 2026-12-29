@@ -8,6 +8,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
@@ -21,6 +23,18 @@ object ValueTokens {
     /** [text] with [token] in place of [start] to [end]; null when the result would be longer than [max] (never cut). Pure. */
     fun insert(text: String, start: Int, end: Int, token: String, max: Int): String? =
         (text.substring(0, start) + token + text.substring(end)).takeIf { it.length <= max }
+
+    /** [value] put in where [v]'s cursor is; null when it does not fit whole (cut, it left half a "{token"). Pure. */
+    fun insert(v: TextFieldValue, value: ValueSpec, max: Int): TextFieldValue? {
+        val token = "{${value.id}}"
+        return insert(v.text, v.selection.min, v.selection.max, token, max)?.let { TextFieldValue(it, TextRange(v.selection.min + token.length)) }
+    }
+
+    /** What the field holds after [new] was typed over [old]: a deletion that touches a value takes the whole value. Pure. */
+    fun typed(old: TextFieldValue, new: TextFieldValue, values: List<ValueSpec>, max: Int): TextFieldValue {
+        val (text, at) = edit(old.text, new.text, new.selection.end, values)
+        return if (text == new.text) new.copy(text = new.text.take(max)) else TextFieldValue(text.take(max), TextRange(at.coerceAtMost(max)))
+    }
 
     private val NAME = Regex("""\{([a-z0-9_]{1,40})\}""")
 

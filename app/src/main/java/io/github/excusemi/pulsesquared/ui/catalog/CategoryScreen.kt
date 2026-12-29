@@ -95,8 +95,7 @@ fun CategoryLoadLine(ui: CategoryUi, onRetry: (() -> Unit)? = null): Boolean {
     val t = catalogStrings()
     val load = ui.load
     // Rows that cannot wait for the watch say so themselves, dimmed; the line speaks for the ones that can.
-    val queued = shownSettings(ui).any { io.github.excusemi.pulsesquared.catalog.SettingQueue.queues(it) }
-    val allQueue = shownSettings(ui).none { !io.github.excusemi.pulsesquared.catalog.SettingQueue.queues(it) }
+    val queued = someWait(ui)
     val kept = ui.cachedAt?.takeIf { load == Load.Ready && !ui.connected && !ui.fresh && !ui.loading }
     if (kept != null) {
         // The values of an earlier read while the watch is away: from when, and what a change does now.
@@ -108,8 +107,8 @@ fun CategoryLoadLine(ui: CategoryUi, onRetry: (() -> Unit)? = null): Boolean {
             InfoNote(stringResource(if (queued) R.string.load_last_read_queue else R.string.load_last_read_connect, ago), modifier = Modifier.testTag("load-last-read"))
         }
     }
-    // Not connected without values is said by the load line itself. A change that waits for the watch needs no note.
-    else if (load != Load.NotConnected && !allQueue) globalReason(ui)?.let { InfoNote(t.reason(it).orEmpty(), signal = true) }
+    // Not connected without values is said by the load line itself. A page where changes wait for the watch needs no note.
+    else if (load != Load.NotConnected && !queued && shownSettings(ui).isNotEmpty()) globalReason(ui)?.let { InfoNote(t.reason(it).orEmpty(), signal = true) }
     LoadLine(load, notConnected = stringResource(R.string.load_connect_settings), failed = stringResource(R.string.load_failed_settings), onRetry = onRetry)
     return load == Load.Ready
 }
@@ -134,7 +133,7 @@ fun CategoryCards(
     val nextSync = io.github.excusemi.pulsesquared.ui.design.LocalShortLink.current && !ui.connected && ui.saver.waiting.isNotEmpty()
     if (nextSync) io.github.excusemi.pulsesquared.ui.design.NextSyncWork(true)
     else if (onTheirWay.isNotEmpty()) io.github.excusemi.pulsesquared.ui.design.TrackWork(true,
-        if (onTheirWay.size == 1) stringResource(R.string.work_saving, t.title(onTheirWay[0])) else stringResource(R.string.work_saving_changes))
+        if (onTheirWay.size == 1) stringResource(R.string.work_saving, t.title(onTheirWay[0])) else stringResource(R.string.work_saving_changes), way = io.github.excusemi.pulsesquared.ui.design.Work.Way.WRITE)
     // While the page reads, the values shown stay under a thin moving line; a value kept from an earlier read is in the stale ink.
     val reading = ui.loading
     for (section in ui.category.sections) {
@@ -215,7 +214,7 @@ private fun SettingRowBody(s: CatalogSetting, ui: CategoryUi, onChange: (String,
     }
     // Heart rate sensor: the line of its choice under the title.
     val subtitle = (if (sensor) (value as? String)?.let { sensorLine(it) } else null) ?: t.subtitle(s)
-    val reason = if (p.enabled) null else if (p.reason == globalReason(ui)) subtitle else (t.reason(p.reason) ?: "")
+    val reason = if (p.enabled) null else if (p.reason == globalReason(ui) && !someWait(ui)) subtitle else (t.reason(p.reason) ?: "")
     val text = RowText(t.title(s), subtitle, disabledReason = reason, error = t.reason(ui.saver.errors[s.id]) ?: night, busy = s.id in ui.saver.saving,
         stale = ui.stale(s.id))
     val unit = t.unit(s.unit).orEmpty()
@@ -240,6 +239,11 @@ private fun SettingRowBody(s: CatalogSetting, ui: CategoryUi, onChange: (String,
 @Composable
 private fun SettingControl(s: CatalogSetting, ui: CategoryUi, onChange: (String, Any) -> Unit, text: RowText, p: io.github.excusemi.pulsesquared.catalog.Presentation,
     value: Any?, sensor: Boolean, unit: String) {
+    // The page's first read still runs: a value not here yet is said as such, not as Off or "Not set".
+    if (value == null && ui.loading && !ui.read) {
+        io.github.excusemi.pulsesquared.ui.design.SettingRowFrame(text) { io.github.excusemi.pulsesquared.ui.design.RowValue(stringResource(R.string.stale_not_read_yet)) }
+        return
+    }
     val t = catalogStrings()
     val rangeText = stringResource(R.string.range_from_to, (s.control as? Control.Number)?.range?.first ?: 0, (s.control as? Control.Number)?.range?.last ?: 0)
     when (val c = s.control) {
@@ -250,12 +254,12 @@ private fun SettingControl(s: CatalogSetting, ui: CategoryUi, onChange: (String,
             val labels = if (s.id == io.github.excusemi.pulsesquared.watchface.FaceNames.FACE)
                 values.map { t.face(it, ui.saver.shown[io.github.excusemi.pulsesquared.watchface.FaceNames.ITEM]) ?: t.option(s, it) }
             else values.map { t.option(s, it) }
-            val lines = if (sensor) values.map { sensorLine(it.toString()).orEmpty() } else null
+            val lines = if (sensor) values.map { sensorLine(it.toString()).orEmpty() } else values.map { t.line(s, it).orEmpty() }
             val at = values.indexOf(value).takeIf { it >= 0 }
             // A value the watch holds that is not offered here (a breathing length of 1 min): shown as it is, with why.
             val unlisted = value?.takeIf { at == null }?.let { v -> if (unit.isEmpty()) t.option(s, v) else "$v $unit" }
             SettingChoiceRow(if (unlisted != null) text.copy(error = io.github.excusemi.pulsesquared.ui.design.unlistedProblem(c)) else text,
-                labels, at, lines, unlisted) { onChange(s.id, values[it]) }
+                labels, at, lines, unlisted, hint = t.hint(s)) { onChange(s.id, values[it]) }
         }
         is Control.Stepper -> SettingStepperRow(text, (value as? Number)?.toInt(), c.range, { onChange(s.id, it) }, c.step, unit)
         is Control.Slider -> SettingSliderRow(text, (value as? Number)?.toInt(), c.range, { onChange(s.id, it) }, c.step, unit)
@@ -319,7 +323,6 @@ val LocalSettingLinks = androidx.compose.runtime.staticCompositionLocalOf<Map<St
 @Composable
 private fun sensorLine(id: String): String? = when (io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.of(id)) {
     io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.ALWAYS -> stringResource(R.string.hr_sensor_line_always)
-    io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.AUTO -> stringResource(R.string.hr_sensor_line_auto)
     io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.WORKOUTS -> stringResource(R.string.hr_sensor_line_workouts)
     io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.OFF -> stringResource(R.string.hr_sensor_line_off)
     null -> null
@@ -327,6 +330,9 @@ private fun sensorLine(id: String): String? = when (io.github.excusemi.pulsesqua
 
 /** Null when [text] is a whole number in [range]; else [why] (the range in words). */
 internal fun numberProblem(text: String, range: IntRange, why: String): String? = if (text.trim().toIntOrNull()?.let { it in range } == true) null else why
+
+/** Some setting of this page can be changed while the watch is away: the page has no "Connect the watch" line, a row that cannot wait says it. */
+private fun someWait(ui: CategoryUi) = shownSettings(ui).any { io.github.excusemi.pulsesquared.catalog.SettingQueue.queues(it) }
 
 /** The reason of the first global rule that holds now (not connected, a transfer running), or null. */
 fun globalReason(ui: CategoryUi): String? =

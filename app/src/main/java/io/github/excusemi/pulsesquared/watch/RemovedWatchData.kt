@@ -66,18 +66,23 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
 
     /**
      * The watches not paired now ([paired] addresses, also those [busy] on a link) that still have data in the store,
-     * a history file among [databases] or an id in [extraIds] (a picture); newest first (removal, else last seen).
+     * a history file among [databases] or an id in [extraIds] (a picture); newest first (removal, else last seen). The
+     * own id of an address that joined another watch ([joinedAnother]) is one only with a history file of its own.
      */
     fun list(paired: Collection<String>, databases: Collection<String> = emptyList(), extraIds: Collection<String> = emptyList()): List<Entry> {
         val keys = keys()
         val excluded = excluded(paired)
         val marks = identity.removed(paired.toList()).associateBy { it.id }
-        val ids = (keys.mapNotNull(::idOfKey) + databases.mapNotNull(::idOfFile) + extraIds.filter { ID.matches(it) }).toSet() - excluded
+        val ids = ((keys.mapNotNull(::idOfKey) + databases.mapNotNull(::idOfFile) + extraIds.filter { ID.matches(it) }).toSet() - excluded)
+            .filterNot { it !in extraIds && joinedAnother(it) && historyFiles(it, databases).isEmpty() }
         return ids.map { id ->
             val mark = marks[id]
             Entry(id, nameOf(id, mark, keys), mark?.address ?: addresses(id, keys).firstOrNull(), mark?.atMs?.takeIf { it > 0 }, lastSeen(id), modelOf(id, keys))
         }.sortedByDescending { it.removedAtMs ?: it.lastSeenMs ?: 0L }
     }
+
+    /** True when [id] is only the id an address would have had: the watch there is another one, paired again ([WatchIdentity.sameWatch]). */
+    fun joinedAnother(id: String): Boolean = WatchKeys.addressOf(id)?.let { identity.of(it) != id } ?: false
 
     /** True when [id] belongs to a paired watch (its id, or the id an address of it gives): never listed or deleted. */
     fun isPaired(id: String, paired: Collection<String>): Boolean = id in excluded(paired)
@@ -114,7 +119,7 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
         val notes = setOf(HISTORY_FILE, AppStores.KEY_LAST_SYNC, VISIT, LastSeenStore.KEY, LAST_READ_AT) + names.map { "address.$it" }
         return plan(id, paired).orEmpty().count { (k, kind) ->
             when (kind) {
-                Kind.VALUE -> k.removeSuffix("@$id") !in notes
+                Kind.VALUE -> k.substringBeforeLast('@') !in notes
                 Kind.ADDRESS -> names.none { k.startsWith(it) }
                 Kind.MARK -> false
                 else -> true
@@ -133,18 +138,22 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
         val keys = keys()
         val pairedNorm = paired.map(::norm).toSet()
         val addresses = addresses(id, keys).filter { norm(it) !in pairedNorm }
+        // What was still written under the own id of an address that joined this watch goes with it.
+        val joined = addresses.map(WatchKeys::of).filter { it != id && !isPaired(it, paired) }
         val gone = LinkedHashMap<String, Kind>()
         for (k in keys) {
             gone[k] = when {
                 WatchKeys.belongsTo(k, id) -> if (k.startsWith("plugin.")) Kind.PLUGIN else Kind.VALUE
                 k.startsWith("$id/") -> Kind.FEATURE
-                pluginGlobal(k) -> continue
+                joined.any { WatchKeys.belongsTo(k, it) } -> if (k.startsWith("$HISTORY_FILE@")) continue else if (k.startsWith("plugin.")) Kind.PLUGIN else Kind.VALUE
+                joined.any { k.startsWith("$it/") || WatchKeys.trailedBy(k, it) } -> Kind.FEATURE
+                WatchKeys.pluginGlobal(k) -> continue
                 k.startsWith(WatchIdentity.KEY) || k.startsWith(WatchIdentity.REMOVED) -> {
                     val n = k.substringAfter(if (k.startsWith(WatchIdentity.KEY)) WatchIdentity.KEY else WatchIdentity.REMOVED)
                     if (n in pairedNorm || n !in addresses.map(::norm)) continue
                     Kind.MARK
                 }
-                endsWithToken(k, id) -> Kind.FEATURE
+                WatchKeys.trailedBy(k, id) -> Kind.FEATURE
                 addresses.any { a -> endsWithAddress(k, a) } -> Kind.ADDRESS
                 else -> continue
             }
@@ -160,7 +169,7 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
 
     /** The id a store key is about: "name@id", "id/key", "lastTimeSync_id"; null for none (a plugin's own key). */
     private fun idOfKey(k: String): String? {
-        ID_AT_END.find(k)?.let { m -> if (pluginGlobal(k) && k[m.range.first] != '@') return null; return m.value.drop(1) }
+        ID_AT_END.find(k)?.let { m -> if (WatchKeys.pluginGlobal(k) && k[m.range.first] != '@') return null; return m.value.drop(1) }
         return ID_AT_START.find(k)?.groupValues?.get(1)
     }
 
@@ -201,10 +210,6 @@ class RemovedWatchData(private val kv: KeyValueStore, private val identity: Watc
             ?: return null
         return WatchModels.familyName(name).takeIf { it.isNotBlank() }
     }
-
-    private fun pluginGlobal(k: String) = k.startsWith("plugin.") || k.startsWith("ha.")
-
-    private fun endsWithToken(k: String, id: String) = k.length > id.length && k.endsWith(id) && k[k.length - id.length - 1] in SEPARATORS
 
     private fun endsWithAddress(k: String, address: String): Boolean =
         listOf(address.uppercase(), address).distinct().any { a -> k.length > a.length && k.endsWith(a) && k[k.length - a.length - 1] in SEPARATORS }

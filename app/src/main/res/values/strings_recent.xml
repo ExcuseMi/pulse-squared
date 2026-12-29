@@ -6,7 +6,7 @@
     <string name="phone_ev_asleep">Asleep</string>
     <string name="phone_ev_asleep_hr">Asleep (phone and heart rate)</string>
     <string name="phone_ev_awake">Awake</string>
-    <string name="phone_ev_awake_button">Awake (watch button)</string>
+    <string name="phone_ev_awake_button">Awake (Phone Finder)</string>
     <string name="phone_ev_awake_phone">Awake (phone in use)</string>
     <string name="phone_ev_awake_steps">Awake (steps on the watch)</string>
     <string name="phone_ev_awake_wake_up">Awake (wake-up alarm)</string>
@@ -45,7 +45,7 @@
     <string name="phone_ev_walking">walking</string>
     <string name="phone_ev_yes">Yes</string>
     <string name="recent_at_next_connection">at the next connection</string>
-    <string name="recent_button">Watch button pressed</string>
+    <string name="recent_button">PHONE FINDER chosen on the watch</string>
     <string name="recent_changed_on_watch">Changed on the watch: %1$s</string>
     <string name="recent_connected">Watch connected</string>
     <string name="recent_disconnected">Watch disconnected</string>
@@ -65,6 +65,8 @@
     <string name="recent_notification_sent">Notification from %1$s sent to the watch</string>
     <string name="recent_notification_weekend">%1$s: quiet for the weekend</string>
     <string name="recent_notification_skipped">Notification from %1$s skipped (%2$s)</string>
+    <string name="recent_notification_waits">Notification from %1$s waits for the watch</string>
+    <string name="recent_notification_updated">Notification from %1$s updated on the watch without a buzz</string>
     <string name="recent_off">Off</string>
     <string name="recent_on">On</string>
     <string name="recent_read">Synced: %1$s</string>
@@ -83,6 +85,7 @@
     <string name="recent_score">(score %1$d)</string>
     <string name="recent_skip_group">group summary</string>
     <string name="recent_skip_no_access">no notification access</string>
+    <string name="recent_skip_no_watch">no watch connected</string>
     <string name="recent_skip_not_chosen">app not chosen</string>
     <string name="recent_skip_off">phone notifications are off</string>
     <string name="recent_skip_ongoing">ongoing</string>
@@ -156,4 +159,27 @@
     <string name="recent_why_a_time">a time as HH:MM</string>
     <string name="recent_why_one_of">one of %1$s</string>
     <string name="recent_why_range">%1$s to %2$s</string>
+    <string name="recent_why_no_camera">the app may not use the camera</string>
+    <string name="recent_why_photo_not_saved">the photo was not saved</string>
+    <string name="recent_why_no_location">the app may not use the location</string>
+    <string name="recent_why_no_position">the position is not known</string>
+    <string name="recent_why_notifications_off">the app may not show notifications</string>
+    <string name="recent_why_no_flashlight">this phone has no flashlight</string>
+    <string name="recent_why_camera_busy">the camera is in use</string>
+    <string name="recent_why_camera_off">the camera is turned off on this phone</string>
+    <string name="recent_why_nothing_playing">nothing is playing</string>
+    <string name="recent_why_no_network">no network</string>
+    <string name="recent_why_sign_in">the sign-in was refused</string>
+    <string name="recent_why_recipient">the recipient was not accepted</string>
+    <string name="recent_why_server">the server or service gave an error</string>
+    <string name="recent_why_sent_unknown">not known whether it was sent</string>
+    <string name="recent_why_send_setup">sending is not fully set up</string>
+    <string name="recent_why_no_sms">the app may not send SMS</string>
+    <string name="recent_why_nothing_to_send">nothing to send</string>
+    <string name="recent_why_plugin_not_connected">the plugin has no connection</string>
+    <string name="recent_why_kept">another routine always sets this</string>
+    <string name="recent_why_plugin_off">the plugin is off</string>
+    <string name="recent_why_no_answer">no answer in time</string>
+    <string name="recent_why_setting_not_there">this watch does not have the setting</string>
+    <string name="recent_why_not_filled_in">not everything is filled in</string>
 </resources>

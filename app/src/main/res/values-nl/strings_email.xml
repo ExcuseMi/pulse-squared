@@ -16,7 +16,7 @@
     <string name="email_note_outlook">Outlook en Hotmail: maak een app-wachtwoord aan in de beveiligingsinstellingen van je Microsoft-account. Sommige Microsoft-accounts staan IMAP met een wachtwoord niet meer toe; de test zegt dan dat het aanmelden geweigerd is.</string>
     <string name="email_note_icloud">iCloud: maak een appspecifiek wachtwoord aan op account.apple.com. Het adres is je iCloud Mail-adres.</string>
     <string name="email_note_custom">IMAP over TLS, meestal poort 993. Gebruik een app-wachtwoord als je maildienst dat aanbiedt. De server voor versturen is alleen nodig voor Een bericht sturen.</string>
-    <string name="email_secrets_note">Het adres en het app-wachtwoord blijven op deze telefoon: niet in back-ups, exports of logs. Lezen markeert nooit mail als gelezen en verplaatst of verwijdert niets. Er gaat alleen mail weg via een stap Een bericht sturen die je zelf instelt.</string>
+    <string name="email_secrets_note">Het adres en het app-wachtwoord zitten niet in de cloudback-up van Android, een gewone back-up, exports of logs. Een volledige back-up en een directe kopie naar een nieuwe telefoon nemen ze wel mee. Lezen markeert nooit mail als gelezen en verplaatst of verwijdert niets. Er gaat alleen mail weg via een stap Een bericht sturen die je zelf instelt.</string>
     <string name="email_test">Verbinding testen</string>
     <string name="email_save">Toevoegen</string>
     <plurals name="email_test_ok">

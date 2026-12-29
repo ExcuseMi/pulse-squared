@@ -47,6 +47,13 @@ class TodayCompactTest {
         }
     }
 
+    /** The steps of the first run stay when every card is removed. */
+    @Test fun theFirstRunStepsShowOnAnEmptyPage() {
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120), today = today, layout = TodayLayout(TodayCards.STANDARD_ROWS, TodayCards.ALL.toSet()),
+            firstRun = { androidx.compose.material3.Text("made-up steps") }) } }
+        rule.onNodeWithText("made-up steps").assertIsDisplayed()
+    }
+
     private fun show(ui: TodayUi) = rule.setContent { PulseSquaredTheme { TodayContent(ui, today = today, hints = hints) } }
 
     @Test
@@ -138,7 +145,7 @@ class TodayCompactTest {
     @Test
     fun aGapSaysItWasSetOnTheWatch() {
         gapBy(SettingChangedBy(SettingChangedBy.Who.WATCH, "Watch", fri27, "Europe/Brussels"), mode = "off")
-        rule.onNodeWithText("Heart rate measurement is off · set on the watch, Fri, Nov 27").assertIsDisplayed()
+        rule.onNodeWithText("Heart rate sensor is off · set on the watch, Fri, Nov 27").assertIsDisplayed()
     }
 
     @Test
@@ -161,24 +168,12 @@ class TodayCompactTest {
         assertEquals(HrGap.OFF, TodayModel.hrGap("off", gapDay, at(22, 10)))
         assertEquals(null, TodayModel.hrGap("always", gapDay, at(22, 10)))
         assertEquals(null, TodayModel.hrGap(null, gapDay, at(22, 10)))
-        // Heart rate sensor on Automatic: the day's gaps are meant.
-        assertEquals(HrGap.AUTO, TodayModel.hrGap("activities", gapDay, at(22, 10), "auto"))
-        assertEquals(null, TodayModel.hrGap("always", gapDay, at(22, 10), "auto"))
-    }
-
-    @Test
-    fun automaticSaysTheGapsAreMeantAndAMissedNight() {
-        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(hrNow = 60, slots = gapDay), today = today, hints = hints, hrMeasurement = "activities",
-            hrBy = SettingChangedBy(SettingChangedBy.Who.APP, "Heart rate sensor", fri27, "Europe/Brussels"),
-            hrSensor = io.github.excusemi.pulsesquared.hrsensor.HrSensor.Mode.AUTO, hrMissed = true, now = LocalDateTime.of(2026, 11, 24, 22, 10)) } }
-        rule.onNodeWithText("Automatic: heart rate at night and in workouts").assertIsDisplayed()
-        rule.onNodeWithText("Tonight without heart rate: the watch was not reached in time").assertIsDisplayed()
     }
 
     @Test
     fun anOlderNightIsNotShownAsLastNightWhichIsNotReceived() {
         val older = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-22", score = 52, totalMin = 224, fellAsleep = "2026-11-21T23:30")
-        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, hints = hints,
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, layout = TestLayouts.BIG, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 20, 0)) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
         rule.onNodeWithText("Not received from the watch").assertExists()
@@ -189,18 +184,18 @@ class TodayCompactTest {
     @Test
     fun inTheMorningAMissingNightSaysItIsStillOnTheWatch() {
         val older = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-22", score = 52, totalMin = 224, fellAsleep = "2026-11-21T23:30")
-        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, hints = hints,
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = older), today = today, layout = TestLayouts.BIG, hints = hints,
             now = LocalDateTime.of(2026, 11, 24, 7, 45)) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
-        rule.onNodeWithText("Still on the watch").assertExists()
-        rule.onNodeWithText("Open Nightly Recharge on the watch to send it.").assertExists()
+        rule.onNodeWithText("No night yet").assertExists()
+        rule.onNodeWithText("Open Nightly Recharge on the watch: if it has the night, it sends it.").assertExists()
         rule.onNodeWithText("Not received from the watch").assertDoesNotExist()
     }
 
     @Test
     fun lastNightStaysLastNight() {
         val last = io.github.excusemi.pulsesquared.history.NightRow(date = "2026-11-24", score = 70, totalMin = 450, fellAsleep = "2026-11-23T23:30")
-        show(TodayUi(steps = 3120, lastNight = last))
+        rule.setContent { PulseSquaredTheme { TodayContent(TodayUi(steps = 3120, lastNight = last), today = today, hints = hints, layout = TestLayouts.BIG) } }
         rule.onNodeWithText("Last night", ignoreCase = true).assertExists()
         rule.onNodeWithText("score 70 of 100").assertExists()
     }

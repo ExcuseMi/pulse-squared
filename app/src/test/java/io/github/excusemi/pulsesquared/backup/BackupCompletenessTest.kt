@@ -159,6 +159,8 @@ class BackupCompletenessTest {
         s.putAll(mapOf(
             "DeviceAddresses" to address, "DeviceName_$address" to "CASIO GBX-H5600", "WatchAlias_$address" to "Orange",
             "watch.id.AABBCCDD063D" to watch, "LastDeviceName" to "CASIO GBX-H5600", "units_miles" to "false",
+            io.github.excusemi.pulsesquared.widget.HomeWidgetWatch.KEY to watch,
+            io.github.excusemi.pulsesquared.ui.today.TimelineFilter.KEY to "SLEEP=1,HEART=0,PLACES=1",
             "plugin.home_assistant_mqtt.ha.url" to "http://homeassistant.local:8123",
             "plugin.home_assistant_mqtt.ha.token" to jwt,
             "plugin.home_assistant_mqtt.broker.password" to "hunter2",
@@ -219,7 +221,7 @@ class BackupCompletenessTest {
         prefs(app, "notification_names", "com.example.chat" to "Ann\nBob")
         prefs(app, "notification_pause", "until" to 1_764_000_000_000L)
         prefs(app, "startup_line", "version" to "0.1.1")
-        prefs(app, "location_provider_cache", "cached_latitude" to "51.05", "cached_longitude" to "3.72", "has_cached_location" to true)
+        prefs(app, "location_provider_cache", "last" to "51.05,3.72,1700000000000,Europe/Brussels", "zone" to "Europe/Brussels,0", "gps_failed" to 1_764_000_000_000L)
         prefs(app, "wake_up_notice", "late" to true)
         prefs(app, "full_screen_watch", "allowed" to true)
         prefs(app, "plugin_exact_alarm", "at" to 1_764_000_000_000L)
@@ -232,6 +234,8 @@ class BackupCompletenessTest {
         // Files.
         PhonePlaces.of(app).restore(listOf(Place(PhonePlaces.HOME_ID, "Home", 51.05, 3.72, 150), work))
         file(app.noBackupFilesDir, "install.marker", "1")
+        file(app.noBackupFilesDir, "health_connect.watch1", "seal")
+        file(app.noBackupFilesDir, "lifelog/1@AA%3ABB%3ACC%3ADD%3AEE%3A01.early", "blocks")
         file(app.noBackupFilesDir, "androidx.work.workdb", "sqlite")
         file(app.filesDir, "plugin_storage/hello.json", """{"count":"3"}""")
         file(app.filesDir, "plugin_storage/hello@$watch.json", """{"count":"4"}""")
@@ -239,6 +243,7 @@ class BackupCompletenessTest {
         file(app.filesDir, "plugin_ui/hello.json", "{}")
         file(app.filesDir, "plugin_catalog/official.json", "{}")
         file(app.filesDir, "plugin_calendars/js_hello.shifts.json", """{"name":"Shifts","events":[]}""")
+        file(app.filesDir, "transfer.marker", "1")
         file(app.filesDir, "crash/lines.txt", "a crash")
         file(app.filesDir, "routines.json", """{"v":1,"routines":[{"id":"r1","on":false,"watch":"all","trigger":{"key":"app:watch/button"},"steps":[]}]}""")
         file(app.filesDir, "events/events.jsonl", "{}")
@@ -338,7 +343,8 @@ class BackupCompletenessTest {
             .mapNotNull { w -> AppStores.watchStore(app).get(w, "history.db")?.value?.let { it to w } }.toMap()
         for (name in databases()) raw(name) { db ->
             val logical = history[name]?.let { "history@$it" } ?: name
-            for (table in tables(db)) rows(db, table).takeIf { it.isNotEmpty() }?.let { out["db/$logical/$table"] = it.joinToString("\n") }
+            // An empty feed of the routines is no data: the app's start writes it in the background, at any moment of this test.
+            for (table in tables(db)) rows(db, table).filterNot { name == "routine_state.db" && table == "feed" && it.endsWith("json=[]") }.takeIf { it.isNotEmpty() }?.let { out["db/$logical/$table"] = it.joinToString("\n") }
         }
         return out
     }

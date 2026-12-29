@@ -107,4 +107,16 @@ class FactStoreTest {
         assertEquals("Fact app:calendar/in_event:link:nameless1: yes, was unknown (new value)", line(cal.key("link:nameless1")))
         assertEquals("Fact app:calendar/in_event:link:unknown2: yes, was unknown (new value)", line(cal.key("link:unknown2")))
     }
+
+    @Test fun factsWorkedOutAgainAreKeptOnlyWhenTheySayMore() {
+        val a = Fact("p/a", true, 1_000L, 9_000L)
+        val b = Fact("p/b", null, 1_000L, null)
+        val last = listOf(a, b)
+        assertEquals("only their time moved", false, LiveFacts.toKeep(last, listOf(b.copy(at = 2_000L), a.copy(at = 2_000L))))
+        assertTrue("a value", LiveFacts.toKeep(last, listOf(a.copy(value = false), b)))
+        assertTrue("an end", LiveFacts.toKeep(last, listOf(a.copy(validUntil = 9_500L), b)))
+        assertTrue("one gone", LiveFacts.toKeep(last, listOf(a)))
+        assertTrue("one in the place of another", LiveFacts.toKeep(last, listOf(a, b.copy(key = "p/c"))))
+        assertTrue("an hour old", LiveFacts.toKeep(last, listOf(a.copy(at = 1_000L + LiveFacts.KEPT_AT_MS), b)))
+    }
 }

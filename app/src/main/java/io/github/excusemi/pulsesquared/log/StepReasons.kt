@@ -29,6 +29,25 @@ object StepReasons {
     const val A_WHOLE_NUMBER = "a whole number"
     const val A_TIME = "a time as HH:MM"
 
+    const val NO_CAMERA = "the app may not use the camera"
+    const val PHOTO_NOT_SAVED = "the photo was not saved"
+    const val NO_LOCATION = "the app may not use the location"
+    const val NO_POSITION = "the position is not known"
+    const val NOTIFICATIONS_OFF = "the app may not show notifications"
+    const val NO_FLASHLIGHT = "this phone has no flashlight"
+    const val CAMERA_BUSY = "the camera is in use"
+    const val CAMERA_OFF = "the camera is turned off on this phone"
+    const val NOTHING_PLAYING = "nothing is playing"
+    const val NO_NETWORK = "no network"
+    const val SIGN_IN = "the sign-in was refused"
+    const val RECIPIENT = "the recipient was not accepted"
+    const val SERVER = "the server or service gave an error"
+    const val SENT_UNKNOWN = "not known whether it was sent"
+    const val SEND_SETUP = "sending is not fully set up"
+    const val NO_SMS = "the app may not send SMS"
+    const val NOTHING_TO_SEND = "nothing to send"
+    const val PLUGIN_NOT_CONNECTED = "the plugin has no connection"
+
     fun off(name: String) = "$name is off"
     fun noResult(seconds: Long) = "no result in $seconds s"
     fun chain(max: Int) = "a chain of more than $max reactions"
@@ -65,6 +84,24 @@ object StepReasons {
         ON_OR_OFF to { w -> w.t("recent_why_on_or_off", "on or off") },
         A_WHOLE_NUMBER to { w -> w.t("recent_why_a_whole_number", "a whole number") },
         A_TIME to { w -> w.t("recent_why_a_time", "a time as HH:MM") },
+        NO_CAMERA to { w -> w.t("recent_why_no_camera", "the app may not use the camera") },
+        PHOTO_NOT_SAVED to { w -> w.t("recent_why_photo_not_saved", "the photo was not saved") },
+        NO_LOCATION to { w -> w.t("recent_why_no_location", "the app may not use the location") },
+        NO_POSITION to { w -> w.t("recent_why_no_position", "the position is not known") },
+        NOTIFICATIONS_OFF to { w -> w.t("recent_why_notifications_off", "the app may not show notifications") },
+        NO_FLASHLIGHT to { w -> w.t("recent_why_no_flashlight", "this phone has no flashlight") },
+        CAMERA_BUSY to { w -> w.t("recent_why_camera_busy", "the camera is in use") },
+        CAMERA_OFF to { w -> w.t("recent_why_camera_off", "the camera is turned off on this phone") },
+        NOTHING_PLAYING to { w -> w.t("recent_why_nothing_playing", "nothing is playing") },
+        NO_NETWORK to { w -> w.t("recent_why_no_network", "no network") },
+        SIGN_IN to { w -> w.t("recent_why_sign_in", "the sign-in was refused") },
+        RECIPIENT to { w -> w.t("recent_why_recipient", "the recipient was not accepted") },
+        SERVER to { w -> w.t("recent_why_server", "the server or service gave an error") },
+        SENT_UNKNOWN to { w -> w.t("recent_why_sent_unknown", "not known whether it was sent") },
+        SEND_SETUP to { w -> w.t("recent_why_send_setup", "sending is not fully set up") },
+        NO_SMS to { w -> w.t("recent_why_no_sms", "the app may not send SMS") },
+        NOTHING_TO_SEND to { w -> w.t("recent_why_nothing_to_send", "nothing to send") },
+        PLUGIN_NOT_CONNECTED to { w -> w.t("recent_why_plugin_not_connected", "the plugin has no connection") },
     )
 
     /** The texts with parts: the parts of the English, then the text in [Words] with them. */

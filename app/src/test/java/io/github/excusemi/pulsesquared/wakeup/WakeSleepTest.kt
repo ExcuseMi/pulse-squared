@@ -35,6 +35,7 @@ class WakeSleepTest {
         assertNull(WakeSleep.holds(WakeState.Idle))
         listOf(
             WakeState.Early(alarm),
+            WakeState.Asking(alarm, at),
             WakeState.Buzzing(alarm, at, true),
             WakeState.Ringing(alarm, at, WakeUpProof.Sum(1, 1), 0),
             WakeState.Snoozed(alarm, at, 0),
@@ -46,11 +47,11 @@ class WakeSleepTest {
     /** The night's segment ends the phone's asleep, never the alarm's checks: they say what they still need. */
     @Test fun afterTheAlarmTheCheckGoesOnWhateverTheSegment() {
         assertNull(WakeSleep.goesOn(WakeState.Idle))
-        assertNull("in the window the phone's awake counts as up", WakeSleep.goesOn(WakeState.Early(alarm)))
+        assertNull("in the window the phone's awake is a sign", WakeSleep.goesOn(WakeState.Early(alarm)))
         val check = WakeState.AwakeCheck(alarm, at, at.plusSeconds(3600), at)
-        assertEquals("the wake-up alarm's awake check goes on until an answer, steps, a watch button or the phone in use", WakeSleep.goesOn(check))
+        assertEquals("the wake-up alarm's awake check goes on until an answer, steps, PHONE FINDER on the watch or the phone in use", WakeSleep.goesOn(check))
         assertNotNull(WakeSleep.holds(check))
-        listOf(WakeState.Buzzing(alarm, at, true), WakeState.Ringing(alarm, at, WakeUpProof.Sum(1, 1), 0), WakeState.Snoozed(alarm, at, 0),
+        listOf(WakeState.Asking(alarm, at), WakeState.Buzzing(alarm, at, true), WakeState.Ringing(alarm, at, WakeUpProof.Sum(1, 1), 0), WakeState.Snoozed(alarm, at, 0),
             WakeState.Checking(alarm, at, at)).forEach { assertNotNull(it.toString(), WakeSleep.goesOn(it)) }
     }
 

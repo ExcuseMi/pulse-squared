@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 object LinkOutages {
     private const val KEY = "link_outages"
+    private const val AWAY_KEY = "link_away"
     private val _all = MutableStateFlow<List<Outage>>(emptyList())
     val all: StateFlow<List<Outage>> = _all
     @Volatile private var loaded = false
@@ -24,7 +25,24 @@ object LinkOutages {
     fun dropped(context: Context, now: Long, intended: Boolean, watch: String? = null) =
         changeOf(context, watch) { LinkHealth.dropped(it, now, intended) }
 
-    fun up(context: Context, now: Long, watch: String? = null) = changeOf(context, watch) { LinkHealth.up(it, now) }
+    fun up(context: Context, now: Long, watch: String? = null) {
+        watch?.let { clearAway(context, it) }
+        changeOf(context, watch) { LinkHealth.up(it, now) }
+    }
+
+    /**
+     * When a process start first found [watch] not linked without its drop known (the process before ended with the link
+     * up): only for the reconnect's gaps, which go on over later starts; never an outage the person sees. Kept until the
+     * link is up. One from the future (the clock was set back) counts as none.
+     */
+    fun awaySince(context: Context, watch: String, now: Long): Long? =
+        LocalDataStorage.get(context, "$AWAY_KEY.$watch")?.toLongOrNull()?.takeIf { it in 1..now }
+
+    fun markAway(context: Context, watch: String, now: Long) = LocalDataStorage.put(context, "$AWAY_KEY.$watch", now.toString())
+
+    fun clearAway(context: Context, watch: String) {
+        if (LocalDataStorage.get(context, "$AWAY_KEY.$watch") != null) LocalDataStorage.delete(context, "$AWAY_KEY.$watch")
+    }
 
     /** When the open outage of [watch] (the first watch's when null) started, null while its link is up. */
     fun downSince(context: Context, watch: String? = null): Long? {

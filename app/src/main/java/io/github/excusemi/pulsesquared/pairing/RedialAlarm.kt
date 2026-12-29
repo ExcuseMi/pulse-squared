@@ -54,6 +54,9 @@ object RedialAlarm {
         }.onFailure { Timber.w(it, "Reconnect alarm not set") }
     }
 
+    /** Whether [address] has an alarm set, also by a process before this one. */
+    fun isSet(context: Context, address: String): Boolean = pending(context, address, PendingIntent.FLAG_NO_CREATE) != null
+
     fun cancel(context: Context, address: String) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         pending(context, address, PendingIntent.FLAG_NO_CREATE)?.let { manager.cancel(it); it.cancel() }

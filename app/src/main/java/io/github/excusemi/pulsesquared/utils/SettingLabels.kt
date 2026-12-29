@@ -12,7 +12,7 @@ object SettingLabels {
         "auto_face." to "watch face", "while.state" to "setting routines", "while." to "routine lists", "provider_facts" to "facts", "trig.fired" to "triggers",
         "worn.marks" to "worn", "awake." to "phone use", "sleep.keep" to "sleep", "health_bg_" to "health reads", "health.last_read" to "health reads",
         "hr_sensor" to "heart rate sensor", "health.signals" to "health signals", "SyncsToday" to "sync counts", "app.lastSync" to "last sync", "sync" to "last sync",
-        "last_seen" to "last seen", "link_outages" to "link outages", "lastTime" to "time syncs", "lastClockSet_" to "time syncs", "almanac" to "almanac",
+        "last_seen" to "last seen", "link_outages" to "link outages", "link_away" to "link outages", "lastTime" to "time syncs", "lastClockSet_" to "time syncs", "almanac" to "almanac",
         "battery" to "battery", "temperature_history" to "temperature", "watch_notifications." to "watch notifications", "phone_notifications." to "phone notifications",
         "dnd_vibrate." to "Do Not Disturb", "content." to "watch content", "wake_watch." to "watch alarms", "quiet_night" to "quiet night", "settings." to "waiting settings",
         "email." to "email", "ntfy." to "ntfy", "tide." to "tide", "surf" to "surf", "home.snapshot." to "watch page", "watch.kept." to "watch page",

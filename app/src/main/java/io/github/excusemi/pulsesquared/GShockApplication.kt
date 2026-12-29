@@ -406,6 +406,8 @@ open class GShockApplication : Application() {
         )
         // The version before this start, what Android allows and the phone's state as kept: one line per start.
         io.github.excusemi.pulsesquared.log.StartupLine.log(this, startedLocked)
+        // A watch not linked now is looked for, also without a screen. Last: a link that comes up finds everything there.
+        companionDeviceCoordinator.onProcessStart()
         // What the wake-up did before the first unlock after a restart.
         io.github.excusemi.pulsesquared.wakeup.LockedWakeUp.drainLines(this).forEach { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
     }

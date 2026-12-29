@@ -48,6 +48,7 @@ class RedialWindowTest {
         LinkKeeper.resetForTest()
         clock.install()
         shadowOf(context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter).setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
         // Companion presence reports this watch.
         LinkHolders.record(address, CompanionPresence.Available)
         repository = mockk(relaxed = true)

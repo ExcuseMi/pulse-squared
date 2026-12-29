@@ -49,6 +49,7 @@ class RedialTryGuardTest {
         clock.install()
         val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
         shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
     }
 
     @After fun tearDown() {

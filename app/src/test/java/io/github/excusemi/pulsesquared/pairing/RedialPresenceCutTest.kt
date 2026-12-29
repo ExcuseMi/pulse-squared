@@ -40,6 +40,7 @@ class RedialPresenceCutTest {
         // Bluetooth on: else the redial waits instead of trying.
         val adapter = ApplicationProvider.getApplicationContext<android.content.Context>().getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
         org.robolectric.Shadows.shadowOf(adapter).setState(android.bluetooth.BluetoothAdapter.STATE_ON)
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
     }
 
     @After fun tearDown() {

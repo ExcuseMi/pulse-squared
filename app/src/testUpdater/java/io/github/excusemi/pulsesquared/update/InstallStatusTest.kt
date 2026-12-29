@@ -147,13 +147,15 @@ class InstallStatusTest {
         }
         val src = File("src/main/java/io/github/excusemi/pulsesquared")
         val updated = File(src, "update/UpdatedReceiver.kt").readText()
-        assertTrue("the watch link: presence observed again", "application.init()" in updated)
+        assertTrue("the watch link: asked for once", "companionDeviceCoordinator.connectNow(" in updated)
         assertTrue("one Recent line", "R.string.update_updated_to" in updated)
         assertTrue(File(src, "wakeup/WakeUpReceiver.kt").readText().contains("Intent.ACTION_MY_PACKAGE_REPLACED"))
         assertTrue(File(src, "plugins/ExactAlarm.kt").readText().contains("Intent.ACTION_MY_PACKAGE_REPLACED"))
-        // The Application starts the plugins, Keep connected and the updater (it looks for a waiting download again).
+        // The Application starts the plugins, Keep connected and the updater (it looks for a waiting download again), and
+        // sets up presence, the scan and the redial of the watches.
         val app = File(src, "GShockApplication.kt").readText()
-        for (step in listOf("pluginHub.start()", "KeepConnected.load(", "Flavor.updates.start(", "LinkKeeper.install(")) assertTrue(step, step in app)
+        for (step in listOf("pluginHub.start()", "KeepConnected.load(", "Flavor.updates.start(", "LinkKeeper.install(",
+            "companionDeviceCoordinator.onProcessStart()")) assertTrue(step, step in app)
         assertTrue(File("src/updater/java/io/github/excusemi/pulsesquared/update/SelfUpdates.kt").readText().contains("Updater.start("))
     }
 }

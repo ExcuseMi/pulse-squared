@@ -138,7 +138,7 @@ class LinkRedialTest {
         val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains(".pairing.RedialAlarmReceiver"))
         // The wait drops a poke left over from the try before it (anAlarmPokeLeftFromTheTryDoesNotSkipTheNextGap).
-        assertTrue(coordinator.contains("LinkRedial.waitUntil(poke, cut, { plan.dueAt }, clock)"))
+        assertTrue(coordinator.contains("LinkRedial.waitUntil(poke, cut, { plan.dueAt }, clock, first)"))
     }
 
     /**

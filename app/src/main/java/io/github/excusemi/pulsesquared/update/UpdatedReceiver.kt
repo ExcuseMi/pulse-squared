@@ -26,8 +26,9 @@ import timber.log.Timber
  * The app was replaced by a newer version (an install by itself, a tap, adb): the new process starts here without a
  * screen. The Application's start brings the plugins, the session wiring, Keep connected and the jobs (WorkManager
  * keeps them across an update); the wake-up alarms and the plugins' exact alarms are planned again by their own
- * receivers (WakeUpReceiver, PluginAlarmReceiver). Here: one Recent line, the companion presence observed again (the
- * watch link), and a kept watch that did not come back by itself is asked for once.
+ * receivers (WakeUpReceiver, PluginAlarmReceiver); the same start sets up presence, the scan and the redial
+ * ([io.github.excusemi.pulsesquared.pairing.CompanionDeviceCoordinator.onProcessStart]). Here: one Recent line, and a
+ * kept watch that did not come back by itself is asked for once.
  */
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -40,8 +41,6 @@ class UpdatedReceiver : BroadcastReceiver() {
         }.onFailure { Timber.w(it, "Updated line failed") }
         io.github.excusemi.pulsesquared.wakeup.FullScreenWatch.check(app, "after the update")
         val application = app as? GShockApplication ?: return
-        // Presence observed again: a watch nearby is told to the companion service as at a start.
-        application.init()
         // A process frozen soon after this returns never ends the wait below: the redial alarm wakes it for the try.
         runCatching { backstop(app) }.onFailure { Timber.w(it, "Reconnect alarm after the update not set") }
         scope.launch {
@@ -61,7 +60,10 @@ class UpdatedReceiver : BroadcastReceiver() {
     companion object {
         const val RECONNECT_AFTER_MS = 20_000L
 
-        /** The backstop's alarm comes this long after the in-process try (connected by then: it does nothing). */
+        /**
+         * The backstop's alarm comes at this time, after the in-process try (connected by then: it does nothing). A watch
+         * has one alarm: the redial of the process start, set later, moves it to that redial's own first try (1 min).
+         */
         const val BACKSTOP_AFTER_MS = RECONNECT_AFTER_MS + 15_000L
 
         /** A redial alarm for each kept watch [BACKSTOP_AFTER_MS] from [now]: the watches it was set for. */

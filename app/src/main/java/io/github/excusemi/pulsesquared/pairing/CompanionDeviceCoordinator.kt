@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import io.github.excusemi.pulsesquared.data.repository.GShockRepository
 import io.github.excusemi.pulsesquared.session.KeepConnected
 import io.github.excusemi.pulsesquared.session.OpenOnConnect
@@ -95,6 +96,7 @@ class CompanionDeviceCoordinator @Inject constructor(
         redial?.cancel()
         pokes.remove(a)
         RedialAlarm.cancel(context, a)
+        clearAway(a)
         val running = a in connecting
         AppLog.log(LogSource.App, "Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(a)} $why: its retries stop" +
             when {
@@ -316,9 +318,11 @@ class CompanionDeviceCoordinator @Inject constructor(
             Timber.i("Link of sync watch $address dropped: no redial, it connects when it asks")
             return
         }
-        val running = redials[address]?.isActive == true
-        if (!LinkRedial.startsOnDrop(KeepConnected.holds(address), LinkKeeper.intendedRecently(address), running)) return
-        startRedial(address, clock(), firstTry = 0, now = false)
+        synchronized(redialStart) {
+            val running = redials[address]?.isActive == true
+            if (!LinkRedial.startsOnDrop(KeepConnected.holds(address), LinkKeeper.intendedRecently(address), running)) return
+            startRedial(address, clock(), firstTry = 0, now = false)
+        }
     }
 
     /**
@@ -326,7 +330,17 @@ class CompanionDeviceCoordinator @Inject constructor(
      * takes the redial up where a long outage is (its later gaps), with a try now.
      */
     fun onRedialAlarm(address: String, afterUpdate: Boolean = false, guard: Boolean = false) {
-        val a = address.uppercase()
+        KeepConnected.ensureLoaded(context)
+        synchronized(redialStart) { redialOnAlarm(address.uppercase(), afterUpdate, guard) }
+    }
+
+    /**
+     * Held from the look at [redials] to the redial's start, never over a wait or a dial: the process start, its alarm
+     * and Bluetooth coming on may ask at the same moment, and one redial is started.
+     */
+    private val redialStart = Any()
+
+    private fun redialOnAlarm(a: String, afterUpdate: Boolean, guard: Boolean) {
         if (redials[a]?.isActive == true) {
             // Only a try of the running loop: an older loop's try still ending is no try of this one.
             val running = tries[a]?.takeIf { it.job === redials[a] }
@@ -339,15 +353,23 @@ class CompanionDeviceCoordinator @Inject constructor(
             }
             return
         }
-        KeepConnected.ensureLoaded(context)
-        val since = io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock()
-        // A let-go keeps Keep connected on (it only marks the time): a watch let go around or after its drop is not redialed.
-        val letGo = !afterUpdate && LinkKeeper.intendedAt(a).let { it != 0L && it >= since - io.github.excusemi.pulsesquared.session.LinkDropCause.INTENDED_MS }
-        if (!KeepConnected.holds(a) || repository.isConnectedTo(a) || letGo) {
+        if (!mayConnect()) {
             RedialAlarm.cancel(context, a)
             letSleep(a)
             return
         }
+        val now = clock()
+        val known = downFrom(a, now)
+        val since = known ?: now
+        // A let-go keeps Keep connected on (it only marks the time): a watch let go around or after its drop is not redialed.
+        val letGo = !afterUpdate && LinkKeeper.intendedAt(a).let { it != 0L && it >= since - io.github.excusemi.pulsesquared.session.LinkDropCause.INTENDED_MS }
+        if (!KeepConnected.holds(a) || repository.isConnectedTo(a) || letGo) {
+            RedialAlarm.cancel(context, a)
+            clearAway(a)
+            letSleep(a)
+            return
+        }
+        if (known == null) markAway(a, now)
         AppLog.log(LogSource.App, redialLine(afterUpdate, LinkRedial.downText(clock() - since)))
         startRedial(a, LinkRedial.Plan(since, LinkRedial.GAPS_MIN.size).also { it.ask() }, now = true)
     }
@@ -406,9 +428,11 @@ class CompanionDeviceCoordinator @Inject constructor(
         val a = address.uppercase()
         if (repository.isConnectedTo(a)) return
         AppLog.log(LogSource.App, "Reconnect: asked from the notification")
-        if (redials[a]?.isActive == true) pokeAsked(a)
-        else startRedial(a, LinkRedial.Plan(io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock(), firstTry = 2)
-            .also { it.ask() }, now = true)
+        synchronized(redialStart) {
+            if (redials[a]?.isActive == true) pokeAsked(a)
+            else startRedial(a, LinkRedial.Plan(io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(a)) ?: clock(), firstTry = 2)
+                .also { it.ask() }, now = true)
+        }
     }
 
     /**
@@ -419,8 +443,10 @@ class CompanionDeviceCoordinator @Inject constructor(
         val a = address.uppercase()
         if (!KeepConnected.holds(a) || repository.isConnectedTo(a)) return
         AppLog.log(LogSource.App, "Reconnect: ${LocalDataStorage.getDeviceName(context, a)?.takeIf { it.isNotBlank() } ?: a}: $why, it connects it now")
-        if (redials[a]?.isActive == true) pokeAsked(a)
-        else startRedial(a, clock(), firstTry = 0, now = true)
+        synchronized(redialStart) {
+            if (redials[a]?.isActive == true) pokeAsked(a)
+            else startRedial(a, clock(), firstTry = 0, now = true)
+        }
     }
 
     /** The running redial of [address] tries now, for the full window ([LinkRedial.Plan.ask], also a try running now). */
@@ -432,16 +458,22 @@ class CompanionDeviceCoordinator @Inject constructor(
     private fun startRedial(address: String, droppedAt: Long, firstTry: Int, now: Boolean) =
         startRedial(address, LinkRedial.Plan(droppedAt, firstTry), now)
 
-    /** Runs the redial of [address] on [plan]; [now]: the first try at once, else after the plan's first wait. */
-    internal fun startRedial(address: String, plan: LinkRedial.Plan, now: Boolean) {
+    /** Runs the redial of [address] on [plan]; [now]: the first try at once, else after [firstWait] or the plan's first wait. */
+    internal fun startRedial(address: String, plan: LinkRedial.Plan, now: Boolean, firstWait: Long? = null) {
+        if (!mayConnect()) {
+            Timber.i("Reconnect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} waits for the Bluetooth permission")
+            RedialAlarm.cancel(context, address)
+            return
+        }
         val droppedAt = plan.droppedAt
         val letGoBefore = LinkKeeper.intendedAt(address)
         val poke = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
         val cut = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
         val job = coordinatorScope.launch {
             var waitNow = !now
+            var first = true
             // The wait planned right after a failed try (its log line names it), used by the next wait.
-            var planned: Long? = null
+            var planned: Long? = firstWait
             // A watch that was in a measurement or exercise screen refuses connections until it ends: the tries keep
             // the gate's gaps (2, 5, then 10 min), never faster.
             fun planWait(): Long = plan.nextWait(clock(), LinkKeeper.presentNow(address), powerSaving(),
@@ -456,10 +488,11 @@ class CompanionDeviceCoordinator @Inject constructor(
                         RedialAlarm.set(context, address, plan.dueAt)
                         letSleep(address)
                         // A presence event may bring the end closer ([onPresenceAppeared]); a poke ends it at once.
-                        LinkRedial.waitUntil(poke, cut, { plan.dueAt }, clock)
+                        LinkRedial.waitUntil(poke, cut, { plan.dueAt }, clock, first)
                         plan.dueAt = 0L
                     }
                     waitNow = true
+                    first = false
                     val tryIndex = plan.tried()
                     val name = LocalDataStorage.getDeviceName(context, address)?.takeIf { it.isNotBlank() }
                     val step = LinkRedial.step(
@@ -470,7 +503,10 @@ class CompanionDeviceCoordinator @Inject constructor(
                         admitted = io.github.excusemi.pulsesquared.session.WatchList.admits(address) &&
                             KeepConnected.admits(name.orEmpty(), address, background = false, waitingFor = OpenOnConnect.waiting.value),
                     )
-                    if (step == LinkRedial.Step.STOP) break
+                    if (step == LinkRedial.Step.STOP) {
+                        clearAway(address)
+                        break
+                    }
                     if (WatchPaired.of(address) == WatchPaired.State.NOT_ASSOCIATED) {
                         AppLog.log(LogSource.App, "Reconnect: ${name ?: io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} is not associated with the app: the redial ends")
                         break
@@ -579,19 +615,27 @@ class CompanionDeviceCoordinator @Inject constructor(
 
     /**
      * Whether the return of [address] is reported without a dial, as it is now: by companion presence, or by the app's
-     * registered scan, which finds nothing with Location off or without its permission (Android 10 and 11 give a scan in
-     * the background nothing without the background one). Only reads; not known counts as no.
+     * registered scan, which finds nothing with Location off or without its permission. Only reads; not known counts as no.
      */
     private fun comesBackByItself(address: String): Boolean = runCatching {
-        fun has(p: String) = context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
         LinkHolders.presenceOf(address) == CompanionPresence.Available ||
-            (address in activeScanAddresses.orEmpty() && isLocationEnabled() && when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> has(android.Manifest.permission.BLUETOOTH_SCAN)
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                    has(android.Manifest.permission.ACCESS_FINE_LOCATION) && has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-                else -> has(android.Manifest.permission.ACCESS_FINE_LOCATION) || has(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-            })
+            (address in activeScanAddresses.orEmpty() && isLocationEnabled() && mayScanInBackground())
     }.getOrDefault(false)
+
+    /** Android 12 and later: without it (the person took "Nearby devices" away) nothing is dialled, and no alarm is set for it. */
+    private fun mayConnect(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** The permission a scan without a screen needs (Android 10 and 11 give it nothing without the background location). */
+    private fun mayScanInBackground(): Boolean {
+        fun has(p: String) = context.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> has(android.Manifest.permission.BLUETOOTH_SCAN)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                has(android.Manifest.permission.ACCESS_FINE_LOCATION) && has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            else -> has(android.Manifest.permission.ACCESS_FINE_LOCATION) || has(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
 
     private fun bluetoothOn(): Boolean? = runCatching {
         context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.state
@@ -607,6 +651,10 @@ class CompanionDeviceCoordinator @Inject constructor(
         // Only the DW-H5600 and GBX-H5600: another model is never connected, whatever asked for it.
         if (!io.github.excusemi.pulsesquared.watch.WatchSupport.allowsAddress(context, normalizedAddress)) {
             AppLog.log(LogSource.App, "Watch ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress, LocalDataStorage.getDeviceName(context, normalizedAddress))} is not supported: not connected")
+            return true
+        }
+        if (!mayConnect()) {
+            Timber.i("Connect: ${io.github.excusemi.pulsesquared.session.WatchLabel.of(normalizedAddress)} waits for the Bluetooth permission")
             return true
         }
         // The app's update installs (its links were ended for it): no new link until the process ends or the hold runs out.
@@ -743,11 +791,73 @@ class CompanionDeviceCoordinator @Inject constructor(
         }
     }
 
+    /**
+     * The process started, whatever started it (a reboot, a kill, an alarm, the app opened). The registered scan is gone
+     * after a reboot, companion presence is not known in a new process, and Android tells nothing new of a watch that
+     * was near all along: both ways to notice a watch are set up here, and a kept watch that is not linked gets its
+     * redial. Without a paired watch nothing runs. The screen's [init] still follows, once the permissions are there.
+     */
+    fun onProcessStart(): kotlinx.coroutines.Job? {
+        if (LocalDataStorage.getDeviceAddresses(context).isEmpty()) return null
+        return coordinatorScope.launch {
+            try {
+                syncAssociations(atStart = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.w(error, "Presence and scan not set up at the start")
+            }
+            // Again: a watch may have its name only since the sync.
+            KeepConnected.load(context)
+            KeepConnected.kept.value.forEach { redialAtStart(it) }
+        }
+    }
+
+    /**
+     * The redial of a kept watch that is not linked as the process starts: its drop came with the end of the process
+     * before, or its redial ended there. Not with Bluetooth off ([onBluetoothOn] connects it), nor for a watch let go
+     * or a redial running already, nor without the permission ([init] asks again once it is allowed). An outage known
+     * from before, or from an earlier start, goes on at its later gaps, as at [onRedialAlarm].
+     */
+    private fun redialAtStart(address: String) {
+        synchronized(redialStart) {
+            if (!KeepConnected.holds(address) || repository.isConnectedTo(address) || redials[address]?.isActive == true) return
+            if (!mayConnect() || bluetoothOn() == false || LinkKeeper.intendedAt(address) != 0L || WatchPaired.refusal(address) != null) return
+            val now = clock()
+            val known = downFrom(address, now)
+            val since = known ?: now
+            if (known == null) markAway(address, now)
+            // Away for hours and its return is reported: the long gaps go on, a process started often adds no try each time.
+            val soon = LinkRedial.capped(now - since, saver = false) || !comesBackByItself(address)
+            AppLog.log(LogSource.App, startLine(io.github.excusemi.pulsesquared.session.WatchLabel.of(address, LocalDataStorage.getDeviceName(context, address)) ?: "the watch",
+                known?.let { LinkRedial.downText(now - it) }))
+            // The alarm of the process before makes the next try ([onRedialAlarm]): set again here, each start would put it off.
+            if (!soon && RedialAlarm.isSet(context, address)) return
+            startRedial(address, LinkRedial.Plan(since, if (known == null) 0 else LinkRedial.GAPS_MIN.size).also { it.ask() }, now = false,
+                firstWait = if (soon) LinkRedial.GAPS_MIN.first() * 60_000L else null)
+        }
+    }
+
+    /** Since when [address] is not linked: its drop, else the first process start that found it so; null when not known. */
+    private fun downFrom(address: String, now: Long): Long? {
+        val watch = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+        return io.github.excusemi.pulsesquared.session.LinkOutages.downSince(context, watch)?.coerceAtMost(now)
+            ?: io.github.excusemi.pulsesquared.session.LinkOutages.awaySince(context, watch, now)
+    }
+
+    private fun markAway(address: String, now: Long) =
+        io.github.excusemi.pulsesquared.session.LinkOutages.markAway(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(address), now)
+
+    private fun clearAway(address: String) =
+        io.github.excusemi.pulsesquared.session.LinkOutages.clearAway(context, io.github.excusemi.pulsesquared.watch.WatchIds.of(address))
+
     suspend fun init() {
         cleanupLocalStorage()
         syncAssociations()
         // The names are known now: a first start that found no always-connected watch before tries again.
         KeepConnected.load(context)
+        // The permission or Bluetooth may be there only now: what the process start left out starts here.
+        KeepConnected.kept.value.forEach { redialAtStart(it) }
     }
 
     private suspend fun cleanupLocalStorage() {
@@ -774,8 +884,17 @@ class CompanionDeviceCoordinator @Inject constructor(
         return LocationManagerCompat.isLocationEnabled(locationManager)
     }
 
+    /** One sync at a time: the process start's and the screen's never register the scan twice. */
+    private val syncing = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * [atStart]: at the process start, maybe without a screen: Location off is not told (the screen's [init] does), and
+     * a scan that would find nothing now is not registered, so [init] registers it once it may.
+     */
+    suspend fun syncAssociations(atStart: Boolean = false) = syncing.withLock { syncNow(atStart) }
+
     @SuppressLint("NewApi")
-    suspend fun syncAssociations() {
+    private suspend fun syncNow(atStart: Boolean) {
         val systemAssociations = repository.getAssociationsWithNames(context)
         val kv = io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context)
         systemAssociations.forEach { association ->
@@ -838,10 +957,12 @@ class CompanionDeviceCoordinator @Inject constructor(
         }
 
         if (!isLocationEnabled()) {
+            if (atStart) return
             Timber.w("Location Services disabled, notifying the user.")
             ProgressEvents.onNext("LocationServicesDisabled")
             return
         }
+        if (atStart && (activeAddresses.isEmpty() || bluetoothOn() != true || !mayScanInBackground())) return
         startFallbackScan(activeAddresses.toList())
     }
 
@@ -944,6 +1065,10 @@ class CompanionDeviceCoordinator @Inject constructor(
         internal fun redialLine(afterUpdate: Boolean, down: String): String =
             if (afterUpdate) "Reconnect: after the update the watch is not back yet: the tries go on"
             else "Reconnect: the app started again while the watch was down since $down ago: the tries go on"
+
+        /** The line of a redial that starts with the process; [down]: how long the link is down, null when not known. */
+        internal fun startLine(label: String, down: String?): String =
+            "Reconnect: the app started and $label is not linked" + down?.let { " (down since $it ago)" }.orEmpty() + ": the app looks for it"
 
         internal fun backgroundRead(armed: Boolean, name: String, address: String): Boolean = armed && !KeepConnected.keeps(name, address)
 

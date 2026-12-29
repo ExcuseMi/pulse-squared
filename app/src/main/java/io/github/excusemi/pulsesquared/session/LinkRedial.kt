@@ -173,12 +173,12 @@ object LinkRedial {
 
     /**
      * Waits until [due] (read again each time [cut] wakes it: a presence event brought it closer), or less when [poke]
-     * wakes it (the redial's alarm, the person's ask). Pokes and cuts left over from before the wait are dropped first.
-     * True: poked.
+     * wakes it (the redial's alarm, the person's ask). Pokes and cuts left over from before the wait are dropped first;
+     * at the [first] wait of a redial there are none left over: an early one is for this wait. True: poked.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    suspend fun waitUntil(poke: kotlinx.coroutines.channels.Channel<Unit>, cut: kotlinx.coroutines.channels.Channel<Unit>, due: () -> Long, now: () -> Long): Boolean {
-        while (poke.tryReceive().isSuccess) Unit
+    suspend fun waitUntil(poke: kotlinx.coroutines.channels.Channel<Unit>, cut: kotlinx.coroutines.channels.Channel<Unit>, due: () -> Long, now: () -> Long, first: Boolean = false): Boolean {
+        while (!first && poke.tryReceive().isSuccess) Unit
         while (cut.tryReceive().isSuccess) Unit
         while (true) {
             val left = due() - now()

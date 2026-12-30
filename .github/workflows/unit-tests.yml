@@ -17,6 +17,18 @@ jobs:
   test:
     # Only in the public repository: there the runner is free, and a copy of it elsewhere only reports a failure.
     if: github.repository == 'ExcuseMi/pulse-squared'
+    # Side by side, and each to its end: one run then shows everything that fails.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Unit tests (github)
+            tasks: :app:testGithubDebugUnitTest
+          - name: Unit tests (testing)
+            tasks: :app:testBetaDebugUnitTest
+          - name: Minified release build (R8)
+            tasks: :app:assembleGithubRelease -Ppulsesquared.unsignedRelease=true
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     # A full run takes well under this; a hung one no longer holds the runner for the 6 hour limit.
     timeout-minutes: 120
@@ -36,7 +48,5 @@ jobs:
           sed -i 's/^kotlin.daemon.jvmargs=/kotlin.daemon.jvmargs=-Xmx4g /' gradle.properties
           grep -q '^org.gradle.jvmargs=-Xmx5g ' gradle.properties
           grep -q '^kotlin.daemon.jvmargs=-Xmx4g ' gradle.properties
-      - name: Unit tests (github and testing flavors)
-        run: ./gradlew --no-daemon :app:testGithubDebugUnitTest :app:testBetaDebugUnitTest
-      - name: Minified release build (R8)
-        run: ./gradlew --no-daemon :app:assembleGithubRelease -Ppulsesquared.unsignedRelease=true
+      - name: ${{ matrix.name }}
+        run: ./gradlew --no-daemon ${{ matrix.tasks }}

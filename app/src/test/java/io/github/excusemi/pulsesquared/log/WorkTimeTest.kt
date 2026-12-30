@@ -1,6 +1,8 @@
 package io.github.excusemi.pulsesquared.log
 
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -10,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -21,6 +24,13 @@ class WorkTimeTest {
     /** Each thread's own time: it moves only where [work] says so. */
     private val spent = ThreadLocal.withInitial { 0L }
     private fun work(ms: Long) { spent.set(spent.get() + ms * 1_000_000) }
+
+    /** All parts, once the pool's threads are done: a thread counts its last piece just after the coroutine's end is known. */
+    private fun counted(): Map<String, Long> {
+        pool.close()
+        assertTrue((pool.executor as ExecutorService).awaitTermination(10, TimeUnit.SECONDS))
+        return WorkTime.all()
+    }
 
     @Before fun setUp() {
         WorkTime.resetForTest()
@@ -41,7 +51,7 @@ class WorkTimeTest {
             runBlocking { work(400) }
         }
         work(5_000)
-        assertEquals(mapOf("outer" to 501L, "inner" to 23L), WorkTime.all())
+        assertEquals(mapOf("outer" to 501L, "inner" to 23L), counted())
     }
 
     @Test fun whatIsStartedFromItCountsAndTheThreadIsFreeAfterIt() = runBlocking {
@@ -49,6 +59,6 @@ class WorkTimeTest {
         List(20) { part.async { work(10); delay(1); launch { work(2) }; work(1) } }.forEach { it.await() }
         List(20) { CoroutineScope(pool).async { work(1_000) } }.forEach { it.await() }
         part.coroutineContext[kotlinx.coroutines.Job]!!.let { it.children.forEach { c -> c.join() } }
-        assertEquals(mapOf("part" to 260L), WorkTime.all())
+        assertEquals(mapOf("part" to 260L), counted())
     }
 }

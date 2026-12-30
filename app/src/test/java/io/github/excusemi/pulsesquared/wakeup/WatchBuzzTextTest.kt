@@ -87,7 +87,8 @@ class WatchBuzzTextTest {
         val src = File("src/main/java/io/github/excusemi/pulsesquared/wakeup/WakeUpService.kt").readText()
         val uses = Regex("""WatchWakeUpBuzz\.using\(hub, ([^)]*)\)""").findAll(src).map { it.groupValues[1] }.toList()
         assertEquals(4, uses.size)
-        uses.forEach { assertEquals("title, text", it) }
+        // The question also hears when its text is on the watch.
+        uses.forEach { assertEquals("title, text", it.removeSuffix(", onShown = shown")) }
         assertEquals(4, Regex("""WatchBuzzText\.of\(""").findAll(src).count())
     }
 }

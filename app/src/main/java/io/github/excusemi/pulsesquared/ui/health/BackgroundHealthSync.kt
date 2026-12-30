@@ -17,6 +17,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -64,8 +66,25 @@ class BackgroundHealthSync @Inject constructor(
         // One read for everything: every minute in an app workout, every 4 min in a wake-up window, else the setting's
         // period. A watch in a measurement screen is not read at all ([measuring]): never faster for it.
         intervalMs = { WorkoutReads.interval(WakeWindowReads.interval(intervalMinutes(context) * 60_000L, WakeWindowReads.active)) },
-        // While the wake-up alarm rings no read starts ([WakeWindowReads.paused]).
+        // While the wake-up alarm rings or asks, and just before it asks, no read starts ([WakeWindowReads.paused]).
         busy = { WakeWindowReads.paused() || WatchExchange.mutex.isLocked || io.github.excusemi.pulsesquared.data.repository.Watches.anyTransfer() || WatchActions.isRunning },
+    )
+
+    /** The newest trusted heart rate in the last read of the watch [key] (epoch ms); null without one. */
+    private fun heartRateAt(key: String): Long? = H5600Session.dataOf(key)?.h5600?.heartRateSlots.orEmpty()
+        .filter { it.bpm > 0 && io.github.excusemi.pulsesquared.history.HrTrust.trusted(it.reliability) }
+        .maxOfOrNull { it.time }?.atZone(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+
+    private val questionRead = QuestionRead(
+        watches = { QuestionRead.wornFirst(io.github.excusemi.pulsesquared.watch.PerWatch.linked(), System.currentTimeMillis()) { heartRateAt(keyOf(it)) } },
+        connected = { it in io.github.excusemi.pulsesquared.watch.PerWatch.live() },
+        readSince = { watch, since -> storeOf(keyOf(watch)).lastSuccessMs >= since },
+        // In its own work: the question moving on (the steps it finds) never cuts a read off.
+        read = { watch ->
+            // Left for the watch's next link: that link reads at once ([readIfLeft]).
+            if (waitsForNextLink(keyOf(watch))) HealthReadScheduler.Outcome.BUSY
+            else scope.async { runCatching { run(watch, now = true) }.getOrNull() }.await()
+        },
     )
 
     init {
@@ -79,6 +98,11 @@ class BackgroundHealthSync @Inject constructor(
                 org.avmedia.gshockapi.io.WatchDataTap.reads.collect { r -> LifeLogTriggers.onRead(r) { address -> readSoon(address) } }
             }.onFailure { Timber.w(it, "LifeLog triggers: reads stopped") }
         }
+        // Before the awake check asks "Are you awake?" the watch is read once more ([QuestionRead]); nothing runs without a
+        // question ahead. A sign moves or ends the question: the wait for the old one stops, a read that runs goes on.
+        scope.launch { WakeWindowReads.asks.collectLatest { askAt -> if (askAt != 0L) aroundQuestion { before(askAt) } } }
+        // And once while the question is open, before the buzz that follows it.
+        scope.launch { WakeWindowReads.asked.collectLatest { asked -> if (asked != 0L) aroundQuestion { during(asked) } } }
         // An always-connected watch stays connected, so connections alone are rare: check every minute whether a read is due.
         // In Doze this delay stretches; [HealthReadWorker] is the job that still runs then.
         scope.launch {
@@ -87,6 +111,17 @@ class BackgroundHealthSync @Inject constructor(
                 // Each connected always-connected watch, its own read and its own back-off.
                 io.github.excusemi.pulsesquared.watch.PerWatch.live().forEach { runIfDue(it) }
             }
+        }
+    }
+
+    /** A wait of [QuestionRead], never thrown out of its collector (that would end the process): an App log failure instead. */
+    private suspend fun aroundQuestion(work: suspend QuestionRead.() -> Unit) {
+        try {
+            questionRead.work()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            io.github.excusemi.pulsesquared.log.AppLog.failure(io.github.excusemi.pulsesquared.log.LogSource.App, "Health read: the read around \"Are you awake?\" failed", e)
         }
     }
 

@@ -330,8 +330,10 @@ object InsightsRunner {
     private fun free(what: String): Boolean {
         val s = sending[what] ?: return true
         if (System.nanoTime() - s.since < giveUpMs * 1_000_000) return false
+        // Taken off first: the cancelled job takes itself off too, and then the line would be missing.
+        val givenUp = sending.remove(what, s)
         s.job.cancel()
-        if (sending.remove(what, s)) AppLog.log(LogSource.App, "Insights: no answer from the watch for the $what in ${giveUpMs / 60_000} min; given up, it may go again")
+        if (givenUp) AppLog.log(LogSource.App, "Insights: no answer from the watch for the $what in ${giveUpMs / 60_000} min; given up, it may go again")
         return true
     }
 

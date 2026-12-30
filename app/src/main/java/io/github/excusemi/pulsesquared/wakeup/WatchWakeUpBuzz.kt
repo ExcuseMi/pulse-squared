@@ -75,18 +75,23 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
          * watch: every buzz sends the same notification id again (the watch buzzes on each update, checked on a
          * GBX-H5600 with Remote help's buzz test), and the entry is deleted when the buzzing ends. Before, every buzz was
          * a new notification, about a hundred per alarm, pushing the person's notifications out of the watch's list.
+         * [onShown]: a buzz's text reached every one of those watches (at least one).
          */
-        fun using(hub: PluginHub, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ): WatchWakeUpBuzz {
+        fun using(hub: PluginHub, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ, onShown: () -> Unit = {}): WatchWakeUpBuzz {
             val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
             return WatchWakeUpBuzz(
                 sendIfConnected = {
+                    var tried = 0
+                    var sent = 0
                     io.github.excusemi.pulsesquared.watch.PerWatch.eachLive { live ->
                         val address = live ?: return@eachLive
                         if (io.github.excusemi.pulsesquared.watch.PerWatch.featureOn(hub.context, address, "wake_up_buzz")) {
                             val id = ids.getOrPut(address) { org.avmedia.gshockapi.NotificationIds.next() }
-                            hub.buzzWatch(address, id, title, text, reason)
+                            tried++
+                            if (hub.buzzWatch(address, id, title, text, reason)) sent++
                         }
                     }
+                    if (sent > 0 && sent == tried) onShown()
                 },
                 finish = {
                     ids.forEach { (address, id) ->

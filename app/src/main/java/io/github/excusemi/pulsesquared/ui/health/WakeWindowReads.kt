@@ -120,8 +120,34 @@ object WakeWindowReads {
     /** Since when the alarm rings (the watch buzzes or the phone rings); 0: not ringing. */
     @Volatile private var ringingSince = 0L
 
+    private val _asks = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** [asksAt] as a flow: the read before the question follows it ([QuestionRead]). */
+    val asks: kotlinx.coroutines.flow.StateFlow<Long> = _asks
+
+    /** When the awake check asks next (0: no question ahead): see [paused]. */
+    var asksAt: Long
+        get() = _asks.value
+        set(v) { _asks.value = v }
+
+    private val _asked = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** [askedAt] as a flow: the read during the question follows it ([QuestionRead]). */
+    val asked: kotlinx.coroutines.flow.StateFlow<Long> = _asked
+
+    /** Since when the awake check's question is open (0: it is not): see [paused]. */
+    var askedAt: Long
+        get() = _asked.value
+        set(v) { _asked.value = v }
+
+    /** The question ([askedAt]) whose text is on the watch. */
+    @Volatile private var textOf = 0L
+
+    /** The text of the question asked at [asked] reached every connected watch that shows it. */
+    fun questionShown(asked: Long) { textOf = asked }
+
     /**
-     * The alarm rings: no LifeLog read while it does (a read and the link the watch ends after it leave holes in the
+     * The alarm rings (or asks at its time): no LifeLog read while it does (a read and the link the watch ends after it leave holes in the
      * buzzing), at most [PAUSE_MAX_MS] (a heavy sleeper's alarm may ring for long).
      */
     var ringing: Boolean
@@ -134,19 +160,53 @@ object WakeWindowReads {
             }
         }
 
-    /** Whether a LifeLog read waits now: the alarm rings, for at most [PAUSE_MAX_MS]. */
+    /**
+     * Whether a LifeLog read waits now: the alarm rings, for at most [PAUSE_MAX_MS], or the awake check asks within
+     * [ASK_LEAD_MS] (12-30: a read begun 4 s before the question kept its text from the watch for 23 of the 120 s to
+     * answer: the library holds every text until a running transfer is over). The steps the question is judged on come
+     * from the read made before this pause ([QuestionRead]). While the question is open: [questionHolds].
+     */
     fun paused(): Boolean {
         val since = ringingSince
-        return since != 0L && clock() - since in 0 until PAUSE_MAX_MS
+        val now = clock()
+        val ask = asksAt
+        return (since != 0L && now - since in 0 until PAUSE_MAX_MS) || (ask != 0L && now in ask - ASK_LEAD_MS until ask + ASK_LATE_MS) || questionHolds(now)
+    }
+
+    /**
+     * The open question: reads wait, but for one from [QUESTION_READ_MS] after it, so steps made since the read before
+     * it still end the check before the buzz. That read starts only with the question's text on the watch (without it
+     * [ASK_LATE_MS] later), and not in the last [ASK_LEAD_MS] before the buzz, whose first text it would hold up.
+     */
+    private fun questionHolds(now: Long): Boolean {
+        val asked = askedAt
+        if (asked == 0L || now - asked !in 0 until ANSWER_MS + ASK_LATE_MS) return false
+        val from = asked + QUESTION_READ_MS + if (textOf == asked) 0L else ASK_LATE_MS
+        return now !in from until asked + ANSWER_MS - ASK_LEAD_MS
     }
 
     const val PAUSE_MAX_MS = 30 * 60_000L
+
+    /** A read takes 25 to 40 s: one that starts later than this before the question would hold up its text. */
+    const val ASK_LEAD_MS = 45_000L
+
+    /** The question may come this much later than planned; reads never wait longer for one that does not come. */
+    const val ASK_LATE_MS = 10_000L
+
+    /** The question waits this long for its answer, then the watch buzzes. */
+    val ANSWER_MS: Long = io.github.excusemi.pulsesquared.wakeup.WakeUpMachine.ANSWER.toMillis()
+
+    /**
+     * The read during the question starts this long after it: late, so it sees a person who gets up for the question,
+     * and with 15 s left to try again before the lead of the buzz.
+     */
+    const val QUESTION_READ_MS = 60_000L
 
     /** The period of the background read: shorter in the window, the setting's (0 is off) otherwise. Pure. */
     fun interval(setting: Long, inWindow: Boolean = active): Long = if (inWindow) (if (setting <= 0) MS else minOf(setting, MS)) else setting
 
     /** Tests: no window, nothing waited for. */
     internal fun reset() {
-        synchronized(this) { window = false; openedAt = 0L; closedAt = 0L; ringingSince = 0L; forOutOfBed = false }
+        synchronized(this) { window = false; openedAt = 0L; closedAt = 0L; ringingSince = 0L; asksAt = 0L; askedAt = 0L; textOf = 0L; forOutOfBed = false }
     }
 }

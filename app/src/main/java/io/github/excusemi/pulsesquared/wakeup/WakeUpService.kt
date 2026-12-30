@@ -123,6 +123,8 @@ class WakeUpService : Service() {
             // A snooze is no end of the wake-up: the 4 min reads go on until it rings again.
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
             io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = false
+            io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.asksAt = 0L
+            io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.askedAt = 0L
             // Done: Heart rate sensor looks again (a choice that waited for the night to end).
             if (s is WakeState.Idle) io.github.excusemi.pulsesquared.hrsensor.HrSensor.apply(this)
             // Done or snoozed: the screen off is no longer heard, so no hold is left for the next ring or morning.
@@ -144,7 +146,7 @@ class WakeUpService : Service() {
             stopRinging()
             if (ringing != null) startRinging(ringing)
             if (buzzing != null) startBuzzing(buzzing)
-            if (asking != null) startAsking()
+            if (asking != null) startAsking(WakeUpMachine.askedAt(asking)?.toEpochMilli() ?: 0L)
             if (s is WakeState.Asking) startQuestion()
             // The question comes and goes inside the same check: the notification follows it.
             if (s is WakeState.AwakeCheck) foreground(s)
@@ -152,7 +154,9 @@ class WakeUpService : Service() {
         }
         // From the window's start until the morning is done, the watch is read more often for signs of waking.
         io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
-        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = s is WakeState.Asking || s is WakeState.Buzzing || s is WakeState.Ringing
+        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = s.readsWait
+        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.askedAt = WakeUpMachine.askedAt(s)?.toEpochMilli() ?: 0L
+        io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.asksAt = WakeUpMachine.asksAt(s)?.toEpochMilli() ?: 0L
         // The heart rate setting is the person's: the wake-up never changes it (a change inside the watch's sleep window
         // looked to cost the night's sleep record). Set Always for the heart rate signs of waking.
         val listen = when (s) {
@@ -254,11 +258,13 @@ class WakeUpService : Service() {
     }
 
     /** "Are you awake?" on the watch: one entry, buzzing gently and rising until answered, then deleted. The phone shows it full screen. */
-    private fun startAsking() {
+    private fun startAsking(asked: Long) {
         val hub = WakeUpRuntime.hub(this) ?: return
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine("awake check question"))
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.Kind.ASK, "")
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).rising() }
+        // The one read during the question waits for its text to be on the watch ([WakeWindowReads.paused]).
+        val shown = { io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.questionShown(asked) }
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, onShown = shown).rising() }
     }
 
     /** The question at the alarm's time: one buzz, its entry stays on the watch until answered or the alarm starts. */
@@ -363,6 +369,7 @@ class WakeUpService : Service() {
     }
 
     private var windowSteps = WindowSteps()
+    private val splitSteps = SplitSteps()
 
     /** Whether the phone's steps are a sign now: in the window only from enough of them ([WindowSteps]), else at once. */
     private fun windowed(enough: (WindowSteps) -> Boolean): Boolean = controller.state.value !is WakeState.Early || enough(windowSteps)
@@ -417,10 +424,14 @@ class WakeUpService : Service() {
                     sign(strong = true, what = WakeSigns.awakeWhat(basis), kind = WakeSigns.awakeKind(basis), now = true)
                 }
                 val button = e.kind == EventKind.WATCH_BUTTON_PRESSED
-                if (button || (e.kind == EventKind.WATCH_HEALTH_READ_DONE && added >= WATCH_STEPS)) {
-                    val what = if (button) "Phone Finder" else "$added new watch steps"
+                val steps = if (!read) 0 else splitSteps.read(e.watch.orEmpty(), e.startedAt ?: e.createdAt, e.createdAt, added,
+                    (controller.state.value as? WakeState.AwakeCheck)?.stopped?.toEpochMilli())
+                if (button || steps >= WATCH_STEPS) {
+                    if (read) splitSteps.used()
+                    val what = if (button) "Phone Finder" else "$steps new watch steps" + if (steps > added) " in the last reads" else ""
                     AppLog.log(LogSource.App, "Wake-up: a sign of being awake ($what)")
-                    sign(strong = true, watchButton = button, what = what, kind = if (button) SignKind.WATCH_BUTTON else SignKind.WATCH_STEPS)
+                    // Never held back by the phone: an unlock less than 20 s before is no sign itself, and hid these.
+                    sign(strong = true, watchButton = button, what = what, kind = if (button) SignKind.WATCH_BUTTON else SignKind.WATCH_STEPS, now = true)
                 }
             }
         }

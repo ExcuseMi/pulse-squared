@@ -60,7 +60,7 @@ class WakeUpRenderTest {
         shared(controller)
     }
 
-    @After fun tearDown() { shared(null); PageHold.current = PageHold() }
+    @After fun tearDown() { shared(null); PageHold.current = PageHold(); io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.reset() }
 
     private fun service(first: WakeState): WakeUpService {
         kept = Wake(first)
@@ -118,6 +118,80 @@ class WakeUpRenderTest {
         val stillId = render(service, still)
         assertNew(checking, stillId, "Still in bed?")
         assertEquals(stillId, render(service, still.copy(proof = WakeUpProof.Sum(20, 22, wrong = true))))
+    }
+
+    /** The service passes on when it asks: no LifeLog read then, whose text to the watch would wait behind it. */
+    @Test fun readsWaitJustBeforeAndDuringAreYouAwake() {
+        val reads = io.github.excusemi.pulsesquared.ui.health.WakeWindowReads
+        val service = service(WakeState.Early(now + Duration.ofMinutes(10)))
+        val fresh = WakeState.AwakeCheck(alarm, now, now.plusSeconds(3600), now)
+        render(service, fresh)
+        assertEquals((now + WakeUpMachine.QUIET).toEpochMilli(), reads.asksAt)
+        assertEquals(false, reads.paused())
+        render(service, fresh.copy(lastSign = now - WakeUpMachine.QUIET + Duration.ofSeconds(30)))
+        assertTrue("30 s before the question", reads.paused())
+        render(service, fresh.copy(asked = now))
+        assertEquals(0L, reads.asksAt)
+        assertEquals(now.toEpochMilli(), reads.askedAt)
+        assertEquals("the question is no ringing", false, reads.ringing)
+        assertTrue("the question is open", reads.paused())
+        render(service, fresh)
+        assertEquals("answered", false, reads.paused())
+    }
+
+    /** The service's own question says when its text is on the watch: only then the one read during it may start. */
+    @Test fun theQuestionsTextOnTheWatchIsPassedOn() {
+        val reads = io.github.excusemi.pulsesquared.ui.health.WakeWindowReads
+        val watch = "AA:BB:CC:DD:EE:31"
+        val clock = reads.clock
+        val hub = io.mockk.mockk<io.github.excusemi.pulsesquared.plugins.PluginHub>(relaxed = true)
+        var arrives = false
+        io.mockk.every { hub.context } returns context
+        io.mockk.coEvery { hub.buzzWatch(any(), any(), any(), any(), any()) } answers { arrives }
+        io.mockk.mockkObject(WakeUpRuntime)
+        try {
+            io.mockk.every { WakeUpRuntime.hub(any()) } returns hub
+            io.github.excusemi.pulsesquared.watch.PerWatch.resetForTest()
+            io.github.excusemi.pulsesquared.watch.PerWatch.linkUp(watch)
+            io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(context)
+                .put("${io.github.excusemi.pulsesquared.watch.WatchIds.of(watch)}/feature_on.wake_up_buzz", "on")
+            for (ok in listOf(false, true)) {
+                arrives = ok
+                reads.reset()
+                val service = service(WakeState.AwakeCheck(alarm, now, now.plusSeconds(3600), now))
+                val asked = now.plusSeconds(if (ok) 1 else 0)
+                render(service, WakeState.AwakeCheck(alarm, now, now.plusSeconds(3600), now, asked = asked))
+                io.mockk.coVerify(atLeast = 1) { hub.buzzWatch(watch, any(), any(), any(), any()) }
+                reads.clock = { asked.toEpochMilli() + reads.QUESTION_READ_MS }
+                assertEquals("text on the watch: $ok", !ok, reads.paused())
+                reads.clock = clock
+                service.onDestroy()
+            }
+        } finally {
+            reads.clock = clock
+            io.mockk.unmockkObject(WakeUpRuntime)
+            io.github.excusemi.pulsesquared.watch.PerWatch.resetForTest()
+        }
+    }
+
+    /** Snoozed or done: no question is ahead and nothing rings, so no read waits. */
+    @Test fun nothingHoldsReadsBackAfterASnoozeOrTheEnd() {
+        val reads = io.github.excusemi.pulsesquared.ui.health.WakeWindowReads
+        val soon = WakeState.AwakeCheck(alarm, now, now.plusSeconds(3600), now - WakeUpMachine.QUIET + Duration.ofSeconds(30))
+        for (end in listOf(WakeState.Idle, WakeState.Snoozed(alarm, now.plusSeconds(540), 0))) {
+            for (before in listOf(soon, soon.copy(asked = now))) {
+                val service = service(before)
+                assertTrue("$before", reads.paused())
+                kept = Wake(end)
+                controller.reload()
+                ShadowLooper.idleMainLooper()
+                assertEquals("$end", 0L, reads.asksAt)
+                assertEquals("$end", 0L, reads.askedAt)
+                assertEquals("$end", false, reads.ringing)
+                assertEquals("$end", false, reads.paused())
+                service.onDestroy()
+            }
+        }
     }
 
     @Test fun ringingAndTheQuestionAreShownAtOnce() {

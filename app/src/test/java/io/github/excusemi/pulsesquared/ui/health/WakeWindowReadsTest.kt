@@ -3,6 +3,7 @@ package io.github.excusemi.pulsesquared.ui.health
 import io.github.excusemi.pulsesquared.wakeup.WakeState
 import io.github.excusemi.pulsesquared.wakeup.WakeUpProof
 import io.github.excusemi.pulsesquared.wakeup.readsOften
+import io.github.excusemi.pulsesquared.wakeup.readsWait
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,6 +115,57 @@ class WakeWindowReadsTest {
         // A heavy sleeper's alarm ringing on: reads wait 30 min, no longer.
         WakeWindowReads.ringing = true
         now += WakeWindowReads.PAUSE_MAX_MS - 1
+        assertTrue(WakeWindowReads.paused())
+        now += 1
+        assertFalse(WakeWindowReads.paused())
+    }
+
+    /** The awake check asks at 08:10: from 45 s before it until it is answered no read starts; a sign moves it. */
+    @Test fun noReadJustBeforeAndDuringAreYouAwake() {
+        val t = { java.time.Instant.ofEpochMilli(now) }
+        fun shown(s: WakeState) {
+            WakeWindowReads.ringing = s.readsWait
+            WakeWindowReads.askedAt = io.github.excusemi.pulsesquared.wakeup.WakeUpMachine.askedAt(s)?.toEpochMilli() ?: 0L
+            WakeWindowReads.asksAt = io.github.excusemi.pulsesquared.wakeup.WakeUpMachine.asksAt(s)?.toEpochMilli() ?: 0L
+        }
+        val check = WakeState.AwakeCheck(t(), t(), t().plusSeconds(3600), t())
+        shown(check)
+        now += 5 * 60_000L - WakeWindowReads.ASK_LEAD_MS - 1
+        assertFalse(WakeWindowReads.paused())
+        now += 1
+        assertTrue(WakeWindowReads.paused())
+        // A sign just before it: the question moves on, reads go on at once.
+        val signed = check.copy(lastSign = t())
+        shown(signed)
+        assertFalse(WakeWindowReads.paused())
+        now += 5 * 60_000L
+        assertTrue(WakeWindowReads.paused())
+        shown(signed.copy(asked = t()))
+        now += 119_000L
+        assertTrue("the question is open", WakeWindowReads.paused())
+        shown(signed.copy(lastSign = t()))
+        assertFalse("answered", WakeWindowReads.paused())
+        // Asked no more this hour: nothing waits. A question that never comes holds reads up for 10 s only.
+        now += 5 * 60_000L + WakeWindowReads.ASK_LATE_MS
+        assertFalse(WakeWindowReads.paused())
+        val late = WakeState.AwakeCheck(t(), t(), t().plusSeconds(6 * 60), t())
+        shown(late)
+        now += 5 * 60_000L
+        assertFalse(WakeWindowReads.paused())
+    }
+
+    /** The open question: one gap for a read, only with its text on the watch (or 10 s later), closed again before the buzz. */
+    @Test fun oneReadFitsInTheOpenQuestion() {
+        val asked = now
+        fun free() = (0L..200L).filter { now = asked + it * 1000; !WakeWindowReads.paused() }.let { it.first() to it.takeWhile { s -> s < 120 }.last() }
+        WakeWindowReads.askedAt = asked
+        assertEquals("no text on the watch", 70L to 74L, free())
+        WakeWindowReads.questionShown(asked - 1)
+        assertEquals("the text of another question", 70L to 74L, free())
+        WakeWindowReads.questionShown(asked)
+        assertEquals(60L to 74L, free())
+        // Never for good: over 10 s after the buzz was due.
+        now = asked + 129_999
         assertTrue(WakeWindowReads.paused())
         now += 1
         assertFalse(WakeWindowReads.paused())

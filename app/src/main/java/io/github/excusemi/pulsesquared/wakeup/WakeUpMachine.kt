@@ -112,6 +112,12 @@ val WakeState.needsService: Boolean get() = this is WakeState.Early || this is W
 val WakeState.readsOften: Boolean get() = this is WakeState.Early || this is WakeState.Asking || this is WakeState.Buzzing ||
     this is WakeState.Ringing || this is WakeState.Snoozed || (this is WakeState.Checking && afterBuzz) || this is WakeState.AwakeCheck
 
+/**
+ * No LifeLog read starts: the watch buzzes, asks at the alarm's time, or the phone rings; a text waits until a running
+ * read is done. The awake check's question has a pause of its own, with one read in it ([WakeUpMachine.askedAt]).
+ */
+val WakeState.readsWait: Boolean get() = this is WakeState.Asking || this is WakeState.Buzzing || this is WakeState.Ringing
+
 /** What a kept state does when the app starts again with no service running ([WakeUpMachine.resume]). */
 sealed interface Resume {
     data object None : Resume
@@ -465,6 +471,12 @@ class WakeUpMachine(
             }
             return if (silent) Resume.Restart else Resume.None
         }
+
+        /** When the awake check asks "Are you awake?" if no sign comes first; null: no question ahead. */
+        fun asksAt(s: WakeState): Instant? = (s as? WakeState.AwakeCheck)?.takeIf { it.asked == null && asks(it) }?.let { it.lastSign + QUIET }
+
+        /** Since when the awake check's question is open; null: it is not. */
+        fun askedAt(s: WakeState): Instant? = (s as? WakeState.AwakeCheck)?.asked
 
         /** The quiet stretch of [s] ends with room for a whole answer before the hour ends: it may ask. */
         private fun asks(s: WakeState.AwakeCheck): Boolean = s.lastSign + QUIET + ANSWER <= s.until

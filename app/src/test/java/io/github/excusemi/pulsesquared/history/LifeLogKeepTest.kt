@@ -182,6 +182,17 @@ class LifeLogKeepTest {
         assertEquals("the running read stays", listOf("1.early", "2.open"), names())
     }
 
+    /** The work of the first read's start comes only when the second already runs: the second is left alone. */
+    @Test fun aReadThatBeganBeforeTheWaitingWorkIsNotStoredWhileItRuns() {
+        val waiting = ArrayDeque<() -> Unit>()
+        val stored = mutableListOf<String?>()
+        val slow = LifeLogKeep(dir, keyOf = { it }, later = { waiting += it }, store = { d, _ -> stored += d.keptAs })
+        first.forEach { slow.confirmed(address, "1", it) }
+        records(header(5005, 6)).forEach { slow.confirmed(address, "2", it) }
+        while (waiting.isNotEmpty()) waiting.removeFirst()()
+        assertEquals(listOf<String?>("1"), stored)
+    }
+
     @Test fun aNightWhoseSectionsCameInTwoReadsIsOneNight() {
         val a = records(header(5000, 0), stages())
         confirm("1", a)

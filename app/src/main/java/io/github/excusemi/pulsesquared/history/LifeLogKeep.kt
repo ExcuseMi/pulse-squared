@@ -65,8 +65,10 @@ class LifeLogKeep(
             val all = files()
             val file = all.firstOrNull { it.read == read }?.file ?: run {
                 dir.mkdirs()
-                // One read of a watch at a time: every other of its files is an earlier read's.
-                later { recover(files().filter { !it.early && it.read != read && keyOf(it.address) == keyOf(watch) }) }
+                // One read of a watch at a time: every other of its files is an earlier read's. The files of now, not of
+                // when [later] comes to it: a read that began meanwhile still runs.
+                val earlier = all.filter { !it.early }
+                later { recover(earlier.filter { keyOf(it.address) == keyOf(watch) }) }
                 File(dir, name((all.lastOrNull()?.number ?: 0L) + 1, read, watch, OPEN))
             }
             FileOutputStream(file, true).use { it.write(record) }

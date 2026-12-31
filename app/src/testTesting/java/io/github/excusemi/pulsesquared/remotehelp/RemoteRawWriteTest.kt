@@ -12,6 +12,8 @@ class RemoteRawWriteTest {
 
     @Test fun theStrideResetKindIsKnown() = assertTrue("stride_reset" in RemoteGate.KINDS)
 
+    @Test fun theTransferEndingKindIsKnown() = assertTrue("transfer_ending" in RemoteGate.KINDS)
+
     @Test fun onlyListedCodes() {
         assertEquals(setOf(0x2A, 0x3A, 0x40, 0x41, 0x43, 0x44, 0x45, 0x51, 0x53, 0x54, 0x55), RemoteRun.RAW_WRITE_CODES)
         assertFalse(0x09 in RemoteRun.RAW_WRITE_CODES)

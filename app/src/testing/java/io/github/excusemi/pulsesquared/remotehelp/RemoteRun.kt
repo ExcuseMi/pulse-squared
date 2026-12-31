@@ -79,6 +79,7 @@ object RemoteRun {
         "raw_read" -> rawRead(app, c)
         "raw_write" -> rawWrite(app, c)
         "stride_reset" -> strideReset(app, c)
+        "transfer_ending" -> transferEnding(app, c)
         "session_start" -> RemoteSession.start(app, "command" + c.reason.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty())?.let { w ->
             val until = java.time.Instant.ofEpochMilli(w.until)
             ok("testing session on until $until", JsonObject().apply { addProperty("until", until.toString()); addProperty("untilMs", w.until) })
@@ -218,6 +219,13 @@ object RemoteRun {
     internal fun shown(frame: ByteArray, changing: Set<Int>): String {
         if (frame.isEmpty() || (frame[0].toInt() and 0xFF) != org.avmedia.gshockapi.io.ProfileCodec.CODE) return hex(frame)
         return frame.withIndex().joinToString(" ") { (i, b) -> if (i >= PROFILE_PERSONAL_FROM && i !in changing) "**" else "%02X".format(b) }
+    }
+
+    /** transfer_ending: how a health or workout transfer ends from the next one on ("choice": default, close or echo). */
+    private suspend fun transferEnding(app: Context, c: RemoteCommand): Done {
+        val choice = c.args.str("choice") ?: return failed("needs choice: ${io.github.excusemi.pulsesquared.session.TransferEnding.CHOICES.joinToString()}")
+        return runCatching { io.github.excusemi.pulsesquared.session.TransferEnding.set(app, choice) }
+            .fold({ ok("transfers end: $choice (now ${org.avmedia.gshockapi.io.TransferEndLink.endingNow()})") }, { failed(it.message ?: "not taken") })
     }
 
     /**

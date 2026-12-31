@@ -38,9 +38,9 @@ object BusyRelink {
 
     /**
      * The LifeLog read of the watch [address] (key [key], shown as [label]) was left for the next link;
-     * [busy]: the watch answered busy. True when the link is ended now.
+     * [busy]: the watch stays without an answer until this link ends, [why] says how it knows. True when the link is ended now.
      */
-    fun onLeft(address: String, key: String, label: String, busy: Boolean): Boolean {
+    fun onLeft(address: String, key: String, label: String, busy: Boolean, why: String = "the watch is busy"): Boolean {
         if (key.isBlank()) return false
         runCatching { markNextLink(key) }
         if (!busy || address.isBlank()) return false
@@ -48,10 +48,10 @@ object BusyRelink {
         var end = false
         ended.compute(key) { _, at -> if (at == null || now - at !in 0 until MIN_GAP_MS) { end = true; now } else at }
         if (!end) {
-            log("LifeLog: $label is busy (reason 4) again within ${MIN_GAP_MS / 60_000} min of the last relink; read at the next link")
+            log("LifeLog: $label: $why, again within ${MIN_GAP_MS / 60_000} min of the last relink; read at the next link")
             return false
         }
-        log("LifeLog: $label is busy (reason 4) until its link ends; the app ends the link now and connects again, the next link reads")
+        log("LifeLog: $label: $why; the app ends the link now and connects again, the next link reads")
         runCatching { endLink(address) }
         return true
     }

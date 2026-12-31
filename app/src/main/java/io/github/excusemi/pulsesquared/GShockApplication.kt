@@ -175,6 +175,8 @@ open class GShockApplication : Application() {
         WatchDefinitions.start(applicationContext)
         // The link shape asked at each transfer end (Remote help can set it).
         io.github.excusemi.pulsesquared.session.LinkIdleSetting.install(applicationContext)
+        // How a transfer ends: the build's way, or the one Remote help set.
+        io.github.excusemi.pulsesquared.session.TransferEnding.install(applicationContext)
         // Every line goes through Timber to logcat; the App log screen reads the app's own logcat.
         if (BuildConfig.DEBUG) {
             Timber.plant(io.github.excusemi.pulsesquared.log.MaskedDebugTree())

@@ -207,7 +207,8 @@ class GShockRepository @Inject constructor(
             val key = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
             io.github.excusemi.pulsesquared.session.BusyRelink.onLeft(
                 address, key, io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address,
-                busy = data.atNextLink == StepCounterData.NEXT_LINK_BUSY && !io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key),
+                busy = data.atNextLink in setOf(StepCounterData.NEXT_LINK_BUSY, StepCounterData.NEXT_LINK_CLOSED) && !io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(key),
+                why = data.atNextLink.orEmpty(),
             )
         }
         return data

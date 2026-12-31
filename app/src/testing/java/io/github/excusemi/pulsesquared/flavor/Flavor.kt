@@ -25,5 +25,8 @@ object Flavor {
     /** The official plugin repository's branch: "testing", ahead of the public builds' "main". */
     val pluginBranch: String = io.github.excusemi.pulsesquared.plugin.jsruntime.OfficialPlugins.TESTING_BRANCH
 
+    /** A LifeLog or workout transfer ends with the full close, its data channels off ([io.github.excusemi.pulsesquared.session.TransferEnding]). The testing build tries it. */
+    const val FULL_TRANSFER_CLOSE = true
+
     const val NAME = "beta"
 }

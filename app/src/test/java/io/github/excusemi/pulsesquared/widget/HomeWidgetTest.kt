@@ -10,10 +10,12 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.history.DayRow
 import io.github.excusemi.pulsesquared.history.HistoryDb
 import io.github.excusemi.pulsesquared.history.NightRow
+import io.github.excusemi.pulsesquared.session.LinkKeeper
 import io.github.excusemi.pulsesquared.session.OpenedWatch
 import io.github.excusemi.pulsesquared.theme.AppTheme
 import io.github.excusemi.pulsesquared.ui.today.TodayOpen
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
+import io.github.excusemi.pulsesquared.watch.PerWatch
 import io.github.excusemi.pulsesquared.watch.WatchIds
 import io.github.excusemi.pulsesquared.watch.WatchNames
 import java.time.LocalDateTime
@@ -77,6 +79,10 @@ class HomeWidgetTest {
     }
     @After fun end() {
         OpenedWatch.close()
+        runBlocking { HomeWidget.stopFollowing() }
+        links(held = false)
+        PerWatch.resetForTest()
+        LinkKeeper.companionBound = false
         AppTheme.set(app, AppTheme.Choice.AUTO)
         runBlocking {
             listOf(a, b).forEach { LocalDataStorage.removeDeviceAddress(app, it); LocalDataStorage.deleteAsync(app, WatchNames.KEY_ALIAS + it) }
@@ -529,5 +535,206 @@ class HomeWidgetTest {
         val xml = java.io.File("src/main/res/xml/home_widget.xml").readText()
         assertTrue("updatePeriodMillis=\"0\"" in xml && "widgetCategory=\"home_screen|not_keyguard\"" in xml)
         info?.let { assertEquals(0, it.updatePeriodMillis) }
+    }
+
+    /** Exactly [up] have a link now. */
+    private fun links(vararg up: String, held: Boolean = true) = HomeWidget.link.follow(up.toSet(), held)
+    /** The Bluetooth sign at [id]: true connected, false crossed out, null none. */
+    private fun sign(id: Int): Boolean? {
+        val v = shadowOf(manager).getViewFor(id)
+        val shown = listOf(R.id.widget_link, R.id.widget_link_small).map { v.findViewById<android.widget.ImageView>(it) }.singleOrNull { it.visibility == android.view.View.VISIBLE } ?: return null
+        return when (shadowOf(shown.drawable).createdFromResId) {
+            R.drawable.ic_widget_link -> true
+            R.drawable.ic_widget_link_off -> false
+            else -> error("another picture")
+        }
+    }
+    private fun says(id: Int) = shadowOf(manager).getViewFor(id).findViewById<android.view.View>(R.id.widget_root).contentDescription.toString()
+
+    /** The sign is of the watch the widget shows, and only its own change draws again. */
+    @Test fun theSignIsOfTheShownWatch() {
+        store(a, 6420, 452)
+        val id = place()
+        draw(force = true)
+        assertNull("no watch paired", sign(id))
+        assertFalse("onnected" in says(id))
+        pair(a, b)
+        choose(b)
+        links(a)
+        assertTrue(draw())
+        assertEquals("the other one is connected", false, sign(id))
+        assertTrue(says(id), says(id).endsWith("Not connected"))
+        links(a, b)
+        assertTrue(draw())
+        assertEquals(true, sign(id))
+        assertTrue(says(id), says(id).endsWith(". Connected"))
+        assertFalse(draw())
+        links(b)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WidgetLink.GRACE_MS))
+        assertFalse("the other one went", draw())
+        links(held = true)
+        assertFalse("a short drop", draw())
+        links(b)
+        assertFalse(draw())
+        links(held = false)
+        assertTrue(draw())
+        assertEquals(false, sign(id))
+    }
+
+    private fun untilSign(id: Int, what: Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (true) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (sign(id) == what) return
+            assertTrue("never $what", System.currentTimeMillis() < end)
+            Thread.sleep(20)
+        }
+    }
+
+    /** A link that went while the app is kept running: nothing else happens, and after a minute the sign says so. */
+    @Test fun aRealDropShowsAfterAMinute() {
+        pair(a)
+        val id = place()
+        val waits = kotlinx.coroutines.channels.Channel<Long>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val over = kotlinx.coroutines.channels.Channel<Unit>()
+        HomeWidget.pause = { waits.trySend(it); over.receive() }
+        try {
+            LinkKeeper.companionBound = true
+            HomeWidget.install(app)
+            PerWatch.linkUp(a)
+            untilSign(id, true)
+            PerWatch.linkDown(a)
+            val ms = runBlocking { kotlinx.coroutines.withTimeout(10_000) { waits.receive() } }
+            assertEquals(WidgetLink.GRACE_MS, ms)
+            assertEquals("not before", true, sign(id))
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms))
+            runBlocking { over.send(Unit) }
+            untilSign(id, false)
+        } finally {
+            HomeWidget.pause = { kotlinx.coroutines.delay(it) }
+        }
+    }
+
+    private fun dropAlarm() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        .singleOrNull { shadowOf(it.operation).savedIntent.action == HomeWidgetProvider.LINK_OVER }
+    private fun <T> soon(what: String, value: () -> T?): T {
+        val end = System.currentTimeMillis() + 10_000
+        while (true) {
+            value()?.let { return it }
+            assertTrue(what, System.currentTimeMillis() < end)
+            Thread.sleep(20)
+        }
+    }
+
+    /** Android ends the companion service 5 s after the watch went: the minute goes on, with an alarm for an app that ends too. */
+    @Test fun aServiceThatEndsAfterADropKeepsTheMinute() {
+        pair(a)
+        val id = place()
+        HomeWidget.pause = { kotlinx.coroutines.awaitCancellation() }
+        try {
+            val companion = org.robolectric.Robolectric.buildService(io.github.excusemi.pulsesquared.pairing.GShockCompanionDeviceService::class.java).create()
+            assertTrue(LinkKeeper.companionBound)
+            HomeWidget.install(app)
+            PerWatch.linkUp(a)
+            untilSign(id, true)
+            assertNull("no drop, no alarm", dropAlarm())
+            val dropped = android.os.SystemClock.elapsedRealtime()
+            PerWatch.linkDown(a)
+            val alarm = soon("no alarm after the drop") { dropAlarm() }
+            assertEquals("the phone is not woken", AlarmManager.ELAPSED_REALTIME, alarm.type)
+            assertEquals(dropped + WidgetLink.GRACE_MS, alarm.triggerAtMs)
+            companion.destroy()
+            assertFalse(LinkKeeper.companionBound)
+            org.robolectric.Robolectric.buildService(io.github.excusemi.pulsesquared.services.LinkForegroundService::class.java).create().destroy()
+            place()
+            assertFalse(draw())
+            assertEquals("still in its minute", true, sign(id))
+
+            PerWatch.linkUp(a)
+            soon("the alarm stays with the watch back") { Unit.takeIf { dropAlarm() == null } }
+            assertEquals(true, sign(id))
+
+            LinkKeeper.companionBound = true
+            PerWatch.linkDown(a)
+            soon("no alarm after the second drop") { dropAlarm() }
+            LinkKeeper.companionBound = false
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WidgetLink.GRACE_MS))
+            HomeWidgetProvider().onReceive(app, android.content.Intent(HomeWidgetProvider.LINK_OVER))
+            untilSign(id, false)
+        } finally {
+            HomeWidget.pause = { kotlinx.coroutines.delay(it) }
+        }
+    }
+
+    @Test fun withoutAWidgetADropSetsNoAlarm() {
+        pair(a)
+        val waits = kotlinx.coroutines.channels.Channel<Long>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        HomeWidget.pause = { waits.trySend(it); kotlinx.coroutines.awaitCancellation() }
+        try {
+            LinkKeeper.companionBound = true
+            HomeWidget.install(app)
+            PerWatch.linkUp(a)
+            soon("the link is not followed") { Unit.takeIf { HomeWidget.link.connected(a) } }
+            PerWatch.linkDown(a)
+            runBlocking { kotlinx.coroutines.withTimeout(10_000) { waits.receive() } }
+            assertNull(dropAlarm())
+        } finally {
+            HomeWidget.pause = { kotlinx.coroutines.delay(it) }
+        }
+    }
+
+    /** The app's own following: a link shows at once, and with nothing that keeps the app running its end too. */
+    @Test fun theAppFollowsTheLinks() {
+        pair(a)
+        val id = place()
+        fun until(what: Boolean) = untilSign(id, what)
+        LinkKeeper.companionBound = true
+        HomeWidget.install(app)
+        until(false)
+        PerWatch.linkUp(a)
+        until(true)
+        PerWatch.linkDown(a)
+        Thread.sleep(300)
+        assertEquals("a drop waits", true, sign(id))
+        PerWatch.linkUp(a)
+        LinkKeeper.companionBound = false
+        until(true)
+        Thread.sleep(300)
+        PerWatch.linkDown(a)
+        until(false)
+        PerWatch.visitStarted(a)
+        until(true)
+        PerWatch.visitEnded(a)
+        until(false)
+    }
+
+    /** A tap opens the small window, and the process goes to another language for a moment: the widget does not. */
+    @Test fun theWidgetKeepsTheAppsLanguage() {
+        val m = app.getSystemService(android.app.LocaleManager::class.java)
+        org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowLocaleManager>(m).setCallerAsInstallerForPackage(app.packageName)
+        val plain = (app as android.content.ContextWrapper).baseContext.resources
+        @Suppress("DEPRECATION")
+        fun process(tags: String) = plain.updateConfiguration(
+            android.content.res.Configuration(plain.configuration).apply { setLocales(android.os.LocaleList.forLanguageTags(tags)) }, plain.displayMetrics)
+        val before = plain.configuration.locales.toLanguageTags()
+        store(a, steps = 4321, sleep = 400)
+        place()
+        try {
+            // The phone is in English here (Robolectric's own): Automatic, then Dutch, then English chosen.
+            for (chosen in listOf("", "nl", "en")) {
+                m.applicationLocales = android.os.LocaleList.forLanguageTags(chosen)
+                io.github.excusemi.pulsesquared.i18n.AppLanguage.changed()
+                process(chosen.ifEmpty { "en-US" })
+                draw()
+                for (now in listOf("de", "nl-BE", "en-US", "nl")) {
+                    process(now)
+                    assertFalse("app in '$chosen', process in $now", draw())
+                }
+            }
+        } finally {
+            m.applicationLocales = android.os.LocaleList.getEmptyLocaleList()
+            io.github.excusemi.pulsesquared.i18n.AppLanguage.changed()
+            process(before)
+        }
     }
 }

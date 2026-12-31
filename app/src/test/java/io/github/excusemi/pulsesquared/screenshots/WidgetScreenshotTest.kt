@@ -127,7 +127,8 @@ class WidgetScreenshotTest {
             v is android.view.ViewGroup -> (0 until v.childCount).flatMap { walk(v.getChildAt(it)) }
             else -> listOf(v)
         }
-        return walk(root).map { ((it as? TextView)?.text?.toString() ?: it.resources.getResourceEntryName(it.id)) to rect(it, root) }
+        // The watch's name and the battery keep clear of what is beside them by their padding.
+        return walk(root).map { ((it as? TextView)?.text?.toString() ?: it.resources.getResourceEntryName(it.id)) to rect(it, root).apply { if (it.id == R.id.widget_watch || it.id == R.id.widget_battery) { left += it.paddingLeft; right -= it.paddingRight } } }
     }
 
     private fun cells(v: View): List<View> = when {
@@ -204,7 +205,7 @@ class WidgetScreenshotTest {
 
     /** With the watch's name nothing is cut off or touches, and every number and name is as large as without it. */
     @Test fun theWatchNameTakesNothingFromTheValues() {
-        val places = listOf(57 to 118, 42 to 110, 57 to 150, 57 to 200, 72 to 160, 78 to 224, 84 to 212, 110 to 110, 127 to 117, 155 to 150, 172 to 205, 172 to 224, 200 to 220, 240 to 105, 290 to 110, 276 to 180, 276 to 220)
+        val places = everyPlace
         for (language in listOf("en", "nl", "de")) for (status in listOf(1, 3, 5)) for (font in listOf(1f, 1.5f)) for (name in listOf("GBX-H5600-1", "Blue", "The orange one for running")) for ((w, h) in places) {
             val c = all.copy(recovery = status, steps = 28_888, heart = WidgetHeart(188, LocalTime.of(22, 58)))
             val what = "$name $language $status $font ${w}x$h"
@@ -305,7 +306,7 @@ class WidgetScreenshotTest {
 
     @Test fun thePickersPicture() {
         for (dark in listOf(false, true)) {
-            val shown = all.copy(steps = 6420)
+            val shown = all.copy(steps = 6420, link = true)
             save(view(shown, 73, 190, dark), "widget_preview_${if (dark) "dark" else "light"}", 0, 0)
             save(view(shown, 172, 200, dark), "widget_preview_square_${if (dark) "dark" else "light"}", 0, 0)
         }
@@ -317,6 +318,8 @@ class WidgetScreenshotTest {
         fun spoken(c: WidgetContent) = c.shown.map { views(c).spoken(it) }
         val app = context(false, "en", 1f).getString(R.string.app_name)
         assertEquals("$app. Watch battery 3 bars", views(all).spoken())
+        assertEquals("$app. Watch battery 3 bars. Connected", views(all.copy(link = true)).spoken())
+        assertEquals("$app. Blue. Watch battery 3 bars. Not connected", views(all.copy(name = "Blue", link = false)).spoken())
         assertEquals("$app. Blue. Watch battery no value", views(WidgetContent(name = "Blue")).spoken())
         assertFalse("never a percentage", "%" in views(all.copy(battery = WidgetBattery(100, true))).spoken())
         assertEquals(listOf("Recovery: Good, Step 12 of 16", "Sleep: 7 h 32 min", "Heart rate: 71, measured at 17:04", "Steps: 12,420"), spoken(all))
@@ -332,6 +335,44 @@ class WidgetScreenshotTest {
             val cells = cells(root)
             assertEquals(spoken(all), cells.map { it.contentDescription })
             cells.forEach { c -> assertTrue(parts(c).isNotEmpty() && texts(c).all { it.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO }) }
+        }
+    }
+
+    /** One for every layout, and the least there is. */
+    private val everyPlace = listOf(40 to 110, 42 to 110, 57 to 118, 57 to 150, 57 to 200, 72 to 160, 78 to 224, 84 to 212, 110 to 110, 127 to 117, 155 to 150, 172 to 205, 172 to 224, 200 to 220, 240 to 105, 290 to 110, 276 to 180, 276 to 220)
+
+    /** The Bluetooth sign is on every size, whole and touching nothing; under it everything keeps its place and size, and no name of a watch gets smaller or loses letters. */
+    @Test fun theBluetoothSignTakesNothing() {
+        fun under(root: View) = cells(root).flatMap { c -> parts(c).map { it.first to rect(c, root).top } + texts(c).map { it.text.toString() to it.textSize.roundToInt() } }
+        for (language in listOf("en", "nl", "de")) for (font in listOf(1f, 1.5f)) for (name in listOf(null, "Blue", "GBX-H5600-1", "The orange one for running")) for (battery in listOf(all.battery, null)) for ((w, h) in everyPlace) {
+            val c = all.copy(name = name, battery = battery)
+            val before = view(c, w, h, false, language, font)
+            for (on in listOf(true, false)) {
+                val what = "$on $name $battery $language $font ${w}x$h"
+                val v = view(c.copy(link = on), w, h, false, language, font)
+                fits(what, v)
+                val sign = parts(v).single { it.first.startsWith("widget_link") }.second
+                assertTrue("$what $sign", sign.height() >= 9 * v.resources.displayMetrics.density && sign.width() >= 7 * v.resources.displayMetrics.density)
+                assertEquals(what, under(before), under(v))
+                fun named(root: View) = texts(root).singleOrNull { it.id == R.id.widget_watch || it.id == R.id.widget_watch_line }
+                named(before)?.let { old ->
+                    val new = named(v)!!
+                    // Or in the usual letters where it had only room for the narrow ones: lower, but wider.
+                    assertTrue("$what the name is as large", new.textSize >= old.textSize - 0.1f || new.layout.getLineWidth(0) > old.layout.getLineWidth(0))
+                    if (old.layout.getEllipsisCount(0) == 0) assertEquals("$what the name is whole", 0, new.layout.getEllipsisCount(0))
+                }
+            }
+            if (w >= 70 && name == null) assertTrue("the app's sign stays ${w}x$h", parts(view(c.copy(link = true), w, h, false, language, font)).any { it.first == "widget_mark" })
+        }
+    }
+
+    /** The pictures of both states, by size and theme (black is the dark one on a black wallpaper), and large print. */
+    @Test fun connectedAndNot() {
+        for ((state, on) in listOf("on" to true, "off" to false)) for ((w, h) in everyPlace) {
+            snap("link_${state}_${w}x$h", all.copy(link = on), w, h)
+            snap("link_${state}_named_${w}x$h", all.copy(link = on, name = "GBX-H5600-1"), w, h)
+            snap("link_${state}_de_font15_${w}x$h", german.copy(link = on, name = "Die orange zum Laufen"), w, h, "de", 1.5f)
+            save(view(all.copy(link = on), w, h, true), "widget_link_${state}_${w}x${h}_black", 24, 0xFF000000.toInt())
         }
     }
 }

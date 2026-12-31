@@ -126,9 +126,11 @@ internal suspend fun PluginHub.readValuesResult(cause: ValueCause, address: Stri
     val connected = linked && !measuring && night == null
     var event: WatchEvent.ValuesUpdated? = null
     var before: Map<String, Any?> = emptyMap()
+    var since = 0L
     val read: suspend () -> WriteResult = {
         // As the watch's own work: its reads are on its link, whichever watch is focused meanwhile.
         api.onWatch(address.orEmpty()) {
+            since = io.github.excusemi.pulsesquared.catalog.SettingWrites.clock()
             before = values.kept(w).values
             event = values.read(w, cause, wanted, connected); CommandScheduler.DONE
         } ?: CommandScheduler.NOT_CONNECTED
@@ -140,7 +142,7 @@ internal suspend fun PluginHub.readValuesResult(cause: ValueCause, address: Stri
             Events.emit(EventKind.WATCH_VALUES_CHANGED, Actor.watch(w.key), f, watch = w.key, causedBy = req?.id)
         }
         // A setting the read found changed, that the app did not write: changed on the watch itself.
-        if (r is PluginResult.Ok) WatchFacts.settingsRead(w.key, before, event?.fresh().orEmpty())
+        if (r is PluginResult.Ok) WatchFacts.settingsRead(w.key, before, event?.fresh().orEmpty(), since)
     }
     // A Ready session whose link already went (the watch walked away): read without it, no "Sync failed" for it.
     val result = if (readsThroughWatch(isConnected(w), connected)) scheduler.submit(

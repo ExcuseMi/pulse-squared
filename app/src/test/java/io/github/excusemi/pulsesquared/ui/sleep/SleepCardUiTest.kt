@@ -47,6 +47,21 @@ class SleepCardUiTest {
         rule.onNodeWithText("Average heart rate").assertExists()
     }
 
+    /** Only averages that have a usual value: the recovery card has them on the Sleep page, so no empty card; without that card they are here. */
+    @Test fun averagesTheRecoveryCardHasMakeNoEmptyCard() {
+        val n = NightRow("2026-11-26", totalMin = 420, hr = 52, hrBaseline = 53, breathing = 14.2f, breathingBaseline = 14.5f)
+        show(n)
+        rule.onNodeWithTag("sleep-recovery").assertExists()
+        rule.onNodeWithTag("sleep-night-parts").assertDoesNotExist()
+    }
+    @Test fun averagesAreOnTheNightsCardWhereNoRecoveryCardFollows() {
+        val n = NightRow("2026-11-26", totalMin = 420, hr = 52, hrBaseline = 53, breathing = 14.2f, breathingBaseline = 14.5f)
+        rule.setContent { PulseSquaredTheme(darkTheme = false) { androidx.compose.foundation.layout.Column { NightCard(n, isLast = true, heartRate = { emptyList() }, recoveryBelow = false) } } }
+        rule.onNodeWithTag("sleep-night-parts").assertExists()
+        rule.onNodeWithText("52 bpm").assertExists()
+        rule.onNodeWithText("14.2 /min").assertExists()
+    }
+
     @Test fun theHeartRateAverageSitsInTheChartsLabel() {
         val n = SampleNight.night
         val slots = (30 until 340 step 2).map { m -> HrSlotRow(n.date, 1 * 60 + 41 + m, 60) }

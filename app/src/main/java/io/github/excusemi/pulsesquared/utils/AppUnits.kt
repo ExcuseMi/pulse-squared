@@ -23,13 +23,13 @@ object AppUnits {
 
     fun load(context: Context) {
         val stored = runCatching { LocalDataStorage.get(context, KEY) }.getOrNull()
-        val region = phoneRegion()
+        val region = phoneRegion(context)
         _miles.value = milesOf(stored, region)
     }
 
     /** The phone's region; the JVM property `units.region` stands in for it in tests (never set on a phone). */
-    fun phoneRegion(): String? = System.getProperty("units.region")
-        ?: runCatching { androidx.core.os.ConfigurationCompat.getLocales(android.content.res.Resources.getSystem().configuration)[0]?.country }.getOrNull()
+    fun phoneRegion(context: Context): String? = System.getProperty("units.region")
+        ?: runCatching { io.github.excusemi.pulsesquared.i18n.AppLanguage.phoneLocales(context)[0]?.country }.getOrNull()
 
     fun setMiles(context: Context, on: Boolean) {
         _miles.value = on

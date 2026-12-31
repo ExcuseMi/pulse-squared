@@ -102,11 +102,10 @@ fun MeasureTrendCard(
     val headText = avgText ?: t.todayOnly?.let { stringResource(R.string.today_value_today, m.text(it, locale, units)) }
     SwCard(Modifier.testTag(id), onClick = onOpen) {
         header?.invoke(this)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(title, Modifier.weight(1f), dot = m.color(), ends = false)
+        io.github.excusemi.pulsesquared.ui.design.NameAndValue(Modifier.fillMaxWidth(), name = { SectionLabel(title, dot = m.color(), ends = false) }) { Row(verticalAlignment = Alignment.CenterVertically) {
             Text(headText ?: stringResource(R.string.today_no_data), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onOpen != null) OpenHint()
-        }
+        } }
         HistoryChart(
             listOf(ChartSeries(t.values, m.color())), if (m.lines) ChartKind.LINES else ChartKind.BARS,
             ChartAxes(m.axisUnit(stringResource(m.unit), units), ChartLabels.days(t.end, n, locale), yFormat = measureAxis(m, locale)),

@@ -40,7 +40,7 @@ class HomeWidgetPageScreenshotTest : ScreenshotTest() {
     private fun two(narrow: String, square: String) = HomeWidgetUi(canPin = true, placed = listOf(PlacedUi(4, narrow, asked), PlacedUi(6, square)), watches = listOf(black, blue), chosen = blue.id)
     private val english = two("Narrow widget", "Square widget")
     private val made = WidgetContent(WidgetBattery(BatteryScale.percent(4), true), ring = 11, recovery = 5, sleepMin = 452, heart = WidgetHeart(71, LocalTime.of(17, 4)), steps = 12420,
-        score = 82, strain = WidgetStrain(42), readiness = 74, hrv = 48, resting = 54)
+        score = 82, strain = WidgetStrain(42), readiness = 74, hrv = 48, resting = 54, link = true)
     private val narrow = WidgetChoiceUi("Narrow widget", HomeWidget.Placed(4, 78, 224), asked, made)
     private val square = WidgetChoiceUi("Square widget", HomeWidget.Placed(6, 172, 224), asked, made)
 

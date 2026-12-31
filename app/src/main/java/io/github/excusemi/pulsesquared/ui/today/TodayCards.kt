@@ -72,7 +72,7 @@ import io.github.excusemi.pulsesquared.i18n.DateText
  * earlier day ([past]): the night that ended that morning.
  */
 @Composable
-internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readiness: @Composable (NightRow) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad, onOpenSleep: () -> Unit, past: Boolean = false) {
+internal fun NightTile(ui: TodayUi, today: LocalDate, now: LocalDateTime, readiness: @Composable (NightRow) -> io.github.excusemi.pulsesquared.ui.sleep.ReadinessLoad, onOpenSleep: (() -> Unit)?, past: Boolean = false) {
     val title = stringResource(if (past) R.string.sleep_title else R.string.today_last_night)
     val none = stringResource(if (past) R.string.today_nothing_read_for_day else R.string.today_no_night_yet)
     val state = TodayModel.lastNightState(ui.lastNight, today, now)
@@ -117,11 +117,13 @@ internal fun FirstSyncCard(problem: String?, syncing: Boolean, onSync: () -> Uni
 }
 
 @Composable
-internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, today: LocalDate, reading: Boolean = false, usual: List<Float?>? = null,
+internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, onOpenSetting: ((String) -> Unit)?, today: LocalDate, reading: Boolean = false, usual: List<Float?>? = null,
     /** The steps and the goal are in the [StepsHero] above: this card keeps the distance, energy, active time and the day. */
     hero: Boolean = false,
     /** [today] is an earlier day; [counted]: the day the goal's days in a row are counted to. */
-    past: Boolean = false, counted: LocalDate = today) {
+    past: Boolean = false, counted: LocalDate = today,
+    /** Under the [hero]: the distance, energy and active time that are stored, for a place without cards of their own. */
+    stats: Boolean = false) {
     val c = Sw.colors.steps
     SwCard(reading = reading, stale = ui.stale) {
         SectionLabel(stringResource(R.string.steps), dot = c, icon = Icons.AutoMirrored.Filled.DirectionsWalk)
@@ -142,21 +144,22 @@ internal fun StepsCard(ui: TodayUi, miles: Boolean, hints: (String) -> Hint?, on
                 StepsStats(ui, miles)
             }
         }
+        if (hero && stats) StepsStats(ui, miles, missing = false)
         // Today per hour, with the usual day behind it.
         // An earlier day without steps is empty: its usual steps alone would look like a day.
         if (past && ui.dayline?.hasSteps != true) EmptyLine(stringResource(R.string.today_nothing_read_for_day))
         else ui.dayline?.let { androidx.compose.runtime.key(today) { DayStepsChart(it, usual, hour24(), onOpenSetting) } }
         StepGoalLine(ui.days, counted, ui.goalNow ?: ui.goal)
-        EmptyHints(listOf(stringResource(R.string.steps) to "steps".takeIf { ui.steps == null }, stringResource(R.string.today_energy) to "energy".takeIf { ui.kcal == null && ui.steps != null }), hints, onOpenSetting)
+        EmptyHints(listOf(stringResource(R.string.steps) to "steps".takeIf { ui.steps == null }, stringResource(R.string.today_energy) to "energy".takeIf { ui.kcal == null && ui.steps != null }), hints, onOpenSetting ?: {})
     }
 }
 
-/** Distance, energy and active time of today, one row each. */
+/** Distance, energy and active time of today, one row each; one without a value reads "--", or is left out without [missing]. */
 @Composable
-private fun StepsStats(ui: TodayUi, miles: Boolean) {
-    StatRow(stringResource(R.string.distance), ui.distanceKm?.let { Distance.text(it.toDouble(), miles) } ?: "--")
-    StatRow(stringResource(R.string.today_energy), ui.kcal?.let { io.github.excusemi.pulsesquared.utils.Energy.text(it, io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(), androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) } ?: "--")
-    StatRow(stringResource(R.string.today_active), ui.activeMin?.let { "$it min" } ?: "--")
+private fun StepsStats(ui: TodayUi, miles: Boolean, missing: Boolean = true) {
+    if (missing || ui.distanceKm != null) StatRow(stringResource(R.string.distance), ui.distanceKm?.let { Distance.text(it.toDouble(), miles) } ?: "--")
+    if (missing || ui.kcal != null) StatRow(stringResource(R.string.today_energy), ui.kcal?.let { io.github.excusemi.pulsesquared.utils.Energy.text(it, io.github.excusemi.pulsesquared.utils.Energy.kilojoulesNow(), androidx.compose.ui.platform.LocalConfiguration.current.locales[0]) } ?: "--")
+    if (missing || ui.activeMin != null) StatRow(stringResource(R.string.today_active), ui.activeMin?.let { "$it min" } ?: "--")
 }
 
 /**
@@ -220,7 +223,7 @@ internal fun HeartCard(
     oxygen: Boolean = true,
     /** [today] is an earlier day: its resting heart rate in place of the one now, and no line of now in its chart. */
     past: Boolean = false,
-    /** The heart rate with its time of day in place of its age. */
+    /** The heart rate with its time of day in place of its age, and the lowest and highest with theirs where a reading has them; a small value that is missing is left out. */
     clockTime: Boolean = false,
 ) {
     val c = Sw.colors.heart
@@ -247,14 +250,17 @@ enum class HeartRange(@StringRes val label: Int, val period: io.github.excusemi.
     YEAR(R.string.detail_range_year, io.github.excusemi.pulsesquared.ui.detail.DetailRange.YEAR),
 }
 
+/** A small value of the heart rate card, with the minute of the day it is of where that is shown. */
+private data class HeartStat(val label: String, val value: Int?, val minute: Int? = null)
+
 /** The big value and the small ones beside it; under it where they have no room (a large font size). */
 @Composable
-private fun HeartNumbers(big: @Composable () -> Unit, stats: List<Pair<String, Int?>>) {
+private fun HeartNumbers(big: @Composable () -> Unit, stats: List<HeartStat>) {
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.Bottom) {
         big()
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            stats.forEach { (label, v) -> MiniStat(label, v) }
+            stats.forEach { MiniStat(it) }
         }
     }
 }
@@ -273,7 +279,7 @@ private fun HeartPeriod(ui: TodayUi, period: io.github.excusemi.pulsesquared.ui.
             Metric(average?.let { Math.round(it).toString() } ?: "--", "bpm")
             Text(stringResource(R.string.today_hr_rest_average), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }, listOf(stringResource(R.string.today_low) to low.filterNotNull().minOrNull()?.toInt(), stringResource(R.string.today_high) to high.filterNotNull().maxOrNull()?.toInt()))
+    }, listOf(HeartStat(stringResource(R.string.today_low), low.filterNotNull().minOrNull()?.toInt()), HeartStat(stringResource(R.string.today_high), high.filterNotNull().maxOrNull()?.toInt())))
     if (rest.all { it.value == null } && high.all { it == null }) {
         EmptyLine(stringResource(R.string.today_hr_period_empty))
         return
@@ -295,6 +301,11 @@ private fun HeartToday(ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (St
         // Last night's, as the Sleep page's recovery card has it.
         val hrv = ui.lastNight?.takeIf { TodayModel.lastNightState(it, today, now) == LastNightState.READ }
             ?.let { io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.of(it)?.hrv }
+        // When the lowest and the highest were: only where a reading of the day has that very value.
+        val ofDay = if (clockTime) ui.slots.filter { it.time.toLocalDate() == today && !it.time.isAfter(now) } else emptyList()
+        fun minute(slot: org.avmedia.gshockapi.model.HeartRateSlot?, bpm: Int?) = slot?.takeIf { it.bpm == bpm }?.time?.let { it.hour * 60 + it.minute }
+        val lowAt = remember(ofDay, ui.hrMin) { minute(io.github.excusemi.pulsesquared.history.HourlyHeart.steadyLowest(ofDay), ui.hrMin) }
+        val highAt = remember(ofDay, ui.hrMax) { minute(io.github.excusemi.pulsesquared.history.DayHeartRate.highest(ofDay), ui.hrMax) }
         HeartNumbers({
             if (past) Column {
                 Metric(ui.hrRest?.toString() ?: "--", "bpm")
@@ -307,8 +318,8 @@ private fun HeartToday(ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (St
                 val age = ui.hrNowAtMs?.let { if (clockTime) heartTimeText(it) else ageMinutesText(nowMs - it) } ?: if (ui.hrNow != null) stringResource(R.string.today_now) else ""
                 if (age.isNotEmpty()) Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
             }
-        }, listOfNotNull((stringResource(R.string.today_rest) to ui.hrRest).takeIf { !past }, stringResource(R.string.today_low) to ui.hrMin,
-            stringResource(R.string.today_high) to ui.hrMax, hrv?.let { stringResource(R.string.today_hrv) to it }))
+        }, listOfNotNull(HeartStat(stringResource(R.string.today_rest), ui.hrRest).takeIf { !past }, HeartStat(stringResource(R.string.today_low), ui.hrMin, lowAt),
+            HeartStat(stringResource(R.string.today_high), ui.hrMax, highAt), hrv?.let { HeartStat(stringResource(R.string.today_hrv), it) }).filter { !clockTime || it.value != null })
         val hrHint = hints("heart_rate").takeIf { ui.hrNow == null && ui.slots.isEmpty() }
         if (hrHint != null) {
             HintLine(null, hrHint, onOpenSetting)
@@ -357,10 +368,11 @@ private fun HrGapLine(gap: HrGap, by: SettingChangedBy?, onOpen: () -> Unit) {
 internal const val MIN_CHART_SLOTS = 2
 
 @Composable
-private fun MiniStat(label: String, value: Int?) {
+private fun MiniStat(s: HeartStat) {
     Column(horizontalAlignment = Alignment.End) {
-        Text(value?.toString() ?: "--", style = SwType.value)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(s.value?.toString() ?: "--", style = SwType.value)
+        Text(s.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        s.minute?.let { Text(io.github.excusemi.pulsesquared.i18n.ClockText.time(it / 60, it % 60, hour24(), LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

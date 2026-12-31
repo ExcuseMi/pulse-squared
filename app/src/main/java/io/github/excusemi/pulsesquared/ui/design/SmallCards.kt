@@ -165,12 +165,12 @@ private fun NoValue(style: TextStyle, color: Color) {
     Text(DASH, style = style, color = color, modifier = Modifier.semantics { contentDescription = none })
 }
 
-/** [c] alone in its row, for a value without a richer view: its icon on a badge, its full name and lines, the value large at the right. */
+/** [c] alone in its row, for a value without a richer view: its icon on a badge, its full name and lines, the value large at the right. [onClick] null: it opens nothing. */
 @Composable
-fun RoomyCard(c: SmallCard) {
+fun RoomyCard(c: SmallCard, onClick: (() -> Unit)? = c.onClick) {
     val edited = LocalCardEdited.current
     if (edited != null) androidx.compose.runtime.DisposableEffect(edited) { edited.atStart = true; onDispose { edited.atStart = false } }
-    SwCard(Modifier.testTag("roomy-card:${c.id}"), onClick = c.onClick, stale = c.stale && c.value != null) {
+    SwCard(Modifier.testTag("roomy-card:${c.id}"), onClick = onClick, stale = c.stale && c.value != null) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(Space.row)) {
             Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(c.tint, Modifier.cardCorner(), size = 40.dp) { Icon(c.icon, contentDescription = null, tint = c.tint, modifier = Modifier.size(22.dp)) }

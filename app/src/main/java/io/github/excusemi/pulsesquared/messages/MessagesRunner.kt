@@ -140,7 +140,8 @@ object MessagesRunner {
     /** The placeholders' values at [fix], to a place's id: a send's and the preview's. */
     private suspend fun values(c: Context, fix: io.github.excusemi.pulsesquared.services.PhoneFix?): (String?, ((String) -> Unit)?) -> Map<String, String>? {
         val places = runCatching { PhonePlaces.of(c).all() }.getOrDefault(emptyList())
-        val homeName = c.getString(R.string.msg_ph_home)
+        val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
+        val homeName = res.getString(R.string.msg_ph_home)
         val accuracy = fix?.accuracyM?.toDouble()
         val near = fix?.let { f ->
             // A coarse position (approximate location only) may be kilometres off: not matched to a small place of the person's.
@@ -148,7 +149,7 @@ object MessagesRunner {
                 ?: MessagePlaceholders.near(f.lat, f.lon, emptyList(), homeName, areaName(c, f.lat, f.lon))
         }
         val miles = io.github.excusemi.pulsesquared.utils.AppUnits.miles.value
-        val locale = c.resources.configuration.locales[0] ?: Locale.getDefault()
+        val locale = res.configuration.locales[0] ?: Locale.getDefault()
         return { zone, say -> placeholderValues(PlaceholderInputs(fix?.let { it.lat to it.lon }, zoneOf(places, zone), near, miles, locale, accuracy), say) }
     }
 

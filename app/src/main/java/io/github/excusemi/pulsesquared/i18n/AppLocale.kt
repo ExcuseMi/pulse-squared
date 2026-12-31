@@ -6,9 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.text.format.DateFormat
-import androidx.core.os.ConfigurationCompat
 import io.github.excusemi.pulsesquared.plugin.api.MeasurementSystem
 import io.github.excusemi.pulsesquared.plugin.api.PluginLocale
 import io.github.excusemi.pulsesquared.plugin.api.TemperatureUnit
@@ -36,7 +34,7 @@ object AppLocale {
 
     /** The locale now, from the phone and the app's own choices. */
     fun read(context: Context): PluginLocale {
-        val phone = ConfigurationCompat.getLocales(Resources.getSystem().configuration)
+        val phone = AppLanguage.phoneLocales(context)
         val phoneTags = (0 until phone.size()).mapNotNull { phone[it]?.toLanguageTag() }
         val app = AppLanguage.current(context)
         val first = phone[0] ?: Locale.getDefault()
@@ -78,6 +76,7 @@ object AppLocale {
 
     /** Reads the locale again and gives [send] the events of what changed since the last read. */
     fun refresh(context: Context, send: (WatchEvent) -> Unit) {
+        runCatching { AppLanguage.keepDefault(context) }
         val now = runCatching { read(context) }.getOrNull() ?: return
         val old = current
         val events = synchronized(this) { changes(current, now).also { current = now } }
@@ -98,6 +97,7 @@ object AppLocale {
      */
     fun watch(context: Context, send: (WatchEvent) -> Unit) {
         val app = context.applicationContext
+        runCatching { AppLanguage.keepDefault(app) }
         current = runCatching { read(app) }.getOrDefault(PluginLocale.DEFAULT)
         // What changed while the app was not running is a change too (the context kept the last one).
         runCatching { io.github.excusemi.pulsesquared.plugins.StateFacts.locale(current) }

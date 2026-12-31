@@ -28,7 +28,9 @@ import timber.log.Timber
  * ([WakeUpReplanWorker]) holds the process when it takes longer.
  */
 class WakeUpReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(received: Context, intent: Intent) {
+        // A receiver's own context is not in the app's language; the application is.
+        val context = received.applicationContext
         // Stop on the notification that rang while locked: before and after the unlock.
         if (intent.action == LockedWakeUp.ACTION_NOTICE_STOP) {
             LockedWakeUp.noticeStopped(context, java.time.Instant.ofEpochMilli(intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0)))

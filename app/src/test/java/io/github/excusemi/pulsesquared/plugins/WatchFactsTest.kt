@@ -38,6 +38,7 @@ class WatchFactsTest {
     @After fun tearDown() {
         Events.clear()
         AppSettingWrites.clear()
+        WatchFacts.clearWritten()
         AppSettingWrites.clock = System::currentTimeMillis
         Events.sink = { io.github.excusemi.pulsesquared.log.AppLog.eventLine(it) }
     }
@@ -52,6 +53,43 @@ class WatchFactsTest {
         assertNull("a watch event has no executedAt", e.executedAt)
         assertEquals(9000L, e.fields["step_goal"]?.value)
         assertTrue(EventText.line(e)!!.startsWith("Changed on the watch: "))
+    }
+
+    private fun changes() = Events.query(EventFilter(kinds = setOf(EventKind.WATCH_SETTING_CHANGED)))
+    private fun byWatch(events: List<io.github.excusemi.pulsesquared.events.Event>) = events.filter { it.fields[EventText.CHANGE]?.value == EventText.Change.WATCH.name }
+
+    /** 12-31 18:31: the custom item was read, then written by the automatic face; the read ended after the write. */
+    @Test fun aReadThatStartedBeforeTheAppsWriteIsNoChangeOnTheWatch(): Unit = runBlocking(io.github.excusemi.pulsesquared.watch.PerWatch.element("AA:00:00:00:00:01")) {
+        val access = mockk<WatchSettingsAccess>(relaxed = true)
+        coEvery { access.write(any(), any()) } returns SettingWriteResult.Done
+        val store = CatalogStore(access, io.github.excusemi.pulsesquared.testutil.OneLink.repository(), mockk(relaxed = true), mockk(relaxed = true))
+        val slot = SettingsCatalog.find("custom_slot")!!
+        coEvery { access.readSettings(any()) } returns mapOf("custom_slot" to "heart_rate")
+        store.read(listOf(slot))
+        coEvery { access.readSettings(any()) } coAnswers {
+            assertEquals(WriteOutcome.Done, store.write(slot, "steps"))
+            mapOf("custom_slot" to "heart_rate")
+        }
+        assertEquals("the value written, not the older one read", "steps", store.read(listOf(slot))["custom_slot"])
+        assertEquals(emptyList<Any?>(), byWatch(changes()).map { it.fields["custom_slot"]?.value })
+        assertTrue("the write is told", changes().any { it.fields["custom_slot"]?.value == "steps" })
+        // The next read has the written value: nothing to tell. One picked on the watch after it is told.
+        coEvery { access.readSettings(any()) } returns mapOf("custom_slot" to "steps")
+        store.read(listOf(slot))
+        assertTrue(byWatch(changes()).isEmpty())
+        coEvery { access.readSettings(any()) } returns mapOf("custom_slot" to "heart_rate")
+        assertEquals("heart_rate", store.read(listOf(slot))["custom_slot"])
+        assertEquals(listOf<Any?>("heart_rate"), byWatch(changes()).map { it.fields["custom_slot"]?.value })
+    }
+
+    @Test fun aValuesReadThatStartedBeforeAWriteIsNoChangeOnTheWatchEither() {
+        WatchFacts.settingsWritten("W", mapOf("step_goal" to 8000L))
+        val since = io.github.excusemi.pulsesquared.catalog.SettingWrites.clock()
+        WatchFacts.settingsWritten("W", mapOf("step_goal" to 9000L))
+        assertTrue(WatchFacts.settingsRead("W", mapOf(goal to 7000L), mapOf(goal to 8000L), since).isEmpty())
+        // Another watch's read, and one that started after the write, count.
+        assertEquals(1, WatchFacts.settingsRead("V", mapOf(goal to 7000L), mapOf(goal to 8000L), since).size)
+        assertEquals(1, byWatch(WatchFacts.settingsRead("W", mapOf(goal to 9000L), mapOf(goal to 8000L))).size)
     }
 
     // Since the context: the read still records the value (state), but as the app's write, without a row.

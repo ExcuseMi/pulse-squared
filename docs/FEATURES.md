@@ -39,6 +39,8 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 - Tide card for the phone's place or a chosen one.
 - Pin the watch face for 1 h, 3 h, today or until unpinned.
 - Home screen widget: the watch's battery as its bars and up to four values you choose for each placed widget.
+  Beside the battery a Bluetooth sign shows whether that watch is connected, crossed out and grey when it is not (from
+  a minute without a connection on); where there is no room for both, it stands in place of the app's sign.
   Standard: last night's recovery as the watch's ring and word, last night's sleep, the latest heart rate of today
   with its time (grey after half an hour) and today's steps. Also to choose: the watch's sleep score, last night's
   heart rate variability, today's resting heart rate, the watch's strain (the cardio load's, only from workouts
@@ -47,9 +49,10 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
   names stand under the values where they fit. Fewer than four values get more room: three are one wide card above
   two. A very low or very narrow widget shows three values: the standard one leaves out the heart rate, any other
   choice of four the last. It shows what the app has stored and never reads the watch or wakes the phone; without a
-  value it shows "--". A tap on a value opens a small window over the home screen with only that value's card
-  of Today, from what the app has stored, with an arrow to its page in the app (for a night value the Sleep tab); the
-  rest of the widget opens Today, both of the watch it shows. On the home screen only, not
+  value it shows "--". A tap on a value opens a small window over the home screen with the value and what is behind it,
+  from what the app has stored: the night's values against the usual ones, its stages, today per hour, the last 7 days.
+  It scrolls when it is long; a tap on a chart shows a value there, the arrow opens the value's page in the app (for a
+  night value the Sleep tab). The rest of the widget opens Today, both of the watch it shows. On the home screen only, not
   on the lock screen.
 - App settings > Home screen widget: the placed widgets, each with a page for what its four spots show, a value or
   nothing, with an example in its own form and a way back to the standard values. From Android 12 on, holding the widget
@@ -125,7 +128,7 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Sound and vibration per event, alert patterns, text direction, quiet notifications, button tone, button vibration, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
 - Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings. Up already: the alarm stays on, before its time the phone only offers "I'm up, skip" (silent notification). At its time it stays quiet when a connected watch counted 60 or more steps in the last 20 min in two or more reads, the newest read is at most 5 min old and has 20 or more of them, and the phone does not say asleep; it asks "Are you awake?" on the watch and the phone when you only seem to be up (no answer in 2 min: it starts; without the exact alarm permission it rings at once); else it rings. "I'm up, skip" takes only the watch's smart alarm back and makes the alarm ask instead of ring (it rings when the phone says asleep); only steps after the tap count then. "Also when you're already up" always rings. After a restart the alarm also rings before the first unlock (sound and Stop); without the exact alarm permission it may come late and rings by a notification with the phone's alarm sound. An alarm that comes over 30 min late no longer rings; without that permission it still does up to 75 min late, unless you seem to be up.
-- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon with a "No Bluetooth" zone from Low down (the watch disconnects there), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
+- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon down to Low (where the watch disconnects from the phone, said under the graph), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
 - Battery use per day (watches that light can charge): tap or slide on the level graph for what a day used (the watch gives its level in steps of about 17%, so this is the average of the days that step took, with their dates) and over how many hours that was measured, heart rate sensor, workouts, buzzes, auto light and connected time; hearts mark days with the sensor Always on (days from before this was recorded are worked out from their heart rate readings, unclear ones have no mark), bolts mark days the level went up, and the picked day says from which level to which and between which two readings (the watch does not say what charged it; days from before 0.1.520 older than the kept 30 days have the mark only). Under it the averages of the last 7, 30, 90 or 365 days, also with and without Always on, and Share for the summary as a short text. The averages are rough: charging and the first step down after it (which may be part of a step) are not counted, only the full steps from there. After a charge the watch reports, or more than 14 hours without a reading, it starts over. With too few full steps (a watch topped up often, or a level that stays the same for long) there is no average. Counts only; what is not known is left out.
 - Watch temperature: its own page from the Watch tab, the watch's own sensor over 24 h, 7 and 30 days with the lowest and highest, in °C or °F; no row for a watch that never gave one.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.

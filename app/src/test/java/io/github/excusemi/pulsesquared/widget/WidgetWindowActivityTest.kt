@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -23,6 +24,8 @@ import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.history.DayRow
 import io.github.excusemi.pulsesquared.history.HistoryDb
 import io.github.excusemi.pulsesquared.history.HrSlotRow
+import io.github.excusemi.pulsesquared.history.HistoryTestData
+import io.github.excusemi.pulsesquared.history.LastReadStore
 import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.insights.InsightsDb
 import io.github.excusemi.pulsesquared.insights.InsightsSettings
@@ -51,7 +54,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The small window over the home screen: Today's card of the tapped value, of the widget's watch, from what is stored and nothing else. */
+/** The small window over the home screen: the tapped value and what is behind it, of the widget's watch, from what is stored and nothing else. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
@@ -108,13 +111,13 @@ class WidgetWindowActivityTest {
         }
     }
 
-    /** Each value's card on Today, by its tag, and what is in it. */
+    /** Each value's first card, by its tag, and what is in it. */
     private val cards = mapOf(
-        WidgetValue.RECOVERY to ("sleep-recovery" to "Good"), WidgetValue.SLEEP to ("today-night" to "7 h 32"), WidgetValue.SCORE to ("roomy-card:sleep_score" to "82"),
+        WidgetValue.RECOVERY to ("sleep-recovery" to "Good"), WidgetValue.SLEEP to ("sleep-hero" to "7 h 32"), WidgetValue.SCORE to ("roomy-card:sleep_score" to "82"),
         WidgetValue.HRV to ("sleep-hrv-trend" to "48 ms"), WidgetValue.READINESS to ("roomy-card:readiness" to "74"), WidgetValue.HEART to ("today-heart" to "71"),
         WidgetValue.RESTING to ("roomy-card:resting" to "54"), WidgetValue.STEPS to ("today-hero" to "6,420"), WidgetValue.STRAIN to ("today-cardio-card" to "42"))
 
-    @Test fun eachValueShowsTodaysCard() {
+    @Test fun eachValueShowsItsCard() {
         pair(a)
         store(a, 6420)
         io { InsightsDb.get(app).dao().putReadiness(ReadinessRow("2026-03-10", score = 74, asleepMin = 452)) }
@@ -124,6 +127,83 @@ class WidgetWindowActivityTest {
             card(expected.first).assertExists()
             rule.onNodeWithTag("widget-window-close").assertIsDisplayed()
             rule.onNodeWithTag("widget-window-open").assertIsDisplayed()
+        }
+    }
+
+    private fun month(address: String) = io {
+        MadeUpDays.store(HistoryDb.forWatch(app, WatchIds.of(address)).dao())
+        // The step goal comes with a read.
+        LastReadStore.save(app, HistoryTestData.transfer(at = MadeUpDays.now), WatchIds.of(address))
+        MadeUpDays.readiness.forEach(InsightsDb.get(app).dao()::putReadiness)
+    }
+    private fun waitForTag(tag: String) = rule.waitUntil(10_000) { rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+    /** What is behind each value, all of it from the stores: the tags of its cards and charts, and words in them. */
+    private val parts = mapOf(
+        WidgetValue.RECOVERY to (listOf("recovery-ring", "sleep-ans-scale", "sleep-night-values") to listOf("usual 45 ms", "usual 53 bpm", "usual 14.5 /min")),
+        WidgetValue.SLEEP to (listOf("sleep-span", "sleep-vs-usual", "sleep-chart") to listOf("7 h 54", "88 min", "262 min", "102 min", "22 min", "Average 52", "Average breathing", "14.2 /min")),
+        WidgetValue.SCORE to (listOf("widget-window-score-parts", "sleep-score-trend") to listOf("7 h 32", "88 min", "22 min")),
+        WidgetValue.HRV to (listOf("sleep-hrv-trend", "sleep-hrv-status") to listOf("48", "usual 45 ms")),
+        WidgetValue.READINESS to (listOf("widget-window-readiness-parts", "widget-window-readiness-trend") to listOf("Slept 7 h 32 (usual 6 h 55)", "resting HR 3 above usual", "102 min")),
+        WidgetValue.HEART to (listOf("today-heart-fine-chart") to listOf("131", "12:14", "48", "4:10", "54", "at 5:1")),
+        WidgetValue.RESTING to (listOf("today-trend-heart-chart") to listOf("54", "rest avg")),
+        WidgetValue.STEPS to (listOf("today-hero", "today-steps-chart", "today-trend-steps") to listOf("6,420", "8,000", "4.70 km", "1,840", "52 min")),
+        WidgetValue.STRAIN to (listOf("today-cardio-card", "today-trend-cardio-chart") to listOf("Productive", "1.1", "42", "38")))
+
+    @Test fun eachValueShowsWhatIsBehindIt() {
+        WidgetWindow.clock = { MadeUpDays.now }
+        pair(a)
+        month(a)
+        assertEquals(WidgetValue.entries.toSet(), parts.keys)
+        for ((value, expected) in parts) open(value) {
+            expected.first.forEach(::waitForTag)
+            expected.second.forEach { runCatching { waitFor(it) }.onFailure { e -> throw AssertionError("$value: $it", e) } }
+            // Of another value, or advice that only makes the window longer.
+            for (tag in listOf("sleep-advice", "today-trend-heart-choice", "open-hint")) assertEquals("$value $tag", 0, rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    /** Only the value itself is stored: what is missing has no card, no heading and no "--". */
+    @Test fun whatIsNotStoredIsLeftOut() {
+        pair(a)
+        io {
+            val dao = HistoryDb.forWatch(app, WatchIds.of(a)).dao()
+            dao.putDay(DayRow("2026-03-10", steps = 6420))
+            dao.putNight(NightRow("2026-03-10", score = 82, totalMin = 452))
+            InsightsDb.get(app).dao().allReadiness().forEach { InsightsDb.get(app).dao().deleteReadiness(it.date) }
+        }
+        val own = mapOf(WidgetValue.SLEEP to "7 h 32", WidgetValue.SCORE to "82", WidgetValue.STEPS to "6,420", WidgetValue.STRAIN to "--", WidgetValue.RECOVERY to "--", WidgetValue.HRV to "--",
+            WidgetValue.READINESS to "--", WidgetValue.RESTING to "--")
+        for ((value, text) in own) open(value) {
+            waitFor(text)
+            rule.waitForIdle()
+            val here = rule.onAllNodesWithTag("widget-window").fetchSemanticsNodes().size
+            assertEquals(1, here)
+            for (tag in listOf("sleep-night-values", "sleep-chart", "sleep-vs-usual", "sleep-hrv-trend", "widget-window-readiness-parts", "widget-window-readiness-trend", "today-trend-heart", "today-steps-chart"))
+                assertEquals("$value $tag", 0, rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size)
+            for (word in listOf("Deep", "Awake", "Average heart rate", "Average breathing", "Energy", "Active time")) rule.onNodeWithText(word).assertDoesNotExist()
+            if (text != "--") rule.onNodeWithText("--").assertDoesNotExist()
+        }
+    }
+
+    /** At most 85 % of the screen; the title, the arrow and the X stay while the rest scrolls; a tap in it neither closes the window nor opens the app. */
+    @Test fun aLongOneScrollsAndOpensNothing() {
+        WidgetWindow.clock = { MadeUpDays.now }
+        pair(a)
+        month(a)
+        for ((value, last) in mapOf(WidgetValue.STEPS to "today-trend-steps", WidgetValue.RECOVERY to "sleep-night-values")) open(value) { s ->
+            while (shadowOf(app as android.app.Application).nextStartedActivity != null) Unit
+            waitForTag(last)
+            val screen = rule.onNodeWithTag("widget-window-beside").fetchSemanticsNode().size.height
+            assertTrue("$value", rule.onNodeWithTag("widget-window").fetchSemanticsNode().size.height <= screen * 0.85f + 1)
+            rule.onNodeWithTag(last).performScrollTo().assertIsDisplayed()
+            rule.onNodeWithTag("widget-window-open").assertIsDisplayed()
+            rule.onNodeWithTag("widget-window-close").assertIsDisplayed()
+            rule.onNodeWithTag(last).performTouchInput { click() }
+            rule.onNodeWithTag(cards.getValue(value).first).performScrollTo().performTouchInput { click() }
+            rule.waitForIdle()
+            s.onActivity { assertFalse(it.isFinishing) }
+            assertNull("$value", shadowOf(app as android.app.Application).nextStartedActivity)
         }
     }
 

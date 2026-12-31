@@ -74,7 +74,6 @@ import io.github.excusemi.pulsesquared.ui.health.history.ChartKind
 import io.github.excusemi.pulsesquared.ui.health.history.ChartLegend
 import io.github.excusemi.pulsesquared.ui.health.history.ChartMark
 import io.github.excusemi.pulsesquared.ui.health.history.ChartPick
-import io.github.excusemi.pulsesquared.ui.health.history.ChartRangeBand
 import io.github.excusemi.pulsesquared.ui.health.history.ChartUnder
 import io.github.excusemi.pulsesquared.ui.health.history.ChartSeries
 import io.github.excusemi.pulsesquared.ui.health.history.HistoryChart
@@ -308,7 +307,7 @@ private fun SoonSwitch(ui: BatteryPageUi, onNotify: (Boolean) -> Unit) {
 /**
  * The level over time of a watch that light keeps charged: a line of each day's level over 7, 30, 90 or 365 days (on the
  * watch's own scale for the H5600 family: Low, 1 to 4, High), in the colours of the battery glyph, and why there is no
- * drain. An H5600 has a zone from Low down, "No Bluetooth", whatever its level was: there it drops off the phone.
+ * drain. An H5600's scale ends at Low, with one sentence under the graph on what happens there: it drops off the phone.
  * A tap or a drag picks a day: what the watch used and did that day, under the graph.
  */
 @Composable
@@ -340,7 +339,7 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color, n: Int, onR
         val onPick = remember(from) { { i: Int? -> if (i != null) picked = from.plusDays(i.toLong()).toString() } }
         androidx.compose.foundation.layout.BoxWithConstraints { val width = maxWidth; Column(verticalArrangement = Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.row)) {
         // The names on the value axis take their room from the days.
-        val names = if (steps) (0..BatteryScale.HIGH).map { BatteryScale.axis(res, it) } else listOf("100")
+        val names = if (steps) (BatteryScale.LOW..BatteryScale.HIGH).map { BatteryScale.axis(res, it) } else listOf("100")
         val heartsDrawn = io.github.excusemi.pulsesquared.ui.health.history.chartShowsSigns(hearts, width, n, names, zoom)
         val heartsSpoken = if (!heartsDrawn) "" else " " + androidx.compose.ui.res.pluralStringResource(R.plurals.battery_hearts_spoken, hearts.size, hearts.size)
         val risesDrawn = io.github.excusemi.pulsesquared.ui.health.history.chartShowsSigns(rises, width, n, names, zoom)
@@ -357,11 +356,8 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color, n: Int, onR
             dots = false,
             // A second line of signs takes no room from the graph.
             height = if (!steps) 180.dp else if (heartsDrawn && risesDrawn) 224.dp else 200.dp,
-            // One step under Low, without a name on the axis: the room of the zone.
-            range = if (steps) (BatteryScale.LOW - 1f) to BatteryScale.HIGH.toFloat() else 0f to 100f,
-            // Grey, not red: 1 bar is red on the line just above it.
-            rangeBand = if (steps) ChartRangeBand(BatteryScale.LOW - 1f, BatteryScale.LOW.toFloat(), muted.copy(alpha = 0.16f),
-                stringResource(R.string.battery_no_bluetooth), edge = muted, labelColor = MaterialTheme.colorScheme.onSurface) else null,
+            // Low is the bottom line: there the watch drops off the phone, as the sentence under the graph says.
+            range = if (steps) BatteryScale.LOW.toFloat() to BatteryScale.HIGH.toFloat() else 0f to 100f,
             zoom = zoom,
             time = io.github.excusemi.pulsesquared.ui.health.history.ChartTime(zone, locale, io.github.excusemi.pulsesquared.i18n.hour24()) { i ->
                 from.plusDays(i.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()

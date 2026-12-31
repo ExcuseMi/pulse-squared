@@ -57,7 +57,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, dot: Color? = null
             Spacer(Modifier.width(8.dp))
         }
         // More lines at a large font size rather than a label cut short.
-        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, modifier = Modifier.weight(1f).cardActions())
+        Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 6, modifier = Modifier.weight(1f).cardActions())
         if (action != null) Row(Modifier.cardCorner(), verticalAlignment = Alignment.CenterVertically) { action() }
     }
 }
@@ -108,11 +108,11 @@ fun LabelAction(text: String, onClick: () -> Unit, selected: Boolean = true) {
 
 /** [value] on one line, smaller only where it does not fit its place (a large font size in a narrow tile): never cut. */
 @Composable
-private fun WholeNumber(value: String, style: TextStyle, color: Color) {
+internal fun WholeNumber(value: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     var scale by remember(value, style, configuration, density) { mutableFloatStateOf(1f) }
-    Text(value, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), color = color, maxLines = 1, onTextLayout = { l ->
+    Text(value, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), color = color, maxLines = 1, modifier = modifier, onTextLayout = { l ->
         val whole = l.getLineEnd(0, visibleEnd = true) >= value.trimEnd().length && l.getLineRight(0) <= l.size.width + 1f
         // Again when one step is not enough: a font size does not grow evenly at the largest settings.
         if (!whole && scale > MIN_NUMBER_SCALE) scale *= (l.layoutInput.constraints.maxWidth / l.multiParagraph.maxIntrinsicWidth).coerceIn(0.5f, 0.95f)

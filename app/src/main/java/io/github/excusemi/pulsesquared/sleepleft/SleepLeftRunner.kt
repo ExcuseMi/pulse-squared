@@ -194,6 +194,6 @@ object SleepLeftRunner {
 /** The alarm at a crossing of sleep left, and the clock or the time zone changed: look and plan again. */
 class SleepLeftAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        SleepLeftRunner.onAlarm(context)
+        SleepLeftRunner.onAlarm(context.applicationContext)
     }
 }

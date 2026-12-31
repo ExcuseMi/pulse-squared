@@ -167,7 +167,7 @@ class BatteryPageUiTest {
         rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertExists()
         rule.onNodeWithTag(BATTERY_NO_BLUETOOTH_TAG).performScrollTo().assertTextEquals("At Low the watch disconnects from the phone: no notifications and no sync until it is charged.")
         rule.onNodeWithTag(BATTERY_LEVEL_CHART_TAG).assertContentDescriptionEquals(
-            "Battery level over time, now Low. The band at Low is marked No Bluetooth: there the watch disconnects from the phone. The level went up on 1 of these days.")
+            "Battery level over time, now Low. At Low the watch disconnects from the phone. The level went up on 1 of these days.")
         rule.onNodeWithText("so this page shows no days left", substring = true).performScrollTo().assertExists()
         rule.onNodeWithText("Once per charge, at 1 bar or lower").performScrollTo().assertExists()
         rule.onNodeWithTag(BATTERY_DRAIN_TAG).assertDoesNotExist()

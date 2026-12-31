@@ -69,5 +69,6 @@
     <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
     <string name="homewidget_placed_note_hold">Tik op een widget om te kiezen wat hij toont, of houd hem op het startscherm ingedrukt en open zijn instellingen.</string>
     <string name="widgetwindow_open">Openen in de app</string>
+    <string name="widgetwindow_readiness_per_night">Gereedheid per nacht</string>
     <string name="widgetwindow_no_watch">Er is geen horloge gekoppeld. Open de app om er een te koppelen.</string>
 </resources>

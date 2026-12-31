@@ -1,7 +1,9 @@
 package io.github.excusemi.pulsesquared.utils
 
 import android.content.Context
+import android.provider.Settings
 import android.text.format.DateFormat
+import io.github.excusemi.pulsesquared.i18n.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -33,5 +35,15 @@ object AppClock {
     }
 
     /** Whether times show in 24 hours, in the app and on the watch. */
-    fun hour24(context: Context): Boolean = hour24(_choice.value) { DateFormat.is24HourFormat(context) }
+    fun hour24(context: Context): Boolean = hour24(_choice.value) { phone24(context) }
+
+    /**
+     * The phone's own clock. Never set by the person, Android takes the usual one of the context's language, which is
+     * the app's or the phone's by turns ([AppLanguage.wrap]): asked in the phone's language then.
+     */
+    fun phone24(context: Context): Boolean = DateFormat.is24HourFormat(if (phoneSet(context)) context else AppLanguage.inPhoneLanguage(context))
+
+    /** The person set the phone's clock to 12 or 24 hours: no language is needed for it. */
+    fun phoneSet(context: Context): Boolean =
+        runCatching { Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24) }.getOrNull() != null
 }

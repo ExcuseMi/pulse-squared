@@ -1,5 +1,8 @@
 package io.github.excusemi.pulsesquared.ui.sleep
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +89,16 @@ fun stageName(stage: String): String = when (stage) {
 @Composable
 fun SleepHypnogram(h: Hypnogram, hr: NightHeartRate? = null, modifier: Modifier = Modifier, averageBpm: Int? = null) {
     Column(modifier.fillMaxWidth()) {
-        HypnogramRows(h, hr, averageBpm)
+        // The labels beside the rows have a fixed room: with a large font they stay at the normal size, and every number is said again at the large one under the chart.
+        val density = LocalDensity.current
+        if (density.fontScale <= LABEL_FONT) HypnogramRows(h, hr, averageBpm)
+        else {
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) { HypnogramRows(h, hr, averageBpm) }
+            Column(Modifier.padding(top = 8.dp).testTag("sleep-stage-numbers"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                h.rows.forEach { io.github.excusemi.pulsesquared.ui.design.StatRow(stageName(it.stage), "${it.minutes} min", stageColor(it.stage)) }
+                if (hr != null && averageBpm != null) io.github.excusemi.pulsesquared.ui.design.StatRow(stringResource(R.string.sleep_heart_average), "$averageBpm bpm", Sw.colors.heart)
+            }
+        }
         if (!h.fits) Text(stringResource(R.string.sleep_stages_differ), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     }
@@ -106,6 +118,10 @@ private fun HypnogramRows(h: Hypnogram, hr: NightHeartRate?, averageBpm: Int?, m
     val axisStyle = io.github.excusemi.pulsesquared.theme.SwType.axis.copy(color = muted)
     val colors = h.rows.associate { it.stage to stageColor(it.stage) }
     val names = h.rows.associate { it.stage to stageName(it.stage) }
+    // As wide as its longest name needs ("Herzfrequenz"), so none is cut.
+    val nameStyle = MaterialTheme.typography.labelMedium
+    val rowNames = names.values + listOfNotNull(hr?.let { stringResource(R.string.sleep_heart_rate) })
+    val labelW = with(LocalDensity.current) { maxOf(LABEL_W.dp, rowNames.maxOf { measurer.measure(it, nameStyle, maxLines = 1).size.width }.toDp() + 18.dp) }
     val summary = h.rows.joinToString(", ") { "${names.getValue(it.stage)} ${it.minutes} min ${it.percent}%" }
     val description = stringResource(R.string.sleep_stages_description, summary) +
         (hr?.let { ", " + stringResource(R.string.sleep_heart_range, it.low.bpm, it.high.bpm) } ?: "")
@@ -125,7 +141,7 @@ private fun HypnogramRows(h: Hypnogram, hr: NightHeartRate?, averageBpm: Int?, m
     }
     Column(modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().semantics { contentDescription = description; momentText?.let { stateDescription = it } }) {
-        Column(Modifier.width(LABEL_W.dp).padding(top = TIP_H.dp)) {
+        Column(Modifier.width(labelW).padding(top = TIP_H.dp)) {
             h.rows.forEach { r ->
                 Column(Modifier.height(ROW_H.dp), verticalArrangement = Arrangement.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,6 +294,8 @@ private fun HypnogramRows(h: Hypnogram, hr: NightHeartRate?, averageBpm: Int?, m
 private fun clock(t: java.time.LocalDateTime, hour24: Boolean) = io.github.excusemi.pulsesquared.i18n.ClockText.time(t.hour, t.minute, hour24)
 
 private const val LABEL_W = 96
+/** Above this font scale the labels no longer fit their room beside the rows. */
+private const val LABEL_FONT = 1.15f
 private const val ROW_H = 34
 private const val AXIS_H = 18
 /** The band above the rows where the picked moment's label is drawn. */

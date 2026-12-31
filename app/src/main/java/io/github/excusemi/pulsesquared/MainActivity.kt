@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         get() = applicationContext as GShockApplication
     private lateinit var bluetoothHelper: BluetoothHelper
 
-    // Before Android 13 the app's own language choice is applied here (AppLanguage); newer phones do it themselves.
+    // The app's own language choice (AppLanguage).
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(io.github.excusemi.pulsesquared.i18n.AppLanguage.wrap(newBase))
     }

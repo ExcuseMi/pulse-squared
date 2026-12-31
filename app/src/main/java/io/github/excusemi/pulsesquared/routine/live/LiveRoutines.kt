@@ -462,6 +462,6 @@ object RoutineAlarm {
 /** The routines' alarm, and the clock or the time zone changed: plan again and fire what is due. */
 class RoutineAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        LiveRoutines.onBroadcast(context, clock = intent.action != RoutineAlarm.ACTION)
+        LiveRoutines.onBroadcast(context.applicationContext, clock = intent.action != RoutineAlarm.ACTION)
     }
 }

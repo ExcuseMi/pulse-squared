@@ -89,6 +89,9 @@ enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge:
     /** Beside the sign and the battery: in line with what is in the cards; in the list clear of the round corners. */
     val besideTop: Float get() = if (list) maxOf(8f, edge) else edge + pad
 
+    /** Too narrow for the app's sign beside the Bluetooth sign and the battery. */
+    val oneSign: Boolean get() = width < NARROW_NAMES.width
+
     /** The room for the watch's name: between the sign and the battery, in the list on a line of its own, from the icons on. */
     val nameRoom: Float get() = if (list) width - edge - LIST_END else width - 2 * besideTop - BESIDE_NAME
 
@@ -97,8 +100,12 @@ enum class WidgetSize(val width: Int, val height: Int, val lines: Int, val edge:
         const val TOP = 16f
         /** The same in the list with the watch's name under them. */
         const val TOP_SMALL = 11f
-        /** What the sign and the battery take of the name's line, with the gaps, as in widget_body. */
-        const val BESIDE_NAME = 46f
+        /** What the sign and the battery take of the name's line, with the gaps. */
+        const val BESIDE_SIGN = 20f
+        const val BESIDE_BATTERY = 26f
+        const val BESIDE_NAME = BESIDE_SIGN + BESIDE_BATTERY
+        /** What the Bluetooth sign takes of it, as in widget_body. */
+        const val LINK = 12f
         /** Right of a value in the list. */
         const val LIST_END = 4f
 
@@ -137,7 +144,8 @@ class WidgetGrid(val size: WidgetSize, val count: Int) {
 
     /** The room for a value beside [inARow] in its line: its width, and the height of its row or of what is in its card. */
     fun roomWidth(inARow: Int): Float =
-        if (size.list) size.width - size.edge - icon - size.gap - WidgetSize.LIST_END
+        // The least width there is leaves nothing for the rounding of the distances to pixels: a number would break.
+        if (size.list) size.width - size.edge - icon - size.gap - WidgetSize.LIST_END - if (size == WidgetSize.NARROWEST) 1f else 0f
         else (size.width - 2 * size.edge - (inARow - 1) * size.gap) / inARow - 2 * size.pad
     val roomHeight: Float get() {
         val left = size.height - size.edge - WidgetSize.TOP - size.underTop - size.edge
@@ -183,13 +191,37 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
         val cells = HomeWidgetValues.fitting(content.shown, size.most).map(::cell)
         val grid = WidgetGrid(size, cells.size)
         tint(R.id.widget_background) { it.surface }
-        val watch = content.name?.let { watchName(size, it) }
-        val nameLine = size.list && watch != null
+        val name = content.name
+        val nameLine = size.list && name != null
+        val linked = content.link != null
+        val small = size == WidgetSize.NARROWEST
+        val full = name?.let { watchName(size.nameRoom, size, it) }
+        var watch = full
+        var signGoes = linked && size.oneSign
+        // Beside the name the app's sign gives way where the name would be smaller or cut off for the Bluetooth sign.
+        if (linked && !size.list && name != null && full != null) {
+            val room = size.nameRoom - WidgetSize.LINK
+            val less = watchName(room, size, name)
+            signGoes = less.dp < full.dp || less.narrow != full.narrow || share(name, REGULAR, less.narrow) * less.dp > room
+            watch = if (signGoes) watchName(room + WidgetSize.BESIDE_SIGN, size, name) else less
+        }
         tint(R.id.widget_mark) { it.accent }
         tint(R.id.widget_mark_small) { it.accent }
-        show(R.id.widget_mark, !nameLine)
+        // A sign that gives way keeps its height: nothing under it moves.
+        setViewVisibility(R.id.widget_mark, if (nameLine) View.GONE else if (signGoes) View.INVISIBLE else View.VISIBLE)
         // The narrowest has no room for a sign beside the battery.
-        show(R.id.widget_mark_small, nameLine && size != WidgetSize.NARROWEST)
+        show(R.id.widget_mark_small, nameLine && !signGoes && size != WidgetSize.NARROWEST)
+        show(R.id.widget_link, linked && !small)
+        show(R.id.widget_link_small, linked && small)
+        // There the battery is drawn smaller, so that the crossed out sign can still be read beside it.
+        val less = if (linked && small) 1f else 0f
+        pad(R.id.widget_battery, 4 * less, less, 0f, less)
+        content.link?.let { on ->
+            val id = if (small) R.id.widget_link_small else R.id.widget_link
+            setImageViewResource(id, if (on) R.drawable.ic_widget_link else R.drawable.ic_widget_link_off)
+            tint(id) { if (on) it.accent else it.muted }
+        }
+        pad(R.id.widget_watch, if (signGoes) 0f else WidgetSize.BESIDE_SIGN, 0f, WidgetSize.BESIDE_BATTERY + if (linked) WidgetSize.LINK else 0f, 0f)
         show(R.id.widget_watch, watch != null && !nameLine)
         show(R.id.widget_watch_line, nameLine)
         watch?.let { text(if (nameLine) R.id.widget_watch_line else R.id.widget_watch, content.name.orEmpty(), it, REGULAR) { p -> p.muted } }
@@ -204,9 +236,10 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
         pad(R.id.widget_content, size.edge - half, size.edge, if (size.list) WidgetSize.LIST_END else size.edge - half,
             size.edge - half - if (nameLine) NAME_LINE_TAKES else 0f)
         val beside = size.besideTop - size.edge + half
-        pad(R.id.widget_top, beside, 0f, if (size.list) size.besideTop - WidgetSize.LIST_END else beside, if (nameLine) 0f else size.underTop - half)
+        // The small Bluetooth sign stands in the room beside it, both in the middle: clear of the round corners.
+        pad(R.id.widget_top, if (linked && small) 0f else beside, 0f, if (size.list) size.besideTop - WidgetSize.LIST_END - 2 * less else beside, if (nameLine) 0f else size.underTop - half)
         // The name's line comes off the rows. Only a recovery word on two lines stands that high; the numbers keep their size.
-        val rowHeight = grid.roomHeight - if (nameLine) (WidgetSize.TOP_SMALL + watch.dp * lineHeight - WidgetSize.TOP - size.underTop - NAME_LINE_TAKES) / cells.size else 0f
+        val rowHeight = grid.roomHeight - if (nameLine) (WidgetSize.TOP_SMALL + (watch?.dp ?: 0f) * lineHeight - WidgetSize.TOP - size.underTop - NAME_LINE_TAKES) / cells.size else 0f
 
         val places = if (size.list) mapOf(R.id.widget_list to cells)
         else mapOf(R.id.widget_line1 to cells.take(grid.lines[0]), R.id.widget_line2 to cells.drop(grid.lines[0])).filterValues { it.isNotEmpty() }
@@ -288,9 +321,9 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     }
 
     /** The size of the watch's name: as large as its line allows, never too small to read; what does not fit then goes from its middle. */
-    private fun watchName(size: WidgetSize, name: String): Type {
+    private fun watchName(room: Float, size: WidgetSize, name: String): Type {
         val most = if (size.list) NAME_MIN_DP else minOf(NAME_SP * res.configuration.fontScale, WATCH_MOST_DP)
-        return fit(listOf(name), size.nameRoom, REGULAR, most, NAME_MIN_DP).let { Type(maxOf(it.dp, NAME_LEAST_DP), it.narrow) }
+        return fit(listOf(name), room, REGULAR, most, NAME_MIN_DP).let { Type(maxOf(it.dp, NAME_LEAST_DP), it.narrow) }
     }
 
     /** The longest name of [cell] that stands in [room] at the size of [names], which the last one always does. */
@@ -409,11 +442,12 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     /** The cards on [SwPalette.surface]: as far from it as Today's cards are from the screen behind them. */
     private val SwPalette.card: Color get() = if (this == SwTokens.Dark) DARK_CARD else bg
 
-    /** What is on top, for a screen reader: the app, the watch where there are more, its battery. */
+    /** What is on top, for a screen reader: the app, the watch where there are more, its battery, whether it is connected. */
     fun spoken(): String = listOfNotNull(
         res.getString(R.string.app_name),
         content.name,
         res.getString(R.string.battery_watch_line, content.battery?.let { BatteryScale.text(res, it.percent, it.steps) } ?: res.getString(R.string.recent_why_no_value_given)),
+        content.link?.let { res.getString(if (it) R.string.device_connected else R.string.device_not_connected) },
     ).joinToString(". ")
 
     /** A value for a screen reader, with its full name. */

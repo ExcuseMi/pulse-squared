@@ -29,6 +29,9 @@ import io.github.excusemi.pulsesquared.utils.LocalDataStorage
  * It holds a partial wake lock while it runs: the positions and the distances every 3 s go on with the screen off.
  */
 class PhoneDistanceService : Service() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
+
     private var manager: LocationManager? = null
     private val listener = LocationListener { loc -> onLocation(loc) }
     private val handler = android.os.Handler(Looper.getMainLooper())

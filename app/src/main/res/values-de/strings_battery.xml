@@ -103,9 +103,8 @@
  <string name="battery_step_charging">Lädt</string>
  <string name="battery_soon_sub_level">Einmal pro Ladevorgang, bei 1 Balken oder weniger</string>
  <!-- The Battery page of an H5600: the zone from Low down, where the watch drops off Bluetooth. -->
- <string name="battery_no_bluetooth">Kein Bluetooth</string>
  <string name="battery_no_bluetooth_note">Bei „Niedrig“ trennt die Uhr die Verbindung zum Telefon: keine Benachrichtigungen und keine Synchronisierung, bis sie geladen ist.</string>
- <string name="battery_level_chart_spoken">Ladestand im Zeitverlauf, jetzt %1$s. Der Bereich bei „Niedrig“ heißt „Kein Bluetooth“: Dort trennt die Uhr die Verbindung zum Telefon.</string>
+ <string name="battery_level_chart_spoken">Ladestand im Zeitverlauf, jetzt %1$s. Bei „Niedrig“ trennt die Uhr die Verbindung zum Telefon.</string>
  <!-- The Battery page of a watch that light keeps charged: a day picked on the graph, and the averages of the range with their text to share. -->
  <string name="battery_day_hint">Tippe oder wische auf dem Diagramm, um einen Tag zu sehen</string>
  <string name="battery_day_used">%1$s verbraucht</string>

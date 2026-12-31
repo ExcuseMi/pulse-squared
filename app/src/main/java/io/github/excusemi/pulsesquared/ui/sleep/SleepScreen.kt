@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
@@ -224,11 +225,16 @@ internal fun LastNightNotIn(onWatch: Boolean) {
 }
 
 /** A night picked in the history: [backToLast] names the way back "last night" (else "newest night"), [onBack] goes there. */
-private class Picked(val backToLast: Boolean, val onBack: () -> Unit)
+internal class Picked(val backToLast: Boolean, val onBack: () -> Unit)
 
+/**
+ * A night: its hours, score and span on the hero card, its stages and heart rate on the card below (none without either).
+ * [recoveryBelow]: a [RecoveryCard] of the night follows, which has the averages that have a usual value; else they are here.
+ */
 @Composable
-private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow) -> List<HrSlotRow>, picked: Picked? = null, sent: suspend (NightRow) -> Boolean = { false },
-    vsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null, outOfBed: io.github.excusemi.pulsesquared.wakeup.OutOfBedDay? = null) {
+internal fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow) -> List<HrSlotRow>, picked: Picked? = null, sent: suspend (NightRow) -> Boolean = { false },
+    vsUsual: io.github.excusemi.pulsesquared.history.SleepVsUsual? = null, outOfBed: io.github.excusemi.pulsesquared.wakeup.OutOfBedDay? = null,
+    recoveryBelow: Boolean = true) {
     // The page's one big number: the time asleep on the hero card, the score beside it; the night's chart on the card below.
     io.github.excusemi.pulsesquared.ui.design.SwHeroCard(Modifier.testTag("sleep-hero")) { inks ->
         if (picked != null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,16 +243,18 @@ private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow
                 modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = picked.onBack).padding(horizontal = 8.dp, vertical = 4.dp))
         }
         else io.github.excusemi.pulsesquared.ui.design.HeroLabel(if (isLast) stringResource(R.string.sleep_last_night) else dayName(n), androidx.compose.material.icons.Icons.Filled.Bedtime, inks)
-        Row(verticalAlignment = Alignment.Bottom) {
+        // The score goes under the hours where both do not fit (a large font), so neither is cut.
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.Bottom) {
             // The watch's own time asleep, named: the night's span below is longer by the time awake in it.
-            Column(Modifier.weight(1f)) {
-                Text(TodayModel.hours(n.totalMin, recentWords()), style = SwType.hero, color = inks.number, modifier = Modifier.testTag("sleep-hero-hours"))
+            Column(Modifier.padding(end = 12.dp)) {
+                io.github.excusemi.pulsesquared.ui.design.WholeNumber(TodayModel.hours(n.totalMin, recentWords()), SwType.hero, inks.number, modifier = Modifier.testTag("sleep-hero-hours"))
                 Text(stringResource(R.string.sleep_asleep_label), style = MaterialTheme.typography.labelMedium, color = inks.text, modifier = Modifier.padding(top = 4.dp))
             }
             // The score with its scale; a tap says what it means.
             n.score?.let {
                 var explain by remember { mutableStateOf(false) }
-                Column(Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = stringResource(R.string.sleep_score_what_title)) { explain = true }.testTag("sleep-score"), horizontalAlignment = Alignment.End) {
+                Column(Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = stringResource(R.string.sleep_score_what_title)) { explain = true }.testTag("sleep-score"),
+                    horizontalAlignment = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) Alignment.Start else Alignment.End) {
                     Text("$it", style = SwType.big, color = inks.text)
                     Text(stringResource(R.string.sleep_score_label), style = MaterialTheme.typography.labelMedium, color = inks.text, modifier = Modifier.padding(top = 4.dp))
                 }
@@ -260,23 +268,25 @@ private fun NightCard(n: NightRow, isLast: Boolean, heartRate: suspend (NightRow
         if (n.fellAsleep != null) Text(nightSpan(n.fellAsleep, n.wokeUp, n.inBedMinutes()), style = SwType.value, color = inks.text,
             modifier = Modifier.testTag("sleep-span"))
     }
-    SwCard {
+    val hypno = HypnogramModel.of(n)
+    val totals = listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeAllMin()).filter { it.second != null }
+    val inHc by androidx.compose.runtime.produceState(false, n) { value = sent(n) }
+    // The watch's one value for the night of each: an average. With its usual value the recovery card under this one shows it: not twice.
+    val recovery = if (recoveryBelow) RecoveryModel.of(n) else null
+    val heart = n.hr.takeIf { recovery?.heartUsual == null }
+    val breathing = n.breathing.takeIf { recovery?.breathingUsual == null }
+    // Never an empty card under a night without its stages: only for what it really shows.
+    if (hypno != null || totals.isNotEmpty() || heart != null || breathing != null || outOfBed != null || inHc) SwCard(Modifier.testTag("sleep-night-parts")) {
         // That morning's alarm: when you were out of bed.
         outOfBed?.let { OutOfBedLine(it) }
-        val hypno = HypnogramModel.of(n)
         val slots by androidx.compose.runtime.produceState(emptyList<HrSlotRow>(), n) { value = heartRate(n) }
         val hr = hypno?.let { remember(hypno, slots) { NightHeartRateModel.of(hypno.start, hypno.endMin, slots, hypno.startAt) } }
         if (hypno != null) SleepHypnogram(hypno, hr, averageBpm = n.hr)
-        else listOf("deep" to n.deepMin, "light" to n.lightMin, "rem" to n.remMin, "awake" to n.awakeAllMin()).forEach { (st, m) ->
-            m?.let { StatRow(stageName(st), "$it min", stageColor(st)) }
-        }
-        // The watch's one value for the night of each: an average. The heart rate's sits in the chart's label when the chart draws the line.
-        // With its usual value the recovery card under this one shows it: not twice.
-        val recovery = RecoveryModel.of(n)
-        if (hr == null && recovery?.heartUsual == null) n.hr?.let { StatRow(stringResource(R.string.sleep_heart_average), "$it bpm", Sw.colors.heart) }
-        if (recovery?.breathingUsual == null) n.breathing?.let { StatRow(stringResource(R.string.sleep_breathing_average), "%.1f /min".format(LocalConfiguration.current.locales[0], it)) }
+        else totals.forEach { (st, m) -> StatRow(stageName(st), "$m min", stageColor(st)) }
+        // The heart rate's average sits in the chart's label when the chart draws the line.
+        if (hr == null) heart?.let { StatRow(stringResource(R.string.sleep_heart_average), "$it bpm", Sw.colors.heart) }
+        breathing?.let { StatRow(stringResource(R.string.sleep_breathing_average), "%.1f /min".format(LocalConfiguration.current.locales[0], it)) }
         // The night's recovery (status, nervous system, usual values, tips) is the card under this one.
-        val inHc by androidx.compose.runtime.produceState(false, n) { value = sent(n) }
         io.github.excusemi.pulsesquared.ui.healthconnect.SentNote(inHc)
     }
 }

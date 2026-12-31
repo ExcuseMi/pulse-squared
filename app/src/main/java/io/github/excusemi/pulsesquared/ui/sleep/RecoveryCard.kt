@@ -48,7 +48,9 @@ import io.github.excusemi.pulsesquared.ui.design.SwCard
 @Composable
 fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = ReadinessLoad.Done(null),
     /** Today's form: the verdict, the nervous system and the heart rate variability; a tap opens the night. */
-    onOpen: (() -> Unit)? = null) {
+    onOpen: (() -> Unit)? = null,
+    /** The day's three tips under the values. */
+    tips: Boolean = true) {
     val r = RecoveryModel.of(n)
     val ready = (readiness as? ReadinessLoad.Done)?.result?.takeIf { it !is ReadinessResult.NoNight }
     val verdict = VerdictModel.of(r, ready)
@@ -117,7 +119,7 @@ fun RecoveryCard(n: NightRow, isLast: Boolean, readiness: ReadinessLoad = Readin
         )
         if (r.heart != null) Compare(stringResource(R.string.recovery_heart), "${r.heart} bpm", usual(r.heartUsual, "bpm"), usual = true)
         if (!beside) sleep()
-        if (r.hasTips) {
+        if (tips && r.hasTips) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             // The tips, after the night's values.
             SectionLabel(stringResource(if (isLast) R.string.recovery_advice_today else R.string.recovery_advice_that_day), Modifier.testTag("sleep-advice"))
@@ -136,7 +138,7 @@ private const val LARGE_FONT = 1.3f
  * one ("usual 38 ms") or a feedback word. [narrow]: beside the ring, the label over the value and the word.
  */
 @Composable
-private fun Compare(label: String, value: String?, under: String?, usual: Boolean = false, narrow: Boolean = false) {
+internal fun Compare(label: String, value: String?, under: String?, usual: Boolean = false, narrow: Boolean = false) {
     if (narrow) Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {

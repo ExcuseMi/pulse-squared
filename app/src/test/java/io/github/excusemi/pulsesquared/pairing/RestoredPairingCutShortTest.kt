@@ -19,8 +19,12 @@ import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.RestoredWatches
 import io.github.excusemi.pulsesquared.watch.WatchIdentity
 import io.github.excusemi.pulsesquared.watch.WatchIds
+import androidx.lifecycle.viewModelScope
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.avmedia.gshockapi.IGShockAPI
 import org.junit.After
@@ -64,7 +68,15 @@ class RestoredPairingCutShortTest {
         WatchIds.identity = identity
     }
 
+    /** What the pages, hubs and coordinators of this test run in. */
+    private val scopes = mutableListOf<CoroutineScope>()
+    private fun coordinator() = CompanionDeviceCoordinator(context, repository).also { scopes += it.coordinatorScope }
+
     @After fun tearDown() {
+        // Their work ends first: a page still reading its cards stores the name of a watch's history file, after the
+        // store was cleared, and the next test (of any class) finds a removed watch.
+        scopes.forEach { it.cancel() }
+        until("the work of the test ended") { scopes.all { it.coroutineContext.job.isCompleted } }
         clear()
         WatchIds.identity = null
     }
@@ -91,15 +103,17 @@ class RestoredPairingCutShortTest {
     /** A new process: the watch may connect before any page is open. */
     private fun startWithoutPage(): PluginHub {
         val hub = PluginHub(context, repository, mockk(relaxed = true), mockk(relaxed = true), quietSettingsAccess(), SessionManager(repository))
+        scopes += hub.scope
         hub.holdUndecided()
-        runBlocking { CompanionDeviceCoordinator(context, repository).init() }
+        runBlocking { coordinator().init() }
         hub.onSessionReady(new, gbx, ConnectionCause.WATCH)
         hub.settle(new, gbx)
         return hub
     }
 
     private fun openPage(hub: PluginHub) = DevicesViewModel(repository, SessionManager(repository), context, hub).also {
-        it.companionDeviceCoordinator = CompanionDeviceCoordinator(context, repository)
+        scopes += it.viewModelScope
+        it.companionDeviceCoordinator = coordinator()
     }
 
     private fun until(what: String, check: () -> Boolean) {

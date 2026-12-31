@@ -12,6 +12,9 @@ import timber.log.Timber
  * a started foreground service with the connection notification. With presence the companion device service holds it.
  */
 class LinkForegroundService : Service() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

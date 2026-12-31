@@ -99,9 +99,8 @@
     <string name="battery_step_charging">Laadt op</string>
     <string name="battery_soon_sub_level">Eén keer per lading, bij 1 streepje of lager</string>
     <!-- The Battery page of an H5600: the zone from Low down, where the watch drops off Bluetooth. -->
-    <string name="battery_no_bluetooth">Geen Bluetooth</string>
     <string name="battery_no_bluetooth_note">Bij Laag verbreekt het horloge de verbinding met de telefoon: geen meldingen en geen synchronisatie tot het is opgeladen.</string>
-    <string name="battery_level_chart_spoken">Batterijniveau in de tijd, nu %1$s. De band bij Laag heet Geen Bluetooth: daar verbreekt het horloge de verbinding met de telefoon.</string>
+    <string name="battery_level_chart_spoken">Batterijniveau in de tijd, nu %1$s. Bij Laag verbreekt het horloge de verbinding met de telefoon.</string>
     <!-- The Battery page of a watch that light keeps charged: a day picked on the graph, and the averages of the range with their text to share. -->
     <string name="battery_day_hint">Tik of veeg op de grafiek om een dag te zien</string>
     <string name="battery_day_used">%1$s verbruikt</string>

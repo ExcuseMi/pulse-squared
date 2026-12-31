@@ -28,6 +28,9 @@ import timber.log.Timber
  * the full alarm takes over (its proof, snoozes and record).
  */
 class LockedWakeUpService : Service() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
+
     private var audio: WakeUpAudio? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var ringing: Job? = null

@@ -65,6 +65,8 @@ data class RoutedNotification(
 
 @AndroidEntryPoint
 class NotificationMonitorService : NotificationListenerService() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
 
     @Inject
     lateinit var sessionManager: SessionManager

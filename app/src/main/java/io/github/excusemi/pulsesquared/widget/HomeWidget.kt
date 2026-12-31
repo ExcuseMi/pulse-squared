@@ -20,12 +20,15 @@ import io.github.excusemi.pulsesquared.insights.InsightsDb
 import io.github.excusemi.pulsesquared.insights.InsightsSettings
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.services.LinkForegroundService
+import io.github.excusemi.pulsesquared.session.LinkKeeper
 import io.github.excusemi.pulsesquared.session.OpenedWatch
 import io.github.excusemi.pulsesquared.theme.AppTheme
 import io.github.excusemi.pulsesquared.ui.today.TodayModel
 import io.github.excusemi.pulsesquared.ui.today.TodayOpen
 import io.github.excusemi.pulsesquared.utils.AppClock
 import io.github.excusemi.pulsesquared.watch.CurrentWatch
+import io.github.excusemi.pulsesquared.watch.PerWatch
 import io.github.excusemi.pulsesquared.watch.WatchIds
 import io.github.excusemi.pulsesquared.watch.WatchModelAndroid
 import io.github.excusemi.pulsesquared.watch.WatchNames
@@ -35,8 +38,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -45,7 +52,7 @@ import timber.log.Timber
 
 /**
  * The home screen widget: the battery of the shown watch ([HomeWidgetWatch]) and the values the person chose for each placed one
- * ([HomeWidgetValues]), all from what the app has stored. It reads nothing from the watch and has no timer: the app calls [poke] when something it shows may
+ * ([HomeWidgetValues]), all from what the app has stored, and whether that watch is connected ([WidgetLink]). It reads nothing from the watch and has no timer: the app calls [poke] when something it shows may
  * have changed, and one is drawn again only when its picture differs. Not placed: [poke] ends at asking Android for the
  * placed ones.
  */
@@ -54,6 +61,8 @@ object HomeWidget {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private var listener: Job? = null
+
+    internal val link = WidgetLink(android.os.SystemClock::elapsedRealtime)
 
     /** What one on the home screen shows, as far as this process drew it. [watch]: the chosen one's id, which its taps open. */
     private data class Drawn(val content: WidgetContent, val look: WidgetLook, val language: String, val hour24: Boolean, val watch: String?)
@@ -70,18 +79,58 @@ object HomeWidget {
         listener?.cancel()
         listener = scope.launch {
             refresh(app)
+            launch { followLinks(app) }
             merge(OpenedWatch.address.drop(1), WatchBattery.byWatch.drop(1), AppTheme.choice.drop(1), InsightsSettings.changes.drop(1),
                 WatchModelAndroid.changes.drop(1)).collect { refresh(app) }
         }
     }
 
-    /** For a test that draws at its own time: the app's following, at the phone's time, has ended when this returns. */
+    /** A test ends the wait at once. */
+    @Volatile internal var pause: suspend (Long) -> Unit = { delay(it) }
+
+    /**
+     * A link shows at once; one that went after a while without ([WidgetLink]). Android ends the companion service
+     * seconds after a drop, and the app may live on or not: the wait goes on, with [afterDrop] for an app that ended.
+     */
+    private suspend fun followLinks(app: Context) {
+        combine(PerWatch.liveFlow, PerWatch.visitingFlow) { live, visiting -> live + visiting }.distinctUntilChanged().collectLatest { up ->
+            if (link.follow(up, held = LinkKeeper.companionBound || LinkForegroundService.running)) refresh(app)
+            afterDrop(app, link.until()?.takeIf { placed(app).isNotEmpty() })
+            while (true) {
+                pause(link.wait() ?: break)
+                refresh(app)
+            }
+        }
+    }
+
+    /** The time of the alarm set by [afterDrop]; null: none set by this process. */
+    private var dropAlarm: Long? = null
+
+    /**
+     * Draws again after [at] (ms of the phone's time since its start; null: not) also when the app ended meanwhile: a new
+     * process knows of no link. Not waking the phone, and up to [WINDOW_MS] later: the app itself draws at [at] when it lives.
+     */
+    private fun afterDrop(app: Context, at: Long?) {
+        if (at == dropAlarm) return
+        dropAlarm = at
+        val alarms = app.getSystemService(AlarmManager::class.java) ?: return
+        val intent = alarm(app, HomeWidgetProvider.LINK_OVER)
+        if (at == null) alarms.cancel(intent) else alarms.setWindow(AlarmManager.ELAPSED_REALTIME, at, WINDOW_MS, intent)
+    }
+
+    private fun alarm(app: Context, action: String): PendingIntent = PendingIntent.getBroadcast(app, 0,
+        Intent(app, HomeWidgetProvider::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** For a test that draws at its own time: the app's following, at the phone's time, has ended when this returns, and no link is known, as in a new process. */
     @androidx.annotation.VisibleForTesting
     internal suspend fun stopFollowing() {
-        val job = listener ?: return
-        listener = null
-        job.cancel()
-        job.join()
+        listener?.let { job ->
+            listener = null
+            job.cancel()
+            job.join()
+        }
+        link.forget()
+        dropAlarm = null
     }
 
     /** Something the widget shows may have changed. */
@@ -150,7 +199,8 @@ object HomeWidget {
     private fun content(app: Context, paired: List<WatchNames.Paired>, shown: List<WidgetValue>, now: LocalDateTime): Pair<WidgetContent, LocalDateTime?> {
         val watch = watch(app, null, paired)
         val (values, oldAt) = read(app, watch, shown, now)
-        return values.copy(name = paired.takeIf { it.size > 1 }?.firstOrNull { it.id == watch }?.name) to oldAt
+        val shows = paired.firstOrNull { it.id == watch }
+        return values.copy(name = shows?.name?.takeIf { paired.size > 1 }, link = shows?.let { link.connected(it.address) }) to oldAt
     }
 
     /** One on the home screen, [width] by [height] dp with the phone upright. */
@@ -212,8 +262,7 @@ object HomeWidget {
      */
     private fun nextDay(app: Context, at: LocalDateTime?) {
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
-        val intent = PendingIntent.getBroadcast(app, 0, Intent(app, HomeWidgetProvider::class.java).setAction(HomeWidgetProvider.DAY_OVER),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val intent = alarm(app, HomeWidgetProvider.DAY_OVER)
         if (at == null) alarms.cancel(intent)
         else alarms.setWindow(AlarmManager.RTC, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), WINDOW_MS, intent)
     }
@@ -225,6 +274,7 @@ object HomeWidget {
             if (placed(app).isNotEmpty()) return@launch
             drawn = emptyMap()
             nextDay(app, null)
+            afterDrop(app, null)
             AppLog.log(LogSource.App, "Home screen widget: none placed any more")
         }
     }
@@ -261,7 +311,7 @@ enum class WidgetForm(val title: Int) {
 /** Android's side of [HomeWidget]. Launchers keep this class name with each placed widget: never rename it. */
 open class HomeWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == DAY_OVER) answer(context, force = false) else super.onReceive(context, intent)
+        if (intent.action == DAY_OVER || intent.action == LINK_OVER) answer(context, force = false) else super.onReceive(context, intent)
     }
 
     /** Placed, the phone restarted, the app updated. */
@@ -298,6 +348,8 @@ open class HomeWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val DAY_OVER = "io.github.excusemi.pulsesquared.widget.DAY_OVER"
+        /** The minute after a link went is over. */
+        const val LINK_OVER = "io.github.excusemi.pulsesquared.widget.LINK_OVER"
     }
 }
 

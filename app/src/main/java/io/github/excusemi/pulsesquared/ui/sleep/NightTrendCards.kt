@@ -47,7 +47,7 @@ fun NightValuesTrendCard(nights: List<NightRow>, today: LocalDate, days: Int, in
         shown, emptyList(), nights, today, days, TrendCardIds.NIGHT_VALUES, onOpen?.let { { it(shown) } },
         header = if (have.size < 2) null else {
             {
-                Row(Modifier.fillMaxWidth().testTag("${TrendCardIds.NIGHT_VALUES}-choice"), horizontalArrangement = Arrangement.End) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().testTag("${TrendCardIds.NIGHT_VALUES}-choice"), horizontalArrangement = Arrangement.End) {
                     have.forEach { m -> LabelAction(stringResource(choiceName(m)), { chosen = m }, selected = m == shown) }
                 }
             }

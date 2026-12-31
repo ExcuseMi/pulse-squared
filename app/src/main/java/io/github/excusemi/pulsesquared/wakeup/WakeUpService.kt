@@ -46,6 +46,9 @@ internal fun inUseAtStart(event: WakeEvent?, firstStart: Boolean, state: WakeSta
     event == WakeEvent.Tick || (firstStart && state is WakeState.AwakeCheck && state.asked == null && event == null)
 
 class WakeUpService : Service() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var controller: WakeUpController
     private lateinit var audio: WakeUpAudio

@@ -29,7 +29,9 @@ object WatchBuzzText {
     const val TITLE_BYTES = 40
 
     /** The title and text for [kind]; [time] is the alarm's time ([time]: "11:00"). */
-    fun of(context: Context, kind: Kind, time: String): Pair<String, String> = when (kind) {
+    fun of(context: Context, kind: Kind, time: String): Pair<String, String> = inLanguage(io.github.excusemi.pulsesquared.i18n.AppLanguage.wrap(context), kind, time)
+
+    private fun inLanguage(context: Context, kind: Kind, time: String): Pair<String, String> = when (kind) {
         Kind.ALARM -> alarmTitle(context, time) to context.getString(R.string.wakeup_watch_text_alarm)
         Kind.ASK -> context.getString(R.string.wakeup_watch_title_ask) to context.getString(R.string.wakeup_watch_text_ask)
         Kind.ASK_UP -> context.getString(R.string.wakeup_watch_title_ask) to context.getString(R.string.wakeup_watch_text_ask_up)

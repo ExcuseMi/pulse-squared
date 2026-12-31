@@ -4,6 +4,8 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import io.github.excusemi.pulsesquared.utils.HhMm
 import java.time.LocalTime
@@ -46,5 +48,10 @@ object ClockText {
 fun hour24(): Boolean {
     val choice by io.github.excusemi.pulsesquared.utils.AppClock.choice.collectAsState()
     val context = LocalContext.current
-    return io.github.excusemi.pulsesquared.utils.AppClock.hour24(choice) { DateFormat.is24HourFormat(context) }
+    val clock = io.github.excusemi.pulsesquared.utils.AppClock
+    // The phone's language is a call to the system, and each row of a list asks here: only where it says the clock
+    // ([AppClock.phone24]), and once.
+    val phone = if (choice != io.github.excusemi.pulsesquared.utils.AppClock.Choice.AUTO || clock.phoneSet(context)) context
+        else remember(context, LocalConfiguration.current) { AppLanguage.inPhoneLanguage(context) }
+    return clock.hour24(choice) { DateFormat.is24HourFormat(phone) }
 }

@@ -23,9 +23,11 @@ object ConnectionNotification {
     const val IMPORTANCE = NotificationManager.IMPORTANCE_MIN
     const val ID = 1983
 
-    fun text(context: Context, watchName: String?, connected: Boolean): String =
-        if (!connected) context.getString(R.string.conn_notif_waiting)
-        else context.getString(R.string.conn_notif_connected, watchName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.conn_notif_watch))
+    fun text(context: Context, watchName: String?, connected: Boolean): String {
+        val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(context)
+        return if (!connected) res.getString(R.string.conn_notif_waiting)
+        else res.getString(R.string.conn_notif_connected, watchName?.takeIf { it.isNotBlank() } ?: res.getString(R.string.conn_notif_watch))
+    }
 
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return

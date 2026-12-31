@@ -224,7 +224,7 @@ object WhileRunner {
                 }
                 said.remove("$watch/${r.id}/guard")
                 val snap = if (face) io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.snapshot(c, watch) else snapshot(c, watch)
-                runOne(c, entry, watch, r, settings.map { it.id }.toSet(), snap)
+                runOne(c, entry, watch, r, settings.map { it.id }.toSet(), snap) { wornGuard(c, r, caps) }
             }
         }.onFailure { Timber.w(it, "While routines: check failed") }.isSuccess
     }
@@ -248,7 +248,7 @@ object WhileRunner {
         return base.copy(nowMs = System.currentTimeMillis(), sun = sun, asleep = AutoLightRunner.asleep(c), worn = null)
     }
 
-    private suspend fun runOne(c: Context, entry: io.github.excusemi.pulsesquared.di.AppEntryPoint, watch: String, full: WhileRoutine, here: Set<String>, snap: ConditionsSnapshot) {
+    private suspend fun runOne(c: Context, entry: io.github.excusemi.pulsesquared.di.AppEntryPoint, watch: String, full: WhileRoutine, here: Set<String>, snap: ConditionsSnapshot, worn: () -> WhileGuard?) {
         // The settings this watch has: the others are left out of the check.
         val r = full.copy(sets = full.sets.filter { it in here })
         val st = store(c)
@@ -263,6 +263,12 @@ object WhileRunner {
         val handKept = decided.writes.keys.filter { HandKeep.kept(c, watch, it) }
         val d = if (handKept.isEmpty()) decided else decided.copy(writes = decided.writes - handKept.toSet())
         if (handKept.isNotEmpty()) once("$watch/${r.id}/handkeep", "${d.key}:$handKept", "$label: ${handKept.joinToString { SettingValue.logName(it) }} kept by hand until tomorrow, not written")
+        // Taken off while the watch was read (a health read just before it says so): nothing is written or kept, and the
+        // old values of before a reset stay waiting, as when it was off already; worn again, the next check does it.
+        if (d.writes.isNotEmpty()) worn()?.let { guard ->
+            once("$watch/${r.id}/guard", guard.name, "$label: ${guard.log}")
+            return
+        }
         if (d.caseChanged) AppLog.log(LogSource.App, "$label: " + WhileResolver.logText(r, pick))
         // A newer case already applies and the watch has its value: an older waiting change of another value (an earlier
         // case's, held for the quiet night) would undo it when it goes out later, so it is dropped.

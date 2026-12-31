@@ -104,8 +104,6 @@ internal class TodaySource(
     /** Why there is no heart rate of now ([TodayModel.hrNowGap]), and the way to its setting. */
     val hrWhy: HrGap? = null,
     val onOpenHrSetting: () -> Unit = {},
-    /** The card stands alone, away from Today ([TodayCardAlone]): its heart rate has its time of day, as the widget has it, for it can be of any time today. */
-    val alone: Boolean = false,
 ) {
     /** The day the full days before it are counted to: today, whose counters still run; an earlier day counts itself. */
     val countedTo: LocalDate get() = if (past) today.plusDays(1) else today

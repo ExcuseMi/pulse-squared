@@ -66,11 +66,10 @@ fun StepsTrendCard(days: List<DayRow>, today: LocalDate, n: Int, past: Boolean =
     // The first day: today's steps, labelled so, and no average line.
     val headText = avgText ?: steps.lastOrNull()?.let { stringResource(R.string.today_value_today, count.format(Math.round(it))) }
     SwCard(Modifier.testTag("today-trend-steps"), onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(stringResource(R.string.today_steps_per_day), Modifier.weight(1f), dot = Sw.colors.steps, ends = false)
+        io.github.excusemi.pulsesquared.ui.design.NameAndValue(Modifier.fillMaxWidth(), name = { SectionLabel(stringResource(R.string.today_steps_per_day), dot = Sw.colors.steps, ends = false) }) { Row(verticalAlignment = Alignment.CenterVertically) {
             Text(headText ?: stringResource(R.string.today_no_data), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (onOpen != null) OpenHint()
-        }
+        } }
         HistoryChart(
             listOf(ChartSeries(steps, Sw.colors.steps)), ChartKind.BARS, ChartAxes(stringResource(R.string.today_unit_steps), ChartLabels.days(today, n)),
             grid = grid, gapColor = grid, height = 130.dp,
@@ -113,12 +112,12 @@ internal fun heartBand(ranges: Map<String, HrDayRange>, today: LocalDate, n: Int
 /**
  * The heart rate per day: each day's lowest to highest (trusted samples) as a band behind the resting heart rate as a
  * line; once the watch has sent a cardio load on two days of the period, a choice between that chart and the cardio
- * load per day.
+ * load per day. [only]: that chart alone, without the choice; nothing when it has nothing to draw.
  */
 @Composable
 fun HeartTrendCard(
     days: List<DayRow>, today: LocalDate, n: Int, ranges: Map<String, HrDayRange> = emptyMap(),
-    initial: HeartTrend = HeartTrend.HEART_RATE, onOpen: ((HeartTrend) -> Unit)? = null,
+    initial: HeartTrend = HeartTrend.HEART_RATE, only: HeartTrend? = null, onOpen: ((HeartTrend) -> Unit)? = null,
 ) {
     val labels = ChartLabels.days(today, n)
     val grid = MaterialTheme.colorScheme.outline
@@ -127,21 +126,22 @@ fun HeartTrendCard(
     val load = period.map { it?.cardioRatio }
     val hasLoad = load.count { it != null } >= 2
     var chosen by rememberSaveable { mutableStateOf(initial) }
-    val shown = if (hasLoad) chosen else HeartTrend.HEART_RATE
+    if (only == HeartTrend.CARDIO_LOAD && !hasLoad) return
+    if (only == HeartTrend.HEART_RATE && HistorySeries.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, n) { it.hrRest }.all { it == null }) return
+    val shown = only ?: if (hasLoad) chosen else HeartTrend.HEART_RATE
     val locale = LocalConfiguration.current.locales[0]
     SwCard(Modifier.testTag("today-trend-heart"), onClick = onOpen?.let { { it(shown) } }) {
-        if (hasLoad) Row(Modifier.fillMaxWidth().testTag("today-trend-heart-choice"), horizontalArrangement = Arrangement.End) {
+        if (hasLoad && only == null) Row(Modifier.fillMaxWidth().testTag("today-trend-heart-choice"), horizontalArrangement = Arrangement.End) {
             LabelAction(stringResource(R.string.today_heart_rate), { chosen = HeartTrend.HEART_RATE }, selected = shown == HeartTrend.HEART_RATE)
             LabelAction(stringResource(R.string.stats_load_title), { chosen = HeartTrend.CARDIO_LOAD }, selected = shown == HeartTrend.CARDIO_LOAD)
         }
         if (shown == HeartTrend.HEART_RATE) {
             val rest = HistorySeries.days(io.github.excusemi.pulsesquared.history.RestHr.cleaned(days), today, n) { it.hrRest }
             val (low, high) = heartBand(ranges, today, n)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel(stringResource(R.string.today_resting_and_highest_hr), Modifier.weight(1f), dot = Sw.colors.heart, ends = false)
+            io.github.excusemi.pulsesquared.ui.design.NameAndValue(Modifier.fillMaxWidth(), name = { SectionLabel(stringResource(R.string.today_resting_and_highest_hr), dot = Sw.colors.heart, ends = false) }) { Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(average(rest, R.string.today_rest_average), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (onOpen != null) OpenHint()
-            }
+            } }
             HistoryChart(
                 listOf(ChartSeries(rest, Sw.colors.heart)), ChartKind.LINES,
                 ChartAxes("bpm", labels), Modifier.testTag("today-trend-heart-chart"), grid = grid, gapColor = grid, height = 130.dp,

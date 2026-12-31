@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -54,11 +53,8 @@ data class ChartLevel(val value: Float, val label: String, val color: Color)
  */
 data class ChartBand(val low: List<Float?>, val high: List<Float?>, val color: Color)
 
-/**
- * One range across the whole plot, [low] to [high], in a light tint [color] behind the lines: a normal range. With
- * [edge] it is a zone of its own: hatched, a line in that colour along its top and its [label] inside, at the left, in [labelColor] (else the axis text's).
- */
-data class ChartRangeBand(val low: Float, val high: Float, val color: Color, val label: String? = null, val edge: Color? = null, val labelColor: Color? = null)
+/** One range across the whole plot, [low] to [high], in a light tint [color] behind the lines: a normal range. */
+data class ChartRangeBand(val low: Float, val high: Float, val color: Color)
 
 /**
  * A point of a line chart picked out with a ring in [color] and a label above it (the day's highest and lowest heart
@@ -288,20 +284,6 @@ fun HistoryChart(
             val y0 = y(maxOf(b.low, b.high))
             val h = (y(minOf(b.low, b.high)) - y0).coerceAtLeast(1f)
             drawRect(b.color, Offset(left, y0), Size(plotW, h))
-            if (b.edge != null) {
-                clipRect(left, y0, left + plotW, y0 + h) {
-                    var x = left - h
-                    while (x < left + plotW) {
-                        drawLine(b.color, Offset(x, y0 + h), Offset(x + h, y0), strokeWidth = 1.dp.toPx())
-                        x += 7.dp.toPx()
-                    }
-                }
-                drawLine(b.edge, Offset(left, y0), Offset(left + plotW, y0), strokeWidth = 1.5.dp.toPx())
-            }
-            b.label?.let {
-                val t = measurer.measure(it, if (b.labelColor != null) style.copy(color = b.labelColor) else style)
-                drawText(t, topLeft = Offset(left + 6.dp.toPx(), y0 + (h - t.size.height) / 2f))
-            }
         }
         fun drawLevel() = level?.takeIf { it.value.isFinite() }?.let { l ->
             val ly = y(l.value)

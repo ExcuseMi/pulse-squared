@@ -329,7 +329,9 @@ object EveningCheck {
 
 /** The evening check's alarm and the notification's "Reconnect". */
 class EveningCheckReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(received: Context, intent: Intent) {
+        // A receiver's own context is not in the app's language; the application is.
+        val context = received.applicationContext
         when (intent.action) {
             EveningCheck.ACTION_CHECK -> EveningCheck.onAlarm(context, goAsync())
             EveningCheck.ACTION_RECONNECT -> {

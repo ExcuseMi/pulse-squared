@@ -57,6 +57,8 @@ data class WidgetContent(
     val resting: Int? = null,
     /** The watch's name; null with one watch, where it says nothing. */
     val name: String? = null,
+    /** Whether the watch is connected ([WidgetLink]); null without a paired watch. */
+    val link: Boolean? = null,
     /** The filled spots ([HomeWidgetValues]), in their order. */
     val shown: List<WidgetValue> = HomeWidgetValues.DEFAULT.filterNotNull(),
 ) {

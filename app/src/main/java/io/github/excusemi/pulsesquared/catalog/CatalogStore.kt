@@ -47,6 +47,7 @@ class CatalogStore @Inject constructor(
     suspend fun read(settings: List<CatalogSetting>): Map<String, Any?> {
         // The watch read, taken now: its values are its own state, whichever watch is focused when the read ends.
         val watch = watchKeyOf(targetAddress())
+        val since = SettingWrites.clock()
         val out = LinkedHashMap<String, Any?>()
         val coded = settings.mapNotNull { s -> (s.source as? Source.Coded)?.let { WatchSettingRegistry.find(it.key) } }
         val codedValues = if (coded.isEmpty()) emptyMap() else access.readSettings(coded)
@@ -70,9 +71,12 @@ class CatalogStore @Inject constructor(
                 }
             }
         }
+        // Written while this read ran: what was read may be the value of before it. The written one counts, and it is no change on the watch.
+        val written = settings.mapNotNull { s -> WatchFacts.writtenSince(watch, s.id, since)?.let { s.id to it } }.toMap()
+        out.putAll(written)
         SeenSettings.shared.seen(watch, out.filterKeys { id -> settings.first { it.id == id }.source !is Source.Phone })
         // Every catalogue setting's value is state: what the context does not hold yet is a WATCH_SETTING_CHANGED.
-        runCatching { WatchFacts.settingsSeen(watch, out, appKept = settings.filter { it.source is Source.Phone }.map { it.id }.toSet()) }
+        runCatching { WatchFacts.settingsSeen(watch, out - written.keys, appKept = settings.filter { it.source is Source.Phone }.map { it.id }.toSet()) }
         return out
     }
 

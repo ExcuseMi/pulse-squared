@@ -60,6 +60,8 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
     private val discharge = pageOf(listOf(r(28.0, 100), r(23.0, 83), r(18.0, 67), r(13.0, 50), r(8.0, 33), r(5.0, 33), r(2.0, 83), r(0.2, 83)))
     /** Down to 1 bar, where it still is. */
     private val oneBar = pageOf(listOf(r(28.0, 100), r(23.0, 83), r(17.0, 67), r(9.0, 50), r(1.2, 33), r(0.2, 33)))
+    /** Days at Low and one at CHG, then charged: the line runs along the bottom line, whole. */
+    private val atLow = pageOf(listOf(r(27.0, 67), r(22.0, 50), r(17.0, 33), r(13.0, 17), r(11.0, 17), r(9.0, 0), r(8.0, 17), r(5.0, 100), r(2.0, 83), r(0.2, 83)))
     /** A week only, never under 4 bars. */
     private val charged = pageOf(listOf(r(6.8, 100), r(5.0, 100), r(4.0, 83), r(2.0, 100), r(0.2, 100)))
 
@@ -78,6 +80,7 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
     @Test fun lightKeptLight() = snap("battery_kept_by_light", false) { BatteryContent(light, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test fun twoBarsLightAndDark() = snapBoth("battery_two_bars") { BatteryContent(twoBars, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test fun oneBarLight() = snap("battery_one_bar", false) { BatteryContent(oneBar, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun atLowLightAndDark() = snapBoth("battery_at_low") { BatteryContent(atLow, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test fun chargedLightAndDark() = snapBoth("battery_charged_week") { BatteryContent(charged, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test fun ninetyDays() = snapBoth("battery_levels_90", before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test fun yearLight() = snap("battery_levels_365", false, before = chip(365)) { BatteryContent(page, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }

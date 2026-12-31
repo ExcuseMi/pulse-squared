@@ -53,6 +53,9 @@ import timber.log.Timber
 /** Open for the tests only (TestGShockApplication). */
 @HiltAndroidApp
 open class GShockApplication : Application() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
+
     private lateinit var eventHandler: MainEventHandler
 
     // Lazy: a process started before the first unlock after a restart (the wake-up alarm, direct boot) must not build

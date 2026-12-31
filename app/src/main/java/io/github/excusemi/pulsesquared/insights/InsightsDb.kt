@@ -95,6 +95,7 @@ interface InsightsDao {
     @Query("SELECT * FROM readiness WHERE date = :date") fun readiness(date: String): ReadinessRow?
     @Query("SELECT * FROM readiness WHERE date = :date") fun watchReadiness(date: String): Flow<ReadinessRow?>
     @Query("SELECT * FROM readiness ORDER BY date") fun allReadiness(): List<ReadinessRow>
+    @Query("SELECT * FROM readiness ORDER BY date") fun watchAllReadiness(): Flow<List<ReadinessRow>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun putReadiness(row: ReadinessRow)
     @Query("DELETE FROM readiness WHERE date = :date") fun deleteReadiness(date: String)
 

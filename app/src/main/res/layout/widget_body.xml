@@ -2,7 +2,8 @@
 <!-- The home screen widget: the app's sign and the watch's battery on top, under it a list (widget_row) or one or two lines
      of cards (widget_card). The distances are the app's to set, by size (WidgetSize).
      With more than one watch its name stands between the sign and the battery; the list is too narrow for that and has it
-     on a line of its own, under a smaller sign. -->
+     on a line of its own, under a smaller sign. The Bluetooth sign stands beside the battery; where there is no room for
+     both signs the app's gives way (WidgetViews). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -50,12 +51,29 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
-                android:layout_marginStart="20dp"
-                android:layout_marginEnd="26dp"
                 android:ellipsize="middle"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:singleLine="true"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_link"
+                android:layout_width="9dp"
+                android:layout_height="11dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="24dp"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+
+            <!-- In the narrowest one: beside a smaller battery (WidgetViews). -->
+            <ImageView
+                android:id="@+id/widget_link_small"
+                android:layout_width="8dp"
+                android:layout_height="10dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="19.5dp"
+                android:scaleType="fitCenter"
                 android:visibility="gone" />
 
             <ImageView

@@ -46,6 +46,19 @@ object WatchFacts {
     /** The watch's button was pressed (the press that asks the app to run its actions). */
     fun buttonPressed(watch: String): Event? = Events.emit(EventKind.WATCH_BUTTON_PRESSED, Actor.watch(watch), watch = watch)
 
+    /** The last write of each setting that reached the watch ("watch/key"): when it was known to, and its value. Memory only. */
+    private class Written(val at: Long, val value: Any)
+    private val written = ConcurrentHashMap<String, Written>()
+
+    /**
+     * The value the app or a plugin wrote to [key] of [watch] after [since] ([io.github.excusemi.pulsesquared.catalog.SettingWrites.clock]);
+     * null: none. A read that started at [since] may hold the value of before that write, which is no change on the watch.
+     */
+    fun writtenSince(watch: String, key: String, since: Long): Any? = written["$watch/$key"]?.takeIf { it.at > since }?.value
+
+    /** For tests. */
+    fun clearWritten() = written.clear()
+
     /**
      * The settings a read found changed on the watch itself: a setting value ([WatchSettingVariables]) known before and
      * different now, that the app did not just write ([AppSettingWrites]). By setting key, with the new value.
@@ -65,8 +78,10 @@ object WatchFacts {
     /**
      * A values read's settings: one WATCH_SETTING_CHANGED per setting the watch changed itself ([settingChanges], a
      * Recent row), and for every other setting value the context does not hold yet (seen first, or the app's write).
+     * [since]: when the read started; a setting written after that is left out ([writtenSince]).
      */
-    fun settingsRead(watch: String, before: Map<String, Any?>, fresh: Map<String, Any?>): List<Event> {
+    fun settingsRead(watch: String, before: Map<String, Any?>, read: Map<String, Any?>, since: Long = io.github.excusemi.pulsesquared.catalog.SettingWrites.clock()): List<Event> {
+        val fresh = read.filterKeys { k -> WatchSettingVariables.settingKeyOf(k)?.let { writtenSince(watch, it, since) } == null }
         val byWatch = settingChanges(before, fresh)
         val values = fresh.mapNotNull { (k, v) -> WatchSettingVariables.settingKeyOf(k)?.let { key -> v?.let { key to it } } }.toMap()
         return settings(watch, values, from = WatchResets.From.KEPT) { key, known -> if (key in byWatch) EventText.Change.WATCH else if (!known) EventText.Change.FIRST else EventText.Change.WRITE }
@@ -116,8 +131,13 @@ object WatchFacts {
      * for a value the watch can measure ([io.github.excusemi.pulsesquared.catalog.SettingsCatalog.MEASURED_BY_WATCH]) turns "set by hand" on in the same write:
      * known at once, as a reset may come before the next read ([WatchResets] puts back only a number set by hand).
      */
-    fun settingsWritten(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null): List<Event> =
-        settings(watch, byHand(values) + values, causedBy, reason, if (reason in FOR_A_WHILE) WatchResets.From.TEMPORARY else WatchResets.From.WRITTEN) { _, _ -> EventText.Change.WRITE }
+    fun settingsWritten(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null): List<Event> {
+        val all = byHand(values) + values
+        // Before the events: a read that ends right after them finds it.
+        val at = io.github.excusemi.pulsesquared.catalog.SettingWrites.clock()
+        all.forEach { (k, v) -> written["$watch/$k"] = Written(at, v) }
+        return settings(watch, all, causedBy, reason, if (reason in FOR_A_WHILE) WatchResets.From.TEMPORARY else WatchResets.From.WRITTEN) { _, _ -> EventText.Change.WRITE }
+    }
 
     private fun byHand(values: Map<String, Any>): Map<String, Any> =
         io.github.excusemi.pulsesquared.catalog.SettingsCatalog.MEASURED_BY_WATCH.filterKeys { it in values }.values.associateWith { true }

@@ -21,6 +21,8 @@ import timber.log.Timber
 @RequiresApi(Build.VERSION_CODES.S)
 @AndroidEntryPoint
 class GShockCompanionDeviceService : CompanionDeviceService() {
+    private val language = io.github.excusemi.pulsesquared.i18n.LanguageResources()
+    override fun getResources(): android.content.res.Resources = language.of(baseContext, super.getResources())
 
     @javax.inject.Inject lateinit var pluginHub: io.github.excusemi.pulsesquared.plugins.PluginHub
 

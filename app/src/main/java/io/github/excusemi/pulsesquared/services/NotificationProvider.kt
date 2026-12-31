@@ -51,8 +51,9 @@ class NotificationProvider @Inject constructor(
         appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     private fun ensureChannelExists(manager: NotificationManager, config: NotificationConfig) {
-        NotificationChannel(config.channelId, appContext.getString(config.channelName), config.importance)
-            .apply { description = appContext.getString(config.channelDescription) }
+        val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(appContext)
+        NotificationChannel(config.channelId, res.getString(config.channelName), config.importance)
+            .apply { description = res.getString(config.channelDescription) }
             .let { manager.createNotificationChannel(it) }
     }
 

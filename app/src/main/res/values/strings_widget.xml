@@ -69,5 +69,6 @@
     <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
     <string name="homewidget_placed_note_hold">Tap a widget to choose what it shows, or hold it on the home screen and open its settings.</string>
     <string name="widgetwindow_open">Open in app</string>
+    <string name="widgetwindow_readiness_per_night">Readiness per night</string>
     <string name="widgetwindow_no_watch">No watch is paired. Open the app to pair one.</string>
 </resources>

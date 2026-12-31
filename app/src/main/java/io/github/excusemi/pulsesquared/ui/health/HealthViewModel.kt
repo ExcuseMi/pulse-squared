@@ -75,6 +75,9 @@ internal fun calculateStepMetrics(stepData: StepCounterData, weightKg: Int): Pai
 internal fun HealthState.withWatchGoal(stepData: StepCounterData): HealthState =
     stepData.h5600?.stepGoal?.let { copy(stepGoal = it) } ?: this
 
+/** What is stored of a day ([io.github.excusemi.pulsesquared.history.StoredHealth]) as Today shows it, and the home screen widget's small window: one distance rule and one goal for both. */
+internal fun HealthState.withStored(stored: StepCounterData): HealthState = copy(stepCounterData = stored).withStepMetrics(stored).withWatchGoal(stored)
+
 internal fun HealthState.withStepMetrics(stepData: StepCounterData, weightKg: Int = weight): HealthState {
     val (distanceKm, calories) = calculateStepMetrics(stepData, weightKg)
     return copy(distanceKm = distanceKm, calories = calories)
@@ -186,7 +189,7 @@ class HealthViewModel @Inject constructor(
                 .getOrNull() ?: return@launch
             updateFor(of) { current ->
                 if (current.stepCounterData.h5600 != null) current
-                else current.copy(stepCounterData = stored, lifeLogLoading = false).withStepMetrics(stored).withWatchGoal(stored)
+                else current.copy(lifeLogLoading = false).withStored(stored)
             }
         }
     }

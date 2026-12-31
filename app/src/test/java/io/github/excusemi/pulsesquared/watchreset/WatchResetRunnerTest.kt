@@ -323,6 +323,47 @@ class WatchResetRunnerTest {
     }
     private fun check() = runBlocking { WhileRunner.check(app) }
 
+    /** An "only when worn" routine (log of 12-31): the watch is taken off while the check reads it, seconds before its write. */
+    @Test fun takenOffDuringTheCheckNothingIsWritten() {
+        var worn = true
+        mockkObject(io.github.excusemi.pulsesquared.autolight.AutoLightRunner)
+        every { io.github.excusemi.pulsesquared.autolight.AutoLightRunner.worn(any(), any(), any()) } answers { worn }
+        routine()
+        WhileRunner.store(app).put(w, WhileRunner.store(app).all(w).single { it.id == "w1" }.copy(onlyWorn = true))
+        snap = snap.copy(dnd = false)
+        written.clear()
+        afterRead = { worn = false }
+        check()
+        assertTrue("$written", written.isEmpty())
+        // Worn again: the same case is set after all.
+        afterRead = {}
+        worn = true
+        check()
+        assertEquals(false to "short", watch["auto_light"] to watch["light_duration"])
+    }
+
+    /** The same after a reset: nothing was written, so the old values go on waiting to be put back. */
+    @Test fun takenOffDuringTheCheckTheOldValuesStayWaiting() {
+        var worn = true
+        mockkObject(io.github.excusemi.pulsesquared.autolight.AutoLightRunner)
+        every { io.github.excusemi.pulsesquared.autolight.AutoLightRunner.worn(any(), any(), any()) } answers { worn }
+        routine()
+        val r = WhileRunner.store(app).all(w).single { it.id == "w1" }
+        WhileRunner.store(app).put(w, r.copy(onlyWorn = true, cases = r.cases.copy(otherwise = mapOf("auto_light" to "off", "light_duration" to "long"))))
+        reset()
+        snap = snap.copy(dnd = false)
+        afterRead = { worn = false }
+        check()
+        assertTrue("$written", written.isEmpty())
+        assertTrue(WatchResets.pending(w, "auto_light"))
+        assertTrue(WatchResets.pending(w, "light_duration"))
+        afterRead = {}
+        worn = true
+        check()
+        assertFalse("worn again: the new case owns them", WatchResets.pending(w, "auto_light"))
+        assertEquals("long", watch["light_duration"])
+    }
+
     @Test fun aRoutineWhoseNewCaseWantsTheFactoryValueKeepsIt() {
         routine()
         reset()

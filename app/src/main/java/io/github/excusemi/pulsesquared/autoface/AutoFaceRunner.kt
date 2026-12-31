@@ -688,7 +688,7 @@ object AutoFaceRunner {
         Reason.LAST_NIGHT -> R.string.autoface_reason_last_night
         Reason.MORNING_OVER -> R.string.autoface_reason_morning_over
         Reason.NO_STEPS -> {
-            val h24 = io.github.excusemi.pulsesquared.utils.AppClock.hour24(io.github.excusemi.pulsesquared.utils.AppClock.choice.value) { android.text.format.DateFormat.is24HourFormat(context) }
+            val h24 = io.github.excusemi.pulsesquared.utils.AppClock.hour24(io.github.excusemi.pulsesquared.utils.AppClock.choice.value) { io.github.excusemi.pulsesquared.utils.AppClock.phone24(context) }
             return context.getString(R.string.autoface_reason_no_steps, io.github.excusemi.pulsesquared.i18n.ClockText.time(FaceRules.LATE_MIN / 60, FaceRules.LATE_MIN % 60, h24))
         }
         Reason.EVENING -> R.string.autoface_reason_evening

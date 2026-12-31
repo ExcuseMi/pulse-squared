@@ -1,8 +1,6 @@
 package io.github.excusemi.pulsesquared.utils
 
 import android.content.Context
-import android.content.res.Resources
-import androidx.core.os.ConfigurationCompat
 import androidx.core.text.util.LocalePreferences
 import java.util.Locale
 import androidx.compose.runtime.collectAsState
@@ -49,7 +47,7 @@ object AppTemperature {
     }
 
     /** The phone's first locale (not the app's language choice): it holds the region and the regional preferences. */
-    private fun phoneLocale(): Locale = runCatching { ConfigurationCompat.getLocales(Resources.getSystem().configuration)[0] }.getOrNull() ?: Locale.getDefault()
+    private fun phoneLocale(): Locale = runCatching { io.github.excusemi.pulsesquared.i18n.AppLanguage.phoneLocales()[0] }.getOrNull() ?: Locale.getDefault()
 
     /** Whether temperatures show in Fahrenheit now. */
     fun fahrenheit(): Boolean {

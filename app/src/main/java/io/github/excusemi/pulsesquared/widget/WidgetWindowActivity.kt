@@ -26,7 +26,7 @@ import io.github.excusemi.pulsesquared.ui.today.WidgetWindowContent
 import io.github.excusemi.pulsesquared.watch.WatchNames
 
 /**
- * One value of a home screen widget in a small window over the home screen, opened by a tap on it: Today's own card of it,
+ * One value of a home screen widget in a small window over the home screen, opened by a tap on it: the value with what is behind it,
  * from what is stored ([WidgetWindow]). In a task of its own: the app stays where it is. It ends as soon as it is out of sight.
  */
 class WidgetWindowActivity : ComponentActivity() {
@@ -48,7 +48,7 @@ class WidgetWindowActivity : ComponentActivity() {
                 shown?.let { s ->
                     key(s) {
                         val ui by remember { WidgetWindow.of(applicationContext, s.watch, s.value) }.collectAsStateWithLifecycle(null)
-                        WidgetWindowContent(s.value, ui, s.title, s.anyWatch, onClose = ::close, onOpen = { openApp(s) })
+                        WidgetWindowContent(s.value, ui, s.title, s.anyWatch, nightHeart = { WidgetWindow.nightHeart(applicationContext, s.watch, it) }, onClose = ::close, onOpen = { openApp(s) })
                     }
                 }
             }

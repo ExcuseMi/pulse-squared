@@ -304,6 +304,7 @@ class WatchNotifications(
      * time; a second start waits and then finds nothing left. One App log line with the decision.
      */
     suspend fun start(only: String? = null) = again.withLock {
+        if (now() < holdUntil) { log("Notifications: not sent again on this start of the watch (held by Remote help)"); return@withLock }
         // Paused (Watch controls): nothing goes to the watch, not even again; the next start command after the pause sends them.
         NotificationPause.reason()?.let { log("Notifications: not sent again on this start of the watch ($it)"); return@withLock }
         // Kept ones whose moment passed (a rain time): off the kept list, and off the watch when they are on it.
@@ -441,6 +442,9 @@ class WatchNotifications(
             val f = make ?: return null
             return perWatch.getOrPut(address.uppercase()) { f(address.uppercase()) }
         }
+
+        /** Until then (epoch ms) nothing is sent again at a start of a watch: Remote help looks at the empty list. Gone with the process. */
+        @Volatile var holdUntil = 0L
 
         /** The start command or the end of a link of the watch [address]: its own list. */
         fun onStart(address: String) {

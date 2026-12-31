@@ -80,6 +80,7 @@ object RemoteRun {
         "raw_write" -> rawWrite(app, c)
         "stride_reset" -> strideReset(app, c)
         "transfer_ending" -> transferEnding(app, c)
+        RemoteListTest.KIND -> listTest(app, c)
         "session_start" -> RemoteSession.start(app, "command" + c.reason.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty())?.let { w ->
             val until = java.time.Instant.ofEpochMilli(w.until)
             ok("testing session on until $until", JsonObject().apply { addProperty("until", until.toString()); addProperty("untilMs", w.until) })
@@ -219,6 +220,24 @@ object RemoteRun {
     internal fun shown(frame: ByteArray, changing: Set<Int>): String {
         if (frame.isEmpty() || (frame[0].toInt() and 0xFF) != org.avmedia.gshockapi.io.ProfileCodec.CODE) return hex(frame)
         return frame.withIndex().joinToString(" ") { (i, b) -> if (i >= PROFILE_PERSONAL_FROM && i !in changing) "**" else "%02X".format(b) }
+    }
+
+    /** list_test: one frame to the watch's notification list, or the hold of the app's own resend ([RemoteListTest]). */
+    private suspend fun listTest(app: Context, c: RemoteCommand): Done {
+        val a = RemoteListTest.parse(c.args).getOrElse { return failed(it.message ?: "bad args") }
+        val address = io.github.excusemi.pulsesquared.data.repository.Watches.open().singleOrNull()
+        val lists = io.github.excusemi.pulsesquared.notifications.WatchNotifications
+        when (a.op) {
+            RemoteListTest.Op.HOLD -> { lists.holdUntil = System.currentTimeMillis() + RemoteListTest.HOLD_MS; return ok("nothing is sent again for ${RemoteListTest.HOLD_MS / 60_000} min") }
+            RemoteListTest.Op.RELEASE -> { lists.holdUntil = 0L; address?.let(lists::signalStart); return ok("the app sends its list again") }
+            else -> {}
+        }
+        val api = address?.let { io.github.excusemi.pulsesquared.data.repository.Watches.of(it) } ?: return failed("needs one connected watch")
+        val out = if (a.op == RemoteListTest.Op.DELETE) api.deleteAppNotification(a.id) else api.sendNotificationFrame(
+            RemoteListTest.message(a, app.getString(R.string.app_name), org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now())), a.event, a.flags,
+        )
+        val said = "list test: ${a.op.name.lowercase()} id ${a.id}, event ${a.event}, flags ${a.flags}: $out"
+        return if (out == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT) ok(said) else failed(said)
     }
 
     /** transfer_ending: how a health or workout transfer ends from the next one on ("choice": default, close or echo). */

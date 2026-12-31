@@ -271,4 +271,14 @@ class WhenTest {
         }
         assertEquals(true, ConditionsSnapshot(at(9), areas = emptySet()).toJson()["away"])
     }
+
+    /** An area by its short id, which the log keeps readable; never whole (it would be masked as a token). */
+    @Test fun anAreaHasItsShortIdInTheLog() {
+        val area = listOf(Condition.InArea("area:0a1b2c3d-1111-4222-8333-444455556666"))
+        for ((kind, expected) in listOf(ReasonKind.MET to "on: in area 0a1b2c3d", ReasonKind.NOT_MET to "off: not in area 0a1b2c3d")) {
+            val line = Reason(kind, area).logText(kind == ReasonKind.MET)
+            assertEquals(expected, line)
+            assertEquals(expected, io.github.excusemi.pulsesquared.events.EventRedaction.text(line))
+        }
+    }
 }

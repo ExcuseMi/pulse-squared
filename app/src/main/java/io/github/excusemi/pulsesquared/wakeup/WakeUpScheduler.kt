@@ -12,8 +12,11 @@ import java.time.ZonedDateTime
 class WakeUpScheduler(private val port: Port) {
     interface Port {
         fun canSchedule(): Boolean
-        /** [exact] false: Android does not allow exact alarms, the alarm is set as well as it allows (maybe late). */
-        fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean = true)
+        /**
+         * [exact] false: Android does not allow exact alarms, the alarm is set as well as it allows (maybe late).
+         * False: not set exact, also when Android refused what [canSchedule] allowed. Never throws.
+         */
+        fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean = true): Boolean
         fun cancel()
     }
 
@@ -31,10 +34,9 @@ class WakeUpScheduler(private val port: Port) {
             port.cancel()
             return Result.Off
         }
-        val exact = port.canSchedule()
         val phone = next.level == WakeLevel.WATCH_THEN_PHONE
         // A window that is open already is opened by the caller now; only a later one needs its alarm.
-        port.set(next.instant, next.windowStart.takeIf { it < next.instant && it > now.toInstant() }, phone, exact)
+        val exact = port.set(next.instant, next.windowStart.takeIf { it < next.instant && it > now.toInstant() }, phone, port.canSchedule())
         return if (exact) Result.Planned(next) else Result.NotAllowed(next)
     }
 }

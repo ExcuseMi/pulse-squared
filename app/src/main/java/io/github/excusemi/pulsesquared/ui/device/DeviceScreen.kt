@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -104,6 +105,8 @@ class DeviceLinks(
     val patterns: () -> Unit = {},
     /** The Battery page: the level over time and how long it lasts. */
     val battery: () -> Unit = {},
+    /** The Watch temperature page. */
+    val temperature: () -> Unit = {},
     /** On the watch: what fills each content slot. */
     val onTheWatch: () -> Unit = {},
     /** Watch sound and vibration (watches that show phone notifications). */
@@ -220,6 +223,10 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
     // Only for someone who uses them: some saved, or a routine saves them.
     val byRoutine = io.github.excusemi.pulsesquared.ui.settings.waypointsByRoutine()
     val waypoints = waypointCount.takeIf { io.github.excusemi.pulsesquared.waypoints.WaypointsSection.visible(it, byRoutine) }
+    val temperatureKept by io.github.excusemi.pulsesquared.battery.WatchTemperature.kept.collectAsState()
+    val temperature by androidx.compose.runtime.produceState(false, key, temperatureKept) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.excusemi.pulsesquared.battery.WatchTemperature.readings(context, key).isNotEmpty() }
+    }
     // The watch's countdown timer (H5600 family): its start time as last read, for the Timer link row.
     val hasTimer = remember(s.watchName) { io.github.excusemi.pulsesquared.ui.alarms.smartAlarmShownFor(io.github.excusemi.pulsesquared.session.ScreenWatch.name()) }
     val timerStart by androidx.compose.runtime.produceState<Int?>(null, key, s.watchName, connected) {
@@ -265,9 +272,11 @@ fun DeviceScreen(links: DeviceLinks, connected: Boolean, actions: @Composable Ro
         onRefresh = { time.onAction(TimeAction.RefreshState) },
         actions = actions,
         waypoints = waypoints,
+        temperature = temperature,
         timer = if (hasTimer) TimerLink(timerStart) else null,
         insights = { io.github.excusemi.pulsesquared.ui.settings.InsightsSettingsCard() },
         button = button, buttonLinks = buttonLinks,
+        watchReset = { io.github.excusemi.pulsesquared.ui.watchreset.WatchResetHost() },
         phone = phoneRows, appsLinks = startLinks(Builtin.PHONE_IDEA, Builtin.NOTIFICATION), callsLinks = startLinks(Builtin.CALLS_IDEA, Builtin.CALL),
     )
 }
@@ -283,6 +292,8 @@ fun DeviceContent(
     latest: List<Event> = emptyList(),
     /** How many waypoints are saved, for their row; null hides it (nobody uses them). */
     waypoints: Int? = null,
+    /** The watch gave its own temperature: the row to its page; a watch without that value has none. */
+    temperature: Boolean = false,
     /** The watch's countdown timer, for its link row; null hides it (a watch without one). */
     timer: TimerLink? = null,
     /** Morning readiness and the week's insights: messages to the watch, under Messages to the watch. */
@@ -294,13 +305,15 @@ fun DeviceContent(
     phone: PhoneRowsUi? = null,
     appsLinks: StartLinks = StartLinks(),
     callsLinks: StartLinks = StartLinks(),
+    /** The question after a reset of the watch ([io.github.excusemi.pulsesquared.ui.watchreset.WatchResetCard]), under the watch; null: none. */
+    watchReset: (@Composable () -> Unit)? = null,
 ) {
     // "Watch": this tab is about the watch, App settings about the app.
     SwScreen(stringResource(R.string.device_title), refreshing = ui.refreshing, onRefresh = onRefresh, actions = actions) {
         // The read of the watch values timed out or failed: said here, never passed over (the values below are stored ones).
         LoadLine(ui.load, onRetry = onRefresh)
         // The watch, its status and battery, and the paired watches in one card.
-        GroupCard(rows = listOf({ CardBlock {
+        GroupCard(rows = listOfNotNull({ CardBlock {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A narrow phone with large text: a smaller drawing leaves the model and the connection their one line each.
                 val config = androidx.compose.ui.platform.LocalConfiguration.current
@@ -313,7 +326,13 @@ fun DeviceContent(
             if (!ui.connected) ui.lastSeen?.let { LastSeenRow(it) }
         } }, {
             SwListRow(stringResource(R.string.device_switch_watch), icon = Icons.Filled.SwapHoriz, opens = true, onClick = links.watches, modifier = Modifier.testTag(SWITCH_WATCH_TAG).searchTarget("device/switch"))
+        }, if (!temperature) null else {
+            {
+                SwListRow(stringResource(R.string.battery_temperature_title), icon = Icons.Filled.Thermostat, opens = true, onClick = links.temperature,
+                    modifier = Modifier.testTag(TEMPERATURE_ROW_TAG))
+            }
         }))
+        watchReset?.invoke()
         button?.let { WatchButtonRow(it, buttonLinks) }
         // Alarms first, then the watch's own settings in one page and what the app fills on it; then what reaches the
         // watch. Routines are under Routines; workouts on the watch under Workouts.
@@ -366,6 +385,7 @@ fun DeviceContent(
 internal fun watchSettingsLine(face: Boolean): String = stringResource(if (face) R.string.rt_watch_settings_sub_face else R.string.rt_watch_settings_sub)
 
 /** The test tags of the Device tab's action rows and of the Time page's "Send time now". */
+const val TEMPERATURE_ROW_TAG = "device-temperature"
 const val SWITCH_WATCH_TAG = "device-switch-watch"
 const val WATCH_PATTERNS_ROW_TAG = "device-patterns"
 const val ON_THE_WATCH_ROW_TAG = "device-on-the-watch"

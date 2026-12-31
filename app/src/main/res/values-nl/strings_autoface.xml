@@ -31,6 +31,7 @@
     <string name="autoface_reason_home_in">thuis</string>
     <string name="autoface_reason_home_out">van huis vertrokken</string>
     <string name="autoface_reason_back">het horloge is terug</string>
+    <string name="autoface_reason_again">opnieuw geprobeerd</string>
     <string name="autoface_reason_pin_ended">niet meer vastgezet</string>
     <string name="autoface_hold">Deze wijzerplaat houden</string>
     <string name="autoface_hold_sub">Je routine wacht zolang ze gehouden wordt</string>

@@ -119,10 +119,11 @@ class DndPatternsTest {
 
     private class FakeWatch(val held: MutableMap<String, Any?>, var refuse: Boolean = false) : SoundWatch {
         val writes = mutableListOf<Pair<String, String>>()
+        var refused: String? = null
         override suspend fun read() = held.toMap()
         override fun waiting() = emptyMap<String, Any?>()
         override suspend fun write(id: String, value: String): WriteOutcome {
-            if (refuse) return WriteOutcome.Failed("night")
+            if (refuse || id == refused) return WriteOutcome.Failed("night")
             writes += id to value; held[id] = value; return WriteOutcome.Done
         }
         override fun written(id: String) = Unit
@@ -161,5 +162,26 @@ class DndPatternsTest {
         w.refuse = false
         DndVibrate.check(ws, "w", true, w, {}, { fails += it })
         assertEquals(listOf(DndVibrate.SOUND to "off"), w.writes)
+    }
+
+    /** Sound off went out, vibration on did not: the next check reads our own "off", which is never kept as the person's. */
+    @Test fun aStartTakenInPartKeepsThePersonsValues(): Unit = runBlocking {
+        val person = mapOf(DndVibrate.SOUND to "on", DndVibrate.VIBRATION to "off")
+        for (retried in listOf(true, false)) {
+            val ws = WatchStore(Mem())
+            val w = FakeWatch(person.toMutableMap()).apply { refused = DndVibrate.VIBRATION }
+            DndVibrate.check(ws, "w", true, w, {}, {})
+            assertEquals("off", w.held[DndVibrate.SOUND])
+            assertFalse(DndVibrate.state(ws, "w").quiet)
+            w.refused = null
+            if (retried) {
+                DndVibrate.check(ws, "w", true, w, {}, {})
+                assertEquals(DndVibrateState(true, person, mapOf(DndVibrate.SOUND to "off", DndVibrate.VIBRATION to "on")), DndVibrate.state(ws, "w"))
+                assertEquals("on", w.held[DndVibrate.VIBRATION])
+            }
+            DndVibrate.check(ws, "w", false, w, {}, {})
+            assertEquals("Do Not Disturb over, tried again before: $retried", person, w.held.toMap())
+            assertEquals(DndVibrateState(), DndVibrate.state(ws, "w"))
+        }
     }
 }

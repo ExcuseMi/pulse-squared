@@ -18,8 +18,8 @@ import java.time.Instant
  * workout's GPS track), no notification text (the app only writes those, it never reads them back). Android-free.
  */
 object WatchDataLine {
-    /** Setting codes never kept: the home location (`24`), the world and home time cities (`1E`, `1F`) and the body profile (`45`: height, weight, birth date). */
-    val PLACE_CODES = setOf(0x24, 0x1E, 0x1F, 0x45)
+    /** Setting codes never kept: the home location (`24`), the world and home time cities (`1E`, `1F`) and the body profile (`45`: height, weight, birth date; `4F`: heart rate limits, VO2max). */
+    val PLACE_CODES = setOf(0x24, 0x1E, 0x1F, 0x45, 0x4F)
 
     /** The kinds of read kept; anything else the library might hand over is not. */
     val KINDS = setOf("lifelog", "sleep", "condition", "workout", "setting")

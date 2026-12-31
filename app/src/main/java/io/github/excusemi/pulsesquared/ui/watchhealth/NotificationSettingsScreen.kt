@@ -178,6 +178,8 @@ fun NotificationSettingsContent(
 
         // Other sounds: the button tones, the hourly signal (the catalog's, or the alarms' on other watches) and its When rule.
         val otherRows = listOfNotNull<@Composable () -> Unit>(
+            row("button_tone"),
+            row("button_vibration"),
             row("classic_button_tone"),
             row("classic_key_vibration"),
             row("hourly_signal"),

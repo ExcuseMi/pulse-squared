@@ -28,6 +28,7 @@ object TestWatchLink {
         runBlocking { link.onGattReady().await() }
         name?.let(link.watchInfo::setNameAndModel)
         link.watchInfo.setAddress(address.uppercase())
+        link.connection.setup.onWatchSetupDone() // as on a link whose setup ran: texts wait for it
         Watches.install(GShockAPI(mockk(relaxed = true), links))
         current = link
         return link

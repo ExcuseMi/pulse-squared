@@ -64,7 +64,6 @@ class TestNotificationViewModel @Inject constructor(
         app = context.getString(R.string.app_name),
         title = context.getString(R.string.testnotif_default_title),
         text = context.getString(R.string.testnotif_default_text),
-        shortText = context.getString(R.string.testnotif_default_short),
     )))
     val ui: StateFlow<TestNotificationUi> = _ui
 

@@ -20,6 +20,9 @@ object RemoteEdits {
     private val TIME = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
     private val DATE = Regex("""^\d{4}-\d{2}-\d{2}$""")
 
+    /** A whole number of [step]s, or an end of [range] (the step goal starts at 100, its steps are 500). */
+    private fun inSteps(v: Int, range: IntRange, step: Int): Boolean = v % step == 0 || v == range.first || v == range.last
+
     /** [value] as [setting] takes it on screen: a yes/no for a switch, one of a choice's values, a whole number in range, a time or a date. */
     fun settingValue(setting: CatalogSetting, value: JsonElement?): Result<Any> = runCatching {
         require(setting.access == Access.READ_WRITE) { "${setting.id} is read only" }
@@ -32,8 +35,8 @@ object RemoteEdits {
                 else -> error("${setting.id} takes true or false")
             }
             is Control.Choice -> c.values.firstOrNull { it.toString() == p.asString } ?: error("${setting.id} takes one of ${c.values.joinToString(", ")}")
-            is Control.Stepper -> number(setting.id, p.asString, c.range).also { require((it - c.range.first) % c.step == 0) { "${setting.id} goes in steps of ${c.step}" } }
-            is Control.Slider -> number(setting.id, p.asString, c.range).also { require((it - c.range.first) % c.step == 0) { "${setting.id} goes in steps of ${c.step}" } }
+            is Control.Stepper -> number(setting.id, p.asString, c.range).also { require(inSteps(it, c.range, c.step)) { "${setting.id} goes in steps of ${c.step}" } }
+            is Control.Slider -> number(setting.id, p.asString, c.range).also { require(inSteps(it, c.range, c.step)) { "${setting.id} goes in steps of ${c.step}" } }
             is Control.Number -> number(setting.id, p.asString, c.range)
             Control.Time -> p.asString.takeIf { TIME.matches(it) } ?: error("${setting.id} takes HH:MM")
             Control.Date -> p.asString.takeIf { DATE.matches(it) && runCatching { LocalDate.parse(it) }.isSuccess } ?: error("${setting.id} takes YYYY-MM-DD")

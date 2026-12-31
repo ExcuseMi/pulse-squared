@@ -33,6 +33,13 @@ class HomeWidgetValuesTest {
             assertEquals(text, default, HomeWidgetValues.of(text))
     }
 
+    /** A test build kept what a tap opens behind the values: they are read as if it were not there. */
+    @Test fun whatATestBuildAddedDoesNoHarm() {
+        assertEquals(listOf(RECOVERY, STRAIN, SCORE, null), HomeWidgetValues.of("recovery,strain,sleep_score,nothing;window"))
+        assertEquals(default, HomeWidgetValues.of("recovery,sleep,heart_rate,steps;window"))
+        assertEquals("damaged values are the standard ones", default, HomeWidgetValues.of("moon;window"))
+    }
+
     @Test fun aValueFromAnotherSpotSwaps() {
         assertEquals("a new one", listOf(RECOVERY, STRAIN, HEART, STEPS), HomeWidgetValues.with(default, 1, STRAIN))
         assertEquals("a swap", listOf(STEPS, SLEEP, HEART, RECOVERY), HomeWidgetValues.with(default, 0, STEPS))

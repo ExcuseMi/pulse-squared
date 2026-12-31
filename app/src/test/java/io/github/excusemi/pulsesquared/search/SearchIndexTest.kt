@@ -29,6 +29,7 @@ class SearchIndexTest {
         places = listOf("home" to "Home", "a1" to "Gym"),
         whiles = listOf(Triple("w1", "At night", listOf("Light"))),
         slots = listOf("FACE" to "Watch face", "TIDE_PORT:1" to "Tide port 1"),
+        temperature = true,
     )
     private val h5600 = SearchWatch("GBX-H5600", 1, TabCaps(tide = true, worldCities = true), TestCaps.H5600_PLAIN, button = true)
     private fun index(watch: SearchWatch = h5600) = SearchRegistry.build(SearchContext(context, watch, data))
@@ -90,6 +91,7 @@ class SearchIndexTest {
     @Test fun theHomeScreenWidgetIsFound() {
         homeWidgetBy("home screen widget", "widget", "home screen")
         assertTrue(find("widget strain").any { it.key == "homewidget/values" })
+        assertTrue(find("widget").none { it.key == "homewidget/tap" })
         assertFalse(index().any { it.key == "homewidget/watch" })
         assertTrue(index(h5600.copy(count = 2)).any { it.key == "homewidget/watch" })
     }
@@ -145,6 +147,15 @@ class SearchIndexTest {
         val key = io.github.excusemi.pulsesquared.ui.alarms.TIMER_SEARCH_KEY
         assertTrue(find("timer").any { it.key == key })
         assertTrue(find("aftellen").any { it.key == key })
+    }
+
+    /** Watch temperature is its own page, found only for a watch that gave one. */
+    @Test fun theWatchTemperatureIsFound() {
+        fun entries(has: Boolean) = SearchRegistry.build(SearchContext(context, h5600, data.copy(temperature = has))).filter { it.key == "device/temperature" }
+        val hit = entries(true).single()
+        assertEquals(Screens.WatchTemperature.route, hit.route)
+        assertEquals("Watch temperature", hit.title)
+        assertEquals(emptyList<SearchEntry>(), entries(false))
     }
 
     /** Edit Today is found by its name and opens the Today tab, where its button is marked. */

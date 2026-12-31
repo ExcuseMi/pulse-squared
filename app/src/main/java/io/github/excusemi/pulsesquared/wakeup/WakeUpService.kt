@@ -65,6 +65,12 @@ class WakeUpService : Service() {
     private var screenReceiver: BroadcastReceiver? = null
     private val signGate = SignGate(SIGN_EVERY_MS)
     private var inForeground = false
+
+    /** The last start this service got: it stops for that one, so a start still on its way keeps it. */
+    private var lastStart = 0
+
+    /** A start is being handled and [foreground] was not called for it yet: the service must not stop before that. */
+    private var starting = false
     private val slot = WakeUpNotifications.ServiceSlot()
 
     override fun onCreate() {
@@ -79,13 +85,21 @@ class WakeUpService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val event = intent?.let(::eventOf)
-        // Started again in the awake check (the app restarted, an update): the phone in use now is looked at once,
-        // since no unlock was seen while the service was not running.
-        if (inUseAtStart(event, rendered == null, controller.state.value)) inUseSign()
-        val state = if (event != null) controller.handle(event) else controller.state.value
-        // Started as a foreground service: it must be in the foreground before anything else, also to stop at once.
-        foreground(state)
+        lastStart = startId
+        // What the event changes is rendered at once, inside handle(): an alarm that ends the wake-up would stop this
+        // very start before its startForeground, and Android ends the app for that. The stop comes below, after it.
+        starting = true
+        val state = try {
+            val event = intent?.let(::eventOf)
+            // Started again in the awake check (the app restarted, an update): the phone in use now is looked at once,
+            // since no unlock was seen while the service was not running.
+            if (inUseAtStart(event, rendered == null, controller.state.value)) inUseSign()
+            // Started as a foreground service: it must be in the foreground before anything else, also to stop at once.
+            (if (event != null) controller.handle(event) else controller.state.value).also { foreground(it) }
+        } finally {
+            // Whatever happens above: left on, the service would never stop again.
+            starting = false
+        }
         if (rendered == null) scope.launch { controller.state.collect { render(it) } }
         rendered = Unit
         if (state is WakeState.Idle || state is WakeState.Snoozed) render(state)
@@ -118,6 +132,7 @@ class WakeUpService : Service() {
 
     private fun render(s: WakeState) {
         if (s is WakeState.Idle || s is WakeState.Snoozed) {
+            if (starting) return
             // Answered on the notification that stood in for the service.
             WakeUpNotifications.cancelFallback(this)
             // A snooze is no end of the wake-up: the 4 min reads go on until it rings again.
@@ -134,7 +149,9 @@ class WakeUpService : Service() {
             WakeUpNotifications.cancelAlertSummary(this)
             WakeUpNotifications.cancelBuzzSummary(this)
             inForeground = false
-            stopSelf()
+            // Not for a start that is still on its way (the alarm's broadcast beside the timer): Android ends the app when a
+            // service that is not in the foreground stops before it. That start is handled, then stops it.
+            stopSelf(lastStart)
             return
         }
         holdWakeLock()

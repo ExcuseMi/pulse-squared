@@ -13,24 +13,28 @@ import io.github.excusemi.pulsesquared.log.EventText
 import io.github.excusemi.pulsesquared.log.RecentWords
 import io.github.excusemi.pulsesquared.plugin.api.ContextNames
 import io.github.excusemi.pulsesquared.plugin.api.ContextScope
+import io.github.excusemi.pulsesquared.watchreset.WatchResets
 import io.github.excusemi.pulsesquared.watchvalues.WatchSettingVariables
 
 /**
- * The settings the app or a plugin wrote lately, by setting key: a read that then shows the new value is the app's
- * write coming back, not a change made on the watch. A mark lasts until that read, [KEEP_MS] at most.
+ * The settings the app or a plugin wrote lately, by setting key, with the value: a read that then shows that value is
+ * the app's write coming back, not a change made on the watch; another value is the watch's own. A mark lasts until that
+ * read, [KEEP_MS] at most.
  */
 object AppSettingWrites {
     const val KEEP_MS = 10 * 60_000L
 
     @Volatile var clock: () -> Long = System::currentTimeMillis
-    private val marks = ConcurrentHashMap<String, Long>()
+    private val marks = ConcurrentHashMap<String, Pair<Long, Any?>>()
 
-    /** [key] was written by the app (a screen or a plugin). */
-    fun mark(key: String) { marks[key] = clock() }
+    /** [key] was written by the app (a screen or a plugin), with [value] (null: any). */
+    fun mark(key: String, value: Any? = null) { marks[key] = clock() to value }
 
-    /** Was [key] written by the app lately? Takes the mark. */
-    fun take(key: String): Boolean {
-        val at = marks.remove(key) ?: return false
+    /** Was [key] written by the app lately, as [value] (null: any)? Takes the mark. */
+    fun take(key: String, value: Any? = null): Boolean {
+        val (at, wrote) = marks[key] ?: return false
+        if (value != null && wrote != null && clock() - at <= KEEP_MS && !WatchFacts.same(wrote, value)) return false
+        marks.remove(key)
         return clock() - at <= KEEP_MS
     }
 
@@ -46,13 +50,13 @@ object WatchFacts {
      * The settings a read found changed on the watch itself: a setting value ([WatchSettingVariables]) known before and
      * different now, that the app did not just write ([AppSettingWrites]). By setting key, with the new value.
      */
-    fun settingChanges(before: Map<String, Any?>, fresh: Map<String, Any?>, appWrote: (String) -> Boolean = AppSettingWrites::take): Map<String, Any> {
+    fun settingChanges(before: Map<String, Any?>, fresh: Map<String, Any?>, appWrote: (String, Any) -> Boolean = AppSettingWrites::take): Map<String, Any> {
         val out = LinkedHashMap<String, Any>()
         for ((valueKey, now) in fresh) {
             val key = WatchSettingVariables.settingKeyOf(valueKey) ?: continue
             val was = before[valueKey] ?: continue
             if (now == null || same(was, now)) continue
-            if (appWrote(key)) continue
+            if (appWrote(key, now)) continue
             out[key] = now
         }
         return out
@@ -65,7 +69,7 @@ object WatchFacts {
     fun settingsRead(watch: String, before: Map<String, Any?>, fresh: Map<String, Any?>): List<Event> {
         val byWatch = settingChanges(before, fresh)
         val values = fresh.mapNotNull { (k, v) -> WatchSettingVariables.settingKeyOf(k)?.let { key -> v?.let { key to it } } }.toMap()
-        return settings(watch, values) { key, known -> if (key in byWatch) EventText.Change.WATCH else if (!known) EventText.Change.FIRST else EventText.Change.WRITE }
+        return settings(watch, values, from = WatchResets.From.KEPT) { key, known -> if (key in byWatch) EventText.Change.WATCH else if (!known) EventText.Change.FIRST else EventText.Change.WRITE }
     }
 
     /**
@@ -74,20 +78,32 @@ object WatchFacts {
      * request. Every catalogue setting goes here: a read of the screens ([io.github.excusemi.pulsesquared.catalog.CatalogStore]),
      * a values read, a write's result.
      */
-    fun settings(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null, change: (String, Boolean) -> EventText.Change): List<Event> {
+    fun settings(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null, from: WatchResets.From = WatchResets.From.READ, change: (String, Boolean) -> EventText.Change): List<Event> {
         if (watch.isBlank()) return emptyList()
         val ctx = Events.context.value
-        return values.mapNotNull { (k, v) ->
-            val fields = RecentWords.settingFields(mapOf(k to v))
-            if (StateNames.says(ctx, EventKind.WATCH_SETTING_CHANGED, Actor.watch(watch), fields, watch)) return@mapNotNull null
+        val (same, other) = values.entries.partition { (k, v) ->
+            StateNames.says(ctx, EventKind.WATCH_SETTING_CHANGED, Actor.watch(watch), RecentWords.settingFields(mapOf(k to v)), watch)
+        }
+        val changed = other.map { (k, v) ->
+            val old = ctx.entries[StateNames.key(ContextScope.WATCH, watch, ContextNames.setting(k))]?.field?.value
+            WatchResets.Change(k, old, v, change(k, known(ctx, watch, k)))
+        }
+        // The whole read at once: a watch that came back with factory settings is no change of the person's.
+        val verdict = runCatching { WatchResets.seen(watch, changed, same.associate { it.key to it.value }, from) }
+            .onFailure { timber.log.Timber.w(it, "Watch reset: a read was not judged") }.getOrDefault(WatchResets.Verdict())
+        // There was no reset after all: what counted as one is told as changed on the watch.
+        if (verdict.told.isNotEmpty()) runCatching { WatchResets.tell(watch, verdict.told) }
+        val events = try { changed.filter { it.key !in verdict.skip }.mapNotNull { c ->
             Events.emit(
-                EventKind.WATCH_SETTING_CHANGED, Actor.watch(watch), fields + (EventText.CHANGE to EventField(change(k, known(ctx, watch, k)).name)),
+                EventKind.WATCH_SETTING_CHANGED, Actor.watch(watch),
+                RecentWords.settingFields(mapOf(c.key to c.now)) + (EventText.CHANGE to EventField((if (c.key in verdict.reset) EventText.Change.RESET else c.how).name)),
                 watch = watch, causedBy = causedBy, reason = reason,
             )
-        }
+        } } finally { WatchResets.told(watch, changed) }
+        runCatching { WatchResets.settle(watch) }
+        return events
     }
 
-    /** The settings the app or a plugin wrote: the watch's state now, after the write [causedBy] (where known). */
     /**
      * Whether a settings write's result [r] put the values on the watch now: not one kept for the next connection, held
      * by a busy watch or the quiet night (those are no new value on the watch yet; its next read says what it has).
@@ -95,8 +111,19 @@ object WatchFacts {
     fun writtenNow(r: io.github.excusemi.pulsesquared.plugin.api.PluginResult<io.github.excusemi.pulsesquared.plugin.api.Delivered>): Boolean =
         r is io.github.excusemi.pulsesquared.plugin.api.PluginResult.Ok && r.value == io.github.excusemi.pulsesquared.plugin.api.Delivered.NOW
 
+    /**
+     * The settings the app or a plugin wrote: the watch's state now, after the write [causedBy] (where known). A number
+     * for a value the watch can measure ([io.github.excusemi.pulsesquared.catalog.SettingsCatalog.MEASURED_BY_WATCH]) turns "set by hand" on in the same write:
+     * known at once, as a reset may come before the next read ([WatchResets] puts back only a number set by hand).
+     */
     fun settingsWritten(watch: String, values: Map<String, Any>, causedBy: String? = null, reason: String? = null): List<Event> =
-        settings(watch, values, causedBy, reason) { _, _ -> EventText.Change.WRITE }
+        settings(watch, byHand(values) + values, causedBy, reason, if (reason in FOR_A_WHILE) WatchResets.From.TEMPORARY else WatchResets.From.WRITTEN) { _, _ -> EventText.Change.WRITE }
+
+    private fun byHand(values: Map<String, Any>): Map<String, Any> =
+        io.github.excusemi.pulsesquared.catalog.SettingsCatalog.MEASURED_BY_WATCH.filterKeys { it in values }.values.associateWith { true }
+
+    /** The reasons of writes that hold a setting for a while and are taken back by whoever wrote them. */
+    private val FOR_A_WHILE = setOf(io.github.excusemi.pulsesquared.notifications.DndVibrate.REASON, io.github.excusemi.pulsesquared.nightwindow.EarlyNightRunner.REASON)
 
     /**
      * A read of the app's screens ([io.github.excusemi.pulsesquared.catalog.CatalogStore]): seen first, or changed on the
@@ -105,7 +132,7 @@ object WatchFacts {
      */
     fun settingsSeen(watch: String, values: Map<String, Any?>, appKept: Set<String> = emptySet()): List<Event> =
         settings(watch, values.mapNotNull { (k, v) -> v?.let { k to it } }.toMap()) { k, known ->
-            if (!known) EventText.Change.FIRST else if (k in appKept || AppSettingWrites.take(k)) EventText.Change.WRITE else EventText.Change.WATCH
+            if (!known) EventText.Change.FIRST else if (k in appKept || AppSettingWrites.take(k, values[k])) EventText.Change.WRITE else EventText.Change.WATCH
         }
 
     private fun known(ctx: ContextState, watch: String, key: String): Boolean =
@@ -180,5 +207,5 @@ object WatchFacts {
     }
 
     /** Kept values come back from JSON as doubles: 6420.0 is the 6420 just read. */
-    private fun same(a: Any, b: Any): Boolean = if (a is Number && b is Number) a.toDouble() == b.toDouble() else a == b
+    internal fun same(a: Any, b: Any): Boolean = if (a is Number && b is Number) a.toDouble() == b.toDouble() else a == b
 }

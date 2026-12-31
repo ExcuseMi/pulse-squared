@@ -426,6 +426,10 @@
     <string name="catalog_sec_notifications_signal_title">Tijdsignaal</string>
     <string name="catalog_set_hourly_signal_title">Uursignaal</string>
     <string name="catalog_set_hourly_signal_subtitle">Elk heel uur een piep</string>
+    <string name="catalog_set_button_tone_title">Knoptoon</string>
+    <string name="catalog_set_button_tone_subtitle">Een piep bij elke druk op een knop</string>
+    <string name="catalog_set_button_vibration_title">Knoptrilling</string>
+    <string name="catalog_set_button_vibration_subtitle">Een korte trilling bij elke druk op een knop</string>
     <string name="catalog_sec_notifications_quiet_title">Niet storen</string>
     <string name="catalog_set_classic_do_not_disturb_title">Niet storen</string>
     <string name="catalog_set_classic_do_not_disturb_subtitle">Het horloge piept en trilt niet</string>

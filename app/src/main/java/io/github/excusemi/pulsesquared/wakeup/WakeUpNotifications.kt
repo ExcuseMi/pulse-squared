@@ -111,7 +111,7 @@ object WakeUpNotifications {
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
 
-    /** The alarm's channels (also for [LockedWakeUpService]). */
+    /** The alarm's channels, for its other notifications. */
     fun ensureChannels(context: Context) = channels(context)
 
     private fun channels(context: Context) {
@@ -340,18 +340,79 @@ object WakeUpNotifications {
         if (!buzz) cancelBuzzSummary(host)
     }
 
-    /** The service could not start: a notification that rings by itself and opens the alarm screen. */
-    fun fallback(context: Context, s: WakeState.Ringing) {
+    /**
+     * The service could not start: a notification that rings by itself and opens the alarm screen. [alone]: nothing else
+     * plays, so it repeats its sound until it is answered, at most as long as a ringing lasts. False: the app's
+     * notifications are off, nothing rings.
+     */
+    fun fallback(context: Context, s: WakeState.Ringing, alone: Boolean = false): Boolean {
         cancelLeftoverInfo(context)
         postAlertSummary(context)
-        runCatching { manager(context)?.notify(ID_FALLBACK, ringingBuilder(context, s, FALLBACK).setOngoing(false).setAutoCancel(true).build()) }
+        val b = ringingBuilder(context, s, FALLBACK).setOngoing(false).setAutoCancel(true)
+        if (alone) b.setTimeoutAfter(WakeUpMachine.CAP.toMillis())
+        return ring(context, b, alone)
     }
 
+    /** Posts [b], which rings by its channel; [repeat]: over and over. False: Android shows none of it. */
+    private fun ring(context: Context, b: NotificationCompat.Builder, repeat: Boolean): Boolean = runCatching {
+        val m = manager(context) ?: return false
+        val n = b.build()
+        if (repeat) n.flags = n.flags or Notification.FLAG_INSISTENT
+        m.notify(ID_FALLBACK, n)
+        m.areNotificationsEnabled() && m.getNotificationChannel(FALLBACK)?.importance != NotificationManager.IMPORTANCE_NONE
+    }.getOrDefault(false)
+
     /** The service could not start for the question at the alarm's time: a notification asks until the alarm starts. */
-    fun fallbackAsk(context: Context, s: WakeState.Asking) {
+    fun fallbackAsk(context: Context, s: WakeState.Asking) = ask(context, askUpBuilder(context, s))
+
+    /** The same for the awake check's question, open since [asked]. */
+    fun fallbackAsk(context: Context, s: WakeState.AwakeCheck, asked: java.time.Instant) = ask(context, askBuilder(context, s, asked))
+
+    private fun ask(context: Context, b: NotificationCompat.Builder) {
         postAlertSummary(context)
-        runCatching { manager(context)?.notify(ID_FALLBACK, askUpBuilder(context, s).setOngoing(false).setTimeoutAfter(WakeUpMachine.ANSWER.toMillis()).build()) }
+        runCatching { manager(context)?.notify(ID_FALLBACK, b.setOngoing(false).setTimeoutAfter(WakeUpMachine.ANSWER.toMillis()).build()) }
     }
+
+    /** The alarm [at] while the phone is locked after a restart, with [stop] as its Stop. Reads nothing kept behind the lock. */
+    internal fun lockedBuilder(context: Context, at: java.time.Instant, channel: String, stop: PendingIntent): NotificationCompat.Builder {
+        channels(context)
+        val text = context.getString(R.string.wakeup_locked_text)
+        return NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
+            .setContentTitle(context.getString(R.string.wakeup_locked_title, lockedClock(context, at)))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .addAction(0, context.getString(R.string.wakeup_stop), stop)
+    }
+
+    internal fun lockedClock(context: Context, at: java.time.Instant): String {
+        val t = at.atZone(java.time.ZoneId.systemDefault())
+        return io.github.excusemi.pulsesquared.i18n.ClockText.time(t.hour, t.minute, io.github.excusemi.pulsesquared.utils.AppClock.hour24(context),
+            context.resources.configuration.locales[0] ?: java.util.Locale.getDefault())
+    }
+
+    /**
+     * [LockedWakeUpService] was refused: the notification rings the alarm [at] by itself, over and over, until its Stop,
+     * a swipe or the time a ringing lasts. Its page opens full screen when allowed. False: nothing can ring.
+     */
+    fun lockedRing(context: Context, at: java.time.Instant): Boolean {
+        val stop = WakeUpRuntime.broadcast(context, 58, LockedWakeUp.ACTION_NOTICE_STOP, at)
+        val page = PendingIntent.getActivity(context, 59, Intent(context, LockedWakeUpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val b = alerting(lockedBuilder(context, at, FALLBACK, stop))
+            .setDeleteIntent(stop)
+            .setContentIntent(page)
+            .setTimeoutAfter(LockedWakeUpService.CAP_MS)
+        if (canFullScreen(context)) b.setFullScreenIntent(page, true)
+        postAlertSummary(context)
+        return ring(context, b, repeat = true)
+    }
+
+    fun cancelLockedRing(context: Context) { cancelFallback(context); cancelAlertSummary(context) }
 
     /**
      * "Up already?" before the time of [alarm], with "I'm up, skip". No sound or vibration (the buzz's channel, so it

@@ -22,6 +22,8 @@ import java.lang.ref.WeakReference
 /** The testing build's support tools: log upload, watch data, the support ID and remote help. */
 object TestingSupport : SupportTools {
     override fun start(app: Application, crashedBefore: Boolean) {
+        // The notification frames in the log, without their words.
+        org.avmedia.gshockapi.casio.NotificationFrameLog.on = true
         // Automatic log upload (off by default): the 30 minute job, and an upload soon after errors and the crash before.
         LogUpload.start(app, crashedBefore)
         // Remote help (off by default): asks the upload's server for signed commands every 5 minutes.

@@ -74,7 +74,7 @@ object MainRoutes {
 
     val subPages: List<Screens> = listOf(
         Screens.Alarms, Screens.WatchAlarms, Screens.WatchTimer, Screens.NotificationSettings, Screens.TideOnWatch,
-        Screens.WorkoutSettings, Screens.WorkoutActivity, Screens.HeartZones, Screens.LiveWorkout, Screens.Category, Screens.WatchTime, Screens.Battery,
+        Screens.WorkoutSettings, Screens.WorkoutActivity, Screens.HeartZones, Screens.LiveWorkout, Screens.Category, Screens.WatchTime, Screens.Battery, Screens.WatchTemperature,
         Screens.Detail, Screens.Source,
         Screens.WhileRoutine, Screens.Routine, Screens.RoutineRun, Screens.RoutinesSent, Screens.OnTheWatch, Screens.Slot,
         Screens.Tide, Screens.Timeline, Screens.WatchSettings, Screens.WatchModes, Screens.WorldTime,

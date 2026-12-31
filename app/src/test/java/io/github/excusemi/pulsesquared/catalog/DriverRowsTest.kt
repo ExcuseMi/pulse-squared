@@ -25,7 +25,7 @@ class DriverRowsTest {
     private val gmwTime = listOf("classic_date_format", "classic_time_adjustment", "classic_adjustment_minutes", "phone_adjustment_notify")
     private val gmw = mapOf(
         "watch" to light + gmwTime + "classic_power_saving",
-        "notifications" to listOf("classic_button_tone", "hourly_signal"),
+        "notifications" to listOf("button_tone", "hourly_signal"),
     )
 
     private val h5600Watch = listOf("auto_light", "light_duration", "phone_hr_sensor", "wear_detection", "wrist_side")
@@ -39,7 +39,7 @@ class DriverRowsTest {
         "alarms" to listOf("smart_alarm", "smart_alarm_time", "smart_alarm_window_min", "smart_alarm_snooze", "countdown_timer"),
         // The sound and vibration modes are no rows: the page shows each event (WatchAlerts).
         "notifications" to listOf("notification_pattern", "notification_language",
-            "notification_off_at_night", "hourly_signal"),
+            "notification_off_at_night", "button_tone", "button_vibration", "hourly_signal"),
     )
 
     @Test fun theGmwB5000FamilyShowsItsClassicRows() {
@@ -59,13 +59,13 @@ class DriverRowsTest {
     }
 
     @Test fun theEcbModelsHaveDoNotDisturbAndNoPowerSaving() {
-        assertEquals(mapOf("watch" to light + gmwTime, "notifications" to listOf("classic_button_tone", "hourly_signal", "classic_do_not_disturb")), rows("ECB-30"))
+        assertEquals(mapOf("watch" to light + gmwTime, "notifications" to listOf("button_tone", "hourly_signal", "classic_do_not_disturb")), rows("ECB-30"))
     }
 
     @Test fun theMtgModels() {
-        assertEquals(mapOf("watch" to gmw.getValue("watch"), "notifications" to listOf("classic_button_tone")), rows("MTG-B1000"))
+        assertEquals(mapOf("watch" to gmw.getValue("watch"), "notifications" to listOf("button_tone")), rows("MTG-B1000"))
         val b3000 = mapOf("watch" to listOf("light_duration", "classic_time_adjustment", "classic_adjustment_minutes", "phone_adjustment_notify"),
-            "notifications" to listOf("classic_button_tone"))
+            "notifications" to listOf("button_tone"))
         assertEquals(b3000, rows("MTG-B3000"))
         assertEquals(b3000, rows("MTG-B3100"))
     }
@@ -73,7 +73,7 @@ class DriverRowsTest {
     @Test fun theOceanusAndAblModels() {
         assertEquals(mapOf("watch" to listOf("classic_time_adjustment", "phone_adjustment_notify")), rows("OCW-S400"))
         assertEquals(mapOf("watch" to listOf("light_duration", "classic_time_adjustment", "classic_adjustment_minutes", "phone_adjustment_notify", "classic_power_saving"),
-            "notifications" to listOf("classic_button_tone", "hourly_signal")), rows("ABL-100WE"))
+            "notifications" to listOf("button_tone", "hourly_signal")), rows("ABL-100WE"))
     }
 
     @Test fun theH5600FamilyIsAsBefore() {
@@ -139,9 +139,6 @@ class DriverRowsTest {
         assertEquals(WriteOutcome.Done, w.write("classic_date_format", "DD:MM"))
         assertEquals(1, w.frames.getValue(0x13)[4].toInt())
         assertEquals("DD:MM", w.read("classic_date_format"))
-        assertEquals(true, w.read("classic_button_tone"))
-        assertEquals(WriteOutcome.Done, w.write("classic_button_tone", false))
-        assertEquals(false, w.read("classic_button_tone"))
         assertEquals(WriteOutcome.Done, w.write("classic_power_saving", false))
         assertEquals(false, w.read("classic_power_saving"))
     }
@@ -151,7 +148,7 @@ class DriverRowsTest {
         val s = SettingsCatalog.find("classic_time_adjustment")!!
         assertSame(ClassicViaDriver.Elsewhere, ClassicViaDriver.read(s) { generic.get(it) })
         assertEquals(null, ClassicViaDriver.write(s, true) { k, v -> generic.set(k, v) })
-        // Button vibration: no driver has it.
+        // Button vibration: the coded twin.
         assertSame(ClassicViaDriver.Elsewhere, ClassicViaDriver.read(SettingsCatalog.find("classic_key_vibration")!!) { Gmw().seam.get(it) })
     }
 }

@@ -59,7 +59,7 @@ Setting ids and values (a watch only uses those it has):
 |---|---|
 | `auto_light` | `on`, `off` |
 | `light_duration` | `short`, `long` |
-| `hourly_signal`, `step_reminder`, `wear_detection`, `smart_alarm`, `smart_alarm_snooze` | `on`, `off` |
+| `hourly_signal`, `button_tone`, `button_vibration`, `step_reminder`, `wear_detection`, `smart_alarm`, `smart_alarm_snooze` | `on`, `off` |
 | `activity_running`, `activity_walking`, `activity_gym_workout`, `activity_interval_timer` | `on`, `off` |
 | `watch_face` | `time_only`, `custom`, `steps`, `tide` |
 | `custom_slot` | `steps`, `training_status`, `monthly_distance_run`, `monthly_distance_walk`, `heart_rate`, `highest_lowest_heart_rate`, `sleep_score_and_level`, `sleep_time`, `sleep_rating`, `calories`, `active_time`, `sunrise_sunset`, `moon_age` |

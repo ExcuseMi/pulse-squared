@@ -129,6 +129,12 @@ object SmartAlarmRunner {
         @Volatile var noAnswer = false
         /** The backup is wanted on and every alarm of the watch is in use. */
         @Volatile var noFreeAlarm = false
+        /** An alarm of the watch was at its factory value: the watch was reset. */
+        @Volatile var factory = false
+        /** A reset of the watch is known: an alarm at its factory value is no edit. */
+        @Volatile var reset = false
+        /** The smart alarm waits for what the backup tells ([WatchAlarmMapper.unsure]). */
+        @Volatile var unsure = false
     }
 
     /**
@@ -172,7 +178,7 @@ object SmartAlarmRunner {
             val app = context.applicationContext
             val e = EntryPointAccessors.fromApplication(app, WatchEntry::class.java)
             val watch = connectedKey(live, watchKey(app)).also { run.key = it }
-            val now = ZonedDateTime.now()
+            val now = clock()
             val i = WakeUpRuntime.inputs(app, now)
             // From a few minutes back: the backup of a wake-up that just passed still rings until you are up.
             val occ = WakePlanner.occurrences(now.minus(WatchAlarmMapper.BACKUP), i.alarms, i.oneOffs, i.free, i.appts, days = 3)
@@ -188,14 +194,19 @@ object SmartAlarmRunner {
             }
             val st = store(app)
             var s = st.load(watch)
+            // A reset was noticed since: an alarm at its factory value, also one "kept" as an edit, is the reset's.
+            run.reset = managed && io.github.excusemi.pulsesquared.watchreset.WatchResets.alarmsOutdated(watch, s.checkedAt)
             val reads = managed || s.smart.known != null || s.slot != null
             val left = leftBackups(app, watch)
             // The hourly check: what the app knows may be stale, so the watch is read and compared with the plan, also
             // in the quiet night (the approved exception: a wrong alarm is worse than a read at night).
-            val due = WatchAlarmMapper.checkDue(s.checkedAt?.let(java.time.Instant::ofEpochMilli), now.toInstant())
+            // Due too when the watch asked for the time in this link's setup (39 02), as it does after a reset.
+            val due = WatchAlarmMapper.checkDue(s.checkedAt?.let(java.time.Instant::ofEpochMilli), now.toInstant()) ||
+                io.github.excusemi.pulsesquared.watchreset.WatchResets.askedSince(watch, s.checkedAt) || run.reset
             val quiet = io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(watch)
             if (WatchAlarmMapper.quietHold(reads, quiet, want, s.smart, s.backup, s.failed, left.isNotEmpty(), due)) {
-                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: not read ($why): the quiet night, and the watch already holds the plan")
+                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: not read ($why): the quiet night, and " +
+                    if (s.smart.respect != null || s.backup.respect != null) "the change made on the watch is kept" else "the watch already holds the plan")
                 return@runCatching
             }
             // A write the watch did not take waits for its own retry time: a plan made again with the same content (the
@@ -214,7 +225,7 @@ object SmartAlarmRunner {
                 AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: not read again ($why): checked $ago s ago for the same alarms")
                 return@runCatching
             }
-            val reason = if (quiet && due) "$why, the hourly check" else why
+            val reason = if (quiet && due) "$why, ${if (io.github.excusemi.pulsesquared.watchreset.WatchResets.askedSince(watch, s.checkedAt)) "the watch asked for the time" else "the hourly check"}" else why
             if (reads) AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: reading the watch's alarms ($reason)")
             run.reason = reason
             var failed = false
@@ -232,13 +243,23 @@ object SmartAlarmRunner {
                 failed = failed || !ok
                 if (!ok) miss = WakeWriteRetry.withBackup(miss, if (run.noFreeAlarm) WakeWriteRetry.Miss.NO_FREE_ALARM else WakeWriteRetry.Miss.NOT_WRITTEN)
             }
+            // The backup told now whether the smart alarm went off by a reset or by hand.
+            if (run.unsure) {
+                run.reset = run.factory
+                // By a reset: kept now, as a check that breaks off here finds the backup in place the next time.
+                if (run.reset) { s = s.copy(smart = Held()); st.save(watch, s) }
+                val (h, ok, _) = smart(app, e.catalog(), want.smart, s.smart, s.seenAt, now, diffs, !quiet, run)
+                s = s.copy(smart = h)
+                failed = failed || !ok
+                if (!ok) miss = miss ?: WakeWriteRetry.Miss.NOT_WRITTEN
+            }
             if (reads) {
                 // A check that did not go through in full stays due (and is retried as a failed write).
                 if (!failed) s = s.copy(checkedAt = now.toInstant().toEpochMilli())
                 // When it ended: a check that took long still covers the plans made again while it ran.
                 val ended = WatchAlarmMapper.lastCheckAfter(!failed, java.time.Instant.now(), want)
                 if (ended == null) lastCheck.remove(watch) else lastCheck[watch] = ended
-                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " + WatchAlarmMapper.checkLine(diffs, !failed))
+                AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " + WatchAlarmMapper.checkLine(diffs, !failed, s.smart.respect != null || s.backup.respect != null))
             }
             pending(app, watch, miss.takeIf { failed }, s.failed, plan)
             // The morning the write was for keeps it, until a later write goes through.
@@ -247,6 +268,7 @@ object SmartAlarmRunner {
                 else io.github.excusemi.pulsesquared.wakeup.WakeUpStore(app).clearMorning(at, io.github.excusemi.pulsesquared.wakeup.MorningWhat.NOT_WRITTEN)
             }
             st.save(watch, s.copy(failed = failed))
+            if (run.factory) io.github.excusemi.pulsesquared.watchreset.WatchResets.alarmsReset(watch)
         }.onFailure {
             val read = WatchAlarmMapper.brokeOffReading(it is ReadFailed, run.writing)
             Timber.w(it, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " + if (read) "reading the watch failed" else "the check failed")
@@ -275,6 +297,9 @@ object SmartAlarmRunner {
     /** The link of the watch this check runs for ([io.github.excusemi.pulsesquared.watch.PerWatch.link]); 0 without one. */
     private fun linkNow(): Int = (io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.watch.PerWatch.live().singleOrNull())
         ?.let(io.github.excusemi.pulsesquared.watch.PerWatch::link) ?: 0
+
+    /** The time a check plans by; a test seam. */
+    @Volatile internal var clock: () -> ZonedDateTime = { ZonedDateTime.now() }
 
     /** A monotonic clock for the retry times; a test seam. */
     @Volatile internal var monotonicMs: () -> Long = { System.nanoTime() / 1_000_000 }
@@ -338,9 +363,15 @@ object SmartAlarmRunner {
         }
         val held = SmartValue(on, time, (got["smart_alarm_window_min"] as? Number)?.toInt() ?: 30)
         // Off after its ring (a snooze stopped on the watch): not the person's change, so the next wake-up sets it again.
-        val rang = WatchAlarmMapper.rangOff(held, s0.known, seenAt?.let(java.time.Instant::ofEpochMilli), now.toInstant(), now.zone)
+        val reset = WatchAlarmMapper.toFactory(held, s0.known) || (run.reset && held == WatchAlarmMapper.FACTORY_SMART)
+        if (reset) factory("smart alarm", run)
+        val rang = !reset && WatchAlarmMapper.rangOff(held, s0.known, seenAt?.let(java.time.Instant::ofEpochMilli), now.toInstant(), now.zone)
         if (rang) AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: the smart alarm went off after ringing (snooze stopped on the watch), not a change by hand")
-        val s = if (rang) Held(held) else s0
+        val s = if (rang || reset) Held(held) else s0
+        if (!reset && !rang && !run.unsure && (edits || s0.respect != null) && want?.on == true && WatchAlarmMapper.unsure(held, s0.known)) {
+            run.unsure = true
+            return Triple(s0, true, true)
+        }
         // No wake-up alarms any more: what the app set is turned off once, then the smart alarm is the person's again.
         val w = want ?: SmartValue(false, held.minutes, held.window)
         val step = WatchSync.step(w, held, s, SmartValue::same, edits)
@@ -445,7 +476,9 @@ object SmartAlarmRunner {
         val a = alarms[slot]
         val held = SlotValue(a.enabled, a.hour * 60 + a.minute)
         val w = want ?: SlotValue(false, held.minutes)
-        val step = WatchSync.step(w, held, s, SlotValue::same, edits)
+        val reset = WatchAlarmMapper.toFactory(held, s.known) || ((run.reset || run.factory) && held == WatchAlarmMapper.FACTORY_SLOT)
+        if (reset) factory("backup alarm ${slot + 1}", run)
+        val step = WatchSync.step(w, held, if (reset) Held(held) else s, SlotValue::same, edits)
         if (step.edited) edited(context, R.string.wakeup_watch_edited_slot)
         val write = step.write ?: return Triple(slot.takeIf { want != null }, if (want == null) Held() else step.state, true)
         diffs += WatchAlarmMapper.difference("alarm ${slot + 1}", WatchAlarmMapper.shown(held.on, held.minutes), WatchAlarmMapper.shown(write.on, write.minutes))
@@ -478,6 +511,12 @@ object SmartAlarmRunner {
             want == null -> Triple(null, Held(), true)
             else -> Triple(slot, WatchSync.written(step.state), true)
         }
+    }
+
+    /** [what] is at its factory value: the watch was reset, so the plan goes on it again. */
+    private fun factory(what: String, run: CheckRun) {
+        run.factory = true
+        AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: the $what is at its factory value: the watch was reset, not a change by hand")
     }
 
     /** Changed on the watch (or its settings page): kept until the next planned change, said once in Recent. */

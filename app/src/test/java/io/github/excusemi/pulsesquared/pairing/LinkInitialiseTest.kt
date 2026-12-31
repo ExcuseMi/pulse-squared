@@ -5,8 +5,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,17 +20,23 @@ import org.junit.Test
 class LinkInitialiseTest {
     private val address = "AA:BB:CC:DD:EE:01"
 
-    private fun setup(initMs: Long = 0): Pair<GShockRepository, CompanionDeviceCoordinator> {
+    /** The coordinator on the test's virtual clock: a [delay] of the test lets everything due by then run first. */
+    private fun TestScope.coordinator(repository: GShockRepository) =
+        CompanionDeviceCoordinator(mockk(relaxed = true), repository).also {
+            it.coordinatorScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        }
+
+    private fun TestScope.setup(initMs: Long = 0): Pair<GShockRepository, CompanionDeviceCoordinator> {
         val repository = mockk<GShockRepository>(relaxed = true)
         every { repository.isConnectedTo(address) } returns true
         coEvery { repository.waitForConnection(address) } coAnswers { if (initMs > 0) delay(initMs) }
-        return repository to CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        return repository to coordinator(repository)
     }
 
     /** Waits for the coordinator's launched attempts to end. */
     private suspend fun settle() = delay(400)
 
-    @Test fun aLinkReadyWithNoAttemptRunningIsInitialisedOnce() = runBlocking {
+    @Test fun aLinkReadyWithNoAttemptRunningIsInitialisedOnce() = runTest {
         val (repository, coordinator) = setup()
         coordinator.onLinkReady(address)
         settle()
@@ -36,7 +46,7 @@ class LinkInitialiseTest {
         coVerify(exactly = 1) { repository.waitForConnection(address) }
     }
 
-    @Test fun aTriggerOnAConnectedUninitialisedLinkInitialisesItAndALaterOneSkips() = runBlocking {
+    @Test fun aTriggerOnAConnectedUninitialisedLinkInitialisesItAndALaterOneSkips() = runTest {
         val (repository, coordinator) = setup()
         coordinator.connectNow(address)
         settle()
@@ -46,7 +56,7 @@ class LinkInitialiseTest {
         coVerify(exactly = 1) { repository.waitForConnection(address) }
     }
 
-    @Test fun racingTriggersAndTheReadyEventGiveOneInitialise() = runBlocking {
+    @Test fun racingTriggersAndTheReadyEventGiveOneInitialise() = runTest {
         val (repository, coordinator) = setup(initMs = 300)
         coordinator.connectNow(address)
         coordinator.connectNow(address)
@@ -58,7 +68,7 @@ class LinkInitialiseTest {
         coVerify(exactly = 1) { repository.waitForConnection(address) }
     }
 
-    @Test fun aDropClearsTheFlagAndTheNextLinkIsInitialisedAgain() = runBlocking {
+    @Test fun aDropClearsTheFlagAndTheNextLinkIsInitialisedAgain() = runTest {
         val (repository, coordinator) = setup()
         coordinator.onLinkReady(address)
         settle()
@@ -68,11 +78,11 @@ class LinkInitialiseTest {
         coVerify(exactly = 2) { repository.waitForConnection(address) }
     }
 
-    @Test fun aLinkReadyWhileAnAttemptWaitsIsInitialisedByThatAttemptOnly() = runBlocking {
+    @Test fun aLinkReadyWhileAnAttemptWaitsIsInitialisedByThatAttemptOnly() = runTest {
         val repository = mockk<GShockRepository>(relaxed = true)
         var up = false
         every { repository.isConnectedTo(address) } answers { up }
-        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val coordinator = coordinator(repository)
         // The normal reconnect: the attempt waits, the link comes up, its ready event arrives during the wait.
         coEvery { repository.waitForConnection(address) } coAnswers { delay(100); up = true; coordinator.onLinkReady(address); delay(100) }
         coordinator.connectNow(address)
@@ -80,7 +90,7 @@ class LinkInitialiseTest {
         coVerify(exactly = 1) { repository.waitForConnection(address) }
     }
 
-    @Test fun aConnectionStartedClearsTheFlagAndTheReadyEventInitialisesTheLinkAgain() = runBlocking {
+    @Test fun aConnectionStartedClearsTheFlagAndTheReadyEventInitialisesTheLinkAgain() = runTest {
         val (repository, coordinator) = setup()
         coordinator.onLinkReady(address)
         settle()
@@ -95,12 +105,12 @@ class LinkInitialiseTest {
         coVerify(exactly = 2) { repository.waitForConnection(address) }
     }
 
-    @Test fun aWaitThatReturnsWithTheLinkDownSetsNoFlag() = runBlocking {
+    @Test fun aWaitThatReturnsWithTheLinkDownSetsNoFlag() = runTest {
         val repository = mockk<GShockRepository>(relaxed = true)
         var up = true
         every { repository.isConnectedTo(address) } answers { up }
         coEvery { repository.waitForConnection(address) } coAnswers { delay(50); up = false }
-        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val coordinator = coordinator(repository)
         coordinator.onLinkReady(address)
         settle()
         assertFalse(coordinator.isInitialised(address))
@@ -108,10 +118,10 @@ class LinkInitialiseTest {
         coVerify(exactly = 0) { repository.disconnect(address) }
     }
 
-    @Test fun aNewLinkDuringTheInitialiseGetsNoFlagThenItsOwnInitialise() = runBlocking {
+    @Test fun aNewLinkDuringTheInitialiseGetsNoFlagThenItsOwnInitialise() = runTest {
         val repository = mockk<GShockRepository>(relaxed = true)
         every { repository.isConnectedTo(address) } returns true
-        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val coordinator = coordinator(repository)
         var calls = 0
         var flaggedAfterFirst: Boolean? = null
         coEvery { repository.waitForConnection(address) } coAnswers {
@@ -137,11 +147,11 @@ class LinkInitialiseTest {
     }
 
     /** The old link's init runs on past its end; the watch's return joins that attempt; the new link still gets its own. */
-    @Test fun aRelinkThatJoinedTheOldAttemptIsInitialisedWhenThatEnds() = runBlocking {
+    @Test fun aRelinkThatJoinedTheOldAttemptIsInitialisedWhenThatEnds() = runTest {
         val repository = mockk<GShockRepository>(relaxed = true)
         var up = true
         every { repository.isConnectedTo(address) } answers { up }
-        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val coordinator = coordinator(repository)
         val oldEnds = kotlinx.coroutines.CompletableDeferred<Unit>()
         var calls = 0
         coEvery { repository.waitForConnection(address) } coAnswers { if (++calls == 1) oldEnds.await() }
@@ -164,10 +174,29 @@ class LinkInitialiseTest {
         assertTrue(coordinator.isInitialised(address))
     }
 
-    @Test fun aSecondConnectionStartedWithoutADropIsANewLink() = runBlocking {
+    /** The old link drops before its attempt began: the attempt runs on the new link, and one initialise is enough. */
+    @Test fun aRelinkBeforeTheOldAttemptBeganIsInitialisedOnce() = runTest {
+        val repository = mockk<GShockRepository>(relaxed = true)
+        var up = true
+        every { repository.isConnectedTo(address) } answers { up }
+        val coordinator = coordinator(repository)
+        coordinator.onConnectionStarted(address)
+        coordinator.connectNow(address)
+        up = false
+        coordinator.onLinkDropped(address)
+        coordinator.connectNow(address)
+        coordinator.onConnectionStarted(address)
+        up = true
+        coordinator.onLinkReady(address)
+        settle()
+        coVerify(exactly = 1) { repository.waitForConnection(address) }
+        assertTrue(coordinator.isInitialised(address))
+    }
+
+    @Test fun aSecondConnectionStartedWithoutADropIsANewLink() = runTest {
         val repository = mockk<GShockRepository>(relaxed = true)
         every { repository.isConnectedTo(address) } returns true
-        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val coordinator = coordinator(repository)
         var calls = 0
         coEvery { repository.waitForConnection(address) } coAnswers {
             if (++calls == 1) { coordinator.onConnectionStarted(address); delay(50); coordinator.onConnectionStarted(address) }
@@ -178,17 +207,17 @@ class LinkInitialiseTest {
         assertTrue(coordinator.isInitialised(address))
     }
 
-    @Test fun aReadyEventWithTheLinkGoneDialsNothingAndReleasesNothing() = runBlocking {
+    @Test fun aReadyEventWithTheLinkGoneDialsNothingAndReleasesNothing() = runTest {
         val repository = mockk<GShockRepository>(relaxed = true)
         every { repository.isConnectedTo(address) } returns false
-        val coordinator = CompanionDeviceCoordinator(mockk(relaxed = true), repository)
+        val coordinator = coordinator(repository)
         coordinator.onLinkReady(address)
         settle()
         coVerify(exactly = 0) { repository.waitForConnection(address) }
         coVerify(exactly = 0) { repository.disconnect(address) }
     }
 
-    @Test fun aFailedInitialiseOnTheReadyPathIsOneTryWithoutARelease() = runBlocking {
+    @Test fun aFailedInitialiseOnTheReadyPathIsOneTryWithoutARelease() = runTest {
         val (repository, coordinator) = setup()
         coEvery { repository.waitForConnection(address) } coAnswers { error("refused") }
         coordinator.onLinkReady(address)
@@ -198,7 +227,7 @@ class LinkInitialiseTest {
         assertFalse(coordinator.isInitialised(address))
     }
 
-    @Test fun theReadyPathRunsInABackgroundWindowForAKeptWatch() = runBlocking {
+    @Test fun theReadyPathRunsInABackgroundWindowForAKeptWatch() = runTest {
         val (repository, coordinator) = setup()
         var background: Boolean? = null
         coEvery { repository.waitForConnection(address) } coAnswers { background = io.github.excusemi.pulsesquared.session.BackgroundConnection.activeFor(address) }
@@ -208,7 +237,7 @@ class LinkInitialiseTest {
         assertTrue(background!!)
     }
 
-    @Test fun aSyncWatchsReadyPathInitialisesOnceInABackgroundWindow() = runBlocking {
+    @Test fun aSyncWatchsReadyPathInitialisesOnceInABackgroundWindow() = runTest {
         val roles = io.github.excusemi.pulsesquared.session.WatchRoles
         val name = roles.nameOf; val keep = roles.canKeep
         roles.nameOf = { "DW-H5600" }; roles.canKeep = { false }

@@ -55,7 +55,9 @@ object AppDataTransfer {
         val taken = file.filter { (k, v) ->
             !k.startsWith(HISTORY_KEY) && (if (content.full) ExportRules.takenInFull(k, v) else ExportRules.verdict(k, v) == ExportRules.Verdict.EXPORT)
         }
-        val settings = if (content.full) taken else taken.filterKeys { ExportRules.restoredKey(it) == null }
+        val settings = (if (content.full) taken else taken.filterKeys { ExportRules.restoredKey(it) == null })
+            // The days between the backup and now were not recorded.
+            .let { it + io.github.excusemi.pulsesquared.battery.DayUseStore.restored(it, now) }
         val restored = if (content.full) emptyMap() else taken.mapNotNull { (k, v) -> ExportRules.restoredKey(k)?.let { it to v } }.toMap()
         // Each JS plugin of the file: the backup's state in place of an earlier import's (a missing switch is off).
         val plugins = settings.keys.filter(ExportRules::isJsCode).map { it.removeSuffix("files") }

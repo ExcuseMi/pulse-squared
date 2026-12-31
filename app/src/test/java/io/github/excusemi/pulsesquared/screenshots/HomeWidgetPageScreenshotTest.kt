@@ -86,6 +86,13 @@ class HomeWidgetPageScreenshotTest : ScreenshotTest() {
         assertEquals(HomeWidgetValues.DEFAULT, spots)
     }
 
+    /** No choice of what a tap opens: one line says it. */
+    @Test fun whatATapDoesIsSaid() {
+        composeRule.setContent { ThemedFrame(false) { HomeWidgetChoiceContent(narrow) } }
+        composeRule.onNodeWithTag("setting:Tapping a value opens").assertDoesNotExist()
+        composeRule.onNodeWithText("Tapping a value shows it in a small window, the rest opens Today.").assertExists()
+    }
+
     @Test fun aPickIsGivenOn() {
         val picked = mutableListOf<String?>()
         val added = mutableListOf<Boolean>()

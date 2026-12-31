@@ -83,6 +83,9 @@ object FaceFacts {
             if (busy) "while the watch is busy (0x28 b8 bit 04)" else "for the watch"
     }
 
+    /** [noChange] while the face [name] the watch did not take waits here for its next try ([next]). */
+    fun notTaken(name: String, next: String): String = "no change in the rules, $name not on the watch yet: $next"
+
     /** The line of a face write that went to the queue ([detail]: why it waits) instead of the watch. */
     fun waitsLine(face: String, item: String?, detail: String?): String =
         "Automatic watch face: $face${item?.let { " $it" }.orEmpty()} not written yet, it waits (${detail ?: "for the watch"})"

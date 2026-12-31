@@ -46,7 +46,7 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
     private val words = listOf("off", "custom_per_event", "on")
     private fun cat(mode: Int, vibration: Int = mode) = CategoryUi(SettingsCatalog.NOTIFICATIONS,
         SaverState(shown = mapOf("notification_sound_mode" to words[mode], "notification_vibration_mode" to words[vibration], "notification_pattern" to "pattern_b",
-            "notification_language" to "left_to_right", "notification_off_at_night" to "except_night", "hourly_signal" to true)),
+            "notification_language" to "left_to_right", "notification_off_at_night" to "except_night", "button_tone" to true, "button_vibration" to false, "hourly_signal" to true)),
         TestCaps.H5600_PLAIN, connected = true)
     /** Other notifications without sound (0x7FFD), calls with sound. */
     private fun ui(mode: Int, vibration: Int = mode) = NotificationSettingsUi(sounds = NotificationSoundCodec.Setting(mode, vibration, 0x7FFD, 0x4002, 2))

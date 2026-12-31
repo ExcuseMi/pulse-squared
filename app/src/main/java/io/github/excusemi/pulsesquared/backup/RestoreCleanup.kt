@@ -86,6 +86,8 @@ object RestoreCleanup {
             val drop = toDrop(kv, keepSecrets = direct)
             kv.putAll(drop.associateWith { null })
             for (name in if (direct) setOf(REMOTE_HELP_SECRETS) else SECRET_FILES + REMOTE_HELP_SECRETS) clear(context, name)
+            // The days between the backup and now were not recorded.
+            kv.putAll(io.github.excusemi.pulsesquared.battery.DayUseStore.restored(kv.keys().mapNotNull { k -> kv.get(k)?.let { k to it } }.toMap(), System.currentTimeMillis()))
             // Its home screen widgets have other ids here: the launcher says which.
             io.github.excusemi.pulsesquared.widget.HomeWidgetValues.aside(kv)
             // The watches came with it, linked on the other phone only: the first pairing of the model joins them.

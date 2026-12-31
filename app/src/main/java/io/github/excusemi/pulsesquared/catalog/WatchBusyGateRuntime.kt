@@ -38,7 +38,7 @@ object WatchBusyGateRuntime {
                     whenLinked({ linked(address) }, { gate.ownPending(w) })) check(app, w, address)
             }
         }
-        gate.onRelease = { w, address -> scope.launch { send(queue, w, address) } }
+        gate.onRelease = { w, address -> scope.launch { send(app, queue, w, address) } }
         gate.onChange = { watchBound(app, gate) }
         // Reads (LifeLog, settings, workouts) wait only for a measuring watch; a reason 4 hold is no measurement.
         org.avmedia.gshockapi.io.WatchQuiet.busy = { address -> gate.measuringAt(address) }
@@ -112,22 +112,36 @@ object WatchBusyGateRuntime {
 
     private fun linked(address: String): Boolean = address.isNotBlank() && io.github.excusemi.pulsesquared.data.repository.Watches.connected(address)
 
+    /** The kinds of [WatchDataTap.Read] that are a whole `0x28`. */
+    private val CONDITIONS = setOf("condition", "notice", "answer")
+
     /** One read of the library: a `0x28` answer or notice. */
     fun onRead(gate: WatchBusyGate, read: WatchDataTap.Read, keyOf: (String) -> String = io.github.excusemi.pulsesquared.watch.WatchIds::of) {
         val address = read.watch.takeIf { it.isNotBlank() } ?: return
+        val condition = read.kind in CONDITIONS || read.kind == "setting" && read.code == WatchBusyGate.CODE
+        if (condition && org.avmedia.gshockapi.io.WatchCondition.timeChanged(read.raw) == true) {
+            io.github.excusemi.pulsesquared.watchreset.WatchResets.timeFlagged(keyOf(address))
+        }
         when (read.kind) {
-            "condition", "notice", "answer" -> gate.onCondition(keyOf(address), address, read.raw, read.at)
+            in CONDITIONS -> gate.onCondition(keyOf(address), address, read.raw, read.at)
             "setting" -> if (read.code == WatchBusyGate.CODE) gate.onCondition(keyOf(address), address, read.raw, read.at)
         }
     }
 
-    private suspend fun send(queue: SettingQueue, watch: String, address: String) {
+    /** [watch] is free again: its waiting changes, the old settings of a reset, a face it did not take meanwhile, and the time. */
+    internal suspend fun send(app: Context, queue: SettingQueue, watch: String, address: String) {
         if (address.isBlank()) return
         runCatching {
             io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(address) {
                 queue.sendTo(watch) { io.github.excusemi.pulsesquared.data.repository.Watches.connected(address) }
+                io.github.excusemi.pulsesquared.watchreset.WatchResetRunner.resume(address)
+                io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.freed(app)
             }
         }.onFailure { Timber.w(it, "Watch busy gate: sending the waiting changes failed") }
+        // The time after a change of the phone's clock or of summer time, left out while the watch was busy.
+        runCatching { io.github.excusemi.pulsesquared.time.PhoneClock.sendIfPending(app, address) }
+            .onFailure { Timber.w(it, "Watch busy gate: the time was not sent") }
+        io.github.excusemi.pulsesquared.time.DstFollow.freed(address)
     }
 
     /** The `0x28` of a measuring watch, on its link (nothing else is read): its answer goes to the gate through the tap. */

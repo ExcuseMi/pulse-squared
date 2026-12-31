@@ -59,6 +59,12 @@ object WakeUpRuntime {
             store.saveWake(w)
             val asking = w.state as? WakeState.Asking
             LockedWakeUp.saveAsking(context, asking, asking?.let { store.load().lockedSound })
+            // Nothing rings or asks any more: the notification that stood in for a refused service goes, it repeats its sound.
+            if (w.state !is WakeState.Ringing && asking == null && (w.state as? WakeState.AwakeCheck)?.asked == null) {
+                WakeUpNotifications.cancelFallback(context)
+                // The service takes its own summary away.
+                if (!WakeUpService.running) WakeUpNotifications.cancelAlertSummary(context)
+            }
         }
     }
 
@@ -177,7 +183,7 @@ object WakeUpRuntime {
         val store = WakeUpStore(context)
         val alarm = store.wake().state.alarm
         return WakeUpMachine(s.snoozes, heavySleeper = store.heavyFor(alarm), watchConnected = watchReachable(context),
-            awakeCheck = store.awakeCheckFor(alarm), phoneAfter = s.phoneAfter, atTime = { a, at -> atTime(context, a, at) }) {
+            awakeCheck = store.awakeCheckFor(alarm), phoneAfter = s.phoneAfter, lateFor = { LockedWakeUp.lateFor(context, it) }, atTime = { a, at -> atTime(context, a, at) }) {
             WakeUpProof.choose(
                 s.proof, s.steps, s.watchPresses,
                 canSteps = canCountSteps(context),
@@ -192,6 +198,9 @@ object WakeUpRuntime {
         val d = runCatching {
             decide(context, alarm, at, live)
         }.mapCatching {
+            // So late (only an alarm set inexact comes then) it does not ring for one who is up.
+            if (it is AtTime.Ask && it.since != null && at > alarm + WakeUpMachine.STALE) AtTime.Up(it.since, "it came late; ${it.why}") else it
+        }.mapCatching {
             // The question's end is an alarm clock: without it, it may come far too late in Doze.
             if (it is AtTime.Ask && !canSchedule(context)) AtTime.Ring("exact alarms not allowed, so no question; ${it.why}") else it
         }.getOrElse { AtTime.Ring("the decision failed (${it.javaClass.simpleName})") }
@@ -204,6 +213,13 @@ object WakeUpRuntime {
         }
         return d
     }
+
+    /**
+     * The phone's loud ring is due after a buzz [s] no service could watch over, so no sign of being up was heard: the
+     * alarm's own decision once more. Up: since when, and it stays quiet; null: it rings.
+     */
+    internal fun upMeanwhile(context: Context, s: WakeState, at: Instant = Instant.now()): Instant? =
+        if (s is WakeState.Buzzing && s.phone && at >= s.since + s.phoneAfter) (atTime(context, s.alarm, at) as? AtTime.Up)?.since else null
 
     private fun decide(context: Context, alarm: Instant, at: Instant, live: Set<String>): AtTime {
         val store = WakeUpStore(context)
@@ -298,8 +314,7 @@ object WakeUpRuntime {
         if (alarm == null) { manager.cancel(pending); return }
         val at = (alarm - LOOK_BEFORE).toEpochMilli()
         runCatching {
-            if (canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            setExactOrLate(context, manager, at, pending)
         }.onFailure { Timber.w(it, "Wake-up: look before the alarm not set") }
     }
 
@@ -309,31 +324,62 @@ object WakeUpRuntime {
         val pending = broadcast(context, 48, ACTION_WATCH, null)
         if (at == null) { manager.cancel(pending); return }
         runCatching {
-            if (canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+            setExactOrLate(context, manager, at.toEpochMilli(), pending)
         }.onFailure { Timber.w(it, "Wake-up: watch job not set") }
     }
 
     fun canSchedule(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-    private class SchedulerPort(private val context: Context) : WakeUpScheduler.Port {
-        private val manager get() = context.getSystemService(AlarmManager::class.java)
+    /**
+     * The exact alarm, else the inexact one. [canSchedule] says yes too while the app is on Android's battery exception
+     * list, where a paired watch puts it, so the answer can change before the alarm is set: Android then throws.
+     * True: set exact.
+     */
+    internal fun setExactOrLate(context: Context, manager: AlarmManager, at: Long, pending: PendingIntent): Boolean {
+        if (canSchedule(context)) try {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            return true
+        } catch (e: SecurityException) {
+            Timber.w(e, "Exact alarm refused, set inexact")
+        }
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        return false
+    }
+
+    internal class SchedulerPort(private val context: Context, private val manager: AlarmManager = context.getSystemService(AlarmManager::class.java)) : WakeUpScheduler.Port {
         override fun canSchedule() = canSchedule(context)
-        override fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean) {
+        override fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean): Boolean {
             val fire = broadcast(context, CODE_FIRE, ACTION_FIRE, alarm, phone)
+            // Refused although it was allowed a moment ago: the alarm is set late rather than not at all, and never a crash.
+            var asAsked = true
+            LockedWakeUp.markInexact(context, alarm, false)
             // Without the exact alarm permission: the alarm clock when Android still takes it, else the inexact alarm.
             runCatching { manager.setAlarmClock(AlarmManager.AlarmClockInfo(alarm.toEpochMilli(), show(context)), fire) }
-                .onFailure {
-                    if (exact) throw it
+                .recoverCatching {
+                    asAsked = false
                     manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.toEpochMilli(), fire)
+                    LockedWakeUp.markInexact(context, alarm, true)
+                    if (exact) AppLog.log(LogSource.App, "Wake-up: Android refused the exact alarm (${it.javaClass.simpleName}), the ${clock(context, alarm)} alarm is set inexact, it may ring late")
                 }
-            val open = window?.let { broadcast(context, 42, ACTION_WINDOW, alarm, phone) }
-            when {
-                open == null -> manager.cancel(broadcast(context, 42, ACTION_WINDOW, null))
-                exact -> manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, window.toEpochMilli(), open)
-                else -> manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, window.toEpochMilli(), open)
-            }
+                .onFailure {
+                    Timber.w(it, "Wake-up: alarm not set")
+                    AppLog.log(LogSource.App, "Wake-up: the ${clock(context, alarm)} alarm could not be set (${it.javaClass.simpleName})")
+                }
+            if (window == null) manager.cancel(broadcast(context, 42, ACTION_WINDOW, null))
+            else runCatching { setExactOrLate(context, manager, window.toEpochMilli(), broadcast(context, 42, ACTION_WINDOW, alarm, phone)) }
+                .onSuccess {
+                    if (!it && exact) {
+                        asAsked = false
+                        AppLog.log(LogSource.App, "Wake-up: Android refused the exact alarm for the window before ${clock(context, alarm)}, it is set inexact and may open late")
+                    }
+                }
+                .onFailure {
+                    asAsked = false
+                    Timber.w(it, "Wake-up: window alarm not set")
+                    AppLog.log(LogSource.App, "Wake-up: the window before ${clock(context, alarm)} could not be set (${it.javaClass.simpleName})")
+                }
+            return exact && asAsked
         }
         override fun cancel() {
             manager.cancel(broadcast(context, 41, ACTION_FIRE, null))
@@ -366,6 +412,7 @@ object WakeUpRuntime {
         val i = inputs(app, now)
         val watchKey = SmartAlarmRunner.watchKey(app)
         dropChanged(app, now, i, watchKey)
+        ringOverdue(app, now, i, watchKey)
         val result = WakeUpScheduler(SchedulerPort(app)).replan(now, i.alarms, i.oneOffs, i.free, i.appts, WakeUpStore(app).wake().lastFired)
         val next = (result as? WakeUpScheduler.Result.Planned)?.next ?: (result as? WakeUpScheduler.Result.NotAllowed)?.next
         // The open window's alarm was turned off or moved: it closes, else its timer rings at the old time.
@@ -374,7 +421,7 @@ object WakeUpRuntime {
         }
         next?.let { WakeUpStore(app).markPlannedFrom(it.instant, PlannedFrom(now.zone.id, watchKey, it.alarmId)) }
         next?.let { WakeUpStore(app).markHeavy(it.instant, it.heavy); WakeUpStore(app).markAwakeCheck(it.instant, it.awakeCheck) }
-        WakeUpStore(app).let { it.planned = WakeResults.keepPlanned(it.planned, next?.instant, it.wake().lastFired, now.toInstant()) }
+        WakeUpStore(app).let { it.planned = WakeResults.keepPlanned(it.planned, next?.instant, it.wake().lastFired, now.toInstant(), late = it.planned?.let { p -> LockedWakeUp.lateFor(app, p) } ?: WakeUpMachine.STALE) }
         lookAlarm(app, next?.takeIf { !it.alsoWhenUp && it.instant - LOOK_BEFORE > now.toInstant() }?.instant)
         // "Up already?" is of the next alarm as it is set now, else it goes.
         if (WakeUpStore(app).skips().none { it.backOnAt == null && it.alarm == next?.instant }) WakeUpNotifications.cancelUpNotice(app)
@@ -396,6 +443,25 @@ object WakeUpRuntime {
         // "Sleep left drops below": its crossings move with the alarm.
         io.github.excusemi.pulsesquared.sleepleft.SleepLeftRunner.plan(app, why)
         return result
+    }
+
+    /**
+     * An alarm set inexact whose time passed and that Android still holds back: this planning puts the next alarm in its
+     * place, so it rings now. Not one that rang or was stopped while locked, nor one the settings no longer plan.
+     */
+    private fun ringOverdue(app: Context, now: ZonedDateTime, i: Inputs, watchKey: String) {
+        val store = WakeUpStore(app)
+        val at = now.toInstant()
+        val alarm = store.planned ?: return
+        if (alarm > at || !LockedWakeUp.setInexact(app, alarm) || at > alarm + LockedWakeUp.lateFor(app, alarm)) return
+        if (store.wake().lastFired.let { it != null && it >= alarm } || LockedWakeUp.rang(app) == alarm || LockedWakeUp.wasStopped(app, alarm)) return
+        val from = store.plannedFrom(alarm)
+        // Another time zone: the alarm follows the new local time, the old moment does not ring.
+        if (from != null && from.zone != now.zone.id) return
+        if (WakePlanner.unplanned(alarm, from, now.zone, watchKey, i.alarms, i.oneOffs, i.free, i.appts)) { store.planned = null; return }
+        val phone = i.alarms.firstOrNull { it.id == from?.alarmId }?.level != WakeLevel.WATCH
+        AppLog.log(LogSource.App, "Wake-up: the ${clock(app, alarm)} alarm was set inexact and is still to come, it goes off now")
+        main.post { runCatching { WakeUpReceiver.deliver(app, WakeEvent.Fire(alarm, phone)) }.onFailure { Timber.w(it, "Wake-up: overdue alarm failed") } }
     }
 
     /**
@@ -614,8 +680,7 @@ object WakeUpRuntime {
             val pending = broadcast(context, 44, ACTION_TICK, null)
             if (at == null) manager.cancel(pending)
             else runCatching {
-                if (canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
-                else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending)
+                setExactOrLate(context, manager, at.toEpochMilli(), pending)
             }.onFailure { Timber.w(it, "Wake-up: backup alarm not set") }
         }
 
@@ -704,7 +769,7 @@ object WakeUpRuntime {
      */
     private fun notePassed(app: Context, now: Instant) = runCatching {
         val store = WakeUpStore(app)
-        val alarm = WakeResults.passed(store.planned, store.wake().lastFired, now) ?: return@runCatching
+        val alarm = WakeResults.passed(store.planned, store.wake().lastFired, now, late = store.planned?.let { LockedWakeUp.lateFor(app, it) } ?: WakeUpMachine.STALE) ?: return@runCatching
         store.planned = null
         if (LockedWakeUp.rang(app) == alarm) {
             store.addMorning(alarm, listOf(MorningStep(alarm, MorningWhat.RANG)), now)

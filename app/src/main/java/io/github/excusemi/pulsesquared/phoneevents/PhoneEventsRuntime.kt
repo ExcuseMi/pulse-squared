@@ -48,7 +48,7 @@ object PhoneEventsRuntime {
         log = { AppLog.log(LogSource.App, it) },
         placeId = { name -> app?.let { PhonePlaces.of(it).areas().firstOrNull { p -> p.name == name }?.id } },
         placeKept = { id -> app?.let { settings(it).state(PhoneSource.HOME).on && PhonePlaces.of(it).all().any { p -> p.id == id } } ?: true },
-        wake = ::driveStopAlarm,
+        wake = { driveStopAlarm(it) },
         homeOn = { app?.let { settings(it).state(PhoneSource.HOME).on } ?: true },
         insideAreas = { app?.let { PhonePlaces.of(it).areas().filter { p -> PhoneFacts.inside(home = false, area = p.name) == true }.map { p -> p.id } }.orEmpty() },
     ).also { d ->
@@ -82,15 +82,15 @@ object PhoneEventsRuntime {
      * The phone alarm at the drive's stop window end ([DrivingDetector.checkStop]); null cancels it. Exact and allowed
      * while idle: the in-app timer stands still while the phone sleeps. Without the exact alarm permission an inexact one.
      */
-    private fun driveStopAlarm(atMs: Long?) {
-        val c = app ?: return
+    private fun driveStopAlarm(atMs: Long?) { app?.let { driveStopAlarm(it, atMs) } }
+
+    internal fun driveStopAlarm(c: Context, atMs: Long?) {
         val manager = c.getSystemService(AlarmManager::class.java) ?: return
         val p = PendingIntent.getBroadcast(c, ACTION_DRIVE_STOP.hashCode(), Intent(c, PhoneEventsReceiver::class.java).setAction(ACTION_DRIVE_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (atMs == null) return manager.cancel(p)
         runCatching {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
+            io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.setExactOrLate(c, manager, atMs, p)
         }.onFailure { AppLog.log(LogSource.App, "Phone events: the drive stop alarm could not be set: ${it.message}") }
     }
 

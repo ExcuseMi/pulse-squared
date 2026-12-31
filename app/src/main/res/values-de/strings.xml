@@ -432,6 +432,10 @@
  <string name="catalog_sec_notifications_signal_title">Zeitsignal</string>
  <string name="catalog_set_hourly_signal_title">Stundensignal</string>
  <string name="catalog_set_hourly_signal_subtitle">Ein Piepton jede Stunde zur vollen Stunde</string>
+ <string name="catalog_set_button_tone_title">Tastenton</string>
+ <string name="catalog_set_button_tone_subtitle">Ein Piepton bei jedem Tastendruck</string>
+ <string name="catalog_set_button_vibration_title">Tastenvibration</string>
+ <string name="catalog_set_button_vibration_subtitle">Eine kurze Vibration bei jedem Tastendruck</string>
  <string name="catalog_sec_notifications_quiet_title">Nicht stören</string>
  <string name="catalog_set_classic_do_not_disturb_title">Nicht stören</string>
  <string name="catalog_set_classic_do_not_disturb_subtitle">Die Uhr gibt keinen Ton aus und vibriert nicht</string>

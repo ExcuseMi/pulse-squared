@@ -18,7 +18,7 @@ class RemotePrivacyTest {
     }
 
     @Test fun personalFramesAreKeptBack() {
-        for (code in listOf(0x24, 0x1E, 0x1F, 0x45)) {
+        for (code in listOf(0x24, 0x1E, 0x1F, 0x45, 0x4F)) {
             assertFalse(RemotePrivacy.frameShown(b(code), null, logShared = false))
             assertTrue(RemotePrivacy.frameShown(b(code), b(code, 0, 1), logShared = true))
         }
@@ -28,7 +28,7 @@ class RemotePrivacyTest {
     }
 
     @Test fun profileValuesAreKeptBack() {
-        for (id in listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex")) {
+        for (id in listOf("profile_height_cm", "profile_weight_kg", "profile_birth_date", "profile_sex", "max_heart_rate", "resting_heart_rate", "vo2max", "training_background")) {
             assertFalse(RemotePrivacy.settingShown(id, logShared = false))
             assertTrue(RemotePrivacy.settingShown(id, logShared = true))
         }

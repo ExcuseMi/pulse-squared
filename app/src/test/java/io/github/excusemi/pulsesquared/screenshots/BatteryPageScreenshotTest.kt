@@ -1,5 +1,9 @@
 package io.github.excusemi.pulsesquared.screenshots
 
+import androidx.compose.ui.test.performClick
+import io.github.excusemi.pulsesquared.ui.battery.BATTERY_SHARE_TAG
+import io.github.excusemi.pulsesquared.ui.battery.BATTERY_DAY_TAG
+import io.github.excusemi.pulsesquared.ui.battery.BATTERY_DAY_BACK_TAG
 import io.github.excusemi.pulsesquared.battery.BatteryEstimate
 import io.github.excusemi.pulsesquared.battery.BatteryHistoryStore
 import io.github.excusemi.pulsesquared.battery.BatteryNow
@@ -8,8 +12,6 @@ import io.github.excusemi.pulsesquared.ui.battery.BatteryContent
 import io.github.excusemi.pulsesquared.ui.battery.BatteryPageUi
 import java.time.ZoneOffset
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import org.junit.Test
@@ -28,7 +30,7 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
     private val charging = ui(listOf(r(11.0, 83), r(9.0, 67), r(6.0, 50), r(3.0, 33), r(0.1, 67)))
     private val little = ui(listOf(r(0.1, 83)))
 
-    private fun page(ui: BatteryPageUi): @androidx.compose.runtime.Composable () -> Unit = { BatteryContent(ui, zone = ZoneOffset.UTC) }
+    private fun page(ui: BatteryPageUi): @androidx.compose.runtime.Composable () -> Unit = { BatteryContent(ui, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
 
     @Test fun normalLightAndDark() = snapBoth("battery_page_normal", content = page(normal))
     @Test fun chargingLightAndDark() = snapBoth("battery_page_charging", content = page(charging))
@@ -66,14 +68,17 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
     @Test fun littleLightAndDark() = snapBoth("battery_page_little", content = page(little))
     /** Days of readings into a page for the watch named [name]: the readings of the last 30 days, the summaries of all. */
     private fun watchPage(name: String, family: io.github.excusemi.pulsesquared.catalog.FamilyBattery?, all: List<BatteryReading>): BatteryPageUi {
-        val past = all.filter { it.atMs <= now }.sortedBy { it.atMs }
+        val steps = io.github.excusemi.pulsesquared.battery.BatteryScale.isH5600(name)
+        // As the app reads an H5600: every six hours the level of the last one.
+        val past = all.filter { it.atMs <= now }.sortedBy { it.atMs }.let { l ->
+            if (!steps) l else l.zipWithNext().flatMap { (a, b) -> (a.atMs until b.atMs step day / 4).map { BatteryReading(it, a.percent) } } + l.last() }
         val charging = io.github.excusemi.pulsesquared.battery.WatchCharging.of(name, family)
         val rs = past.filter { it.atMs > now - 30 * day }
         val last = rs.last()
         // As the app: a watch that light keeps charged has no days left ([io.github.excusemi.pulsesquared.battery.WatchBattery]).
         val life = if (charging?.charging?.solar == true) null else BatteryEstimate.life(rs, now)
         return BatteryPageUi(BatteryNow("w", last.percent, last.atMs, life, family, charging, steps = io.github.excusemi.pulsesquared.battery.BatteryScale.isH5600(name)), rs, now,
-            days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(past, ZoneOffset.UTC).days)
+            days = io.github.excusemi.pulsesquared.battery.BatteryRollup.run { shown(build(past, ZoneOffset.UTC, steps = io.github.excusemi.pulsesquared.battery.BatteryScale.isH5600(name)), ZoneOffset.UTC) })
     }
 
     /** A GMW-B5000 (solar) over 120 days: up in the light by day, down a little at night, a duller month in between. */
@@ -109,43 +114,81 @@ class BatteryPageScreenshotTest : ScreenshotTest() {
     @Test fun cell() = snapBoth("battery_page_cell", before = ::toDrain, content = page(cellWatch))
 
     /**
-     * A month of the watch's temperature beside the drain: about 31 to 34 °C on the wrist by day, 21 to 23 °C on the
-     * nightstand, colder walks outdoors.
+     * A GBX-H5600 over 75 days, made up: a step every three days with the heart rate sensor on Activity & night time,
+     * every day and a half with it Always on (the last 14 days and some before); charged at 1 bar. Counts of each day.
      */
-    private fun temperatures(days: Int, from: Long = now - days * day) = (0 until ((now - from) / (day / 96)).toInt()).map { q ->
-        val at = from + q * day / 96
-        val hour = java.time.Instant.ofEpochMilli(at).atZone(ZoneOffset.UTC).hour
-        val c = when {
-            hour < 7 -> 21 + q % 3
-            hour == 12 -> 17 + q % 2
-            else -> 31 + (q / 3) % 4 + (at / day % 5).toInt() / 2
+    private val uses = run {
+        val rs = mutableListOf<BatteryReading>()
+        val date = { d: Double -> java.time.Instant.ofEpochMilli(now - (d * day).toLong()).atZone(ZoneOffset.UTC).toLocalDate() }
+        val today = date(0.0)
+        fun always(ago: Int) = ago <= 12 || ago in 24..33
+        var p = 100
+        var d = 75.0
+        while (d >= 0.1) {
+            rs += r(d, p)
+            val step = if (always(d.toInt())) 1.5 else 3.0
+            if (p <= 33) { d -= 0.25; p = 100; rs += r(d, p) }
+            d -= step; p -= 17
+            if (d >= 0.1) rs += r(d + 0.1, p + 17)
         }
-        io.github.excusemi.pulsesquared.battery.TemperatureReading(at, c)
+        val use = io.github.excusemi.pulsesquared.battery.DayUse(
+            (0..19).map { i -> io.github.excusemi.pulsesquared.battery.UseDay(today.minusDays(i.toLong()).toString(), if (i == 0) 640 else 1200 - i * 17, 38 + (i * 7) % 23,
+                if (i == 0) 720 else 1440, if (!always(i)) 0 else if (i == 5) 1000 else if (i == 0) 720 else 1440, if (i == 0) 720 else 1440, if (i % 3 == 0) 480 else if (i == 0) 720 else 1440, if (i == 0) 720 else 1440, 0) },
+            sinceMs = now - 20 * day,
+            estimates = (20..74).filter { it % 9 != 0 }.associate { today.minusDays(it.toLong()).toString() to always(it) })
+        val work = (0..60 step 4).associate { today.minusDays(it.toLong() + 1) to io.github.excusemi.pulsesquared.battery.WorkoutUse(1, 35 + it % 30) }
+        watchPage("CASIO GBX-H5600", io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17), rs).copy(use = use, workouts = work)
     }
-    private val warm = drain.copy(temperatures = temperatures(30))
-    /** Readings since this morning only (the watch got its first today). */
-    private val sinceToday = drain.copy(temperatures = temperatures(0, from = now - 9 * 60 * 60 * 1000L))
-    private fun toTemperature() { composeRule.onNode(androidx.compose.ui.test.hasTestTag(io.github.excusemi.pulsesquared.ui.battery.BATTERY_TEMPERATURE_NOTE_TAG)).performScrollTo() }
-    private fun daysChip(n: Int): () -> Unit = {
-        val res = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
-        // The temperature's chips come last on the page (the drain has a "30 days" too).
-        composeRule.onAllNodes(androidx.compose.ui.test.hasText(res.getQuantityString(io.github.excusemi.pulsesquared.R.plurals.battery_range_days, n, n))
-            and androidx.compose.ui.test.hasClickAction()).onLast().performScrollTo().performClick()
+    private val topped = watchPage("CASIO GBX-H5600", io.github.excusemi.pulsesquared.catalog.FamilyBattery(listOf("usb", "solar"), 17),
+        (0..14).flatMap { i -> listOf(r(30.0 - i * 2, 83), r(29.9 - i * 2, 100), r(28.6 - i * 2, 83)) })
+        .copy(use = uses.use, workouts = uses.workouts)
+    private fun day(pick: (io.github.excusemi.pulsesquared.battery.BatteryDay) -> Boolean): Int =
+        uses.days.filter { pick(it) }.maxOf { it.date }.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(it), java.time.LocalDate.of(2026, 11, 27)).toInt() }
+    private fun tag(t: String) = composeRule.onNode(androidx.compose.ui.test.hasTestTag(t))
+    /** Back [n] days with the arrow, the list in view. */
+    private fun back(n: Int, chip: String? = null): () -> Unit = {
+        chip?.let { composeRule.onNode(androidx.compose.ui.test.hasText(it)).performScrollTo().performClick() }
+        repeat(n + 1) { tag(BATTERY_DAY_BACK_TAG).performScrollTo().performClick() }
+        tag(BATTERY_DAY_TAG).performScrollTo()
         composeRule.waitForIdle()
-        toTemperature()
     }
+    private fun summary(chip: String? = null): () -> Unit = {
+        chip?.let { composeRule.onNode(androidx.compose.ui.test.hasText(it)).performScrollTo().performClick() }
+        tag(BATTERY_SHARE_TAG).performScrollTo()
+        composeRule.waitForIdle()
+    }
+    private val h = 3_600_000L
+    private val charged get() = day { it.charged }
+    private val whole get() = day { !it.charged && it.drainMs >= 23 * h && it.date < "2026-11-27" }
 
-    @Test fun temperature() = snapBoth("battery_page_temperature", before = ::toTemperature, content = page(warm))
-    @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun temperatureDutchNarrow() =
-        snap("battery_page_temperature_nl_360", false, before = ::toTemperature, content = page(warm))
-    @Test fun temperatureZoomedLight() = snap("battery_page_temperature_zoomed", false,
-        before = { pinch(io.github.excusemi.pulsesquared.ui.battery.BATTERY_TEMPERATURE_TAG)(); toTemperature() }, content = page(warm))
-    @Test fun temperatureFahrenheitLight() = snap("battery_page_temperature_f", false, before = ::toTemperature, content = page(warm.copy(fahrenheit = true)))
-    @Test fun temperatureWeek() = snapBoth("battery_page_temperature_week", before = daysChip(7), content = page(warm))
-    @Test fun temperatureMonth() = snapBoth("battery_page_temperature_month", before = daysChip(30), content = page(warm))
-    @Test @org.robolectric.annotation.Config(qualifiers = "nl-w360dp-h740dp-420dpi") fun temperatureMonthDutchNarrow() =
-        snap("battery_page_temperature_month_nl_360", false, before = daysChip(30), content = page(warm))
-    @Test fun temperatureSinceToday() = snapBoth("battery_page_temperature_since_today", before = ::toTemperature, content = page(sinceToday))
-    @Test fun temperatureSinceTodayWeekLight() = snap("battery_page_temperature_since_today_week", false, before = daysChip(7), content = page(sinceToday))
-    @Test fun temperatureSinceTodayMonthLight() = snap("battery_page_temperature_since_today_month", false, before = daysChip(30), content = page(sinceToday))
+    @Test fun useMonth() = snapBoth("battery_use_month", content = page(uses))
+    @Test fun useDayWhole() = snapBoth("battery_use_day_whole", before = back(whole), content = page(uses))
+    @Test fun useDayWeek() = snap("battery_use_day_week", false, before = back(whole, "7 days"), content = page(uses))
+    @Test fun useDayCharged() = snapBoth("battery_use_day_charged", before = back(charged), content = page(uses))
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun useDayChargedDutch() = snap("battery_use_day_charged_nl", false, before = back(charged), content = page(uses))
+    @Test @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun useDayChargedGermanLargeFont() =
+        snap("battery_use_day_charged_de_large", false, before = back(charged), content = page(uses))
+    /** The smallest phone: both signs in a week, in a month where they fit. */
+    @Test @org.robolectric.annotation.Config(qualifiers = "w320dp-h700dp-420dpi", fontScale = 1.3f) fun useSmall() =
+        snap("battery_use_small", false, before = back(charged), content = page(uses))
+    /** Topped up by a step every other day: no average, and why. */
+    @Test fun useTopped() = snapBoth("battery_use_topped", before = {
+        tag(io.github.excusemi.pulsesquared.ui.battery.BATTERY_SUMMARY_NOTE_TAG).performScrollTo()
+        composeRule.waitForIdle()
+    }, content = page(topped))
+    @Test @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun useToppedGermanLargeFont() = snap("battery_use_topped_de_large", false, before = {
+        tag(io.github.excusemi.pulsesquared.ui.battery.BATTERY_SUMMARY_NOTE_TAG).performScrollTo()
+        composeRule.waitForIdle()
+    }, content = page(topped))
+    /** Yesterday, measured over 14 hours of it. */
+    @Test fun useDayPart() = snap("battery_use_day_part", false, before = back(1), content = page(uses.copy(days = uses.days.map {
+        if (it.date == "2026-11-26") it.copy(drain = 6.0, drainMs = 14 * h, charged = false) else it })))
+    @Test fun useSummaryMonth() = snapBoth("battery_use_summary_month", before = summary(), content = page(uses))
+    @Test fun useSummaryWeek() = snap("battery_use_summary_week", false, before = summary("7 days"), content = page(uses))
+    @Test @org.robolectric.annotation.Config(qualifiers = "+de") fun useGerman() = snap("battery_use_day_de", false, before = back(whole), content = page(uses))
+    @Test @org.robolectric.annotation.Config(qualifiers = "+nl") fun useDutch() = snap("battery_use_summary_nl", false, before = summary(), content = page(uses))
+    @Test @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun useGermanLargeFont() =
+        snap("battery_use_day_de_large", false, before = back(whole), content = page(uses))
+    @Test @org.robolectric.annotation.Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun useSummaryGermanLargeFont() =
+        snap("battery_use_summary_de_large", false, before = summary(), content = page(uses))
 }

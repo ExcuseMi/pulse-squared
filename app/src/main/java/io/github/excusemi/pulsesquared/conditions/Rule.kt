@@ -239,7 +239,9 @@ data class Reason(val kind: ReasonKind, val parts: List<Condition> = emptyList()
             is Condition.FreeDay -> "free day"
             is Condition.Asleep -> "asleep"
             is Condition.Driving -> "driving"
-            is Condition.InArea -> "in ${c.id}"
+            // The short id: the whole one looks like a token and is masked ([io.github.excusemi.pulsesquared.events.EventRedaction]).
+            is Condition.InArea -> "in " + if (c.id == io.github.excusemi.pulsesquared.phoneevents.PhonePlaces.HOME_ID) c.id
+                else io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.areaLogWord(c.id)
             is Condition.Away -> "away"
             is Condition.Dark -> if (c.offsetMin == 0) "dark" else "dark (${c.offsetMin} min)"
             is Condition.Dnd -> "do not disturb"

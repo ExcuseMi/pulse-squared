@@ -72,13 +72,13 @@ object RestHrSources {
         return true
     }
 
-    /** A profile read (0x4F) of [watch]: whether its resting heart rate is set by hand, and the number. Logged when it changes. */
+    /** A profile read (0x4F) of [watch]: whether its resting heart rate is set by hand, and the number. Logged when it changes, without the number. */
     fun profileRead(context: Context, watch: String, byHand: Boolean, rest: Int?): Unit = synchronized(lock) {
         val before = of(context, watch)
         val after = RestHr.profileRead(before, byHand, rest)
         if (!put(context, watch, after) || before.byHand == after.byHand) return
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.Health, "Resting heart rate [$watch]: the watch's profile value is " +
-            if (byHand) "set by hand ($rest bpm), its day values are not kept" else "measured by the watch" + (after.typed?.let { ", a day value of $it bpm (the number typed before) is not kept until another one comes" }.orEmpty()))
+            if (byHand) "set by hand, its day values are not kept" else "measured by the watch" + (after.typed?.let { ", a day value that is the number typed before is not kept until another one comes" }.orEmpty()))
     }
 
     /** A read of [watch] that carried the day values [rests]: the typed number is forgotten once another value came. */

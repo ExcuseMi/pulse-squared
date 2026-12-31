@@ -27,6 +27,7 @@ import io.github.excusemi.pulsesquared.session.WatchLabel
 import io.github.excusemi.pulsesquared.watch.AppStores
 import io.github.excusemi.pulsesquared.watch.WatchIds
 import org.avmedia.gshockapi.AppNotification
+import io.github.excusemi.pulsesquared.notifications.PhoneNotificationType
 import org.avmedia.gshockapi.NotificationType
 import org.avmedia.gshockapi.ProgressEvents
 import timber.log.Timber
@@ -341,45 +342,12 @@ class NotificationMonitorService : NotificationListenerService() {
                 title = io.github.excusemi.pulsesquared.notifications.CallerName.titleOf(notification, ringing),
                 text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
                 shortText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty(),
-                // A ringing call is a call on the watch, also from a chat app (its calls are not its messages).
-                type = if (ringing) NotificationType.PHONE_CALL
-                    else classifyNotificationType(pkg, notification),
+                type = PhoneNotificationType.of(pkg, notification.category, ringing),
                 timestamp = sbn.postTime
             )
         }
 
     private fun getAppName(packageName: String): String = appName(applicationContext, packageName)
-
-    private val knownAppCategories = mapOf(
-        "com.google.android.calendar" to NotificationType.CALENDAR,
-        "com.google.android.gm" to NotificationType.EMAIL_SMS,
-        "com.whatsapp" to NotificationType.MESSAGE,
-        "com.google.android.apps.messaging" to NotificationType.MESSAGE,
-        "com.facebook.messenger" to NotificationType.MESSAGE,
-        "com.facebook.katana" to NotificationType.GENERIC,      // Social
-        "com.twitter.android" to NotificationType.GENERIC,      // Social
-        "com.instagram.android" to NotificationType.GENERIC,    // Social
-        "com.linkedin.android" to NotificationType.GENERIC      // Social
-    )
-
-    private fun classifyNotificationType(
-        packageName: String,
-        notification: Notification
-    ): NotificationType {
-        // First check known apps
-        knownAppCategories[packageName]?.let { return it }
-
-        // Then check notification category
-        return when (notification.category) {
-            // Category 6 is email on the watch; the constant named EMAIL is 3, its voicemail.
-            Notification.CATEGORY_EMAIL -> NotificationType.EMAIL_SMS
-            Notification.CATEGORY_MESSAGE -> NotificationType.MESSAGE
-            Notification.CATEGORY_EVENT -> NotificationType.CALENDAR
-            Notification.CATEGORY_SOCIAL -> NotificationType.GENERIC
-            Notification.CATEGORY_CALL -> NotificationType.PHONE_CALL
-            else -> NotificationType.GENERIC
-        }
-    }
 
     companion object {
         /** The name of the app [pkg]; its package when Android does not know it. */

@@ -44,12 +44,12 @@ class HostSettingsWriter(
                 val result = runCatching { write(setting, value) }.getOrElse { SettingWriteResult.Failed(io.github.excusemi.pulsesquared.log.StepReasons.WRITE_FAILED) }
                 when (result) {
                     SettingWriteResult.Done, SettingWriteResult.Written, SettingWriteResult.Unconfirmed, SettingWriteResult.Unchanged -> {
-                        log(who, "set $key to $value")
+                        log(who, "set $key to ${io.github.excusemi.pulsesquared.log.BodyValues.logged(key, value)}")
                         wrote = true
                         onWritten(key, value)
                     }
                     is SettingWriteResult.Failed -> {
-                        log(who, "set $key to $value failed: ${result.message}")
+                        log(who, "set $key to ${io.github.excusemi.pulsesquared.log.BodyValues.logged(key, value)} failed: ${result.message}")
                         failures += "$key: ${result.message}"
                     }
                 }

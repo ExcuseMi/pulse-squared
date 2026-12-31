@@ -420,10 +420,7 @@ constructor(
                     "time format" -> current.copy(timeFormat = settingValue)
                     "date format" -> current.copy(dateFormat = settingValue)
                     "light duration" -> current.copy(lightDuration = settingValue)
-                    "button tone" -> {
-                        val enabled = settingValue.toBoolean()
-                        current.copy(buttonTone = enabled, keyVibration = enabled)
-                    }
+                    "button tone" -> current.copy(buttonTone = settingValue.toBoolean())
                     else -> current
                 }
                 sendSettings(context, toSend)

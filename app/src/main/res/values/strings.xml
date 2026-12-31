@@ -434,6 +434,10 @@
     <string name="catalog_sec_notifications_signal_title">Time signal</string>
     <string name="catalog_set_hourly_signal_title">Hourly signal</string>
     <string name="catalog_set_hourly_signal_subtitle">A beep every hour on the hour</string>
+    <string name="catalog_set_button_tone_title">Button tone</string>
+    <string name="catalog_set_button_tone_subtitle">A beep on every button press</string>
+    <string name="catalog_set_button_vibration_title">Button vibration</string>
+    <string name="catalog_set_button_vibration_subtitle">A short vibration on every button press</string>
     <string name="catalog_sec_notifications_quiet_title">Do not disturb</string>
     <string name="catalog_set_classic_do_not_disturb_title">Do not disturb</string>
     <string name="catalog_set_classic_do_not_disturb_subtitle">The watch makes no sound and does not vibrate</string>

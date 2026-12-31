@@ -8,7 +8,7 @@ import io.github.excusemi.pulsesquared.watch.KeyValueStore
 
 /**
  * A value the home screen widget can show. [id] is what is stored: never change one. [title]: its full name, as the app has it
- * elsewhere. [opens]: the page a tap on it opens.
+ * elsewhere. [opens]: its page, which the small window's arrow opens ([WidgetWindowActivity]).
  */
 enum class WidgetValue(val id: String, val title: Int, val opens: TodayOpen.Page) {
     RECOVERY("recovery", R.string.recovery_title, TodayOpen.Page.SLEEP),
@@ -79,9 +79,9 @@ object HomeWidgetValues {
     /** What is stored for [spots]. Pure. */
     fun text(spots: List<WidgetValue?>): String = spots.joinToString(",") { it?.id ?: NOTHING }
 
-    /** The spots of a [stored] text; anything that is not a whole choice is the standard one. Pure. */
+    /** The spots of a [stored] text; anything that is not a whole choice is the standard one. A test build put ";window" behind it: left out. Pure. */
     fun of(stored: String?): List<WidgetValue?> {
-        val ids = stored?.split(',') ?: return DEFAULT
+        val ids = stored?.substringBefore(';')?.split(',') ?: return DEFAULT
         if (ids.any { id -> id != NOTHING && WidgetValue.entries.none { it.id == id } }) return DEFAULT
         return ids.map { id -> WidgetValue.entries.firstOrNull { it.id == id } }.takeIf(::valid) ?: DEFAULT
     }

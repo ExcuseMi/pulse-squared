@@ -19,7 +19,7 @@ class AndroidBackupRulesTest {
     /** This phone's own: in no copy at all. */
     private val phoneOnly = setOf(
         "sharedpref/remote_help_secrets.xml", "file/crash", "file/applog", "sharedpref/wake_up_notice.xml", "sharedpref/startup_line.xml",
-        "sharedpref/notification_names.xml", "database/routine_state.db", "database/routine_state.db-journal", "database/routine_state.db-wal",
+        "sharedpref/notification_names.xml", "sharedpref/watch_reset.xml", "database/routine_state.db", "database/routine_state.db-journal", "database/routine_state.db-wal",
         "database/routine_state.db-shm", "sharedpref/location_provider_cache.xml",
     )
     private val personsSecrets = setOf("ntfy_secrets", "email_secrets", "message_secrets", "plugin_secrets")

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The card on Today and the Watch tab when a watch came back with factory settings. -->
+    <string name="watch_reset_title">Deine Uhr wurde anscheinend zurückgesetzt. Deine Einstellungen wiederherstellen?</string>
+    <string name="watch_reset_line">Viele Einstellungen haben gleichzeitig den Werkswert bekommen. Die App hat deine alten Werte behalten und ändert nichts, bis du wählst.</string>
+    <string name="watch_reset_row">%1$s (jetzt %2$s)</string>
+    <string name="watch_reset_all">Alle %1$d anzeigen</string>
+    <string name="watch_reset_fewer">Weniger anzeigen</string>
+    <string name="watch_reset_more_later">Einstellungen, die die App seitdem nicht gelesen hat, werden zuerst geprüft und auch wiederhergestellt.</string>
+    <string name="watch_reset_put_back">Wiederherstellen</string>
+    <string name="watch_reset_keep">Uhr so lassen, wie sie ist</string>
+    <string name="watch_reset_keep_title">Uhr so lassen, wie sie ist?</string>
+    <string name="watch_reset_keep_body">Die App löscht deine alten Werte und verwendet die, die jetzt auf der Uhr sind.</string>
+    <string name="watch_reset_keep_do">So lassen</string>
+    <string name="watch_reset_busy_title">Deine Einstellungen werden wiederhergestellt</string>
+    <string name="watch_reset_wait_title">Einige Einstellungen fehlen noch</string>
+    <string name="watch_reset_wait_link">Bei der nächsten Verbindung mit der Uhr: %1$s</string>
+    <string name="watch_reset_wait_night">Am Morgen, damit der Schlaf dieser Nacht nicht verloren geht: %1$s</string>
+    <string name="watch_reset_failed">Nicht wiederhergestellt: %1$s. %2$s.</string>
+    <string name="watch_reset_again">Erneut versuchen</string>
+    <string name="watch_reset_alerts">Hinweise pro Ereignis</string>
+    <string name="watch_reset_alerts_old">Wie von dir gewählt</string>
+    <string name="watch_reset_alerts_now">Jedes Ereignis</string>
+    <string name="watch_reset_done_title">Deine Einstellungen sind wieder da</string>
+    <string name="watch_reset_done_line">Nicht wiederhergestellt: Weltstädte, die Funktionsliste der Uhr, die Reihenfolge deiner Workouts, Workout-Anzeigen, Timernamen und der Gezeitenhafen. Prüfe diese selbst.</string>
+    <string name="watch_reset_done_check">Prüfe auch: %1$s. Das änderte sich kurz vor dem Zurücksetzen, daher weiß die App nicht, welcher Wert deiner war.</string>
+    <string name="watch_reset_done_close">Schließen</string>
+</resources>

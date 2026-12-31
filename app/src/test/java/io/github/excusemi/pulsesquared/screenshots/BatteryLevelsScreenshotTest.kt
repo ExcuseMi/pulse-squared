@@ -49,11 +49,11 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
 
     private val page = run {
         val rs = all.filter { it.atMs > now - 30 * day }
-        BatteryPageUi(battery(rs), rs, now, days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(all, ZoneOffset.UTC).days)
+        BatteryPageUi(battery(rs), rs, now, days = io.github.excusemi.pulsesquared.battery.BatteryRollup.run { shown(build(all, ZoneOffset.UTC, steps = true), ZoneOffset.UTC) })
     }
 
     private fun pageOf(all: List<BatteryReading>) = all.filter { it.atMs > now - 30 * day }.let { rs ->
-        BatteryPageUi(battery(rs), rs, now, notify = false, days = io.github.excusemi.pulsesquared.battery.BatteryRollup.build(all, ZoneOffset.UTC).days)
+        BatteryPageUi(battery(rs), rs, now, notify = false, days = io.github.excusemi.pulsesquared.battery.BatteryRollup.run { shown(build(all, ZoneOffset.UTC, steps = true), ZoneOffset.UTC) })
     }
 
     /** From High down to 1 bar in 26 days, then away (Low is never read) until a charge: all three colours. */
@@ -74,15 +74,15 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
         composeRule.waitForIdle()
     }
 
-    @Test fun dischargeLightAndDark() = snapBoth("battery_discharge") { BatteryContent(discharge, zone = ZoneOffset.UTC) }
-    @Test fun lightKeptLight() = snap("battery_kept_by_light", false) { BatteryContent(light, zone = ZoneOffset.UTC) }
-    @Test fun twoBarsLightAndDark() = snapBoth("battery_two_bars") { BatteryContent(twoBars, zone = ZoneOffset.UTC) }
-    @Test fun oneBarLight() = snap("battery_one_bar", false) { BatteryContent(oneBar, zone = ZoneOffset.UTC) }
-    @Test fun chargedLightAndDark() = snapBoth("battery_charged_week") { BatteryContent(charged, zone = ZoneOffset.UTC) }
-    @Test fun ninetyDays() = snapBoth("battery_levels_90", before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC) }
-    @Test fun yearLight() = snap("battery_levels_365", false, before = chip(365)) { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test fun dischargeLightAndDark() = snapBoth("battery_discharge") { BatteryContent(discharge, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun lightKeptLight() = snap("battery_kept_by_light", false) { BatteryContent(light, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun twoBarsLightAndDark() = snapBoth("battery_two_bars") { BatteryContent(twoBars, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun oneBarLight() = snap("battery_one_bar", false) { BatteryContent(oneBar, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun chargedLightAndDark() = snapBoth("battery_charged_week") { BatteryContent(charged, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun ninetyDays() = snapBoth("battery_levels_90", before = chip(90)) { BatteryContent(page, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test fun yearLight() = snap("battery_levels_365", false, before = chip(365)) { BatteryContent(page, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test @Config(qualifiers = "de-w360dp-h740dp-420dpi", fontScale = 1.3f) fun dischargeGermanLargeText() =
-        snap("battery_discharge_de_360_font130", false) { BatteryContent(discharge, zone = ZoneOffset.UTC) }
+        snap("battery_discharge_de_360_font130", false) { BatteryContent(discharge, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
 
     /** The Watch tab of a watch that dropped off at 1 bar and stays away. */
     private fun droppedOff() {
@@ -147,8 +147,8 @@ class BatteryLevelsScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "+nl") fun watchesListDutch() = snapBoth("battery_icon_watches_nl", content = watchesList())
 
     @Test fun glyphsLightAndDark() = snapBoth("battery_glyphs", content = glyphs())
-    @Test fun pageLight() = snap("battery_levels_page", false) { BatteryContent(page, zone = ZoneOffset.UTC) }
-    @Test @Config(qualifiers = "+nl") fun pageDutch() = snapBoth("battery_levels_page_nl") { BatteryContent(page, zone = ZoneOffset.UTC) }
+    @Test fun pageLight() = snap("battery_levels_page", false) { BatteryContent(page, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
+    @Test @Config(qualifiers = "+nl") fun pageDutch() = snapBoth("battery_levels_page_nl") { BatteryContent(page, zone = ZoneOffset.UTC, work = kotlinx.coroutines.Dispatchers.Unconfined) }
     @Test fun chipLight() = snap("battery_levels_chip", false, content = chips())
     @Test @Config(qualifiers = "+nl") fun chipDutch() = snapBoth("battery_levels_chip_nl", content = chips())
 }

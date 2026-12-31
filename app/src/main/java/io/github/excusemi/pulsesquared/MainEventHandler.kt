@@ -196,6 +196,8 @@ class MainEventHandler(
                 SmartAlarmRunner.connected(context)
                 val queue = EntryPointAccessors.fromApplication(context.applicationContext, SmartAlarmRunner.WatchEntry::class.java).catalog().queue
                 runCatching { queue.sendTo(key) { repository.isConnectedTo(address) } }
+                // The old settings of a watch that was reset, when the person asked for them.
+                io.github.excusemi.pulsesquared.watchreset.WatchResetRunner.resume(address)
             }
         }
         later(6_000) { repository.onWatch(address) { io.github.excusemi.pulsesquared.conditions.WhenRunner.connected(context) } }

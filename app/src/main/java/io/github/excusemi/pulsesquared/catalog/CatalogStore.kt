@@ -118,6 +118,7 @@ class CatalogStore @Inject constructor(
         // The watch, taken before the wait: a write that waits on a plugin's is never sent to a watch focused meanwhile.
         val address = targetAddress()
         val watch = watchKeyOf(address)
+        val since = SettingWrites.clock()
         if (holdAtNight) {
             nightHold(watch, listOf(setting to value))?.let { return it }
             // Written now: a value held for the night before is over (it would go out after the night read otherwise).
@@ -141,7 +142,7 @@ class CatalogStore @Inject constructor(
                     actor = actor, reason = reason,
                 ) { io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(setOf(setting.id), watchKeyOf(address))?.let { WriteOutcome.Failed(it) } ?: writeNow(setting, value) }
             }
-        }
+        }.let { busyMeanwhile(address, setting, value, since, it) }
     }
 
     /**
@@ -165,6 +166,23 @@ class CatalogStore @Inject constructor(
         return values.associate { (s, _) -> s.id to out.getValue(s.id) }
     }
 
+    /** One read of the watch's Bluetooth settings (0x11) for the log, after a reset; a read only, nothing is written. */
+    suspend fun logBluetoothSettings() {
+        val frame = access.read(0x11, fresh = true)
+        io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.Watch,
+            "After the reset the watch's Bluetooth settings (0x11) are " + (frame?.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } ?: "not answered"))
+    }
+
+    /**
+     * Writes the choices per alert ([hex]: bytes 2 to 5 of 0x42, as [io.github.excusemi.pulsesquared.watchreset.WatchResets.alertsOf]
+     * gave them) to the watch the running work is for: the checked write of the alert page, the modes left as they are.
+     */
+    suspend fun writeAlertChoices(hex: String): WriteOutcome {
+        val bytes = runCatching { hex.chunked(2).map { it.toInt(16).toByte() } }.getOrNull()?.takeIf { it.size == 4 } ?: return WriteOutcome.Failed(SettingReasons.NOT_TAKEN)
+        val codec = org.avmedia.gshockapi.io.NotificationSoundCodec
+        return outcome(access.update(codec.CODE, codec.SOUND_MASK_BYTES + codec.VIBRATION_MASK_BYTES, { f -> f.copyOf().also { n -> bytes.forEachIndexed { i, b -> n[i + 2] = b } } }))
+    }
+
     /**
      * A routine's write of [values] to [watch] while the quiet night holds them (the sleep-hours packet 0x13, the heart
      * rate measurement: a write there can cost the night's sleep record): kept and sent once after the night is read
@@ -186,6 +204,7 @@ class CatalogStore @Inject constructor(
         fun all(o: WriteOutcome) = ids.associateWith { o }
         val address = targetAddress()
         val watch = watchKeyOf(address)
+        val since = SettingWrites.clock()
         val guarded = ids.filter { it != io.github.excusemi.pulsesquared.utils.NightGuard.SETTING }.toSet()
         io.github.excusemi.pulsesquared.utils.NightGuard.refusalNow(guarded, watch)?.let { why ->
             ids.forEach { NightRefusals.refused(watch, it, why) }
@@ -221,7 +240,7 @@ class CatalogStore @Inject constructor(
                 }
             }
         }
-        return all(outcome)
+        return values.associate { (s, v) -> s.id to busyMeanwhile(address, s, v, since, outcome) }
     }
 
     /**
@@ -231,6 +250,15 @@ class CatalogStore @Inject constructor(
      */
     private fun busyHold(address: String, setting: CatalogSetting, value: Any, auto: Boolean = false): WriteOutcome? =
         if (queue.holdFor(watchKeyOf(address), setting, value, auto)) WriteOutcome.Waiting else null
+
+    /**
+     * [out] of the app's own write of [value] to [setting]. The watch began asking not to be changed while the write
+     * waited for its turn (12-31: a face chosen a second before): it waits as one asked during the hold does
+     * ([busyHold]), so it goes out when the watch is free, on this link too. Not when a newer change of it came since
+     * the write was asked ([since]): that one counts, and this one is over (Waiting, so nobody tries it again).
+     */
+    private fun busyMeanwhile(address: String, setting: CatalogSetting, value: Any, since: Long, out: WriteOutcome): WriteOutcome =
+        if (out is WriteOutcome.Failed && out.reason == SettingReasons.WATCH_ASKS_WAIT && queue.holdAsked(watchKeyOf(address), setting, value, since)) WriteOutcome.Waiting else out
 
     /**
      * The watch a read or write is for, taken when it is asked: the one the running work is for

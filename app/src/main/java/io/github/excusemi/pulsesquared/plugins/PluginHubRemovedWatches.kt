@@ -76,6 +76,8 @@ internal suspend fun PluginHub.deleteRemovedWatchData(id: String, alsoPaired: Co
     val files = data.historyFiles(id, databases)
     val bytes = runCatching { HistoryDb.delete(context, id, files) }
         .onFailure { AppLog.failure(LogSource.App, "Watch data of $id: deleting its history failed", it) }.getOrDefault(0L)
+    io.github.excusemi.pulsesquared.battery.WatchUse.forget(id)
+    io.github.excusemi.pulsesquared.watchreset.WatchResets.forget(id)
     val d = runCatching { data.delete(id, paired) }
         .onFailure { AppLog.failure(LogSource.App, "Watch data of $id: deleting its values failed", it) }.getOrNull()
     runCatching { io.github.excusemi.pulsesquared.widget.HomeWidgetWatch.forget(context, id) }

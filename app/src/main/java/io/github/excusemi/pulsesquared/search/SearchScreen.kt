@@ -110,13 +110,14 @@ object SearchDataLoader {
                 .any { r -> r.on && r.steps.any { it.call.key == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.WAYPOINT } }
             io.github.excusemi.pulsesquared.waypoints.WaypointsSection.visible(io.github.excusemi.pulsesquared.waypoints.WaypointsAndroid.store(c).count(), byRoutine)
         }.getOrDefault(false)
+        val temperature = io.github.excusemi.pulsesquared.battery.WatchTemperature.readings(c, watch).isNotEmpty()
         val routines = runCatching {
             io.github.excusemi.pulsesquared.routine.live.LiveRoutines.install(c)
             val env = io.github.excusemi.pulsesquared.ui.routine.RoutineData.env(c)
             val say = io.github.excusemi.pulsesquared.ui.routine.RoutineSay(c.resources)
             io.github.excusemi.pulsesquared.ui.routine.RoutineData.rows(c, env, watch).map { SearchRoutine(it.routine.id, it.title, it.sentence, say.group(it.group)) }
         }.getOrDefault(emptyList())
-        return SearchData(whiles, conditions, plugins, places, slots, available, icons, waypoints = waypoints, routines = routines)
+        return SearchData(whiles, conditions, plugins, places, slots, available, icons, waypoints = waypoints, temperature = temperature, routines = routines)
     }
 }
 

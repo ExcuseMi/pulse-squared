@@ -25,8 +25,12 @@ class FakeWatch(val address: String, val name: String, frames: Map<Int, ByteArra
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var link: WatchLink
 
+    /** Told of each write as it comes. */
+    @Volatile var onWrite: (ByteArray) -> Unit = {}
+
     override suspend fun write(channel: WatchChannel, frame: ByteArray): Boolean {
         writes += hex(frame)
+        onWrite(frame)
         val code = frame[0].toInt() and 0xFF
         val held = frames[code]
         if (held != null && frame.size >= held.size) {
@@ -51,12 +55,13 @@ class FakeWatch(val address: String, val name: String, frames: Map<Int, ByteArra
         link.dispatcher.onReceived("0x" + hex(bytes))
     }
 
-    /** Opens this watch's link in [links] and names it, as the connection does; returns once the link is ready. */
-    suspend fun connect(links: WatchLinks): WatchLink {
+    /** Opens this watch's link in [links] and names it, as the connection does; returns once the link is ready. [setupOver]: false to run its setup in the test. */
+    suspend fun connect(links: WatchLinks, setupOver: Boolean = true): WatchLink {
         link = links.open(address.uppercase(), this)
         check(link.onGattReady().await().ok) { "the link of $address is not ready" }
         link.watchInfo.setNameAndModel(name)
         link.watchInfo.setAddress(address.uppercase())
+        if (setupOver) link.connection.setup.onWatchSetupDone() // as on a link whose setup ran: texts wait for it
         return link
     }
 

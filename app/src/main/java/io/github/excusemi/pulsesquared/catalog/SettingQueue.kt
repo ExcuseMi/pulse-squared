@@ -183,7 +183,8 @@ class SettingQueue(
         if (out == WriteOutcome.Waiting) return out
         if (out is WriteOutcome.Failed && SettingReasons.onLink(out.reason)) {
             keep(w, setting.id, value, was)
-            log("Settings: ${setting.id} not written (${out.reason}), kept for the next connection${tag(w)}")
+            log("Settings: ${setting.id} not written (${out.reason}), ${next(w, connected)}${tag(w)}")
+            tryAgain(w)
             return WriteOutcome.Waiting
         }
         // A new answer of the watch: an older waiting change of the same setting is over.
@@ -212,7 +213,8 @@ class SettingQueue(
         if (out == WriteOutcome.Waiting) return out
         if (out is WriteOutcome.Failed && SettingReasons.onLink(out.reason)) {
             keep(w, id, value, was, auto)
-            log("Settings: $id not written (${out.reason}), kept for the next connection${tag(w)}")
+            log("Settings: $id not written (${out.reason}), ${next(w, connected)}${tag(w)}")
+            tryAgain(w)
             return WriteOutcome.Waiting
         }
         drop(w, id)
@@ -252,6 +254,24 @@ class SettingQueue(
     /** [holdFor] for a registered value ([register]): the alarm list. */
     fun holdValueFor(watch: String, id: String, value: Any, auto: Boolean = false): Boolean = values.containsKey(id) && held(watch, id, value, null, auto)
 
+    /**
+     * [holdFor] for an automatic write asked at [since] (on [SettingWrites.clock]) that the watch refused as busy when its
+     * turn came. A change of [setting] kept or written since then is newer and stays: this one is dropped. True: it waits or
+     * is over; false: not held (the watch is free again, a phone setting).
+     */
+    fun holdAsked(watch: String, setting: CatalogSetting, value: Any, since: Long): Boolean {
+        if (!queues(setting) || watch.isBlank()) return false
+        val id = setting.id
+        val holds = busyHolds(watch)
+        val newer = synchronized(waitingLock) {
+            (keptSince(watch, id, since) || SettingWrites.writtenSince(watch, id, since))
+                .also { if (!it && holds) keep(watch, id, value, null, auto = true, at = since) }
+        }
+        if (newer) log("Settings: $id automatic change dropped, a newer change of it came while it waited${tag(watch)}")
+        else if (holds) busyGate?.held(watch, id)
+        return newer || holds
+    }
+
     /** Whether [watch] asks not to be changed now ([WatchBusyGate]). */
     fun busyHolds(watch: String): Boolean = watch.isNotBlank() && busyGate?.holds(watch) == true
 
@@ -286,13 +306,16 @@ class SettingQueue(
     private val waitingLock = Any()
 
     /**
-     * When each waiting change ("watch/id") was kept, on [SettingWrites.clock]; one kept before this run of the app has
-     * none (any write of it since is newer).
+     * When each waiting change ("watch/id") was kept, or asked where that was earlier ([holdAsked]), on
+     * [SettingWrites.clock]; one kept before this run of the app has none (any write of it since is newer).
      */
     private val keptAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false) = synchronized(waitingLock) {
-        keptAt["$watch/$id"] = SettingWrites.clock()
+    /** Whether a change of [id] for [watch] was kept after [since]. */
+    private fun keptSince(watch: String, id: String, since: Long): Boolean = keptAt["$watch/$id"]?.let { it > since } == true
+
+    private fun keep(watch: String, id: String, value: Any, was: Any?, auto: Boolean = false, atNight: Boolean = false, at: Long = SettingWrites.clock()) = synchronized(waitingLock) {
+        keptAt["$watch/$id"] = at
         val all = of(watch)
         // The last value wins (and whose it is); what the watch had stays the one from before the first waiting change.
         val item = Waiting(value, all[id]?.was ?: was, auto, atNight && !auto)
@@ -356,14 +379,14 @@ class SettingQueue(
         keep(w, setting.id, value, null)
         if (!again) {
             nightHeld.add("$w/${setting.id}")
-            log("Settings: ${setting.id} $value held until the night is read, sent once after the night read ($why)${tag(w)}")
+            log("Settings: ${setting.id} ${io.github.excusemi.pulsesquared.log.BodyValues.logged(setting.id, value)} held until the night is read, sent once after the night read ($why)${tag(w)}")
         }
         return why
     }
 
-    /** "written after the night read" for a change that was held for the quiet night, else "written after reconnect". */
+    /** "written after the night read" for a change that was held for the quiet night, else "written after waiting". */
     private fun writtenLine(w: String, id: String): String =
-        if (nightHeld.remove("$w/$id")) "Settings: $id written after the night read${tag(w)}" else "Settings: $id written after reconnect${tag(w)}"
+        if (nightHeld.remove("$w/$id")) "Settings: $id written after the night read${tag(w)}" else "Settings: $id written after waiting${tag(w)}"
 
     private fun drop(watch: String, id: String) = synchronized(waitingLock) {
         nightHeld.remove("$watch/$id")
@@ -384,12 +407,75 @@ class SettingQueue(
         waiter = scope.launch {
             var waited = 0L
             while (busy() && connected() && waited < maxWaitMs) { delay(STEP_MS); waited += STEP_MS }
-            when {
-                acting != null -> io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(acting) { sendTo(w, connected) }
-                opened != null -> io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(opened) {
-                    sendTo(w) { connected() && io.github.excusemi.pulsesquared.data.repository.Watches.connected(opened) }
-                }
-                else -> sendTo(w, connected)
+            sendOn(w, acting, opened, connected)
+        }
+    }
+
+    /** [sendTo] as the work of [acting], else of the watch [opened] on screen when it was asked. */
+    private suspend fun sendOn(w: String, acting: String?, opened: String?, connected: () -> Boolean) {
+        when {
+            acting != null -> io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(acting) { sendTo(w, connected) }
+            opened != null -> io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(opened) {
+                sendTo(w) { connected() && io.github.excusemi.pulsesquared.data.repository.Watches.connected(opened) }
+            }
+            else -> sendTo(w, connected)
+        }
+    }
+
+    /** The tries of each watch on the link that is up ([tryAgain]): one run at a time. */
+    private val again = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    /** While a run of tries is on: the wait before its next one, null after the last ([next]). */
+    private val nextWait = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<Long>>()
+
+    /** When the run of tries of each watch began, on [SettingWrites.clock]. */
+    private val againFrom = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Whether a run of tries is on for [w] that began with every change that waits now: a newer change starts it again. */
+    private fun trying(w: String): Boolean =
+        again[w]?.isActive == true && open(w).none { keptSince(w, it, againFrom[w] ?: Long.MIN_VALUE) }
+
+    /** When a waiting change of [w] goes, in the App log's words. */
+    fun next(w: String, connected: () -> Boolean = this.connected): String {
+        val wait = if (trying(w)) nextWait[w]?.orElse(null) else AGAIN_MS[0]
+        return when {
+            !connected() -> "kept for the next connection"
+            busyHolds(w) -> "kept until the watch is free again"
+            wait == null -> "kept for the next connection or the end of the quiet night or of a busy watch"
+            else -> "kept, tried again within ${wait / 60_000} min while the link stays up, else at the next connection"
+        }
+    }
+
+    /** Waiting changes of [w] that may go now: not those held for the quiet night. */
+    private fun open(w: String): Set<String> = of(w).keys.filterTo(LinkedHashSet()) { "$w/$it" !in nightHeld }
+
+    /**
+     * What a failed write or a transfer left waiting for [w] is sent again on the same link, which can stay up for
+     * hours: after each of [AGAIN_MS], then no more until the next connection, the end of the quiet night or of a busy
+     * watch. A change kept since the run began starts it again, so it gets all its tries. A watch that is busy
+     * ([busyHolds]) or away ends it: its release or its link sends them.
+     */
+    @Synchronized
+    fun tryAgain(w: String, connected: () -> Boolean = this.connected) {
+        if (w.isBlank() || trying(w)) return
+        val acting = io.github.excusemi.pulsesquared.watch.PerWatch.acting()
+        val opened = if (acting == null) io.github.excusemi.pulsesquared.session.ScreenWatch.opened() else null
+        nextWait[w] = java.util.Optional.of(AGAIN_MS[0])
+        againFrom[w] = SettingWrites.clock()
+        again[w] = scope.launch {
+            // Another run took over: this one ends at its next step, never in the middle of a write.
+            fun over() = again[w] !== coroutineContext[Job]
+            for ((i, wait) in AGAIN_MS.withIndex()) {
+                delay(wait)
+                var waited = 0L
+                while (busy() && connected() && waited < MAX_WAIT_MS) { delay(STEP_MS); waited += STEP_MS }
+                if (over() || !connected() || busyHolds(w) || open(w).isEmpty()) return@launch
+                nextWait[w] = java.util.Optional.ofNullable(AGAIN_MS.getOrNull(i + 1))
+                sendOn(w, acting, opened, connected)
+                if (over()) return@launch
+            }
+            if (connected() && !busyHolds(w)) open(w).takeIf { it.isNotEmpty() }?.let {
+                log("Settings: ${it.joinToString()} still not written after ${AGAIN_MS.size} more tries, ${next(w, connected)}${tag(w)}")
             }
         }
     }
@@ -397,7 +483,7 @@ class SettingQueue(
     /**
      * The watch is connected: its waiting changes go out one at a time. One the watch already has is cleared; one the
      * watch changed meanwhile is still written (the person's change is the latest). Written or refused, it is over; a
-     * link failure keeps it for the next connection.
+     * link failure keeps it for the next connection, with a few tries on this one first ([tryAgain]).
      */
     suspend fun send(): Unit = sendTo(watch(), connected)
 
@@ -405,7 +491,13 @@ class SettingQueue(
      * [send] for the watch [w] (a watch that is not the connected one: a sync watch's visit, in its own watch context);
      * [connected]: whether that watch is still there.
      */
-    suspend fun sendTo(w: String, connected: () -> Boolean): Unit = sending.withLock {
+    suspend fun sendTo(w: String, connected: () -> Boolean) {
+        sending.withLock { sendNow(w, connected) }
+        // Left by the link or a transfer that runs (the read after a busy watch or the night starts at the same moment).
+        if (open(w).isNotEmpty() && connected() && !busyHolds(w)) tryAgain(w, connected)
+    }
+
+    private suspend fun sendNow(w: String, connected: () -> Boolean) {
         val all = of(w)
         if (all.isEmpty() || !connected() || busy() || busyHolds(w)) return
         val known = all.keys.mapNotNull(SettingsCatalog::find)
@@ -420,13 +512,13 @@ class SettingQueue(
         for (s in settings) {
             val item = of(w)[s.id] ?: continue
             if (!connected() || busy() || busyHolds(w)) {
-                log("Settings: ${s.id} kept for the next connection${tag(w)}")
+                log("Settings: ${s.id} ${next(w, connected)}${tag(w)}")
                 continue
             }
             val onWatch = now[s.id]
             if (onWatch != null && same(onWatch, item.value)) {
                 drop(w, s.id)
-                log("Settings: ${s.id} is already ${item.value} on the watch${tag(w)}")
+                log("Settings: ${s.id} is already ${io.github.excusemi.pulsesquared.log.BodyValues.logged(s.id, item.value)} on the watch${tag(w)}")
                 continue
             }
             if (onWatch != null && item.was != null && !same(onWatch, item.was)) {
@@ -457,7 +549,7 @@ class SettingQueue(
                     log(line)
                 }
                 out is WriteOutcome.Failed && SettingReasons.onLink(out.reason) ->
-                    log("Settings: ${s.id} not written (${out.reason}), kept for the next connection${tag(w)}")
+                    log("Settings: ${s.id} not written (${out.reason}), ${next(w, connected)}${tag(w)}")
                 else -> {
                     if (same) drop(w, s.id)
                     refused("Settings: ${s.id} not taken by the watch (${(out as? WriteOutcome.Failed)?.reason}), the waiting change is dropped${tag(w)}")
@@ -469,7 +561,7 @@ class SettingQueue(
             if (id in night) continue
             val item = of(w)[id] ?: continue
             if (!connected() || busy() || busyHolds(w)) {
-                log("Settings: $id kept for the next connection${tag(w)}")
+                log("Settings: $id ${next(w, connected)}${tag(w)}")
                 continue
             }
             val out = runCatching { v.write(item.value) }.getOrElse { WriteOutcome.Failed(SettingReasons.WRITE_FAILED) }
@@ -483,7 +575,7 @@ class SettingQueue(
                     log(line)
                 }
                 out is WriteOutcome.Failed && SettingReasons.onLink(out.reason) ->
-                    log("Settings: $id not written (${out.reason}), kept for the next connection${tag(w)}")
+                    log("Settings: $id not written (${out.reason}), ${next(w, connected)}${tag(w)}")
                 else -> {
                     if (same) drop(w, id)
                     refused("Settings: $id not taken by the watch (${(out as? WriteOutcome.Failed)?.reason}), the waiting change is dropped${tag(w)}")
@@ -495,6 +587,9 @@ class SettingQueue(
     companion object {
         const val STEP_MS = 2_000L
         const val MAX_WAIT_MS = 10 * 60_000L
+
+        /** The waits before each new try on the same link ([tryAgain]). */
+        val AGAIN_MS = listOf(60_000L, 5 * 60_000L, 15 * 60_000L)
 
         /** Only a watch setting that may be changed waits; a phone setting is written at once. */
         fun queues(setting: CatalogSetting): Boolean = setting.source !is Source.Phone && setting.access == Access.READ_WRITE

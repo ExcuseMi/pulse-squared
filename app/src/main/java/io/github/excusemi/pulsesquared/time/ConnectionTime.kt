@@ -133,6 +133,8 @@ object ConnectionTime {
         }
         org.avmedia.gshockapi.casio.TimeAtSetup.watchAsks = { address, live ->
             val key = keyOf(address)
+            // In a link's setup it is seldom, and always so after a reset of the watch.
+            if (!live) io.github.excusemi.pulsesquared.watchreset.WatchResets.timeAsked(key)
             (!measuring(key) && NightTime.allows(NightTime.Cause.WATCH_ASKED, key, "the watch asked (39 02)")).also {
                 if (it && byPerson(live, java.time.LocalTime.now().minute)) io.github.excusemi.pulsesquared.almanac.AlmanacPlace.personAsked(key)
             }

@@ -67,12 +67,12 @@
  <!-- The Battery page of a watch that light keeps charged: the level, no drain. -->
  <string name="battery_solar_steady">Durch Licht geladen gehalten</string>
  <string name="battery_solar_down">Niedriger als üblich: etwas Licht tut gut</string>
- <string name="battery_solar_down_cable">Niedriger als üblich: etwas Licht oder ans Ladegerät</string>
+ <string name="battery_solar_down_cable">Niedriger als üblich: bitte aufladen</string>
  <string name="battery_solar_low">Niedrig: etwas Licht tut gut</string>
- <string name="battery_solar_low_cable">Niedrig: ans Ladegerät oder ins Licht</string>
- <string name="battery_solar_note">Licht hält diese Uhr geladen. Der Ladestand richtet sich daher nach dem Lichteinfall, nicht nach der Nutzung. Verbrauch und verbleibende Tage werden nicht angezeigt.</string>
- <string name="battery_solar_note_cable">Licht lädt diese Uhr zwischen den Ladevorgängen nach. Der Ladestand richtet sich daher sowohl nach dem Licht als auch nach der Nutzung. Verbrauch und verbleibende Tage werden nicht angezeigt.</string>
- <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
+ <string name="battery_solar_low_cable">Niedrig: bitte aufladen</string>
+ <string name="battery_solar_note">Licht hält diese Uhr geladen. Der Ladestand richtet sich daher nach dem Lichteinfall, nicht nach der Nutzung. Verbleibende Tage werden nicht angezeigt.</string>
+ <string name="battery_solar_note_cable">Auch Licht kann etwas nachladen, daher zeigt diese Seite keine verbleibenden Tage.</string>
+ <!-- The Watch temperature page: its own sensor, a technical detail. -->
  <string name="battery_temperature_title">Uhrtemperatur</string>
  <plurals name="battery_temperature_last_hours">
  <item quantity="one">Letzte %1$d Stunde</item>
@@ -106,4 +106,66 @@
  <string name="battery_no_bluetooth">Kein Bluetooth</string>
  <string name="battery_no_bluetooth_note">Bei „Niedrig“ trennt die Uhr die Verbindung zum Telefon: keine Benachrichtigungen und keine Synchronisierung, bis sie geladen ist.</string>
  <string name="battery_level_chart_spoken">Ladestand im Zeitverlauf, jetzt %1$s. Der Bereich bei „Niedrig“ heißt „Kein Bluetooth“: Dort trennt die Uhr die Verbindung zum Telefon.</string>
+ <!-- The Battery page of a watch that light keeps charged: a day picked on the graph, and the averages of the range with their text to share. -->
+ <string name="battery_day_hint">Tippe oder wische auf dem Diagramm, um einen Tag zu sehen</string>
+ <string name="battery_day_used">%1$s verbraucht</string>
+ <string name="battery_day_used_over">%1$s verbraucht, gemessen über %2$s</string>
+ <string name="battery_day_charged">An diesem Tag geladen</string>
+ <string name="battery_day_not_measured">Verbrauch nicht bekannt: nach dem Laden oder zu wenige Messwerte</string>
+ <string name="battery_day_little">Verbrauch nicht bekannt: keine ganze Stufe nach unten</string>
+ <string name="battery_day_average">Durchschnitt vom %1$s bis %2$s</string>
+ <string name="battery_hr_not_always">Nicht immer eingeschaltet</string>
+ <string name="battery_hr_part">Einen Teil des Tages an</string>
+ <string name="battery_hr_estimated">Die Einstellung des Herzfrequenzsensors an diesem Tag ist aus den Messwerten abgeleitet.</string>
+ <string name="battery_light_for">%1$s an</string>
+ <string name="battery_buzzes">Vibrationen an die Uhr</string>
+ <string name="battery_connected">Mit dem Telefon verbunden</string>
+ <string name="battery_heart_legend">Herzfrequenzsensor immer eingeschaltet</string>
+ <plurals name="battery_hearts_spoken">
+ <item quantity="one">Herzfrequenzsensor an %1$d dieser Tage immer eingeschaltet.</item>
+ <item quantity="other">Herzfrequenzsensor an %1$d dieser Tage immer eingeschaltet.</item>
+ </plurals>
+ <string name="battery_rise">Ladestand gestiegen</string>
+ <string name="battery_rise_steps">Von %1$s auf %2$s</string>
+ <string name="battery_rise_between">Zwischen %1$s und %2$s</string>
+ <plurals name="battery_rises_spoken">
+ <item quantity="one">Ladestand an %1$d dieser Tage gestiegen.</item>
+ <item quantity="other">Ladestand an %1$d dieser Tage gestiegen.</item>
+ </plurals>
+ <string name="battery_summary_use">Durchschnittlicher Verbrauch</string>
+ <string name="battery_summary_with_hr">Mit Herzfrequenz immer an</string>
+ <string name="battery_summary_without_hr">Mit Herzfrequenz nicht immer an</string>
+ <string name="battery_summary_per_day">ca. %1$d pro Tag</string>
+ <plurals name="battery_summary_days">
+ <item quantity="one">%1$d von %2$d Tag</item>
+ <item quantity="other">%1$d von %2$d Tagen</item>
+ </plurals>
+ <plurals name="battery_summary_up">
+ <item quantity="one">Gestiegen von %1$s am Tag davor</item>
+ <item quantity="other">Gestiegen von %1$s in den %2$d Tagen davor</item>
+ </plurals>
+ <plurals name="battery_summary_down">
+ <item quantity="one">Gesunken von %1$s am Tag davor</item>
+ <item quantity="other">Gesunken von %1$s in den %2$d Tagen davor</item>
+ </plurals>
+ <plurals name="battery_summary_same">
+ <item quantity="one">Etwa gleich viel wie am Tag davor</item>
+ <item quantity="other">Etwa gleich viel wie in den %1$d Tagen davor</item>
+ </plurals>
+ <plurals name="battery_summary_over">
+ <item quantity="one">Gemessen über %1$s an %2$d Tag.</item>
+ <item quantity="other">Gemessen über %1$s an %2$d Tagen.</item>
+ </plurals>
+ <string name="battery_summary_note">Die Uhr zeigt ihren Akkustand in großen Stufen, daher ist das ein grober Durchschnitt. Das Laden und die erste Stufe nach unten danach zählen nicht mit.</string>
+ <string name="battery_summary_none">Kein Durchschnitt: Es wurden zu wenige ganze Stufen nach unten gemessen.</string>
+ <plurals name="battery_share_measured">
+ <item quantity="one">%1$d Tag gemessen</item>
+ <item quantity="other">%1$d Tage gemessen</item>
+ </plurals>
+ <string name="battery_share_hr">(Herzfrequenz immer an: %1$s, sonst: %2$s)</string>
+ <plurals name="battery_share_buzzes">
+ <item quantity="one">%1$d Vibration pro Tag</item>
+ <item quantity="other">%1$d Vibrationen pro Tag</item>
+ </plurals>
+ <string name="battery_share_workouts">%1$s Workouts</string>
 </resources>

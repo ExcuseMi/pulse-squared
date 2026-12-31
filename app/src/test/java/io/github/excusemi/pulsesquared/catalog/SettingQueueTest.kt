@@ -65,7 +65,7 @@ class SettingQueueTest {
         assertEquals(listOf("step_goal" to 10000), written)
         assertEquals(emptyMap<String, Waiting>(), q.of())
         assertEquals(emptyMap<String, Waiting>(), queue().of())
-        assertTrue(logs.any { it.startsWith("Settings: step_goal written after reconnect") })
+        assertTrue(logs.any { it.startsWith("Settings: step_goal written after waiting") })
     }
 
     @Test fun aLinkFailureKeepsItForTheNextConnection() = runTest {
@@ -75,7 +75,7 @@ class SettingQueueTest {
         answer = { WriteOutcome.Failed(SettingReasons.NO_ANSWER_UNCHANGED) }
         q.send()
         assertEquals(true, q.of()["auto_light"]?.value)
-        assertTrue(logs.any { it.contains("kept for the next connection") })
+        assertTrue(logs.any { it.contains("kept, tried again within 1 min while the link stays up, else at the next connection") })
         answer = { WriteOutcome.Done }
         q.send()
         assertEquals(emptyMap<String, Waiting>(), q.of())
@@ -174,7 +174,7 @@ class SettingQueueTest {
         q.send()
         assertEquals(emptyList<Any>(), modes)
         assertEquals(1, logs.count { it.startsWith("Settings: held for the quiet night: watch_modes") })
-        assertTrue(logs.none { it.contains("written after reconnect") })
+        assertTrue(logs.none { it.contains("written after waiting") })
         night = null
         q.send()
         assertEquals(listOf<Any>("00,01"), modes)
@@ -328,5 +328,82 @@ class SettingQueueTest {
         q.send()
         assertEquals(listOf("auto_light" to false), written)
         SettingWrites.clearWritten()
+    }
+
+    /** The link can stay up for hours: a write it let down is tried again on it, a few times. */
+    @Test fun aLinkFailureIsTriedAgainOnTheSameLinkWithALimit() = runTest {
+        val q = queue()
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.NO_ANSWER_UNCHANGED) }
+        q.change(light, true, was = false)
+        assertEquals(1, written.size)
+        for ((i, wait) in SettingQueue.AGAIN_MS.withIndex()) {
+            advanceTimeBy(wait - 1)
+            runCurrent()
+            assertEquals("not before its time", i + 1, written.size)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(i + 2, written.size)
+        }
+        advanceTimeBy(24 * 3_600_000L)
+        runCurrent()
+        assertEquals("each line says when the next one comes", listOf("within 1 min", "within 5 min", "within 15 min", "or the end of the quiet night"),
+            logs.filter { "not written (" in it }.map { l -> listOf("within 1 min", "within 5 min", "within 15 min", "or the end of the quiet night").single { it in l } })
+        assertEquals("then no more", 1 + SettingQueue.AGAIN_MS.size, written.size)
+        assertEquals(true, q.of()["auto_light"]?.value)
+        answer = { WriteOutcome.Done }
+        q.send()
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+    }
+
+    @Test fun theNextTryOnTheSameLinkWritesIt() = runTest {
+        val q = queue()
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.WRITE_FAILED) }
+        q.change(light, true, was = false)
+        answer = { WriteOutcome.Done }
+        advanceTimeBy(SettingQueue.AGAIN_MS[0] + 1)
+        runCurrent()
+        assertEquals(true, onWatch["auto_light"])
+        assertEquals(emptyMap<String, Waiting>(), q.of())
+        advanceTimeBy(24 * 3_600_000L)
+        assertEquals(2, written.size)
+    }
+
+    /** The night's end and a busy watch's release start a health read too: what the send finds busy goes after it. */
+    @Test fun aSendThatFindsATransferGoesOutAfterIt() = runTest {
+        val q = queue()
+        q.change(light, true, was = false)
+        connected = true
+        busy = true
+        q.send()
+        assertEquals(emptyList<Pair<String, Any>>(), written)
+        advanceTimeBy(SettingQueue.AGAIN_MS[0] + 1)
+        busy = false
+        advanceTimeBy(SettingQueue.STEP_MS + 1)
+        runCurrent()
+        assertEquals(listOf("auto_light" to true), written)
+    }
+
+    @Test fun aChangeThatFailsInTheLastWaitOfAnOlderRunGetsAllItsTries() = runTest {
+        val q = queue()
+        connected = true
+        answer = { WriteOutcome.Failed(SettingReasons.WRITE_FAILED) }
+        q.change(light, true, was = false)
+        advanceTimeBy(SettingQueue.AGAIN_MS[0] + SettingQueue.AGAIN_MS[1] + 1)
+        runCurrent()
+        assertEquals("the older run waits for its last try", 3, written.size)
+        q.change(goal, 9000, was = 8000)
+        assertTrue(logs.last { "step_goal" in it }.contains("within 1 min"))
+        fun tries() = written.count { it.first == "step_goal" }
+        for ((i, wait) in SettingQueue.AGAIN_MS.withIndex()) {
+            assertEquals(i + 1, tries())
+            advanceTimeBy(wait)
+            runCurrent()
+            assertEquals(i + 2, tries())
+        }
+        advanceTimeBy(24 * 3_600_000L)
+        runCurrent()
+        assertEquals("then no more", 1 + SettingQueue.AGAIN_MS.size, tries())
     }
 }

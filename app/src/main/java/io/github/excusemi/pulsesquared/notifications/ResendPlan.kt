@@ -33,8 +33,12 @@ object ResendPlan {
     /** Android's Notification.CATEGORY_CALL. */
     const val CATEGORY_CALL = "call"
 
-    /** One to send: [kept] when it comes from the kept list (the app's own, a plugin's, or a phone one sent before). */
-    data class Item(val key: String, val notification: AppNotification, val time: Long, val alert: Boolean, val fromPhone: Boolean)
+    /**
+     * One to send: [kept] when it comes from the kept list (the app's own, a plugin's, or a phone one sent before).
+     * [news]: it was never on the watch as it is now, whatever kept it off (no link, a pause, a routine's rule): it
+     * stays unread there, with the watch's message icon.
+     */
+    data class Item(val key: String, val notification: AppNotification, val time: Long, val alert: Boolean, val fromPhone: Boolean, val news: Boolean = false)
 
     data class Plan(
         /** Current: the status bar's, plus the kept ones of today that are not there (the app's own, plugins'). */
@@ -82,7 +86,7 @@ object ResendPlan {
             val why = kind(p)
             if (why != null) skip(why) else {
                 phoneTaken += p.key
-                candidates += Item(p.key, p.notification.copy(key = p.key), p.postedAt, alert = !p.silent, fromPhone = true)
+                candidates += Item(p.key, p.notification.copy(key = p.key), p.postedAt, alert = !p.silent, fromPhone = true, news = kept.none { it.key == p.key && it.sentAt >= p.postedAt })
             }
         }
         val keptOnly = today.filter { it.key !in removed && (phoneKeys == null || it.key !in phoneKeys) }
@@ -117,12 +121,16 @@ object ResendPlan {
         val n = p.send.size
         val buzz = if (p.send.any { it.alert }) "the newest alerts" else "all silent"
         return "Notification list resync after the new link: $n item${if (n == 1) "" else "s"} still current on the phone sent again " +
-            "under their own ids, each deleted under its id first so a list the watch kept holds it once ($buzz)"
+            "under their own ids, oldest first, then the ones the watch had before marked as read ($buzz)"
     }
 
     /** The line of a run that its link's end cancelled: [sent] went out before it, none is said as sent. */
     fun cancelledLine(p: Plan, sent: Int): String =
         "Notifications after the new link: cancelled because the link ended, $sent of ${p.send.size} sent before it"
+
+    /** The line after a run in which [marked] of the [old] ones the watch had before were marked as read. */
+    fun readLine(marked: Int, old: Int): String =
+        "Notifications after the new link: $marked of $old the watch had before marked as read, no message icon for them"
 
     /** The decision as one App log line. */
     fun line(p: Plan, sent: Int): String {

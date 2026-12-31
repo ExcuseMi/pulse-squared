@@ -211,7 +211,7 @@ data class TemperatureChart(
 }
 
 /**
- * The watch's temperature for the Battery page: each `0x28` the library copies ([WatchDataTap.reads]: a LifeLog read's,
+ * The watch's temperature for its page: each `0x28` the library copies ([WatchDataTap.reads]: a LifeLog read's,
  * a setting read's, the watch's own notice) is kept per watch ([TemperatureHistoryStore]).
  */
 object WatchTemperature {

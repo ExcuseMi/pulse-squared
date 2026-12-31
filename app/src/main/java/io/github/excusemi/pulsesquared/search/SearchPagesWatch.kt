@@ -40,7 +40,7 @@ private val SYNC_WORDS = listOf("sync", "synchroniseren", "read", "lezen", "refr
  * The Watch tab: alarms, watch settings, what the app fills, the watches, About this watch; Messages to the watch
  * (notifications, alert patterns, watch sound, the test notification, morning readiness and the week's insights).
  */
-object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.route) {
+object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.route, Screens.WatchTemperature.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val r = Screens.Device.route
         val p = c.watchTab()
@@ -77,6 +77,8 @@ object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.rout
                 words = listOf(c.s(R.string.notify_alerts_switch), c.s(R.string.notify_group_quiet), c.s(R.string.notify_group_other))).takeIf { c.watch.caps.notifications },
             entry("device/test_notification", c.s(R.string.testnotif_page), c.s(R.string.testnotif_page_sub), reaches, r, r, icon = SearchIcon.PAGE,
                 words = listOf(c.s(R.string.testnotif_title), c.s(R.string.bz_pattern))),
+            entry("device/temperature", c.s(R.string.battery_temperature_title), null, p, Screens.WatchTemperature.route, r, icon = SearchIcon.PAGE,
+                words = listOf(c.s(R.string.temperature_celsius), c.s(R.string.temperature_fahrenheit))).takeIf { c.data.temperature },
             entry("device/waypoints", c.s(R.string.wp_title), null, p, r, r, icon = SearchIcon.PLACE).takeIf { c.data.waypoints },
             // The watch's countdown timer, its own page (the quick start times there).
             SettingsCatalog.find(io.github.excusemi.pulsesquared.ui.alarms.TIMER_SETTING)?.takeIf { c.watch.catalog.isEmpty() || available(it, c.watch.catalog) }?.let {
@@ -135,7 +137,7 @@ object SleepTimesSearch : SearchPage() {
 internal fun soundGroup(id: String): Int = when (id) {
     "notification_off_at_night", "classic_do_not_disturb" -> R.string.notify_group_quiet
     "notification_language" -> R.string.notify_group_text
-    "classic_button_tone", "classic_key_vibration", "hourly_signal" -> R.string.notify_group_other
+    "button_tone", "button_vibration", "classic_button_tone", "classic_key_vibration", "hourly_signal" -> R.string.notify_group_other
     else -> R.string.notify_group_alerts
 }
 

@@ -156,8 +156,10 @@ object SleepLeftRunner {
         // Marked once the fires went out: a fire lost before it does not leave its mark.
         if (l.kept != fired) LocalDataStorage.put(c, FIRED_KEY, l.kept.joinToString(","))
         planned = l.plan
-        val exact = canExact(c)
-        schedule(c, SleepLeftTrigger.hop(ZonedDateTime.now(), l.next, exact))
+        val allowed = canExact(c)
+        val exact = schedule(c, SleepLeftTrigger.hop(ZonedDateTime.now(), l.next, allowed)) && allowed
+        // Allowed, yet refused when it was set: an inexact alarm hops toward the look.
+        if (allowed && !exact) schedule(c, SleepLeftTrigger.hop(ZonedDateTime.now(), l.next, false))
         val line = l.plan.entries.joinToString("; ") { (k, p) ->
             "under ${k.substringAfter(':')} min at ${p.at.toLocalDate()} ${p.at.format(clock)} " +
                 "(${if (p.fromAlarm) "alarm" else "usual wake time"} ${p.wake.toLocalTime()}, ${p.latencyMin} min to fall asleep)"
@@ -172,17 +174,13 @@ object SleepLeftRunner {
     private fun canExact(c: Context) = runCatching { WakeUpRuntime.canSchedule(c) }.getOrDefault(false)
 
     /** The alarm at [at] (null: none); true when exact. */
-    private fun schedule(c: Context, at: ZonedDateTime?): Boolean {
+    internal fun schedule(c: Context, at: ZonedDateTime?): Boolean {
         val manager = c.getSystemService(AlarmManager::class.java) ?: return false
         val p = PendingIntent.getBroadcast(c, 0x53_4C, Intent(c, SleepLeftAlarmReceiver::class.java).setAction(ACTION),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (at == null) { manager.cancel(p); return false }
-        val exact = canExact(c)
-        runCatching {
-            if (exact) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), p)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), p)
-        }.onFailure { AppLog.log(LogSource.App, "Sleep left: alarm not set (${it.javaClass.simpleName})"); return false }
-        return exact
+        return runCatching { WakeUpRuntime.setExactOrLate(c, manager, at.toInstant().toEpochMilli(), p) }
+            .onFailure { AppLog.log(LogSource.App, "Sleep left: alarm not set (${it.javaClass.simpleName})") }.getOrDefault(false)
     }
 
     /** "6 h", "6 h 30 min", "45 min" in the app's language. */

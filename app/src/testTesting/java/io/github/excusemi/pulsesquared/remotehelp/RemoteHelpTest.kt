@@ -165,6 +165,9 @@ class RemoteEditsTest {
             io.github.excusemi.pulsesquared.catalog.Source.Phone(io.github.excusemi.pulsesquared.catalog.PhoneKey.FINE_ADJUSTMENT))
         assertEquals(-50, RemoteEdits.settingValue(slider, JsonPrimitive("-50")).getOrThrow())
         assertTrue(RemoteEdits.settingValue(slider, JsonPrimitive(-55)).isFailure)
+        // Its range starts at 100 and its steps are 500: 6,000 is a goal the screen's list of values has too.
+        for (goal in listOf(6000, 6500, 100, 200000)) assertEquals(goal, RemoteEdits.settingValue(s("step_goal"), JsonPrimitive(goal)).getOrThrow())
+        for (goal in listOf(6100, 0, 200500)) assertTrue(RemoteEdits.settingValue(s("step_goal"), JsonPrimitive(goal)).isFailure)
         val choice = s("light_duration")
         val first = (choice.control as io.github.excusemi.pulsesquared.catalog.Control.Choice).values.first()
         assertEquals(first, RemoteEdits.settingValue(choice, JsonPrimitive(first.toString())).getOrThrow())

@@ -381,6 +381,7 @@ private fun MainPageBody(
                 testNotification = { open(Screens.TestNotification.route) },
                 time = { open(Screens.WatchTime.route) },
                 battery = { open(Screens.Battery.route) },
+                temperature = { open(Screens.WatchTemperature.route) },
                 watchSettings = { open(Screens.WatchSettings.route) },
                 waypoints = { open(Screens.PhoneEvents.route) },
                 timer = { open(Screens.WatchTimer.route) },
@@ -442,6 +443,7 @@ private fun MainPageBody(
         Screens.Source -> io.github.excusemi.pulsesquared.providers.ui.SetupRoute(p.entry.arguments?.getString("key").orEmpty(), onBack = back,
             onOpen = { open(Screens.Source.route(it)) })
         Screens.Battery -> BatteryScreen(onBack = back)
+        Screens.WatchTemperature -> io.github.excusemi.pulsesquared.ui.battery.TemperatureScreen(onBack = back)
         Screens.Alarms -> AlarmsPage(back, open)
         Screens.WatchAlarms -> io.github.excusemi.pulsesquared.ui.alarms.WatchAlarmsPage(onBack = back)
         Screens.WatchTimer -> io.github.excusemi.pulsesquared.ui.alarms.TimerPage(onBack = back)

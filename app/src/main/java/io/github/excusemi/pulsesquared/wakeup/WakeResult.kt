@@ -68,15 +68,15 @@ object WakeResults {
     }
 
     /**
-     * The planned alarm whose time passed by more than [WakeUpMachine.STALE] (a late broadcast still rings until then)
+     * The planned alarm whose time passed by more than [WakeUpMachine.STALE] (a late broadcast still rings until then; [late]: its own limit)
      * without the full alarm firing ([lastFired] before it); null: none. It never went off, unless it rang while the
      * phone was locked ([LockedWakeUp.rang]).
      */
-    fun passed(planned: Instant?, lastFired: Instant?, now: Instant): Instant? = planned?.takeIf {
-        now > it + WakeUpMachine.STALE && (lastFired == null || lastFired < it)
+    fun passed(planned: Instant?, lastFired: Instant?, now: Instant, late: Duration = WakeUpMachine.STALE): Instant? = planned?.takeIf {
+        now > it + late && (lastFired == null || lastFired < it)
     }
 
     /** The alarm to keep as planned: one whose time just passed and may still fire stays, else [next]. */
-    fun keepPlanned(old: Instant?, next: Instant?, lastFired: Instant?, now: Instant): Instant? =
-        if (old != null && old <= now && now <= old + WakeUpMachine.STALE && (lastFired == null || lastFired < old)) old else next
+    fun keepPlanned(old: Instant?, next: Instant?, lastFired: Instant?, now: Instant, late: Duration = WakeUpMachine.STALE): Instant? =
+        if (old != null && old <= now && now <= old + late && (lastFired == null || lastFired < old)) old else next
 }

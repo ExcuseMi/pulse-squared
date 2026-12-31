@@ -230,9 +230,11 @@ object RemoteRun {
         when (a.op) {
             RemoteListTest.Op.HOLD -> { lists.holdUntil = System.currentTimeMillis() + RemoteListTest.HOLD_MS; return ok("nothing is sent again for ${RemoteListTest.HOLD_MS / 60_000} min") }
             RemoteListTest.Op.RELEASE -> { lists.holdUntil = 0L; address?.let(lists::signalStart); return ok("the app sends its list again") }
+            RemoteListTest.Op.GAP -> { lists.putBackGapMs = a.gapMs; return ok("${a.gapMs} ms between two put back after a new link, until the app starts again (normally ${lists.PUT_BACK_GAP_MS})") }
             else -> {}
         }
         val api = address?.let { io.github.excusemi.pulsesquared.data.repository.Watches.of(it) } ?: return failed("needs one connected watch")
+        if (!api.setupOver) return failed(RemoteListTest.NOT_YET)
         val out = if (a.op == RemoteListTest.Op.DELETE) api.deleteAppNotification(a.id) else api.sendNotificationFrame(
             RemoteListTest.message(a, app.getString(R.string.app_name), org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now())), a.event, a.flags,
         )
@@ -377,7 +379,11 @@ object RemoteRun {
         val setting = SettingsCatalog.find(id) ?: return failed("no setting $id")
         val value = RemoteEdits.settingValue(setting, c.args.get("value")).getOrElse { return failed(it.message ?: "bad value") }
         if (setting.source !is Source.Phone && SmartAlarmRunner.live == null) return failed("$id: the watch is not connected")
-        val catalog = EntryPointAccessors.fromApplication(app, SmartAlarmRunner.WatchEntry::class.java).catalog()
+        val entry = EntryPointAccessors.fromApplication(app, SmartAlarmRunner.WatchEntry::class.java)
+        // Only what this watch has: another family's twin of a setting would write that family's bits.
+        if (setting.source !is Source.Phone && !io.github.excusemi.pulsesquared.catalog.available(setting,
+                io.github.excusemi.pulsesquared.ui.catalog.watchCapabilities(entry.features()))) return failed("$id: this watch does not have it")
+        val catalog = entry.catalog()
         // The quiet night: kept as a waiting change, written after the night is read.
         catalog.queue.holdForNight(setting, value)?.let { return heldAnswer(id, value, it) }
         catalog.takeResult(setting.id)
@@ -388,7 +394,7 @@ object RemoteRun {
     }
 
     /** The answer of a set held for the quiet night ([why]): not written yet, it goes after the night is read. */
-    internal fun heldAnswer(id: String, value: Any, why: String): Done = ok("$id = $value held for the quiet night, written after the night is read ($why)")
+    internal fun heldAnswer(id: String, value: Any, why: String): Done = ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} held for the quiet night, written after the night is read ($why)")
 
     /**
      * The answer of a set: the write's outcome on the watch ([result] of a coded setting): confirmed, sent without a
@@ -396,17 +402,17 @@ object RemoteRun {
      */
     internal fun setAnswer(id: String, value: Any, w: WriteOutcome, result: SettingWriteResult?): Done = when (w) {
         WriteOutcome.Done -> when (result) {
-            null -> ok("$id = $value done")
-            SettingWriteResult.Done -> ok("$id = $value confirmed")
-            SettingWriteResult.Written -> ok("$id = $value confirmed by the write result, the read-back did not answer")
-            SettingWriteResult.Unconfirmed -> ok("$id = $value sent, not confirmed: no write result, checked again later")
-            SettingWriteResult.Unchanged -> ok("$id = $value already on the watch")
-            is SettingWriteResult.Failed -> failed("$id = $value not written: ${result.message}")
+            null -> ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} done")
+            SettingWriteResult.Done -> ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} confirmed")
+            SettingWriteResult.Written -> ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} confirmed by the write result, the read-back did not answer")
+            SettingWriteResult.Unconfirmed -> ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} sent, not confirmed: no write result, checked again later")
+            SettingWriteResult.Unchanged -> ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} already on the watch")
+            is SettingWriteResult.Failed -> failed("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} not written: ${result.message}")
         }
         is WriteOutcome.Failed ->
-            if (w.reason == SettingReasons.LIB_REFUSED) failed("$id = $value refused by the watch: ${w.reason}")
-            else failed("$id = $value not written: ${w.reason}")
-        WriteOutcome.Waiting -> ok("$id = $value queued: waits for the watch")
+            if (w.reason == SettingReasons.LIB_REFUSED) failed("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} refused by the watch: ${w.reason}")
+            else failed("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} not written: ${w.reason}")
+        WriteOutcome.Waiting -> ok("$id = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(id, value)} queued: waits for the watch")
     }
 
     private suspend fun wakeAlarms(app: Context, c: RemoteCommand): Done {

@@ -765,4 +765,31 @@ class RoutineEngineTest {
         assertEquals("", RoutineEngine.named("  "))
         assertEquals(" (\"Rain soon\")", RoutineEngine.named(" Rain soon "))
     }
+
+    /** A message that waits for its watch (its connection setup is held) does not hold the engine: another event fires at once. */
+    @Test fun aMessageThatWaitsForItsWatchDoesNotHoldTheNextEvent() = runBlocking {
+        val (env, _) = engine(routine("r1", clock), routine("r2", arrived))
+        val state = MemoryRoutineState()
+        val setupOver = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val handoff = io.github.excusemi.pulsesquared.routine.live.MessageHandoff(this, limitMs = 200, paused = { false }, log = {})
+        val e = RoutineEngine(object : RoutineEnv by env {
+            override suspend fun step(step: StepCall, def: StepDef, ctx: StepContext): StepOutcome {
+                if (ctx.routine.id != "r1") return env.step(step, def, ctx)
+                val m = WatchMessageRecord(0, "k", "r1", ctx.run, step.id, "w1", env.now, WatchMessageRecord.QUEUED, "T", "", env.now + min)
+                // Not known to wait: handed over after the limit.
+                val out = handoff.send(m, state, waits = false, record = true, linkUp = { true }, keptId = { 5 }) { setupOver.await(); org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT }
+                return StepOutcome.done(if (out == null) "queued_for_link" else "sent")
+            }
+        }, state)
+        kotlinx.coroutines.withTimeout(5_000) {
+            e.publish(clock.key, listOf(Moment("time:08:00:d1", t0)))
+            e.fire(arrived.key, Fire("home", t0))
+        }
+        assertEquals("the second routine ran while the message waits", listOf("r2"), env.sent.map { it.first })
+        assertEquals("queued_for_link", state.runs("r1").single().steps.single().code)
+        assertEquals(WatchMessageRecord.QUEUED, state.messages().single().outcome)
+        setupOver.complete(Unit)
+        kotlinx.coroutines.withTimeout(5_000) { while (state.messages().single().outcome != WatchMessageRecord.SENT) kotlinx.coroutines.delay(5) }
+        assertEquals(5, state.messages().single().id)
+    }
 }

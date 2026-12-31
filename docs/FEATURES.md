@@ -47,10 +47,12 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
   names stand under the values where they fit. Fewer than four values get more room: three are one wide card above
   two. A very low or very narrow widget shows three values: the standard one leaves out the heart rate, any other
   choice of four the last. It shows what the app has stored and never reads the watch or wakes the phone; without a
-  value it shows "--". A tap on a value opens its page (for a night value the Sleep tab); the rest of the widget opens
-  Today, both of the watch it shows. On the home screen only, not on the lock screen.
+  value it shows "--". A tap on a value opens a small window over the home screen with only that value's card
+  of Today, from what the app has stored, with an arrow to its page in the app (for a night value the Sleep tab); the
+  rest of the widget opens Today, both of the watch it shows. On the home screen only, not
+  on the lock screen.
 - App settings > Home screen widget: the placed widgets, each with a page for what its four spots show, a value or
-  nothing, with an example in its own form and a way back to the standard choice. From Android 12 on, holding the widget
+  nothing, with an example in its own form and a way back to the standard values. From Android 12 on, holding the widget
   offers that page too. Also how to add the widget (with buttons that place one, where the launcher takes them). With more
   than one watch: whose values all widgets show, the watch open in the app or always the same one; the widgets then show
   the watch's name too. What each widget shows is not in the backup; importing one leaves the placed widgets as they are.
@@ -120,10 +122,12 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Workout list on the watch: which sports, in which order.
 - Watch widgets (what the mode button steps through): drag to reorder, hide or show.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
-- Sound and vibration per event, alert patterns, text direction, quiet notifications, hourly signal; beep style (not on GBX-H5600).
+- Sound and vibration per event, alert patterns, text direction, quiet notifications, button tone, button vibration, hourly signal; beep style (not on GBX-H5600).
 - Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
-- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings. Up already: the alarm stays on, before its time the phone only offers "I'm up, skip" (silent notification). At its time it stays quiet when a connected watch counted 60 or more steps in the last 20 min in two or more reads, the newest read is at most 5 min old and has 20 or more of them, and the phone does not say asleep; it asks "Are you awake?" on the watch and the phone when you only seem to be up (no answer in 2 min: it starts; without the exact alarm permission it rings at once); else it rings. "I'm up, skip" takes only the watch's smart alarm back and makes the alarm ask instead of ring (it rings when the phone says asleep); only steps after the tap count then. "Also when you're already up" always rings.
-- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon with a "No Bluetooth" zone from Low down (the watch disconnects there), watch temperature (24 h, 7 and 30 days), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
+- Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings. Up already: the alarm stays on, before its time the phone only offers "I'm up, skip" (silent notification). At its time it stays quiet when a connected watch counted 60 or more steps in the last 20 min in two or more reads, the newest read is at most 5 min old and has 20 or more of them, and the phone does not say asleep; it asks "Are you awake?" on the watch and the phone when you only seem to be up (no answer in 2 min: it starts; without the exact alarm permission it rings at once); else it rings. "I'm up, skip" takes only the watch's smart alarm back and makes the alarm ask instead of ring (it rings when the phone says asleep); only steps after the tap count then. "Also when you're already up" always rings. After a restart the alarm also rings before the first unlock (sound and Stop); without the exact alarm permission it may come late and rings by a notification with the phone's alarm sound. An alarm that comes over 30 min late no longer rings; without that permission it still does up to 75 min late, unless you seem to be up.
+- Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon with a "No Bluetooth" zone from Low down (the watch disconnects there), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
+- Battery use per day (watches that light can charge): tap or slide on the level graph for what a day used (the watch gives its level in steps of about 17%, so this is the average of the days that step took, with their dates) and over how many hours that was measured, heart rate sensor, workouts, buzzes, auto light and connected time; hearts mark days with the sensor Always on (days from before this was recorded are worked out from their heart rate readings, unclear ones have no mark), bolts mark days the level went up, and the picked day says from which level to which and between which two readings (the watch does not say what charged it; days from before 0.1.520 older than the kept 30 days have the mark only). Under it the averages of the last 7, 30, 90 or 365 days, also with and without Always on, and Share for the summary as a short text. The averages are rough: charging and the first step down after it (which may be part of a step) are not counted, only the full steps from there. After a charge the watch reports, or more than 14 hours without a reading, it starts over. With too few full steps (a watch topped up often, or a level that stays the same for long) there is no average. Counts only; what is not known is left out.
+- Watch temperature: its own page from the Watch tab, the watch's own sensor over 24 h, 7 and 30 days with the lowest and highest, in °C or °F; no row for a watch that never gave one.
 - Time sync from internet time (NTP, the default) or the phone's clock, its accuracy and when it was last set.
 - World time: home city follows the phone, one world city, summer time.
 - Sunrise and sunset on the watch (H5600 family): each time sync sends a place: the phone's location when the app may read it, else the
@@ -135,6 +139,16 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Phone Finder: PHONE FINDER on the watch (hold MODE, lower left, for 2 seconds, choose it, press ENTER, upper left) starts your routines
   on it (such as Find my phone) and the plugins that use it; the Watch tab says at the top what it does now.
 - Settings changed while the watch is away wait for its next connection.
+- After a reset of the watch: when at least four settings in three groups go to factory values at once, a card on Today
+  and here lists the old values beside the present ones and asks to put them back, the body profile and the alerts per event too. Nothing is
+  written before the tap; settings you or a routine set meanwhile stay, the sleep hours wait for the morning, a lost
+  connection for the next one. After tries on three connections the card says what is not put back, with Try again. If a setting turns
+  out to have kept its own value, the card goes away by itself. When everything is back a message says so until you close
+  it. At the first signs of a reset (settings of two groups, or the alarms, at their factory values) the app reads the other settings
+  once to tell, not at night. Not put back: world cities, the watch's function list,
+  the order of your workouts, workout screens, timer names and the tide port. If a value of your profile changed just before the reset and the app cannot tell which
+  one was yours, it is not offered, and the message asks you to check it. Your wake-up alarms go back on the watch by themselves, whatever you
+  answer, at night too.
 - While the watch shows a measurement or breathing screen, the app waits with reads, setting changes and time sync;
   notifications still go through.
 
@@ -186,6 +200,9 @@ messages, new email, messages from a plugin; plugins can add their own.
 - Android backup (when on) holds the health history and settings and leaves out passwords and tokens. Private
   calendar links are in it; the app drops them after a restore.
 - Android's direct copy to a new phone (Android 12 or newer) also takes passwords, tokens and calendar links along.
+- The App log names the body profile's settings (height, weight, birth date, heart rate limits, VO2max), never their values.
+- The values a watch had before a reset are kept on this phone until they are back on the watch or you keep it as it is.
+  They are in no export and in no backup or copy by Android.
 - A removed watch keeps its data until you delete it; delete a plugin's data separately.
 - Updater (standard APK): checks and downloads new versions by itself; installs only when you tap Install update. The testing build only on Wi-Fi.
 

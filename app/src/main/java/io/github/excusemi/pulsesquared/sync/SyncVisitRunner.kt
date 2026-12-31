@@ -173,6 +173,7 @@ class SyncVisitRunner(
 
             override suspend fun settings(): String = repository.onWatch(address) {
                 val queue = EntryPointAccessors.fromApplication(context.applicationContext, SmartAlarmRunner.WatchEntry::class.java).catalog().queue
+                io.github.excusemi.pulsesquared.watchreset.WatchResetRunner.resume(address) { connected() }
                 val before = queue.of(key).size
                 if (before == 0) return@onWatch "nothing waiting"
                 queue.sendTo(key) { connected() }

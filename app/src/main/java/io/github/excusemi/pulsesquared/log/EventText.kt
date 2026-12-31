@@ -79,8 +79,11 @@ object EventText {
     /** A values event: the keys (comma separated) another row already named, left out of this one's words. */
     const val NOT_SHOWN = "not_shown"
 
-    /** How a setting's value came about. */
-    enum class Change { WATCH, FIRST, WRITE }
+    /**
+     * How a setting's value came about. RESET: the watch came back with factory settings
+     * ([io.github.excusemi.pulsesquared.watchreset.WatchResets]); nobody's change, so nothing follows it.
+     */
+    enum class Change { WATCH, FIRST, WRITE, RESET }
 
     /** Longest row text; a longer one ends on a whole word. */
     const val MAX_TEXT = 160
@@ -88,18 +91,18 @@ object EventText {
     /** The Recent text of [e] (at most [MAX_TEXT] characters), or null when it shows no row. */
     fun line(e: Event, w: Words = Words.English): String? = words(e, w)?.let { RecentWords.fit(it, MAX_TEXT) }
 
-    /** The App log line of [e]: its [LOG] text when it has one ("" is none), else its English words. */
-    fun logWords(e: Event): String? = e.fields[LOG]?.let { text(it).ifEmpty { null } } ?: if (LOG in e.fields) null else words(e)
+    /** The App log line of [e]: its [LOG] text when it has one ("" is none), else its English words. The body profile by name only ([BodyValues]). */
+    fun logWords(e: Event): String? = e.fields[LOG]?.let { text(it).ifEmpty { null } } ?: if (LOG in e.fields) null else words(e, forLog = true)
 
-    /** The whole words of [e] (the App log line), or null when it has none; in the language of [w]. */
-    fun words(e: Event, w: Words = Words.English): String? {
+    /** The whole words of [e], or null when it has none; in the language of [w]. [forLog]: without values of the body profile. */
+    fun words(e: Event, w: Words = Words.English, forLog: Boolean = false): String? {
         if (e.kind.role == EventRole.REQUEST) return null
         val f = e.fields
         val o = e.outcome ?: Outcome(OutcomeStatus.OK)
         val delivered = f[RecentWords.DELIVERED]?.value as? String
         return when (e.kind) {
             EventKind.WATCH_CONNECTION_CHANGED -> if (f[CONNECTED]?.value == true) w.t("recent_connected", "Watch connected") else w.t("recent_disconnected", "Watch disconnected")
-            EventKind.WATCH_VALUES_CHANGED -> RecentWords.readLine(f - (f[NOT_SHOWN]?.value as? String).orEmpty().split(',').toSet() - NOT_SHOWN, w)
+            EventKind.WATCH_VALUES_CHANGED -> RecentWords.readLine(f - (f[NOT_SHOWN]?.value as? String).orEmpty().split(',').toSet() - NOT_SHOWN, w, forLog)
             EventKind.WATCH_WORKOUT_RECEIVED -> w.t("recent_workout", "Workout stored: %1\$s", text(f[SPORT]))
             EventKind.PHONE_NOTIFICATION_RECEIVED -> when (f[ROUTED]?.value) {
                 SENT -> w.t("recent_notification_sent", "Notification from %1\$s sent to the watch", text(f[APP]))
@@ -119,14 +122,14 @@ object EventText {
             EventKind.WATCH_HEALTH_READ_DONE -> healthLine(f, w)?.let { w.t("recent_health", "Health: %1\$s", it) }
             EventKind.WATCH_HEALTH_READ_FAILED -> w.t("recent_health_failed", "Health sync failed: %1\$s", o.why?.let { RecentWords.why(o, w) } ?: w.t("recent_reason_no_answer", "the watch did not answer"))
             EventKind.WATCH_SETTING_CHANGE_DONE, EventKind.WATCH_SETTING_CHANGE_FAILED ->
-                RecentWords.settingsLine(f - RecentWords.DELIVERED, o, delivered, w)
+                RecentWords.settingsLine(f - RecentWords.DELIVERED, o, delivered, w, forLog)
             EventKind.WATCH_NOTIFICATION_DONE, EventKind.WATCH_NOTIFICATION_FAILED -> RecentWords.jobLine(w.t("recent_what_notification", "notification"), o, delivered, w)
             EventKind.WATCH_COMMAND_DONE, EventKind.WATCH_COMMAND_FAILED -> RecentWords.jobLine(whatWords(f, w), o, delivered, w)
             EventKind.PLUGIN_ERROR_RECEIVED, EventKind.PLUGIN_STATUS_CHANGED ->
                 if (f[READOUT]?.value == true) null else if (f[HOST_FAILED]?.value == true) w.t("recent_plugin_failed", "Something went wrong in this plugin") else text(f[MESSAGE])
             EventKind.APP_ERROR_RECEIVED -> if (e.actor.name == "App") text(f[MESSAGE]) else "${e.actor.name}: ${text(f[MESSAGE])}"
             EventKind.WATCH_SETTING_CHANGED -> if ((f[CHANGE]?.value ?: Change.WATCH.name) != Change.WATCH.name) null
-                else w.t("recent_changed_on_watch", "Changed on the watch: %1\$s", RecentWords.settingsLine(f - CHANGE, o, null, w)) + sensorFollows(f, w)
+                else w.t("recent_changed_on_watch", "Changed on the watch: %1\$s", RecentWords.settingsLine(f - CHANGE, o, null, w, forLog)) + sensorFollows(f, w)
             EventKind.WATCH_INFO_CHANGED, EventKind.PLUGIN_STATE_CHANGED, EventKind.TIDE_PORT_CHANGED, EventKind.LOCALE_CHANGED,
             EventKind.UNITS_CHANGED, EventKind.TIMEZONE_CHANGED, EventKind.CONDITION_CHANGED -> null
             // The wake-up's own lines say it (WakeUpRuntime); a provider trigger is its binding's line.

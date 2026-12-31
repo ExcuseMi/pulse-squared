@@ -33,8 +33,11 @@ object DstFollow {
     /** Per watch key: the "zone|offset" the time went out for (set only once the sync succeeded). */
     private val done = ConcurrentHashMap<String, String>()
 
-    /** Per watch address: a sync that was busy or failed on this link; tried again on the watch's next link-up. */
+    /** Per watch address: a sync that was busy or failed on this link; tried again once the watch is free ([freed]) or on its next link-up. */
     private val failed = ConcurrentHashMap.newKeySet<String>()
+
+    /** The watch [address] no longer asks not to be changed: its sync is tried again at the next [tick]. */
+    fun freed(address: String) { failed -= address.uppercase() }
 
     /**
      * Whether to try the watch now: [due], not done for [now] yet, and not failed on its current link. Pure over the
@@ -66,7 +69,7 @@ object DstFollow {
             if (ok) done[key] = now
             else {
                 failed += address
-                AppLog.log(LogSource.App, "Time: $who not synced after the summer time change (busy or failed); tried again at its next link")
+                AppLog.log(LogSource.App, "Time: $who not synced after the summer time change (busy or failed); tried again when the watch is free again or at its next link")
             }
         }
     }

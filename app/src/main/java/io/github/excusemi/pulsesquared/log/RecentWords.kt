@@ -14,6 +14,8 @@ import io.github.excusemi.pulsesquared.watchface.FaceNames
  * reason codes only; the words come from [Words] when the line is shown. Pure.
  */
 object RecentWords {
+    private const val HR_REST = "health.hr_rest"
+
     /** The values a read line names, in its order: the keys and how they read. Others (times, lists) are not named. */
     private val READ_PARTS: List<Pair<List<String>, (Map<String, Any?>, Words) -> String?>> = listOf(
         listOf("health.steps_today") to { v, w -> num(v["health.steps_today"])?.let { w.t("recent_read_steps", "steps %1\$s", w.number(it)) } },
@@ -22,7 +24,7 @@ object RecentWords {
                 w.t("recent_read_sleep", "sleep %1\$s", minutes(m.toInt(), w)) + (num(v["health.sleep_score"])?.let { " " + w.t("recent_score", "(score %1\$d)", it.toInt()) } ?: "")
             }
         },
-        listOf("health.hr_rest") to { v, w -> num(v["health.hr_rest"])?.let { w.t("recent_read_hr_rest", "resting heart rate %1\$d bpm", it.toInt()) } },
+        listOf(HR_REST) to { v, w -> num(v[HR_REST])?.let { w.t("recent_read_hr_rest", "resting heart rate %1\$d bpm", it.toInt()) } },
         listOf("health.spo2") to { v, w -> num(v["health.spo2"])?.let { w.t("recent_read_spo2", "blood oxygen %1\$d%%", it.toInt()) } },
         listOf("watch.battery") to { v, w -> num(v["watch.battery"])?.let { w.t("recent_read_battery", "battery %1\$d%%", it.toInt()) } },
     )
@@ -46,9 +48,10 @@ object RecentWords {
     }
 
     /** "Read: steps 6,420, sleep 6 h 28 (score 54)" from a values event's fields; null when none is named. */
-    fun readLine(fields: Map<String, EventField>, w: Words = Words.English): String? {
+    fun readLine(fields: Map<String, EventField>, w: Words = Words.English, forLog: Boolean = false): String? {
         val v = fields.mapValues { it.value.value }
-        val parts = READ_PARTS.mapNotNull { (keys, text) -> if (keys.none { it in v }) null else text(v, w) }
+        // The resting heart rate can be the number of the body profile: in the log by name ([BodyValues]).
+        val parts = READ_PARTS.mapNotNull { (keys, text) -> if (keys.none { it in v }) null else if (forLog && HR_REST in keys) "resting heart rate" else text(v, w) }
         return if (parts.isEmpty()) null else w.t("recent_read", "Synced: %1\$s", parts.joinToString(", "))
     }
 
@@ -63,15 +66,19 @@ object RecentWords {
         k to (EventField.of(v) ?: EventField(v.toString()))
     }
 
-    /** A settings write: "Light duration: Long, Step goal: 8,000 steps"; a failure names the settings and the reason. */
-    fun settingsLine(fields: Map<String, EventField>, outcome: Outcome, delivered: String?, w: Words = Words.English): String = when (outcome.status) {
+    /**
+     * A settings write: "Light duration: Long, Step goal: 8,000 steps"; a failure names the settings and the reason.
+     * [forLog]: a setting of the body profile by its name only ([BodyValues]).
+     */
+    fun settingsLine(fields: Map<String, EventField>, outcome: Outcome, delivered: String?, w: Words = Words.English, forLog: Boolean = false): String = when (outcome.status) {
         OutcomeStatus.FAILED -> {
             val titles = fields.keys.joinToString(", ") { w.settingTitle(it) }
             // One setting: its own "key: " prefix says nothing the title does not.
             val why = why(outcome, w).let { r -> fields.keys.singleOrNull()?.let { k -> r.removePrefix("${w.settingTitle(k)}: ").removePrefix("$k: ") } ?: r }
             w.t("recent_not_set", "%1\$s not set: %2\$s", titles, why)
         }
-        else -> faceFields(fields).entries.joinToString(", ") { (k, f) -> "${w.settingTitle(k)}: ${faceValue(k, f.value, fields, w)}" } +
+        else -> faceFields(fields).entries.joinToString(", ") { (k, f) ->
+            if (forLog && BodyValues.isBody(k)) w.settingTitle(k) else "${w.settingTitle(k)}: ${faceValue(k, f.value, fields, w)}" } +
             if (delivered == LATER) ", " + w.t("recent_at_next_connection", "at the next connection") else ""
     }
 

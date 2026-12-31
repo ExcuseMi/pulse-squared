@@ -49,6 +49,13 @@ class WatchNotificationsTest {
         phoneNow = { phone }, ready = { ready }, resent = { resent += it },
     )
 
+    /** The library's turn with [put] for the write; no marks. */
+    private fun turn(put: suspend (AppNotification, Boolean) -> Unit) = object : org.avmedia.gshockapi.NotificationTurn {
+        override suspend fun put(notification: AppNotification, deleteFirst: Boolean): NotificationSender.Outcome { put(notification, deleteFirst); return NotificationSender.Outcome.SENT }
+        override suspend fun delete(ids: List<Int>) = NotificationSender.Outcome.SENT
+        override suspend fun markRead(notification: AppNotification) = NotificationSender.Outcome.EMPTY
+    }
+
     private fun p(title: String, posted: Long, i: Int = title.hashCode() and 0xFFFF, flags: Int = 0, category: String? = null,
                   skip: String? = null, silent: Boolean = false) =
         PhoneNow("0|com.chat|$i|null|10", n(title, NotificationType.MESSAGE), posted, flags, category, skip, silent)
@@ -97,9 +104,9 @@ class WatchNotificationsTest {
         assertEquals(NotificationType.CALENDAR, sent[1].type)
         assertEquals(firstIds, sent.map { it.id })
         assertEquals("Notifications after the new link: 2 current, 2 of 2 sent (skipped: none); alert: none: the newest is not new since the watch's last update", lines.last())
-        assertTrue(lines.contains("Notification list resync after the new link: 2 items still current on the phone sent again under their own ids, each deleted under its id first so a list the watch kept holds it once (all silent)"))
-        // Each deleted under its own id before it went out again: a list the watch kept over the drop holds it once.
-        assertEquals(firstIds, deleted)
+        assertTrue(lines.contains("Notification list resync after the new link: 2 items still current on the phone sent again under their own ids, oldest first, then the ones the watch had before marked as read (all silent)"))
+        // The watch's list is empty after a new link: nothing is deleted first.
+        assertTrue(deleted.isEmpty())
         // A second start command on that link: nothing more.
         sent.clear()
         deleted.clear()
@@ -110,7 +117,7 @@ class WatchNotificationsTest {
         w.linkEnded()
         w.start()
         assertEquals(firstIds, sent.map { it.id })
-        assertEquals(firstIds, deleted)
+        assertTrue(deleted.isEmpty())
     }
 
     /** Review 12-18 05-I2: a send held by a pause of the watch was sent again by a start command meanwhile, under a new id. */
@@ -583,37 +590,11 @@ class WatchNotificationsTest {
     }
 
     /**
-     * One sent again under its own id goes as one unit, its delete and then it: no separate delete that could stay on
-     * the watch alone when the watch pauses notifications right after it.
+     * The watch pauses notifications at a resync and never says start again; the link ends. The held one is cancelled
+     * with the run (it does not go out later), and the next link's resync sends it once.
      */
     @Test
-    fun anItemSentAgainIsItsDeleteAndItAsOneUnit(): Unit = runBlocking {
-        val units = mutableListOf<String>()
-        val w = WatchNotifications(
-            WatchNotificationList(mem), sendRaw = { sent += it; NotificationSender.Outcome.SENT }, deleteRaw = { deleted += it; NotificationSender.Outcome.SENT },
-            connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
-            phoneNow = { phone }, ready = { ready },
-            replaceRaw = { units += "delete ${it.id}, add ${it.id}"; NotificationSender.Outcome.SENT },
-        )
-        w.send(n("first"))
-        w.send(n("second"))
-        val ids = sent.map { it.id }
-        sent.clear()
-        w.linkEnded()
-        w.start()
-        assertEquals(ids.map { "delete $it, add $it" }, units)
-        assertTrue(sent.isEmpty())
-        assertTrue(deleted.isEmpty())
-        assertTrue(lines.last(), lines.last().startsWith("Notifications after the new link: 2 current, 2 of 2 sent"))
-    }
-
-    /**
-     * The watch pauses notifications after a resync's delete and never says start again; the link ends. The held unit
-     * is cancelled with the run (nothing of it goes out later), and the next link's resync sends its delete and then
-     * it, once, with nothing of the old run ahead of it.
-     */
-    @Test
-    fun aUnitHeldWhenTheLinkEndsIsDroppedAndTheNextLinkSendsItInOrder(): Unit = runBlocking {
+    fun oneHeldWhenTheLinkEndsIsDroppedAndTheNextLinkSendsItOnce(): Unit = runBlocking {
         val wire = mutableListOf<String>()
         var paused = true
         var dropped = 0
@@ -623,13 +604,14 @@ class WatchNotificationsTest {
             deleteRaw = { NotificationSender.Outcome.SENT },
             connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
             phoneNow = { phone }, ready = { ready },
-            replaceRaw = {
+            inTurn = { it(turn { n, deleteFirst ->
                 if (paused) {
                     waiting.complete(Unit)
                     try { awaitCancellation() } finally { dropped++ }
                 }
-                wire += "delete ${it.id}"; wire += "add ${it.id}"; NotificationSender.Outcome.SENT
-            },
+                if (deleteFirst) wire += "delete ${n.id}"
+                wire += "add ${n.id}"
+            }) },
         )
         w.send(n("reminder"))
         val id = sent.single().id
@@ -646,7 +628,7 @@ class WatchNotificationsTest {
         paused = false
         connected = true
         w.start()
-        assertEquals(listOf("delete $id", "add $id"), wire)
+        assertEquals(listOf("add $id"), wire)
         assertTrue(lines.last(), lines.last().startsWith("Notifications after the new link: 1 current, 1 of 1 sent"))
     }
 
@@ -659,7 +641,7 @@ class WatchNotificationsTest {
             WatchNotificationList(mem), sendRaw = { sent += it; NotificationSender.Outcome.SENT }, deleteRaw = { NotificationSender.Outcome.SENT },
             connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
             phoneNow = { phone }, ready = { ready },
-            replaceRaw = { gate.await(); units += it.id; NotificationSender.Outcome.SENT },
+            inTurn = { it(turn { n, _ -> gate.await(); units += n.id }) },
         )
         w.send(n("only"))
         val id = sent.single().id

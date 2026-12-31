@@ -12,6 +12,7 @@ class RoutineIconsTest {
         assertEquals(RoutineIcon.SOUND, RoutineIcons.ofWhile(io.github.excusemi.pulsesquared.conditions.WatchSound.SETTINGS))
         assertEquals(RoutineIcon.SOUND, RoutineIcons.ofWhile(listOf("hourly_signal")))
         assertEquals(RoutineIcon.SOUND, RoutineIcons.ofWhile(listOf("classic_button_tone")))
+        assertEquals(RoutineIcon.SOUND, RoutineIcons.ofWhile(listOf("button_vibration")))
         assertEquals(RoutineIcon.STEPS, RoutineIcons.ofWhile(listOf("step_reminder")))
         assertEquals(RoutineIcon.HEART, RoutineIcons.ofWhile(listOf("hr_measurement")))
         assertEquals(RoutineIcon.ALARM, RoutineIcons.ofWhile(listOf("smart_alarm")))

@@ -111,6 +111,9 @@ class ScreenInsetsTest : ScreenshotTest() {
             "MainTabs.kt", // the tab scaffold: the bottom inset for the bar
             "AppNavigationHost.kt", // the link bar takes the status bar and consumes it for the screen below
             "ui/common/AppSnackbar.kt", // the snackbar overlay, not a screen
+            // The home screen widget's small window: a see-through activity of its own, no screen. It floats over the home screen, so
+            // it cannot have SwFrame (that fills the screen with the page's colour) and nothing around it takes the insets.
+            "ui/today/WidgetWindowContent.kt",
         )
         val pad = Regex("""statusBarsPadding|safeDrawingPadding|systemBarsPadding|navigationBarsPadding|windowInsetsPadding|safeContentPadding""")
         val found = main.walkTopDown().filter { it.isFile && it.extension == "kt" }

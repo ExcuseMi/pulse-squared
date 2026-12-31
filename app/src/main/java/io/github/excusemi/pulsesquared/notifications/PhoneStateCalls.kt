@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.avmedia.gshockapi.NotificationType
 
 /**
  * Phone calls from the phone's state, while READ_PHONE_STATE is allowed: a ringing call starts the routines on "Incoming
@@ -150,7 +149,7 @@ object PhoneStateCalls {
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
         val key = key(call)
         val n = NotificationMonitorService.createAppNotification(NotificationInfo(pkg, app, name ?: res.getString(R.string.call_unknown),
-            res.getString(R.string.testnotif_type_call_urgent), "", NotificationType.PHONE_CALL, call.at)).copy(key = key)
+            res.getString(R.string.testnotif_type_call_urgent), "", PhoneNotificationType.RINGING, call.at)).copy(key = key)
         // Words are looked for in the name and the number.
         val who = Who(sender = name, text = listOfNotNull(name, call.number).distinct().joinToString("\n"))
         PhoneForward.post(c, key, n, who, DndWay.phone(call = true, said?.letThrough ?: letThrough(c, contact?.uri, call.number)), call.at)

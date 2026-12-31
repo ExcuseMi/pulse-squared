@@ -6,7 +6,7 @@ import java.util.Locale
 
 /** How a watch that light keeps charged is doing. */
 enum class SolarStatus {
-    /** "Kept charged by light". */
+    /** "Kept charged by light"; nothing for a watch with a cable, where that is not known. */
     STEADY,
     /** The level went down over the last one to two weeks: "Lower than usual: give it some light". */
     TRENDING_DOWN,
@@ -28,28 +28,6 @@ object SolarBattery {
 
     /** The LOW mark: the watch's own ([io.github.excusemi.pulsesquared.catalog.FamilyBattery.low]), else the app's amber step. */
     fun lowMark(watchLow: Int?): Int = watchLow ?: BatteryLevel.LOW_AT
-
-    /**
-     * Whether an H5600 (light and a cable) is kept charged by light, as far as its steps tell; when in doubt it is not.
-     * Over the last [MIN_SPAN_DAYS] days: read for that long, never High (light alone does not get it there), not lower
-     * now than at their start, its last change no fall, and no cable: a rise of two steps between two readings or
-     * within a day.
-     */
-    fun keptByLight(readings: List<BatteryReading>, nowMs: Long): Boolean {
-        val valid = readings.filter { it.percent in 1..100 && it.atMs <= nowMs }.sortedBy { it.atMs }.map { it.atMs to BatteryScale.step(it.percent) }
-        val from = nowMs - MIN_SPAN_DAYS * BatteryHistoryStore.DAY_MS
-        val start = valid.indexOfLast { it.first <= from }
-        if (start < 0) return false
-        val week = valid.drop(start)
-        val last = week.last().second
-        if (week.any { it.second == BatteryScale.HIGH } || last < week.first().second) return false
-        if (week.lastOrNull { it.second != last }?.let { it.second > last } == true) return false
-        return week.indices.none { i ->
-            (i + 1..week.lastIndex).any { j ->
-                week[j].second - week[i].second >= 2 && (j == i + 1 || week[j].first - week[i].first <= BatteryHistoryStore.DAY_MS)
-            }
-        }
-    }
 
     /**
      * [SolarStatus.LOW] at or below [lowMark]. [SolarStatus.TRENDING_DOWN] when the readings of the last [TREND_DAYS]
@@ -89,7 +67,7 @@ data class BatteryLevelChart(val level: List<Float?>, val labels: List<String?>)
             }
             if (level.count { it != null } < 2 || days.none { d -> d.last != null && !LocalDate.parse(d.date).isBefore(from) }) return null
             val format = DateText.pattern(locale, DateText.DAY_MONTH)
-            val every = when { n <= 30 -> 7; n <= 90 -> 30; else -> 91 }
+            val every = when { n <= 7 -> 2; n <= 30 -> 7; n <= 90 -> 30; else -> 91 }
             val labels = List(n) { i -> if ((n - 1 - i) % every == 0) from.plusDays(i.toLong()).format(format).trimEnd('.') else null }
             return BatteryLevelChart(level, labels)
         }

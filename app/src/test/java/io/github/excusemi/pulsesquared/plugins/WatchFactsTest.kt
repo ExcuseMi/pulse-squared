@@ -73,9 +73,9 @@ class WatchFactsTest {
     }
 
     @Test fun aFirstReadOrTheSameValueIsNoChange() {
-        assertTrue(WatchFacts.settingChanges(emptyMap(), mapOf(goal to 9000L)) { false }.isEmpty())
-        assertTrue("6420.0 kept is the 6420 read", WatchFacts.settingChanges(mapOf(goal to 9000.0), mapOf(goal to 9000L)) { false }.isEmpty())
-        assertTrue("not a setting", WatchFacts.settingChanges(mapOf("watch.battery" to 50L), mapOf("watch.battery" to 40L)) { false }.isEmpty())
+        assertTrue(WatchFacts.settingChanges(emptyMap(), mapOf(goal to 9000L)) { _, _ -> false }.isEmpty())
+        assertTrue("6420.0 kept is the 6420 read", WatchFacts.settingChanges(mapOf(goal to 9000.0), mapOf(goal to 9000L)) { _, _ -> false }.isEmpty())
+        assertTrue("not a setting", WatchFacts.settingChanges(mapOf("watch.battery" to 50L), mapOf("watch.battery" to 40L)) { _, _ -> false }.isEmpty())
     }
 
     @Test fun aButtonPressIsAWatchEvent() {

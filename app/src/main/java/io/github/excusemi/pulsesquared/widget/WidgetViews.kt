@@ -39,7 +39,6 @@ import io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel
 import io.github.excusemi.pulsesquared.ui.sleep.RecoverySteps
 import io.github.excusemi.pulsesquared.ui.sleep.recoveryRing
 import io.github.excusemi.pulsesquared.ui.today.TodayModel
-import io.github.excusemi.pulsesquared.ui.today.TodayOpen
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -153,11 +152,11 @@ class WidgetGrid(val size: WidgetSize, val count: Int) {
 }
 
 /**
- * Draws [WidgetContent] as the launcher shows it. [context]: in the app's language. [tap]: what opens a page; a value opens
- * its own, all around them Today. For a screen reader the widget itself says what is on top, each value what it is.
+ * Draws [WidgetContent] as the launcher shows it. [context]: in the app's language. A tap on a value opens what
+ * [window] gives for it, all around them [tap]. For a screen reader the widget itself says what is on top, each value what it is.
  */
-class WidgetViews(private val context: Context, private val content: WidgetContent, private val look: WidgetLook, private val tap: ((TodayOpen.Page) -> PendingIntent)?,
-    private val hour24: Boolean = true) {
+class WidgetViews(private val context: Context, private val content: WidgetContent, private val look: WidgetLook, private val tap: PendingIntent?,
+    private val hour24: Boolean = true, private val window: ((WidgetValue) -> PendingIntent)? = null) {
     private val res: Resources = context.resources
     private val locale: Locale = res.configuration.locales[0]
     private val density = res.displayMetrics.density
@@ -222,12 +221,12 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
                 val lines = if (names == null) 1 else line.maxOf { linesOf(name(it, room, names)) }
                 line.forEach { cell -> addView(id, (if (size.list) row(grid, cell, values, room, names, rowHeight) else card(grid, cell, values, room, names, lines)).apply {
                     setContentDescription(R.id.widget_cell, spoken(cell.kind))
-                    tap?.let { setOnClickPendingIntent(R.id.widget_cell, it(cell.kind.opens)) }
+                    window?.invoke(cell.kind)?.let { setOnClickPendingIntent(R.id.widget_cell, it) }
                 }) }
             }
         }
         setContentDescription(R.id.widget_root, spoken())
-        tap?.let { setOnClickPendingIntent(R.id.widget_root, it(TodayOpen.Page.TODAY)) }
+        tap?.let { setOnClickPendingIntent(R.id.widget_root, it) }
     }
 
     /**

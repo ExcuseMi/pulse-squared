@@ -31,7 +31,7 @@ object NightGuard {
      */
     val BASIC: Set<String> = setOf(
         "auto_light", "light_duration", "time_format", "length_unit", "step_reminder", "hourly_signal",
-        "night_start", "night_end", "wear_detection",
+        "night_start", "night_end", "wear_detection", "button_tone", "button_vibration",
     )
 
     /** The world cities (World time) as content: outside the sleep hours, written at night too. */
@@ -86,8 +86,14 @@ object NightGuard {
     }
 
     /** The same from catalog values by setting id. */
-    fun window(values: Map<String, Any?>): List<Span> =
-        window(values["night_start"] as? String, values["night_end"] as? String, values["bedtime"] as? String, values["wake_time"] as? String)
+    fun window(values: Map<String, Any?>): List<Span> {
+        fun pairs(p: String) = listOfNotNull(span(values[p + "night_start"] as? String, values[p + "night_end"] as? String), span(values[p + "bedtime"] as? String, values[p + "wake_time"] as? String))
+        val spans = pairs("") + pairs(BEFORE)
+        return if (spans.isEmpty()) listOf(DEFAULT) else union(spans)
+    }
+
+    /** Before a setting's id: its other value after a reset of the watch, guarded too for a while. */
+    private const val BEFORE = "before_reset:"
 
     private fun span(from: String?, to: String?): Span? {
         val s = HhMm.minutes(from) ?: return null
@@ -566,6 +572,9 @@ object NightGuard {
         val names = KEYS.associateBy { io.github.excusemi.pulsesquared.plugin.api.ContextNames.setting(it) }
         val mine = entries.filter { it.name in names && it.scope == io.github.excusemi.pulsesquared.plugin.api.ContextScope.WATCH }
         val pick = mine.filter { watch.isNotBlank() && it.watch == watch }.ifEmpty { mine }
-        return pick.sortedBy { it.at }.associate { names.getValue(it.name) to it.field.value }
+        val values = pick.sortedBy { it.at }.associate { names.getValue(it.name) to it.field.value }
+        // A watch that was reset: the watch follows its present hours, the person those of before. Both are guarded.
+        val other = pick.lastOrNull()?.watch?.let(io.github.excusemi.pulsesquared.watchreset.WatchResets::nightBefore).orEmpty()
+        return if (other.isEmpty()) values else values + KEYS.mapNotNull { k -> (other[k] ?: values[k])?.let { BEFORE + k to it } }
     }
 }

@@ -45,10 +45,15 @@ class WatchSettingsAccess @Inject constructor() {
         io.github.excusemi.pulsesquared.data.repository.Watches.actingTransfer() || H5600Session.busy(io.github.excusemi.pulsesquared.watch.CurrentWatch.key())
     }
 
+    /** The key of the watch the running work is for ("" none). */
+    private fun watchKey(): String {
+        val address = io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.session.ScreenWatch.address()
+        return if (address.isBlank()) io.github.excusemi.pulsesquared.watch.CurrentWatch.key() else io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+    }
+
     /** The watch the running work is for asks not to be changed ([io.github.excusemi.pulsesquared.catalog.WatchBusyGate]). */
     private suspend fun busyHeld(): Boolean = !org.avmedia.gshockapi.io.WatchQuiet.through() && runCatching {
-        val address = io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: io.github.excusemi.pulsesquared.session.ScreenWatch.address()
-        val key = if (address.isBlank()) io.github.excusemi.pulsesquared.watch.CurrentWatch.key() else io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+        val key = watchKey()
         key.isNotBlank() && io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.holds(key)
     }.getOrDefault(false)
 
@@ -164,6 +169,8 @@ class WatchSettingsAccess @Inject constructor() {
             problems[code] = SettingReasons.TOO_SHORT
             return null
         }
+        // The choices per alert are no setting of the catalog: kept here, so a reset of the watch does not lose them.
+        if (code == NOTIFICATION_SOUND_CODE) runCatching { io.github.excusemi.pulsesquared.watchreset.WatchResets.alerts(watchKey(), frame) }
         return frame
     }
 
@@ -276,10 +283,10 @@ class WatchSettingsAccess @Inject constructor() {
         if (!io.github.excusemi.pulsesquared.session.ScreenWatch.linkIsShown()) SettingWriteResult.Failed(SettingReasons.NO_ANSWER_UNCHANGED) else
         seam.write(setting, value).also {
             if (setting.key in io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.UNVERIFIED)
-                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Settings: ${setting.key} = $value ${it.logWord()}: $it")
+                io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Settings: ${setting.key} = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(setting.key, value)} ${it.logWord()}: $it")
             // Unconfirmed (no write result, no read-back answer) is no refusal: the read-back reads it again later.
             if (it.wentOut()) {
-                io.github.excusemi.pulsesquared.plugins.AppSettingWrites.mark(setting.key)
+                io.github.excusemi.pulsesquared.plugins.AppSettingWrites.mark(setting.key, value)
                 readBack.expect(setting, value, answered = it != SettingWriteResult.Unconfirmed)
             }
         }
@@ -290,9 +297,9 @@ class WatchSettingsAccess @Inject constructor() {
         seam.writeTogether(values).also {
             for ((setting, value) in values) {
                 if (setting.key in io.github.excusemi.pulsesquared.watchvalues.WatchSettingRegistry.UNVERIFIED)
-                    io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Settings: ${setting.key} = $value ${it.logWord()}: $it")
+                    io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Settings: ${setting.key} = ${io.github.excusemi.pulsesquared.log.BodyValues.logged(setting.key, value)} ${it.logWord()}: $it")
                 if (it.wentOut()) {
-                    io.github.excusemi.pulsesquared.plugins.AppSettingWrites.mark(setting.key)
+                    io.github.excusemi.pulsesquared.plugins.AppSettingWrites.mark(setting.key, value)
                     readBack.expect(setting, value, answered = it != SettingWriteResult.Unconfirmed)
                 }
             }
@@ -332,6 +339,8 @@ class WatchSettingsAccess @Inject constructor() {
 
     private companion object {
         val REPLY_TIMEOUT_MS = LinkRawSettings.READ_TIMEOUT_MS
+
+        const val NOTIFICATION_SOUND_CODE = org.avmedia.gshockapi.io.NotificationSoundCodec.CODE
 
         /** After a transfer ends, before the first read (the link's own settle time). */
         const val SETTLE_MS = 1_000L

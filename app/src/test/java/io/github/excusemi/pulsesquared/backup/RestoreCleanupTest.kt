@@ -66,6 +66,17 @@ class RestoreCleanupTest {
         assertEquals("00ff00ff", kv.get("log_upload_device"))
     }
 
+    /** What was asked of the watch between the backup and now is not in it. */
+    @Test fun theDaysSinceTheBackupAreMarkedNotRecorded() {
+        val store = io.github.excusemi.pulsesquared.battery.DayUseStore(AppStores.watchStore(context))
+        for (arrive in listOf(::restored, ::copied)) {
+            arrive()
+            store.save("w", io.github.excusemi.pulsesquared.battery.DayUse(sinceMs = 1_000L, lastMs = 1_795_000_000_000L))
+            assertNotNull(RestoreCleanup.runAtStart(context, updated = false))
+            assertEquals(listOf(1_795_000_000_000L to true), store.load("w").gaps.map { it.fromMs to it.open })
+        }
+    }
+
     /** The other phone's home screen widgets have other ids here: their choices wait, and no new widget gets one by its number. */
     @Test fun theWidgetsChoicesWaitForTheirNewIds() {
         for (arrive in listOf(::restored, ::copied)) {

@@ -32,6 +32,8 @@ sealed interface WakeEvent {
     data object Snooze : WakeEvent
     /** The snooze alarm, the backup alarm of a deadline, or the service's own timer. */
     data object Tick : WakeEvent
+    /** Up [since], found when the loud ring after an unwatched buzz was due ([WakeUpRuntime.upMeanwhile]). */
+    data class UpMeanwhile(val since: Instant) : WakeEvent
     /** A kept state left over from a process that died ([WakeUpMachine.expire]) goes idle; nothing rings. */
     data object Expire : WakeEvent
 }
@@ -123,6 +125,7 @@ class WakeUpController(
             WakeEvent.Asleep -> m.asleep(old, at)
             WakeEvent.Snooze -> m.snooze(old, at)
             WakeEvent.Tick -> m.tick(old, at)
+            is WakeEvent.UpMeanwhile -> m.upMeanwhile(old, event.since)
             WakeEvent.Expire -> WakeUpMachine.expire(old, at) ?: Step(old)
         }
         val new = step.wake

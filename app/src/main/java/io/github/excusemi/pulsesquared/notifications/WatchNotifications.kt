@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.avmedia.gshockapi.AppNotification
 import org.avmedia.gshockapi.NotificationIds
+import org.avmedia.gshockapi.NotificationTurn
 import org.avmedia.gshockapi.casio.NotificationSender
 
 /**
@@ -33,8 +35,9 @@ class NotificationUntil(val at: Long) : kotlin.coroutines.AbstractCoroutineConte
  * Keeps the watch's notification list filled as the watch's own app does: every notification sent is kept
  * ([WatchNotificationList]); at each start command of the watch (3D 00, 01, 02; the library holds texts while 0x3D
  * says pause or stop) the current ones ([ResendPlan]: the status bar's that pass the app's filter and the kept ones)
- * that are not on the watch on this link go out again, the newest 10, oldest first, [GAP_MS] apart, silent except the
- * newest when it arrived while the link was down; one that is gone from the phone is deleted on the watch; one posted
+ * that are not on the watch on this link go out again, the newest 10, oldest first, [PUT_BACK_GAP_MS] apart, silent except the
+ * newest when it arrived while the link was down; one the watch had before is marked as read ([markRead]), so it
+ * does not turn the message icon on again; one that is gone from the phone is deleted on the watch; one posted
  * again replaces its older self.
  */
 class WatchNotifications(
@@ -45,7 +48,11 @@ class WatchNotifications(
     private val log: (String) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
-    private val gapMs: Long = GAP_MS,
+    /** Between two sent again (tests: 0); null: [putBackGapMs]. */
+    private val gapMs: Long? = null,
+    private val markAfterMs: Long = gapMs?.times(4) ?: MARK_AFTER_MS,
+    /** How long one turn on the link's line lasts at most ([TURN_MS]). */
+    private val turnMs: Long = TURN_MS,
     /** Waits the pattern's gap between the buzzes of one notification (tests: shorter, or counted). */
     private val buzzWait: suspend (Long) -> Unit = { delay(it) },
     /** The clock the buzzes of one pattern are timed by (tests: moved by [buzzWait]). */
@@ -69,17 +76,32 @@ class WatchNotifications(
      */
     private val callShown: (id: Int, on: Boolean) -> Unit = { _, _ -> },
     /**
-     * A notification sent again under its own id: its delete and then it, as one unit on the link, so a pause the watch
-     * says between them cannot hold the notification back after its delete went out. The outcome of the notification.
+     * Runs its block with the watch's line of notifications for itself ([NotificationTurn]): one sent meanwhile goes out
+     * after it, a call or a buzz at once. The block must not use [sendRaw] or [deleteRaw]. Without a library (tests): those two, no marks.
      */
-    private val replaceRaw: suspend (AppNotification) -> NotificationSender.Outcome = { n ->
-        val deleted = deleteRaw(n.id)
-        if (deleted == NotificationSender.Outcome.SENT) sendRaw(n) else deleted
-    },
+    private val inTurn: suspend (block: suspend (NotificationTurn) -> Unit) -> Unit = { it(plainTurn(sendRaw, deleteRaw)) },
     /** A phone notification (its status bar key) went out with the resync after a new link: one that waited for it is sent now. */
     private val resent: (key: String) -> Unit = {},
+    /** Ordinary notifications wait for the connection setup now: none has gone out on this link, nor starts before it. */
+    private val held: () -> Boolean = { false },
+    /** The watch was busy when its link came (a message open on it, a measurement): it may have kept its list. */
+    private val busyAtLink: () -> Boolean = { false },
+    /** The watch says it is busy now (0x28 b8 bit 04, a message open on it too); asked only with [holdWhileBusy]. */
+    private val busyNow: () -> Boolean = { false },
+    private val holdWhileBusy: Boolean = HOLD_PUT_BACK_WHILE_BUSY,
+    /** The connection setup is over on a watch that says its start command after it (H5600): the put back is about to come. */
+    private val startComes: () -> Boolean = { false },
+    /** How long a message waits for that start command ([START_WAIT_MS]). */
+    private val startWaitMs: Long = START_WAIT_MS,
 ) {
     private val again = Mutex()
+
+    /** The put back of one link, its first [start]: [running], then [over] whatever came of it. A new one for each link. */
+    private class PutBackOfLink { @Volatile var running = false; @Volatile var over = false }
+    @Volatile private var ofLink = PutBackOfLink()
+
+    /** The ordinary messages that wait for the put back ([awaitPutBack]), in the order they came. */
+    private val line = Mutex()
     private val unnamed = AtomicLong(0)
     private val newLink = java.util.concurrent.atomic.AtomicBoolean(true)
 
@@ -118,33 +140,134 @@ class WatchNotifications(
         }
         val key = withId.key ?: "own:${now()}:${unnamed.incrementAndGet()}"
         // On its way until it is kept: a start command meanwhile (the send held by a pause of the watch) does not send it too.
-        inFlight.add(key)
+        val mineSend = Waiting(withId.id)
+        inFlight.put(key, mineSend)?.let { old -> old.replaced = true; drop(old) }
         var out: NotificationSender.Outcome? = null
         try {
-            // By its kept id, also when it went out on an earlier link: the watch may have kept its list over the drop, and
-            // a delete that finds nothing changes nothing.
-            list.load().firstOrNull { it.key == key }?.let { old -> old.watchId.takeIf { it != 0 } ?: old.id }?.takeIf { it != 0 }
-                ?.let { id -> if (connected()) runCatching { deleteRaw(id) } }
-            val outcome = sendRaw(withId).also { out = it }
-            if (outcome == NotificationSender.Outcome.SENT) {
+            val outcome = try {
+                write(key, mineSend, withId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // This send's caller stopped; else a newer one of its key took its place, or it was removed on the phone.
+                if (!kotlin.coroutines.coroutineContext.isActive) throw e
+                log(if (mineSend.replaced) "Notifications: one that waited for the watch was replaced by a newer one of the same" else "Notifications: one removed on the phone while it waited for the watch, not sent")
+                NotificationSender.Outcome.EMPTY
+            }.also { out = it }
+            // Replaced or removed while its text was written: who did it takes it off the watch, it is not kept.
+            if (outcome == NotificationSender.Outcome.SENT && inFlight[key] === mineSend) {
                 list.setLastUpdate(now())
                 list.removeLeftOut(key)
                 // Sent while the link is up: it is on the watch under this id. One that waited for a link went out on the new one.
                 val end = until.takeIf { it > 0 } ?: kotlin.coroutines.coroutineContext[NotificationUntil]?.at ?: 0L
                 list.update { WatchNotificationRules.with(it, WatchNotificationRules.entry(withId, key, now(), if (connected()) withId.id else 0, end)) }
-                buzzAgain(withId, key, pattern, mine)
+                if (inFlight.remove(key, mineSend)) buzzAgain(withId, key, pattern, mine)
+                else list.update { l -> l.filterNot { it.key == key && it.id == withId.id } }
             }
             return outcome
         } finally {
-            inFlight.remove(key)
+            val mineStill = inFlight.remove(key, mineSend) || out == NotificationSender.Outcome.SENT
             // A start command left it to this send, and it did not go (held too long, a failed write, an error): the
             // resync runs once more for it, so it is not lost on this link.
-            if (skippedInFlight.remove(key) && out != NotificationSender.Outcome.SENT) {
+            if ((mineStill || key !in inFlight) && skippedInFlight.remove(key) && mineStill && out != NotificationSender.Outcome.SENT) {
                 log("Notifications: one left to its own send at the watch's start was not sent (${out ?: "error"}): sent again with the resync")
                 buzzScope.launch { runCatching { start(only = key) } }
             }
         }
     }
+
+    /** A [send] that is not kept yet: [id] the watch's, [job] its writes, [handed] once they are in the link's line, [replaced] when a newer one of its key took its place. */
+    private class Waiting(val id: Int) {
+        @Volatile var handed = false
+        @Volatile var job: Job? = null
+        @Volatile var replaced = false
+    }
+
+    /**
+     * The writes of [send]: the delete of the older one with its key, then [n]. Both are in the link's line when this
+     * suspends, so a later notification comes after them; on a new link only after its put back ([awaitPutBack]).
+     * [drop] can still stop them.
+     */
+    private suspend fun write(key: String, w: Waiting, n: AppNotification): NotificationSender.Outcome = coroutineScope {
+        val job = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val sending = line.withLock {
+                if (!awaitPutBack()) return@async NotificationSender.Outcome.HELD_TOO_LONG
+                // In this order: a [drop] at the same moment either stops it here or deletes it.
+                w.handed = true
+                kotlin.coroutines.coroutineContext.ensureActive()
+                async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    // By its kept id, also when it went out on an earlier link: the watch may have kept its list over the drop, and
+                    // a delete that finds nothing changes nothing.
+                    list.load().firstOrNull { it.key == key }?.let { old -> old.watchId.takeIf { it != 0 } ?: old.id }?.takeIf { it != 0 }
+                        ?.let { id -> if (connected()) launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { runCatching { deleteRaw(id) } } }
+                    tried.add(n.id)
+                    sendRaw(n)
+                }
+            }
+            sending.await()
+        }
+        w.job = job
+        // Dropped just before the line above: that found nothing to cancel.
+        if (inFlight[key] !== w) job.cancel()
+        job.await()
+    }
+
+    /**
+     * [w] is not wanted any more: never written while it waits. Its text may be out (or its first piece, then it goes out
+     * whole): deleted behind it, but not while nothing went out on this link yet ([held], asked after the cancel).
+     */
+    private fun drop(w: Waiting) {
+        w.job?.cancel()
+        if (w.handed && connected() && !held()) buzzScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { runCatching { deleteRaw(w.id) } }
+    }
+
+    /**
+     * An ordinary message goes out after the put back of its link, so the list fills once, the newest on top: it waits
+     * while the setup runs ([held]), while the put back runs, and up to [startWaitMs] after the setup for the start
+     * command that begins it. Not when nothing is to be put back, nor after one that failed or was held. At most
+     * [LINK_WAIT_MS] on one link. False: no link had its setup done in [NO_LINK_WAIT_MS].
+     */
+    private suspend fun awaitPutBack(): Boolean {
+        fun ms() = System.nanoTime() / 1_000_000
+        val since = ms()
+        var link = ofLink
+        var linkSince = since
+        var startSince = 0L
+        while (true) {
+            val t = ms()
+            if (ofLink !== link || !connected()) { link = ofLink; linkSince = t; startSince = 0L }
+            val setup = runCatching { held() }.getOrDefault(false)
+            when {
+                link.over && !setup -> return true
+                t - linkSince >= LINK_WAIT_MS -> return true
+                setup && t - since >= NO_LINK_WAIT_MS -> {
+                    log("Notifications: one not sent, no link had its setup done for ${NO_LINK_WAIT_MS / 1000} s")
+                    return false
+                }
+                setup || link.running -> {}
+                !startComes() -> return true
+                startSince == 0L -> { if (!putsBack()) return true; startSince = t }
+                t - startSince >= startWaitMs -> {
+                    link.over = true
+                    log("Notifications: no start command of the watch ${startWaitMs / 1000} s after the setup: the ones that waited go out now")
+                    return true
+                }
+            }
+            delay(PUT_BACK_POLL_MS)
+        }
+    }
+
+    /** Whether the start command that is about to come has anything to delete or to send again. */
+    private suspend fun putsBack(): Boolean {
+        if (now() < holdUntil || NotificationPause.reason() != null || (holdWhileBusy && busyNow())) return false
+        if (oldOnes().isNotEmpty()) return true
+        val phone = runCatching { phoneNow() }.getOrNull()
+        return ResendPlan.plan(list.load(), phone, now(), zone(), list.lastUpdate(), false, list.leftOut()).send.any { it.key !in inFlight }
+    }
+
+    /** True while an ordinary message would wait for the put back of this link, its setup being over. */
+    fun putBackAhead(): Boolean = ofLink.let { !it.over && (it.running || startComes()) }
+
+    /** The keys of the notifications that wait to go out ([send]): not kept yet, [removed] stops them. */
+    fun waiting(): List<String> = inFlight.keys.toList()
 
     /**
      * A phone call on its way to the watch or on it, by its status bar key: [id] the watch's, [sending] its send while it
@@ -230,8 +353,17 @@ class WatchNotifications(
         outcome
     }
 
-    /** The keys of [send]s on their way to the watch (not kept yet): [start] leaves them to that send. */
-    private val inFlight: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** The ids sent on this link, whatever their outcome: only these can be on the watch already. */
+    private val tried: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** The keys removed on the phone since the running [start] began: its plan may still hold them. */
+    private val gone: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** The [send]s on their way to the watch (not kept yet), by key: [start] leaves them to that send. */
+    private val inFlight: java.util.concurrent.ConcurrentMap<String, Waiting> = java.util.concurrent.ConcurrentHashMap()
+
+    /** The ids that were on the watch when a link ended, the newest last: a watch busy then may still show them. */
+    private var lastOnWatch: List<Int> = emptyList()
 
     /** Keys a [start] left to their send in flight: when that send fails, the resync runs again for them. */
     private val skippedInFlight: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -274,6 +406,8 @@ class WatchNotifications(
                 log("Notifications: a phone call ended, " + if (out == NotificationSender.Outcome.SENT) "deleted on the watch" else "not deleted on the watch (${out ?: "no link"})")
             }
         }
+        gone.add(key)
+        inFlight.remove(key)?.let(::drop)
         list.removeLeftOut(key)
         val old = list.load().firstOrNull { it.key == key } ?: return
         list.update { l -> l.filter { it.key != key } }
@@ -296,6 +430,10 @@ class WatchNotifications(
         // The calls on the watch are gone with its list; one still waiting to go out stays until its call ends.
         calls.entries.filter { it.value.sent }.forEach { (k, c) -> if (calls.remove(k, c)) { c.sending?.cancel(); callShown(c.id, false) } }
         newLink.set(true)
+        ofLink = PutBackOfLink()
+        tried.clear()
+        val on = list.load().mapNotNull { it.watchId.takeIf { id -> id != 0 } }
+        if (on.isNotEmpty()) synchronized(tried) { lastOnWatch = (lastOnWatch - on.toSet() + on).takeLast(OLD_IDS_MAX) }
         list.update(WatchNotificationRules::offTheWatch)
     }
 
@@ -303,10 +441,29 @@ class WatchNotifications(
      * A start command of the watch: the current notifications not on it go out again ([ResendPlan]). One run at a
      * time; a second start waits and then finds nothing left. One App log line with the decision.
      */
-    suspend fun start(only: String? = null) = again.withLock {
+    suspend fun start(only: String? = null) {
+        val mine = ofLink
+        if (only == null) mine.running = true
+        try {
+            resend(only, mine)
+        } finally {
+            if (only == null) mine.over = true
+        }
+    }
+
+    private suspend fun resend(only: String?, mine: PutBackOfLink) = again.withLock {
         if (now() < holdUntil) { log("Notifications: not sent again on this start of the watch (held by Remote help)"); return@withLock }
         // Paused (Watch controls): nothing goes to the watch, not even again; the next start command after the pause sends them.
         NotificationPause.reason()?.let { log("Notifications: not sent again on this start of the watch ($it)"); return@withLock }
+        // A switch, off ([HOLD_PUT_BACK_WHILE_BUSY]).
+        if (holdWhileBusy && busyNow()) {
+            log("Notifications: sent again once the watch is not busy any more")
+            // New ones do not wait for that.
+            mine.over = true
+            while (busyNow() && connected()) delay(BUSY_POLL_MS)
+        }
+        // The first start of a link whose watch was busy: before anything is taken off the kept list.
+        val oldIds = if (newLink.get()) oldOnes() else emptyList()
         // Kept ones whose moment passed (a rain time): off the kept list, and off the watch when they are on it.
         val over = list.load().filter { it.over(now()) }
         if (over.isNotEmpty()) {
@@ -314,6 +471,7 @@ class WatchNotifications(
             list.update { l -> l.filterNot { it.over(now()) } }
             log(overLine(over.size, deleted))
         }
+        gone.clear()
         val phone = runCatching { phoneNow() }.getOrNull()
         val plan = ResendPlan.plan(list.load(), phone, now(), zone(), list.lastUpdate(), runCatching { ready() }.getOrDefault(false), list.leftOut())
             .let { p -> if (only == null) p else p.copy(send = p.send.filter { it.key == only }) }
@@ -334,11 +492,15 @@ class WatchNotifications(
         // A start command on the same link (after a transfer) with nothing to send: no line.
         val firstOnLink = newLink.getAndSet(false)
         if (plan.send.isEmpty() && !firstOnLink) return@withLock
+        if (oldIds.isNotEmpty()) log("Notifications: the watch was busy when its link came and may have kept its list: ${oldIds.size} from before deleted first")
         // Said before the sends, so their "notification text sent" lines read as a resync of what is still on the phone.
         if (plan.send.isNotEmpty()) log(ResendPlan.startLine(plan))
         var sent = 0
+        var left = 0
+        var marks = 0
+        var read = 0
         val run = coroutineScope {
-            val sends = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { sendAgain(plan, onSent = { sent++ }) }
+            val sends = launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { sendAgain(plan, oldIds, onSent = { sent++ }, onLeft = { left++ }, onMark = { if (it != NotificationSender.Outcome.EMPTY) marks++; if (it == NotificationSender.Outcome.SENT) read++ }) }
             Resync(sends).also { resync.set(it); sends.join(); resync.compareAndSet(it, null) }
         }
         if (run.ended) {
@@ -347,29 +509,139 @@ class WatchNotifications(
         }
         // The watch's last update moves only once the whole run went out: a run broken half way leaves the newest's
         // "arrived while the link was down" for the next link, where it still alerts.
-        if (sent > 0 && sent == plan.send.size) list.setLastUpdate(now())
+        if (sent > 0 && sent + left == plan.send.size) list.setLastUpdate(now())
         log(ResendPlan.line(plan, sent))
+        val old = plan.send.count { !it.news }
+        if (marks > 0) log(ResendPlan.readLine(read, old))
     }
 
-    /** The sends of [start]'s [plan], oldest first, [gapMs] apart, until one fails or the link is gone. */
-    private suspend fun sendAgain(plan: ResendPlan.Plan, onSent: () -> Unit) {
-        for ((i, item) in plan.send.withIndex()) {
-            if (!connected()) break
-            if (i > 0) delay(gapMs)
+    /**
+     * The ids to delete before a new link's messages go: those the watch had, when it was [busyAtLink]. A watch that drops
+     * its link with a message open may keep its list (not known: messages were seen to jump then); else the list is
+     * empty after a new link and none is needed. Not one sent on this link already.
+     */
+    private fun oldOnes(): List<Int> = synchronized(tried) {
+        if (!runCatching { busyAtLink() }.getOrDefault(false)) { lastOnWatch = emptyList(); return emptyList() }
+        val kept = list.load().filter { it.watchId == 0 && it.id != 0 }.map { it.id }
+        (lastOnWatch - kept.toSet() + kept).filter { it !in tried }.takeLast(OLD_IDS_MAX)
+    }
+
+    /**
+     * The sends of [start]'s [plan], quick and in order, so a list open on the watch fills once instead of moving for
+     * each message: the ones the watch had before (and any new one older than one of them) back to back, oldest first;
+     * then all of those the watch had before marked as read, in the same order; then the new ones, which stay unread, so
+     * no mark comes after the newest. The first that fails ends the sends; what went out is still marked.
+     * Before all of them the deletes of [oldIds], in one go.
+     */
+    private suspend fun sendAgain(plan: ResendPlan.Plan, oldIds: List<Int>, onSent: () -> Unit, onLeft: () -> Unit, onMark: (NotificationSender.Outcome) -> Unit) {
+        val before = list.load().map { it.key }.toSet()
+        if (oldIds.isNotEmpty()) {
+            var out: NotificationSender.Outcome? = null
+            turn { out = it.delete(oldIds) }
+            if (out != NotificationSender.Outcome.SENT) return
+            synchronized(tried) { lastOnWatch = emptyList() }
+            if (plan.send.isNotEmpty()) delay(gap())
+        }
+        fun old(i: ResendPlan.Item) = !i.news && !i.alert
+        val upToOld = plan.send.indexOfLast(::old) + 1
+        val sent = ArrayList<PutBack>()
+        val whole = putBack(plan.send.take(upToOld), before, sent, onSent, onLeft)
+        markRead(sent.filter { old(it.item) }, onMark)
+        if (whole) putBack(plan.send.drop(upToOld), before, sent, onSent, onLeft)
+    }
+
+    /** One sent again: [n] as it went out, [kept] its entry of the kept list right after. */
+    private class PutBack(val item: ResendPlan.Item, val n: AppNotification, val kept: KeptNotification?)
+
+    private enum class Step { WROTE, SKIPPED, FAILED }
+
+    /** The gap between two notifications sent again, as it is now. */
+    private fun gap(): Long = gapMs ?: putBackGapMs
+
+    /**
+     * [each] for all [items], [gap] apart, in turns of at most about [turnMs]: between two turns an ordinary message
+     * that waits goes out (not in the first run on a link: [awaitPutBack]). A [long] one (more writes, 2 s apart) starts a turn of its own. False when one failed, the
+     * link is gone or no turn came.
+     */
+    private suspend fun <T> inTurns(items: List<T>, long: (NotificationTurn, T) -> Boolean = { _, _ -> false }, each: suspend (NotificationTurn, T) -> Step): Boolean {
+        var at = 0
+        var failed = false
+        while (at < items.size && !failed) {
+            val before = at
+            if (before > 0) delay(gap())
+            turn { turn ->
+                val since = System.nanoTime()
+                var wrote = false
+                while (at < items.size) {
+                    if (!connected()) { failed = true; return@turn }
+                    if (wrote) {
+                        val g = gap()
+                        if ((System.nanoTime() - since) / 1_000_000 + g > turnMs || long(turn, items[at])) return@turn
+                        delay(g)
+                    }
+                    when (each(turn, items[at])) {
+                        Step.WROTE -> wrote = true
+                        Step.SKIPPED -> {}
+                        Step.FAILED -> { failed = true; return@turn }
+                    }
+                    at++
+                }
+            }
+            // No turn came (the link is gone): not tried for ever.
+            if (at == before) failed = true
+        }
+        return !failed
+    }
+
+    /** [inTurn]; a link that is gone when its turn comes ends it quietly. */
+    private suspend fun turn(block: suspend (NotificationTurn) -> Unit) {
+        try {
+            inTurn(block)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("Notifications: not sent again, no turn on the link (${e.javaClass.simpleName})")
+        }
+    }
+
+    /**
+     * [items] in turns on the link's line ([inTurn]), [gap] apart: an ordinary one that arrives meanwhile goes out after
+     * the running turn, at most about [TURN_MS] later, on a new link after the whole run ([awaitPutBack]). False when one failed or the link is gone.
+     */
+    private suspend fun putBack(items: List<ResendPlan.Item>, before: Set<String>, sent: MutableList<PutBack>, onSent: () -> Unit, onLeft: () -> Unit): Boolean {
+        if (items.isEmpty()) return true
+        val stale = ArrayList<Int>()
+        val whole = inTurns(items, long = { turn, item -> turn.isLong(item.notification) }) { turn, item ->
+            // Meanwhile a newer one with its key reached the watch or is on its way, or it was removed: the plan's text
+            // must not take its place. A send on its way that fails runs the resync again for it.
+            val kept = list.load().firstOrNull { it.key == item.key }
+            var onItsWay = item.key in inFlight
+            if (onItsWay) {
+                skippedInFlight.add(item.key)
+                // Ended meanwhile without taking its mark back: this run sends it after all.
+                onItsWay = item.key in inFlight || !skippedInFlight.remove(item.key)
+            }
+            if (onItsWay || item.key in gone || (kept != null && kept.watchId != 0) || (kept == null && item.key in before)) { onLeft(); return@inTurns Step.SKIPPED }
             // The id it got the first time: the watch's list holds the same item under the same id after every link.
-            val stable = item.notification.id.takeIf { it != 0 } ?: list.load().firstOrNull { it.key == item.key }?.id ?: 0
+            val stable = item.notification.id.takeIf { it != 0 } ?: kept?.id ?: 0
             val n = NotificationIds.assign(item.notification.copy(id = stable))
-            // Deleted under its id first: a watch that kept its list over the drop holds it once, never twice. The
-            // delete and the notification are one unit: the notification is never left behind once its delete went out.
+            // The watch's list is empty after a new link, or emptied first ([oldOnes]): nothing to delete. Only one tried on this link already (its
+            // outcome may be unknown) is deleted first, so the watch holds it once.
             val outcome = try {
-                if (stable != 0) replaceRaw(n) else sendRaw(n)
+                turn.put(n, deleteFirst = !tried.add(n.id))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 null
             }
-            if (outcome != NotificationSender.Outcome.SENT) break
+            if (outcome != NotificationSender.Outcome.SENT) return@inTurns Step.FAILED
             onSent()
+            if (item.key in gone) {
+                // Removed on the phone while it was written: that found it not on the watch yet.
+                list.update { l -> l.filter { it.key != item.key } }
+                stale += n.id
+                return@inTurns Step.WROTE
+            }
             if (item.fromPhone) runCatching { resent(item.key) }
             val id = if (connected()) n.id else 0
             list.update { l ->
@@ -378,15 +650,93 @@ class WatchNotifications(
                 if (old == null || item.fromPhone) WatchNotificationRules.with(l, WatchNotificationRules.entry(n, item.key, item.time, id))
                 else l.map { if (it === old) it.copy(watchId = id, id = n.id) else it }
             }
+            if (item.key in gone) {
+                // Removed between the look above and the kept list: as if found there.
+                list.update { l -> l.filter { it.key != item.key } }
+                stale += n.id
+                return@inTurns Step.WROTE
+            }
+            sent += PutBack(item, n, list.load().firstOrNull { it.key == item.key })
+            Step.WROTE
+        }
+        stale.forEach { id -> if (connected()) runCatching { deleteRaw(id) } }
+        return whole
+    }
+
+    /**
+     * Marks [old] as read, [markAfterMs] after the last of them went out: the watch had them. By their ids,
+     * so one that comes in meanwhile keeps its icon; one removed or replaced meanwhile gets no mark.
+     */
+    private suspend fun markRead(old: List<PutBack>, onMark: (NotificationSender.Outcome) -> Unit) {
+        if (old.isEmpty()) return
+        delay(markAfterMs)
+        inTurns(old) { turn, p ->
+            val kept = list.load().firstOrNull { it.key == p.item.key }
+            if (p.item.key in inFlight || p.item.key in gone || (kept != null && kept != p.kept)) return@inTurns Step.SKIPPED
+            val marked = try {
+                turn.markRead(p.n)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NotificationSender.Outcome.WRITE_FAILED
+            }
+            onMark(marked)
+            Step.WROTE
         }
     }
 
     companion object {
-        /** Between two notifications sent again: the watch's own app waits 2 s after each write. */
-        const val GAP_MS = 2_000L
+        /**
+         * Between two notifications sent again, and between two marks. Short, so a list open on the watch fills in one go
+         * (2 s before). Not measured yet: the least gap at which the watch takes every one.
+         */
+        const val PUT_BACK_GAP_MS = 300L
+
+        /** The gap used now: [PUT_BACK_GAP_MS] but for Remote help's list_test on a testing build. Gone with the process. */
+        @Volatile var putBackGapMs = PUT_BACK_GAP_MS
+
+        /**
+         * Whether the messages of before wait for a watch that says it is busy (0x28 b8 bit 04) until it does not. Off:
+         * they go to a busy watch too. To be turned on when they disturb a measurement (the watch shows ERROR); a
+         * message open on the watch holds them as well then.
+         */
+        const val HOLD_PUT_BACK_WHILE_BUSY = false
+        private const val BUSY_POLL_MS = 1_000L
+
+        /** After the setup's `47 01` the watch's start command came within 2.5 s on 99 % of the logged links (median 0.3 s). */
+        const val START_WAIT_MS = 3_000L
+
+        /** The longest an ordinary message waits on one link for its setup and put back: as the library's limit for the setup. */
+        const val LINK_WAIT_MS = 60_000L
+
+        /** The longest it waits for a link whose setup is done: as the library's. */
+        private const val NO_LINK_WAIT_MS = 180_000L
+        private const val PUT_BACK_POLL_MS = 50L
+
+        /** The most deletes before the messages of a new link ([oldOnes]). */
+        private const val OLD_IDS_MAX = 2 * WatchNotificationRules.MAX
+
+        /** Between the last one sent again and the first mark: 1 s turned the icon off on a GBX-H5600. */
+        const val MARK_AFTER_MS = 1_200L
+
+        /** The longest turn of notifications sent again: an ordinary new one waits about this long at most. */
+        const val TURN_MS = 1_800L
 
         /** The reason a phone call's alert screen is ours ([io.github.excusemi.pulsesquared.catalog.OwnAlerts]). */
         const val CALL_ALERT = "phone call"
+
+        /** A turn made of the plain sends: no line of its own, no marks. */
+        private fun plainTurn(send: suspend (AppNotification) -> NotificationSender.Outcome, delete: suspend (Int) -> NotificationSender.Outcome) = object : NotificationTurn {
+            override suspend fun put(notification: AppNotification, deleteFirst: Boolean): NotificationSender.Outcome {
+                val deleted = if (deleteFirst) delete(notification.id) else NotificationSender.Outcome.SENT
+                return if (deleted == NotificationSender.Outcome.SENT) send(notification) else deleted
+            }
+            override suspend fun delete(ids: List<Int>): NotificationSender.Outcome {
+                ids.forEach { id -> delete(id).let { if (it != NotificationSender.Outcome.SENT) return it } }
+                return NotificationSender.Outcome.SENT
+            }
+            override suspend fun markRead(notification: AppNotification) = NotificationSender.Outcome.EMPTY
+        }
 
         /** The App line of kept notifications whose moment passed at a start of the watch. Pure. */
         fun overLine(n: Int, deleted: Int): String =
@@ -457,14 +807,14 @@ class WatchNotifications(
         }
 
         /**
-         * Sets up the per-watch lists: [sendOn], [deleteOn] and [replaceOn] reach the watch [address] whichever is focused,
+         * Sets up the per-watch lists: [sendOn], [deleteOn] and [turnOn] reach the watch [address] whichever is focused,
          * [connectedTo] says whether it is connected.
          */
         fun installPerWatch(
             context: Context,
             sendOn: suspend (address: String, AppNotification) -> NotificationSender.Outcome,
             deleteOn: suspend (address: String, Int) -> NotificationSender.Outcome,
-            replaceOn: suspend (address: String, AppNotification) -> NotificationSender.Outcome,
+            turnOn: suspend (address: String, suspend (NotificationTurn) -> Unit) -> Unit,
             connectedTo: (String) -> Boolean,
             keyOf: (String) -> String,
         ) {
@@ -479,7 +829,14 @@ class WatchNotifications(
                     phoneNow = { io.github.excusemi.pulsesquared.services.NotificationMonitorService.currentFor(context, watch) },
                     dndFilter = { PhoneDnd.filter() },
                     patternOf = { id -> AppStores.buzzPatterns(context).get(id) },
-                    replaceRaw = { replaceOn(address, it) },
+                    inTurn = { turnOn(address, it) },
+                    held = { io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.notificationsHeld == true },
+                    busyAtLink = { io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.busyAtLink == true },
+                    busyNow = { io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.measuring(watch) },
+                    startComes = {
+                        io.github.excusemi.pulsesquared.data.repository.Watches.of(address)
+                            ?.let { it.setupOver && it.info.info.protocol === org.avmedia.gshockapi.protocols.H5600Protocol } == true
+                    },
                     resent = { io.github.excusemi.pulsesquared.routine.live.AppSteps.mirrorSent(it, watch) },
                     callOver = { CallAlerts.shared.isOver(it) || PhoneStateCalls.isOver(it) },
                     callShown = { id, on ->

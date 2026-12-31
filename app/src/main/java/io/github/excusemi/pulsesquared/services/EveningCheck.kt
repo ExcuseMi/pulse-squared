@@ -187,13 +187,12 @@ object EveningCheck {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun schedule(context: Context, at: Instant?) {
+    internal fun schedule(context: Context, at: Instant?) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         val p = broadcast(context, ACTION_CHECK, 0x4E_01)
         if (at == null) { manager.cancel(p); return }
         runCatching {
-            if (WakeUpRuntime.canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), p)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), p)
+            WakeUpRuntime.setExactOrLate(context, manager, at.toEpochMilli(), p)
         }.onFailure { Timber.w(it, "Evening check: alarm not set") }
     }
 

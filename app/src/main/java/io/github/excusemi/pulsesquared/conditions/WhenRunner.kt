@@ -214,7 +214,9 @@ object WhenRunner {
                 out == WriteOutcome.Waiting -> Unit
                 out is WriteOutcome.Failed && SettingReasons.onLink(out.reason) -> {
                     catalog.queue.keepFor(w, setting, v)
-                    AppLog.log(LogSource.App, "${label(f)} ($w): not written (${out.reason}), kept for the next connection")
+                    AppLog.log(LogSource.App, "${label(f)} ($w): not written (${out.reason}), ${catalog.queue.next(w)}")
+                    // The state counts it as switched, so no later check writes it: the queue tries on this link.
+                    catalog.queue.tryAgain(w)
                 }
                 else -> {
                     // Not on the watch: the switch is not done, so the next check writes it again.
@@ -249,7 +251,8 @@ object WhenRunner {
     /** A change of a rule's setting that the rule did not make: the person's, which holds until the rule's value changes. */
     private fun seen(c: Context, e: Event) {
         if (e.reason == REASON) return
-        if (e.fields[EventText.CHANGE]?.value == EventText.Change.FIRST.name) return
+        // A value seen first, or the factory one of a watch that was reset: nobody's change.
+        if (e.fields[EventText.CHANGE]?.value in setOf(EventText.Change.FIRST.name, EventText.Change.RESET.name)) return
         val w = e.watch?.takeIf { it.isNotBlank() } ?: return
         for ((f, id) in TARGETS) {
             val v = e.fields[id]?.value as? Boolean ?: continue

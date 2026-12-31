@@ -329,11 +329,27 @@ object HrSensor {
         val m = Mode.of(id) ?: return
         app = context.applicationContext
         handChoice = m
+        // After a reset of the watch: this choice is the newest, no old value goes over it and none waits for the answer.
+        io.github.excusemi.pulsesquared.watchreset.WatchResets.own(io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context), listOf(KEY))
         put(UNREAD, "1")
         _mode.value = m
         put(STORE, m.id)
         put(SET_AT, System.currentTimeMillis().toString())
         apply(context)
+    }
+
+    /**
+     * The choice [id] of before a reset of the watch, when the factory value was taken over as a change made on it. Only
+     * kept, just before its measurement is put back with the watch's other settings.
+     */
+    fun putBack(context: Context, id: String) {
+        val m = Mode.of(id) ?: return
+        app = context.applicationContext
+        if (Mode.kept(get(STORE)) == m) return
+        _mode.value = m
+        put(STORE, m.id)
+        put(SET_AT, System.currentTimeMillis().toString())
+        AppLog.log(LogSource.App, "Heart rate sensor: ${m.id}, as before the reset of the watch")
     }
 
     /** A connection (after its health read): the watch gets what the choice wants now. */
@@ -364,6 +380,8 @@ object HrSensor {
         firstRead(System.currentTimeMillis())
         // A change made on the watch is seen by the read above: followed before anything is written back.
         Events.events.value.firstOrNull { it.kind == EventKind.WATCH_SETTING_CHANGED && KEY in it.fields }?.let(::adoptIf)
+        // The watch was reset and the person has not answered yet (or the old value still waits): nothing is written over it.
+        if (io.github.excusemi.pulsesquared.watchreset.WatchResets.pending(io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context), KEY)) return
         val nowMs = System.currentTimeMillis()
         val now = local(nowMs)!!
         val spans = NightGuard.current()

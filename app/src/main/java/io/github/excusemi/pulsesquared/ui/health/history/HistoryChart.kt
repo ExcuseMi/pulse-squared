@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -64,6 +65,34 @@ data class ChartRangeBand(val low: Float, val high: Float, val color: Color, val
  * rate); the label in [labelColor] when given (ink for a word), else in [color].
  */
 data class ChartMark(val index: Int, val value: Float, val label: String, val color: Color, val labelColor: Color? = null)
+
+/**
+ * A small [icon] in [color] under each slot of [indices], between the plot and its labels; only where a slot is wide enough
+ * to read it. [scale]: larger than its slot, for an icon that fills only the middle of its box.
+ */
+data class ChartUnder(val indices: Set<Int>, val icon: androidx.compose.ui.graphics.painter.Painter, val color: Color, val scale: Float = 1f)
+
+/** The room between the names on the value axis and the plot, in px. */
+private const val AXIS_GAP = 6f
+
+/** The width of a sign ([ChartUnder]) over [slots] slots of a plot [plotW] px wide; null: too narrow to read, none is drawn. */
+internal fun chartSign(plotW: Float, slots: Int, density: androidx.compose.ui.unit.Density): Float? =
+    (plotW / slots.coerceAtLeast(1) * 0.9f).takeIf { it >= with(density) { 6.dp.toPx() } }
+
+/**
+ * Whether a chart [width] wide with [slots] slots and [yLabels] on its value axis draws a sign at any of [indices], for
+ * the legend beside it: the chart's own rule ([chartSign]), over the slots [zoom] shows.
+ */
+@Composable
+internal fun chartShowsSigns(indices: Set<Int>, width: androidx.compose.ui.unit.Dp, slots: Int, yLabels: List<String>, zoom: ChartZoomState?): Boolean {
+    val view = zoom?.window?.slots(slots) ?: (0 until slots)
+    if (indices.none { it in view }) return false
+    val measurer = rememberTextMeasurer()
+    val style = io.github.excusemi.pulsesquared.theme.SwType.axis
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val left = (yLabels.maxOfOrNull { measurer.measure(it, style).size.width } ?: 0) + AXIS_GAP
+    return chartSign(with(density) { width.toPx() } - left, view.last - view.first + 1, density) != null
+}
 
 /** What one slot of a chart shows: [NO_DATA] when no series has a value there (never a bar of 0), else [VALUES]. */
 enum class ChartSlot { NO_DATA, VALUES }
@@ -135,6 +164,8 @@ fun HistoryChart(
     zoomLabels: ((IntRange) -> List<String?>)? = null,
     /** A tap (or a drag while not zoomed) picks a slot: [ChartPick.onPick] gets its index in all slots; the picked one has a faint line. */
     pick: ChartPick? = null,
+    /** Signs under some slots (the days the heart rate sensor was always on), each kind on a line of its own. */
+    under: List<ChartUnder> = emptyList(),
 ) {
     // Zoomed: only the slots shown, everything placed by slot or share moved with them; the value range fits the
     // shown values unless the chart has a fixed one.
@@ -180,11 +211,16 @@ fun HistoryChart(
         val tickTexts = ticks.map { axes.yFormat?.invoke(it, scale!!.step) ?: tickText(it, scale!!.step) }
         val tickSizes = tickTexts.map { measurer.measure(it, style).size }
         val unit = measurer.measure(axes.yUnit, style)
-        val left = (tickSizes.maxOfOrNull { it.width } ?: 0) + 6f
+        val left = (tickSizes.maxOfOrNull { it.width } ?: 0) + AXIS_GAP
         val top = unit.size.height + 4f + (tickSizes.maxOfOrNull { it.height } ?: 0) / 2f
         val bottom = if (axes.xLabels.any { it != null }) unit.size.height + 4f else 0f
         val plotW = (size.width - left).coerceAtLeast(1f)
-        val plotH = (size.height - top - bottom).coerceAtLeast(1f)
+        // The signs under the slots take a line for each kind above the labels.
+        val sign = chartSign(plotW, n, this)
+        val signs = if (sign == null) emptyList() else under.filter { u -> u.indices.any { it - first in 0 until n } }
+        val signSize = (sign ?: 0f).coerceAtMost(12.dp.toPx())
+        val signRow = signs.sumOf { (signSize * it.scale + 6.dp.toPx()).toDouble() }.toFloat()
+        val plotH = (size.height - top - bottom - signRow).coerceAtLeast(1f)
         zoom?.plotLeft = left
         val base = top + plotH
         fun y(v: Float) = base - chartFraction(v, scale?.low ?: 0f, scale?.high ?: 1f) * plotH
@@ -227,13 +263,23 @@ fun HistoryChart(
             val inSpan = shown.any { sp -> (i + 0.5f) / n in sp }
             if (slotKind == ChartSlot.NO_DATA && !inSpan) drawLine(gapColor, Offset(cx(i), base - 6f), Offset(cx(i), base), strokeWidth = 3f, cap = StrokeCap.Round)
         }
+        var signTop = base + 4.dp.toPx()
+        signs.forEach { u ->
+            val across = signSize * u.scale
+            u.indices.map { it - first }.filter { it in 0 until n }.forEach { i ->
+                translate(cx(i) - across / 2f, signTop) {
+                    with(u.icon) { draw(Size(across, across), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(u.color)) }
+                }
+            }
+            signTop += across + 6.dp.toPx()
+        }
         var lastRight = -1f
         axes.xLabels.take(n).forEachIndexed { i, text ->
             if (text == null) return@forEachIndexed
             val m = measurer.measure(text, style)
             val x = (cx(i) - m.size.width / 2f).coerceIn(left, (size.width - m.size.width).coerceAtLeast(left))
             if (x > lastRight + 4f) {
-                drawText(m, topLeft = Offset(x, base + 4f))
+                drawText(m, topLeft = Offset(x, base + 4f + signRow))
                 lastRight = x + m.size.width
             }
         }

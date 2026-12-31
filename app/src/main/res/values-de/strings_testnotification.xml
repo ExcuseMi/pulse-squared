@@ -25,7 +25,6 @@
  <string name="testnotif_note">Wird wie eine Benachrichtigung deines Telefons an die Uhr gesendet. Lange Texte werden auf der Uhr gekürzt.</string>
  <string name="testnotif_default_title">Test</string>
  <string name="testnotif_default_text">Eine Testbenachrichtigung aus der App.</string>
- <string name="testnotif_default_short">Test</string>
  <string name="testnotif_page">Testbenachrichtigung senden</string>
  <string name="testnotif_page_sub">Benachrichtigung auf der Uhr testen</string>
 </resources>

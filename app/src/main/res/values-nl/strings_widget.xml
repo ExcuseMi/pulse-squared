@@ -26,7 +26,7 @@
     <string name="homewidget_low">Een heel lage of heel smalle widget laat één waarde weg: %1$s.</string>
     <string name="homewidget_none">Is er geen waarde, dan staat er --.</string>
     <string name="homewidget_old">Een grijze hartslag is meer dan een half uur oud.</string>
-    <string name="homewidget_tap">Tik op een waarde om de pagina ervan te openen, op de rest van de widget voor Vandaag.</string>
+    <string name="homewidget_tap">Tikken op een waarde toont die in een klein venster, de rest opent Vandaag.</string>
     <string name="homewidget_stored">Je ziet wat de app het laatst heeft gelezen. De widget leest het horloge nooit zelf.</string>
     <string name="homewidget_watch">Welk horloge</string>
     <string name="homewidget_watch_open">Het horloge dat in de app open is</string>
@@ -68,4 +68,6 @@
     <string name="homewidget_line_resting">Van vandaag, zoals het horloge hem mat</string>
     <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
     <string name="homewidget_placed_note_hold">Tik op een widget om te kiezen wat hij toont, of houd hem op het startscherm ingedrukt en open zijn instellingen.</string>
+    <string name="widgetwindow_open">Openen in de app</string>
+    <string name="widgetwindow_no_watch">Er is geen horloge gekoppeld. Open de app om er een te koppelen.</string>
 </resources>

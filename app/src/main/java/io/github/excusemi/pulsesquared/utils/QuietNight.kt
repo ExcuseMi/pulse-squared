@@ -242,6 +242,7 @@ object QuietNight {
                 io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.WatchEntry::class.java).catalog().queue
             io.github.excusemi.pulsesquared.watch.PerWatch.onWatch(address) {
                 queue.sendTo(io.github.excusemi.pulsesquared.watch.WatchIds.of(address)) { io.github.excusemi.pulsesquared.data.repository.Watches.connected(address) }
+                io.github.excusemi.pulsesquared.watchreset.WatchResetRunner.resume(address)
             }
         }.onFailure { timber.log.Timber.w(it, "Quiet night: the held changes were not sent") }
     }

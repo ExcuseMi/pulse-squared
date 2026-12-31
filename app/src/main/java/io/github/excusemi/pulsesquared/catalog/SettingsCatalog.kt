@@ -224,6 +224,9 @@ object SettingsCatalog {
             ), note = "Night is the watch's sleep recording hours, set on the Sleep page."),
             // The tones of the watch's own buttons, beside the alert sounds.
             Section("tones", "Button tones", listOf(
+                coded("button_tone", "Button tone", "A beep on every button press", Control.Switch),
+                coded("button_vibration", "Button vibration", "A short vibration on every button press", Control.Switch),
+                // The same two on a watch without a data-file driver.
                 classic("classic_button_tone", "Button tone", "A beep on every button press", Control.Switch, ClassicField.BUTTON_TONE, "operation_tone.sound"),
                 classic("classic_key_vibration", "Button vibration", "A short vibration on every button press", Control.Switch, ClassicField.KEY_VIBRATION, "operation_tone.vibrate"),
             )),

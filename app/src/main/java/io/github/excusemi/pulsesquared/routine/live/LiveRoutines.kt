@@ -342,7 +342,11 @@ object LiveRoutines {
         f?.let { (trigger, fire) -> engineRef?.fire(trigger, fire) }
         if (e.kind == EventKind.WATCH_CONNECTION_CHANGED && e.fields[RoutineEvents.CONNECTED]?.value == true) e.watch?.takeIf { it.isNotBlank() }?.let { w ->
             val engine = engineRef?.takeIf { it.mayWaitForLink() } ?: return@let
-            AppSteps.sendQueued(c, w, engine.state)
+            // On its own: they wait for the connection setup, the next events must not wait with them.
+            scope.launch {
+                runCatching { AppSteps.sendQueued(c, w, engine.state) }.onFailure { AppLog.failure(LogSource.App, "Routines: queued messages not sent", it) }
+                if (!anyOn(c)) rest(c)
+            }
         }
         if (wakes(e.kind, fired = f != null)) engineRef?.wake()
         // Followed only for a message a routine left, now off: done once that went out or is over.
@@ -450,8 +454,7 @@ object RoutineAlarm {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         if (at == null) { manager.cancel(p); return }
         runCatching {
-            if (io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.canSchedule(context)) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+            io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.setExactOrLate(context, manager, at, p)
         }.onFailure { AppLog.log(LogSource.App, "Routines: alarm not set (${it.javaClass.simpleName})") }
     }
 }

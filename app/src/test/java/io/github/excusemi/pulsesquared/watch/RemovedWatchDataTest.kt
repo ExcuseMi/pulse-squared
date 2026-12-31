@@ -29,6 +29,7 @@ class RemovedWatchDataTest {
     private fun fill(id: String, address: String) {
         store.put(id, "plugins.caps", "SLEEP,STEPS")
         store.put(id, AppStores.KEY_LAST_SYNC, "2026-11-30T08:00:00+01:00")
+        store.put(id, io.github.excusemi.pulsesquared.battery.DayUseStore.KEY, "{}")
         store.put(id, "history.db", "health_history-$id.db")
         store.put(id, "address.WatchAlias_", "Running watch")
         store.put(id, "plugin.health_connect.written", "12")
@@ -61,7 +62,7 @@ class RemovedWatchDataTest {
         assertEquals(listOf("plugin.home_assistant_mqtt.topics.$removed"), kv.m.keys.filter { mentions(it, removed, removedAddress) })
         assertEquals(pairedBefore, kv.m.filterKeys { mentions(it, paired, pairedAddress) })
         assertEquals("tcp://x", kv.get("plugin.home_assistant_mqtt.broker"))
-        assertEquals(4, d.values)
+        assertEquals(5, d.values)
         assertEquals(2, d.pluginValues)
         assertEquals(5, d.featureValues)
         assertEquals(2, d.addressValues)
@@ -156,7 +157,7 @@ class RemovedWatchDataTest {
         store.put(removed, "health.last_read.read_at", "2026-11-30T08:05:00+01:00")
         kv.put("WatchAlias_${removedAddress.uppercase()}", "Running watch")
         // values 1 (plugins.caps), plugin 2, feature 5, address 2 (role, snapshot).
-        assertEquals(10, data.keptValues(removed, emptyList()))
+        assertEquals(11, data.keptValues(removed, emptyList()))
         assertTrue(data.hasHomeAssistantDevice(removed))
         val d = data.delete(removed, emptyList())!!
         assertTrue(d.total > 10)

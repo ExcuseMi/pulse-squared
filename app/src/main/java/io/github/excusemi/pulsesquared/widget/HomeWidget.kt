@@ -105,8 +105,9 @@ object HomeWidget {
     internal fun placed(app: Context): Set<Int> =
         manager(app)?.let { m -> PROVIDERS.flatMap { m.getAppWidgetIds(ComponentName(app, it)).toList() } }?.toSet().orEmpty()
 
-    /** What a tap opens; a test counts them. */
-    @Volatile internal var target: (Context, TodayOpen.Page, String?) -> PendingIntent = TodayOpen::pending
+    /** What a tap opens: on a value its small window, anywhere else Today. A test counts them. */
+    @Volatile internal var window: (Context, WidgetValue, String?) -> PendingIntent = WidgetWindowActivity::pending
+    @Volatile internal var today: (Context, String?) -> PendingIntent = { c, watch -> TodayOpen.pending(c, TodayOpen.Page.TODAY, watch) }
 
     /** True when a new picture went to the launcher. */
     internal fun draw(app: Context, force: Boolean = false, now: LocalDateTime = LocalDateTime.now()): Boolean {
@@ -128,10 +129,11 @@ object HomeWidget {
         if (changed.isNotEmpty()) {
             val manager = manager(app) ?: return false
             // Every size has the same few targets: each is asked of Android once.
-            val taps = HashMap<TodayOpen.Page, PendingIntent>()
+            val around = today(app, watch)
+            val windows = HashMap<WidgetValue, PendingIntent>()
             // Alike ones are drawn once.
             changed.entries.groupBy({ it.value }, { it.key }).forEach { (d, same) ->
-                val views = WidgetViews(words, d.content, look, { page -> taps.getOrPut(page) { target(app, page, watch) } }, hour24)
+                val views = WidgetViews(words, d.content, look, around, hour24) { value -> windows.getOrPut(value) { window(app, value, watch) } }
                 if (Build.VERSION.SDK_INT >= 31) manager.updateAppWidget(same.toIntArray(), views.everySize())
                 else same.forEach { manager.updateAppWidget(it, bySize(views, manager.getAppWidgetOptions(it))) }
             }
@@ -146,7 +148,7 @@ object HomeWidget {
 
     /** What [shown] is of the shown one of the [paired] watches, and when the clock alone makes it old. */
     private fun content(app: Context, paired: List<WatchNames.Paired>, shown: List<WidgetValue>, now: LocalDateTime): Pair<WidgetContent, LocalDateTime?> {
-        val watch = HomeWidgetWatch.chosen(app, paired)?.id ?: opened(app)
+        val watch = watch(app, null, paired)
         val (values, oldAt) = read(app, watch, shown, now)
         return values.copy(name = paired.takeIf { it.size > 1 }?.firstOrNull { it.id == watch }?.name) to oldAt
     }
@@ -176,6 +178,10 @@ object HomeWidget {
             views.of(size(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)),
         )
     }
+
+    /** The id of the watch whose values show: [asked] while it is paired, else the chosen one, else the one open in the app; blank: none. */
+    internal fun watch(app: Context, asked: String?, paired: List<WatchNames.Paired> = WatchNames.paired(app)): String =
+        asked?.takeIf { id -> paired.any { it.id == id } } ?: HomeWidgetWatch.chosen(app, paired)?.id ?: opened(app)
 
     /** The watch Today shows: the opened one, else the one the app would open, else the last one connected. */
     private fun opened(app: Context): String =

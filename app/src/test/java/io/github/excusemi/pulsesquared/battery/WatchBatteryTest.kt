@@ -113,6 +113,8 @@ class WatchBatteryTest {
         assertEquals(listOf(83), readings(address))
         // The watch's own notice carries its battery too; CHG (1) and a level the scale has not (0, 8) are no reading.
         WatchBattery.onRead(context, condition(address, 5, kind = "notice"))
+        assertEquals(listOf(false, true, false, false), listOf(0, 1, 2, 8).map { WatchBattery.isCharging(condition(address, it)) })
+        assertEquals("a copy of the frame", false, WatchBattery.isCharging(condition(address, 1, kind = "condition")))
         for (none in listOf(0, 1, 8, 0xFF)) WatchBattery.onRead(context, condition(address, none))
         assertEquals(listOf(83, 67), readings(address))
         // A link that does not know its model yet: the name kept with the battery.

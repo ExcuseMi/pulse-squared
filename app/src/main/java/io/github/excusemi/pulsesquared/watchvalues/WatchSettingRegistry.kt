@@ -138,6 +138,8 @@ object WatchSettingRegistry {
         coded("time_format", SettingType.Choice(listOf("12h", "24h")), Keys.TIME_FORMAT),
         coded("auto_light", SettingType.Bool, Keys.AUTO_LIGHT),
         coded("hourly_signal", SettingType.Bool, Keys.HOURLY_SIGNAL),
+        coded("button_tone", SettingType.Bool, Keys.BUTTON_TONE),
+        coded("button_vibration", SettingType.Bool, Keys.BUTTON_VIBRATION),
         coded("light_duration", SettingType.Choice(listOf("short", "long")), Keys.LIGHT_DURATION),
         coded("step_goal", SettingType.Whole(StepGoalCodec.MIN_STEPS..StepGoalCodec.MAX_STEPS), Keys.STEP_GOAL),
         coded("profile_height_cm", SettingType.Whole(100..250), Keys.HEIGHT_CM),
@@ -176,8 +178,8 @@ object WatchSettingRegistry {
             toDriver = { (it as Int) * 60 }, fromDriver = { (it as Int) / 60 }),
     ) + ACTIVITY_SETTINGS
 
-    /** The settings whose layout is not checked on a watch yet: each write of one is logged. None now. */
-    val UNVERIFIED: Set<String> = emptySet()
+    /** The settings whose layout is not checked on a watch yet: each write of one is logged. */
+    val UNVERIFIED: Set<String> = setOf("button_tone", "button_vibration")
 
     private val BY_KEY = ALL.associateBy { it.key }
 

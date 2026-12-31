@@ -25,7 +25,6 @@
     <string name="testnotif_note">Gaat naar het horloge zoals een melding van je telefoon. Een lange tekst wordt op het horloge ingekort.</string>
     <string name="testnotif_default_title">Test</string>
     <string name="testnotif_default_text">Een testmelding van de app.</string>
-    <string name="testnotif_default_short">Test</string>
     <string name="testnotif_page">Testmelding versturen</string>
     <string name="testnotif_page_sub">Probeer een melding op het horloge</string>
 </resources>

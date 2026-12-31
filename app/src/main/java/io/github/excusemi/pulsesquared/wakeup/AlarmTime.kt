@@ -12,8 +12,8 @@ sealed interface AtTime {
 
     /** Proven up, walking since [since]: it stays quiet. */
     data class Up(val since: Instant, override val why: String) : AtTime
-    /** Likely up: "Are you awake?" first, without an answer it starts. */
-    data class Ask(override val why: String) : AtTime
+    /** Likely up [since] (null: but asleep after it): "Are you awake?" first, without an answer it starts. */
+    data class Ask(override val why: String, val since: Instant? = null) : AtTime
     data class Ring(override val why: String = "") : AtTime
 }
 
@@ -67,12 +67,12 @@ object AlarmTime {
         if (tap != null && asleepSince != null) return AtTime.Ring("skipped by the tap at ${clock(tap)}, but asleep since ${clock(asleepSince)}; $seen")
         val asleep = asleepSince ?: mark?.backOnAt?.takeIf { it > at - SPAN }
         if (best?.proven == true) return if (asleep == null) AtTime.Up(best.since!!, "proven up, $seen") else AtTime.Ask("$seen, but asleep since ${clock(asleep)}")
-        if (tap != null) return AtTime.Ask("skipped by the tap at ${clock(tap)}, not proven up; $seen")
+        if (tap != null) return AtTime.Ask("skipped by the tap at ${clock(tap)}, not proven up; $seen", tap)
         val up = mark?.takeIf { it.likely }?.upAt
             ?: upSince?.takeIf { (mark?.backOnAt == null || it > mark.backOnAt) && Duration.between(it, alarm) <= AlarmSkip.UP_WITHIN }
             ?: return AtTime.Ring("not seen up; $seen")
         if (asleepSince != null && asleepSince > up) return AtTime.Ring("asleep again since ${clock(asleepSince)}; $seen")
-        return AtTime.Ask("likely up since ${clock(up)}, not proven; $seen (needed: $STEPS in $READS reads, the newest at most ${FRESH.toMinutes()} min old with $LAST_STEPS)")
+        return AtTime.Ask("likely up since ${clock(up)}, not proven; $seen (needed: $STEPS in $READS reads, the newest at most ${FRESH.toMinutes()} min old with $LAST_STEPS)", up)
     }
 
     /** [reads] worth keeping at [now]. */

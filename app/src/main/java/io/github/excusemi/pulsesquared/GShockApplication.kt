@@ -273,6 +273,8 @@ open class GShockApplication : Application() {
         AppClock.load(this)
         io.github.excusemi.pulsesquared.theme.AppTheme.load(this)
         HrSensor.load(this)
+        // A watch that comes back with factory settings: noticed in the reads there are, its old values kept until the answer.
+        io.github.excusemi.pulsesquared.watchreset.WatchResetRunner.install(this)
         // Units is one setting: a length unit changed on the watch becomes the app's unit.
         WatchUnits.install(this)
         // Heart rate zones: whether the watch has a live heart rate, kept from its last connection.
@@ -314,6 +316,7 @@ open class GShockApplication : Application() {
             }
         }
         // The watch's battery from each 0x28 too: its history, the daily summaries and the trigger "Watch battery low".
+        io.github.excusemi.pulsesquared.battery.WatchUse.install(this)
         io.github.excusemi.pulsesquared.battery.WatchBattery.install(this)
         // The home screen widget, when one is placed: from what is stored only.
         io.github.excusemi.pulsesquared.widget.HomeWidget.install(this)
@@ -335,7 +338,7 @@ open class GShockApplication : Application() {
             this,
             sendOn = { address, n -> repository.onWatch(address) { repository.sendNotificationNow(n) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
             deleteOn = { address, id -> repository.onWatch(address) { repository.deleteNotificationNow(id) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
-            replaceOn = { address, n -> repository.onWatch(address) { repository.replaceNotificationNow(n) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
+            turnOn = { address, block -> repository.onWatch(address) { repository.notificationTurn(block) } },
             connectedTo = { runCatching { repository.isConnectedTo(it) }.getOrDefault(false) },
             keyOf = { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) },
         )
@@ -410,8 +413,11 @@ open class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.log.StartupLine.log(this, startedLocked)
         // A watch not linked now is looked for, also without a screen. Last: a link that comes up finds everything there.
         companionDeviceCoordinator.onProcessStart()
+        // A notification that rang the wake-up while locked ends with the unlock; the full alarm goes on, after the lines.
+        val rings = io.github.excusemi.pulsesquared.wakeup.LockedWakeUp.takeOverNotice(this)
         // What the wake-up did before the first unlock after a restart.
         io.github.excusemi.pulsesquared.wakeup.LockedWakeUp.drainLines(this).forEach { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
+        rings?.let { io.github.excusemi.pulsesquared.wakeup.LockedWakeUp.goOn(this, it) }
     }
 
     companion object {

@@ -11,10 +11,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import io.github.excusemi.pulsesquared.R
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +43,8 @@ class LockedWakeUpService : Service() {
             ACTION_STOP -> { stopped(); finish("stopped"); return START_NOT_STICKY }
             ACTION_RING -> {
                 val at = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_ALARM, System.currentTimeMillis()))
-                foreground(at)
+                // Not allowed in the foreground: Android may end the app, a notification rings on without it.
+                if (!foreground(at) && alarm == null && LockedWakeUp.ringByNotice(this, at)) { stopSelf(); return START_NOT_STICKY }
                 if (alarm == null) {
                     alarm = at
                     val player = WakeUpAudio(this).also { audio = it }
@@ -61,28 +60,18 @@ class LockedWakeUpService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun foreground(at: Instant) {
-        WakeUpNotifications.ensureChannels(this)
+    /** False: Android refused it. */
+    private fun foreground(at: Instant): Boolean {
         val stop = PendingIntent.getService(this, 52, Intent(this, LockedWakeUpService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val t = at.atZone(java.time.ZoneId.systemDefault())
-        val n = NotificationCompat.Builder(this, WakeUpNotifications.RINGING)
-            .setSmallIcon(R.drawable.ic_alarm_black_24dp)
-            .setContentTitle(getString(R.string.wakeup_locked_title, io.github.excusemi.pulsesquared.i18n.ClockText.time(t.hour, t.minute,
-                io.github.excusemi.pulsesquared.utils.AppClock.hour24(this), resources.configuration.locales[0] ?: java.util.Locale.getDefault())))
-            .setContentText(getString(R.string.wakeup_locked_text))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.wakeup_locked_text)))
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .addAction(0, getString(R.string.wakeup_stop), stop)
-            .build()
+        val n = WakeUpNotifications.lockedBuilder(this, at, WakeUpNotifications.RINGING, stop).build()
         try {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0
             ServiceCompat.startForeground(this, WakeUpNotifications.ID_SERVICE, n, type)
+            return true
         } catch (e: Exception) {
             Timber.w(e, "Wake-up: locked ringing not in the foreground")
+            return false
         }
     }
 
@@ -94,7 +83,7 @@ class LockedWakeUpService : Service() {
                 // The full app starts with the unlock; then the alarm's own path rings with its proof.
                 handler.post {
                     io.github.excusemi.pulsesquared.GShockApplication.ensureStarted(applicationContext)
-                    runCatching { WakeUpReceiver.deliver(applicationContext, WakeEvent.Fire(at, true)) }
+                    LockedWakeUp.goOn(applicationContext, at)
                 }
             }
         }
@@ -133,8 +122,12 @@ class LockedWakeUpService : Service() {
         const val EXTRA_SOUND = "sound"
         const val CAP_MS = 10 * 60_000L
 
+        /** How the service is started; a test gives its own. */
+        @Volatile internal var startService: (Context, Intent) -> Unit = { c, i -> ContextCompat.startForegroundService(c, i) }
+
+        /** False: Android refused it (an inexact alarm gives no right to start it). */
         fun start(context: Context, alarm: Instant, sound: String?): Boolean = runCatching {
-            ContextCompat.startForegroundService(context, Intent(context, LockedWakeUpService::class.java).setAction(ACTION_RING)
+            startService(context, Intent(context, LockedWakeUpService::class.java).setAction(ACTION_RING)
                 .putExtra(EXTRA_ALARM, alarm.toEpochMilli()).putExtra(EXTRA_SOUND, sound))
         }.onFailure { Timber.w(it, "Wake-up: locked ringing not started") }.isSuccess
     }

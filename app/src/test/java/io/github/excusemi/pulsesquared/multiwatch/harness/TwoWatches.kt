@@ -244,6 +244,8 @@ class TwoWatches(vararg specs: Spec, val stored: Stored = Stored()) : AutoClosea
         keyed += a
         up += a
         link.onGattReady()
+        // An H5600's 47 01: its texts wait for it (the harness runs no setup of its own).
+        if (org.avmedia.gshockapi.WatchInfo.isH5600(spec?.name.orEmpty())) link.connection.setup.onWatchSetupDone()
         button?.let { b ->
             val code = when (b) {
                 org.avmedia.gshockapi.io.IO.WatchButton.LOWER_LEFT -> "01"

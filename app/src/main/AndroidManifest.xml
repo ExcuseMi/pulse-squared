@@ -215,6 +215,15 @@
             </intent-filter>
         </activity>
 
+        <!-- One value of the home screen widget in a small window over the home screen. A task of its own, so that the app's stays where it is. -->
+        <activity
+            android:name=".widget.WidgetWindowActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.WidgetWindow" />
+
         <!-- "Sleep left drops below" and its conditions: the alarm at the next crossing; the clock, the time zone or the
              exact alarm permission changed: plan again. -->
         <receiver
@@ -274,6 +283,17 @@
         <!-- The wake-up before the first unlock after a restart: reads device-protected storage only. -->
         <service android:name=".wakeup.LockedWakeUpService" android:exported="false" android:directBootAware="true"
             android:foregroundServiceType="systemExempted" />
+        <!-- Its page when a notification rings instead (Android refused the service): Stop, before the first unlock. -->
+        <activity
+            android:name=".wakeup.LockedWakeUpActivity"
+            android:directBootAware="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true"
+            tools:targetApi="27" />
         <activity
             android:name=".wakeup.WakeUpActivity"
             android:exported="false"

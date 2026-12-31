@@ -26,7 +26,7 @@
     <string name="homewidget_low">A very low or very narrow widget leaves out one value: %1$s.</string>
     <string name="homewidget_none">When there is no value, it shows --.</string>
     <string name="homewidget_old">A grey heart rate is more than half an hour old.</string>
-    <string name="homewidget_tap">Tap a value to open its page, the rest of the widget to open Today.</string>
+    <string name="homewidget_tap">Tapping a value shows it in a small window, the rest opens Today.</string>
     <string name="homewidget_stored">It shows what the app last read. It never reads the watch itself.</string>
     <string name="homewidget_watch">Which watch</string>
     <string name="homewidget_watch_open">The one open in the app</string>
@@ -68,4 +68,6 @@
     <string name="homewidget_line_resting">Today\'s, as the watch measured it</string>
     <!-- From Android 12 on: the launcher offers the settings of a widget that is held. -->
     <string name="homewidget_placed_note_hold">Tap a widget to choose what it shows, or hold it on the home screen and open its settings.</string>
+    <string name="widgetwindow_open">Open in app</string>
+    <string name="widgetwindow_no_watch">No watch is paired. Open the app to pair one.</string>
 </resources>

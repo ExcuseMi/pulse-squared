@@ -43,6 +43,9 @@ class HistoryBatch(
     val spo2: List<Spo2Row> = emptyList(),
 )
 
+/** The heart rate slots stored in one hour of a day. */
+data class HrHourSlots(val date: String, val hour: Int, val slots: Int)
+
 @Dao
 abstract class HistoryDao {
     @Query("SELECT * FROM day WHERE date = :date") abstract fun day(date: String): DayRow?
@@ -97,6 +100,10 @@ abstract class HistoryDao {
     @Query("SELECT * FROM hr_slot WHERE date = :date ORDER BY minute") abstract fun hrSlotsOf(date: String): List<HrSlotRow>
     /** The slots of the days [from] to [to] (ISO dates, both included): a night runs over midnight. */
     @Query("SELECT * FROM hr_slot WHERE date >= :from AND date <= :to ORDER BY date, minute") abstract fun hrSlotsBetween(from: String, to: String): List<HrSlotRow>
+
+    /** How many slots each hour of the days [from] to [to] has. */
+    @Query("SELECT date, minute / 60 AS hour, COUNT(*) AS slots FROM hr_slot WHERE date >= :from AND date <= :to GROUP BY date, minute / 60")
+    abstract fun hrSlotsPerHour(from: String, to: String): List<HrHourSlots>
 
     /** Per day, the lowest, highest and mean trusted heart rate of its stored samples ([HourlyHeart.DAY_QUERY]). */
     @Query(HourlyHeart.DAY_QUERY) abstract fun hrDayRanges(): Flow<List<HrDayRange>>

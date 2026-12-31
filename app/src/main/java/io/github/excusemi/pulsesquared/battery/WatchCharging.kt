@@ -145,7 +145,9 @@ enum class BatteryView {
                 ChargingSource.TABLE -> if (charging.sure) "from the model table" else "from the model table, a guess"
                 ChargingSource.ASSUMED -> "assumed: not in the model table, a G-Shock square, MTG or OCW"
             }
-            val view = if (charging.charging.solar) "light keeps it charged, so the level over time and no drain" else "the drain per day and days left"
+            val view = if (charging.charging == Charging.SOLAR) "light keeps it charged, so the level over time and no drain"
+                else if (charging.charging.solar) "light can add charge, so the level over time and no days left"
+                else "the drain per day and days left"
             return "${charging.model}: $how, $from; $view"
         }
     }

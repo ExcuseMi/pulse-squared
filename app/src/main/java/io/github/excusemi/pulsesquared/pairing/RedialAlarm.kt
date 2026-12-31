@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.PowerManager
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -48,9 +47,7 @@ object RedialAlarm {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         val p = pending(context, address, PendingIntent.FLAG_UPDATE_CURRENT, afterUpdate, guard) ?: return
         runCatching {
-            val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
-            if (exact) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
-            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
+            io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.setExactOrLate(context, manager, atMs, p)
         }.onFailure { Timber.w(it, "Reconnect alarm not set") }
     }
 

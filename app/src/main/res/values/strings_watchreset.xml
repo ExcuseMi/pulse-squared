@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The card on Today and the Watch tab when a watch came back with factory settings. -->
+    <string name="watch_reset_title">Your watch seems to have been reset. Put your settings back?</string>
+    <string name="watch_reset_line">Many settings went to factory values at once. The app kept your old ones and changes nothing until you choose.</string>
+    <string name="watch_reset_row">%1$s (now %2$s)</string>
+    <string name="watch_reset_all">Show all %1$d</string>
+    <string name="watch_reset_fewer">Show fewer</string>
+    <string name="watch_reset_more_later">Settings the app has not read since then are checked first and put back too.</string>
+    <string name="watch_reset_put_back">Put back</string>
+    <string name="watch_reset_keep">Keep the watch as it is</string>
+    <string name="watch_reset_keep_title">Keep the watch as it is?</string>
+    <string name="watch_reset_keep_body">The app deletes your old values and uses the ones on the watch now.</string>
+    <string name="watch_reset_keep_do">Keep</string>
+    <string name="watch_reset_busy_title">Your settings are being put back</string>
+    <string name="watch_reset_wait_title">Some settings still have to be put back</string>
+    <string name="watch_reset_wait_link">Put back at the next connection with the watch: %1$s</string>
+    <string name="watch_reset_wait_night">Put back in the morning, so last night\'s sleep is not lost: %1$s</string>
+    <string name="watch_reset_failed">Not put back: %1$s. %2$s.</string>
+    <string name="watch_reset_again">Try again</string>
+    <string name="watch_reset_alerts">Alerts per event</string>
+    <string name="watch_reset_alerts_old">As you chose</string>
+    <string name="watch_reset_alerts_now">Every event</string>
+    <string name="watch_reset_done_title">Your settings are back</string>
+    <string name="watch_reset_done_line">Not put back: world cities, the watch\'s function list, the order of your workouts, workout screens, timer names and the tide port. Check those yourself.</string>
+    <string name="watch_reset_done_check">Check too: %1$s. This changed shortly before the reset, so the app cannot tell which value was yours.</string>
+    <string name="watch_reset_done_close">Close</string>
+</resources>

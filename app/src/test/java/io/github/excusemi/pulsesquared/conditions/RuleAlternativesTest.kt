@@ -75,7 +75,7 @@ class RuleAlternativesTest {
     }
 
     @Test fun logLineNamesTheAlternatives() {
-        assertEquals("in home, not asleep; or in area:c", WhenRunner.describe(rule))
+        assertEquals("in home, not asleep; or in area c", WhenRunner.describe(rule))
     }
 
     @Test fun usedFactsSeeEveryGroup() {

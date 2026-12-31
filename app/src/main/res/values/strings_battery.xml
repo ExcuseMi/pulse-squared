@@ -69,12 +69,12 @@
     <!-- The Battery page of a watch that light keeps charged: the level, no drain. -->
     <string name="battery_solar_steady">Kept charged by light</string>
     <string name="battery_solar_down">Lower than usual: give it some light</string>
-    <string name="battery_solar_down_cable">Lower than usual: give it some light or charge it</string>
+    <string name="battery_solar_down_cable">Lower than usual: charge it</string>
     <string name="battery_solar_low">Low: give it some light</string>
-    <string name="battery_solar_low_cable">Low: charge it or give it some light</string>
-    <string name="battery_solar_note">Light keeps this watch charged, so the level follows light, not use. It shows no drain or days left.</string>
-    <string name="battery_solar_note_cable">Light tops this watch up between charges, so the level follows light as much as use. It shows no drain or days left.</string>
-    <!-- The watch's temperature on the Battery page: its own sensor, a technical detail. -->
+    <string name="battery_solar_low_cable">Low: charge it</string>
+    <string name="battery_solar_note">Light keeps this watch charged, so the level follows light, not use. It shows no days left.</string>
+    <string name="battery_solar_note_cable">Light can add some charge too, so this page shows no days left.</string>
+    <!-- The Watch temperature page: its own sensor, a technical detail. -->
     <string name="battery_temperature_title">Watch temperature</string>
     <plurals name="battery_temperature_last_hours">
         <item quantity="one">Last %1$d hour</item>
@@ -108,4 +108,67 @@
     <string name="battery_no_bluetooth">No Bluetooth</string>
     <string name="battery_no_bluetooth_note">At Low the watch disconnects from the phone: no notifications and no sync until it is charged.</string>
     <string name="battery_level_chart_spoken">Battery level over time, now %1$s. The band at Low is marked No Bluetooth: there the watch disconnects from the phone.</string>
+    <!-- The Battery page of a watch that light keeps charged: a day picked on the graph, and the averages of the range with their text to share. -->
+    <string name="battery_day_hint">Tap or slide on the graph to see a day</string>
+    <string name="battery_day_used">%1$s used</string>
+    <string name="battery_day_used_over">%1$s used, measured over %2$s</string>
+    <string name="battery_day_charged">Charged that day</string>
+    <string name="battery_day_not_measured">Use not known: after a charge, or too few readings</string>
+    <string name="battery_day_little">Use not known: no full step down</string>
+    <string name="battery_day_average">Average of %1$s to %2$s</string>
+    <string name="battery_hr_not_always">Not always on</string>
+    <string name="battery_hr_part">On for part of the day</string>
+    <string name="battery_hr_estimated">The heart rate sensor setting of this day is worked out from its readings.</string>
+    <string name="battery_light_for">On for %1$s</string>
+    <string name="battery_workouts_value" translatable="false">%1$d · %2$s</string>
+    <string name="battery_buzzes">Buzzes sent to the watch</string>
+    <string name="battery_connected">Connected to the phone</string>
+    <string name="battery_heart_legend">Heart rate sensor always on</string>
+    <plurals name="battery_hearts_spoken">
+        <item quantity="one">Heart rate sensor always on for %1$d day of these.</item>
+        <item quantity="other">Heart rate sensor always on for %1$d days of these.</item>
+    </plurals>
+    <string name="battery_rise">The level went up</string>
+    <string name="battery_rise_steps">From %1$s to %2$s</string>
+    <string name="battery_rise_between">Between %1$s and %2$s</string>
+    <plurals name="battery_rises_spoken">
+        <item quantity="one">The level went up on %1$d of these days.</item>
+        <item quantity="other">The level went up on %1$d of these days.</item>
+    </plurals>
+    <string name="battery_summary_use">Average use</string>
+    <string name="battery_summary_with_hr">With heart rate always on</string>
+    <string name="battery_summary_without_hr">With heart rate not always on</string>
+    <string name="battery_summary_per_day">about %1$d per day</string>
+    <plurals name="battery_summary_days">
+        <item quantity="one">%1$d of %2$d day</item>
+        <item quantity="other">%1$d of %2$d days</item>
+    </plurals>
+    <plurals name="battery_summary_up">
+        <item quantity="one">Up from %1$s the day before</item>
+        <item quantity="other">Up from %1$s in the %2$d days before</item>
+    </plurals>
+    <plurals name="battery_summary_down">
+        <item quantity="one">Down from %1$s the day before</item>
+        <item quantity="other">Down from %1$s in the %2$d days before</item>
+    </plurals>
+    <plurals name="battery_summary_same">
+        <item quantity="one">About the same as the day before</item>
+        <item quantity="other">About the same as the %1$d days before</item>
+    </plurals>
+    <plurals name="battery_summary_over">
+        <item quantity="one">Measured over %1$s on %2$d day.</item>
+        <item quantity="other">Measured over %1$s on %2$d days.</item>
+    </plurals>
+    <string name="battery_summary_note">The watch gives its level in big steps, so this is a rough average. Charging and the first step down after it are not counted.</string>
+    <string name="battery_summary_none">No average: too few full steps down were measured.</string>
+    <plurals name="battery_share_measured">
+        <item quantity="one">%1$d day measured</item>
+        <item quantity="other">%1$d days measured</item>
+    </plurals>
+    <string name="battery_share_hr">(heart rate always on: %1$s, otherwise: %2$s)</string>
+    <plurals name="battery_share_buzzes">
+        <item quantity="one">%1$d buzz a day</item>
+        <item quantity="other">%1$d buzzes a day</item>
+    </plurals>
+    <string name="battery_share_workouts">%1$s of workouts</string>
 </resources>

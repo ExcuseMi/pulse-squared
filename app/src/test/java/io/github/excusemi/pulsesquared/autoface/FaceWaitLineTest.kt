@@ -23,6 +23,10 @@ class FaceWaitLineTest {
         )
     }
 
+    @Test fun aFaceTheWatchDidNotTakeIsNoNoChange() {
+        assertEquals("no change in the rules, custom steps not on the watch yet: tried again in 1 min", FaceFacts.notTaken("custom steps", "tried again in 1 min"))
+    }
+
     @Test fun aQueuedWriteIsNotCalledSet() {
         assertEquals(
             "Automatic watch face: time_only not written yet, it waits (queued until the watch allows changes)",

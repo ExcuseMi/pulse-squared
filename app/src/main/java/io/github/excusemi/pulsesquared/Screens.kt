@@ -108,6 +108,8 @@ sealed class Screens(val route: String) {
     data object WatchTime : Screens("WatchTime")
     /** The watch battery over time, from the Device tab's battery and the top bar. */
     data object Battery : Screens("Battery")
+    /** The watch's own temperature over time, from its row on the Watch tab. */
+    data object WatchTemperature : Screens("WatchTemperature")
     /** One measure's history ([io.github.excusemi.pulsesquared.ui.detail.Measure]), opened by a tap on its chart. */
     data object Detail : Screens("Detail/{measure}?day={day}") {
         /** [day]: the day that is open in its list. */

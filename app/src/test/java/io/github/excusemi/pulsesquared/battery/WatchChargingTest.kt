@@ -69,6 +69,7 @@ class WatchChargingTest {
         assertEquals(BatteryView.DRAIN, BatteryView.of(WatchCharging.of("CASIO XYZ-1")))
         assertEquals(BatteryView.DRAIN, BatteryView.of(ChargingInfo("X", Charging.USB, ChargingSource.DEFINITION, true)))
         assertEquals("GMW-B5000: solar, from the model table; light keeps it charged, so the level over time and no drain", BatteryView.why(charging("GMW-B5000")))
+        assertEquals("DW-H5600: solar and cable, from its family profile; light can add charge, so the level over time and no days left", BatteryView.why(charging("DW-H5600")))
         assertEquals("DW-B5600: a cell, from the model table; the drain per day and days left", BatteryView.why(charging("DW-B5600")))
         assertEquals("charging unknown: the drain view, as for a cell", BatteryView.why(null))
     }

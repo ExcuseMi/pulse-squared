@@ -156,7 +156,7 @@ object AutoFaceRunner {
     }
 
     /** Tests: nothing runs any more. */
-    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); loop = null }
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } } }; loop = null; notTaken.clear(); elapsed = android.os.SystemClock::elapsedRealtime }
 
     /** The state in one App log line: at the app's start and once a day. */
     private fun logState(context: Context, why: String) {
@@ -196,28 +196,73 @@ object AutoFaceRunner {
     }
 
     /**
-     * The link ([io.github.excusemi.pulsesquared.watch.PerWatch.link]) each watch had when its Custom face's item was
-     * not written: the pending face waits for another link, no try each minute on this one (in memory: a new process
-     * has a new link).
+     * A face [face] (or its item) the watch did not take: the link ([io.github.excusemi.pulsesquared.watch.PerWatch.link])
+     * its write went out on, the tries on that link so far, and when the next one is due ([elapsed]; [NEVER]: not on
+     * this link by itself).
      */
-    private val itemFailedOn = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private data class NotTaken(val face: Face, val link: Int, val tries: Int, val dueAt: Long)
+
+    /**
+     * The last failed write of each watch: the pending face goes again after [AGAIN_MS] on the same link (it can stay
+     * up for hours), then once each time the watch is free again ([freed]) or on another link. In memory: a new process
+     * has a new link.
+     */
+    private val notTaken = java.util.concurrent.ConcurrentHashMap<String, NotTaken>()
+    internal val AGAIN_MS = listOf(60_000L, 5 * 60_000L, 15 * 60_000L)
+    private const val NEVER = Long.MAX_VALUE
+
+    /** Milliseconds since boot, deep sleep counted. */
+    @Volatile internal var elapsed: () -> Long = android.os.SystemClock::elapsedRealtime
 
     private fun linkNow(watchKey: String): Int =
         io.github.excusemi.pulsesquared.watch.PerWatch.link(io.github.excusemi.pulsesquared.watch.PerWatch.acting() ?: watchKey)
 
-    /** The live watch is still on the link where its item was not written. */
-    private fun waitsForNextLink(): Boolean = SmartAlarmRunner.live.orEmpty().let { itemFailedOn[it] == linkNow(it) }
+    /** The live watch did not take the pending face on this link, and its next try is not due yet. */
+    private fun waitsForNextTry(): Boolean =
+        SmartAlarmRunner.live.orEmpty().let { w -> notTaken[w]?.let { it.link == linkNow(w) && elapsed() < it.dueAt } == true }
 
-    /** A face that waits (the watch was away, or its write failed) is written once the watch is there; its item only on a new link. */
+    /** Why a pending face goes now: again on the link that did not take it, or the watch is back. Asked before its write. */
+    private fun pendingReason(): Int = SmartAlarmRunner.live.orEmpty().let { w ->
+        if (notTaken[w]?.link == linkNow(w)) R.string.autoface_reason_again else R.string.autoface_reason_back
+    }
+
+    /** Keeps that [face] was not taken on [link]: [before] is the failure before it, whose tries go on for the same face and link. */
+    private fun failed(watch: String, face: Face, link: Int, before: NotTaken?) {
+        val tries = if (before != null && before.face == face && before.link == link) before.tries + 1 else 1
+        notTaken[watch] = NotTaken(face, link, tries, AGAIN_MS.getOrNull(tries - 1)?.let { elapsed() + it } ?: NEVER)
+    }
+
+    /** When the pending face of [watch] goes again, in the App log's words. */
+    private fun nextTry(watch: String): String {
+        val f = notTaken[watch]?.takeIf { it.link == linkNow(watch) }
+        val left = f?.let { if (it.dueAt == NEVER) null else (it.dueAt - elapsed()).coerceAtLeast(0L) }
+        return when {
+            watch.isBlank() -> "it waits for the watch"
+            f == null -> "tried again at the next check"
+            left == null -> "tried again when the watch is free again or connects again"
+            else -> "tried again in ${(left + 59_999) / 60_000} min, or when the watch is free again or connects again"
+        }
+    }
+
+    /** The watch no longer asks not to be changed (its busy hold ended): a face it did not take goes now, once. As that watch's work. */
+    suspend fun freed(context: Context) {
+        if (!isOn(context)) return
+        val watch = SmartAlarmRunner.live.orEmpty()
+        lock.withLock { notTaken.computeIfPresent(watch) { _, f -> f.copy(dueAt = 0L) } } ?: return
+        retryPending(context)
+    }
+
+    /** A face that waits (the watch was away, or its write failed) is written once the watch is there and its next try is due. */
     private suspend fun retryPending(context: Context) {
         if (SmartAlarmRunner.live.isNullOrBlank()) return
         lock.withLock {
             val st = store(context)
             val f = st.pending ?: return@withLock
             if (FacePin.holds(FacePin.until.value, System.currentTimeMillis())) return@withLock
-            if (waitsForNextLink()) return@withLock
+            if (waitsForNextTry()) return@withLock
             st.pending = null
-            write(context, f) { it.getString(R.string.autoface_reason_back) }
+            val reason = pendingReason()
+            write(context, f) { it.getString(reason) }
         }
     }
 
@@ -313,10 +358,11 @@ object AutoFaceRunner {
         lock.withLock {
             val st = store(context)
             val f = st.pending ?: return@withLock
-            // Run again on the same link (the watch was measuring): the item waits for the next one.
-            if (waitsForNextLink()) return@withLock
+            // Run again on the same link (the watch was measuring): it waits for its next try.
+            if (waitsForNextTry()) return@withLock
             st.pending = null
-            write(context, f) { it.getString(R.string.autoface_reason_back) }
+            val reason = pendingReason()
+            write(context, f) { it.getString(reason) }
         }
         clock(context)
     }
@@ -357,14 +403,32 @@ object AutoFaceRunner {
         }
     }
 
+    /**
+     * Another face (or item) was picked on the watch itself while one it did not take waits for its next try: the pick
+     * stays, the next change of the rules sets a face again. A face meant while the watch was away still goes. Under [lock].
+     */
+    private fun pickedByHand(context: Context, e: Event) {
+        if (e.fields[io.github.excusemi.pulsesquared.log.EventText.CHANGE]?.value != io.github.excusemi.pulsesquared.log.EventText.Change.WATCH.name) return
+        val watch = e.watch ?: return
+        val st = store(context, watch)
+        val f = st.pending ?: return
+        if (notTaken[watch]?.face != f) return
+        fun other(key: String, wanted: String?) = wanted != null && e.fields[key]?.value.let { it != null && it != wanted }
+        if (!other("watch_face", f.face) && !other("custom_slot", f.item)) return
+        st.pending = null
+        notTaken.remove(watch)
+        AppLog.log(LogSource.App, "Automatic watch face: ${faceName(f)} not tried again, another one was picked on the watch")
+    }
+
     /** The phone events and the watch's setting changes. */
-    private suspend fun seen(context: Context, e: Event) {
+    internal suspend fun seen(context: Context, e: Event) {
         if (e.kind == EventKind.WATCH_SETTING_CHANGED) {
             if (KEYS.none { it in e.fields }) return
             lock.withLock {
                 val st = store(context)
                 val w = st.watch
                 st.watch = WatchFace(e.fields["watch_face"]?.value as? String ?: w.face, e.fields["custom_slot"]?.value as? String ?: w.item)
+                pickedByHand(context, e)
             }
             val mode = e.fields["hr_measurement"]?.value as? String ?: return
             if (isOn(context)) step(context, AutoFaceInput.HrMode(e.createdAt, mode))
@@ -499,9 +563,11 @@ object AutoFaceRunner {
         }
         st.pending = null
         val watchKey = SmartAlarmRunner.live.orEmpty()
+        // The face for the moment, also when the watch shows it already: the one of before a reset is not put back over it.
+        io.github.excusemi.pulsesquared.watchreset.WatchResets.own(io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context), listOfNotNull("watch_face", f.item?.let { "custom_slot" }))
         // The link the writes go out on: one that fails as it ends is tried on the next, even when that is up by then.
         val link = linkNow(watchKey)
-        itemFailedOn.remove(watchKey)
+        val before = notTaken.remove(watchKey)
         val catalog = context.appEntry().catalog()
         val w = st.watch
         var face = w.face
@@ -510,7 +576,12 @@ object AutoFaceRunner {
         if (face != f.face) {
             val r = content(watchKey, ContentSlot.FACE, f.face, reason, log) { SettingsCatalog.find("watch_face")?.let { catalog.writeForApp(it, f.face, actor(context), reason) } }
             if (r is ContentResult.Skipped) { AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, ${r.detail}"); return }
-            if (!r.done) { st.pending = f; AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, tried again when the watch is back"); return }
+            if (!r.done) {
+                st.pending = f
+                failed(watchKey, f, link, before)
+                AppLog.log(LogSource.App, "Automatic watch face: ${f.face} not written, ${nextTry(watchKey)}")
+                return
+            }
             face = f.face
             if (r is ContentResult.Waiting) AppLog.log(LogSource.App, FaceFacts.waitsLine(f.face, null, r.detail) + " ($log)")
             else AppLog.log(LogSource.App, "Automatic watch face set watch_face to ${f.face} ($log)")
@@ -529,8 +600,8 @@ object AutoFaceRunner {
             else {
                 // Pending as the face is; [WatchFace] below keeps the face written and the item still shown, so only the item goes again.
                 st.pending = f
-                itemFailedOn[watchKey] = link
-                AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written, tried again when the watch is back")
+                failed(watchKey, f, link, before)
+                AppLog.log(LogSource.App, "Automatic watch face: item ${f.item} not written, ${nextTry(watchKey)}")
             }
         }
         st.watch = WatchFace(face, item)
@@ -540,9 +611,10 @@ object AutoFaceRunner {
     private fun itemRefusal(watch: String): String? =
         runCatching { LiveContent.writer.directRefusal(BuiltinContent.AUTOFACE, watch, ContentSlot.CUSTOM_ITEM) }.getOrNull()
 
-    /** [FaceFacts.noChange] for the live watch: its face and item changes that still wait in the queue. */
+    /** [FaceFacts.noChange] for the live watch: its face and item changes that still wait, here for a try or in the queue. */
     private fun noChange(context: Context): String = runCatching {
         val key = SmartAlarmRunner.live.orEmpty()
+        store(context).pending?.let { return@runCatching FaceFacts.notTaken(faceName(it), nextTry(key)) }
         val waiting = if (key.isBlank()) emptyMap() else context.appEntry().catalog().queue.of(key)
         FaceFacts.noChange(waiting["watch_face"]?.value, waiting["custom_slot"]?.value,
             key.isNotBlank() && io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared.holds(key))

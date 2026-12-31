@@ -6,6 +6,9 @@ import android.content.Intent
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import io.github.excusemi.pulsesquared.services.BootReceiver
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -95,5 +98,28 @@ class LockedWakeUpTest {
         LockedWakeUp.save(context, BootCopy(Instant.now().minusSeconds(3 * 3600), "w", WakeLevel.WATCH_THEN_PHONE, null))
         assertNull(LockedWakeUp.rearm(context))
         assertTrue(LockedWakeUp.drainLines(context).any { it.contains("passed") })
+    }
+
+    /** Android refuses the alarm clock before the first unlock: the alarm is set inexact, not lost, and the log says so. */
+    @Test fun aRefusedAlarmClockIsSetInexactAfterARestart() {
+        val at = Instant.ofEpochMilli(Instant.now().plusSeconds(3_600).toEpochMilli())
+        val copy = BootCopy(at, "w", WakeLevel.WATCH_THEN_PHONE, null)
+        LockedWakeUp.save(context, copy)
+        val refusing = mockk<AlarmManager>(relaxed = true)
+        every { refusing.setAlarmClock(any(), any()) } throws SecurityException("needs to hold SCHEDULE_EXACT_ALARM")
+        assertEquals(copy, LockedWakeUp.rearm(context, manager = refusing))
+        verify { refusing.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), any()) }
+        assertTrue(LockedWakeUp.drainLines(context).any { "inexact" in it })
+    }
+
+    /** The alarm that was asking "Are you awake?" at the restart rings all the same. */
+    @Test fun anAskingAlarmIsSetInexactToo() {
+        val asked = Instant.ofEpochMilli(Instant.now().minusSeconds(60).toEpochMilli())
+        LockedWakeUp.saveAsking(context, WakeState.Asking(asked, asked, true), null)
+        val refusing = mockk<AlarmManager>(relaxed = true)
+        every { refusing.setAlarmClock(any(), any()) } throws SecurityException("needs to hold SCHEDULE_EXACT_ALARM")
+        LockedWakeUp.rearm(context, manager = refusing)
+        verify { refusing.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, (asked + WakeUpMachine.ANSWER).toEpochMilli(), any()) }
+        LockedWakeUp.saveAsking(context, null, null)
     }
 }

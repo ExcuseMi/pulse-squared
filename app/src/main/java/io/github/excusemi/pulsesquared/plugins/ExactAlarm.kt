@@ -100,7 +100,13 @@ class ExactAlarm(private val port: Port, private val memory: Memory? = null) {
     class Android(private val context: Context) : Port {
         private val manager get() = context.getSystemService(AlarmManager::class.java)
         override fun canSchedule() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
-        override fun set(at: Long) = manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
+        override fun set(at: Long) = try {
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
+        } catch (e: SecurityException) {
+            // Allowed a moment ago ([canSchedule]), refused now: late rather than a crash.
+            Timber.w(e, "Plugin alarm: exact alarm refused, set inexact")
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
+        }
         override fun cancel() = manager.cancel(pending(context))
     }
 

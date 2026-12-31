@@ -248,6 +248,11 @@ class GShockRepository @Inject constructor(
      * one, and the official app sends them too.
      */
     suspend fun sendNotificationNow(notification: AppNotification): NotificationSender.Outcome {
+        val watch = link()?.key
+        return sendNow(notification).also { buzzed(it, notification, watch) }
+    }
+
+    private suspend fun sendNow(notification: AppNotification): NotificationSender.Outcome {
         val watch = driverWith(Keys.NOTIFICATION) ?: return on().sendAppNotificationAndWait(notification)
         return outcomeOf(watch.set(Keys.NOTIFICATION, notification)) ?: on().sendAppNotificationAndWait(notification)
     }
@@ -255,8 +260,21 @@ class GShockRepository @Inject constructor(
     /** The delete frame for the notification sent with [id]. */
     suspend fun deleteNotificationNow(id: Int): NotificationSender.Outcome = on().deleteAppNotification(id)
 
-    /** The notification sent again under its own id: its delete frame and then it, as one unit on the link. */
-    suspend fun replaceNotificationNow(notification: AppNotification): NotificationSender.Outcome = on().replaceAppNotification(notification)
+    /** Several notifications in one go, nothing of another sender between them ([org.avmedia.gshockapi.WatchApi.notificationTurn]). */
+    suspend fun notificationTurn(block: suspend (org.avmedia.gshockapi.NotificationTurn) -> Unit) {
+        val watch = link()?.key
+        on().notificationTurn { turn ->
+            block(object : org.avmedia.gshockapi.NotificationTurn by turn {
+                override suspend fun put(notification: AppNotification, deleteFirst: Boolean): NotificationSender.Outcome =
+                    turn.put(notification, deleteFirst).also { buzzed(it, notification, watch) }
+            })
+        }
+    }
+
+    /** One that alerts and reached the watch is one buzz, for its Battery page (a count, nothing of the text). */
+    private fun buzzed(out: NotificationSender.Outcome, n: AppNotification, watch: String?) {
+        if (out == NotificationSender.Outcome.SENT && n.alert) io.github.excusemi.pulsesquared.battery.WatchUse.buzzed(watch)
+    }
 
     /**
      * At the app's start, before any watch connects: the library per link (every watch, one at a time too, on a link

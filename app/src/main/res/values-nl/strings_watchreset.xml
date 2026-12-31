@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The card on Today and the Watch tab when a watch came back with factory settings. -->
+    <string name="watch_reset_title">Je horloge lijkt teruggezet op de fabrieksinstellingen. Je eigen instellingen terugzetten?</string>
+    <string name="watch_reset_line">Veel instellingen kregen tegelijk de fabriekswaarde. De app heeft je oude waarden bewaard en verandert niets tot je kiest.</string>
+    <string name="watch_reset_row">%1$s (nu %2$s)</string>
+    <string name="watch_reset_all">Toon alle %1$d</string>
+    <string name="watch_reset_fewer">Minder tonen</string>
+    <string name="watch_reset_more_later">Instellingen die de app sindsdien niet gelezen heeft, worden eerst nagekeken en ook teruggezet.</string>
+    <string name="watch_reset_put_back">Terugzetten</string>
+    <string name="watch_reset_keep">Horloge laten zoals het is</string>
+    <string name="watch_reset_keep_title">Horloge laten zoals het is?</string>
+    <string name="watch_reset_keep_body">De app wist je oude waarden en gebruikt de waarden die nu op het horloge staan.</string>
+    <string name="watch_reset_keep_do">Zo laten</string>
+    <string name="watch_reset_busy_title">Je instellingen worden teruggezet</string>
+    <string name="watch_reset_wait_title">Een paar instellingen moeten nog terug</string>
+    <string name="watch_reset_wait_link">Terug bij de volgende verbinding met het horloge: %1$s</string>
+    <string name="watch_reset_wait_night">Terug in de ochtend, zodat de slaap van deze nacht niet verloren gaat: %1$s</string>
+    <string name="watch_reset_failed">Niet teruggezet: %1$s. %2$s.</string>
+    <string name="watch_reset_again">Opnieuw proberen</string>
+    <string name="watch_reset_alerts">Meldingen per gebeurtenis</string>
+    <string name="watch_reset_alerts_old">Zoals jij koos</string>
+    <string name="watch_reset_alerts_now">Elke gebeurtenis</string>
+    <string name="watch_reset_done_title">Je instellingen staan er weer op</string>
+    <string name="watch_reset_done_line">Niet teruggezet: wereldsteden, de functielijst van het horloge, de volgorde van je trainingen, trainingsschermen, timernamen en de getijdenhaven. Kijk die zelf na.</string>
+    <string name="watch_reset_done_check">Kijk ook na: %1$s. Dit veranderde kort voor de reset, dus de app weet niet welke waarde van jou was.</string>
+    <string name="watch_reset_done_close">Sluiten</string>
+</resources>

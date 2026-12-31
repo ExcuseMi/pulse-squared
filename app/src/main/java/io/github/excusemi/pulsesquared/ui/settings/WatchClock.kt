@@ -31,6 +31,12 @@ object WatchClock {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
 
+    /**
+     * Whether [watch] was reset and the person has not answered yet (or the old value still waits): nothing is written.
+     * Put back brings the old value, else the next connection follows the phone again.
+     */
+    internal fun waitsForReset(watch: String): Boolean = io.github.excusemi.pulsesquared.watchreset.WatchResets.pending(watch, KEY)
+
     /** Follows the phone's choice now, in the background. */
     fun follow(context: Context) {
         val app = context.applicationContext
@@ -50,6 +56,10 @@ object WatchClock {
         val held = catalog.read(listOf(setting))[KEY] as? String ?: return
         val value = valueOf(hour24)
         if (held == value) return
+        if (waitsForReset(io.github.excusemi.pulsesquared.watch.PerWatch.shownOrActingKey(context))) {
+            AppLog.log(LogSource.App, "Clock: the watch was reset, its 12 or 24 hours wait for your answer about the reset")
+            return
+        }
         val out = catalog.writeForApp(setting, value, Actor.app("Clock"), REASON)
         // Refused inside the night window: the night guard said it once; a later follow writes it.
         if (out is WriteOutcome.Failed && io.github.excusemi.pulsesquared.utils.NightGuard.parse(out.reason) != null) return

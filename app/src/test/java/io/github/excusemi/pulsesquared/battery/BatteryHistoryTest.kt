@@ -158,20 +158,6 @@ class BatteryHistoryTest {
         assertEquals(15, LowBatteryAlert.lineOf(steps = false, watchLow = null))
     }
 
-    @Test fun lightIsNamedOnlyWhereItKeptTheLevel() {
-        fun kept(vararg rs: BatteryReading) = SolarBattery.keptByLight(rs.toList(), now)
-        assertTrue("the same all week", kept(r(8.0, 67), r(4.0, 67), r(0.1, 67)))
-        assertTrue("a step down and back up", kept(r(8.0, 67), r(4.0, 50), r(2.0, 67), r(0.1, 67)))
-        assertFalse("High", kept(r(8.0, 100), r(0.1, 100)))
-        assertFalse("High this week, by the cable", kept(r(8.0, 67), r(5.0, 100), r(3.0, 67), r(1.0, 83)))
-        assertFalse("two steps at once", kept(r(8.0, 50), r(1.0, 83), r(0.1, 83)))
-        assertFalse("two steps within a day", kept(r(8.0, 50), r(1.0, 50), r(0.9, 67), r(0.8, 83)))
-        assertFalse("going down", kept(r(8.0, 67), r(4.0, 83), r(1.0, 67)))
-        assertFalse("lower than a week ago", kept(r(8.0, 83), r(4.0, 50), r(1.0, 67)))
-        assertFalse("too few days", kept(r(3.0, 67), r(0.1, 67)))
-        assertFalse(kept())
-    }
-
     @Test fun theChartsTonesAreTheGlyphs() {
         assertEquals(listOf(2.5f to BatteryTone.CRITICAL, 3.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = true))
         assertEquals(listOf(15.5f to BatteryTone.CRITICAL, 30.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = false))

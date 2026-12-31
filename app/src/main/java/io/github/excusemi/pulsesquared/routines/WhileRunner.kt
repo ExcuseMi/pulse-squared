@@ -164,8 +164,8 @@ object WhileRunner {
         tick(c)
     }
 
-    /** Tests: nothing runs any more. */
-    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); facts = null; timer = null; said.clear() }
+    /** Tests: nothing runs any more, a step under way has ended. */
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } } }; facts = null; timer = null; said.clear() }
 
     /**
      * One check of every connected watch's routines, started after this call. Safe to call often: those who ask while a
@@ -274,7 +274,13 @@ object WhileRunner {
         }
         if (d.left.isNotEmpty() && d.writes.isEmpty() && d.caseChanged && pick.otherwise)
             AppLog.log(LogSource.App, "$label: otherwise left as it is (${d.left.joinToString { SettingValue.logName(it) }}), no case holds, nothing written")
-        if (d.held.isNotEmpty()) once("$watch/${r.id}/hand", "${d.key}:${d.held}", "$label: ${d.held.joinToString { SettingValue.logName(it) }} changed by hand, kept until the case changes")
+        // The case that holds now wants these, whether they are written or the watch has them already: the old value of
+        // before a reset of the watch was another case's, so it is not put back.
+        d.target.filter { (k, v) -> (d.caseChanged || !last.written[k].equals(v, ignoreCase = true)) && !HandKeep.kept(c, watch, k) }.keys
+            .takeIf { it.isNotEmpty() }?.let { io.github.excusemi.pulsesquared.watchreset.WatchResets.own(watch, it) }
+        val (byReset, byHand) = d.held.partition { io.github.excusemi.pulsesquared.watchreset.WatchResets.pending(watch, it) }
+        if (byHand.isNotEmpty()) once("$watch/${r.id}/hand", "${d.key}:$byHand", "$label: ${byHand.joinToString { SettingValue.logName(it) }} changed by hand, kept until the case changes")
+        if (byReset.isNotEmpty()) once("$watch/${r.id}/reset", "${d.key}:$byReset", "$label: ${byReset.joinToString { SettingValue.logName(it) }} reset on the watch, waits for your answer about the reset or the next case")
         // Not set now: failed, refused for now (the pin, the slot's owner) or waiting for the watch (also a sleep-hours
         // setting held until the night is read). None counts as set, so the next check tries again; each is said once per case.
         val failed = LinkedHashSet<String>()

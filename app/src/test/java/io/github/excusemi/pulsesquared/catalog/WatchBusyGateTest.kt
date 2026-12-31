@@ -175,6 +175,9 @@ class WatchBusyGateTest {
         WatchBusyGateRuntime.onRead(gate, read("setting", frame(0x04), code = 0x28, watch = "BB:02"), key)
         assertTrue("an 0x28 setting read", gate.holds(b))
         assertFalse(gate.holds(a))
+        // Bit 0x01 (the time was changed on the watch) holds nothing.
+        WatchBusyGateRuntime.onRead(gate, read("answer", frame(0x01), code = 0x28), key)
+        assertFalse(gate.holds(a))
     }
 
     // The queue: held writes wait as waiting changes and go out on release.

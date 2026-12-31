@@ -292,6 +292,62 @@ class HomeWidgetTest {
         org.junit.Assert.assertSame("nothing it shows changed", before, shadowOf(manager).getViewFor(two))
     }
 
+    /** What a test build stored behind the values goes with the next choice, and the standard one is stored as none again. */
+    @Test fun whatATestBuildAddedIsGoneAfterAChoice() {
+        LocalDataStorage.put(app, HomeWidgetValues.PREFIX + 7, HomeWidgetValues.text(other) + ";window")
+        assertEquals(other, HomeWidgetValues.spots(app, 7))
+        val next = listOf(WidgetValue.HRV, null, null, null)
+        HomeWidgetValues.set(app, 7, next)
+        assertEquals(HomeWidgetValues.text(next), stored(7))
+        HomeWidgetValues.set(app, 7, HomeWidgetValues.DEFAULT)
+        assertNull(stored(7))
+    }
+
+    private fun tapped(v: android.view.View): android.content.Intent { v.performClick(); return shadowOf(app as android.app.Application).nextStartedActivity }
+    private fun cells(id: Int) = ArrayList<android.view.View>().also { out ->
+        fun walk(v: android.view.View) { if (v.id == R.id.widget_cell) out += v else if (v is android.view.ViewGroup) (0 until v.childCount).forEach { walk(v.getChildAt(it)) } }
+        walk(shadowOf(manager).getViewFor(id))
+    }
+    private fun around(id: Int) = shadowOf(manager).getViewFor(id).findViewById<android.view.View>(R.id.widget_root)
+
+    /** Every value opens its small window, of the widget's watch; around them Today. Each has an intent of its own, which nothing can change. */
+    @Test fun eachValueOpensItsWindow() {
+        pair(a, b)
+        choose(b)
+        val id = place()
+        for (value in WidgetValue.entries) {
+            show(id, value, null, null, null)
+            draw(force = true)
+            val intent = tapped(cells(id).single())
+            assertEquals(ComponentName(app, WidgetWindowActivity::class.java), intent.component)
+            assertTrue("$value", intent.filterEquals(WidgetWindowActivity.intent(app, value, WatchIds.of(b))))
+            assertTrue("the rest of it", tapped(around(id)).filterEquals(TodayOpen.intent(app, TodayOpen.Page.TODAY, WatchIds.of(b))))
+        }
+        val all = WidgetValue.entries.flatMap { v -> listOf(null, "gshock-a", "gshock-b").map { WidgetWindowActivity.pending(app, v, it) } }
+        assertEquals("one each", all.size, all.toSet().size)
+        assertTrue(all.all { shadowOf(it).flags and android.app.PendingIntent.FLAG_IMMUTABLE != 0 })
+    }
+
+    /**
+     * One on the home screen from before the update has the picture and the taps of the old version: Android asks for a new
+     * one after an update ([HomeWidgetProvider.onUpdate]), and it is drawn although nothing it shows changed.
+     */
+    @Test fun oneAlreadyPlacedGetsTheNewTapAfterAnUpdate() {
+        store(a, 6420, 452)
+        val id = place()
+        LocalDataStorage.put(app, HomeWidgetValues.PREFIX + id, "steps,nothing,nothing,nothing")
+        draw(force = true)
+        manager.updateAppWidget(id, android.widget.RemoteViews(app.packageName, R.layout.widget_start))
+        assertTrue("the old picture", cells(id).isEmpty())
+        val end = java.util.concurrent.CountDownLatch(1)
+        HomeWidget.answer(app, force = true) { end.countDown() }
+        assertTrue(end.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(ComponentName(app, WidgetWindowActivity::class.java), tapped(cells(id).single()).component)
+        val update = java.io.File("src/main/java/io/github/excusemi/pulsesquared/widget/HomeWidget.kt").readText().substringAfter("override fun onUpdate(").substringBefore("override fun")
+        assertTrue("Android's question is answered so", "answer(context, force = true)" in update)
+    }
+
     @Test fun aRemovedWidgetTakesItsChoiceAlong() {
         HomeWidgetValues.set(app, 7, other)
         HomeWidgetValues.set(app, 8, other)
@@ -340,23 +396,13 @@ class HomeWidgetTest {
         assertTrue(HomeWidget.all(app).all { it.width > 0 && it.height > 0 })
     }
 
-    /** A value opens its page, the widget around it Today; each page and watch has an intent of its own, which nothing can change. */
-    @Test fun eachValueOpensItsPage() {
+    /** What a screen reader says of each value, and the page behind each one's window, as a tap on Today's cards. */
+    @Test fun whatEachValueSaysAndWhereItLeads() {
         store(a, 6420, 452)
         val id = place()
         show(id, WidgetValue.STEPS, WidgetValue.STRAIN, WidgetValue.HRV, null)
         draw()
-        val root = shadowOf(manager).getViewFor(id)
-        fun tapped(v: android.view.View): String? {
-            v.performClick()
-            return shadowOf(app as android.app.Application).nextStartedActivity?.getStringExtra(TodayOpen.EXTRA)
-        }
-        val cells = ArrayList<android.view.View>()
-        fun walk(v: android.view.View) { if (v.id == R.id.widget_cell) cells += v else if (v is android.view.ViewGroup) (0 until v.childCount).forEach { walk(v.getChildAt(it)) } }
-        walk(root)
-        assertEquals(listOf("STEPS", "CARDIO", "SLEEP"), cells.map(::tapped))
-        assertEquals("TODAY", tapped(root.findViewById(R.id.widget_root)))
-        assertEquals(listOf("Steps: 6,420", "Strain: no value", "Heart rate variability: no value"), cells.map { it.contentDescription.toString() })
+        assertEquals(listOf("Steps: 6,420", "Strain: no value", "Heart rate variability: no value"), cells(id).map { it.contentDescription.toString() })
         val all = TodayOpen.Page.entries.flatMap { p -> listOf(null, "gshock-a", "gshock-b").map { TodayOpen.pending(app, p, it) } }
         assertEquals("one each", all.size, all.toSet().size)
         assertTrue(all.all { shadowOf(it).flags and android.app.PendingIntent.FLAG_IMMUTABLE != 0 })
@@ -406,11 +452,13 @@ class HomeWidgetTest {
         store(a, 6420, 452)
         place()
         show(place(HomeWidgetSquareProvider::class.java), WidgetValue.STEPS, WidgetValue.STRAIN, null, null)
-        val asked = mutableListOf<TodayOpen.Page>()
-        val real = HomeWidget.target
-        HomeWidget.target = { c, page, watch -> asked += page; real(c, page, watch) }
-        try { draw(force = true) } finally { HomeWidget.target = real }
-        assertEquals(TodayOpen.Page.entries.toSet(), asked.toSet())
+        val asked = mutableListOf<WidgetValue?>()
+        val window = HomeWidget.window
+        val today = HomeWidget.today
+        HomeWidget.window = { c, value, watch -> asked += value; window(c, value, watch) }
+        HomeWidget.today = { c, watch -> asked += null; today(c, watch) }
+        try { draw(force = true) } finally { HomeWidget.window = window; HomeWidget.today = today }
+        assertEquals(HomeWidgetValues.DEFAULT.toSet() + WidgetValue.STRAIN + null, asked.toSet())
         assertEquals("once each", asked.distinct(), asked)
     }
 

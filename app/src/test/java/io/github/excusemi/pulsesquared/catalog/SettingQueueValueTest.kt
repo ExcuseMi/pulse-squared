@@ -55,7 +55,7 @@ class SettingQueueValueTest {
         q.send()
         assertEquals(listOf(after), written)
         assertEquals(emptyMap<String, Waiting>(), q.of())
-        assertTrue(logs.any { it == "Settings: watch_alarms written after reconnect [$watch]" })
+        assertTrue(logs.any { it == "Settings: watch_alarms written after waiting [$watch]" })
     }
 
     @Test fun aLinkFailureKeepsItARefusalDropsIt() = runTest {

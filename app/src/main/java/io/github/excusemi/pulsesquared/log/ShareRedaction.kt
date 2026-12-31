@@ -43,6 +43,9 @@ object UploadRedaction {
         // Watch frames with a place or the body profile: the home location (24), the cities (1E, 1F), the profile (45).
         // The code and its first byte stay, the rest goes.
         Regex("""((?:rx|tx|answer:|received:|written:?|bulk)\s+(?:24|1E|1F|45) $HEX)((?: $HEX)+)""") to { m -> "${m.groupValues[1]} [personal]" },
+        // The other packet of the body profile (4F): the usual bedtime and wake-up stay, the training background before
+        // them and the highest and resting heart rate and VO2max after them go.
+        Regex("""((?:rx|tx|answer:|received:|written:?|bulk)\s+4F) $HEX((?: $HEX){4})(?: $HEX)+""") to { m -> "${m.groupValues[1]} **${m.groupValues[2]} [personal]" },
         // Which apps sent a phone notification.
         Regex("""(Phone notification from ).+?(: (?:to |sent|skipped|not delivered))""") to { m -> "${m.groupValues[1]}[app]${m.groupValues[2]}" },
         Regex("""(Notification from ).+?( sent to the watch| skipped)""") to { m -> "${m.groupValues[1]}[app]${m.groupValues[2]}" },

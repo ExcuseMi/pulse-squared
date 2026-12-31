@@ -2,7 +2,6 @@ package io.github.excusemi.pulsesquared.routine.live
 
 import android.content.Context
 import io.github.excusemi.pulsesquared.di.appEntry
-import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.notifications.BuzzPattern
 import io.github.excusemi.pulsesquared.notifications.Glance
@@ -87,8 +86,18 @@ object AppSteps {
                 continue
             }
             val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, title, text), Glance.Kind.ROUTINE, app).copy(key = key)
-            val out = WatchNotifications.forWatch(address)?.send(n, AppStores.buzzPatterns(c).get(asked), what = "routine", until = until)
-                ?: NotificationSender.Outcome.WRITE_FAILED
+            // A silent update is the same entry, as with a forwarded notification ([forward]).
+            val recorded = !(ctx.update && ctx.trigger.key == B.NOTIFICATION)
+            val waits = io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.notificationsWait == true || WatchNotifications.forWatch(address)?.putBackAhead() == true
+            val out = handoff.send(record, state, waits, recorded, linkUp = { linkUp(c, address) }, keptId = { WatchNotifications.forWatch(address)?.let { kept(it, key) } ?: 0 }) {
+                WatchNotifications.forWatch(address)?.send(n, AppStores.buzzPatterns(c).get(asked), what = "routine", until = until)
+                    ?: NotificationSender.Outcome.WRITE_FAILED
+            }
+            if (out == null) {
+                codes += "queued_for_link"
+                if (asked != BuzzPattern.LIST) alerted = true
+                continue
+            }
             val sent = out == NotificationSender.Outcome.SENT
             val outcome = when {
                 sent -> WatchMessageRecord.SENT
@@ -96,14 +105,18 @@ object AppSteps {
                 else -> WatchMessageRecord.FAILED
             }
             val watchId = WatchNotifications.forWatch(address)?.let { kept(it, key) } ?: 0
-            // A silent update is the same entry, as with a forwarded notification ([forward]).
-            if (!(ctx.update && ctx.trigger.key == B.NOTIFICATION)) state.addMessage(record.copy(outcome = outcome, id = watchId))
+            if (recorded) state.addMessage(record.copy(outcome = outcome, id = watchId))
             if (sent) { id = watchId; if (asked != BuzzPattern.LIST) alerted = true }
             codes += outcome
         }
         val ok = codes.any { it == WatchMessageRecord.SENT || it == "queued_for_link" || it == WatchMessageRecord.PAUSED }
         return StepOutcome(ok, codes.distinct().joinToString("+"), id, alerted)
     }
+
+    /** The messages on their way: none holds the engine while it waits for its watch. */
+    private val handoff = MessageHandoff(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
+
+    private fun linkUp(c: Context, address: String): Boolean = runCatching { c.appEntry().repository().isConnectedTo(address) }.getOrDefault(true)
 
     private fun kept(w: WatchNotifications, key: String): Int? = runCatching { w.keptId(key) }.getOrNull()
 
@@ -144,12 +157,8 @@ object AppSteps {
         var first = true
         for (m in queued) {
             val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, m.title, m.text), Glance.Kind.ROUTINE, app).copy(key = m.key)
-            val out = w.send(n, AppStores.buzzPatterns(c).get(if (first) BuzzPattern.NORMAL else BuzzPattern.LIST), what = "routine", until = m.until)
-            val linkUp = out == NotificationSender.Outcome.SENT || runCatching { c.appEntry().repository().isConnectedTo(address) }.getOrDefault(true)
-            val r = queuedOutcome(out, linkUp)
-            AppLog.log(LogSource.App, "Routine ${m.routine} ${m.run}: message of step ${m.step} ${r.said}")
-            if (r.outcome == WatchMessageRecord.QUEUED) continue
-            state.setOutcome(m.key, watch, r.outcome, kept(w, m.key) ?: 0)
+            val pattern = AppStores.buzzPatterns(c).get(if (first) BuzzPattern.NORMAL else BuzzPattern.LIST)
+            val out = handoff.sendQueued(m, state, linkUp = { linkUp(c, address) }, keptId = { kept(w, m.key) ?: 0 }) { w.send(n, pattern, what = "routine", until = m.until) }
             if (out == NotificationSender.Outcome.SENT) first = false
         }
     }
@@ -159,7 +168,7 @@ object AppSteps {
         val hub = runCatching { c.appEntry().pluginHub() }.getOrNull() ?: return
         for ((_, address) in hub.connectedWatches()) {
             val w = WatchNotifications.forWatch(address) ?: continue
-            w.keys().filter { it.startsWith("rt:${o.id}:") }.forEach { w.removed(it) }
+            (w.keys() + w.waiting()).distinct().filter { it.startsWith("rt:${o.id}:") }.forEach { w.removed(it) }
         }
         LiveRoutines.engine?.state?.let { s ->
             s.messages(null, 500).filter { it.key.startsWith("rt:${o.id}:") && it.outcome == WatchMessageRecord.QUEUED }

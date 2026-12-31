@@ -170,9 +170,11 @@ class WakeUpControllerTest {
             var allowed = true
             var set: Pair<Instant, Instant?>? = null
             var exact = true
+            /** Android refuses at the call what it allowed a moment before. */
+            var refused = false
             var cancelled = 0
             override fun canSchedule() = allowed
-            override fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean) { set = alarm to window; this.exact = exact }
+            override fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean): Boolean { set = alarm to window; this.exact = exact; return exact && !refused }
             override fun cancel() { cancelled++; set = null }
         }
         val clock = Clock()
@@ -193,6 +195,10 @@ class WakeUpControllerTest {
         assertTrue(replan(boot) is WakeUpScheduler.Result.NotAllowed)
         assertEquals(alarm, clock.set?.first)
         assertFalse(clock.exact)
+        // Allowed, but refused when it was set: told the same way.
+        clock.allowed = true
+        clock.refused = true
+        assertTrue(replan(boot) is WakeUpScheduler.Result.NotAllowed)
         assertTrue(replan(boot, emptyList()) is WakeUpScheduler.Result.Off)
     }
 }

@@ -31,6 +31,7 @@
     <string name="autoface_reason_home_in">at home</string>
     <string name="autoface_reason_home_out">left home</string>
     <string name="autoface_reason_back">the watch is back</string>
+    <string name="autoface_reason_again">tried again</string>
     <string name="autoface_reason_pin_ended">no longer pinned</string>
     <string name="autoface_hold">Keep this face</string>
     <string name="autoface_hold_sub">Your routine waits while it is kept</string>

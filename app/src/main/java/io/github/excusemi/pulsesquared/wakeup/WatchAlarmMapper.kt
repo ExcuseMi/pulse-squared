@@ -135,8 +135,9 @@ object WatchAlarmMapper {
     /** One difference of a check: [what] ("smart alarm", "alarm 4") on the watch and in the plan. */
     fun difference(what: String, watch: String, plan: String): String = "$what: watch $watch, plan $plan"
 
-    /** The check's App line after "Wake-up alarms of <watch>: ": as planned, or what differed and whether the write went through (checked, read back). */
-    fun checkLine(differences: List<String>, written: Boolean): String = when {
+    /** The check's App line after "Wake-up alarms of <watch>: ": as planned, or what differed and whether the write went through (checked, read back). [kept]: an edit on the watch holds against the plan. */
+    fun checkLine(differences: List<String>, written: Boolean, kept: Boolean = false): String = when {
+        differences.isEmpty() && written && kept -> "checked: not as planned, the change made on the watch is kept"
         differences.isEmpty() && written -> "checked, as planned"
         differences.isEmpty() -> "not checked in full (the watch did not answer), tried again"
         written -> "differed: ${differences.joinToString("; ")}; written and read back"
@@ -203,6 +204,22 @@ object WatchAlarmMapper {
         }
         return false
     }
+
+    /** The smart alarm of a watch with factory settings, and each of its alarms. */
+    val FACTORY_SMART = SmartValue(false, 7 * 60, 60)
+    val FACTORY_SLOT = SlotValue(false, 12 * 60)
+
+    /**
+     * Whether the watch's alarm went to its [factory] value from another one the app [known] on: the watch was reset.
+     * Turned off by hand it keeps its time, so that is told apart; one that already had the factory time is [unsure]. One
+     * the app itself turned off says nothing: only that it is off is written, its time stays. Pure.
+     */
+    fun toFactory(held: SmartValue, known: SmartValue?): Boolean =
+        held == FACTORY_SMART && known?.on == true && (known.minutes != held.minutes || known.window != held.window)
+    fun toFactory(held: SlotValue, known: SlotValue?): Boolean = held == FACTORY_SLOT && known?.on == true && known.minutes != held.minutes
+
+    /** Whether the smart alarm, planned at exactly the factory time and window, is off by hand or by a reset: the backup read after it tells. Pure. */
+    fun unsure(held: SmartValue, known: SmartValue?): Boolean = held == FACTORY_SMART && known?.on == true && !toFactory(held, known)
 
     private fun <T> holds(w: T?, h: Held<T>, same: (T, T) -> Boolean, on: (T) -> Boolean): Boolean = when {
         w == null -> h.known?.let { !on(it) } ?: true

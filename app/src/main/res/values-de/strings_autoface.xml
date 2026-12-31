@@ -31,6 +31,7 @@
  <string name="autoface_reason_home_in">zu Hause</string>
  <string name="autoface_reason_home_out">Zuhause verlassen</string>
  <string name="autoface_reason_back">Uhr wieder verbunden</string>
+ <string name="autoface_reason_again">erneut versucht</string>
  <string name="autoface_reason_pin_ended">Fixierung aufgehoben</string>
  <string name="autoface_hold">Dieses Zifferblatt beibehalten</string>
  <string name="autoface_hold_sub">Deine Routine wartet, solange es beibehalten wird.</string>

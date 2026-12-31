@@ -41,7 +41,7 @@ class FaceArrivalTest {
         assertEquals(1, d.pick?.index)
         assertFalse(st.driving)
         // The log numbers it as the routine's page does.
-        assertEquals("case 2 (custom heart_rate) holds: in $pool (case 1 (time_only) not: not driving)",
+        assertEquals("case 2 (custom heart_rate) holds: in area $pool (case 1 (time_only) not: not driving)",
             ValueRulesEval.logText(d.pick!!, AutoFaceRunner::faceName, rules).replace("rule ", "case "))
     }
 

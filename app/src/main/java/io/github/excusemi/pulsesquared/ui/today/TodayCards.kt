@@ -197,6 +197,12 @@ internal fun ageMinutesText(ageMs: Long): String {
     return if (min < 1) stringResource(R.string.today_hr_age_under_min) else stringResource(R.string.today_hr_age_min, min.toInt())
 }
 
+/** The time of day of a heart rate ("at 14:32"), as the home screen widget has it. */
+@Composable
+private fun heartTimeText(atMs: Long): String = Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()).let {
+    stringResource(R.string.widget_heart_at, io.github.excusemi.pulsesquared.i18n.ClockText.time(it.hour, it.minute, hour24(), LocalConfiguration.current.locales[0]))
+}
+
 @Composable
 internal fun HeartCard(
     ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, historyLine: Boolean = true, gap: HrGap? = null, gapBy: SettingChangedBy? = null,
@@ -214,6 +220,8 @@ internal fun HeartCard(
     oxygen: Boolean = true,
     /** [today] is an earlier day: its resting heart rate in place of the one now, and no line of now in its chart. */
     past: Boolean = false,
+    /** The heart rate with its time of day in place of its age. */
+    clockTime: Boolean = false,
 ) {
     val c = Sw.colors.heart
     var range by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initial) }
@@ -222,7 +230,7 @@ internal fun HeartCard(
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth()) {
             HeartRange.entries.forEach { r -> io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(if (past && r == HeartRange.TODAY) R.string.today_this_day else r.label), { range = r }, selected = r == range) }
         }
-        if (range == HeartRange.TODAY) HeartToday(ui, hints, onOpenSetting, historyLine, gap, gapBy, nowMs, today, now, past)
+        if (range == HeartRange.TODAY) HeartToday(ui, hints, onOpenSetting, historyLine, gap, gapBy, nowMs, today, now, past, clockTime)
         else HeartPeriod(ui, range.period!!, today)
         // The watch's cardio load of the last days, as one row of this card.
         if (cardio) CardioLoadRow(io.github.excusemi.pulsesquared.ui.stats.cardioDays(ui.days, today, past), today)
@@ -283,7 +291,7 @@ private fun HeartPeriod(ui: TodayUi, period: io.github.excusemi.pulsesquared.ui.
 
 @Composable
 private fun HeartToday(ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (String) -> Unit, historyLine: Boolean, gap: HrGap?, gapBy: SettingChangedBy?,
-    nowMs: Long, today: LocalDate, now: LocalDateTime, past: Boolean) {
+    nowMs: Long, today: LocalDate, now: LocalDateTime, past: Boolean, clockTime: Boolean) {
         // Last night's, as the Sleep page's recovery card has it.
         val hrv = ui.lastNight?.takeIf { TodayModel.lastNightState(it, today, now) == LastNightState.READ }
             ?.let { io.github.excusemi.pulsesquared.ui.sleep.RecoveryModel.of(it)?.hrv }
@@ -296,7 +304,7 @@ private fun HeartToday(ui: TodayUi, hints: (String) -> Hint?, onOpenSetting: (St
                 Metric(ui.hrNow?.toString() ?: "--", "bpm")
                 // The value is the newest 2-minute slot: its age, not "now", when it is known.
                 // No value: no age line ("--" with "now" under it said nothing true).
-                val age = ui.hrNowAtMs?.let { ageMinutesText(nowMs - it) } ?: if (ui.hrNow != null) stringResource(R.string.today_now) else ""
+                val age = ui.hrNowAtMs?.let { if (clockTime) heartTimeText(it) else ageMinutesText(nowMs - it) } ?: if (ui.hrNow != null) stringResource(R.string.today_now) else ""
                 if (age.isNotEmpty()) Text(age, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("today-hr-age"))
             }
         }, listOfNotNull((stringResource(R.string.today_rest) to ui.hrRest).takeIf { !past }, stringResource(R.string.today_low) to ui.hrMin,

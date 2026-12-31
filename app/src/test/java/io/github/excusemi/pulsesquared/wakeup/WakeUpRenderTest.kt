@@ -223,4 +223,67 @@ class WakeUpRenderTest {
         assertNotNull(manager.getNotification(id).fullScreenIntent)
         assertEquals(WakeUpNotifications.ID_ATTENTION, id)
     }
+
+    /**
+     * Without Alarms & reminders the service is not in the foreground: its timer ends the wake-up while the alarm's own
+     * start is still on its way. It stops for the start it handled only, else Android ends the app; the late one is handled.
+     */
+    @Test fun theServiceDoesNotStopBesideAStartOnItsWay() {
+        kept = Wake(WakeState.Early(now + Duration.ofMinutes(20)))
+        controller.reload()
+        val c = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW)).create().startCommand(0, 1)
+        val s = c.get()
+        ShadowLooper.idleMainLooper()
+        assertEquals("runs", 0, shadowOf(s).stopSelfId)
+        // Start 2 is asked for now; the timer is first.
+        controller.handle(WakeEvent.TurnOff(remote = true))
+        ShadowLooper.idleMainLooper()
+        assertEquals("for the first start only: with a newer one Android keeps the service", 1, shadowOf(s).stopSelfId)
+        // The alarm that was on its way: the same service rings.
+        val due = Instant.now()
+        s.onStartCommand(Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_EVENT)
+            .putExtra("kind", WakeUpRuntime.ACTION_FIRE).putExtra(WakeUpRuntime.EXTRA_ALARM, due.toEpochMilli()).putExtra(WakeUpRuntime.EXTRA_PHONE, true), 0, 2)
+        ShadowLooper.idleMainLooper()
+        assertEquals(due.toEpochMilli(), controller.state.value.alarm?.toEpochMilli())
+        assertTrue(controller.state.value.toString(), controller.state.value.needsService)
+        assertEquals("not stopped for it", 1, shadowOf(s).stopSelfId)
+        controller.handle(WakeEvent.TurnOff(remote = true))
+        ShadowLooper.idleMainLooper()
+        assertEquals(2, shadowOf(s).stopSelfId)
+        c.destroy()
+    }
+
+    /**
+     * Emulator round 3: the service runs outside the foreground (Alarms & reminders off) and the alarm's own start ends
+     * the wake-up (it came too late, or you were up already). The state goes idle inside handle(): the service may stop
+     * for that start only after its startForeground, else Android ends the app.
+     */
+    @Test fun aStartThatEndsTheWakeUpGoesToTheForegroundBeforeItStops() {
+        var service: WakeUpService? = null
+        val during = ArrayList<Int>()
+        val port = object : WakeUpController.Port by noPort {
+            // Called inside handle(), after the state was told.
+            override fun missed(alarm: Instant) { during += shadowOf(service!!).stopSelfId }
+        }
+        controller = WakeUpController(port, object : WakeUpController.Memory {
+            override fun load() = kept
+            override fun save(w: Wake) { kept = w }
+        }, machine = { WakeUpMachine(snoozes = 1) { WakeUpProof.Sum(20, 22) } })
+        shared(controller)
+        // Whole milliseconds, as the alarm's broadcast carries them.
+        val late = Instant.ofEpochMilli((now - Duration.ofHours(5)).toEpochMilli())
+        kept = Wake(WakeState.Early(late))
+        controller.reload()
+        val c = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW)).create()
+        val s = c.get()
+        service = s
+        c.startCommand(0, 1)
+        assertEquals(0, shadowOf(s).stopSelfId)
+        s.onStartCommand(Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_EVENT)
+            .putExtra("kind", WakeUpRuntime.ACTION_FIRE).putExtra(WakeUpRuntime.EXTRA_ALARM, late.toEpochMilli()).putExtra(WakeUpRuntime.EXTRA_PHONE, true), 0, 2)
+        assertEquals(WakeState.Idle, controller.state.value)
+        assertEquals("not stopped before startForeground", listOf(0), during)
+        assertEquals("stopped for it afterwards", 2, shadowOf(s).stopSelfId)
+        c.destroy()
+    }
 }

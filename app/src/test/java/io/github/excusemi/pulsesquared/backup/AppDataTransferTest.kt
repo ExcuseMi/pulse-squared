@@ -72,6 +72,36 @@ class AppDataTransferTest {
         "update_status" to "downloading",
     ))
 
+    /** What each day asked of a watch goes along whole, per watch: no part of it looks like a secret. */
+    @Test fun theDaysOfTheBatteryAreInTheBackup() {
+        val from = Mem()
+        val use = io.github.excusemi.pulsesquared.battery.DayUse(
+            (10..29).map { io.github.excusemi.pulsesquared.battery.UseDay("2026-11-$it", 1300, 64, 1440, 1440, 1440, 480, 1440, 0) },
+            1_795_000_000_000L, 1_795_780_800_000L, io.github.excusemi.pulsesquared.battery.UseSettings(true, false, null), mapOf("2026-11-01" to true), "2026-11-29")
+        fun store(m: Mem) = io.github.excusemi.pulsesquared.battery.DayUseStore(io.github.excusemi.pulsesquared.watch.WatchStore(m))
+        store(from).save(w1, use)
+        val (kept, secret) = ExportRules.split(from.map)
+        assertEquals(emptyList<String>(), secret)
+        assertEquals(use, store(Mem(LinkedHashMap(kept))).load(w1))
+        assertEquals(io.github.excusemi.pulsesquared.battery.DayUse(), store(Mem(LinkedHashMap(kept))).load(w2))
+    }
+
+    /** The day of the export and the days up to the import were not recorded whole: they count for nothing here. */
+    @Test fun theDaysBetweenExportAndImportAreNotKnown() {
+        val zone = java.time.ZoneId.systemDefault()
+        fun at(day: Int, h: Int) = java.time.LocalDate.of(2026, 11, day).atTime(h, 0).atZone(zone).toInstant().toEpochMilli()
+        fun store(m: Mem) = io.github.excusemi.pulsesquared.battery.DayUseStore(io.github.excusemi.pulsesquared.watch.WatchStore(m))
+        val from = Mem()
+        store(from).save(w1, io.github.excusemi.pulsesquared.battery.DayUse((10..20).map { io.github.excusemi.pulsesquared.battery.UseDay("2026-11-$it", 900, 40) }, at(9, 12), at(20, 7)))
+        val here = Mem()
+        AppDataTransfer.apply(readOk(export(from, emptyMap())), emptyMap(), here, now = at(23, 18)) { error("no history") }
+        val u = store(here).load(w1)
+        assertEquals((10..19).toList(), (9..23).filter { u.counted(java.time.LocalDate.of(2026, 11, it), zone) != null })
+        // The watch is there again on the 25th at noon: that day is not whole either.
+        val later = u.connected(at(25, 12), at(27, 12), zone)
+        assertEquals(listOf(26, 27), (20..27).filter { later.counted(java.time.LocalDate.of(2026, 11, it), zone) != null })
+    }
+
     /** A backup of a version that read the H5600 one step too high is corrected; one of this version is taken as it is. */
     @Test fun anOlderBackupsH5600BatteryIsCorrected() {
         val history = "battery_history@$w1"

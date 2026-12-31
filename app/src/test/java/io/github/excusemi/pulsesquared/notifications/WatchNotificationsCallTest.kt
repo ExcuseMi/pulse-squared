@@ -30,7 +30,7 @@ class WatchNotificationsCallTest {
 
     private val sent = mutableListOf<AppNotification>()
     private val deleted = mutableListOf<Int>()
-    private val lines = mutableListOf<String>()
+    private val lines = java.util.concurrent.CopyOnWriteArrayList<String>() // read while a buzz again still logs
     private var gate: CompletableDeferred<Unit>? = null
     private val over = mutableSetOf<String>()
     private val shown = mutableListOf<Pair<Int, Boolean>>()

@@ -243,6 +243,7 @@ fun TodayScreen(
         tide = onOpenTide?.let { open -> { io.github.excusemi.pulsesquared.ui.tide.TideTodayCard(open) } },
         bedNow = io.github.excusemi.pulsesquared.ui.sleep.sleepLeftNow(),
         permissions = { io.github.excusemi.pulsesquared.ui.settings.PermissionsNoticeHost(onOpenPermissions) },
+        watchReset = { io.github.excusemi.pulsesquared.ui.watchreset.WatchResetHost() },
     )
 }
 
@@ -336,6 +337,8 @@ fun TodayContent(
     editing: Boolean = false,
     /** The one notice of a permission missing for something that is on ([io.github.excusemi.pulsesquared.ui.settings.PermissionsNotice]); null: none. */
     permissions: (@Composable () -> Unit)? = null,
+    /** The question after a reset of the watch ([io.github.excusemi.pulsesquared.ui.watchreset.WatchResetCard]); null: none. */
+    watchReset: (@Composable () -> Unit)? = null,
     onOpenBattery: () -> Unit = {},
     onOpenTimeline: () -> Unit = {},
     onOpenNight: (String) -> Unit = {},
@@ -439,6 +442,7 @@ fun TodayContent(
         else if (hint && onLayout != null && layout == null && ui.stored && !ui.nothingYet) EditHint(onEdited)
         if (!past) battery?.takeIf { it.chargeNow }
             ?.let { LowBatteryCard(it, onOpenDevice) }
+        if (!past) watchReset?.invoke()
         if (!past) permissions?.invoke()
         // Once there are values the setup steps come under the hero, so they do not take the top of the screen.
         val firstRunUnderHero = ui.stored && !ui.nothingYet
@@ -600,8 +604,13 @@ private fun dayTitle(day: LocalDate, today: LocalDate, locale: java.util.Locale)
     else day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
 
 @Composable
-private fun DayArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, enabled: Boolean, tag: String, onClick: () -> Unit) =
+internal fun DayArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, enabled: Boolean, tag: String, onClick: () -> Unit) =
     androidx.compose.material3.IconButton(onClick, Modifier.size(48.dp).testTag(tag), enabled = enabled) { androidx.compose.material3.Icon(icon, text) }
+
+/** Card [id] by itself, away from Today (the home screen widget's small window), as it is alone in its row there, without the rows of other values. */
+@Composable
+internal fun TodayCardAlone(id: String, s: TodaySource) = BigCard(id, s, hasDays = true, HistoryRange.WEEK, {}, { null }, {}, usual = null, hrGap = null, hrBy = null,
+    shown = setOf(TodayCards.CARDIO, TodayCards.OXYGEN), tide = null, weekInsight = {}, onOpenNight = {}, onOpenWorkout = {}, plugin = null, onOpenPluginCard = { _, _ -> })
 
 /** Card [id] alone in its row: its chart, its day or its whole card; a value without a richer view as a roomy card, never an empty box. */
 @Composable
@@ -645,7 +654,7 @@ private fun BigCard(
                 io.github.excusemi.pulsesquared.ui.stats.CardioLoadRow(io.github.excusemi.pulsesquared.ui.stats.cardioDays(ui.days, today, s.past), today)
             }
         TodayCards.HEART -> HeartCard(ui, hints, onOpenSetting, historyLine = true, gap = hrGap, gapBy = hrBy, now = s.now, onOpen = { s.onOpenDetail(Measure.HEART) },
-            nowMs = s.nowMs, today = today, reading = ui.readingLifeLog, cardio = TodayCards.CARDIO !in shown, oxygen = TodayCards.OXYGEN !in shown, past = s.past)
+            nowMs = s.nowMs, today = today, reading = ui.readingLifeLog, cardio = TodayCards.CARDIO !in shown, oxygen = TodayCards.OXYGEN !in shown, past = s.past, clockTime = s.alone)
         TodayCards.TIMELINE -> TimelineCard(ui.moments, s.miles, s.onOpenTimeline, onOpenNight, onOpenWorkout, s.past)
         TodayCards.BREATHING -> if (ui.breathing == null) roomy() else BreathingCard(ui.breathing, today, reading = ui.readingLifeLog, past = s.past)
         TodayCards.WORKOUT -> if (s.past) DayWorkoutsCard(ui.dayWorkouts, s.miles, onOpenWorkout) else LastWorkoutCard(ui, s.miles, s.onOpenWorkouts)

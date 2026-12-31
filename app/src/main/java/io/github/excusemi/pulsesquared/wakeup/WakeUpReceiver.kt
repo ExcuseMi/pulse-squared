@@ -29,6 +29,11 @@ import timber.log.Timber
  */
 class WakeUpReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // Stop on the notification that rang while locked: before and after the unlock.
+        if (intent.action == LockedWakeUp.ACTION_NOTICE_STOP) {
+            LockedWakeUp.noticeStopped(context, java.time.Instant.ofEpochMilli(intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0)))
+            return
+        }
         // Direct boot aware: before the first unlock after a restart only the kept copy may be read ([LockedWakeUp]).
         if (LockedWakeUp.locked(context)) {
             LockedWakeUp.onLockedAlarm(context, intent.action, intent.getLongExtra(WakeUpRuntime.EXTRA_ALARM, 0))
@@ -97,9 +102,14 @@ class WakeUpReceiver : BroadcastReceiver() {
         fun deliver(context: Context, event: WakeEvent) {
             if (WakeUpService.start(context, event)) return
             AppLog.log(LogSource.App, "Wake-up: service refused, notification instead")
-            val state = WakeUpRuntime.controller(context).handle(event)
-            if (state is WakeState.Ringing) WakeUpNotifications.fallback(context, state)
+            val controller = WakeUpRuntime.controller(context)
+            val up = if (event == WakeEvent.Tick && !WakeUpService.running) WakeUpRuntime.upMeanwhile(context, controller.state.value) else null
+            val state = controller.handle(up?.let { WakeEvent.UpMeanwhile(it) } ?: event)
+            if (state is WakeState.Ringing && !WakeUpNotifications.fallback(context, state, alone = true))
+                AppLog.log(LogSource.App, "Wake-up: the phone could not ring: Android refused the service, and the app's notifications are off")
             if (state is WakeState.Asking) WakeUpNotifications.fallbackAsk(context, state)
+            // The awake check asks: without the question only its unanswered end would come.
+            if (state is WakeState.AwakeCheck && state.asked != null) WakeUpNotifications.fallbackAsk(context, state, state.asked)
             if (state is WakeState.Buzzing) {
                 AppLog.log(LogSource.App, "Wake-up: the watch could not be made to buzz (no service); its own alarms ring")
                 WakeUpRuntime.note(context, state.alarm, MorningWhat.NO_WATCH)

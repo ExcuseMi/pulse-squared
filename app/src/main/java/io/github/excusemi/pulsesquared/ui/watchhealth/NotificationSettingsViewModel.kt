@@ -146,6 +146,11 @@ class NotificationSettingsViewModel @Inject constructor(
             readAll()
             val failed = result as? org.avmedia.gshockapi.io.SettingWriteResult.Failed
             if (failed != null) log("Watch sound and vibration ($watch): not saved, ${failed.message}")
+            // The app's own write: never taken for a change made on the watch, or for a reset of it.
+            if (failed == null) runCatching {
+                _ui.value.sounds?.let { s -> io.github.excusemi.pulsesquared.plugins.WatchFacts.settingsWritten(watch, WatchAlerts.modeValues(s).mapNotNull { (k, v) -> v?.let { k to it } }.toMap()) }
+                io.github.excusemi.pulsesquared.watchreset.WatchResets.own(watch, listOf(io.github.excusemi.pulsesquared.watchreset.WatchResets.ALERTS))
+            }
             _ui.update { it.copy(working = false, saving = false, message = failed?.shown(context), saved = failed == null) }
         }
     }

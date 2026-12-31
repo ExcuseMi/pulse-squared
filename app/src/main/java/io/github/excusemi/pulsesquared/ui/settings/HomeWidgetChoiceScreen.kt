@@ -80,7 +80,8 @@ fun HomeWidgetChoiceScreen(id: Int, onBack: () -> Unit) {
     }
     val spots = remember(changed) { HomeWidgetValues.spots(context, id) }
     val readinessOn = remember(changed) { runCatching { InsightsSettings(context).readiness }.getOrDefault(false) }
-    HomeWidgetChoiceContent(WidgetChoiceUi(widgetNames(all)[at], all[at], spots, values, readinessOn), onBack, onSpots = { HomeWidgetValues.set(context, id, it); changed++ })
+    HomeWidgetChoiceContent(WidgetChoiceUi(widgetNames(all)[at], all[at], spots, values, readinessOn), onBack,
+        onSpots = { HomeWidgetValues.set(context, id, it); changed++ })
 }
 
 /** An example of the widget in its own form, its four spots, and what to know of what they show. */

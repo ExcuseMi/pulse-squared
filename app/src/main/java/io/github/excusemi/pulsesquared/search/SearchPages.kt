@@ -50,6 +50,8 @@ data class SearchData(
     val routines: List<SearchRoutine> = emptyList(),
     /** Waypoints are used ([io.github.excusemi.pulsesquared.waypoints.WaypointsSection.visible]): their rows are found. */
     val waypoints: Boolean = false,
+    /** The watch shown gave its own temperature: its page is found. */
+    val temperature: Boolean = false,
 )
 
 /** What a page's entries are made of: the texts in the app's language, the watch, and the data. */

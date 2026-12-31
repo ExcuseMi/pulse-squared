@@ -99,7 +99,7 @@ object WatchBattery {
     fun days(context: Context, watch: String): List<BatteryDay> =
         if (watch.isBlank()) emptyList() else runCatching {
             val app = context.applicationContext
-            days(app).daysOrBackfill(watch, history(app).readings(watch))
+            days(app).daysOrBackfill(watch, history(app).readings(watch), BatteryScale.isH5600(nameOf(app, watch)))
         }.getOrDefault(emptyList())
 
     private fun family(context: Context, watchName: String): FamilyBattery? =
@@ -180,6 +180,10 @@ object WatchBattery {
         return WatchCondition.h5600BatteryStep(WatchCondition.batteryRaw(read.raw))?.takeIf { it >= BatteryScale.LOW }?.let(BatteryScale::percent)
     }
 
+    /** Whether a `0x28` frame of an H5600 says CHG, which is no level. */
+    fun isCharging(read: WatchDataTap.Read): Boolean =
+        (read.kind == "answer" || read.kind == "notice") && WatchCondition.h5600BatteryStep(WatchCondition.batteryRaw(read.raw)) == 0
+
     /** The raw levels above the scale already logged, each once. */
     private val unknownLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
 
@@ -191,10 +195,11 @@ object WatchBattery {
 
     internal fun onRead(context: Context, read: WatchDataTap.Read) {
         val address = read.watch.takeIf { it.isNotBlank() } ?: return
-        val percent = percentOf(read) ?: return logUnknown(read)
+        val percent = percentOf(read)
+        if (percent == null && !isCharging(read)) return logUnknown(read)
         val name = read.model.ifBlank { nameOf(context, WatchIds.of(address)) }
             .ifBlank { runCatching { LocalDataStorage.getDeviceName(context, address) }.getOrNull().orEmpty() }
-        if (recordsItself(name)) record(context, address, percent, name)
+        if (recordsItself(name)) { if (percent != null) record(context, address, percent, name) else recordCharging(context, address) }
     }
 
     /** The watch named so has its reads recorded as they come ([onRead]); another's are by the caller that read them. */
@@ -211,6 +216,15 @@ object WatchBattery {
     /** Held while a read goes into the history and its day. */
     private val adding = Any()
 
+    /** The watch at [address] is charging: its use starts over ([BatteryRollup.charging]). No level, so no reading and nothing on screen. */
+    private fun recordCharging(context: Context, address: String) {
+        runCatching {
+            val app = context.applicationContext
+            val watch = WatchIds.of(address)
+            synchronized(adding) { days(app).charging(watch, System.currentTimeMillis()) { history(app).readings(watch) } }
+        }.onFailure { Timber.w(it, "Watch battery: charging not kept") }
+    }
+
     /** A battery read of the watch at [address]: into its history, on screen, and the notification when it is almost empty. */
     fun record(context: Context, address: String, percent: Int, watchName: String) {
         if (percent !in 1..100) return
@@ -224,11 +238,12 @@ object WatchBattery {
                 val after = history(app).add(watch, percent, at)
                 val new = after.lastOrNull() == BatteryReading(at, percent)
                 if (new) runCatching {
-                    val step = days(app).add(watch, after.last(), after)
+                    val step = days(app).add(watch, after.last(), after, BatteryScale.isH5600(watchName))
                     step?.closed?.let { AppLog.log(LogSource.App, "Battery day ${BatteryDaysStore.line(it)}") }
                 }
                 Triple(at, after, new)
             }
+            if (kept) WatchUse.onBattery(app, watch, nowMs)
             val family = family(app, watchName)
             val now = of(watch, readings, family, nowMs, WatchCharging.of(watchName, family), inBars(watchName), BatteryScale.isH5600(watchName)) ?: return
             val first = _byWatch.value[watch] == null

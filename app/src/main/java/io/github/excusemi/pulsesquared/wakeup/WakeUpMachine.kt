@@ -164,6 +164,8 @@ class WakeUpMachine(
      * as for a watch-only alarm (the phone still rings when no watch is connected, and for "Still in bed?").
      */
     private val phoneAfter: Duration? = PHONE_AFTER,
+    /** How long after its time an alarm still rings. */
+    private val lateFor: (alarm: Instant) -> Duration = { STALE },
     /** What the alarm does at its time ([AlarmTime]); a failure rings. */
     private val atTime: (alarm: Instant, at: Instant) -> AtTime = { _, _ -> AtTime.Ring() },
     /** A new proof for each ringing (a new sum, a new step count). */
@@ -190,7 +192,7 @@ class WakeUpMachine(
     /** The alarm's time came: it stays quiet, asks or starts ([atTime]). [phone]: "Watch, then phone". */
     fun fire(w: Wake, alarm: Instant, at: Instant, phone: Boolean = true): Step {
         if (w.lastFired != null && alarm <= w.lastFired) return Step(w)
-        if (at > alarm + STALE) return Step(Wake(if (w.state.alarm == alarm) WakeState.Idle else w.state, alarm), missed = alarm)
+        if (at > alarm + lateFor(alarm)) return Step(Wake(if (w.state.alarm == alarm) WakeState.Idle else w.state, alarm), missed = alarm)
         // An earlier alarm that still rings, is snoozed or checks: staying quiet leaves it running, asking would silence it, so this one starts.
         val busy = w.state !is WakeState.Idle && w.state !is WakeState.Early
         val d = runCatching { atTime(alarm, at) }.getOrDefault(AtTime.Ring())
@@ -318,6 +320,12 @@ class WakeUpMachine(
     /** "I'm awake" on the buzz after an unanswered question (a late answer): the buzz and the check end. */
     private fun upInHour(w: Wake, alarm: Instant, at: Instant): Step = Step(w.copy(state = WakeState.Idle), WakeUpRecord(alarm, at))
 
+    /** Up [since] while the watch should have buzzed, seen before the phone's loud ring: the alarm ends. */
+    fun upMeanwhile(w: Wake, since: Instant): Step {
+        val s = w.state as? WakeState.Buzzing ?: return Step(w)
+        return Step(w.copy(state = WakeState.Idle), WakeUpRecord(s.alarm, since), awake = s.alarm)
+    }
+
     /** Up in the awake check (an answer, a clear sign): it ends, with when you were first seen up. */
     private fun upInCheck(w: Wake, s: WakeState.AwakeCheck, at: Instant): Step =
         Step(w.copy(state = WakeState.Idle), WakeUpRecord(s.alarm, s.firstSign ?: at))
@@ -371,7 +379,7 @@ class WakeUpMachine(
         is WakeState.Asking -> when {
             at < s.asked + ANSWER -> Step(w)
             // The phone was off meanwhile: too late to ring, as for the alarm itself.
-            at > s.asked + ANSWER + STALE -> Step(w.copy(state = WakeState.Idle), missed = s.alarm)
+            at > s.asked + ANSWER + lateFor(s.alarm) -> Step(w.copy(state = WakeState.Idle), missed = s.alarm)
             else -> Step(w.copy(state = start(s.alarm, at, s.phone)))
         }
         is WakeState.Buzzing -> when {
@@ -436,7 +444,7 @@ class WakeUpMachine(
         val SETTLE: Duration = Duration.ofMinutes(1)
         /** "Are you awake?" without an answer this long: the alarm starts again. */
         val ANSWER: Duration = Duration.ofMinutes(2)
-        /** An alarm whose broadcast comes this late (the phone was off) does not ring any more. */
+        /** An alarm whose broadcast comes this late (the phone was off) does not ring any more; one set inexact later ([LockedWakeUp.lateFor]). */
         val STALE: Duration = Duration.ofMinutes(30)
         private val EARLY_OK: Duration = Duration.ofSeconds(5)
         /** A state whose alarm is older than this is left over (the process died while it was kept): it goes idle. */

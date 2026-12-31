@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.avmedia.gshockapi.AppNotification
@@ -52,16 +53,20 @@ class WaitingMessagesTest {
     private val watch = FakeWatch("AA:00:00:00:00:21", "CASIO GBX-H5600", mapOf(
         0x28 to bytes("28 05 20 00 00 FA 00 00 04 00"), 0x23 to bytes("23 43 41 53 49 4F"), 0x26 to bytes("26 00 00"),
         0x20 to bytes("20 23 07"), 0x39 to bytes("39 00"),
+        0x11 to bytes("11 00 00 00 00 00 00"), 0x3B to bytes("3B 00 00"), 0x3A to bytes("3A 00 00 00 00 00 00 00 00 00"),
     ))
     private lateinit var link: WatchLink
 
     private fun bytes(hex: String) = hex.split(' ').map { it.toInt(16).toByte() }.toByteArray()
 
+    /** The connection still says connected while its link ended (the manager's own state moves last). */
+    @Volatile private var connectedLate = false
+
     private val w = WatchNotifications(
         WatchNotificationList(Mem()), sendRaw = { link.api.sendAppNotificationAndWait(it) }, deleteRaw = { link.api.deleteAppNotification(it) },
-        connected = { link.state.value == org.avmedia.gshockapi.link.LinkState.READY }, log = { lines += it }, now = { noon }, zone = { zone },
+        connected = { connectedLate || link.state.value == org.avmedia.gshockapi.link.LinkState.READY }, log = { lines += it }, now = { noon }, zone = { zone },
         buzzScope = scope, inTurn = { link.api.notificationTurn(it) }, held = { link.api.notificationsHeld }, busyAtLink = { link.api.busyAtLink },
-        startComes = { link.api.setupOver }, startWaitMs = 1_500,
+        startComes = { link.api.setupOver }, startNever = { link.api.connectionSetup.kind == 0 }, startWaitMs = 1_500,
     )
 
     @After fun tearDown() {
@@ -84,13 +89,16 @@ class WaitingMessagesTest {
 
     private var from = 0
 
-    private fun begin(limitMs: Long, busy: Boolean = true) {
+    /** What the app hears from the library ([org.avmedia.gshockapi.WatchApi.onNotificationSignals]). */
+    private fun signals() = link.api.onNotificationSignals({ scope.launch { w.start() } }, { w.linkEnded() }, { scope.launch { w.setupOver() } })
+
+    private fun begin(limitMs: Long, busy: Boolean = true, kind: Int = 14) {
         from = watch.writes.size
         watch.frames[0x28] = condition(busy)
         watch.frames[0x39] = bytes("39 00")
         link.connection.setup.heldLimitMs = limitMs
         link.connection.setup.reset()
-        watch.deliver(bytes("10 17 62 07 38 85 CD 7F 0E 03 0F FF FF FF FF 24 00 00 00"))
+        watch.deliver(bytes("10 17 62 07 38 85 CD 7F ${"%02X".format(kind)} 03 0F FF FF FF FF 24 00 00 00"))
     }
 
     private fun title(b: List<Int>): String {
@@ -195,7 +203,7 @@ class WaitingMessagesTest {
         assertEquals(frames.last().id, state.messages().single { it.key == "rt:a:s1" }.id)
     }
 
-    /** The app's own times: 300 ms between two, 1.2 s before the first mark. The watch was busy: the old ids are deleted first. */
+    /** The app's own time, 80 ms between two frames, each mark right behind its message. The watch was busy: the old ids are deleted first. */
     @Test fun afterAHeldLinkTheOldOnesAreDeletedFirstThenPutBackInOneGo(): Unit = runBlocking {
         heldLink()
         setupEnds()
@@ -214,12 +222,11 @@ class WaitingMessagesTest {
         assertEquals("the put back waits for the setup too", emptyList<String>(), said())
         setupEnds()
         withTimeout(10_000) { run.await() }
-        assertEquals(listOf("delete", "delete", "delete", "add m2", "add m3", "read m2", "read m3"), said())
+        assertEquals(listOf("delete", "delete", "delete", "add m2", "read m2", "add m3", "read m3"), said())
         assertEquals("the one removed meanwhile too", ids.toSet(), frames.take(3).map { it.id }.toSet())
-        assertEquals(ids.drop(1) + ids.drop(1), frames.drop(3).map { it.id })
+        assertEquals(ids.drop(1).flatMap { listOf(it, it) }, frames.drop(3).map { it.id })
         fun gap(i: Int) = frames[i].at - frames[i - 1].at
-        for (i in listOf(3, 4, 6)) assertTrue("gap $i: ${gap(i)} ms", gap(i) in 280..1_100)
-        assertTrue("before the marks: ${gap(5)} ms", gap(5) in 1_150..2_500)
+        for (i in 3..6) assertTrue("gap $i: ${gap(i)} ms", gap(i) in 70..900)
     }
 
     @Test fun onAnOrdinaryLinkNothingIsDeletedFirst(): Unit = runBlocking {
@@ -242,16 +249,18 @@ class WaitingMessagesTest {
     private fun mail(i: Int) = "0|com.example.mail|$i|null|10"
 
     /** m1 and m2 were on the watch; a new link, its setup not over yet. */
-    private suspend fun relinkWithTwoOld(busy: Boolean) {
+    private suspend fun relinkWithTwoOld(busy: Boolean, kind: Int = 14, text: String = "Text") {
         heldLink()
         setupEnds()
-        for (i in 1..2) assertEquals(Outcome.SENT, w.send(post("m$i", key = "0|com.example.chat|$i|null|10")))
+        for (i in 1..2) assertEquals(Outcome.SENT, w.send(post("m$i", key = "0|com.example.chat|$i|null|10").copy(text = text)))
         link.onGattLost()
         w.linkEnded()
         frames.clear()
         link.connection.setup.reset()
         link.onGattReady().await()
-        begin(60_000, busy)
+        if (kind != 14) { signals(); link.connection.setup.timeAtSetup = { false } }
+        begin(60_000, busy, kind)
+        if (kind != 14) { waitFor("the setup is over") { link.api.setupOver }; return }
         if (busy) waitFor("held again") { link.api.busyAtLink } else waitFor("the setup ran") { "39 03" in watch.writes.drop(from) }
         assertTrue(link.api.notificationsHeld)
     }
@@ -272,7 +281,7 @@ class WaitingMessagesTest {
         waitFor("the first put back") { "add m1" in said() }
         val during = sending("new4", mail(4))
         withTimeout(15_000) { run.await(); (new + late + during).forEach { assertEquals(Outcome.SENT, it.await()) } }
-        assertEquals(listOf("add Ring", "delete", "delete", "add m1", "add m2", "read m1", "read m2", "add new1", "add new2", "add new3", "add new4"), said())
+        assertEquals(listOf("add Ring", "delete", "delete", "add m1", "read m1", "add m2", "read m2", "add new1", "add new2", "add new3", "add new4"), said())
         // Each sent once, by its own send, and kept.
         assertEquals(4, w.keys().count { it.startsWith("0|com.example.mail") })
     }
@@ -284,10 +293,10 @@ class WaitingMessagesTest {
         delay(300)
         w.start()
         assertEquals(Outcome.SENT, withTimeout(5_000) { new.await() })
-        assertEquals(listOf("add m1", "add m2", "read m1", "read m2", "add new"), said())
+        assertEquals(listOf("add m1", "read m1", "add m2", "read m2", "add new"), said())
     }
 
-    /** No start command comes: they go out after the short wait, and the next one waits for nothing. */
+    /** A link that has a start command, but it does not come: they go out after the short wait, and the next one waits for nothing. */
     @Test fun withoutAStartCommandTheyGoOutAfterAShortWait(): Unit = runBlocking {
         relinkWithTwoOld(busy = false)
         val new = sending("new", mail(1))
@@ -298,6 +307,96 @@ class WaitingMessagesTest {
         assertFalse(w.putBackAhead())
         assertEquals(Outcome.SENT, withTimeout(1_000) { w.send(post("next", key = mail(2))) })
         assertEquals(listOf("add new", "add next"), said())
+    }
+
+    /** 12-31, a link of kind 0: no start command and nothing that waits. The put back runs once; a start command that comes late sends nothing more. */
+    @Test fun onKind0TheOldOnesGoBackOnceWithNobodyWaiting(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false, kind = 0)
+        delay(700)
+        assertEquals("not before the wait is over", emptyList<String>(), said())
+        waitFor("the put back") { said().size >= PUT_BACK.size }
+        watch.deliver(bytes("3D 01"))
+        delay(700)
+        assertEquals(PUT_BACK, said())
+        assertEquals(1, lines.count { it.contains("no start command") })
+    }
+
+    /** Kind 0 with one that waits: behind the ones from before. */
+    @Test fun onKind0TheOneThatWaitsComesAfterThePutBack(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false, kind = 0)
+        assertEquals(Outcome.SENT, withTimeout(5_000) { w.send(post("new", key = mail(1))) })
+        assertEquals(PUT_BACK + "add new", said())
+    }
+
+    /** Kind 10, a fresh pairing: the library's setup ends well before the watch's 47 01 and start command. Nothing goes back before that. */
+    @Test fun onKind10ThePutBackWaitsForTheStartCommand(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false, kind = 10)
+        delay(2_500)
+        assertEquals(emptyList<String>(), said())
+        watch.deliver(bytes("47 01"))
+        watch.deliver(bytes("3D 01"))
+        waitFor("the put back") { said().size >= PUT_BACK.size }
+        delay(300)
+        assertEquals(PUT_BACK, said())
+        assertEquals(0, lines.count { it.contains("no start command") })
+    }
+
+    /** The link drops between a message and its mark, and the connection says so late: both go back on the next link, a call waits for none of it. */
+    @Test fun aDropInTheMiddleOfAPairLosesNothing(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false)
+        signals()
+        setupEnds()
+        connectedLate = true
+        watch.onWrite.let { before -> watch.onWrite = { f -> before(f); if (said() == listOf("add m1")) scope.launch { delay(20); link.onGattLost() } } }
+        withTimeout(3_000) { w.start() }
+        assertEquals(listOf("add m1"), said())
+        assertEquals("on no watch now", listOf(null, null), w.keys().map { w.keptId(it) })
+        connectedLate = false
+        frames.clear()
+        link.connection.setup.reset()
+        link.onGattReady().await()
+        begin(60_000, busy = false)
+        waitFor("the setup ran") { "39 03" in watch.writes.drop(from) }
+        assertEquals(Outcome.SENT, withTimeout(1_000) { w.send(call()) })
+        setupEnds()
+        watch.deliver(bytes("3D 01"))
+        waitFor("the put back") { said().size > PUT_BACK.size }
+        assertEquals(listOf("add Ring") + PUT_BACK, said())
+    }
+
+    /** A message in two pieces, 2 s apart: a health read asked between them starts after the last mark, and holds up no new message behind it. */
+    @Test fun aHealthReadNeverComesInsideALongMessage(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false, text = "x".repeat(250))
+        setupEnds()
+        val run = scope.async { w.start() }
+        waitFor("the first piece") { "add m1" in said() }
+        val atStart = CopyOnWriteArrayList<String>()
+        val read = link.transfer("LifeLog read", 60_000, quiet = true) { atStart += said() }
+        withTimeout(20_000) { run.await(); read.await() }
+        assertEquals(PUT_BACK, atStart.toList())
+    }
+
+    /** The start command comes in time: the wait after the setup starts no second run. */
+    @Test fun aStartCommandInTimeIsTheOnlyRun(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false)
+        signals()
+        setupEnds()
+        watch.deliver(bytes("3D 01"))
+        delay(2_200)
+        assertEquals(listOf("add m1", "read m1", "add m2", "read m2"), said())
+        assertEquals(0, lines.count { it.contains("no start command") })
+    }
+
+    /** 12-31: the marks came 21 s late, behind a health read. One asked right behind the first message starts after the last mark. */
+    @Test fun aHealthReadNeverComesBetweenTheMessagesAndTheirMarks(): Unit = runBlocking {
+        relinkWithTwoOld(busy = false)
+        setupEnds()
+        val run = scope.async { w.start() }
+        waitFor("the first message") { "add m1" in said() }
+        val atStart = CopyOnWriteArrayList<String>()
+        val read = link.transfer("LifeLog read", 20_000, quiet = true) { atStart += said(); delay(1_500) }
+        withTimeout(10_000) { run.await(); read.await() }
+        assertEquals(listOf("add m1", "read m1", "add m2", "read m2"), atStart.toList())
     }
 
     /** Held by Remote help, the put back sends nothing: nobody waits for it. */
@@ -347,5 +446,10 @@ class WaitingMessagesTest {
         busy = false
         withTimeout(3_000) { run.await() }
         assertEquals(listOf("m1"), sent.toList())
+    }
+
+    private companion object {
+        /** m1 and m2 of [relinkWithTwoOld] put back. */
+        val PUT_BACK = listOf("add m1", "read m1", "add m2", "read m2")
     }
 }

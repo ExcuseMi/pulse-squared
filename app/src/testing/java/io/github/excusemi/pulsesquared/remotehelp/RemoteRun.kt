@@ -230,15 +230,21 @@ object RemoteRun {
         when (a.op) {
             RemoteListTest.Op.HOLD -> { lists.holdUntil = System.currentTimeMillis() + RemoteListTest.HOLD_MS; return ok("nothing is sent again for ${RemoteListTest.HOLD_MS / 60_000} min") }
             RemoteListTest.Op.RELEASE -> { lists.holdUntil = 0L; address?.let(lists::signalStart); return ok("the app sends its list again") }
-            RemoteListTest.Op.GAP -> { lists.putBackGapMs = a.gapMs; return ok("${a.gapMs} ms between two put back after a new link, until the app starts again (normally ${lists.PUT_BACK_GAP_MS})") }
+            RemoteListTest.Op.PUT_BACK -> {
+                a.floorMs?.let { lists.putBackFloorMs = it }
+                a.pairs?.let { lists.putBackPairs = it }
+                return ok("put back after a new link: " + (if (lists.putBackPairs) "each with its mark, ${lists.putBackFloorMs} ms between two frames" else "all, then all marks") + ", until the app starts again")
+            }
             else -> {}
         }
         val api = address?.let { io.github.excusemi.pulsesquared.data.repository.Watches.of(it) } ?: return failed("needs one connected watch")
         if (!api.setupOver) return failed(RemoteListTest.NOT_YET)
-        val out = if (a.op == RemoteListTest.Op.DELETE) api.deleteAppNotification(a.id) else api.sendNotificationFrame(
-            RemoteListTest.message(a, app.getString(R.string.app_name), org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now())), a.event, a.flags,
-        )
-        val said = "list test: ${a.op.name.lowercase()} id ${a.id}, event ${a.event}, flags ${a.flags}: $out"
+        val name = app.getString(R.string.app_name)
+        val now = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now())
+        val delete = a.op == RemoteListTest.Op.DELETE
+        val out = if (!delete) api.sendNotificationFrame(RemoteListTest.message(a, name, now), a.event, a.flags)
+            else RemoteListTest.delete(a, name, now)?.let { (n, flags) -> api.sendNotificationFrame(n, 2, flags) } ?: api.deleteAppNotification(a.id)
+        val said = "list test: ${a.op.name.lowercase()} id ${a.id}, " + (if (delete) "form ${a.form.name.lowercase()}" else "event ${a.event}, flags ${a.flags}") + ": $out"
         return if (out == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT) ok(said) else failed(said)
     }
 

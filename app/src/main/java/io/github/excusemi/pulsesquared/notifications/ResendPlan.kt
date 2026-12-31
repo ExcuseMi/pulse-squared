@@ -121,7 +121,7 @@ object ResendPlan {
         val n = p.send.size
         val buzz = if (p.send.any { it.alert }) "the newest alerts" else "all silent"
         return "Notification list resync after the new link: $n item${if (n == 1) "" else "s"} still current on the phone sent again " +
-            "under their own ids, oldest first, then the ones the watch had before marked as read ($buzz)"
+            "under their own ids, oldest first, the ones the watch had before marked as read ($buzz)"
     }
 
     /** The line of a run that its link's end cancelled: [sent] went out before it, none is said as sent. */

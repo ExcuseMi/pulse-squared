@@ -21,11 +21,37 @@ class RemoteListTestTest {
         assertArrayEquals(plain.drop(6).toByteArray(), asked.drop(6).toByteArray())
     }
 
+    @Test fun theListShowsTheNumberOfEachEntry() {
+        val a = args("""{"op":"send","id":371,"label":"Stays"}""").getOrThrow()
+        val n = RemoteListTest.message(a, "App", "20261231T000000")
+        assertEquals(listOf("371", "App", "Stays"), listOf(n.app, n.title, n.shortText + n.text))
+    }
+
+    /** The four delete frames, byte for byte; no flags above 1, and without a form the app's own. */
+    @Test fun theDeleteForms() {
+        val now = "20261231T215000"
+        fun frame(form: String): ByteArray {
+            val a = args("""{"op":"delete","id":352,"form":"$form","time":"20261231T100200","label":"Two"}""").getOrThrow()
+            val (n, flags) = RemoteListTest.delete(a, "App", now) ?: return AppNotificationIOFunctional.encodeDeletePacket(a.id)
+            return AppNotificationIOFunctional.encodeNotificationPacket(n, 2, flags)
+        }
+        val head = byteArrayOf(0x60, 1, 0, 0, 2)
+        assertArrayEquals(head + ByteArray(25), frame("zeros"))
+        assertArrayEquals(head + 1.toByte() + ByteArray(24), frame("flag"))
+        assertArrayEquals(head + byteArrayOf(1, 0) + now.toByteArray() + ByteArray(8), frame("timed"))
+        val sent = args("""{"op":"send","id":352,"time":"20261231T100200","label":"Two"}""").getOrThrow()
+        val add = AppNotificationIOFunctional.encodeNotificationPacket(RemoteListTest.message(sent, "App", now), 0, 0)
+        assertArrayEquals(head + add.drop(5).toByteArray(), frame("full"))
+        assertEquals(RemoteListTest.Form.ZEROS, args("""{"op":"delete","id":1}""").getOrThrow().form)
+    }
+
     @Test fun wrongArgumentsAreRefused() {
-        for (bad in listOf("{}", """{"op":"send"}""", """{"op":"send","id":1000}""", """{"op":"send","id":1,"event":2}""", """{"op":"send","id":1,"flags":2}""", """{"op":"send","id":1,"time":"10:30"}""", """{"op":"gap"}""", """{"op":"gap","gap_ms":99}""", """{"op":"gap","gap_ms":2001}"""))
+        for (bad in listOf("{}", """{"op":"send"}""", """{"op":"send","id":1000}""", """{"op":"send","id":1,"event":2}""", """{"op":"send","id":1,"flags":2}""", """{"op":"send","id":1,"time":"10:30"}""", """{"op":"put_back"}""", """{"op":"put_back","floor_ms":-1}""", """{"op":"put_back","floor_ms":2001}""", """{"op":"put_back","order":"marks"}""",
+            """{"op":"delete","id":1,"form":"other"}""", """{"op":"delete","id":1,"form":"full"}""", """{"op":"send","id":1,"form":"flag"}"""))
             assertTrue(bad, args(bad).isFailure)
         assertTrue(args("""{"op":"hold"}""").isSuccess)
-        assertEquals(listOf(100L, 2_000L), listOf(100, 2_000).map { args("""{"op":"gap","gap_ms":$it}""").getOrThrow().gapMs })
+        assertEquals(listOf(0L, 2_000L), listOf(0, 2_000).map { args("""{"op":"put_back","floor_ms":$it}""").getOrThrow().floorMs })
+        assertEquals(listOf(true, false), listOf("pairs", "adds").map { args("""{"op":"put_back","order":"$it"}""").getOrThrow().pairs })
         assertTrue(RemoteListTest.KIND in RemoteGate.KINDS)
     }
 }

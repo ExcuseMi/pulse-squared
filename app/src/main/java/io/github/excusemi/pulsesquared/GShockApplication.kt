@@ -204,6 +204,7 @@ open class GShockApplication : Application() {
             watch.onWatchNotificationSignals(
                 { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalStart(from) },
                 { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalLinkEnded(from) },
+                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalSetupOver(from) },
             )
         }
         // The App log: the app's lines and the library's (its log hook) in one rolling file.

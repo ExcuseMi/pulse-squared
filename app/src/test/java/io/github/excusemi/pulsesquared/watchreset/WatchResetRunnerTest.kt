@@ -503,6 +503,9 @@ class WatchResetRunnerTest {
     // ---- Must 3 ----
 
     @Test fun aHeartRateChoiceInTheAppIsWrittenWhileTheCardWaitsAndStays() {
+        // By day: the sensor's own clock is the real one, and in the factory night (22:00 on) the choice waits for the morning.
+        mockkObject(NightGuard)
+        every { NightGuard.local(any()) } answers { at }
         HrSensor.choose(app, HrSensor.Mode.ALWAYS.id)
         onWatch { HrSensor.atConnection(app) }
         reset()

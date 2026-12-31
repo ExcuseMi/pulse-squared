@@ -63,12 +63,13 @@ class MessageIconTest {
         }
     }
     private var turns = 0
+    private var pairs = true
 
     private val w = WatchNotifications(
         WatchNotificationList(Mem()),
         sendRaw = { add(it) },
         deleteRaw = { deleted += it; NotificationSender.Outcome.SENT }, connected = { connected }, log = { lines += it }, now = { clock }, zone = { zone }, gapMs = 0,
-        phoneNow = { phone }, ready = { ready }, inTurn = { turns++; it(turn) },
+        phoneNow = { phone }, ready = { ready }, inTurn = { turns++; it(turn) }, pairs = { pairs },
     )
 
     private fun n(title: String) = AppNotification(NotificationType.MESSAGE, "20261201T090000", "App", title, "Text")
@@ -86,7 +87,7 @@ class MessageIconTest {
     @Test fun eachOneTheWatchHadBeforeIsMarkedRead(): Unit = runBlocking {
         twoSentThenNewLink()
         w.start()
-        assertEquals(listOf("add one", "add two", "read one", "read two"), wire)
+        assertEquals(listOf("add one", "read one", "add two", "read two"), wire)
         assertEquals("under the ids the watch has", listOf(ids["one"], ids["two"]), readIds)
         assertTrue(ResendPlan.readLine(2, 2) in lines)
         // A second start command on the link: nothing sent, nothing marked.
@@ -99,14 +100,14 @@ class MessageIconTest {
         twoSentThenNewLink()
         phone = listOf(posted("new", at(9, 30)))
         w.start()
-        assertEquals(listOf("add one", "add two", "read one", "read two", "alert new"), wire)
+        assertEquals(listOf("add one", "read one", "add two", "read two", "alert new"), wire)
     }
 
     @Test fun aNewOneThatMayNotBuzzStaysUnreadUntilTheNextLink(): Unit = runBlocking {
         twoSentThenNewLink()
         phone = listOf(posted("new", at(9, 30), silent = true))
         w.start()
-        assertEquals(listOf("add one", "add two", "read one", "read two", "add new"), wire)
+        assertEquals(listOf("add one", "read one", "add two", "read two", "add new"), wire)
         w.linkEnded()
         wire.clear()
         clock = at(11)
@@ -114,15 +115,44 @@ class MessageIconTest {
         assertEquals("read new", wire.last())
     }
 
-    /** The list is filled once and marked once: no delete, no mark between two messages, two turns on the line. */
+    /** Each is marked right behind itself: no delete, one turn on the line. */
     @Test fun theListIsPutBackInOneGo(): Unit = runBlocking {
         for (i in 1..5) { clock = at(9, i); w.send(n("m$i")) }
         w.linkEnded()
         wire.clear()
         clock = at(10)
         w.start()
-        assertEquals((1..5).map { "add m$it" } + (1..5).map { "read m$it" }, wire)
-        assertEquals(2, turns)
+        assertEquals((1..5).flatMap { listOf("add m$it", "read m$it") }, wire)
+        assertEquals(1, turns)
+    }
+
+    /** Remote help's other order: all, then all their marks, then the new one. */
+    @Test fun allThenTheirMarksWhenAsked(): Unit = runBlocking {
+        pairs = false
+        twoSentThenNewLink()
+        phone = listOf(posted("new", at(9, 30)))
+        w.start()
+        assertEquals(listOf("add one", "add two", "read one", "read two", "alert new"), wire)
+    }
+
+    /** The library gets a message and its mark as one, with the time between two frames; a long one apart. */
+    @Test fun aMessageAndItsMarkGoAsOne(): Unit = runBlocking {
+        val asOne = mutableListOf<String>()
+        val t = object : NotificationTurn by turn {
+            override fun isLong(notification: AppNotification) = notification.title == "two"
+            override suspend fun putRead(notification: AppNotification, deleteFirst: Boolean, floorMs: Long): NotificationTurn.ReadPut {
+                asOne += "${notification.title} $floorMs"
+                return NotificationTurn.ReadPut(put(notification, deleteFirst), markRead(notification))
+            }
+        }
+        val o = WatchNotifications(WatchNotificationList(Mem()), sendRaw = { add(it) }, deleteRaw = { NotificationSender.Outcome.SENT }, connected = { true }, log = {},
+            now = { clock }, zone = { zone }, inTurn = { it(t) })
+        o.send(n("one")); o.send(n("two"))
+        o.linkEnded()
+        wire.clear()
+        o.start()
+        assertEquals(listOf("add one", "read one", "add two", "read two"), wire)
+        assertEquals(listOf("one ${WatchNotifications.PUT_BACK_FLOOR_MS}"), asOne)
     }
 
     /** The messages of a long list go out in turns of at most [turnMs], every one once and in order. */
@@ -155,7 +185,7 @@ class MessageIconTest {
         twoSentThenNewLink()
         phone = listOf(posted("between", at(9, 3)))
         w.start()
-        assertEquals(listOf("add one", "add between", "add two", "read one", "read two"), wire)
+        assertEquals(listOf("add one", "read one", "add between", "add two", "read two"), wire)
     }
 
     /** Only one whose send on this link failed (it may be on the watch all the same) is deleted before it goes again. */
@@ -163,7 +193,7 @@ class MessageIconTest {
         twoSentThenNewLink()
         addOutcome = { if (it.title == "two") NotificationSender.Outcome.WRITE_FAILED else NotificationSender.Outcome.SENT }
         w.start()
-        assertEquals("the one that went out is still marked", listOf("add one", "add two", "read one"), wire)
+        assertEquals("the one that went out is still marked", listOf("add one", "read one", "add two"), wire)
         wire.clear()
         addOutcome = { NotificationSender.Outcome.SENT }
         w.start()
@@ -172,6 +202,7 @@ class MessageIconTest {
 
     /** Replaced or removed between the sends and the marks: no mark, which could give the newer text's entry back its old one. */
     @Test fun oneReplacedOrRemovedBeforeItsMarkGetsNone(): Unit = runBlocking {
+        pairs = false
         for (t in listOf("a", "b", "c")) w.send(n(t).copy(key = t))
         w.linkEnded()
         wire.clear()
@@ -236,7 +267,7 @@ class MessageIconTest {
         twoSentThenNewLink()
         readOutcome = { if (it.title == "one") NotificationSender.Outcome.WRITE_FAILED else NotificationSender.Outcome.SENT }
         w.start()
-        assertEquals(listOf("add one", "add two", "read one", "read two"), wire)
+        assertEquals(listOf("add one", "read one", "add two", "read two"), wire)
         assertTrue(ResendPlan.readLine(1, 2) in lines)
     }
 
@@ -294,13 +325,13 @@ class MessageIconTest {
         connected = false
         w.linkEnded()
         run.join()
-        assertEquals(listOf("add one", "add two"), wire)
+        assertEquals(listOf("add one"), wire)
         // Back: both again, each marked.
         connected = true
         onRead = {}
         wire.clear()
         w.start()
-        assertEquals(listOf("add one", "add two", "read one", "read two"), wire)
+        assertEquals(listOf("add one", "read one", "add two", "read two"), wire)
     }
 
     @Test fun theFrameIsTheSameMessageAsChangedAndSilent() {

@@ -104,7 +104,7 @@ class WatchNotificationsTest {
         assertEquals(NotificationType.CALENDAR, sent[1].type)
         assertEquals(firstIds, sent.map { it.id })
         assertEquals("Notifications after the new link: 2 current, 2 of 2 sent (skipped: none); alert: none: the newest is not new since the watch's last update", lines.last())
-        assertTrue(lines.contains("Notification list resync after the new link: 2 items still current on the phone sent again under their own ids, oldest first, then the ones the watch had before marked as read (all silent)"))
+        assertTrue(lines.contains("Notification list resync after the new link: 2 items still current on the phone sent again under their own ids, oldest first, the ones the watch had before marked as read (all silent)"))
         // The watch's list is empty after a new link: nothing is deleted first.
         assertTrue(deleted.isEmpty())
         // A second start command on that link: nothing more.

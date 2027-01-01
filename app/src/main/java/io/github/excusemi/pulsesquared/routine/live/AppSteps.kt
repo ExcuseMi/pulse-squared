@@ -188,7 +188,8 @@ object AppSteps {
     private fun forward(c: Context, step: StepCall, ctx: StepContext, state: RoutineState): StepOutcome {
         val key = ctx.occurrence.source
         val posted = PhoneMirror.posted(key) ?: return StepOutcome.failed("notification_gone")
-        val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else Params.text(step.call.arg(B.PATTERN)) ?: BuzzPattern.NORMAL)
+        val rings = posted.n.type == io.github.excusemi.pulsesquared.notifications.PhoneNotificationType.RINGING
+        val pattern = AppStores.buzzPatterns(c).get(if (ctx.silent || ctx.update) BuzzPattern.LIST else PhoneRoutines.alertOf(step.call, rings))
         val now = System.currentTimeMillis()
         val all = posted.routed(pattern, ctx.watch, Params.switch(step.call.arg(B.APP_NAME)))
         // Only the watches that did not get it lately with this pattern or a stronger one: a routine for watch B still

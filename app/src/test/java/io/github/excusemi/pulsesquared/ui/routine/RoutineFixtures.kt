@@ -93,12 +93,12 @@ object RoutineFixtures {
     val phone get() = Routine("rphone", on = true, trigger = Call(B.NOTIFICATION, mapOf(B.APPS to Arg.Refs(listOf(
         io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.withFilter(signal, io.github.excusemi.pulsesquared.notifications.AppFilter(people = listOf("Ann"), never = listOf("promo"))),
         chat)))),
-        steps = listOf(StepCall("s1", Call(B.FORWARD, mapOf(B.PATTERN to Arg.Scalar("normal"))))))
+        steps = listOf(StepCall("s1", Call(B.FORWARD, mapOf(B.PATTERN to Arg.Scalar("normal"), B.CALLS to Arg.Scalar("ring"))))))
 
     /** Phone calls on the watch, from [who] (null: everyone). */
     fun calls(who: io.github.excusemi.pulsesquared.notifications.AppFilter? = null) = Routine("rcalls", on = true,
         trigger = Call(B.CALL, who?.let { mapOf(B.WHO to io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)!!) }.orEmpty()),
-        conditions = listOf(ConditionCall(Call(B.ASLEEP), not = true)), steps = listOf(StepCall("s1", Call(B.FORWARD, mapOf(B.PATTERN to Arg.Scalar("normal"))))))
+        conditions = listOf(ConditionCall(Call(B.ASLEEP), not = true)), steps = listOf(StepCall("s1", Call(B.FORWARD, mapOf(B.CALLS to Arg.Scalar("ring"))))))
 
     /** A message every morning, on every day. */
     val morning get() = Routine("rmorning", on = true, trigger = Call(B.TIME_AT, mapOf(B.TIME to Arg.Scalar("07:30"), B.DAYS to Arg.Ids(B.DAY_IDS))),

@@ -178,9 +178,12 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             p(PATTERN, R.string.rt_p_pattern, pattern, default = Arg.Scalar("normal")),
         )),
         StepDef(FORWARD, w(R.string.rt_s_forward), watch = true, needs = Shape.MIRROR, params = listOf(
-            p(PATTERN, R.string.rt_p_pattern, pattern, default = Arg.Scalar("normal")),
+            p(PATTERN, R.string.rt_p_pattern, pattern, default = Arg.Scalar(NORMAL)),
+            // A call in one of the apps has its own choice: a chat app's messages buzz and its calls ring.
+            p(CALLS, R.string.rt_p_calls, pattern, default = Arg.Scalar(RING_ALERT), help = R.string.rt_p_calls_help),
             p(APP_NAME, R.string.rt_p_app_name, ParamType.Switch, required = false, help = R.string.rt_p_app_name_help),
-        )).let { s -> s.copy(under = mapOf(CALL to s.copy(name = w(R.string.rt_s_forward_call), params = s.params.filter { it.id != APP_NAME }))) },
+        )).let { s -> s.copy(under = mapOf(CALL to s.copy(name = w(R.string.rt_s_forward_call),
+            params = listOf(p(CALLS, R.string.rt_p_pattern, pattern, default = Arg.Scalar(RING_ALERT)))))) },
     )
 
     private fun message(title: Int, text: Int, pattern: String = NORMAL) = StepCall("s1", Call(MESSAGE, mapOf(
@@ -201,9 +204,9 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
             Call(CAL_EVENT, mapOf(BEFORE to Arg.Ids(listOf("10")), KINDS to Arg.Ids(listOf(TIMED)))),
             message(R.string.rt_sg_calendar_title, R.string.rt_sg_calendar_text), asks = listOf("trigger.$CALENDARS")),
         suggestion("phone", R.string.rt_sg_phone, R.string.rt_sg_phone_about, Group.PHONE_NOTIFICATIONS, Call(NOTIFICATION),
-            StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
+            StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL), CALLS to Arg.Scalar(RING_ALERT)))), asks = listOf("trigger.$APPS"), conditions = notAsleep),
         suggestion("calls", R.string.rt_sg_calls, R.string.rt_sg_calls_about, Group.PHONE_NOTIFICATIONS,
-            Call(CALL), StepCall("s1", Call(FORWARD, mapOf(PATTERN to Arg.Scalar(NORMAL)))), conditions = notAsleep),
+            Call(CALL), StepCall("s1", Call(FORWARD, mapOf(CALLS to Arg.Scalar(RING_ALERT)))), conditions = notAsleep),
         suggestion("battery", R.string.rt_sg_battery, R.string.rt_sg_battery_about, Group.WATCH, Call(HEALTH_BATTERY),
             message(R.string.rt_sg_battery_title, R.string.rt_sg_battery_text), conditions = notAsleep),
         suggestion("ntfy", R.string.rt_sg_ntfy, R.string.rt_sg_ntfy_about, Group.MESSAGES, Call(NTFY, mapOf(PRIORITY to Arg.Ids(listOf(ANY)))),
@@ -322,6 +325,10 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         const val TITLE = "title"
         const val TEXT = "text"
         const val PATTERN = "pattern"
+        /** How [FORWARD] alerts for a call that rings, apart from [PATTERN] for all else ([io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.alertOf]). */
+        const val CALLS = "calls"
+        /** Ring like a call, what a call does unless the person picks another. */
+        const val RING_ALERT = io.github.excusemi.pulsesquared.notifications.BuzzPattern.RING
         /** The forward step's "Show the app name": a chat's or email's first line starts with its app. */
         const val APP_NAME = "app_name"
         const val NORMAL = "normal"

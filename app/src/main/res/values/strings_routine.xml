@@ -165,6 +165,8 @@
     <string name="rt_p_title">Title</string>
     <string name="rt_p_text">Text</string>
     <string name="rt_p_pattern">On the watch</string>
+    <string name="rt_p_calls">For calls</string>
+    <string name="rt_p_calls_help">When someone calls you in one of these apps</string>
     <string name="rt_p_app_name">Show the app name</string>
     <string name="rt_p_app_name_help">Chats and emails start with it, as “Signal: Anna”. About 15 characters fit</string>
 

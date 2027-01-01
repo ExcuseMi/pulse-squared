@@ -13,6 +13,7 @@
  <string name="bz_ring_line">Bis zu 20 Sekunden, die Lichttaste beendet es. Piept auch, wenn der Ton für Anrufe an ist</string>
  <string name="bz_ring_unchecked">Auf diesem Modell noch nicht geprüft</string>
  <string name="bz_ring_as_buzz">Anrufe vibrieren auf deiner Uhr gerade nicht, daher vibriert es nur einmal kurz</string>
+ <string name="bz_ring_call_still">Anrufe vibrieren auf deiner Uhr gerade nicht, das hier also auch nicht</string>
  <string name="bz_how_title">Was jede Auswahl macht</string>
  <string name="bz_how_list">Nur in der Liste: keine Vibration und nicht auf dem Bildschirm. Du siehst es, wenn du nachschaust.</string>
  <string name="bz_how_normal">Vibrieren: vibriert einmal kurz.</string>

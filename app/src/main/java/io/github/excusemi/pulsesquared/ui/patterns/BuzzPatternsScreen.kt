@@ -178,10 +178,15 @@ object RingNote {
         else -> R.string.bz_ring_unchecked
     }
 
-    /** For the watch the screens show. */
-    fun now(context: android.content.Context): String? = runCatching {
+    /** As [of], for a real phone call: it is never played as a buzz instead, so the watch's own Calls choice counts. */
+    fun ofCalls(model: Map<String, String>, call: Boolean?): Int? = of(model, call).let { if (it == R.string.bz_ring_as_buzz) R.string.bz_ring_call_still else it }
+
+    /** For the watch the screens show; [calls]: of a real phone call. */
+    fun now(context: android.content.Context, calls: Boolean = false): String? = runCatching {
         val w = io.github.excusemi.pulsesquared.session.ScreenWatch.key()
-        of(io.github.excusemi.pulsesquared.watchvalues.ModelCaps.of(AppStores.watchStore(context), w), io.github.excusemi.pulsesquared.watchreset.WatchResets.callVibration(w))
+        val model = io.github.excusemi.pulsesquared.watchvalues.ModelCaps.of(AppStores.watchStore(context), w)
+        val vibrates = io.github.excusemi.pulsesquared.watchreset.WatchResets.callVibration(w)
+        if (calls) ofCalls(model, vibrates) else of(model, vibrates)
     }.getOrNull()?.let(io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(context)::getString)
 }
 

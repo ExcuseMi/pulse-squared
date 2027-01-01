@@ -216,7 +216,13 @@ class RoutineEditTest {
         assertFalse(RoutineHealth.of(r, c, f.refs).broken)
         val step = RoutineEdit.steps(c, c.trigger(B.CALL)).first { it.key == B.FORWARD }
         assertEquals("Show the call on the watch", step.name)
-        assertEquals(listOf(B.PATTERN), step.params.map { it.id })
+        assertEquals(listOf(B.CALLS), step.params.map { it.id })
+        assertEquals("On the watch", step.params.single().label)
+        // A new one rings, also the idea; a chat app's calls too, its messages buzz.
+        assertEquals(mapOf(B.CALLS to Arg.Scalar("ring")), r.steps.single().call.args)
+        val both = mapOf(B.PATTERN to Arg.Scalar("normal"), B.CALLS to Arg.Scalar("ring"))
+        assertEquals(both, RoutineEdit.new(c.trigger(B.NOTIFICATION)!!, c).steps.single().call.args)
+        assertEquals(listOf(both, mapOf(B.CALLS to Arg.Scalar("ring"))), listOf(B.PHONE_IDEA, B.CALLS_IDEA).map { k -> f.builtin.suggestions().first { it.key == k }.routine.steps.single().call.args })
         assertEquals(null, RoutineEdit.spec(r, ArgPath(Part.Step("s1"), B.APP_NAME), c))
         assertEquals("Show the notification on the watch", RoutineEdit.steps(c, c.trigger(B.NOTIFICATION)).first { it.key == B.FORWARD }.name)
         assertTrue(RoutineEdit.spec(f.phone, ArgPath(Part.Step("s1"), B.APP_NAME), c) != null)

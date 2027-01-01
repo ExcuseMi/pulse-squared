@@ -51,11 +51,18 @@ Marks: **[seen]** on the watch or in the app's logs, **[manual]** in Casio's man
 ## What the app does with this
 - **Three choices:** Only in the list (silent), Buzz (one alert), Ring like a call (one call of up to 20 seconds). One line each. The
   older patterns with two or three buzzes put the same message in the list two or three times.
+- **A phone call that rings** (also a chat app's) follows the routine's choice for calls. Ring like a call: type 1, the
+  default. Buzz: type 2 with an alert. Only in the list: type 2 without one. Each is one add and, when the phone stops
+  ringing, one delete, which marks the line as read and does not vibrate. A call is never sent again on a new connection.
+- Type 2 is "missed call" in Casio's app. On the watch it is a phone icon with our own words: the caller and, for the phone's
+  own calls, "Incoming call". **[seen, with our test texts]**
 - **Wake-up alarm:** calls of 20 seconds with 4 seconds between them, so one line per ring, until you stop it on the phone.
 - **Its own messages** start with their title instead of the app's name, because the first word is what the list shows.
 - A phone notification that is posted again with new text is a new line; the old one stays.
 
 ## Not known
+- Whether a type 2 line looks the same as a type 1 line next to it, and which of the watch's sound settings (calls or
+  notifications) it follows.
 - Whether the list also empties on a connection you start with a button.
 - What the watch's own Do Not Disturb does with a call.
 - Whether the watch shows the message types for news, health, location and others in a useful way.
@@ -66,7 +73,7 @@ Marks: **[seen]** on the watch or in the app's logs, **[manual]** in Casio's man
 - Frame: id (4 bytes, low byte first), event (0 add, 1 changed, 2 delete), flags (1 = alert), type, time as text
   (`20270101T132000`), then app, title, subtitle and text, each with a 2-byte length. Limits: 40, 40, 40 and 250 bytes.
 - Delete: id, `02`, then 25 zero bytes. Three other forms did the same. **[seen]**
-- Types the app uses: 0 other (social apps too), 1 incoming call, 2 missed call, 4 chat, 5 calendar, 6 mail. 3 is voicemail.
+- Types the app uses: 0 other (social apps too), 1 incoming call (only for a ring), 2 missed call (a call with one buzz or none), 4 chat, 5 calendar, 6 mail. 3 is voicemail.
 - Use flags 0 and 1 only. Shortly after a test with another value the watch was back at factory settings; whether that was
   the cause is not proven.
 - `0x3D`: commands from the watch (`3D 01` start, `3D 11` pause while a setting is open) and the message settings. Read with

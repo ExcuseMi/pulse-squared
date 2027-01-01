@@ -109,7 +109,7 @@ class BuzzPatternsScreenshotTest : ScreenshotTest() {
     private fun step(name: String, dark: Boolean) {
         val res = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
         val env = io.github.excusemi.pulsesquared.ui.routine.RoutinePageEnv(io.github.excusemi.pulsesquared.ui.routine.RoutineFixtures.catalog, patterns = PatternText.options(res, list))
-        val spec = env.catalog.step(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.FORWARD)!!.params.single { it.type == io.github.excusemi.pulsesquared.routine.model.ParamType.AlertPattern }
+        val spec = env.catalog.step(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.FORWARD)!!.params.single { it.id == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.PATTERN }
         val say = io.github.excusemi.pulsesquared.ui.routine.RoutineSay(res, patterns = env.patterns)
         for (id in listOf("normal", "important", "urgent")) assertEquals(str(R.string.bz_normal), say.arg(spec, io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(id)))
         assertEquals("not picked", str(R.string.bz_normal), say.arg(spec, spec.default))
@@ -122,6 +122,25 @@ class BuzzPatternsScreenshotTest : ScreenshotTest() {
     }
     @Test fun aStepsPicker() = step("alerts_step_picker_en_light", dark = false)
     @Test @Config(qualifiers = "+nl") fun aStepsPickerDutchDark() = step("alerts_step_picker_nl_dark", dark = true)
+
+    /** The picker for calls: the same three, a ring chosen, and what the watch's own Calls choice does to it. */
+    private fun calls(name: String) {
+        val res = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        val env = io.github.excusemi.pulsesquared.ui.routine.RoutinePageEnv(io.github.excusemi.pulsesquared.ui.routine.RoutineFixtures.catalog, patterns = PatternText.options(res, list, str(R.string.bz_ring_as_buzz)),
+            callPatterns = PatternText.options(res, list, str(R.string.bz_ring_call_still)))
+        val spec = env.catalog.step(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.FORWARD)!!.params.single { it.id == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.CALLS }
+        assertEquals("not picked", str(R.string.bz_ring), io.github.excusemi.pulsesquared.ui.routine.RoutineSay(res, patterns = env.patterns).arg(spec, spec.default))
+        var got: io.github.excusemi.pulsesquared.routine.model.Arg? = null
+        show(false) { io.github.excusemi.pulsesquared.ui.routine.ParamPicker(spec, null, "app:phone/forward", env, emptyList(), { got = it }, {}) }
+        shot(name)
+        composeRule.onNode(hasText(str(R.string.bz_ring_call_still), substring = true)).assertExists()
+        composeRule.onNode(hasText(str(R.string.bz_ring_as_buzz), substring = true)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.bz_normal)).performClick()
+        assertEquals(io.github.excusemi.pulsesquared.routine.model.Arg.Scalar("normal"), got)
+    }
+    @Test fun theCallsPicker() = calls("alerts_calls_picker_en_light")
+    @Test @Config(qualifiers = "+nl") fun theCallsPickerDutch() = calls("alerts_calls_picker_nl_light")
+    @Test @Config(qualifiers = "+de") fun theCallsPickerGerman() = calls("alerts_calls_picker_de_light")
 
     /** Every place that picks one (routine steps, plugins' inputs, the send step) offers the same three, the older ids as Buzz. */
     @Test fun everyChoiceOffersTheSameThree() {

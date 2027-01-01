@@ -56,7 +56,7 @@ class ChatCallPathTest {
         }
 
         suspend fun send(state: CallState) = watch.send(AppNotification(PhoneNotificationType.of(app.pkg, PhoneNotificationPolicy.CATEGORY_CALL, state == CallState.RINGING),
-            "20261201T090000", "Chat", "Sam", "Call", key = key))
+            "20261201T090000", "Chat", "Sam", "Call", key = key), BuzzPattern.DEFAULTS.first { it.ring })
 
         suspend fun ring() = post(state(app.callType, app.fullScreen))
         suspend fun answer() = post(state(if (app.callType == PhoneNotificationPolicy.CALL_TYPE_UNKNOWN) app.callType else PhoneNotificationPolicy.CALL_TYPE_ONGOING, false))

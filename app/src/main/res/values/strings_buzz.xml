@@ -13,6 +13,7 @@
     <string name="bz_ring_line">Up to 20 seconds, the Light button stops it. Beeps too with the sound on for calls</string>
     <string name="bz_ring_unchecked">Not checked on this model yet</string>
     <string name="bz_ring_as_buzz">Calls do not vibrate on your watch now, so this plays as Buzz</string>
+    <string name="bz_ring_call_still">Calls do not vibrate on your watch now, so this does not either</string>
     <string name="bz_how_title">What each choice does</string>
     <string name="bz_how_list">Only in the list: no buzz, and not on the screen. You see it when you look.</string>
     <string name="bz_how_normal">Buzz: one short buzz.</string>

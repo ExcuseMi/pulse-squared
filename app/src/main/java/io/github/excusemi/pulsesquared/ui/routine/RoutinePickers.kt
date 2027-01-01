@@ -88,6 +88,8 @@ class RoutinePageEnv(
     val waysToSetUp: Map<String, WayToSetUp> = emptyMap(),
     /** The ways that were set up (a web link needs nothing, so it is none of them): the only one is picked in a new step. */
     val waysSetUp: Set<String> = emptySet(),
+    /** [patterns] as a real phone call plays them. */
+    val callPatterns: List<Option> = patterns,
     /** The settings a routine that is on keeps a certain way, each with that routine's id and name: no other routine can set them. */
     val kept: Map<String, Pair<String, String>> = emptyMap(),
     /** Whether Android gives this app the location, for a message that sends it. */
@@ -193,8 +195,8 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
         ParamType.Callers -> CallersSheet(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callersOf(current),
             { onDone(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)) }, onDismiss)
         ParamType.AlertPattern -> {
-            val ids = env.patterns.map { it.id }
-            ChoiceDialog(spec.label, env.patterns.map { it.label }, Params.text(current).let { id -> env.patterns.indexOfFirst { it.means(id) } }, { onDone(Arg.Scalar(ids[it])) }, onDismiss, lines = env.patterns.map { it.line })
+            val patterns = if (spec.id == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.CALLS) env.callPatterns else env.patterns
+            ChoiceDialog(spec.label, patterns.map { it.label }, Params.text(current).let { id -> patterns.indexOfFirst { it.means(id) } }, { onDone(Arg.Scalar(patterns[it].id)) }, onDismiss, lines = patterns.map { it.line })
         }
         ParamType.WatchSettings -> {
             val now = settingsOf(current)

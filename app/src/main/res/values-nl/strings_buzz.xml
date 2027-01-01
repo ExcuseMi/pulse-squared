@@ -13,6 +13,7 @@
     <string name="bz_ring_line">Tot 20 seconden, de lichtknop stopt het. Piept ook met het geluid voor oproepen aan</string>
     <string name="bz_ring_unchecked">Nog niet nagekeken op dit model</string>
     <string name="bz_ring_as_buzz">Oproepen trillen nu niet op je horloge, dus dit trilt één keer kort</string>
+    <string name="bz_ring_call_still">Oproepen trillen nu niet op je horloge, dus dit ook niet</string>
     <string name="bz_how_title">Wat elke keuze doet</string>
     <string name="bz_how_list">Alleen in de lijst: trilt niet en komt niet op het scherm. Je ziet het als je kijkt.</string>
     <string name="bz_how_normal">Trillen: trilt één keer kort.</string>

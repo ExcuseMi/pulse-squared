@@ -142,7 +142,9 @@ class WatchNotifications(
         if (paused(n, dnd, what)) return NotificationSender.Outcome.EMPTY
         val pick = DndPatterns.pick(asked, runCatching { dndFilter() }.getOrDefault(PhoneDnd.ALL), dnd, patternOf)
         pick.line?.let(log)
-        val pattern = playable(pick.pattern)
+        // A phone call with Ring like a call is the watch's own incoming call, also when calls do not vibrate on it: the person's choice there.
+        val phoneCall = n.type == PhoneNotificationType.RINGING && n.key?.let(ResendPlan::isPhoneKey) == true
+        val pattern = if (phoneCall) pick.pattern else playable(pick.pattern)
         // A watch without vibration gives its own alert sound (a beep).
         AlertWay.line(pattern, null, runCatching { way() }.getOrDefault(AlertWay.BUZZ))?.let(log)
         val from = source ?: n.key?.takeIf(ResendPlan::isPhoneKey)?.split('|')?.getOrNull(1) ?: what
@@ -157,7 +159,7 @@ class WatchNotifications(
             if (paused(n, dnd, what)) return NotificationSender.Outcome.EMPTY
         }
         if (!WatchNotificationRules.kept(withId)) {
-            val call = withId.key?.takeIf(ResendPlan::isPhoneKey) ?: return (if (pattern.ring && withId.alert) ringOrPlain(LongAlert(withId.key, withId.id, from), withId, sendRaw) else sendRaw(withId)).also { if (it == NotificationSender.Outcome.SENT) { list.setLastUpdate(now()) } }
+            val call = withId.key?.takeIf(ResendPlan::isPhoneKey) ?: return (if (pattern.ring && withId.alert) ringOrPlain(LongAlert(withId.key, withId.id, from), withId, sendRaw) else sendRaw(withId.copy(type = PhoneNotificationType.onWatch(withId.type, pattern)))).also { if (it == NotificationSender.Outcome.SENT) { list.setLastUpdate(now()) } }
             return sendCall(withId, call, pattern, from)
         }
         val key = withId.key ?: "own:${now()}:${unnamed.incrementAndGet()}"
@@ -510,13 +512,17 @@ class WatchNotifications(
      * A phone call [n] (status bar [key]): not kept, never sent again on a new link. A call that is over already (it
      * ended while the routines forwarded it) is not sent. Its send can wait for the watch (a pause it asked for); a call
      * that ends meanwhile ([removed]) is dropped before it goes out, never sent late. Once on the watch, the call's end
-     * deletes it there.
+     * deletes it there. One that rings alerts as [pattern] says: the watch's incoming call for Ring like a call, else its
+     * one alert or none ([PhoneNotificationType.onWatch]).
      */
-    private suspend fun sendCall(n: AppNotification, key: String, pattern: BuzzPattern, source: String): NotificationSender.Outcome = coroutineScope {
+    private suspend fun sendCall(posted: AppNotification, key: String, pattern: BuzzPattern, source: String): NotificationSender.Outcome = coroutineScope {
         val endedLine = "Notifications: a phone call ended before it reached the watch, not sent"
         if (callOver(key)) { log(endedLine); return@coroutineScope NotificationSender.Outcome.EMPTY }
-        // Known before its send starts, so an end from now on finds it.
-        val rings = n.alert && n.type == org.avmedia.gshockapi.NotificationType.PHONE_CALL_URGENT
+        val n = posted.copy(type = PhoneNotificationType.onWatch(posted.type, pattern))
+        // Known before its send starts, so an end from now on finds it. A call with one buzz is a call too: no ring over it.
+        val rings = posted.alert && posted.type == PhoneNotificationType.RINGING
+        if (posted.type == PhoneNotificationType.RINGING) log("Notifications: a phone call goes to the watch as " +
+            if (!posted.alert) "a silent line in the list" else if (pattern.ring) "a ring" else "one buzz")
         val mineCall = Call(n.id, rings)
         calls.put(key, mineCall)?.let { old ->
             old.replaced = true

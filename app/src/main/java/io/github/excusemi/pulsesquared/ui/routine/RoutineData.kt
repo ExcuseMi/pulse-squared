@@ -42,8 +42,8 @@ object RoutineData {
     fun env(c: Context): RoutinePageEnv {
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
         val refs = AppRefs(c)
-        val patterns = runCatching {
-            io.github.excusemi.pulsesquared.ui.patterns.PatternText.options(res, io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(c).all(), io.github.excusemi.pulsesquared.ui.patterns.RingNote.now(c))
+        fun patterns(calls: Boolean) = runCatching {
+            io.github.excusemi.pulsesquared.ui.patterns.PatternText.options(res, io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(c).all(), io.github.excusemi.pulsesquared.ui.patterns.RingNote.now(c, calls))
         }.getOrDefault(emptyList())
         val watches = runCatching {
             io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(c).distinctBy { it.uppercase() }
@@ -73,12 +73,13 @@ object RoutineData {
         val off = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filterTo(HashSet()) { s -> sources?.state(s)?.on != true }
         val access = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true)
         val dialer = io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.dialer(c)
-        return RoutinePageEnv(LiveRoutines.catalog(c), refs, refs::all, patterns, watches, { id -> providers.firstOrNull { it.id.value == id }?.name }, settings, appNames,
+        return RoutinePageEnv(LiveRoutines.catalog(c), refs, refs::all, patterns(calls = false), watches, { id -> providers.firstOrNull { it.id.value == id }?.name }, settings, appNames,
             off, runCatching { io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing() }.getOrDefault(emptySet()),
             notificationAccess = access,
             callsAsk = dialer != null && io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.missing(c).isNotEmpty(),
             callsHeard = access || io.github.excusemi.pulsesquared.notifications.PhoneStateCalls.on(c), dialer = dialer,
             waysToSetUp = waysToSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()),
+            callPatterns = patterns(calls = true),
             waysSetUp = waysSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()),
             kept = runCatching { kept(io.github.excusemi.pulsesquared.routines.WhileRunner.store(c).all(io.github.excusemi.pulsesquared.session.ScreenWatch.key()), res) }.getOrDefault(emptyMap()),
             location = runCatching { LocationAccess.of(c) }.getOrDefault(LocationAccess.ALWAYS),

@@ -53,7 +53,61 @@ class SavedAlertsUpgradeTest {
 
     private val old = routines("list", "normal", "important", "urgent")
     /** The step of a plugin waits until its params are known. */
-    private val now = routines("list", "normal", "normal", "normal").replace("js:lamp/blink\",\"args\":{\"pattern\":\"normal\"", "js:lamp/blink\",\"args\":{\"pattern\":\"urgent\"")
+    private val now = routines("list", "normal", "normal", "normal").replace("js:lamp/blink\",\"args\":{\"pattern\":\"normal\"", "js:lamp/blink\",\"args\":{\"pattern\":\"urgent\"").withCalls()
+
+    /** The forward steps with their choice for calls: as the calls were. */
+    private fun String.withCalls() = replace("\"app_name\":\"true\",\"pattern\":\"list\"", "\"app_name\":\"true\",\"pattern\":\"list\",\"calls\":\"list\"")
+        .replace("\"pattern\":\"normal\"},\"id\":\"s2\"},{\"key\":\"js", "\"pattern\":\"normal\",\"calls\":\"ring\"},\"id\":\"s2\"},{\"key\":\"js")
+
+    private fun callRoutine(args: String) = """{"v":1,"routines":[{"id":"c1","on":true,"watch":"*","trigger":{"key":"app:phone/call"},"steps":[{"key":"app:phone/forward"$args,"id":"s1"}]}]}"""
+
+    /** A call rang whatever its routine said, and only Only in the list kept it silent: so it stays, once. */
+    @Test fun aCallRoutineGoesOnAsItWasOnce() {
+        for ((before, after) in listOf(""","args":{"pattern":"normal"}""" to "ring", ""","args":{"pattern":"urgent"}""" to "ring", ""","args":{"pattern":"ring"}""" to "ring", "" to "ring",
+            ""","args":{"pattern":"list"}""" to "list")) {
+            val file = File(dir, "calls.json").apply { writeText(callRoutine(before)) }
+            val store = RoutineStore(file)
+            fun args() = com.google.gson.JsonParser.parseString(file.readText()).asJsonObject.getAsJsonArray("routines")[0].asJsonObject.getAsJsonArray("steps")[0].asJsonObject.get("args").toString()
+            assertEquals(before, """{"calls":"$after"}""", args())
+            val count = store.takeUpgraded()
+            assertEquals(mapOf(after to 1), count.calls)
+            assertTrue(count.line(), count.line().startsWith("Alerts saved by an older version: ") && count.line().endsWith("the calls of routines as they were: 1 $after"))
+            assertFalse("a second start", RoutineStore(file).takeUpgraded().any)
+            // The person picks another: kept over a save and every later start.
+            for (pick in listOf("normal", "list", "ring")) {
+                store.update("c1") { r -> r.copy(steps = r.steps.map { it.copy(call = it.call.with("calls", io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(pick))) }) }
+                assertEquals("""{"calls":"$pick"}""", args())
+                assertFalse(RoutineStore(file).takeUpgraded().any)
+                assertEquals("""{"calls":"$pick"}""", args())
+            }
+        }
+    }
+
+    /** A routine on apps: its messages keep their choice, its calls get theirs; changing one later leaves the other. */
+    @Test fun aRoutineOfMessagesAndCallsKeepsBoth() {
+        val file = File(dir, "mixed.json").apply { writeText(callRoutine(""","args":{"pattern":"normal"}""").replace("app:phone/call", "app:phone/notification")) }
+        val store = RoutineStore(file)
+        fun both() = RoutineStore(file).all.value.single().steps.single().call.let { c ->
+            io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.run { alertOf(c, ringing = false) to alertOf(c, ringing = true) } }
+        fun pick(param: String, to: String) = store.update("c1") { r -> r.copy(steps = r.steps.map { it.copy(call = it.call.with(param, io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(to))) }) }
+        assertEquals("normal" to "ring", both())
+        pick("pattern", "list")
+        assertEquals("list" to "ring", both())
+        pick("calls", "normal")
+        assertEquals("list" to "normal", both())
+    }
+
+    /** A backup from before: its call routine rings on, one restored later with the person's choice keeps that. */
+    @Test fun anOldBackupKeepsItsCallsRinging() {
+        val zip = File(context.cacheDir, "calls.zip")
+        AppDataFiles.export(context, Uri.fromFile(zip))
+        val c = (AppDataFiles.read(context, Uri.fromFile(zip)) as ArchiveRead.Ok).content
+        for ((file, calls) in listOf(callRoutine(""","args":{"pattern":"normal"}""") to "ring", callRoutine(""","args":{"pattern":"list"}""") to "list", callRoutine(""","args":{"calls":"normal"}""") to "normal")) {
+            AppDataFiles.import(context, c.copy(routines = file), emptyMap())
+            assertEquals(calls, io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.alertOf(RoutineStore.of(context).all.value.single().steps.single().call, ringing = true))
+            assertTrue(File(context.filesDir, RoutineStore.FILE).readText().contains("\"calls\":\"$calls\""))
+        }
+    }
 
     @Test fun aRoutinesFileIsRewrittenBeforeItIsReadAndOnlyOnce() {
         val file = File(dir, "routines.json").apply { writeText(old) }
@@ -69,7 +123,7 @@ class SavedAlertsUpgradeTest {
         // The plugin runs: its step too, then nothing more.
         fun plugins() = store.upgradePlugins { key, param -> key == "js:lamp/blink" && param == "pattern" }
         assertEquals(mapOf("urgent" to 1), plugins().ids)
-        assertEquals(routines("list", "normal", "normal", "normal"), file.readText())
+        assertEquals(routines("list", "normal", "normal", "normal").withCalls(), file.readText())
         assertFalse(plugins().any)
     }
 

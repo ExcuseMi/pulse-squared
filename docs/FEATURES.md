@@ -182,11 +182,14 @@ What the watch does with a message, its list, icon and vibration: [NOTIFICATIONS
   all of that app; only numbers changed: 90), or, outside chats, after 3 more alerts in 10 minutes. A new message that
   comes too soon still goes through the routine's Send a message and Home Assistant steps, at most 6 a minute.
 - Phone calls: a routine that starts on "Incoming call", from everyone or from chosen people (names, or words in the name
-  or number). A ringing call alerts once, for up to 20 seconds; answered, declined or over ends it, and so does the Light
-  button. One line stays in the watch's list. With Android's permission (asked on the routine's page) the app hears from
-  the phone that it rings, and shows the contact's name, else the number. Without it, or when the phone does not say so in
-  time, the call comes from the phone app's notification.
-  Calls of chat apps are notifications of their app. An idea for it is in Ideas, off as every idea.
+  or number). The routine says how the watch alerts: Ring like a call (up to 20 seconds, the one it starts with), Buzz or
+  Only in the list. A call alerts once; answered, declined or over ends a ring, and so does the Light button. One line
+  stays in the watch's list. With Android's permission (asked on the routine's page) the app hears from the phone that it
+  rings, and shows the contact's name, else the number. Without it, or when the phone does not say so in time, the call
+  comes from the phone app's notification.
+  Calls of chat apps are notifications of their app; that routine has a choice of its own for them, For calls, next to
+  the one for messages. Routines from before keep what their calls did: a ring, or only in the list. An
+  idea for it is in Ideas, off as every idea.
 - The Watch tab has App notifications and Phone calls as fixed rows: what of them reaches the watch now, and their routines.
 - "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's or email's first line on the watch starts with its app,
   "Signal: Anna". Calls and calendar events stay as they are.

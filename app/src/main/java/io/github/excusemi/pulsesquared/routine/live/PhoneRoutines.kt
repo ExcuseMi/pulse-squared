@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.routine.live
 
 import io.github.excusemi.pulsesquared.notifications.AppFilter
 import io.github.excusemi.pulsesquared.notifications.AppFilterPolicy
+import io.github.excusemi.pulsesquared.notifications.BuzzPattern
 import io.github.excusemi.pulsesquared.notifications.Who
 import io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.Companion as B
 import io.github.excusemi.pulsesquared.routine.engine.Fire
@@ -101,6 +102,16 @@ object PhoneRoutines {
         val sent = steps.maxBy(::buzzes)
         return Resend(null, silent = buzzes(sent) == 0, appName = Params.switch(sent.arg(B.APP_NAME)))
     }
+
+    /**
+     * How the forward step [c] alerts (a pattern id): a call that rings ([ringing]) by its own choice ([B.CALLS]), all
+     * else by [B.PATTERN]. A step from before that choice: [callsOf].
+     */
+    fun alertOf(c: Call, ringing: Boolean): String =
+        if (ringing) Params.text(c.arg(B.CALLS)) ?: callsOf(Params.text(c.arg(B.PATTERN))) else Params.text(c.arg(B.PATTERN)) ?: BuzzPattern.NORMAL
+
+    /** What a call did with the one choice [pattern] of before 0.1.530: it rang, and only Only in the list kept it silent. */
+    fun callsOf(pattern: String?): String = if (pattern == BuzzPattern.LIST) BuzzPattern.LIST else BuzzPattern.RING
 
     /** What [resend] says: why not ([skip]; null: it goes), [silent] and with the app's name ([appName]). */
     data class Resend(val skip: String?, val silent: Boolean = false, val appName: Boolean = false)

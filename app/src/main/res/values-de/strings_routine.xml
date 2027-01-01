@@ -165,6 +165,8 @@
  <string name="rt_p_title">Titel</string>
  <string name="rt_p_text">Text</string>
  <string name="rt_p_pattern">Auf der Uhr</string>
+ <string name="rt_p_calls">Bei Anrufen</string>
+ <string name="rt_p_calls_help">Wenn dich jemand über eine dieser Apps anruft</string>
  <string name="rt_p_app_name">App-Namen anzeigen</string>
  <string name="rt_p_app_name_help">Chats und E-Mails beginnen damit: „Signal: Anna“. Etwa 15 Zeichen passen</string>
 

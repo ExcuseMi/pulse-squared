@@ -24,7 +24,7 @@ data class BuzzPattern(val id: String, val count: Int, val dnd: String = id) {
         /** Two and three buzzes, until 0.1.525: saved ones are Buzz ([current]). */
         const val IMPORTANT = "important"
         const val URGENT = "urgent"
-        /** Ring like a call. Never the default anywhere. */
+        /** Ring like a call. The default for a phone call that rings, and for nothing else. */
         const val RING = "ring"
         /** How long the watch alerts for an incoming call by itself (measured on a GBX-H5600, 12-31). */
         const val RING_MS = 20_000L

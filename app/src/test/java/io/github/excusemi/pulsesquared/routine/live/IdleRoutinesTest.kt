@@ -322,6 +322,29 @@ class IdleRoutinesTest {
         PhoneMirror.removed("n1")
     }
 
+    /** One routine on a chat app, from its post to what the watch is asked: its messages by their choice, its calls by theirs; so the phone's own calls. */
+    @Test fun aCallFollowsTheRoutinesChoiceForCalls() {
+        fun steps(vararg a: Pair<String, String>) = listOf(StepCall("s1", Call(B.FORWARD, a.associate { (k, v) -> k to Arg.Scalar(v) })))
+        fun asked(key: String, type: org.avmedia.gshockapi.NotificationType, own: Boolean): String = runBlocking {
+            val n = org.avmedia.gshockapi.AppNotification(type, "20261201T090000", "Chat", "Anna", "Hi")
+            val who = io.github.excusemi.pulsesquared.notifications.Who.NONE
+            PhoneForward.post(app, key, n, who, io.github.excusemi.pulsesquared.notifications.DndWay.APP, 1L)
+            assertEquals(PhoneMirror.Way.SENT, PhoneForward.fire(key, "org.example.chat", "Chat", n, who, 1L, call = own))
+            val routed = org.avmedia.gshockapi.ProgressEvents.getPayload("AppNotification") as io.github.excusemi.pulsesquared.services.RoutedNotification
+            assertEquals("the type the watch's side looks at", type, routed.shown!!.type)
+            PhoneMirror.removed(key)
+            routed.patterns.values.single().id
+        }
+        val rings = io.github.excusemi.pulsesquared.notifications.PhoneNotificationType.RINGING
+        val message = org.avmedia.gshockapi.NotificationType.MESSAGE
+        RoutineStore.of(app).save(listOf(chats))
+        start()
+        for (calls in listOf("ring", "normal", "list")) {
+            routines(chats.copy(steps = steps(B.PATTERN to "normal", B.CALLS to calls)), Routine("r3", on = true, trigger = Call(B.CALL), steps = steps(B.CALLS to calls)))
+            assertEquals(listOf("normal", calls, calls), listOf(asked("m-$calls", message, false), asked("c-$calls", rings, false), asked("p-$calls", rings, true)))
+        }
+    }
+
     @Test fun aRestartWithNoneOnClosesWhatWasOpen() {
         val at = System.currentTimeMillis() + 3_600_000
         memory.put(Occurrence("gone", Routine.ALL, B.TIME_AT, "t", at, 0, at, at + 60_000))

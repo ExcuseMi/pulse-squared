@@ -201,7 +201,7 @@ class RingAlertTest {
     @Test fun aPhoneCallGoesAtOnceAndNoLongOneOverIt(): Unit = runBlocking {
         val w = watch()
         w.send(chat("a"), long)
-        w.send(call())
+        w.send(call(), long)
         // Ours is not cut for it: that would mark the message read.
         assertEquals(listOf("1 true a", "1 true Sam"), wire.toList())
         w.removed(chat("a").key!!)
@@ -369,10 +369,13 @@ class RingAlertTest {
         assertEquals(1, ours())
     }
 
-    @Test fun itIsNeverADefault() {
+    @Test fun onlyAPhoneCallRingsByDefault() {
         assertEquals("ring", BuzzPatterns(Mem()).get("ring").id)
         assertTrue(BuzzPattern.DEFAULTS.none { it.dnd != it.id })
         val main = java.io.File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "BuzzPatterns.kt" && it.name != "BuzzPatternsScreen.kt" }
-        assertEquals("no code picks it by itself", emptyList<String>(), main.filter { "BuzzPattern.RING" in it.readText().replace("BuzzPattern.RING_MS", "") }.map { it.name }.toList())
+        // The choice for calls of a routine's step, and what it was before it had one.
+        assertEquals("no other code picks it by itself", listOf("BuiltinRoutines.kt", "PhoneRoutines.kt"), main.filter { "BuzzPattern.RING" in it.readText().replace("BuzzPattern.RING_MS", "") }.map { it.name }.sorted().toList())
+        val steps = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines({ "x" }).steps()
+        assertEquals(listOf("calls"), steps.flatMap { it.params }.filter { it.default == io.github.excusemi.pulsesquared.routine.model.Arg.Scalar("ring") }.map { it.id })
     }
 }

@@ -7,9 +7,18 @@ import org.avmedia.gshockapi.NotificationType
 object PhoneNotificationType {
     /**
      * A ringing call: the watch's incoming call (1), which alerts for up to 20 s until its entry is deleted when the
-     * ringing stops. [NotificationType.PHONE_CALL] (2) is its missed call, one short alert.
+     * ringing stops. Only an alert choice of Ring like a call is written as it ([onWatch]).
      */
     val RINGING = NotificationType.PHONE_CALL_URGENT
+
+    /**
+     * A ringing call with Buzz or Only in the list: the watch's missed call (2), which alerts once and shows a phone
+     * icon. The watch writes no words of its own for it: what it shows is ours, the caller and "Incoming call".
+     */
+    val ONCE = NotificationType.PHONE_CALL
+
+    /** The type [type] goes to the watch as with [pattern]: a ringing call is the watch's incoming call only when it may ring. */
+    fun onWatch(type: NotificationType, pattern: BuzzPattern): NotificationType = if (type == RINGING && !pattern.ring) ONCE else type
 
     private val knownApps = mapOf(
         "com.google.android.calendar" to NotificationType.CALENDAR,

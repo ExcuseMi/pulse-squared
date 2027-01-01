@@ -60,4 +60,18 @@ class HrSensorNightReadTest {
             "gshock-cccccccccccc", ms(read.plusMinutes(5)))
         assertEquals(NightGuard.NightRead(read, woke), HrSensor.nightReadAt(app, "gshock-cccccccccccc"))
     }
+
+    /** Each start left one more follower; 64 of them waiting for a write held every thread the writes need. */
+    @Test fun startingAgainLeavesOneFollower() = kotlinx.coroutines.runBlocking {
+        val followers = (io.github.excusemi.pulsesquared.events.Events.live as kotlinx.coroutines.flow.MutableSharedFlow<Event>).subscriptionCount
+        suspend fun settled(): Int {
+            var last = -1
+            while (followers.value != last) { last = followers.value; kotlinx.coroutines.delay(300) }
+            return last
+        }
+        HrSensor.load(app)
+        val one = settled()
+        repeat(70) { HrSensor.load(app) }
+        assertEquals(one, settled())
+    }
 }

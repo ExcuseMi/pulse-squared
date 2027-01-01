@@ -12,9 +12,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextStyle
@@ -29,12 +29,9 @@ data class ChartSeries(
     val color: Color,
     /** A dashed line: what is expected, not measured (the battery's way to empty). Lines only. */
     val dashed: Boolean = false,
-    /** A solid line coloured by its height instead of [color] (a battery's green, amber and red), from the bottom up. */
-    val tones: List<ChartTone> = emptyList(),
+    /** A solid line that runs smoothly through these colours with its height instead of [color]: value to colour, from the bottom up. */
+    val gradient: List<Pair<Float, Color>> = emptyList(),
 )
-
-/** [color] for the values up to [upTo] (the last one: the rest). */
-data class ChartTone(val upTo: Float, val color: Color)
 
 enum class ChartKind { BARS, LINES }
 
@@ -360,9 +357,9 @@ fun HistoryChart(
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
             }
             series.filter { !it.dashed }.forEach { ser ->
-                // Colours that must be told apart need a little more width than one colour.
-                val stroke = if (ser.tones.isEmpty()) 4f else 2.5.dp.toPx()
-                val brush = toneBrush(ser, base, base - plotH, ::y)
+                // Colours need a little more width to be seen than one colour.
+                val stroke = if (ser.gradient.isEmpty()) 4f else 2.5.dp.toPx()
+                val brush = lineBrush(ser, base, base - plotH, ::y)
                 var prev: Offset? = null
                 var empty = 0
                 ser.values.forEachIndexed { i, v ->
@@ -389,18 +386,10 @@ fun HistoryChart(
     }
 }
 
-/** The ink of a line: its colour, or its tones as bands with hard edges from [bottom] up to [top]. */
-private fun toneBrush(s: ChartSeries, bottom: Float, top: Float, y: (Float) -> Float): Brush {
-    if (s.tones.size < 2) return SolidColor(s.tones.firstOrNull()?.color ?: s.color)
-    val stops = mutableListOf<Pair<Float, Color>>()
-    var from = 0f
-    s.tones.forEachIndexed { i, t ->
-        val to = if (i == s.tones.lastIndex) 1f else ((bottom - y(t.upTo)) / (bottom - top)).coerceIn(from, 1f)
-        stops += from to t.color
-        stops += to to t.color
-        from = to
-    }
-    return Brush.verticalGradient(*stops.toTypedArray(), startY = bottom, endY = top)
+/** The ink of a line: its colour, or its gradient over the plot from [bottom] up to [top]. */
+private fun lineBrush(s: ChartSeries, bottom: Float, top: Float, y: (Float) -> Float): Brush {
+    if (s.gradient.size < 2) return SolidColor(s.gradient.firstOrNull()?.second ?: s.color)
+    return Brush.verticalGradient(*s.gradient.map { (v, c) -> ((bottom - y(v)) / (bottom - top)).coerceIn(0f, 1f) to c }.toTypedArray(), startY = bottom, endY = top)
 }
 
 /** Whether the line under the chart about empty slots is shown: some slots have values and some have none. */

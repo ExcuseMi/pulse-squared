@@ -255,12 +255,12 @@ fun BatteryContent(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BATTERY_RANGES.forEach { n -> SwChip(androidx.compose.ui.res.pluralStringResource(R.plurals.battery_range_days, n, n), days == n) { days = n } }
             }
-            val line = MaterialTheme.colorScheme.primary
+            val line = batteryToneColor(BatteryTone.GOOD)
             val projection = page.projection
             val zoom = io.github.excusemi.pulsesquared.ui.health.history.rememberChartZoom(days)
             val h24 = io.github.excusemi.pulsesquared.i18n.hour24()
             HistoryChart(
-                listOf(ChartSeries(chart.level, line, tones = batteryChartTones(false, ui.now?.family?.low)), ChartSeries(chart.projection, muted, dashed = true)),
+                listOf(ChartSeries(chart.level, line, gradient = batteryGradient(false, ui.now?.family?.low)), ChartSeries(chart.projection, muted, dashed = true)),
                 ChartKind.LINES,
                 ChartAxes("%", chart.dayLabels(zone, locale)),
                 modifier = Modifier.testTag(BATTERY_CHART_TAG),
@@ -334,7 +334,7 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color, n: Int, onR
     if (chart == null) {
         Column(Modifier.testTag(BATTERY_EMPTY_TAG)) { EmptyLine(stringResource(R.string.battery_no_readings)) }
     } else {
-        val line = MaterialTheme.colorScheme.primary
+        val line = batteryToneColor(BatteryTone.GOOD)
         val zoom = io.github.excusemi.pulsesquared.ui.health.history.rememberChartZoom(n)
         val onPick = remember(from) { { i: Int? -> if (i != null) picked = from.plusDays(i.toLong()).toString() } }
         androidx.compose.foundation.layout.BoxWithConstraints { val width = maxWidth; Column(verticalArrangement = Arrangement.spacedBy(io.github.excusemi.pulsesquared.ui.design.Space.row)) {
@@ -346,7 +346,7 @@ private fun LevelCard(ui: BatteryPageUi, zone: ZoneId, muted: Color, n: Int, onR
         val risesSpoken = if (!risesDrawn) "" else " " + androidx.compose.ui.res.pluralStringResource(R.plurals.battery_rises_spoken, rises.size, rises.size)
         val spoken = ui.now?.takeIf { steps }?.let { stringResource(R.string.battery_level_chart_spoken, BatteryTexts.level(res, it)) + heartsSpoken + risesSpoken }
         HistoryChart(
-            listOf(ChartSeries(chart.level, line, tones = batteryChartTones(steps, ui.now?.family?.low))),
+            listOf(ChartSeries(chart.level, line, gradient = batteryGradient(steps, ui.now?.family?.low))),
             ChartKind.LINES,
             // The H5600's steps: a line at each, named as the watch names it (Low, 1 to 4, High); CHG is never kept.
             if (steps) ChartAxes("", chart.labels, yFormat = { v, _ -> BatteryScale.axis(res, Math.round(v)) }, yStep = 1f) else ChartAxes("%", chart.labels),

@@ -1,6 +1,10 @@
 package io.github.excusemi.pulsesquared.ui.today
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,10 +17,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -28,21 +39,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.history.HistorySeries
 import io.github.excusemi.pulsesquared.history.HourProfiles
@@ -54,6 +77,7 @@ import io.github.excusemi.pulsesquared.insights.InsightsSettings
 import io.github.excusemi.pulsesquared.insights.ReadinessResult
 import io.github.excusemi.pulsesquared.insights.ReadinessRow
 import io.github.excusemi.pulsesquared.theme.Sw
+import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.design.EmptyLine
 import io.github.excusemi.pulsesquared.ui.design.InfoNote
 import io.github.excusemi.pulsesquared.ui.design.RoomyCard
@@ -86,41 +110,95 @@ import io.github.excusemi.pulsesquared.widget.WidgetValue
 import io.github.excusemi.pulsesquared.widget.WidgetWindowUi
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
- * The home screen widget's small window: [value] with what is behind it ([Panel]) from [ui] (null: still being read, nothing shows yet) under [title],
- * which says whose values they are. A tap beside it is [onClose], one on the arrow beside the X [onOpen], the value's page in the app. The cards open
- * nothing, so scrolling never leaves the window by accident; a tap on a chart shows a value. [nightHeart]: the stored heart rate around a night.
+ * The home screen widget's small window: one of [values] with what is behind it ([Panel]), [start] first; a swipe or a tap on its sign ([Signs]) goes to
+ * another. [ui] reads what is stored for one (null: still being read; nothing shows before the first is there) and is only asked for the value that shows
+ * and the ones next to it. The title is the value's, over the name of the [watch] where there are more. A tap beside the window is [onClose], one on the
+ * arrow beside the X [onOpen], the page in the app of the value that shows. The cards open nothing, so scrolling never leaves the window by accident; a tap
+ * or a slide on a chart of the day or the night shows a value there and never turns the page (the charts of a week show none: a slide on them does). [nightHeart]: the stored heart rate around a night.
  */
 @Composable
-fun WidgetWindowContent(value: WidgetValue, ui: WidgetWindowUi?, title: String, anyWatch: Boolean = true, nightHeart: suspend (NightRow) -> List<HrSlotRow> = { emptyList() },
-    onClose: () -> Unit = {}, onOpen: () -> Unit = {}) {
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("widget-window-beside").pointerInput(onClose) { detectTapGestures { onClose() } }) {
-        if (ui == null) return@BoxWithConstraints
+fun WidgetWindowContent(values: List<WidgetValue>, ui: @Composable (WidgetValue) -> WidgetWindowUi?, start: WidgetValue = values.first(), watch: String? = null, anyWatch: Boolean = true,
+    nightHeart: suspend (NightRow) -> List<HrSlotRow> = { emptyList() }, onShown: (WidgetValue) -> Unit = {}, onClose: () -> Unit = {}, onOpen: (WidgetValue) -> Unit = {}) {
+    val pager = rememberPagerState(values.indexOf(start).coerceAtLeast(0)) { values.size }
+    val scope = rememberCoroutineScope()
+    // Where a swipe or a tap on a sign is going: the title, the arrow and the signs are there at once.
+    val at = pager.targetPage.coerceIn(values.indices)
+    val value = values[at]
+    val read = values.mapIndexed { i, v -> key(v) { if (abs(i - at) <= 1 || abs(i - pager.currentPage) <= 1) ui(v) else null } }
+    var opened by remember { mutableStateOf(false) }
+    if (read[at] != null) opened = true
+    LaunchedEffect(value) { onShown(value) }
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("widget-window-beside").pointerInput(onClose) { tapsOnly(onClose) }) {
+        if (!opened) return@BoxWithConstraints
         val most = maxHeight * MAX_SHARE
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(Space.gap), contentAlignment = Alignment.Center) {
             // A tap on the window itself, between what is in it, is not one beside it.
             Surface(Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().heightIn(max = most).testTag("widget-window").pointerInput(Unit) { detectTapGestures { } },
                 shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, border = darkEdge()) {
-                Column(Modifier.padding(horizontal = Space.gap)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, Modifier.weight(1f).padding(start = Space.row, top = 6.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        IconButton(onOpen, Modifier.testTag("widget-window-open")) { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.widgetwindow_open)) }
+                Column {
+                    Row(Modifier.padding(horizontal = Space.gap), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(start = Space.row, top = 6.dp, bottom = 6.dp)) {
+                            HeaderLine(stringResource(value.title), MaterialTheme.typography.titleSmall, Modifier.testTag("widget-window-title"))
+                            watch?.let { HeaderLine(it, SwType.small) }
+                        }
+                        IconButton({ onOpen(value) }, Modifier.testTag("widget-window-open")) { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = stringResource(R.string.widgetwindow_open)) }
                         // Room between the two: they do opposite things.
                         Spacer(Modifier.width(Space.gap))
                         IconButton(onClose, Modifier.testTag("widget-window-close")) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.today_close)) }
                     }
-                    // The title, the arrow and the X stay in sight, however long the rest is.
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag("widget-window-scroll").padding(bottom = Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                        Panel(value, ui, nightHeart)
-                        if (!anyWatch) InfoNote(stringResource(R.string.widgetwindow_no_watch))
-                        else if (value == WidgetValue.READINESS && !readinessOn()) InfoNote(stringResource(R.string.homewidget_readiness_off))
+                    // While two show as tall as the taller one, then calmly as tall as the one that stays.
+                    // The title, the arrow, the X and the signs stay in sight, however long the rest is.
+                    HorizontalPager(pager, Modifier.weight(1f, fill = false).animateContentSize().testTag("widget-window-pager"), verticalAlignment = Alignment.Top, userScrollEnabled = values.size > 1, key = { values[it].id }) { page ->
+                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(if (page == at) Modifier.testTag("widget-window-scroll") else Modifier)
+                            .padding(horizontal = Space.gap).padding(bottom = Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                            read[page]?.let { Panel(values[page], it, nightHeart) }
+                            if (!anyWatch) InfoNote(stringResource(R.string.widgetwindow_no_watch))
+                            else if (values[page] == WidgetValue.READINESS && !readinessOn()) InfoNote(stringResource(R.string.homewidget_readiness_off))
+                        }
                     }
+                    if (values.size > 1) Signs(values, at) { scope.launch { pager.animateScrollToPage(it) } }
                 }
             }
         }
     }
 }
+
+/** [onTap] for a finger that goes up where it came down: a swipe that misses the window, which gets shorter on some values, is no tap beside it. */
+private suspend fun PointerInputScope.tapsOnly(onTap: () -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown()
+    var still = true
+    do {
+        val event = awaitPointerEvent()
+        if (event.changes.size > 1 || event.changes.any { it.isConsumed || (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) still = false
+    } while (event.changes.any { it.pressed })
+    if (still) onTap()
+}
+
+/** [text] on one line, smaller only where a large print has no room for it beside the two buttons: the card under it has the value's name in full size. */
+@Composable
+private fun HeaderLine(text: String, style: TextStyle, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * 0.4f, maxFontSize = style.fontSize, stepSize = 0.5.sp))
+
+/** The widget's signs of [values] in its order, the one at [at] marked as the chosen tab of the app's bar is; a tap is [onPick]. */
+@Composable
+private fun Signs(values: List<WidgetValue>, at: Int, onPick: (Int) -> Unit) =
+    Row(Modifier.fillMaxWidth().selectableGroup().testTag("widget-window-signs"), horizontalArrangement = Arrangement.Center) {
+        values.forEachIndexed { i, v ->
+            val name = stringResource(v.title)
+            val colors = MaterialTheme.colorScheme
+            Box(Modifier.size(48.dp).clip(CircleShape).selectable(selected = i == at, role = Role.Tab, onClick = { onPick(i) }).semantics { contentDescription = name }
+                .testTag("widget-window-sign:${v.id}"), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).background(if (i == at) colors.primaryContainer else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(v.icon), contentDescription = null, Modifier.size(20.dp), tint = if (i == at) colors.primary else colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
 
 /**
  * What the window shows of [value], the answer first: the cards and charts of Today and of the value's page, over the same [DAYS] days as theirs, so no

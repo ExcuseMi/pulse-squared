@@ -161,10 +161,10 @@ class WidgetGrid(val size: WidgetSize, val count: Int) {
 
 /**
  * Draws [WidgetContent] as the launcher shows it. [context]: in the app's language. A tap on a value opens what
- * [window] gives for it, all around them [tap]. For a screen reader the widget itself says what is on top, each value what it is.
+ * [window] gives for it and all the values that size shows, in their order, all around them [tap]. For a screen reader the widget itself says what is on top, each value what it is.
  */
 class WidgetViews(private val context: Context, private val content: WidgetContent, private val look: WidgetLook, private val tap: PendingIntent?,
-    private val hour24: Boolean = true, private val window: ((WidgetValue) -> PendingIntent)? = null) {
+    private val hour24: Boolean = true, private val window: ((WidgetValue, List<WidgetValue>) -> PendingIntent)? = null) {
     private val res: Resources = context.resources
     private val locale: Locale = res.configuration.locales[0]
     private val density = res.displayMetrics.density
@@ -188,7 +188,8 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     fun everySize(): RemoteViews = RemoteViews(WidgetSize.entries.associate { SizeF(it.width.toFloat(), it.height.toFloat()) to of(it) })
 
     fun of(size: WidgetSize): RemoteViews = RemoteViews(context.packageName, R.layout.widget_body).apply {
-        val cells = HomeWidgetValues.fitting(content.shown, size.most).map(::cell)
+        val shown = HomeWidgetValues.fitting(content.shown, size.most)
+        val cells = shown.map(::cell)
         val grid = WidgetGrid(size, cells.size)
         tint(R.id.widget_background) { it.surface }
         val name = content.name
@@ -254,7 +255,7 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
                 val lines = if (names == null) 1 else line.maxOf { linesOf(name(it, room, names)) }
                 line.forEach { cell -> addView(id, (if (size.list) row(grid, cell, values, room, names, rowHeight) else card(grid, cell, values, room, names, lines)).apply {
                     setContentDescription(R.id.widget_cell, spoken(cell.kind))
-                    window?.invoke(cell.kind)?.let { setOnClickPendingIntent(R.id.widget_cell, it) }
+                    window?.invoke(cell.kind, shown)?.let { setOnClickPendingIntent(R.id.widget_cell, it) }
                 }) }
             }
         }
@@ -263,28 +264,28 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
     }
 
     /**
-     * One value with its [icon] ([edgeIcon]: the same at the left edge of its box, for the cards) or the [ring] in its place,
+     * One value with its icon ([edgeIcon]: the same at the left edge of its box, for the cards) or the [ring] in its place,
      * its [names], the full one first and then what may stand for it where that has no room, and the [time] or day it is of,
      * [under] it in the list in place of the name. [old]: in grey.
      */
-    private class Cell(val kind: WidgetValue, val icon: Int, val edgeIcon: Int, val value: String, val names: List<String>, val ring: Picture? = null,
+    private class Cell(val kind: WidgetValue, val edgeIcon: Int, val value: String, val names: List<String>, val ring: Picture? = null,
         val time: String? = null, val under: String? = null, val old: Boolean = false, val colour: (SwPalette) -> Color)
 
     private fun cell(value: WidgetValue): Cell = when (value) {
-        WidgetValue.RECOVERY -> Cell(value, R.drawable.ic_widget_recovery, R.drawable.ic_widget_recovery_edge, recovery, names(R.string.recovery_title), ring) { it.sleep }
-        WidgetValue.SLEEP -> Cell(value, R.drawable.ic_widget_sleep, R.drawable.ic_widget_sleep_edge, sleep, names(R.string.sleep_title)) { it.sleep }
-        WidgetValue.SCORE -> Cell(value, R.drawable.ic_widget_score, R.drawable.ic_widget_score_edge, content.score?.toString() ?: NONE,
+        WidgetValue.RECOVERY -> Cell(value, R.drawable.ic_widget_recovery_edge, recovery, names(R.string.recovery_title), ring) { it.sleep }
+        WidgetValue.SLEEP -> Cell(value, R.drawable.ic_widget_sleep_edge, sleep, names(R.string.sleep_title)) { it.sleep }
+        WidgetValue.SCORE -> Cell(value, R.drawable.ic_widget_score_edge, content.score?.toString() ?: NONE,
             names(R.string.today_card_score, R.string.today_small_score)) { it.sleep }
-        WidgetValue.HEART -> Cell(value, R.drawable.ic_widget_heart, R.drawable.ic_widget_heart_edge, content.heart?.bpm?.toString() ?: NONE, names(R.string.today_small_heart),
+        WidgetValue.HEART -> Cell(value, R.drawable.ic_widget_heart_edge, content.heart?.bpm?.toString() ?: NONE, names(R.string.today_small_heart),
             time = time, under = time?.let { res.getString(R.string.widget_heart_at, it) }, old = content.heart?.old == true) { it.heart }
-        WidgetValue.STEPS -> Cell(value, R.drawable.ic_widget_steps, R.drawable.ic_widget_steps_edge, steps, names(R.string.steps)) { it.steps }
-        WidgetValue.STRAIN -> Cell(value, R.drawable.ic_widget_strain, R.drawable.ic_widget_strain_edge, content.strain?.value?.toString() ?: NONE, names(R.string.cardio_strain),
+        WidgetValue.STEPS -> Cell(value, R.drawable.ic_widget_steps_edge, steps, names(R.string.steps)) { it.steps }
+        WidgetValue.STRAIN -> Cell(value, R.drawable.ic_widget_strain_edge, content.strain?.value?.toString() ?: NONE, names(R.string.cardio_strain),
             time = strainDay, under = strainDay, old = strainDay != null) { it.heart }
-        WidgetValue.READINESS -> Cell(value, R.drawable.ic_widget_readiness, R.drawable.ic_widget_readiness_edge, content.readiness?.toString() ?: NONE,
+        WidgetValue.READINESS -> Cell(value, R.drawable.ic_widget_readiness_edge, content.readiness?.toString() ?: NONE,
             names(R.string.today_small_readiness, R.string.widget_readiness_lines)) { it.sleep }
-        WidgetValue.HRV -> Cell(value, R.drawable.ic_widget_hrv, R.drawable.ic_widget_hrv_edge, content.hrv?.toString() ?: NONE, names(R.string.today_hrv)) { it.sleep }
+        WidgetValue.HRV -> Cell(value, R.drawable.ic_widget_hrv_edge, content.hrv?.toString() ?: NONE, names(R.string.today_hrv)) { it.sleep }
         // An outline: the full heart is the heart rate now.
-        WidgetValue.RESTING -> Cell(value, R.drawable.ic_widget_resting, R.drawable.ic_widget_resting_edge, content.resting?.toString() ?: NONE,
+        WidgetValue.RESTING -> Cell(value, R.drawable.ic_widget_resting_edge, content.resting?.toString() ?: NONE,
             names(R.string.resting_heart_rate, R.string.today_small_resting)) { it.heart }
     }
 
@@ -311,7 +312,7 @@ class WidgetViews(private val context: Context, private val content: WidgetConte
 
     private fun row(grid: WidgetGrid, cell: Cell, values: Type, room: Float, names: Type?, high: Float) = RemoteViews(context.packageName, R.layout.widget_row).apply {
         val size = grid.size
-        mark(grid, cell, cell.icon)
+        mark(grid, cell, cell.kind.icon)
         pad(R.id.widget_cell_inside, size.gap, 0f, 0f, 0f)
         val twoLines = value(size, cell, values, room, high)
         // The heart rate never goes without its time, nor an earlier day's strain without its day: also where the names have no room.

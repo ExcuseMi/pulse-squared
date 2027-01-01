@@ -1,11 +1,18 @@
 package io.github.excusemi.pulsesquared.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -17,6 +24,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.excusemi.pulsesquared.MainActivity
@@ -81,6 +91,26 @@ class WidgetWindowActivityTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("widget-window").fetchSemanticsNodes().isNotEmpty() }
             block(s)
         }
+    /** A widget on the home screen with [spots], and its window opened by a tap on [value]. */
+    private fun placed(vararg spots: WidgetValue): Int = shadowOf(AppWidgetManager.getInstance(app)).createWidget(HomeWidgetProvider::class.java, R.layout.widget_start).also { choose(it, *spots) }
+    private fun choose(id: Int, vararg spots: WidgetValue) = LocalDataStorage.put(app, HomeWidgetValues.PREFIX + id, HomeWidgetValues.text(List(HomeWidgetValues.SPOTS) { spots.getOrNull(it) }))
+    private fun openOf(id: Int, value: WidgetValue, values: List<WidgetValue>, block: (ActivityScenario<WidgetWindowActivity>) -> Unit) =
+        ActivityScenario.launch<WidgetWindowActivity>(WidgetWindowActivity.intent(app, value, null, id, values)).use { s ->
+            waitForTag("widget-window")
+            rule.waitForIdle()
+            block(s)
+        }
+    private fun signs(): List<String> = rule.onAllNodes(SemanticsMatcher("a sign") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("widget-window-sign:") == true })
+        .fetchSemanticsNodes().sortedBy { it.boundsInRoot.left }.map { it.config[SemanticsProperties.ContentDescription].single() }
+    /** The title, the chosen sign and the activity's name say the same. */
+    private fun assertShows(s: ActivityScenario<WidgetWindowActivity>, value: WidgetValue) {
+        rule.waitForIdle()
+        rule.onNodeWithTag("widget-window-title").assertTextEquals(app.getString(value.title))
+        rule.onNodeWithTag("widget-window-sign:${value.id}").assertIsSelected()
+        s.onActivity { assertEquals(app.getString(value.title), it.title) }
+    }
+    private val four = listOf(WidgetValue.STEPS, WidgetValue.SLEEP, WidgetValue.STRAIN, WidgetValue.HEART)
+
     private fun card(tag: String) = rule.onNodeWithTag(tag)
     /** Read through its own flow, or drawn after the first look at it. */
     private fun waitFor(text: String) = rule.waitUntil(10_000) {
@@ -292,6 +322,12 @@ class WidgetWindowActivityTest {
         open(WidgetValue.STEPS) { rule.onNodeWithTag("widget-window-close").performClick(); closed(it) }
         open(WidgetValue.STEPS) { rule.onNodeWithTag("widget-window-beside").performTouchInput { click(Offset(20f, 20f)) }; closed(it) }
         open(WidgetValue.STEPS) { s -> s.onActivity { it.onBackPressedDispatcher.onBackPressed() }; closed(s) }
+        // A swipe that misses the window (it gets shorter on some values) leaves it open.
+        open(WidgetValue.STEPS) { s ->
+            rule.onNodeWithTag("widget-window-beside").performTouchInput { swipe(Offset(width * 0.8f, 20f), Offset(width * 0.2f, 20f), 200) }
+            rule.waitForIdle()
+            s.onActivity { assertFalse(it.isFinishing) }
+        }
         // Between the title and the close button: on the window, not beside it.
         open(WidgetValue.STEPS) { s ->
             rule.onNodeWithTag("widget-window").performTouchInput { click(Offset(width / 2f, 20f)) }
@@ -333,6 +369,103 @@ class WidgetWindowActivityTest {
         val main = java.io.File("src/main/java/io/github/excusemi/pulsesquared")
         for (f in listOf("widget/WidgetWindow.kt", "widget/WidgetWindowActivity.kt", "ui/today/WidgetWindowContent.kt")) java.io.File(main, f).readText().let { code ->
             for (word in listOf("ViewModel", "GShockRepository", "SessionManager", "OpenedWatch", "HealthAction")) assertFalse("$f: $word", word in code)
+        }
+    }
+
+    /** The widget's values in its order, the tapped one first in sight, each sign 48 dp and with its name; a tap goes there, and the arrow to that one's page. */
+    @Test fun theSignsOfTheOthers() {
+        pair(a)
+        store(a, 6420)
+        val id = placed(*four.toTypedArray())
+        openOf(id, WidgetValue.STRAIN, four) { s ->
+            assertEquals(four.map { app.getString(it.title) }, signs())
+            assertShows(s, WidgetValue.STRAIN)
+            card("today-cardio-card").assertIsDisplayed()
+            val dp = app.resources.displayMetrics.density
+            four.forEach { v ->
+                val n = rule.onNodeWithTag("widget-window-sign:${v.id}").fetchSemanticsNode()
+                assertTrue("48 dp", n.size.width >= 48 * dp - 1 && n.size.height >= 48 * dp - 1)
+                assertEquals(Role.Tab, n.config[SemanticsProperties.Role])
+            }
+            rule.onNodeWithTag("widget-window-sign:steps").performClick()
+            assertShows(s, WidgetValue.STEPS)
+            waitFor("6,420")
+            while (shadowOf(app as android.app.Application).nextStartedActivity != null) Unit
+            rule.onNodeWithTag("widget-window-open").performClick()
+            closed(s)
+            assertTrue(shadowOf(app as android.app.Application).nextStartedActivity.filterEquals(TodayOpen.intent(app, TodayOpen.Page.STEPS, null)))
+        }
+    }
+
+    /** One after the other, not round, and a turn of the phone keeps the one that shows. */
+    @Test fun aSwipeGoesToTheNext() {
+        pair(a)
+        store(a, 6420)
+        val id = placed(*four.toTypedArray())
+        openOf(id, WidgetValue.SLEEP, four) { s ->
+            swipe(left = true)
+            assertShows(s, WidgetValue.STRAIN)
+            s.recreate()
+            waitForTag("widget-window")
+            assertShows(s, WidgetValue.STRAIN)
+            swipe(left = false)
+            assertShows(s, WidgetValue.SLEEP)
+        }
+        openOf(id, WidgetValue.STRAIN, four) { s ->
+            swipe(left = true)
+            assertShows(s, WidgetValue.HEART)
+            swipe(left = true)
+            assertShows(s, WidgetValue.HEART)
+        }
+    }
+    /** Under the title, on the first card's heading, where no chart is. */
+    private fun swipe(left: Boolean) = rule.onNodeWithTag("widget-window-pager").performTouchInput {
+        val from = Offset(width * if (left) 0.9f else 0.1f, 30f)
+        swipe(from, Offset(width - from.x, 30f))
+    }
+
+    /** A slide or a tap on a chart that shows a value there is the chart's; beside the chart the same slide turns the page. */
+    @Test fun aSlideOnAChartStaysThere() {
+        WidgetWindow.clock = { MadeUpDays.now }
+        pair(a)
+        month(a)
+        val values = listOf(WidgetValue.HRV, WidgetValue.STEPS, WidgetValue.SLEEP, WidgetValue.HEART)
+        val id = placed(*values.toTypedArray())
+        for ((value, chart) in mapOf(WidgetValue.STEPS to "today-steps-chart", WidgetValue.SLEEP to "sleep-chart", WidgetValue.HEART to "today-heart-fine-chart")) openOf(id, value, values) { s ->
+            waitForTag(chart)
+            val node = rule.onNodeWithTag(chart, useUnmergedTree = true).performScrollTo()
+            node.performTouchInput { swipeLeft(right * 0.8f, right * 0.1f) }
+            assertShows(s, value)
+            node.performTouchInput { swipeRight(right * 0.1f, right * 0.8f) }
+            assertShows(s, value)
+            node.performTouchInput { click() }
+            assertShows(s, value)
+        }
+    }
+
+    @Test fun oneValueHasNoSigns() {
+        pair(a)
+        openOf(placed(WidgetValue.STEPS), WidgetValue.STEPS, listOf(WidgetValue.STEPS)) {
+            assertEquals(emptyList<String>(), signs())
+            rule.onNodeWithTag("widget-window-signs").assertDoesNotExist()
+        }
+    }
+
+    /** A tap on an older picture: what was taken out of the widget since is left out; of a widget that is gone only the tapped value shows. */
+    @Test fun aWidgetThatChangedOrIsGone() {
+        pair(a)
+        val id = placed(WidgetValue.HEART, WidgetValue.STEPS)
+        openOf(id, WidgetValue.STEPS, four) { s ->
+            assertEquals(listOf(WidgetValue.STEPS, WidgetValue.HEART).map { app.getString(it.title) }, signs())
+            assertShows(s, WidgetValue.STEPS)
+        }
+        openOf(id, WidgetValue.SLEEP, listOf(WidgetValue.SLEEP)) { assertEquals(emptyList<String>(), signs()) }
+        openOf(id + 100, WidgetValue.STEPS, four) { assertEquals(emptyList<String>(), signs()) }
+        // A value this version does not have, and one twice.
+        val odd = WidgetWindowActivity.intent(app, WidgetValue.STEPS, null, id, four).putExtra("widget_window_values", arrayOf("heart_rate", "gone", "steps", "steps"))
+        ActivityScenario.launch<WidgetWindowActivity>(odd).use {
+            waitForTag("widget-window")
+            assertEquals(listOf(WidgetValue.HEART, WidgetValue.STEPS).map { v -> app.getString(v.title) }, signs())
         }
     }
 

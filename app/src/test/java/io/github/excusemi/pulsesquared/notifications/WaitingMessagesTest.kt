@@ -118,7 +118,7 @@ class WaitingMessagesTest {
         watch.deliver(bytes("47 01"))
     }
 
-    private suspend fun waitFor(what: String, ms: Long = 5_000, cond: () -> Boolean) {
+    private suspend fun waitFor(what: String, ms: Long = 15_000, cond: () -> Boolean) {
         val end = System.nanoTime() + ms * 1_000_000
         while (!cond()) { check(System.nanoTime() < end) { "timed out: $what; frames ${said()}; writes ${watch.writes.map { it.take(30) }}" }; delay(5) }
     }

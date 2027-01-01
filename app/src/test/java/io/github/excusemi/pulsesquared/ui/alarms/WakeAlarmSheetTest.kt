@@ -1,6 +1,8 @@
 package io.github.excusemi.pulsesquared.ui.alarms
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -160,5 +162,52 @@ class WakeAlarmSheetTest {
         assertNull(wakesFirst(before, before + ("wake-2" to at(9)), "wake-2"))
         assertNull(wakesFirst(emptyMap(), mapOf("wake-2" to at(7)), "wake-2"))
         assertNull(wakesFirst(before, before, "wake-2"))
+    }
+
+    /** The next wake-up in the open sheet follows the page: a one-off day, a holiday, a calendar read again. */
+    @Test fun theNextWakeUpFollowsThePage() {
+        val zone = java.time.ZoneId.of("Europe/Brussels")
+        val now = LocalDate.of(2026, 12, 7).atTime(12, 0).atZone(zone)
+        val appt = work.copy(appointment = io.github.excusemi.pulsesquared.wakeup.FirstAppointment(60),
+            free = io.github.excusemi.pulsesquared.smartalarm.FreeRule(io.github.excusemi.pulsesquared.smartalarm.Mode.OFF))
+        var page by androidx.compose.runtime.mutableStateOf(ui.copy(alarms = listOf(appt), oneOffs = emptyList(), now = now.toLocalDateTime()))
+        var meetings = emptyList<io.github.excusemi.pulsesquared.wakeup.Appointment>()
+        rule.setContent {
+            PulseSquaredTheme(darkTheme = false) {
+                AlarmsContent(page, AlarmsEvents(nextOf = { a ->
+                    io.github.excusemi.pulsesquared.wakeup.WakePlanner.nextOf(now, listOf(a), page.oneOffs, page.free, meetings)[a.id]?.at
+                }), editing = appt)
+            }
+        }
+        fun says(day: String, time: String) {
+            rule.waitForIdle()
+            val text = rule.onNodeWithTag("wakealarm-says").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
+            org.junit.Assert.assertTrue(text, day in text && time in text)
+        }
+        says("Tue", "7:00")
+        page = page.copy(oneOffs = listOf(OneOff(LocalDate.of(2026, 12, 8), appt.id, null)))
+        says("Wed", "7:00")
+        page = page.copy(free = io.github.excusemi.pulsesquared.smartalarm.FreeDays(holiday =
+            io.github.excusemi.pulsesquared.notifications.Holiday(LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 9))))
+        says("Thu", "7:00")
+        // The page reads again each minute; the calendar has a new appointment by then.
+        meetings = listOf(io.github.excusemi.pulsesquared.wakeup.Appointment("phone:1", LocalDate.of(2026, 12, 10).atTime(9, 30).atZone(zone).toInstant()))
+        page = page.copy(now = page.now.plusMinutes(1))
+        says("Thu", "8:30")
+    }
+
+    /** The page's line names no one-off day of an alarm that is off, and does not count it. */
+    @Test fun theOneOffLineLeavesOutAnAlarmThatIsOff() {
+        val later = OneOff(LocalDate.of(2026, 12, 10), "wake-2", LocalTime.of(9, 0))
+        var page by androidx.compose.runtime.mutableStateOf(ui.copy(oneOffs = listOf(day, later), shownOneOffs = listOf(day, later)))
+        rule.setContent { PulseSquaredTheme(darkTheme = false) { AlarmsContent(page) } }
+        rule.onNodeWithText("Tue, Dec 8: 6:00 AM", substring = true).assertExists()
+        page = page.copy(alarms = listOf(other, work.copy(on = false)))
+        rule.onNodeWithText("Thu, Dec 10: 9:00 AM").assertExists()
+        page = page.copy(alarms = listOf(other.copy(on = false), work.copy(on = false)))
+        rule.onNodeWithText(str(R.string.wakealarm_oneoffs_none)).assertExists()
+        // A day for all alarms stays.
+        page = page.copy(shownOneOffs = listOf(day.copy(alarmId = null)))
+        rule.onNodeWithText("Tue, Dec 8: 6:00 AM").assertExists()
     }
 }

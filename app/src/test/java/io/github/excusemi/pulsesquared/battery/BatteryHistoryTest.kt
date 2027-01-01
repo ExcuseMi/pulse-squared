@@ -158,12 +158,6 @@ class BatteryHistoryTest {
         assertEquals(15, LowBatteryAlert.lineOf(steps = false, watchLow = null))
     }
 
-    @Test fun theChartsTonesAreTheGlyphs() {
-        assertEquals(listOf(2.5f to BatteryTone.CRITICAL, 3.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = true))
-        assertEquals(listOf(15.5f to BatteryTone.CRITICAL, 30.5f to BatteryTone.WARNING, Float.POSITIVE_INFINITY to BatteryTone.GOOD), BatteryTone.ranges(steps = false))
-        for (p in 1..100) assertEquals("$p %", BatteryTone.of(p, false, 20), BatteryTone.ranges(false, 20).first { p <= it.first }.second)
-    }
-
     @Test fun aSolarWatchThatSwingsOneStepIsToldOnce() {
         var alerted = false
         fun step(p: Int) = SoonEmptyAlert.byLevel(alerted, p).also { alerted = it.alerted }.fire
@@ -217,5 +211,12 @@ class BatteryHistoryTest {
         store.add(a, 67)
         assertEquals("readings older than a month are dropped", listOf(67), store.readings(a).map { it.percent })
         assertFalse(store.readings(a).isEmpty())
+    }
+
+    @Test fun theChartsColoursAreTheGlyphsAtTheirLevels() {
+        assertEquals(listOf(2f to BatteryTone.CRITICAL, 3f to BatteryTone.WARNING, 4f to BatteryTone.GOOD), BatteryTone.stops(steps = true))
+        assertEquals(listOf(15f to BatteryTone.CRITICAL, 23f to BatteryTone.WARNING, 31f to BatteryTone.GOOD), BatteryTone.stops(steps = false))
+        // A watch whose red line leaves no warning levels still rises in order.
+        for (low in listOf(null, 5, 20, 30, 40)) BatteryTone.stops(false, low).let { s -> assertEquals("$low", s.sortedBy { it.first }, s) }
     }
 }

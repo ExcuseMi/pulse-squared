@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
@@ -55,7 +57,7 @@ class WidgetWindowScreenshotTest : ScreenshotTest() {
     }
 
     @Composable private fun Window(value: WidgetValue, ui: WidgetWindowUi = made, home: Color = Color(0xFF2A3A44)) = Box(Modifier.fillMaxSize().background(home)) {
-        WidgetWindowContent(value, ui, "Pulse Squared", nightHeart = { MadeUpDays.slots(1) + MadeUpDays.slots(0) })
+        WidgetWindowContent(listOf(value), { ui }, nightHeart = { MadeUpDays.slots(1) + MadeUpDays.slots(0) })
     }
 
     /** What is read after the first look is there, and the window at its top or scrolled to its end. */
@@ -99,7 +101,7 @@ class WidgetWindowScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = "de-w320dp-h2600dp-hdpi", fontScale = 2f) fun tallStrain() = long("widgetwindow_tall_strain", WidgetValue.STRAIN, true)
 
     /** On a dimmed black home screen: the window's edge is what sets it apart. */
-    @Test fun onABlackHomeScreen() = snap("widgetwindow_recovery_black", true, ::waysOut) { Box(Modifier.fillMaxSize().background(Color(0xFF050505))) { WidgetWindowContent(WidgetValue.RECOVERY, made, "Pulse Squared") } }
+    @Test fun onABlackHomeScreen() = snap("widgetwindow_recovery_black", true, ::waysOut) { Box(Modifier.fillMaxSize().background(Color(0xFF050505))) { WidgetWindowContent(listOf(WidgetValue.RECOVERY), { made }) } }
 
     /** Words of the cards themselves that no line of so narrow a phone holds at twice the size: they go on on the next line. */
     private val longWords = setOf("Herzfrequenzvariabilität", "HERZFREQUENZ", "Der Herzfrequenzverlauf erscheint nach der nächsten Synchronisierung")
@@ -113,6 +115,32 @@ class WidgetWindowScreenshotTest : ScreenshotTest() {
     @Test @Config(qualifiers = SMALL, fontScale = 2f) fun smallPhoneLargestFont() = snap("widgetwindow_recovery_de_320_font2", false, ::waysOut, longWords) { Window(WidgetValue.RECOVERY) }
     @Test @Config(qualifiers = SMALL, fontScale = 2f) fun smallPhoneLargestFontHeart() = snap("widgetwindow_heart_de_320_font2", false, ::waysOut, longWords) { Window(WidgetValue.HEART) }
     @Test @Config(qualifiers = "nl-w740dp-h340dp-land-420dpi", fontScale = 1.3f) fun onItsSide() = snap("widgetwindow_recovery_nl_land", true, ::waysOut) { Window(WidgetValue.RECOVERY) }
+
+    /** One of several: their signs under it, the chosen one marked. */
+    @Composable private fun Several(at: WidgetValue, watch: String? = null, values: List<WidgetValue> = several) = Box(Modifier.fillMaxSize().background(Color(0xFF2A3A44))) {
+        WidgetWindowContent(values, { made }, start = at, watch = watch, nightHeart = { MadeUpDays.slots(1) + MadeUpDays.slots(0) })
+    }
+    private val several = listOf(WidgetValue.RECOVERY, WidgetValue.SLEEP, WidgetValue.HEART, WidgetValue.STEPS)
+    private fun signs() { waysOut(); composeRule.onNodeWithTag("widget-window-signs").assertIsDisplayed() }
+
+    @Test fun severalSteps() = snapBoth("widgetwindow_several_steps", ::signs) { Several(WidgetValue.STEPS) }
+    @Test fun severalTwo() = snapBoth("widgetwindow_several_two", ::signs) { Several(WidgetValue.RESTING, values = listOf(WidgetValue.STRAIN, WidgetValue.RESTING)) }
+    /** A short one after a long one: the window is as tall as it needs. */
+    @Test fun severalShortAfterLong() = snap("widgetwindow_several_short_after_long", true, {
+        composeRule.onNodeWithTag("widget-window-sign:resting_heart_rate").performClick()
+        composeRule.waitForIdle()
+        signs()
+    }) { Several(WidgetValue.STEPS, values = listOf(WidgetValue.RESTING, WidgetValue.STEPS)) }
+    /** Halfway from one to the next. */
+    @Test fun severalHalfway() = snap("widgetwindow_several_halfway", true, {
+        composeRule.onNodeWithTag("widget-window-title").assertIsDisplayed()
+        composeRule.onNodeWithTag("widget-window-pager").performTouchInput { down(Offset(width * 0.8f, height - 20f)); repeat(8) { moveBy(Offset(-width * 0.06f, 0f)) } }
+    }) { Several(WidgetValue.RECOVERY) }
+    @Test @Config(qualifiers = "nl-w412dp-h915dp-420dpi") fun severalDutch() = snap("widgetwindow_several_recovery_nl", true, ::signs) { Several(WidgetValue.RECOVERY, "GBX-H5600 zwart") }
+    @Test @Config(qualifiers = SMALL, fontScale = 2f) fun severalSmall() = snap("widgetwindow_several_hrv_de_320_font2", false, ::signs, longWords + "HERZFREQUENZVARIABILITÄT PRO NACHT") {
+        Several(WidgetValue.HRV, "GBX-H5600-2", listOf(WidgetValue.SLEEP, WidgetValue.HRV, WidgetValue.HEART, WidgetValue.STEPS))
+    }
+    @Test @Config(qualifiers = "nl-w740dp-h340dp-land-420dpi", fontScale = 1.3f) fun severalOnItsSide() = snap("widgetwindow_several_nl_land", true, ::signs) { Several(WidgetValue.SLEEP) }
 
     private companion object { const val SMALL = "de-w320dp-h533dp-hdpi" }
 }

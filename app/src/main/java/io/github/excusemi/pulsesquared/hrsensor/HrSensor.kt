@@ -198,10 +198,14 @@ object HrSensor {
     fun load(context: Context) {
         app = context.applicationContext
         _mode.value = Mode.kept(get(STORE))
-        scope.launch {
+        // One follower, however often this runs: each waits for its writes on a thread of its own, and 64 of them (one
+        // per app start of a test run) held every thread the writes need.
+        following?.cancel()
+        following = scope.launch {
             Events.live.collect { e -> runCatching { seen(e) }.onFailure { Timber.w(it, "Heart rate sensor: an event was not followed") } }
         }
     }
+    private var following: kotlinx.coroutines.Job? = null
 
     /** For a test or a screen without the app: the choice for this run only, not kept. */
     internal fun use(m: Mode?) { _mode.value = m }

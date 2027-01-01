@@ -8,18 +8,18 @@ import io.github.excusemi.pulsesquared.watch.KeyValueStore
 
 /**
  * A value the home screen widget can show. [id] is what is stored: never change one. [title]: its full name, as the app has it
- * elsewhere. [opens]: its page, which the small window's arrow opens ([WidgetWindowActivity]).
+ * elsewhere. [opens]: its page, which the small window's arrow opens ([WidgetWindowActivity]). [icon]: as on the widget and in that window.
  */
-enum class WidgetValue(val id: String, val title: Int, val opens: TodayOpen.Page) {
-    RECOVERY("recovery", R.string.recovery_title, TodayOpen.Page.SLEEP),
-    SLEEP("sleep", R.string.sleep_title, TodayOpen.Page.SLEEP),
-    SCORE("sleep_score", R.string.today_card_score, TodayOpen.Page.SLEEP),
-    HRV("hrv", R.string.recovery_hrv, TodayOpen.Page.SLEEP),
-    READINESS("readiness", R.string.insight_settings_readiness, TodayOpen.Page.SLEEP),
-    HEART("heart_rate", R.string.today_heart_rate, TodayOpen.Page.HEART),
-    RESTING("resting_heart_rate", R.string.resting_heart_rate, TodayOpen.Page.HEART),
-    STEPS("steps", R.string.steps, TodayOpen.Page.STEPS),
-    STRAIN("strain", R.string.cardio_strain, TodayOpen.Page.CARDIO);
+enum class WidgetValue(val id: String, val title: Int, val opens: TodayOpen.Page, val icon: Int) {
+    RECOVERY("recovery", R.string.recovery_title, TodayOpen.Page.SLEEP, R.drawable.ic_widget_recovery),
+    SLEEP("sleep", R.string.sleep_title, TodayOpen.Page.SLEEP, R.drawable.ic_widget_sleep),
+    SCORE("sleep_score", R.string.today_card_score, TodayOpen.Page.SLEEP, R.drawable.ic_widget_score),
+    HRV("hrv", R.string.recovery_hrv, TodayOpen.Page.SLEEP, R.drawable.ic_widget_hrv),
+    READINESS("readiness", R.string.insight_settings_readiness, TodayOpen.Page.SLEEP, R.drawable.ic_widget_readiness),
+    HEART("heart_rate", R.string.today_heart_rate, TodayOpen.Page.HEART, R.drawable.ic_widget_heart),
+    RESTING("resting_heart_rate", R.string.resting_heart_rate, TodayOpen.Page.HEART, R.drawable.ic_widget_resting),
+    STEPS("steps", R.string.steps, TodayOpen.Page.STEPS, R.drawable.ic_widget_steps),
+    STRAIN("strain", R.string.cardio_strain, TodayOpen.Page.CARDIO, R.drawable.ic_widget_strain);
 
     /** Of last night: gone when the night is over. */
     val ofNight: Boolean get() = this == RECOVERY || this == SLEEP || this == SCORE || this == HRV || this == READINESS

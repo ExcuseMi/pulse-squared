@@ -326,10 +326,10 @@ class HomeWidgetTest {
             draw(force = true)
             val intent = tapped(cells(id).single())
             assertEquals(ComponentName(app, WidgetWindowActivity::class.java), intent.component)
-            assertTrue("$value", intent.filterEquals(WidgetWindowActivity.intent(app, value, WatchIds.of(b))))
+            assertTrue("$value", intent.filterEquals(WidgetWindowActivity.intent(app, value, WatchIds.of(b), id)))
             assertTrue("the rest of it", tapped(around(id)).filterEquals(TodayOpen.intent(app, TodayOpen.Page.TODAY, WatchIds.of(b))))
         }
-        val all = WidgetValue.entries.flatMap { v -> listOf(null, "gshock-a", "gshock-b").map { WidgetWindowActivity.pending(app, v, it) } }
+        val all = WidgetValue.entries.flatMap { v -> listOf(null, "gshock-a", "gshock-b").flatMap { w -> listOf(7, 8).flatMap { id -> listOf(listOf(v), WidgetValue.entries, WidgetValue.entries.reversed()).map { WidgetWindowActivity.pending(app, v, w, id, it) } } } }
         assertEquals("one each", all.size, all.toSet().size)
         assertTrue(all.all { shadowOf(it).flags and android.app.PendingIntent.FLAG_IMMUTABLE != 0 })
     }
@@ -453,18 +453,41 @@ class HomeWidgetTest {
         assertTrue("a new intent", "TodayOpen.onIntent(this, intent)" in main.substringAfter("override fun onNewIntent(").substringBefore("override fun onCreate("))
     }
 
-    /** Every size of the picture has the same few targets, also of a second widget: Android is asked for each once. */
+    private fun values(i: android.content.Intent) = i.getStringArrayExtra("widget_window_values")!!.toList()
+
+    /** A tap brings the values that stand on that widget, in its order: of each its own, also of two alike, and after a change the new ones. */
+    @Test fun aTapBringsTheValuesOfItsWidget() {
+        store(a, 6420, 452)
+        val one = place()
+        val alike = place()
+        val other = place()
+        show(other, null, WidgetValue.STRAIN, null, WidgetValue.STEPS)
+        draw(force = true)
+        // So small a widget leaves the heart rate out.
+        val taps = listOf(one, alike).map { id -> cells(id).map(::tapped) }
+        for (t in taps) assertEquals(List(3) { listOf("recovery", "sleep", "steps") }, t.map(::values))
+        assertEquals("each its own", 6, taps.flatten().map { it.data }.toSet().size)
+        assertEquals(List(2) { listOf("strain", "steps") }, cells(other).map { values(tapped(it)) })
+        val before = cells(one)
+        show(one, WidgetValue.STEPS, WidgetValue.HRV, null, null)
+        draw()
+        assertEquals(List(2) { listOf("steps", "hrv") }, cells(one).map { values(tapped(it)) })
+        assertEquals("the picture before it keeps its own", listOf("recovery", "sleep", "steps"), values(tapped(before.last())))
+        assertEquals(listOf("recovery", "sleep", "steps"), values(tapped(cells(alike).first())))
+    }
+
+    /** Every size of a widget's picture has the same few targets: Android is asked for each once, of each widget. */
     @Test fun eachTargetIsMadeOnceForAPicture() {
         store(a, 6420, 452)
         place()
         show(place(HomeWidgetSquareProvider::class.java), WidgetValue.STEPS, WidgetValue.STRAIN, null, null)
-        val asked = mutableListOf<WidgetValue?>()
+        val asked = mutableListOf<Any?>()
         val window = HomeWidget.window
         val today = HomeWidget.today
-        HomeWidget.window = { c, value, watch -> asked += value; window(c, value, watch) }
+        HomeWidget.window = { c, value, watch, id, among -> asked += Triple(value, id, among); window(c, value, watch, id, among) }
         HomeWidget.today = { c, watch -> asked += null; today(c, watch) }
         try { draw(force = true) } finally { HomeWidget.window = window; HomeWidget.today = today }
-        assertEquals(HomeWidgetValues.DEFAULT.toSet() + WidgetValue.STRAIN + null, asked.toSet())
+        assertEquals(HomeWidgetValues.DEFAULT.toSet() + WidgetValue.STRAIN + null, asked.map { (it as? Triple<*, *, *>)?.first }.toSet())
         assertEquals("once each", asked.distinct(), asked)
     }
 

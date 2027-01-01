@@ -31,11 +31,10 @@ import io.github.excusemi.pulsesquared.battery.BatteryTexts
 import io.github.excusemi.pulsesquared.theme.Sw
 import io.github.excusemi.pulsesquared.theme.SwPalette
 import io.github.excusemi.pulsesquared.ui.design.SwCard
-import io.github.excusemi.pulsesquared.ui.health.history.ChartTone
 
 /**
  * The fill colour of a battery tone, from the validated palette: the palette's green, the battery's own amber, the error rose.
- * On the glyph's fill and the Battery page's level line; the outline and every text stay ink.
+ * On the glyph's fill; the outline and every text stay ink. The Battery page's line runs through them ([batteryGradient]).
  */
 @Composable
 fun batteryToneColor(tone: BatteryTone): Color = batteryToneColor(tone, Sw.colors)
@@ -47,10 +46,10 @@ fun batteryToneColor(tone: BatteryTone, p: SwPalette): Color = when (tone) {
     BatteryTone.CRITICAL -> p.heart
 }
 
-/** The tones up the axis of a level chart ([BatteryTone.ranges]) in their colours. */
+/** The Battery page's line by its height: the glyph's colours at their levels, smooth between them ([BatteryTone.stops]). */
 @Composable
-fun batteryChartTones(steps: Boolean, watchLow: Int?): List<ChartTone> =
-    BatteryTone.ranges(steps, watchLow).map { (upTo, tone) -> ChartTone(upTo, batteryToneColor(tone)) }
+fun batteryGradient(steps: Boolean, watchLow: Int?): List<Pair<Float, Color>> =
+    BatteryTone.stops(steps, watchLow).map { (at, tone) -> at to batteryToneColor(tone) }
 
 /** [BatteryGlyph] of a battery as the screens show it: the H5600's bars ([BatteryNow.steps]), else a continuous fill. */
 @Composable

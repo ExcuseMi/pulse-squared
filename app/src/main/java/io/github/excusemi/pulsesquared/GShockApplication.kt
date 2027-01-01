@@ -185,6 +185,8 @@ open class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.history.WorkoutLooks.install()
         // How a transfer ends: the build's way, or the one Remote help set.
         io.github.excusemi.pulsesquared.session.TransferEnding.install(applicationContext)
+        // The idle timeout a reset watch lost goes back to 15 s by itself.
+        io.github.excusemi.pulsesquared.session.IdleTimeoutSetup.install()
         // Every line goes through Timber to logcat; the App log screen reads the app's own logcat.
         if (BuildConfig.DEBUG) {
             Timber.plant(io.github.excusemi.pulsesquared.log.MaskedDebugTree())

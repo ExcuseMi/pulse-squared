@@ -135,11 +135,11 @@ fun watchSlotsLine(c: WatchSlotsCount): String = listOfNotNull(
     stringResource(R.string.alarms_slots_free, c.free).takeIf { c.free > 0 },
 ).joinToString(", ")
 
-/** The watch's slots as last read (kept, no watch read) and the backup slot, for the Alarms page's row; null when never read. */
+/** The watch's slots as last read (kept, no watch read) and the backup slot, for the Alarms page's row, read again with the page ([page]: its state); null when never read. */
 @Composable
-fun rememberWatchSlotsCount(managed: Boolean, revision: Int = 0): WatchSlotsCount? {
+fun rememberWatchSlotsCount(managed: Boolean, page: Any? = null): WatchSlotsCount? {
     val context = LocalContext.current
-    return remember(managed, revision) {
+    return remember(managed, page) {
         runCatching {
             val address = io.github.excusemi.pulsesquared.session.ScreenWatch.address {
                 io.github.excusemi.pulsesquared.utils.LocalDataStorage.get(context, "LastDeviceAddress", "").orEmpty()

@@ -154,8 +154,8 @@ object HomeWidget {
     internal fun placed(app: Context): Set<Int> =
         manager(app)?.let { m -> PROVIDERS.flatMap { m.getAppWidgetIds(ComponentName(app, it)).toList() } }?.toSet().orEmpty()
 
-    /** What a tap opens: on a value its small window, anywhere else Today. A test counts them. */
-    @Volatile internal var window: (Context, WidgetValue, String?) -> PendingIntent = WidgetWindowActivity::pending
+    /** What a tap opens: on a value of a watch's widget (its id) its small window, which also has the other values that widget shows; anywhere else Today. A test counts them. */
+    @Volatile internal var window: (Context, WidgetValue, String?, Int, List<WidgetValue>) -> PendingIntent = WidgetWindowActivity::pending
     @Volatile internal var today: (Context, String?) -> PendingIntent = { c, watch -> TodayOpen.pending(c, TodayOpen.Page.TODAY, watch) }
 
     /** True when a new picture went to the launcher. */
@@ -179,12 +179,11 @@ object HomeWidget {
             val manager = manager(app) ?: return false
             // Every size has the same few targets: each is asked of Android once.
             val around = today(app, watch)
-            val windows = HashMap<WidgetValue, PendingIntent>()
-            // Alike ones are drawn once.
-            changed.entries.groupBy({ it.value }, { it.key }).forEach { (d, same) ->
-                val views = WidgetViews(words, d.content, look, around, hour24) { value -> windows.getOrPut(value) { window(app, value, watch) } }
-                if (Build.VERSION.SDK_INT >= 31) manager.updateAppWidget(same.toIntArray(), views.everySize())
-                else same.forEach { manager.updateAppWidget(it, bySize(views, manager.getAppWidgetOptions(it))) }
+            // Each on its own, also alike ones: a value's window belongs to its widget.
+            changed.forEach { (id, d) ->
+                val windows = HashMap<Pair<WidgetValue, List<WidgetValue>>, PendingIntent>()
+                val views = WidgetViews(words, d.content, look, around, hour24) { value, among -> windows.getOrPut(value to among) { window(app, value, watch, id, among) } }
+                manager.updateAppWidget(id, if (Build.VERSION.SDK_INT >= 31) views.everySize() else bySize(views, manager.getAppWidgetOptions(id)))
             }
         }
         drawn = next

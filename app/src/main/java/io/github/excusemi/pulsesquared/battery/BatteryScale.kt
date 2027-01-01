@@ -70,7 +70,7 @@ object BatteryScale {
         if (steps) label(res, percent) else res.getString(R.string.battery_percent, percent)
 }
 
-/** The colour of a battery level, on the glyph's fill and the Battery page's line: good, warning, critical. */
+/** The colour of a battery level, on the glyph's fill: good, warning, critical. */
 enum class BatteryTone {
     GOOD, WARNING, CRITICAL;
 
@@ -88,13 +88,14 @@ enum class BatteryTone {
             }
 
         /**
-         * The tones up a chart's axis, from the bottom: each up to the value halfway to the next level of another tone
-         * (a step 0..6 with [steps], else a percent), the last one without an end. From [of], so a line and the glyph agree.
+         * Where a line up a chart has each tone in full, from the bottom (a step 0..6 with [steps], else a percent):
+         * critical up to its highest level, warning in the middle of its levels, good from its lowest. From [of], so the
+         * line has the glyph's colour there and runs smoothly between them.
          */
-        fun ranges(steps: Boolean, watchLow: Int? = null): List<Pair<Float, BatteryTone>> {
-            val tones = if (steps) (0..BatteryScale.HIGH).map { of(BatteryScale.percent(it), true) } else (0..100).map { of(it, false, watchLow) }
-            return tones.indices.filter { it == tones.lastIndex || tones[it] != tones[it + 1] }
-                .map { (if (it == tones.lastIndex) Float.POSITIVE_INFINITY else it + 0.5f) to tones[it] }
+        fun stops(steps: Boolean, watchLow: Int? = null): List<Pair<Float, BatteryTone>> {
+            val at = (if (steps) BatteryScale.LOW..BatteryScale.HIGH else 0..100).groupBy { of(if (steps) BatteryScale.percent(it) else it, steps, watchLow) }
+            return listOfNotNull(at[CRITICAL]?.let { it.last().toFloat() to CRITICAL },
+                at[WARNING]?.let { (it.first() + it.last()) / 2f to WARNING }, at[GOOD]?.let { it.first().toFloat() to GOOD })
         }
     }
 }

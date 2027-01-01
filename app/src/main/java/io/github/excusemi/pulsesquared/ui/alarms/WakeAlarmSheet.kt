@@ -97,7 +97,8 @@ internal fun WakeAlarmSheet(alarm: WakeAlarm, isNew: Boolean, ui: AlarmsUi, even
     DisposableEffect(alarm) { onDispose { keep() } }
     ModalBottomSheet(onDismissRequest = { keep(); onClose() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background) {
-        val next = remember(draft) { events.nextOf(draft) }
+        // Planned again with the page's state too ([ui]): a one-off day, days off, a calendar or the time moves the next wake-up.
+        val next = remember(draft, ui) { events.nextOf(draft) }
         WakeAlarmEditor(draft, isNew, ui, next, { draft = it }, events.onOpenCalendars,
             onDelete = { deleted = true; onDelete(kept); onClose() }, onOnce = { keep(); onOnce() },
             onSave = { onAdd(draft); onClose() }, onCancel = onClose, notice = notice)

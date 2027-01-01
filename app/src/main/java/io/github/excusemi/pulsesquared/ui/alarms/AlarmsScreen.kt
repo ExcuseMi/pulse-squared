@@ -188,7 +188,7 @@ fun AlarmsScreen(onBack: () -> Unit, onOpenFreeDays: () -> Unit = {}, onOpenCale
             i?.let { WakePlanner.nextOf(now, listOf(a), it.oneOffs, it.free, if (a.appointment != null) WakeUpRuntime.appointments(now) else emptyList())[a.id]?.at }
         },
     ), onBack, notice = notice, phone = { WakeUpSectionHost(holder, ui.alarms.any { it.level == WakeLevel.WATCH_THEN_PHONE }, revision) },
-        watch = { val managed = ui.alarms.any { it.on }; WatchAlarmsRow(managed, rememberWatchSlotsCount(managed, revision), onOpenWatchAlarms) })
+        watch = { val managed = ui.alarms.any { it.on }; WatchAlarmsRow(managed, rememberWatchSlotsCount(managed, ui), onOpenWatchAlarms) })
 }
 
 /**
@@ -480,9 +480,11 @@ internal fun dateText(date: LocalDate): String {
     return DateText.pattern(locale, DateText.WEEKDAY_DAY_MONTH).format(date).let(DateText::noDots).replaceFirstChar { it.titlecase(locale) }
 }
 
+/** The first one-off day to come and how many more; those of an alarm that is off do not ring and are left out. */
 @Composable
 private fun oneOffsLine(ui: AlarmsUi): String {
-    val shown = ui.shownOneOffs
+    val off = ui.alarms.filterNot { it.on }.map { it.id }.toSet()
+    val shown = ui.shownOneOffs.filterNot { it.alarmId in off }
     val first = shown.minByOrNull { it.date } ?: return stringResource(R.string.wakealarm_oneoffs_none)
     val what = first.time?.let { ClockText.time(it.hour, it.minute, hour24()) } ?: stringResource(R.string.wakeup_once_off)
     val line = "${dateText(first.date)}: $what"

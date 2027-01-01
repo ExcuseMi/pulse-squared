@@ -56,6 +56,8 @@ data class AppNames(
     val groups: List<String> = emptyList(),
     val namesSenders: Boolean? = null,
     val types: List<Pair<String, String>>? = null,
+    /** The ids of [types] that are silent or off on the phone: the watch never gets them. */
+    val silent: Set<String> = emptySet(),
 )
 
 const val APP_FILTER_TAG = "app-filter"
@@ -143,12 +145,12 @@ fun AppFilterContent(f: AppFilter, names: AppNames?, onChange: (AppFilter) -> Un
         ))
         InfoNote(stringResource(if (names == null) R.string.pnf_calls_words_note else R.string.pnf_words_note))
         val types = names?.types
-        if (names != null) GroupCard(title = stringResource(R.string.pnf_types), rows = if (types == null) listOf {
+        if (names != null) GroupCard(title = stringResource(R.string.pnf_types), note = stringResource(R.string.pnf_silent_note), rows = if (types == null) listOf {
             SwListRow(stringResource(R.string.pnf_types_waiting), Modifier.testTag("pnf-types-waiting"))
         } else types.map { (id, name) ->
             @Composable {
                 val on = id !in f.off
-                SettingSwitchRow(RowText(name, stringResource(if (on) R.string.pnf_type_on else R.string.pnf_type_off)), on) {
+                SettingSwitchRow(RowText(name, stringResource(if (!on) R.string.pnf_type_off else if (id in names.silent) R.string.pnf_type_silent else R.string.pnf_type_on)), on) {
                     onChange(f.copy(off = if (it) f.off - id else (f.off + id).distinct()))
                 }
             }

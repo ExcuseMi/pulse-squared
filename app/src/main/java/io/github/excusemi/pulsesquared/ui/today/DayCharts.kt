@@ -74,8 +74,8 @@ internal const val DIM_ALPHA = 0.3f
 /**
  * The steps of today per hour, for the Steps card: a bar per hour up to now, a ghost bar for the usual steps of that hour
  * behind it and alone in the hours to come ([usual], the average day of [io.github.excusemi.pulsesquared.history.HourProfiles]),
- * the scale's top on the right, now dashed. A tap reads "14:00 · 820 steps · usual 228". The step reminders of the day are
- * one line under it that opens the setting. Nothing without steps or usual steps.
+ * the scale's top on the right, now dashed. A tap reads "14:00 · 820 steps · usual 228". The times of the
+ * day's step reminders are one line under it that opens the setting. Nothing without steps or usual steps.
  */
 @Composable
 fun DayStepsChart(t: DayTimeline, usual: List<Float?>?, hour24: Boolean, onOpenSetting: ((String) -> Unit)? = null) {
@@ -101,12 +101,23 @@ fun DayStepsChart(t: DayTimeline, usual: List<Float?>?, hour24: Boolean, onOpenS
         HourBarsPlot(t.hours.map { it.steps }, t.nowMin, Sw.colors.steps, usualSteps, selected, { selected = it }, hour24,
             Modifier.fillMaxWidth().testTag("today-steps-chart").semantics { contentDescription = description })
         if (t.reminders.isNotEmpty()) Text(
-            stringResource(if (t.nowMin == null) R.string.today_dayline_reminders_day else R.string.today_dayline_reminders_today, t.reminders.size), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(if (t.nowMin == null) R.string.today_dayline_reminders_day else R.string.today_dayline_reminders_today, reminderTimes(t.reminders, hour24)), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = (if (onOpenSetting != null) Modifier.clickable { onOpenSetting("step_reminder") } else Modifier)
                 .padding(top = 8.dp, bottom = 2.dp).testTag("today-steps-reminders"),
         )
     }
 }
+
+/** The newest of a day's step reminders by their time, and how many came before them: "10:30, 14:15", "13:10, 15:10, 17:10, +4 more". */
+@Composable
+private fun reminderTimes(minutes: List<Int>, hour24: Boolean): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val times = minutes.sorted().takeLast(REMINDER_TIMES).joinToString(", ") { ClockText.time(it / 60, it % 60, hour24, locale) }
+    val before = minutes.size - REMINDER_TIMES
+    return if (before > 0) stringResource(R.string.today_dayline_reminders_more, times, before) else times
+}
+
+private const val REMINDER_TIMES = 3
 
 /**
  * The heart rate of a day per hour, for the Heart rate card and a day opened in the heart rate history: each hour's

@@ -15,6 +15,9 @@ data class PostedNotification(
     val call: CallState = CallState.NONE,
 )
 
+/** A notification type of an app: Android's channel [id], its [name], and whether it is [silent] or off on the phone. */
+data class NotificationType(val id: String, val name: String, val silent: Boolean)
+
 /** What a call notification (Android's call category) says of its call. */
 enum class CallState {
     /** Not a call notification. */
@@ -118,9 +121,12 @@ object PhoneNotificationPolicy {
         n.flags and (FLAG_ONGOING_EVENT or FLAG_FOREGROUND_SERVICE) != 0 && n.call != CallState.RINGING ->
             if (n.call == CallState.NOT_RINGING) CALL_NOT_RINGING else "ongoing"
         n.flags and FLAG_GROUP_SUMMARY != 0 -> "group summary"
-        n.call != CallState.RINGING && n.importance != IMPORTANCE_UNKNOWN && n.importance < IMPORTANCE_DEFAULT -> "silent"
+        n.call != CallState.RINGING && silent(n.importance) -> "silent"
         else -> null
     }
+
+    /** Whether a notification (or its type) of [importance] is silent or off on the phone: it never goes to the watch. */
+    fun silent(importance: Int): Boolean = importance != IMPORTANCE_UNKNOWN && importance < IMPORTANCE_DEFAULT
 
     /**
      * A decision as the phone's event: which app (never the text), sent, waiting for a watch ([waits]), its entry on the watch

@@ -270,9 +270,8 @@ class WakeUpService : Service() {
             (if (s.awakeUntil != null) "it rang again (alarm ${WakeUpRuntime.clock(this, s.alarm)})" else WakeUpRuntime.clock(this, s.alarm)) + ", the phone rings loud")
         val hub = WakeUpRuntime.hub(this) ?: return
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.ringing(s), WatchBuzzText.time(s.alarm))
-        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.stillInBed) "still in bed" else "wake-up ringing", WatchWakeUpBuzz.STRONGEST))
         val rings = WatchBuzzText.ringLines(this, WatchBuzzText.ringing(s), WatchBuzzText.time(s.alarm))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, rings = rings).ring(rings = true) }
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, rings = rings).ring(rings = true, onShort = patternSaid(if (s.stillInBed) "still in bed" else "wake-up ringing")) }
     }
 
     /** The time came: the watch rings like a call from the first second where it can, else buzzes stronger each round, until you stop it; the phone stays silent. */
@@ -287,10 +286,12 @@ class WakeUpService : Service() {
         if (!reachable) WakeUpRuntime.note(this, s.alarm, MorningWhat.NO_WATCH)
         if (hub == null) return
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.buzzing(s), WatchBuzzText.time(s.alarm))
-        AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.awakeUntil != null) "wake-up again" else "wake-up"))
         val rings = WatchBuzzText.ringLines(this, WatchBuzzText.buzzing(s), WatchBuzzText.time(s.alarm))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, rings = rings).rising(rings = true) }
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, rings = rings).rising(rings = true, onShort = patternSaid(if (s.awakeUntil != null) "wake-up again" else "wake-up")) }
     }
+
+    /** The line of the short buzzes' pattern for [what], logged only once they are used. */
+    private fun patternSaid(what: String): (Int) -> Unit = { round -> AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(what, round)) }
 
     /** "Are you awake?" on the watch: one entry, buzzing gently and rising until answered, then deleted. The phone shows it full screen. */
     private fun startAsking(asked: Long) {
@@ -408,20 +409,42 @@ class WakeUpService : Service() {
     private var windowSteps = WindowSteps()
     private val splitSteps = SplitSteps()
 
-    /** Whether the phone's steps are a sign now: in the window only from enough of them ([WindowSteps]), else at once. */
+    /**
+     * Whether the phone's steps are a sign now: in the window only from enough of them ([WindowSteps]), else at once.
+     * Where the person has proven nothing yet [RingSteps] decides ([walkOnly]).
+     */
     private fun windowed(enough: (WindowSteps) -> Boolean): Boolean = controller.state.value !is WakeState.Early || enough(windowSteps)
+
+    /**
+     * The phone's steps are a sign only from [RingSteps]' walk: while the watch buzzes, in the awake check and in the check
+     * after a stopped buzz. Not in the check after a done proof: each 5 min without a sign rings there without asking, and
+     * the watch is not read more often ([readsOften]), so a few steps about the kitchen must do.
+     */
+    private fun walkOnly(s: WakeState): Boolean = s is WakeState.Buzzing || s is WakeState.AwakeCheck || (s is WakeState.Checking && s.afterBuzz)
 
     private fun listenSigns() {
         if (controller.state.value is WakeState.Early) { heartBase = null; heartLogged = false; windowSteps = WindowSteps() }
         var baseline: Float? = null
+        val walk = if (walkOnly(controller.state.value)) RingSteps(SystemClock.elapsedRealtime()) else null
+        // A gate of its own: an unlock just before, no sign itself, never holds the walk back.
+        val walkGate = SignGate(SIGN_EVERY_MS)
+        fun walked(r: RingSteps) {
+            if (walkGate.pass(SystemClock.elapsedRealtime(), strong = true)) sign(strong = true, what = "phone steps: ${r.count}", kind = SignKind.PHONE_STEPS, now = true)
+        }
         register(Sensor.TYPE_STEP_COUNTER) { e ->
             val total = e.values.firstOrNull() ?: return@register
+            if (walk != null) {
+                if (walk.counter(SystemClock.elapsedRealtime(), e.timestamp / 1_000_000, total.toLong())) walked(walk)
+                return@register
+            }
             val before = baseline
             baseline = total
             if (before != null && total > before && windowed { it.counter(SystemClock.elapsedRealtime(), (total - before).toLong()) }) sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS)
         }
-        // The total can come late or in batches; a single step from the detector is a sign at once (not in the window).
-        register(Sensor.TYPE_STEP_DETECTOR) { _ -> if (windowed { it.detector(SystemClock.elapsedRealtime()) }) sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS) }
+        // The total can come late or in batches; a single step from the detector is a sign at once only in the check after a done proof.
+        register(Sensor.TYPE_STEP_DETECTOR) { e -> if (walk != null) {
+            if (walk.detector(SystemClock.elapsedRealtime(), e.timestamp / 1_000_000)) walked(walk)
+        } else if (windowed { it.detector(SystemClock.elapsedRealtime()) }) sign(strong = true, what = "phone steps", kind = SignKind.PHONE_STEPS) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_SCREEN_OFF) { PageHold.current.screenOff(); return }

@@ -93,11 +93,16 @@ object BuiltinConditions {
 
     fun days(call: Call): Set<DayOfWeek> = Params.ids(call.arg(B.DAYS)).mapNotNull { id -> B.DAY_IDS.indexOf(id).takeIf { it >= 0 }?.let { DayOfWeek.of(it + 1) } }.toSet()
 
+    /** A "between times" with the same start and end: it holds at no time. */
+    fun emptyWindow(call: Call): Boolean = call.key == B.WINDOW && Params.clock(call.arg(B.FROM)).let { it != null && it == Params.clock(call.arg(B.TO)) }
+
     /**
      * When [call]'s value next changes by the clock alone after [now]: a window's start or end, midnight for days and
-     * free days, the night window's edges ([nightEdges] minutes after midnight). Null: it changes only with a fact.
+     * free days, for free days also the start and end of the [weekend], the night window's edges ([nightEdges] minutes
+     * after midnight). Null: it changes only with a fact.
      */
-    fun nextEdge(call: Call, now: Long, zone: ZoneId, nightEdges: List<Int> = emptyList()): Long? {
+    fun nextEdge(call: Call, now: Long, zone: ZoneId, nightEdges: List<Int> = emptyList(),
+        weekend: io.github.excusemi.pulsesquared.notifications.WeekendWindow? = null): Long? {
         val minutes = when (call.key) {
             B.WINDOW -> listOfNotNull(Params.clock(call.arg(B.FROM)), Params.clock(call.arg(B.TO)))
             B.DAYS_C, B.FREE_DAY, B.HOLIDAY -> listOf(0)
@@ -107,7 +112,11 @@ object BuiltinConditions {
         if (minutes.isEmpty()) return null
         val t = Instant.ofEpochMilli(now).atZone(zone)
         val today = t.toLocalDate()
-        return (0..1).flatMap { d -> minutes.map { m -> BuiltinFeeds.wallClock(today.plusDays(d.toLong()), m, zone) } }
+        return (0..1).flatMap { d ->
+            val date = today.plusDays(d.toLong())
+            val edges = if (call.key == B.FREE_DAY) weekend?.edges(date.dayOfWeek).orEmpty() else emptyList()
+            (minutes + edges).map { m -> BuiltinFeeds.wallClock(date, m, zone) }
+        }
             .filter { it > now }.minOrNull()
     }
 }

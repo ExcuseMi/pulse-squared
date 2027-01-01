@@ -27,7 +27,8 @@
         <item quantity="one">%1$s en nog %2$d</item>
         <item quantity="other">%1$s en nog %2$d</item>
     </plurals>
-    <string name="wakealarm_oneoffs_note">Elk van deze dagen gaat op een eigen tijd af, daarna gelden de dagen van de wekker weer.</string>
+    <string name="wakealarm_oneoffs_note">Elk van deze dagen heeft een eigen tijd, of geen wekker. Daarna gelden de dagen van de wekker weer. Een wekker die uit staat, gaat ook op deze dagen niet af.</string>
+    <string name="wakealarm_oneoff_alarm_off">Deze wekker staat uit</string>
     <string name="wakealarm_oneoff_remove">%1$s verwijderen</string>
     <string name="wakealarm_all_alarms">Alle wekkers</string>
     <string name="wakealarm_phone_title">Als de telefoon afgaat</string>
@@ -108,6 +109,7 @@
     <!-- The edit sheet's first sentence: what the alarm does, from its settings -->
     <string name="wakealarm_sum_time">Wekt je om %1$s %2$s</string>
     <string name="wakealarm_sum_appt">Wekt je %1$s voor je eerste afspraak %2$s</string>
+    <string name="wakealarm_sum_earliest">maar nooit voor %1$s</string>
     <string name="wakealarm_sum_days_every">elke dag</string>
     <string name="wakealarm_sum_days_work">op werkdagen</string>
     <string name="wakealarm_sum_days_weekend">op zaterdag en zondag</string>

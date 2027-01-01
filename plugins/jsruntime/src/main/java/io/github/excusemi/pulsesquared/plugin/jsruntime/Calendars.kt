@@ -34,6 +34,8 @@ data class CalEvent(
     val work: Boolean = false,
     /** A to-do of a link (VTODO): [start] = [end] = its due moment. */
     val todo: Boolean = false,
+    /** The person said no to it (the phone's calendar says so): the wake-up alarm does not count it. */
+    val declined: Boolean = false,
 )
 
 /** A stretch of time when work is quiet: the weekend or a holiday; [key] names it (one per weekend or holiday), for a line once per window. */

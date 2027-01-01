@@ -139,4 +139,19 @@ class NotificationWhoTest {
     }
 
     private fun names(c: android.content.Context) = RecentNames(RecentNames.prefsStore(c))
+
+    @Test fun aTypeSilentOnThePhoneIsRemembered() {
+        val kv = Mem()
+        val names = RecentNames(kv)
+        names.seenType("com.example.chat", "msg", "Messages", silent = false)
+        names.seenType("com.example.chat", "sync", "Sync", silent = true)
+        assertEquals(setOf("sync"), RecentNames(kv).silentTypes("com.example.chat"))
+        names.seenType("com.example.chat", "sync", "Sync", silent = null)
+        assertEquals("not known: as it was", setOf("sync"), names.silentTypes("com.example.chat"))
+        names.seenType("com.example.chat", "sync", "Sync", silent = false)
+        assertTrue(names.silentTypes("com.example.chat").isEmpty())
+        // As the policy has it: below default importance never goes to the watch, not known does.
+        assertEquals(listOf(true, true, true, false, false, false),
+            listOf(0, 1, 2, 3, 4, PhoneNotificationPolicy.IMPORTANCE_UNKNOWN).map(PhoneNotificationPolicy::silent))
+    }
 }

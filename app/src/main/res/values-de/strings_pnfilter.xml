@@ -32,6 +32,8 @@
  <string name="pnf_types_waiting">Wird angezeigt, sobald eine Benachrichtigung dieser App eingegangen ist.</string>
  <string name="pnf_type_on">Weitergeleitet</string>
  <string name="pnf_type_off">Bleibt auf dem Telefon</string>
+ <string name="pnf_type_silent">Auf dem Telefon lautlos oder aus: nicht weitergeleitet</string>
+ <string name="pnf_silent_note">Benachrichtigungen, die auf deinem Telefon lautlos sind, gehen nie an die Uhr.</string>
  <string name="pnf_remove_app">Diese App entfernen</string>
  <string name="pnf_add_app">App hinzufügen</string>
  <string name="pnf_filtered">%1$s, gefiltert</string>

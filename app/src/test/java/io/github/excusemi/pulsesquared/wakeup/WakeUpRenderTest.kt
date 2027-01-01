@@ -88,11 +88,11 @@ class WakeUpRenderTest {
     }
 
     @Test fun eachPhaseThatNeedsThePersonIsANewId() {
-        // The window, then the watch buzzing: quiet, one id.
+        // The quiet window, then the watch buzzing.
         val service = service(WakeState.Early(now + Duration.ofMinutes(10)))
         val quiet = shadowOf(service).lastForegroundNotificationId
         val buzz = render(service, WakeState.Buzzing(alarm, at(0), phone = true))
-        assertEquals(quiet, buzz)
+        assertNew(quiet, buzz, "the watch's buzz")
 
         // Not awake: the loud ring.
         val loud = WakeState.Ringing(alarm, at(5), WakeUpProof.Sum(20, 22), snoozesLeft = 0, loud = true)

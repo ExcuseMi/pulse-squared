@@ -42,12 +42,14 @@ internal class AndroidPhoneCalendars(private val context: () -> Context?) : Phon
                 arrayOf(
                     CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.CALENDAR_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN,
                     CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.STATUS,
+                    CalendarContract.Instances.SELF_ATTENDEE_STATUS,
                 ),
                 "${CalendarContract.Instances.CALENDAR_ID} IN (${numeric.joinToString(",")})", null, CalendarContract.Instances.BEGIN,
             )?.use { q ->
                 while (q.moveToNext() && rows.size < JsCalendar.MAX_EVENTS + 1) {
                     if (q.getInt(7) == CalendarContract.Events.STATUS_CANCELED) continue
-                    rows += Row(q.getLong(0), q.getLong(1), q.getString(2).orEmpty(), q.getLong(3), q.getLong(4), q.getInt(5) != 0, q.getString(6).orEmpty())
+                    rows += Row(q.getLong(0), q.getLong(1), q.getString(2).orEmpty(), q.getLong(3), q.getLong(4), q.getInt(5) != 0, q.getString(6).orEmpty(),
+                        q.getInt(8) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED)
                 }
             }
         }
@@ -57,12 +59,13 @@ internal class AndroidPhoneCalendars(private val context: () -> Context?) : Phon
             val (start, end) = if (r.allDay) day(r.begin, zone) to day(r.end, zone) else r.begin to r.end
             CalEvent(
                 "phone:${r.calendarId}:${r.eventId}:${r.begin}", "phone:${r.calendarId}", names[r.calendarId.toString()].orEmpty(), r.title, start, end, r.allDay, r.location,
-                reminders[r.eventId].orEmpty(),
+                reminders[r.eventId].orEmpty(), declined = r.declined,
             )
         }
     }
 
-    private class Row(val eventId: Long, val calendarId: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String)
+    private class Row(val eventId: Long, val calendarId: Long, val title: String, val begin: Long, val end: Long, val allDay: Boolean, val location: String,
+        val declined: Boolean)
 
     private fun day(utcMillis: Long, zone: ZoneId): Long = Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 

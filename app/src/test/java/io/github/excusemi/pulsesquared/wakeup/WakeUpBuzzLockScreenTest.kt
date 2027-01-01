@@ -16,8 +16,9 @@ import org.robolectric.annotation.Config
 
 /**
  * emu480: the buzz was on the quiet channel (IMPORTANCE_LOW) and marked silent, so Android hid it on the lock screen
- * and Stop and "I'm awake" needed an unlock. It is on its own channel now: shown there, no sound or vibration of its
- * own (the phone's ring has its own channel and sound), never alerting again on an update.
+ * and Stop and "I'm awake" needed an unlock. It is on its own channel: shown there and, of high importance, full screen
+ * or as a banner, with no sound or vibration of its own (the phone's ring has its own channel and sound), never
+ * alerting again on an update.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -40,10 +41,25 @@ class WakeUpBuzzLockScreenTest {
         assertTrue("I'm awake on the buzz again", again.actions.any { it.title == context.getString(io.github.excusemi.pulsesquared.R.string.wakeup_awake_yes) })
 
         val channel = context.getSystemService(NotificationManager::class.java).getNotificationChannel(WakeUpNotifications.BUZZ)
-        assertEquals("shown on the lock screen, no heads-up", NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+        assertEquals("full screen needs it", NotificationManager.IMPORTANCE_HIGH, channel.importance)
         assertNull("no sound of its own beside the ring", channel.sound)
         assertFalse(channel.shouldVibrate())
         assertEquals(Notification.VISIBILITY_PUBLIC, channel.lockscreenVisibility)
+    }
+
+    /** The channel before could not be raised: it goes. "Up already?" has one that shows no banner. */
+    @Test fun theOldChannelGoesAndUpAlreadyStaysCalm() {
+        val m = context.getSystemService(NotificationManager::class.java)
+        m.createNotificationChannel(android.app.NotificationChannel(WakeUpNotifications.OLD_BUZZ, "old", NotificationManager.IMPORTANCE_DEFAULT))
+        WakeUpNotifications.upNotice(context, Instant.now().plusSeconds(600), 600_000)
+        assertNull(m.getNotificationChannel(WakeUpNotifications.OLD_BUZZ))
+        val n = org.robolectric.Shadows.shadowOf(m).getNotification(WakeUpNotifications.ID_UP)
+        assertEquals(WakeUpNotifications.UP, n.channelId)
+        assertNull(n.fullScreenIntent)
+        val channel = m.getNotificationChannel(WakeUpNotifications.UP)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+        assertNull(channel.sound)
+        assertFalse(channel.shouldVibrate())
     }
 
     class Host : android.app.Service() { override fun onBind(intent: android.content.Intent?): android.os.IBinder? = null }

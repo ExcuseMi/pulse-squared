@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -94,11 +95,17 @@ class DayChartsTest {
     @Test fun theStepRemindersAreOneLineThatOpensTheSettingAndShowInTheirHour() {
         var opened: String? = null
         show(t.copy(reminders = listOf(9 * 60 + 5, 12 * 60 + 15)), onOpenSetting = { opened = it })
-        rule.onNodeWithText("Step reminders today: 2", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Step reminders today: 09:05, 12:15", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         assert(opened == "step_reminder")
         tapNoon("today-steps-chart")
         rule.onNodeWithText("12:00 · 1,500 steps · step reminder 12:15", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun manyStepRemindersShowTheNewestThree() {
+        show(t.copy(reminders = listOf(8, 9, 10, 12, 13).map { it * 60 + 10 }))
+        rule.onNodeWithTag("today-steps-reminders", useUnmergedTree = true).assertTextContains("10:10", substring = true).assertTextContains("13:10", substring = true)
+            .assertTextContains("+2 more", substring = true)
     }
 
     @Test fun withoutStepRemindersThereIsNoReminderLine() {

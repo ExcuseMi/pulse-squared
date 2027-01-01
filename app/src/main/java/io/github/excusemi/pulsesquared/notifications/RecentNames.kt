@@ -41,9 +41,14 @@ class RecentNames(
 
     private val flags = HashMap<String, Boolean?>()
 
-    /** A notification of [packageName] of the type (Android channel) [id], named [name]: remembered for its page. */
+    /**
+     * A notification of [packageName] of the type (Android channel) [id], named [name]: remembered for its page, with
+     * whether it was [silent] on the phone (null: not known, what was remembered stays).
+     */
     @Synchronized
-    fun seenType(packageName: String, id: String, name: String) {
+    fun seenType(packageName: String, id: String, name: String, silent: Boolean? = null) {
+        val quiet = silentTypes(packageName)
+        if (silent != null && silent != (id in quiet)) store.put(key(SILENT, packageName), (if (silent) quiet + id else quiet - id).joinToString("\n"))
         val k = key(TYPES, packageName)
         val now = types(packageName)
         if (now.any { it.first == id && it.second == name }) return
@@ -59,6 +64,10 @@ class RecentNames(
             l.split('\t', limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to it[1] }
         }.toList()
     }
+
+    /** The ids of the types of [packageName] that were silent on the phone when last seen. */
+    @Synchronized
+    fun silentTypes(packageName: String): Set<String> = store.get(key(SILENT, packageName)).orEmpty().lineSequence().filter { it.isNotBlank() }.toSet()
 
     private val typeCache = HashMap<String, List<Pair<String, String>>>()
 
@@ -111,6 +120,7 @@ class RecentNames(
         private const val GROUPS = "groups"
         private const val NAMES = "names"
         private const val TYPES = "types"
+        private const val SILENT = "silent"
 
         /** The store on the phone: its own SharedPreferences file, not the app's settings. */
         fun prefsStore(context: Context): KeyValueStore = object : KeyValueStore {

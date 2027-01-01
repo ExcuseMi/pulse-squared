@@ -176,7 +176,7 @@ fun WhenEditor(ui: WhenUi, onChange: (WhenChoice) -> Unit = {}, initialRow: Int?
                     val text = rowSentence(cond, ui).let { if (i > 0) stringResource(R.string.when_and, lowerFirst(it)) else it }
                     // Every row opens its sheet: "is" or "is not" there, its value, what it needs and Remove.
                     Box(Modifier.testTag(ROW_TAG + at)) {
-                        SwListRow(text, subtitle = need?.let { needText(it, ui) }, onClick = { sheet = g * 1000 + i }, trailing = {
+                        SwListRow(text, subtitle = need?.let { needText(it, ui) } ?: if (cond is Condition.FreeDay) io.github.excusemi.pulsesquared.ui.settings.weekendLine(ui.weekend) else null, onClick = { sheet = g * 1000 + i }, trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 // Day or night (sun): its two values on the row, one tap to change.
                                 if (cond is Condition.Dark) DayNightChips(cond.mode == Mode.ONLY_WHEN, DAY_NIGHT_TAG + at) { night ->

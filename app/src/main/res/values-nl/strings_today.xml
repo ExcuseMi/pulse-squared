@@ -91,7 +91,8 @@
     <string name="today_dayline_usual_value">gewoonlijk %1$s</string>
     <string name="today_dayline_axis_steps">Stappen per uur</string>
     <string name="today_dayline_per_hour">Per uur</string>
-    <string name="today_dayline_reminders_today">Beweegherinneringen vandaag: %1$d</string>
+    <string name="today_dayline_reminders_today">Beweegherinneringen vandaag: %1$s</string>
+    <string name="today_dayline_reminders_more">%1$s, +%2$d meer</string>
     <string name="today_dayline_axis_heart">Hartslag per uur</string>
     <string name="today_goal_line">Doel: %1$s op rij, gehaald op %2$s</string>
     <string name="today_goal_line_row">Doel: %1$s op rij</string>
@@ -180,7 +181,7 @@
     <string name="today_this_day">Deze dag</string>
     <string name="today_day_no_workout">Geen training op deze dag</string>
     <string name="timeline_day_empty">Niets op deze dag</string>
-    <string name="today_dayline_reminders_day">Beweegherinneringen: %1$d</string>
+    <string name="today_dayline_reminders_day">Beweegherinneringen: %1$s</string>
     <string name="insight_week_label_past">De week ervoor</string>
     <string name="today_edit_remove">%1$s weghalen</string>
     <string name="today_card_removed">Kaart weggehaald</string>

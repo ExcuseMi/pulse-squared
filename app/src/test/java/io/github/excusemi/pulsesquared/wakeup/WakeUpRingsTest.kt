@@ -506,8 +506,8 @@ class WakeUpRingsTest {
         val dir = "src/main/java/io/github/excusemi/pulsesquared"
         val service = File("$dir/wakeup/WakeUpService.kt").readText()
         fun body(name: String) = service.substringAfter("private fun $name(").substringBefore("\n    }\n")
-        assertTrue("rings = rings).ring(rings = true)" in body("startRinging"))
-        assertTrue("rings = rings).rising(rings = true)" in body("startBuzzing"))
+        assertTrue("rings = rings).ring(rings = true, onShort = patternSaid(" in body("startRinging"))
+        assertTrue("rings = rings).rising(rings = true, onShort = patternSaid(" in body("startBuzzing"))
         // "Are you awake?" and the question at the alarm's time: the short buzzes, as before.
         assertTrue("using(hub, title, text, onShown = shown).rising() }" in body("startAsking"))
         assertTrue("using(hub, title, text).once() }" in body("startQuestion"))
@@ -517,6 +517,22 @@ class WakeUpRingsTest {
         assertTrue("PluginHub.ZONE_ALERT_BUZZ).times(" in zones && "rings =" !in zones && "ringWatch" !in zones)
         val actions = File("$dir/routine/live/AppActions.kt").readText()
         assertTrue("hub.buzzWatch(" in actions && "ringWatch" !in actions && "WakeUpRings" !in actions)
+    }
+
+    /** The pattern of the short buzzes is told only when they are used, once, from the round they start at. */
+    @Test fun theShortPatternIsToldOnlyWhenItIsUsed() = runTest {
+        val said = mutableListOf<Int>()
+        run(180_000) { rising(rings = true, onShort = { said += it }) }
+        assertEquals("it rings: nothing said", emptyList<Int>(), said)
+        val w = Watch(this)
+        val start = testScheduler.currentTime
+        w.shortWhy = { "no watch to ring is connected".takeIf { testScheduler.currentTime - start in 30_000 until 100_000 } }
+        run(140_000, w) { rising(rings = true, onShort = { said += it }) }
+        assertEquals(listOf(WakeUpRings.shortRoundAt(30_000)), said)
+        said.clear()
+        run(60_000) { rising(onShort = { said += it }) }
+        run(60_000) { ring(onShort = { said += it }) }
+        assertEquals(listOf(0, WatchWakeUpBuzz.STRONGEST), said)
     }
 
     @Test fun aBuzzThatDidNotAskForRingsNeverRings() = runTest {
@@ -556,7 +572,7 @@ class WakeUpRingsTest {
         // A build without them never makes the rings' way: its alarm is the short loop as it was, no state read, no line.
         val src = File("src/main/java/io/github/excusemi/pulsesquared/wakeup/WatchWakeUpBuzz.kt").readText()
         assertTrue("rings = rings?.takeIf { io.github.excusemi.pulsesquared.flavor.Flavor.WAKE_UP_RINGS }?.let {" in src)
-        assertTrue("val way = this.rings?.takeIf { rings } ?: return finishing { short(from) }" in src)
+        assertTrue("val way = this.rings?.takeIf { rings } ?: return finishing { runCatching { onShort(from) }; short(from) }" in src)
     }
 
     // ---- The kept messages after the alarm ------------------------------------------------------------------------

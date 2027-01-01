@@ -92,7 +92,8 @@
     <string name="today_dayline_usual_value">usual %1$s</string>
     <string name="today_dayline_axis_steps">Steps per hour</string>
     <string name="today_dayline_per_hour">Per hour</string>
-    <string name="today_dayline_reminders_today">Step reminders today: %1$d</string>
+    <string name="today_dayline_reminders_today">Step reminders today: %1$s</string>
+    <string name="today_dayline_reminders_more">%1$s, +%2$d more</string>
     <string name="today_dayline_axis_heart">Heart rate per hour</string>
     <string name="today_goal_line">Goal: %1$s in a row, reached on %2$s</string>
     <string name="today_goal_line_row">Goal: %1$s in a row</string>
@@ -181,7 +182,7 @@
     <string name="today_this_day">This day</string>
     <string name="today_day_no_workout">No workout this day</string>
     <string name="timeline_day_empty">Nothing on this day</string>
-    <string name="today_dayline_reminders_day">Step reminders: %1$d</string>
+    <string name="today_dayline_reminders_day">Step reminders: %1$s</string>
     <string name="insight_week_label_past">The week before</string>
     <string name="today_edit_remove">Remove %1$s</string>
     <string name="today_card_removed">Card removed</string>

@@ -216,7 +216,8 @@ class NotificationMonitorService : NotificationListenerService() {
                 val names = AppStores.recentNames(applicationContext)
                 names.seen(posted.packageName, posted.who)
                 // Its type (channel) by name, for the app's page when Android does not list the app's channels.
-                posted.channel?.let { id -> names.seenType(posted.packageName, id, channelName(sbn) ?: id) }
+                posted.channel?.let { id -> names.seenType(posted.packageName, id, channelName(sbn) ?: id,
+                    silent = if (posted.importance == PhoneNotificationPolicy.IMPORTANCE_UNKNOWN) null else PhoneNotificationPolicy.silent(posted.importance)) }
             }
         }
     }
@@ -369,11 +370,14 @@ class NotificationMonitorService : NotificationListenerService() {
          * The notification types (Android channels) of [pkg] as id and name, read by the running listener (allowed with
          * the watch's companion association); null when Android does not give them (no association, no listener).
          */
-        fun channels(pkg: String): List<Pair<String, String>>? {
+        fun channels(pkg: String): List<io.github.excusemi.pulsesquared.notifications.NotificationType>? {
             val s = running ?: return null
             return try {
                 s.getNotificationChannels(pkg, android.os.Process.myUserHandle())
-                    .filter { !it.id.isNullOrBlank() }.map { it.id to (it.name?.toString()?.takeIf { n -> n.isNotBlank() } ?: it.id) }
+                    .filter { !it.id.isNullOrBlank() }.map {
+                        io.github.excusemi.pulsesquared.notifications.NotificationType(it.id, it.name?.toString()?.takeIf { n -> n.isNotBlank() } ?: it.id,
+                            PhoneNotificationPolicy.silent(it.importance))
+                    }
             } catch (e: SecurityException) {
                 Timber.i("Notification types of an app not readable: ${e.javaClass.simpleName}")
                 null

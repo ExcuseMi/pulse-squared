@@ -20,13 +20,14 @@ class WatchWakeUpBuzz(
     private val rings: WakeUpRings.Way? = null,
 ) {
     /** [rings]: as rings where the watch can ([WakeUpRings]), else and without them the short buzzes. */
-    suspend fun ring(rings: Boolean = false) = rising(from = STRONGEST, rings = rings)
+    suspend fun ring(rings: Boolean = false, onShort: (round: Int) -> Unit = {}) = rising(from = STRONGEST, rings = rings, onShort = onShort)
 
-    suspend fun rising(from: Int = 0, rings: Boolean = false) {
-        val way = this.rings?.takeIf { rings } ?: return finishing { short(from) }
+    /** [onShort]: once, before the first round of short buzzes, with that round ([patternLine]); never while it only rings. */
+    suspend fun rising(from: Int = 0, rings: Boolean = false, onShort: (round: Int) -> Unit = {}) {
+        val way = this.rings?.takeIf { rings } ?: return finishing { runCatching { onShort(from) }; short(from) }
         active.incrementAndGet()
         // [WakeUpRings.Way.after] once this one does not count as ringing any more, however long its end took.
-        try { finishing({ way.end() }) { ringing(way, from) } } finally { active.decrementAndGet(); runCatching { way.after() } }
+        try { finishing({ way.end() }) { ringing(way, from, onShort) } } finally { active.decrementAndGet(); runCatching { way.after() } }
     }
 
     /** The short buzzes: round after round, each buzz a line in the watch's list. */
@@ -51,9 +52,10 @@ class WatchWakeUpBuzz(
      * write, and when the link goes or a new one comes while a ring or its pause runs ([calm]).
      * [at]: where the short buzzes would be now, from the alarm's start (the writes' own time not counted, as for them).
      */
-    private suspend fun ringing(way: WakeUpRings.Way, from: Int) {
+    private suspend fun ringing(way: WakeUpRings.Way, from: Int, onShort: (round: Int) -> Unit) {
         var at = WakeUpRings.shortStartMs(from)
         var said: String? = ""
+        var shortSaid = false
         while (coroutineContext.isActive) {
             val why = why(way)
             if (why != said) { said = why; runCatching { way.log(WakeUpRings.wayLine("wake-up", why)) } }
@@ -67,6 +69,7 @@ class WatchWakeUpBuzz(
                     if (now == null) said = ""
                 }
                 val short = WakeUpRings.shortRoundAt(at)
+                if (!shortSaid) { shortSaid = true; runCatching { onShort(short) } }
                 shortRound(short)
                 at += WakeUpRings.shortRoundMs(short)
             }
@@ -159,7 +162,7 @@ class WatchWakeUpBuzz(
         fun round(n: Int): Round = Round((1 + n / 2).coerceAtMost(4), (20_000L - n * 3_000L).coerceAtLeast(5_000L))
 
         /**
-         * The one App line at the start of a wake-up buzz ([what]: the wake-up or "Still in bed?") from round [from]:
+         * The one App line at the start of a wake-up's short buzzes ([what]: the wake-up or "Still in bed?") from round [from]:
          * its first rounds and where it ends up, so the repeated sends of the same entry read as one pattern. Pure.
          */
         fun patternLine(what: String, from: Int = 0): String {

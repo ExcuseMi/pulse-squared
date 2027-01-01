@@ -248,6 +248,90 @@ class WakeUpPageHoldTest {
         WakeState.Buzzing(now - Duration.ofMinutes(60), now, phone = true, awakeUntil = now + Duration.ofMinutes(20))
     }
 
+    /** The running service at the alarm's time with the screen off, and the page its post opens, which lights the phone. */
+    private fun buzzShown(s: WakeState.Buzzing): Pair<WakeUpService, org.robolectric.android.controller.ActivityController<WakeUpActivity>> {
+        set(WakeState.Early(s.alarm))
+        val service = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
+            .create().startCommand(0, 1).get()
+        ShadowLooper.idleMainLooper()
+        set(s)
+        assertTrue("held from the post on", PageHold.current.holds)
+        screen(on = true)
+        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+        context.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+        ShadowLooper.idleMainLooper()
+        return service to Robolectric.buildActivity(WakeUpActivity::class.java).setup()
+    }
+
+    private fun buzzNow() = Instant.now().let { WakeState.Buzzing(it, it, phone = true) }
+
+    /** The page the watch's buzz opens lights the phone: neither the alarm nor the sleep state takes that for the person. */
+    private fun litByTheBuzzIsNoSign(locked: Boolean) {
+        val keyguard = shadowOf(context.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(locked)
+        keyguard.setIsDeviceSecure(locked)
+        // Installed anew for this test's application.
+        val watch = io.github.excusemi.pulsesquared.phoneevents.AwakeWatch
+        fun field(name: String) = watch::class.java.getDeclaredField(name).apply { isAccessible = true }
+        field("started").setBoolean(null, false)
+        field("using").setBoolean(null, false)
+        watch.install(context)
+        val signs = io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.awake
+        val before = signs.lastActiveMs
+        val buzz = buzzNow()
+        // The lock screen sends "user present" only for an unlock: with one, none comes here.
+        val (service, page) = if (!locked) buzzShown(buzz) else {
+            set(WakeState.Early(buzz.alarm))
+            val s = Robolectric.buildService(WakeUpService::class.java, Intent(context, WakeUpService::class.java).setAction(WakeUpService.ACTION_SHOW))
+                .create().startCommand(0, 1).get()
+            ShadowLooper.idleMainLooper()
+            set(buzz)
+            screen(on = true)
+            context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            s to Robolectric.buildActivity(WakeUpActivity::class.java).setup()
+        }
+        // Past the later looks at a screen that is still on.
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(35))
+        service.inUseSign()
+        assertEquals(buzz, controller.state.value)
+        assertEquals("the lit page is no activity of the person", before, signs.lastActiveMs)
+        page.pause().stop()
+        service.onDestroy()
+    }
+
+    @Test fun thePageOfTheBuzzIsNoSignWithoutALockScreen() = litByTheBuzzIsNoSign(locked = false)
+
+    @Test fun thePageOfTheBuzzIsNoSignWithALockScreen() = litByTheBuzzIsNoSign(locked = true)
+
+    /** The alarm's page opens by itself: it is not the app in front of the person. */
+    @Test fun thePageIsNotTheAppInFront() {
+        io.github.excusemi.pulsesquared.utils.ActivityProvider.initialize(context as android.app.Application)
+        set(buzzNow())
+        val page = Robolectric.buildActivity(WakeUpActivity::class.java).setup()
+        assertFalse(io.github.excusemi.pulsesquared.utils.AppForeground.inFront.value)
+        page.pause().stop()
+    }
+
+    /** The silent phase lets the screen go off by the phone's timeout; the loud ring keeps it on and lights it by its new post. */
+    @Test fun onlyTheLoudPhaseKeepsTheScreenOn() {
+        val (service, page) = buzzShown(buzzNow())
+        fun keeps() = page.get().window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        assertFalse(keeps())
+        // The screen goes off by its timeout: the hold ends, the alarm goes on.
+        screen(on = false)
+        context.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        page.pause().stop()
+        ShadowLooper.idleMainLooper()
+        assertFalse(PageHold.current.holds)
+        val now = Instant.now()
+        set(WakeState.Ringing(now, now, WakeUpProof.Upright(), snoozesLeft = 1, loud = true))
+        assertTrue("a new full-screen post", PageHold.current.holds)
+        page.restart().start().resume()
+        ShadowLooper.idleMainLooper()
+        assertTrue(keeps())
+        service.onDestroy()
+    }
+
     @Test fun theBuzzHasItsPage() {
         // Before, the page closed at once while the watch buzzed: a tap on the notification found nothing to press.
         set(buzzingAgain())

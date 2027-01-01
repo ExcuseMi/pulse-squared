@@ -92,7 +92,8 @@
  <string name="today_dayline_usual_value">üblich %1$s</string>
  <string name="today_dayline_axis_steps">Schritte pro Stunde</string>
  <string name="today_dayline_per_hour">Pro Stunde</string>
- <string name="today_dayline_reminders_today">Schritterinnerungen heute: %1$d</string>
+ <string name="today_dayline_reminders_today">Schritterinnerungen heute: %1$s</string>
+ <string name="today_dayline_reminders_more">%1$s, +%2$d weitere</string>
  <string name="today_dayline_axis_heart">Herzfrequenz pro Stunde</string>
  <string name="today_goal_line">Ziel: %1$s in Folge, erreicht am %2$s</string>
  <string name="today_goal_line_row">Ziel: %1$s in Folge</string>
@@ -181,7 +182,7 @@
  <string name="today_this_day">Dieser Tag</string>
  <string name="today_day_no_workout">Kein Workout an diesem Tag</string>
  <string name="timeline_day_empty">Nichts an diesem Tag</string>
- <string name="today_dayline_reminders_day">Schritterinnerungen: %1$d</string>
+ <string name="today_dayline_reminders_day">Schritterinnerungen: %1$s</string>
  <string name="insight_week_label_past">Die Woche davor</string>
  <string name="today_edit_remove">%1$s entfernen</string>
  <string name="today_card_removed">Karte entfernt</string>

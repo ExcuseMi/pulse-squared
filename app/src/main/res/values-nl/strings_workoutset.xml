@@ -20,6 +20,8 @@
     <string name="workoutset_alerts">Trainingsmeldingen</string>
     <string name="workoutset_distance_alert">Afstandsmelding</string>
     <string name="workoutset_calories_alert">Caloriemelding</string>
+    <string name="workoutset_distance_on_watch">De afstand zelf stel je in op het horloge</string>
+    <string name="workoutset_calories_on_watch">De hoeveelheid zelf stel je in op het horloge</string>
     <string name="workoutset_down">Omlaag</string>
     <string name="watchset_no_answer_connect">Het horloge antwoordde niet. Verbind het horloge en probeer opnieuw.</string>
     <string name="workoutset_list_unknown">Deze lijst van dit horloge kan de app nog niet lezen. Ze wordt niet gewijzigd.</string>

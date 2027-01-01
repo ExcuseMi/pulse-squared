@@ -260,8 +260,8 @@ internal fun WorkoutActivityContent(
                     note = alerts?.takeIf { timeIntervalsShown(it) }?.let { stringResource(R.string.workoutset_time_every, minutesText(it.time1), minutesText(it.time2)) },
                     modifier = Modifier.testTag("time-alert")) { picker = "timepage" }
             }) else null,
-            if (alertsOn && WorkoutActivities.hasDistance(ui.activity)) ({ ValueLine(stringResource(R.string.workoutset_distance_alert), alerts?.let { io.github.excusemi.pulsesquared.i18n.LibraryNames.repeat(it.distanceRepeat) } ?: stringResource(R.string.workoutset_no_answer), can && alerts != null) { picker = "distance" } }) else null,
-            if (alertsOn) ({ ValueLine(stringResource(R.string.workoutset_calories_alert), alerts?.let { io.github.excusemi.pulsesquared.i18n.LibraryNames.repeat(it.caloriesRepeat) } ?: stringResource(R.string.workoutset_no_answer), can && alerts != null) { picker = "calories" } }) else null,
+            if (alertsOn && WorkoutActivities.hasDistance(ui.activity)) ({ ValueLine(stringResource(R.string.workoutset_distance_alert), alerts?.let { io.github.excusemi.pulsesquared.i18n.LibraryNames.repeat(it.distanceRepeat) } ?: stringResource(R.string.workoutset_no_answer), can && alerts != null, stringResource(R.string.workoutset_distance_on_watch)) { picker = "distance" } }) else null,
+            if (alertsOn) ({ ValueLine(stringResource(R.string.workoutset_calories_alert), alerts?.let { io.github.excusemi.pulsesquared.i18n.LibraryNames.repeat(it.caloriesRepeat) } ?: stringResource(R.string.workoutset_no_answer), can && alerts != null, stringResource(R.string.workoutset_calories_on_watch)) { picker = "calories" } }) else null,
         ))
         // The Interval timer's own settings, in the watch's order: after the training alerts.
         if (WorkoutActivities.hasProgramTimer(ui.activity)) IntervalTimerGroup(ui, can) { picker = it }

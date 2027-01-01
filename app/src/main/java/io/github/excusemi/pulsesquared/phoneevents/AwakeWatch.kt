@@ -62,9 +62,10 @@ object AwakeWatch {
             override fun onReceive(ctx: Context, i: Intent) {
                 runCatching {
                     when (use(i.action)) {
-                        Use.NOW -> used(newUse(using, secure(), io.github.excusemi.pulsesquared.wakeup.PageHold.current.holds))
+                        // Without a secure lock Android says so for any lit screen, also the one the wake-up's page lit.
+                        Use.NOW -> if (secure() || !pageHolds()) used(newUse(using, secure(), pageHolds()))
                         // Looked at again: by then unlocked is use, still locked (a notification) is not.
-                        Use.IF_STILL_ON -> listOf(SCREEN_ON_MS, SCREEN_LATE_MS).forEach { ms -> main.postDelayed({ if (!using && inUseNow()) used() }, ms) }
+                        Use.IF_STILL_ON -> listOf(SCREEN_ON_MS, SCREEN_LATE_MS).forEach { ms -> main.postDelayed({ if (!using && inUseNow() && !pageHolds()) used() }, ms) }
                         // In use until now: the end of a long use (no unlock in between) is the last activity.
                         Use.OFF -> if (using) { using = false; signs.phoneLeft(System.currentTimeMillis()) }
                         Use.NO -> Unit
@@ -79,9 +80,9 @@ object AwakeWatch {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
         }, ContextCompat.RECEIVER_EXPORTED)
-        // One of the app's screens shown on an unlocked phone is use (a full-screen alarm over the lock screen is not).
+        // One of the app's screens shown on an unlocked phone is use (the wake-up's page is not, it opens by itself).
         (c as? android.app.Application)?.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
-            override fun onActivityResumed(a: android.app.Activity) { runCatching { if (inUseNow()) used() } }
+            override fun onActivityResumed(a: android.app.Activity) { runCatching { if (inUseNow() && !pageHolds()) used() } }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
             override fun onActivityStarted(a: android.app.Activity) = Unit
             override fun onActivityPaused(a: android.app.Activity) = Unit
@@ -96,6 +97,9 @@ object AwakeWatch {
         using = true
         signs.phoneUsed(System.currentTimeMillis(), newUse)
     }
+
+    /** The lit screen is the wake-up page's own ([io.github.excusemi.pulsesquared.wakeup.PageHold]). */
+    private fun pageHolds(): Boolean = io.github.excusemi.pulsesquared.wakeup.PageHold.current.holds
 
     private fun secure(): Boolean = runCatching { app?.getSystemService(KeyguardManager::class.java)?.isDeviceSecure }.getOrNull() == true
 

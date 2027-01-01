@@ -59,10 +59,16 @@ object RoutineData {
         val names = io.github.excusemi.pulsesquared.watch.AppStores.recentNames(c)
         val appNames = { pkg: String ->
             runCatching {
+                // Android's own list of the app's types, else the ones seen.
+                val listed = io.github.excusemi.pulsesquared.services.NotificationMonitorService.channels(pkg)?.takeIf { it.isNotEmpty() }
                 AppNames(names.people(pkg), names.groups(pkg), names.namesSenders(pkg),
-                    io.github.excusemi.pulsesquared.services.NotificationMonitorService.channels(pkg)?.takeIf { it.isNotEmpty() } ?: names.types(pkg).takeIf { it.isNotEmpty() })
+                    listed?.map { it.id to it.name } ?: names.types(pkg).takeIf { it.isNotEmpty() },
+                    listed?.filter { it.silent }?.map { it.id }?.toSet() ?: names.silentTypes(pkg))
             }.getOrDefault(AppNames())
         }
+        val phone = io.github.excusemi.pulsesquared.watch.AppStores.phoneNotifications(c)
+        val weekend = phone.weekend(runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(c) }.getOrDefault(""))
+        val weekends = watches.associate { it.id to phone.weekend(it.id) }
         val sources = runCatching { io.github.excusemi.pulsesquared.phoneevents.PhoneEventsRuntime.settings(c) }.getOrNull()
         val off = io.github.excusemi.pulsesquared.phoneevents.PhoneSource.entries.filterTo(HashSet()) { s -> sources?.state(s)?.on != true }
         val access = runCatching { io.github.excusemi.pulsesquared.notifications.NotificationAccess.granted(c) }.getOrDefault(true)
@@ -76,7 +82,8 @@ object RoutineData {
             waysSetUp = waysSetUp(io.github.excusemi.pulsesquared.messages.MessageChannels.all()),
             kept = runCatching { kept(io.github.excusemi.pulsesquared.routines.WhileRunner.store(c).all(io.github.excusemi.pulsesquared.session.ScreenWatch.key()), res) }.getOrDefault(emptyMap()),
             location = runCatching { LocationAccess.of(c) }.getOrDefault(LocationAccess.ALWAYS),
-            accessMissing = runCatching { StepNeed.missing(c) }.getOrDefault(emptySet()))
+            accessMissing = runCatching { StepNeed.missing(c) }.getOrDefault(emptySet()),
+            weekend = { w -> weekends[w] ?: weekend })
     }
 
     /** Each setting a routine of [all] that is on keeps, with its id and name. */

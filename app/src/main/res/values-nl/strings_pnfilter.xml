@@ -31,6 +31,8 @@
     <string name="pnf_types_waiting">Verschijnt zodra er een melding van deze app is binnengekomen</string>
     <string name="pnf_type_on">Doorgegeven</string>
     <string name="pnf_type_off">Blijft op de telefoon</string>
+    <string name="pnf_type_silent">Stil of uit op de telefoon: niet doorgegeven</string>
+    <string name="pnf_silent_note">Meldingen die stil zijn op je telefoon gaan nooit naar het horloge.</string>
     <string name="pnf_remove_app">Deze app eruit halen</string>
     <string name="pnf_add_app">App toevoegen</string>
     <string name="pnf_filtered">%1$s, gefilterd</string>

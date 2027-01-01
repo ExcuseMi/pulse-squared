@@ -31,6 +31,10 @@ data class WeekendWindow(
         }
     }
 
+    /** The minutes after midnight at which the window starts or ends on a [day]; none for an empty window. */
+    fun edges(day: DayOfWeek): List<Int> =
+        if (start == end) emptyList() else listOf(startDay to startMinute, endDay to endMinute).filter { it.first == day }.map { it.second }
+
     /** The date the window that holds [t] started on (it names the window: one per week); null when [t] is outside. */
     fun startDate(t: LocalDateTime): LocalDate? {
         if (!contains(t)) return null

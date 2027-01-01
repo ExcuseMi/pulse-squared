@@ -56,6 +56,13 @@ data class WakeAlarm(
     /** Also when I'm already up: rings at its time without asking or staying quiet ([AlarmTime]). */
     val alsoWhenUp: Boolean = false,
 ) {
+    /**
+     * With the weekdays of a preset the person picked. Every day means days off too: a [free] rule that is off becomes
+     * the same time; another time, and a [holiday] rule of its own, stay.
+     */
+    fun withPreset(days: Set<DayOfWeek>): WakeAlarm =
+        copy(days = days, free = if (days == EVERY_DAY && free.mode == Mode.OFF) free.copy(mode = Mode.SAME) else free)
+
     companion object {
         val WINDOWS = listOf(15, 30, 45, 60)
         /** "Before my first appointment": the quick picks; any minutes in [BEFORE_RANGE] can be typed. */

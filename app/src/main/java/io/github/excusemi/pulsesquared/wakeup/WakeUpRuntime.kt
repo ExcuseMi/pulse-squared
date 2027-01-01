@@ -148,11 +148,15 @@ object WakeUpRuntime {
     /** The wake-up alarms. The watch's regular alarms that are on stay the person's own. */
     fun alarms(context: Context): List<WakeAlarm> = WakeUpStore(context).alarms()
 
-    /** The timed events of the calendars shared with plugins, from yesterday on for [days] days; empty without them. */
+    /** The appointments among [events]: the timed ones, without to-dos and the ones the person declined. Pure. */
+    internal fun appointmentsOf(events: List<io.github.excusemi.pulsesquared.plugin.jsruntime.CalEvent>): List<Appointment> =
+        events.filter { !it.allDay && !it.todo && !it.declined }.map { Appointment(it.calendarId, Instant.ofEpochMilli(it.start)) }
+
+    /** The appointments ([appointmentsOf]) of the calendars shared with plugins, from yesterday on for [days] days; empty without them. */
     fun appointments(now: ZonedDateTime, days: Long = WakePlanner.DAYS + 1L): List<Appointment> = runCatching {
         val cal = io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin.appCalendars ?: return emptyList()
         val from = now.toLocalDate().minusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli()
-        cal.events(from, from + (days + 1) * 86_400_000L).filter { !it.allDay }.map { Appointment(it.calendarId, Instant.ofEpochMilli(it.start)) }
+        cal.events(from, from + (days + 1) * 86_400_000L).let(::appointmentsOf)
     }.getOrDefault(emptyList())
 
     /** Everything the planner needs now. */

@@ -820,4 +820,21 @@ class RoutineEngineTest {
         kotlinx.coroutines.withTimeout(5_000) { while (state.messages().single().outcome != WatchMessageRecord.SENT) kotlinx.coroutines.delay(5) }
         assertEquals(5, state.messages().single().id)
     }
+
+    /** A waiting routine is looked at again at its condition's next edge on its own watch; none waiting, no look. */
+    @Test fun aWaitingRoutineIsPlannedAtTheEdgeOfItsWatch() = runBlocking {
+        val env = Env().apply { routines = listOf(routine("r1", arrived, conditions = listOf(ConditionCall(Call(asleep.key))), otherwise = Otherwise.Wait(30)).copy(watch = "w1")) }
+        val e = RoutineEngine(object : RoutineEnv by env {
+            override fun nextEdge(call: Call, watch: String, now: Long): Long? = if (watch == "w1") t0 + 5 * min else t0 + 1
+        }, MemoryRoutineState())
+        e.replan()
+        assertEquals(null, env.alarm)
+        env.facts[asleep.key] = false
+        e.fire(arrived.key, Fire("home", t0))
+        assertEquals(t0 + 5 * min, env.alarm)
+        env.now = t0 + 5 * min; env.facts[asleep.key] = true
+        e.wake()
+        assertEquals(1, env.sent.size)
+        assertEquals(null, env.alarm)
+    }
 }

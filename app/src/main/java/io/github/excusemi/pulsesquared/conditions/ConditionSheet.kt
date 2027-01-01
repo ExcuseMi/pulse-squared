@@ -61,6 +61,7 @@ fun ConditionSheet(ui: WhenUi, cond: Condition, onSet: (Condition) -> Unit = {},
         Text(rowSentence(cond, ui), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
         SheetValue(ui, cond, onSet)
         if (cond is Condition.Asleep) io.github.excusemi.pulsesquared.ui.design.InfoNote(stringResource(R.string.when_asleep_about))
+        if (cond is Condition.FreeDay) io.github.excusemi.pulsesquared.ui.design.InfoNote(io.github.excusemi.pulsesquared.ui.settings.weekendLine(ui.weekend))
         WhenPicker.source(cond.kind)?.takeIf { it in ui.sourcesOff }?.let { Box(Modifier.padding(top = 8.dp)) { NeedLine(it, ui) } }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
             SwTextButton(stringResource(R.string.when_remove), onRemove, Modifier.testTag(REMOVE_TAG), color = MaterialTheme.colorScheme.onSurface)

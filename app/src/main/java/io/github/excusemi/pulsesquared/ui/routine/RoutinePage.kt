@@ -174,6 +174,9 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
             picking = it
         }
     }
+    /** The "between times" whose picked time was refused, as start and end would be the same (its index); until the next change. */
+    var sameTimes by remember(r.conditions) { mutableStateOf<Int?>(null) }
+    val weekend = io.github.excusemi.pulsesquared.ui.settings.weekendLine(env.weekend(r.watch))
     val title = r.name?.takeIf { it.isNotBlank() } ?: trigger?.name ?: stringResource(R.string.rp_title)
     // A routine on phone notifications without Android's notification access never runs: said on top, with the fix,
     // and asked for when it is turned on.
@@ -278,6 +281,15 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
                     Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_CONDITION_ABOUT_TAG + i))
                 } }
+                // A day off or working day goes by the person's weekend: from when to when.
+                if (c.call.key == B.FREE_DAY) add @Composable {
+                    Text(weekend, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_CONDITION_ABOUT_TAG + i))
+                }
+                if (sameTimes == i || io.github.excusemi.pulsesquared.routine.builtin.BuiltinConditions.emptyWindow(c.call)) add @Composable {
+                    io.github.excusemi.pulsesquared.ui.design.ProblemText(stringResource(R.string.when_t_same),
+                        Modifier.padding(horizontal = Space.inner, vertical = 8.dp).testTag(ROUTINE_SAME_TIMES_TAG + i), tint = Sw.colors.signal)
+                }
                 d?.let { addAll(extraRows(it.params, it.sentence, c.call, part, problems, say, { p -> picking = p }) { p, a -> onChange(RoutineEdit.set(r, p, a)) }) }
                 sourceOff(c.call.key, env)?.let { s -> add @Composable { SourceOffRow(s, env, start = false, ROUTINE_SOURCE_OFF_TAG + i) } }
             }
@@ -368,7 +380,14 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
         else if (typedHere(r, path, env)) LaunchedEffect(path) { typeIn = path; picking = null }
         else if (listsRooms(r, path, env)) RoomDialog({ id, name -> done(); onChange(SendRows.set(r, path, Arg.Scalar(id), name)) }, done)
         else ParamPicker(spec, RoutineEdit.get(r, path), call.key, env, trigger?.values.orEmpty(),
-            { a -> done(); onChange(SendRows.set(r, path, a)) }, done, openValues = trigger?.openValues == true,
+            { a ->
+                done()
+                val next = SendRows.set(r, path, a)
+                // The same start and end is refused, and said so under the condition.
+                val at = (path.part as? Part.Condition)?.index
+                if (at != null && RoutineEdit.call(next, path.part)?.let(io.github.excusemi.pulsesquared.routine.builtin.BuiltinConditions::emptyWindow) == true) sameTimes = at
+                else { sameTimes = null; onChange(next) }
+            }, done, openValues = trigger?.openValues == true,
             onAddNew = { add, picked ->
                 done()
                 // What was ticked before a new one is made stays picked.
@@ -412,7 +431,7 @@ fun RoutinePageContent(ui: RoutinePageUi, env: RoutinePageEnv, links: RoutinePag
     if (addCondition) {
         val list = RoutineEdit.conditions(env.catalog, trigger)
         val dayNight = dayNightWords()
-        PickerSheet(stringResource(R.string.rp_add_condition), offeredConditions(list, r).flatMap { c -> conditionItems(c, say, dayNight) }
+        PickerSheet(stringResource(R.string.rp_add_condition), offeredConditions(list, r).flatMap { c -> conditionItems(c, say, dayNight, weekend) }
             .sortedBy { groupRank(it.group) }, { item ->
             addCondition = false
             val (key, not) = pickedCondition(item.id)
@@ -570,9 +589,9 @@ fun offeredConditions(list: List<io.github.excusemi.pulsesquared.routine.model.C
  * A condition's picks: one, found also by how its row reads either way and its words; dark as two, by day (kept as not
  * dark) and at night, and a yes/no condition as two ([TWO_PICKS]), so the value is chosen with it. Time and days come
  * first, then You and the phone. A pick's line is how its row will read (the night hours say what they are); a two-way
- * pick's name says it all.
+ * pick's name says it all, but for day off and working day, which say the [weekend] they go by.
  */
-fun conditionItems(c: io.github.excusemi.pulsesquared.routine.model.ConditionDef, say: RoutineSay, dn: DayNightWords): List<PickItem> {
+fun conditionItems(c: io.github.excusemi.pulsesquared.routine.model.ConditionDef, say: RoutineSay, dn: DayNightWords, weekend: String? = null): List<PickItem> {
     val kind = KINDS[c.key]
     val extra = listOfNotNull(kind?.let { io.github.excusemi.pulsesquared.conditions.kindWords(it) }?.let(say::text))
     val (group, groupName) = when (c.key) {
@@ -590,7 +609,7 @@ fun conditionItems(c: io.github.excusemi.pulsesquared.routine.model.ConditionDef
         two != null -> listOf(false, true).map { not ->
             val mode = if (not) io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN else io.github.excusemi.pulsesquared.conditions.Mode.ONLY_WHEN
             // Named as its row will read ("You are not asleep"); the While editor's name ("Awake") found too.
-            PickItem(if (not) c.key + NOT_SUFFIX else c.key, c.line(not), null,
+            PickItem(if (not) c.key + NOT_SUFFIX else c.key, c.line(not), weekend.takeIf { c.key == B.FREE_DAY },
                 group = group, groupName = groupName, keywords = Picker.keywords(listOf(c.name, say.text(io.github.excusemi.pulsesquared.conditions.pickTitle(two, mode))) + extra),
                 // Explained once, under the first of the two.
                 below = c.about?.takeIf { !not }?.let { a -> { InfoNote(a) } })
@@ -615,6 +634,8 @@ fun stepItems(list: List<io.github.excusemi.pulsesquared.routine.model.StepDef>,
  * around it, [MARK] where the sentence goes ("When %1$s").
  */
 const val ROUTINE_CONDITION_ABOUT_TAG = "routine-condition-about:"
+/** "From and To cannot be the same" under a between times: "<tag><index>". */
+const val ROUTINE_SAME_TIMES_TAG = "routine-same-times:"
 const val ROUTINE_STEP_ABOUT_TAG = "routine-step-about:"
 const val ROUTINE_SOURCE_OFF_TAG = "routine-source-off:"
 

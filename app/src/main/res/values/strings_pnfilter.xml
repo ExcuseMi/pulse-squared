@@ -32,6 +32,8 @@
     <string name="pnf_types_waiting">Shows once a notification from this app has arrived</string>
     <string name="pnf_type_on">Passed on</string>
     <string name="pnf_type_off">Stays on the phone</string>
+    <string name="pnf_type_silent">Silent or off on the phone: not passed on</string>
+    <string name="pnf_silent_note">Notifications that are silent on your phone never go to the watch.</string>
     <string name="pnf_remove_app">Take this app out</string>
     <string name="pnf_add_app">Add an app</string>
     <string name="pnf_filtered">%1$s, filtered</string>

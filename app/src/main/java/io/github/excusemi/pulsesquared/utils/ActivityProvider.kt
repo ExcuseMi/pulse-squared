@@ -3,12 +3,16 @@ package io.github.excusemi.pulsesquared.utils
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import io.github.excusemi.pulsesquared.wakeup.WakeUpActivity
 import io.github.excusemi.pulsesquared.widget.WidgetWindowActivity
 import java.lang.ref.WeakReference
 
 object ActivityProvider {
-    /** The home screen widget's small window is not the app in front: that would hold a watch's connection and open the watch that connects. */
-    private fun Activity.isApp(): Boolean = this !is WidgetWindowActivity
+    /**
+     * The home screen widget's small window and the wake-up alarm's page (it opens by itself) are not the app in front:
+     * that would hold a watch's connection and open the watch that connects.
+     */
+    private fun Activity.isApp(): Boolean = this !is WidgetWindowActivity && this !is WakeUpActivity
 
     private var currentActivity: WeakReference<Activity>? = null
 

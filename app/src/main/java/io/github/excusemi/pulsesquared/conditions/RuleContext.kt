@@ -22,6 +22,7 @@ object RuleContext {
         }.getOrDefault(emptyList())
         return WhenUi(feature, WhenChoice(on = true), SmartAlarmRunner.live != null,
             places = runCatching { PhonePlaces.of(context).all() }.getOrDefault(emptyList()), sourcesOff = off,
-            notInBuild = io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing(), facts = facts)
+            notInBuild = io.github.excusemi.pulsesquared.phoneevents.SensingSupport.missing(), facts = facts,
+            weekend = io.github.excusemi.pulsesquared.watch.AppStores.phoneNotifications(context).weekend(io.github.excusemi.pulsesquared.session.ScreenWatch.key()))
     }
 }

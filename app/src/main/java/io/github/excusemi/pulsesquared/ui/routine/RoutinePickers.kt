@@ -94,6 +94,8 @@ class RoutinePageEnv(
     val location: LocationAccess = LocationAccess.ALWAYS,
     /** What Android does not give this app of what steps need ([StepNeed]). */
     val accessMissing: Set<io.github.excusemi.pulsesquared.permissions.AppPermission> = emptySet(),
+    /** The weekend of a routine's watch ([io.github.excusemi.pulsesquared.routine.model.Routine.ALL]: the current one), said at a day off or working day. */
+    val weekend: (String) -> io.github.excusemi.pulsesquared.notifications.WeekendWindow = { io.github.excusemi.pulsesquared.notifications.WeekendWindow() },
 )
 
 /** A way to send that is not set up yet: its kind and name, and [at] where it is set up. */

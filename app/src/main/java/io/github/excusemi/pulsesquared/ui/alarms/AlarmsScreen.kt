@@ -45,8 +45,6 @@ import io.github.excusemi.pulsesquared.i18n.ClockText
 import io.github.excusemi.pulsesquared.i18n.hour24
 import io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin
 import io.github.excusemi.pulsesquared.smartalarm.FreeDays
-import io.github.excusemi.pulsesquared.smartalarm.FreeRule
-import io.github.excusemi.pulsesquared.smartalarm.Mode
 import io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner
 import io.github.excusemi.pulsesquared.theme.SwType
 import io.github.excusemi.pulsesquared.ui.catalog.catalogStrings
@@ -339,7 +337,7 @@ fun AlarmsContent(ui: AlarmsUi, events: AlarmsEvents = AlarmsEvents(), onBack: (
             val rows = ui.alarms.map { a -> @Composable { AlarmRow(a, ui.next[a.id], { edit = a }) { on -> events.onSave(a.copy(on = on)) } } } +
                 listOf<@Composable () -> Unit>({
                     SwListRow(stringResource(R.string.wakealarm_add), icon = Icons.Filled.Add, modifier = Modifier.testTag("wakealarm-add"),
-                        onClick = { edit = WakeAlarm(newId(ui.alarms), days = WakeAlarm.WORK_DAYS, free = FreeRule(Mode.OFF)) })
+                        onClick = { edit = WakeAlarm(newId(ui.alarms)) })
                 })
             GroupCard(rows = rows, note = if (ui.alarms.isEmpty()) stringResource(R.string.wakealarm_none) else null, modifier = Modifier.testTag("wakealarms"))
             // The watch's own alarms right under the wake-up alarms (these set them), above the history.

@@ -104,6 +104,8 @@ data class WhenUi(
     val snapshot: ConditionsSnapshot? = null,
     /** The conditions the picker offers, instead of the feature's own (a value rule of a page). */
     val allowed: Set<ConditionKind>? = null,
+    /** The watch's weekend, said at "day off" and "working day". */
+    val weekend: io.github.excusemi.pulsesquared.notifications.WeekendWindow = io.github.excusemi.pulsesquared.notifications.WeekendWindow(),
 )
 
 /** "Off now: not a free day", "On now, sleep not known", or the person's change that holds. */

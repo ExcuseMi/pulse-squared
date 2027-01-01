@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import io.github.excusemi.pulsesquared.R
+import io.github.excusemi.pulsesquared.utils.AppForeground
 
 /** The alarm's notifications: the ringing one (full screen over the lock screen), the quiet one, and the fallbacks. */
 object WakeUpNotifications {
@@ -29,10 +30,17 @@ object WakeUpNotifications {
     const val RINGING = "wake_up_ringing"
     private const val QUIET = "wake_up_quiet"
     /**
-     * The watch's buzz: shown on the lock screen (Stop, "I'm awake") but with no sound or vibration of its own. The
-     * quiet channel is IMPORTANCE_LOW, and Android hides silent notifications on the lock screen (emu480).
+     * The watch's buzz: opens the alarm page full screen, or shows as a banner with Stop on a phone in use, so its
+     * importance is high; no sound or vibration of its own.
      */
-    const val BUZZ = "wake_up_buzz"
+    const val BUZZ = "wake_up_watch"
+    /** The buzz's channel before, of default importance: Android lets no app raise a channel, so it is removed. */
+    internal const val OLD_BUZZ = "wake_up_buzz"
+    /**
+     * "Up already?" ([upNotice]): no sound, vibration or banner, but shown on the lock screen (the quiet channel is
+     * IMPORTANCE_LOW, and Android hides silent notifications there, emu480).
+     */
+    internal const val UP = "wake_up_up_already"
     const val INFO = "wake_up_info"
     private const val FALLBACK = "wake_up_fallback"
 
@@ -124,8 +132,15 @@ object WakeUpNotifications {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         m.createNotificationChannel(NotificationChannel(QUIET, context.getString(R.string.wakeup_channel_quiet), NotificationManager.IMPORTANCE_LOW))
-        m.createNotificationChannel(NotificationChannel(BUZZ, context.getString(R.string.wakeup_channel_buzz), NotificationManager.IMPORTANCE_DEFAULT).apply {
+        m.createNotificationChannel(NotificationChannel(BUZZ, context.getString(R.string.wakeup_channel_buzz), NotificationManager.IMPORTANCE_HIGH).apply {
             // The watch buzzes; the phone stays silent (its own ring comes later, on its own channel).
+            setSound(null, null)
+            enableVibration(false)
+            setBypassDnd(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
+        runCatching { m.deleteNotificationChannel(OLD_BUZZ) }
+        m.createNotificationChannel(NotificationChannel(UP, context.getString(R.string.wakeup_channel_up), NotificationManager.IMPORTANCE_DEFAULT).apply {
             setSound(null, null)
             enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -145,8 +160,11 @@ object WakeUpNotifications {
     fun canFullScreen(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || manager(context)?.canUseFullScreenIntent() == true
 
+    private fun page(context: Context): Intent =
+        Intent(context, WakeUpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
     private fun screen(context: Context): PendingIntent = PendingIntent.getActivity(
-        context, 45, Intent(context, WakeUpActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+        context, 45, page(context),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -227,8 +245,8 @@ object WakeUpNotifications {
         else context.getString(R.string.wakeup_buzz_note)
 
     /**
-     * The watch buzzes, the phone stays silent: Stop here (no press on the watch reaches the app). A tap opens the alarm page with the same
-     * choices (it used to open the settings page, which has none). Buzzing again after an unanswered "Are you awake?":
+     * The watch buzzes, the phone stays silent: Stop here (no press on the watch reaches the app). The alarm page with the same
+     * choices opens full screen when allowed, else by a tap. Buzzing again after an unanswered "Are you awake?":
      * "I'm awake" first, a late answer.
      */
     internal fun buzzBuilder(context: Context, s: WakeState.Buzzing): NotificationCompat.Builder {
@@ -247,9 +265,12 @@ object WakeUpNotifications {
             .setOnlyAlertOnce(true)
             .setGroup(GROUP_BUZZ)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             // Stop and "I'm awake" on the lock screen too: nothing private in it.
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(screen(context))
+        if (canFullScreen(context)) b.setFullScreenIntent(screen(context), true)
         if (again) b.addAction(0, context.getString(R.string.wakeup_awake_yes), answer(context))
         return b.addAction(0, context.getString(R.string.wakeup_stop), stop(context))
     }
@@ -284,11 +305,11 @@ object WakeUpNotifications {
     }
 
     /**
-     * What needs the person now and opens the alarm page full screen: a ring (the first, the loud one, "Still in bed?",
+     * What needs the person now and opens the alarm page full screen: the watch's buzz, a ring (the first, the loud one, "Still in bed?",
      * the one after a snooze, each stretch) or "Are you awake?". Null: a quiet phase. A new key is a new phase.
      */
     fun attentionKey(s: WakeState): Any? = when (s) {
-        is WakeState.Ringing -> WakeUpRing.key(s)
+        is WakeState.Ringing, is WakeState.Buzzing -> WakeUpRing.key(s)
         is WakeState.Asking, is WakeState.AwakeCheck -> WakeUpRing.key(s)
         else -> null
     }
@@ -328,7 +349,7 @@ object WakeUpNotifications {
         // A phase that needs the person: a gentle line left from before (missed, stopped) goes first, so the ring is
         // never grouped with it; the group's summary is up before its child.
         if (replaced != null) cancelLeftoverInfo(host)
-        val alerting = attentionKey(s) != null
+        val alerting = n.group == GROUP_ALERT
         if (alerting) postAlertSummary(host)
         val buzz = s is WakeState.Buzzing
         if (buzz) postBuzzSummary(host)
@@ -336,6 +357,8 @@ object WakeUpNotifications {
         if (replaced != null) PageHold.current.posted(n.fullScreenIntent != null, host.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false)
         androidx.core.app.ServiceCompat.startForeground(host, id, n, type)
         replaced?.let { old -> runCatching { manager(host)?.cancel(old) } }
+        // On a phone in use Android shows a banner instead of the page: with the app itself in front the page opens, once.
+        if (buzz && replaced != null && AppForeground.inFront.value) runCatching { host.startActivity(page(host)) }
         if (!alerting) cancelAlertSummary(host)
         if (!buzz) cancelBuzzSummary(host)
     }
@@ -415,14 +438,14 @@ object WakeUpNotifications {
     fun cancelLockedRing(context: Context) { cancelFallback(context); cancelAlertSummary(context) }
 
     /**
-     * "Up already?" before the time of [alarm], with "I'm up, skip". No sound or vibration (the buzz's channel, so it
+     * "Up already?" before the time of [alarm], with "I'm up, skip". No sound or vibration ([UP]: it
      * shows on the lock screen too); gone at [alarm] ([forMs] from now). [tapped]: it says that the skip was taken. Both
      * say what a skip does: at its time the alarm still asks once, unless you are walking around.
      */
     fun upNotice(context: Context, alarm: java.time.Instant, forMs: Long, tapped: Boolean = false) {
         channels(context)
         val text = context.getString(if (tapped) R.string.wakeup_up_skipped_text else R.string.wakeup_up_notice_text, WakeUpRuntime.clock(context, alarm))
-        val b = NotificationCompat.Builder(context, BUZZ)
+        val b = NotificationCompat.Builder(context, UP)
             .setSmallIcon(R.drawable.ic_alarm_black_24dp)
             .setContentTitle(context.getString(if (tapped) R.string.wakeup_up_skipped else R.string.wakeup_up_notice, WakeUpRuntime.clock(context, alarm)))
             .setContentText(text)

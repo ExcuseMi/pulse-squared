@@ -8,6 +8,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import io.github.excusemi.pulsesquared.theme.PulseSquaredTheme
@@ -30,15 +31,16 @@ class WakeUpActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Back does not stop an alarm that needs proof.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
         val controller = WakeUpRuntime.controller(this)
+        keepScreenOn(controller.state.value)
         // Opened from the notification that stood in for the service: the screen is visible, so the service may start now.
         if (controller.state.value.let { it is WakeState.Ringing || it is WakeState.Asking }) WakeUpService.ensure(this)
         setContent {
             PulseSquaredTheme {
                 val state by controller.state.collectAsState()
+                SideEffect { keepScreenOn(state) }
                 val ringing = state as? WakeState.Ringing
                 val buzzing = state as? WakeState.Buzzing
                 val asked = (state as? WakeState.AwakeCheck)?.asked
@@ -73,9 +75,17 @@ class WakeUpActivity : ComponentActivity() {
         }
     }
 
+    /** The screen stays on, but not while only the watch buzzes: then it goes off by the phone's own timeout, and the loud ring's new post lights it again. */
+    private fun keepScreenOn(s: WakeState) {
+        if (s is WakeState.Buzzing) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     // The page shown is no sign of the phone in use ([PageHold]); a touch on it, or leaving it by hand, is the person's.
     override fun onStart() {
         super.onStart()
+        // The state may have changed while the page was hidden (the loud ring that lights the screen).
+        keepScreenOn(WakeUpRuntime.controller(this).state.value)
         PageHold.current.started()
     }
 

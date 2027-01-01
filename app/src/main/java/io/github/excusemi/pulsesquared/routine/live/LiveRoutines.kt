@@ -398,19 +398,24 @@ object LiveRoutines {
         /** The kept snapshots are dropped: an event may have changed a fact. */
         @Synchronized fun forget() = snapshots.clear()
 
+        /** The watch whose weekend and facts count for [watch]: the current (or last) one for every watch. */
+        private fun watchOf(watch: String): String =
+            if (watch == Routine.ALL) runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(c) }.getOrDefault("") else watch
+
         @Synchronized private fun snapshot(watch: String): ConditionsSnapshot {
-            val w = if (watch == Routine.ALL) runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.keyOrLast(c) }.getOrDefault("") else watch
+            val w = watchOf(watch)
             val now = now()
             snapshots[w]?.let { (at, s) -> if (now - at < 2_000) return s }
             return LiveConditions(c, w).snapshot().also { snapshots[w] = now to it }
         }
 
-        override fun nextEdge(call: Call, now: Long): Long? {
+        override fun nextEdge(call: Call, watch: String, now: Long): Long? {
             catalog.condition(call.key)?.takeIf { it.op == io.github.excusemi.pulsesquared.routine.model.ConditionDef.WITHIN }?.let { def ->
                 return BuiltinConditions.withinEdge(def, call, FactValues.get(def.fact.orEmpty(), now) as? Number, now)
             }
             val spans = if (call.key == B.NIGHT) snapshot(Routine.ALL).nightSpans.orEmpty().flatMap { listOf(it.start, it.end + 1) } else emptyList()
-            return BuiltinConditions.nextEdge(call, now, ZoneId.systemDefault(), spans)
+            return BuiltinConditions.nextEdge(call, now, ZoneId.systemDefault(), spans,
+                weekend = if (call.key == B.FREE_DAY) io.github.excusemi.pulsesquared.watch.AppStores.phoneNotifications(c).weekend(watchOf(watch)) else null)
         }
 
         override fun accepts(r: Routine, trigger: TriggerDef, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean = when (trigger.key) {

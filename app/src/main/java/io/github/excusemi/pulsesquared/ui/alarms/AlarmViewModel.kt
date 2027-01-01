@@ -255,7 +255,8 @@ class AlarmViewModel @Inject constructor(
      * Updates the time for a specific alarm.
      *
      * Note: When the time is changed, the alarm name is set to null to indicate
-     * that it has been manually edited and may need its name cleared or updated.
+     * that it has been manually edited and may need its name cleared or updated. Another time turns an alarm that is
+     * off on, as the person who sets a time wants it to ring; the same time again changes nothing of that.
      *
      * @param index The index of the alarm.
      * @param hours The new hour (0-23).
@@ -264,7 +265,7 @@ class AlarmViewModel @Inject constructor(
     fun onTimeChanged(index: Int, hours: Int, minutes: Int) {
         // When the time is changed, the UI state is updated, setting the name to null
         // to signify it has been manually edited.
-        updateAlarm(index) { it.copy(hour = hours, minute = minutes, name = null) }
+        updateAlarm(index) { withTime(it, hours, minutes) }
     }
 
     /**
@@ -350,6 +351,10 @@ class AlarmViewModel @Inject constructor(
     }
 
     companion object {
+        /** [alarm] as the person set it to this time: on, unless it was off and the time is the one it had. Pure. */
+        internal fun withTime(alarm: Alarm, hour: Int, minute: Int): Alarm =
+            alarm.copy(hour = hour, minute = minute, name = null, enabled = alarm.enabled || alarm.hour != hour || alarm.minute != minute)
+
         /** The alarms copied to the phone's clock: those that are on, the wake-up's backup slot left out. Pure. */
         fun toCopy(alarms: List<Alarm>, backupSlot: Int?): List<Alarm> =
             alarms.filterIndexed { i, a -> a.enabled && i != backupSlot }

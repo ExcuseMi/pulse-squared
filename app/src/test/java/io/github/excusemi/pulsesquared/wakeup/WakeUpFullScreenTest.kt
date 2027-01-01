@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.test.core.app.ApplicationProvider
+import io.github.excusemi.pulsesquared.utils.AppForeground
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,7 +27,7 @@ import org.robolectric.annotation.Config
 /**
  * Emulator 12-18: with the screen off "Still in bed?" only showed as a notification while the watch buzzed. The
  * service updated the notification already showing, and Android opens a full-screen intent only for a new one. Each
- * phase that needs the person (the loud ring, "Are you awake?", "Still in bed?", the ring after a snooze) is now a new
+ * phase that needs the person (the watch's buzz, the loud ring, "Are you awake?", "Still in bed?", the ring after a snooze) is now a new
  * post that carries the full-screen intent, and the page it opens shows that phase; updates inside a phase are not.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -86,12 +87,18 @@ class WakeUpFullScreenTest {
         val host = Robolectric.buildService(Host::class.java).create().get()
         val slot = WakeUpNotifications.ServiceSlot()
 
-        // Quiet phases: one notification, updated.
+        // The quiet window, then the watch buzzes: the page opens at once.
         val (early, _) = post(host, slot, WakeState.Early(alarm))
-        val (buzz, buzzNew) = post(host, slot, WakeState.Buzzing(alarm, alarm, phone = true))
-        assertEquals(early, buzz)
-        assertFalse(buzzNew)
-        assertNull(manager.getNotification(buzz).fullScreenIntent)
+        assertNull(manager.getNotification(early).fullScreenIntent)
+        val buzzing = WakeState.Buzzing(alarm, alarm, phone = true)
+        val (buzz, buzzNew) = post(host, slot, buzzing)
+        assertTrue("the buzz is a new post", buzzNew)
+        assertPageShows(buzzing, assertFullScreen(buzz))
+        // An update in the phase opens nothing again; the buzz after an unanswered question does.
+        assertFalse(post(host, slot, buzzing).second)
+        val buzzAgain = WakeState.Buzzing(alarm, at(4), phone = true, awakeUntil = at(60))
+        assertTrue(post(host, slot, buzzAgain).second)
+        assertPageShows(buzzAgain, assertFullScreen(slot.id))
 
         // Not awake after the buzz: the loud ring.
         val loud = WakeState.Ringing(alarm, at(5), WakeUpProof.Upright(), snoozesLeft = 1, loud = true)
@@ -142,6 +149,30 @@ class WakeUpFullScreenTest {
         val (id, fresh) = post(next, WakeUpNotifications.ServiceSlot(), ring2)
         assertTrue(fresh)
         assertPageShows(ring2, assertFullScreen(id))
+    }
+
+    /** On a phone in use Android shows only the banner: with the app itself in front the page opens, once a phase. */
+    @Test fun withTheAppInFrontTheBuzzOpensThePageOnce() {
+        val app = shadowOf(context as android.app.Application)
+        val host = Robolectric.buildService(Host::class.java).create().get()
+        val slot = WakeUpNotifications.ServiceSlot()
+        val buzzing = WakeState.Buzzing(alarm, alarm, phone = true)
+        WakeUpNotifications.foreground(host, WakeUpNotifications.ServiceSlot(), buzzing, 0)
+        assertNull("the app is not in front", app.nextStartedActivity)
+        AppForeground.activityStarted()
+        try {
+            WakeUpNotifications.foreground(host, slot, buzzing, 0)
+            assertEquals(WakeUpActivity::class.java.name, app.nextStartedActivity?.component?.className)
+            WakeUpNotifications.foreground(host, slot, buzzing, 0)
+            assertNull("left by the person, it stays away", app.nextStartedActivity)
+        } finally { AppForeground.activityStopped() }
+    }
+
+    @Test @Config(sdk = [34]) fun withoutThePermissionTheBuzzIsANotificationThatOpensThePage() {
+        assertFalse("not allowed in this test", WakeUpNotifications.canFullScreen(context))
+        val n = WakeUpNotifications.service(context, WakeState.Buzzing(alarm, alarm, phone = true))
+        assertNull(n.fullScreenIntent)
+        assertEquals(WakeUpActivity::class.java.name, shadowOf(n.contentIntent).savedIntent.component?.className)
     }
 
     @Test fun theSameRingTwiceIsNotPostedAgain() {

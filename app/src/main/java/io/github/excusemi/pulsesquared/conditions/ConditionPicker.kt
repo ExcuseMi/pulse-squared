@@ -82,6 +82,7 @@ private fun entryLine(e: PickEntry, ui: WhenUi): String? = when {
     }
     e.family != null -> e.facts.map { optionLabel(it.key, it) }.joinToString(", ")
     e.night != null -> stringResource(if (e.night) R.string.when_l_night else R.string.when_l_day)
+    e.kind == ConditionKind.FREE_DAY -> io.github.excusemi.pulsesquared.ui.settings.weekendLine(ui.weekend)
     e.kind == ConditionKind.NIGHT_WINDOW -> stringResource(R.string.rules_l_night)
     e.kind == ConditionKind.IN_AREA -> if (ui.places.isEmpty()) stringResource(R.string.when_v_no_places)
         else WhenPicker.placeChoices(ui.places).filterIsInstance<Condition.InArea>().map { placeLabel(it, ui.places) }.joinToString(", ")

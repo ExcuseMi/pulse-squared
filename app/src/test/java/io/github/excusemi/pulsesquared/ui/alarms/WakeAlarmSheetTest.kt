@@ -87,7 +87,7 @@ class WakeAlarmSheetTest {
             free = io.github.excusemi.pulsesquared.smartalarm.FreeRule(io.github.excusemi.pulsesquared.smartalarm.Mode.OTHER, 9 * 60))
         open(appt, ui.copy(alarms = listOf(other, appt)))
         rule.onNodeWithTag(WAKEALARM_SUMMARY_TAG).assertTextEquals(
-            "Wakes you 45 min before your first appointment on workdays (8:00 AM on a day without one), at 9:00 AM on days off.")
+            "Wakes you 45 min before your first appointment on workdays, but never before 6:00 AM (8:00 AM on a day without one), at 9:00 AM on days off.")
     }
 
     /** "One-off" under Days opens the one-off days over the sheet. */
@@ -131,6 +131,16 @@ class WakeAlarmSheetTest {
         rule.waitForIdle()
         assertEquals(listOf(fresh.copy(awakeCheck = true)), added)
         assertEquals(0, saved.size)
+    }
+
+    /** A new alarm rings every day, days off too, until the person picks otherwise. */
+    @Test fun aNewAlarmRingsEveryDay() {
+        rule.setContent { PulseSquaredTheme(darkTheme = false) { AlarmsContent(ui, AlarmsEvents(onAdd = { added += it; null })) } }
+        rule.onNodeWithTag("wakealarm-add").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(WAKEALARM_SAVE_TAG).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(WakeAlarm.EVERY_DAY to io.github.excusemi.pulsesquared.smartalarm.Mode.SAME), added.map { it.days to it.free.mode })
     }
 
     /** A new alarm that now wakes you first says so in one line. */

@@ -129,4 +129,78 @@ class WakePlannerTest {
         assertEquals(once, WakeAlarmCodec.decodeOneOffs(WakeAlarmCodec.encodeOneOffs(once)))
         assertEquals(emptyList<OneOff>(), WakeAlarmCodec.decodeOneOffs("x;2026-13-01=w=07:00"))
     }
+
+    private val sat = LocalDate.of(2026, 11, 28)
+    private val mon = LocalDate.of(2026, 11, 30)
+    private val holiday = FreeDays(WeekendWindow(), Holiday(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2)))
+
+    private fun day(d: LocalDate, a: WakeAlarm, oneOffs: List<OneOff> = emptyList(), f: FreeDays = free, appts: List<Appointment> = emptyList()) =
+        WakePlanner.forDay(d, a, oneOffs, f, appts, zone)?.at?.toLocalTime()
+
+    @Test fun aOneOffDayOfAnAlarmThatIsOffDoesNotRing() {
+        val off = work.copy(on = false)
+        listOf("w", null).forEach { id -> assertNull(day(mon, off, listOf(OneOff(mon, id, t(5, 30))))) }
+        assertEquals(t(5, 30), day(mon, work, listOf(OneOff(mon, "w", t(5, 30)))))
+    }
+
+    @Test fun aNoAlarmDayIsThatDayOnlyAndThatAlarmOnly() {
+        val b = work.copy(id = "b")
+        val none = listOf(OneOff(mon, "w", null))
+        assertNull(day(mon, work, none))
+        assertEquals(t(6, 45), day(mon.plusDays(1), work, none))
+        assertEquals(t(6, 45), day(mon, b, none))
+        // Also with an appointment and on a day off with its own time.
+        val appt = work.copy(appointment = FirstAppointment())
+        assertNull(day(mon, appt, none, appts = listOf(Appointment("phone:1", at("2026-11-30T09:00").toInstant()))))
+        assertNull(day(sat, work.copy(free = FreeRule(Mode.OTHER, 540)), listOf(OneOff(sat, "w", null))))
+    }
+
+    @Test fun thePresetEveryDayRingsOnDaysOffToo() {
+        val every = work.withPreset(WakeAlarm.EVERY_DAY)
+        assertEquals(Mode.SAME, every.free.mode)
+        assertEquals(t(6, 45), day(sat, every))
+        // A holiday follows the days off, unless it has a rule of its own.
+        assertEquals(t(6, 45), day(LocalDate.of(2026, 12, 1), every, f = holiday))
+        val own = work.copy(holiday = FreeRule(Mode.OFF)).withPreset(WakeAlarm.EVERY_DAY)
+        assertEquals(FreeRule(Mode.OFF), own.holiday)
+        assertNull(day(LocalDate.of(2026, 12, 1), own, f = holiday))
+        assertEquals(t(6, 45), day(sat, own))
+        // Another time stays, and so do days off with any other preset.
+        val other = FreeRule(Mode.OTHER, 540)
+        assertEquals(other, work.copy(free = other).withPreset(WakeAlarm.EVERY_DAY).free)
+        listOf(WakeAlarm.WORK_DAYS, WakeAlarm.WEEKEND).forEach { assertEquals(work.copy(days = it), work.withPreset(it)) }
+        // Off stays off, and an alarm read back from the store is as it was kept.
+        assertNull(day(sat, work.copy(on = false).withPreset(WakeAlarm.EVERY_DAY)))
+        val kept = work.copy(days = WakeAlarm.EVERY_DAY)
+        assertEquals(kept, WakeAlarmCodec.decode(WakeAlarmCodec.encode(listOf(kept))).single())
+        assertNull(day(sat, kept))
+    }
+
+    /** Whatever the alarm, the preset takes no morning away: each day that rang rings at the same time. */
+    @Test fun thePresetTakesNoMorningAway() {
+        val rules = listOf(FreeRule(Mode.SAME), FreeRule(Mode.OFF), FreeRule(Mode.OTHER, 540))
+        for (days in listOf(WakeAlarm.EVERY_DAY, WakeAlarm.WORK_DAYS, WakeAlarm.WEEKEND, emptySet())) for (r in rules) for (h in rules + null) for (on in listOf(true, false)) {
+            val a = work.copy(on = on, days = days, free = r, holiday = h)
+            (0L..14L).map { sat.plusDays(it) }.forEach { d ->
+                day(d, a, f = holiday)?.let { assertEquals("$a on $d", it, day(d, a.withPreset(WakeAlarm.EVERY_DAY), f = holiday)) }
+            }
+        }
+    }
+
+    private fun event(start: String, allDay: Boolean = false, todo: Boolean = false, declined: Boolean = false) = at(start).toInstant().toEpochMilli().let {
+        io.github.excusemi.pulsesquared.plugin.jsruntime.CalEvent("e$start", "phone:1", "Made up", "Made up", it, it + 1_800_000, allDay, "", emptyList(), todo = todo, declined = declined)
+    }
+
+    @Test fun declinedEventsAndToDosAreNoFirstAppointment() {
+        val a = work.copy(appointment = FirstAppointment(before = 60), time = t(7, 30))
+        fun wake(alarm: WakeAlarm, vararg e: io.github.excusemi.pulsesquared.plugin.jsruntime.CalEvent) =
+            day(mon, alarm, appts = WakeUpRuntime.appointmentsOf(e.toList()))
+        val nine = event("2026-11-30T09:00")
+        assertEquals(t(8), wake(a, event("2026-11-30T07:30", declined = true), event("2026-11-30T08:00", todo = true), event("2026-11-30T00:00", allDay = true), nine))
+        assertEquals("nothing else counts less", t(8), wake(a, nine, event("2026-11-30T11:00")))
+        // Only declined ones and to-dos: a day without an appointment, with its own time or none.
+        val only = arrayOf(event("2026-11-30T09:00", declined = true), event("2026-11-30T10:00", todo = true))
+        assertEquals(t(7, 30), wake(a, *only))
+        assertNull(wake(a.copy(appointment = a.appointment!!.copy(fallback = false)), *only))
+    }
 }

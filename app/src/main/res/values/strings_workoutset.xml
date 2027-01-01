@@ -20,6 +20,8 @@
     <string name="workoutset_alerts">Training alerts</string>
     <string name="workoutset_distance_alert">Distance alert</string>
     <string name="workoutset_calories_alert">Calories alert</string>
+    <string name="workoutset_distance_on_watch">You set the distance itself on the watch</string>
+    <string name="workoutset_calories_on_watch">You set the amount itself on the watch</string>
     <string name="workoutset_down">Down</string>
     <string name="watchset_no_answer_connect">The watch did not answer. Connect the watch and try again.</string>
     <string name="workoutset_list_unknown">The app cannot read this watch\'s workout list yet. It will not be changed.</string>

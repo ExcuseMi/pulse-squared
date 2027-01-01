@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -414,5 +415,38 @@ class RoutineEditorUxTest : ScreenshotTest() {
         composeRule.onNodeWithTag(tags.search).performTextInput("instellingen")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.NEW_WHILE_TAG).assertExists()
+    }
+
+    private fun between(from: String, to: String) = f.calendar.copy(conditions = listOf(ConditionCall(Call(B.WINDOW,
+        mapOf(B.FROM to io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(from), B.TO to io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(to))))))
+
+    /** Between times with the same start and end: refused with the While editor's words, the old time stays. */
+    @Test fun theSameStartAndEndIsRefusedAndSaid() {
+        page(between("08:00", "09:00"))
+        val same = str(R.string.when_t_same)
+        composeRule.onNodeWithText(same).assertDoesNotExist()
+        val to = io.github.excusemi.pulsesquared.ui.routine.ArgPath(io.github.excusemi.pulsesquared.routine.model.Part.Condition(0), B.TO)
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.routineChipTag(to)).performScrollTo().performClick()
+        pickHour("8")
+        assertEquals(between("08:00", "09:00").conditions, routine.conditions)
+        composeRule.onNodeWithText(same).assertExists()
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/say_routine_same_times_light.png")
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routine.routineChipTag(to)).performScrollTo().performClick()
+        pickHour("10")
+        assertEquals(between("08:00", "10:00").conditions, routine.conditions)
+        composeRule.onNodeWithText(same).assertDoesNotExist()
+    }
+
+    /** One kept with the same times already says it too. */
+    @Test fun aKeptOneWithTheSameTimesSaysIt() {
+        page(between("08:00", "08:00"))
+        composeRule.onNodeWithText(str(R.string.when_t_same)).assertExists()
+    }
+
+    private fun pickHour(h: String) {
+        composeRule.onNode(androidx.compose.ui.test.hasContentDescription("$h o'clock") or androidx.compose.ui.test.hasContentDescription("$h hours"))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        composeRule.onNodeWithText(str(R.string.ok)).performClick()
+        composeRule.waitForIdle()
     }
 }

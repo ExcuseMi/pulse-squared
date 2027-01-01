@@ -20,6 +20,8 @@
  <string name="workoutset_alerts">Trainingshinweise</string>
  <string name="workoutset_distance_alert">Distanzhinweis</string>
  <string name="workoutset_calories_alert">Kalorienhinweis</string>
+ <string name="workoutset_distance_on_watch">Die Distanz selbst stellst du an der Uhr ein</string>
+ <string name="workoutset_calories_on_watch">Die Menge selbst stellst du an der Uhr ein</string>
  <string name="workoutset_down">Abwärts</string>
  <string name="watchset_no_answer_connect">Die Uhr hat nicht geantwortet. Verbinde die Uhr und versuche es erneut.</string>
  <string name="workoutset_list_unknown">Die App kann die Workout-Liste dieser Uhr noch nicht auslesen. Sie wird nicht geändert.</string>

@@ -27,7 +27,8 @@
  <item quantity="one">%1$s und %2$d weitere</item>
  <item quantity="other">%1$s und %2$d weitere</item>
  </plurals>
- <string name="wakealarm_oneoffs_note">Jeder dieser Tage hat eine eigene Weckzeit; danach gelten wieder die regulären Alarmtage.</string>
+ <string name="wakealarm_oneoffs_note">Jeder dieser Tage hat eine eigene Weckzeit oder keinen Alarm. Danach gelten wieder die normalen Tage des Alarms. Ein ausgeschalteter Alarm klingelt auch an diesen Tagen nicht.</string>
+ <string name="wakealarm_oneoff_alarm_off">Dieser Alarm ist aus</string>
  <string name="wakealarm_oneoff_remove">%1$s entfernen</string>
  <string name="wakealarm_all_alarms">Alle Alarme</string>
  <string name="wakealarm_phone_title">Wenn das Telefon klingelt</string>
@@ -108,6 +109,7 @@
  <!-- The edit sheet's first sentence: what the alarm does, from its settings -->
  <string name="wakealarm_sum_time">Weckt dich um %1$s %2$s</string>
  <string name="wakealarm_sum_appt">Weckt dich %1$s vor deinem ersten Termin %2$s</string>
+ <string name="wakealarm_sum_earliest">aber nie vor %1$s</string>
  <string name="wakealarm_sum_days_every">jeden Tag</string>
  <string name="wakealarm_sum_days_work">an Arbeitstagen</string>
  <string name="wakealarm_sum_days_weekend">am Samstag und Sonntag</string>

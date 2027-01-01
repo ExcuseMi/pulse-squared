@@ -59,8 +59,8 @@ interface RoutineEnv {
     /** Whether condition [call] holds on [watch] now; null when unknown (it then does not hold a routine back). */
     fun holds(call: Call, watch: String): Boolean?
 
-    /** When [call]'s value next changes by the clock alone (a time window's edge); null when it does not. */
-    fun nextEdge(call: Call, now: Long): Long? = null
+    /** When [call]'s value on [watch] next changes by the clock alone (a time window's edge); null when it does not. */
+    fun nextEdge(call: Call, watch: String, now: Long): Long? = null
 
     /** The provider's own filter on a fire (an app chip's people and words); true by default. */
     fun accepts(r: Routine, trigger: TriggerDef, attrs: Map<String, List<String>>, values: Map<String, String>): Boolean = true
@@ -567,7 +567,7 @@ class RoutineEngine(private val env: RoutineEnv, val state: RoutineState) {
                 else -> {
                     val r = routines[o.routine]
                     val otherwise = r?.otherwise ?: env.catalog.trigger(o.trigger)?.defaultOtherwise ?: Otherwise.Skip
-                    val edges = r?.conditions?.mapNotNull { c -> runCatching { env.nextEdge(c.call, now) }.getOrNull() }.orEmpty()
+                    val edges = r?.conditions?.mapNotNull { c -> runCatching { env.nextEdge(c.call, o.watch, now) }.getOrNull() }.orEmpty()
                     (edges + listOfNotNull(waitDeadline(o, otherwise)?.plus(1))).minOrNull()
                 }
             }

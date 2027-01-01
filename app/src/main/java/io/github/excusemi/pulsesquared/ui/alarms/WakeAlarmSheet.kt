@@ -186,7 +186,7 @@ fun WakeAlarmEditor(
                 }
                 add { FallbackRow(ap.fallback, a.time) { on, t -> onChange(a.copy(time = t, appointment = ap.copy(fallback = on))) } }
             }
-            add { DaysRow(a.days) { onChange(a.copy(days = it)) } }
+            add { DaysRow(a.days, onPreset = { onChange(a.withPreset(it)) }) { onChange(a.copy(days = it)) } }
             // The one-off days (Exceptions on the Alarms page): opens that list, where "Add a day" starts at the coming morning.
             // A new alarm gets them once it is saved.
             if (!isNew) add {
@@ -291,7 +291,9 @@ internal fun summaryText(a: WakeAlarm): String {
         }
         val ap = a.appointment
         parts += if (ap == null) stringResource(R.string.wakealarm_sum_time, t(a.time), days) else
-            stringResource(R.string.wakealarm_sum_appt, io.github.excusemi.pulsesquared.conditions.durationText(ap.before), days) + " " +
+            stringResource(R.string.wakealarm_sum_appt, io.github.excusemi.pulsesquared.conditions.durationText(ap.before), days) +
+                // The limit goes with the appointment: a day without one may ring earlier.
+                (ap.earliest?.let { ", " + stringResource(R.string.wakealarm_sum_earliest, t(it)) } ?: "") + " " +
                 (if (ap.fallback) stringResource(R.string.wakealarm_sum_fallback_time, t(a.time)) else stringResource(R.string.wakealarm_sum_fallback_off))
         when (a.free.mode) {
             Mode.OTHER -> parts += stringResource(R.string.wakealarm_sum_free_time, t(a.free))
@@ -375,16 +377,16 @@ private fun HolidayRuleRow(rule: FreeRule, onChange: (FreeRule?) -> Unit) {
 @Composable
 internal fun minutesText(n: Int): String = pluralStringResource(R.plurals.wakealarm_minutes, n, n)
 
-/** The weekdays: one of four presets, or chips for each day. */
+/** The weekdays: one of the presets ([onPreset]), or chips for each day. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DaysRow(days: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) {
+private fun DaysRow(days: Set<DayOfWeek>, onPreset: (Set<DayOfWeek>) -> Unit, onChange: (Set<DayOfWeek>) -> Unit) {
     val presets = listOf(WakeAlarm.EVERY_DAY, WakeAlarm.WORK_DAYS, WakeAlarm.WEEKEND)
     var choose by remember { mutableStateOf(days !in presets) }
     val options = presets.map { daysText(it) } + stringResource(R.string.wakealarm_days_choose)
     val selected = if (choose) 3 else presets.indexOf(days)
     ChoiceRow(stringResource(R.string.wakealarm_days), if (choose) daysText(days) else options[selected], options, selected) {
-        if (it == 3) choose = true else { choose = false; onChange(presets[it]) }
+        if (it == 3) choose = true else { choose = false; onPreset(presets[it]) }
     }
     if (choose) {
         val locale = LocalConfiguration.current.locales[0]
@@ -456,7 +458,7 @@ private fun FallbackRow(on: Boolean, time: LocalTime, onChange: (Boolean, LocalT
     if (picking) TimeDialog(time.hour, time.minute, { h, m -> picking = false; onChange(true, LocalTime.of(h, m)) }, { picking = false })
 }
 
-/** The one-off days of every alarm: a tap sets its time, the bin removes it; "Add a day" asks the date, the alarm and the time. */
+/** The one-off days of every alarm: a tap changes it, the bin removes it; "Add a day" asks the date, the alarm, and another time or no alarm. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OneOffSheet(ui: AlarmsUi, onChange: (List<OneOff>) -> Unit, onDismiss: () -> Unit) {
@@ -465,21 +467,26 @@ internal fun OneOffSheet(ui: AlarmsUi, onChange: (List<OneOff>) -> Unit, onDismi
     }
 }
 
-/** The list of [OneOffSheet]. Stateless but for its dialogs, for the pictures. Cancelling the time adds nothing. */
+/** The list of [OneOffSheet]. Stateless but for its dialogs, for the pictures. Cancelling a dialog adds nothing. */
 @Composable
 fun OneOffList(ui: AlarmsUi, onChange: (List<OneOff>) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var adding by remember { mutableStateOf<LocalDate?>(null) }
+    // The day whose "another time or no alarm" is asked, then the one whose time is.
+    var choosing by remember { mutableStateOf<OneOff?>(null) }
     var picking by remember { mutableStateOf<OneOff?>(null) }
     fun name(id: String?) = ui.alarms.firstOrNull { it.id == id }
     Column(modifier.fillMaxWidth().padding(horizontal = Space.gutter).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         Text(stringResource(R.string.wakeup_once_title), style = MaterialTheme.typography.titleMedium)
         val allText = stringResource(R.string.wakealarm_all_alarms)
+        val offText = stringResource(R.string.wakealarm_oneoff_alarm_off)
         val labels = ui.alarms.map { alarmLabel(it) }
         GroupCard(rows = ui.shownOneOffs.sortedBy { it.date }.map { o ->
             @Composable {
                 val what = o.time?.let { ClockText.time(it.hour, it.minute, hour24()) } ?: stringResource(R.string.wakeup_once_off)
-                SettingRowFrame(RowText(dateText(o.date), name(o.alarmId)?.let { alarmLabel(it) } ?: allText), onClick = { picking = o }) {
+                val alarm = name(o.alarmId)
+                // A day of an alarm that is off does not ring: said on its row.
+                SettingRowFrame(RowText(dateText(o.date), alarm?.let { alarmLabel(it) } ?: allText, status = offText.takeIf { alarm?.on == false }), onClick = { choosing = o }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RowValue(what)
                         IconButton(onClick = { onChange(ui.oneOffs - o) }, modifier = Modifier.testTag("oneoff-remove:${o.date}")) {
@@ -496,14 +503,24 @@ fun OneOffList(ui: AlarmsUi, onChange: (List<OneOff>) -> Unit, modifier: Modifie
             }) { RowValue("+", action = true) }
         }), note = stringResource(R.string.wakealarm_oneoffs_note))
         adding?.let { d ->
-            if (ui.alarms.size <= 1) { picking = OneOff(d, ui.alarms.firstOrNull()?.id, null); adding = null }
-            else ChoiceDialog(dateText(d), labels + allText, -1, { i -> picking = OneOff(d, ui.alarms.getOrNull(i)?.id, null); adding = null }, { adding = null })
+            if (ui.alarms.size <= 1) { choosing = OneOff(d, ui.alarms.firstOrNull()?.id, null); adding = null }
+            else ChoiceDialog(dateText(d), labels + allText, -1, { i -> choosing = OneOff(d, ui.alarms.getOrNull(i)?.id, null); adding = null }, { adding = null },
+                lines = if (ui.alarms.all { it.on }) null else ui.alarms.map { if (it.on) "" else offText } + "")
+        }
+        fun kept(o: OneOff) = ui.oneOffs.firstOrNull { it.date == o.date && it.alarmId == o.alarmId }
+        fun keep(o: OneOff) = onChange(ui.oneOffs.filterNot { it.date == o.date && it.alarmId == o.alarmId } + o)
+        choosing?.let { o ->
+            val now = kept(o)
+            ChoiceDialog(dateText(o.date), listOf(stringResource(R.string.wakeup_once_other), stringResource(R.string.wakeup_once_off)),
+                if (now == null) -1 else if (now.time != null) 0 else 1,
+                { i -> choosing = null; if (i == 0) picking = o else keep(o.copy(time = null)) }, { choosing = null },
+                hint = offText.takeIf { name(o.alarmId)?.on == false })
         }
         picking?.let { o ->
-            val start = o.time ?: ui.oneOffs.firstOrNull { it.date == o.date && it.alarmId == o.alarmId }?.time ?: name(o.alarmId)?.time ?: LocalTime.of(7, 0)
+            val start = o.time ?: kept(o)?.time ?: name(o.alarmId)?.time ?: LocalTime.of(7, 0)
             TimeDialog(start.hour, start.minute, { h, m ->
                 picking = null
-                onChange(ui.oneOffs.filterNot { it.date == o.date && it.alarmId == o.alarmId } + o.copy(time = LocalTime.of(h, m)))
+                keep(o.copy(time = LocalTime.of(h, m)))
             }, { picking = null })
         }
     }

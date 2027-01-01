@@ -44,6 +44,10 @@ fun weekendWords(w: WeekendWindow, is24h: Boolean): String {
     return stringResource(R.string.freedays_window, day(w.startDay), time(w.startMinute), day(w.endDay), time(w.endMinute))
 }
 
+/** "Weekend: Fri 18:00 to Mon 07:00": what counts as the weekend, under a day off or working day condition. */
+@Composable
+fun weekendLine(w: WeekendWindow): String = stringResource(R.string.freedays_weekend_line, weekendWords(w, io.github.excusemi.pulsesquared.i18n.hour24()))
+
 /** "Holiday until Mon 30 Nov", "Holiday from Sat 28 Nov until Mon 30 Nov"; null for none. */
 @Composable
 fun holidayStatus(h: Holiday?, today: LocalDate): String? {
@@ -132,6 +136,7 @@ fun FreeDaysScreen(onBack: () -> Unit, links: FreeDaysLinks = FreeDaysLinks()) {
                 settings.setWeekend(watch, w)
                 weekend = settings.weekend(watch)
                 io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime.replan(context.applicationContext, why = "the weekend changed")
+                io.github.excusemi.pulsesquared.routine.live.LiveRoutines.poke("the weekend changed")
             }
         },
         links = links,

@@ -41,4 +41,27 @@ class WallClockTimesTest {
     @Test fun theCalendarFeedReachesPastTheLongestLead() {
         assertTrue(BuiltinFeeds.CALENDAR_HORIZON_MS > BuiltinFeeds.MAX_LEAD_MIN * 60_000L)
     }
+
+    /** A day off changes at midnight (a holiday) and at the start and end of the person's weekend. */
+    @Test fun aDayOffChangesWithTheWeekendWindow() {
+        val w = io.github.excusemi.pulsesquared.notifications.WeekendWindow()
+        fun next(t: LocalDateTime, weekend: io.github.excusemi.pulsesquared.notifications.WeekendWindow? = w, key: String = B.FREE_DAY) =
+            local(BuiltinConditions.nextEdge(Call(key), t.atZone(zone).toInstant().toEpochMilli(), zone, weekend = weekend)!!)
+        val friday = LocalDateTime.of(2026, 11, 27, 12, 0)
+        assertEquals(LocalDateTime.of(2026, 11, 27, 18, 0), next(friday))
+        assertEquals(LocalDateTime.of(2026, 11, 28, 0, 0), next(LocalDateTime.of(2026, 11, 27, 18, 0)))
+        assertEquals(LocalDateTime.of(2026, 11, 30, 7, 0), next(LocalDateTime.of(2026, 11, 30, 0, 0)))
+        assertEquals("no weekend edge on a Wednesday", LocalDateTime.of(2026, 11, 26, 0, 0), next(LocalDateTime.of(2026, 11, 25, 12, 0)))
+        assertEquals("holiday: midnight only", LocalDateTime.of(2026, 11, 28, 0, 0), next(friday, key = B.HOLIDAY))
+        val own = w.copy(startMinute = 15 * 60 + 30)
+        assertEquals(LocalDateTime.of(2026, 11, 27, 15, 30), next(friday, own))
+        val empty = io.github.excusemi.pulsesquared.notifications.WeekendWindow(java.time.DayOfWeek.FRIDAY, 900, java.time.DayOfWeek.FRIDAY, 900)
+        assertEquals(LocalDateTime.of(2026, 11, 28, 0, 0), next(friday, empty))
+    }
+
+    @Test fun theSameStartAndEndIsAnEmptyWindow() {
+        fun c(from: String, to: String?) = Call(B.WINDOW, listOfNotNull(B.FROM to Arg.Scalar(from), to?.let { B.TO to Arg.Scalar(it) }).toMap())
+        assertTrue(BuiltinConditions.emptyWindow(c("08:00", "08:00")))
+        assertEquals(listOf(false, false), listOf(c("22:00", "07:00"), c("08:00", null)).map(BuiltinConditions::emptyWindow))
+    }
 }
